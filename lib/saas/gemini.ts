@@ -1,4 +1,10 @@
 import { GoogleGenAI } from "@google/genai";
+import type {
+  ArquiteturaSite,
+  ModuloSite,
+  ObjetivoSite,
+  PaletaPreset,
+} from "./personalization";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -27,20 +33,42 @@ Responda APENAS com JSON válido (sem markdown e sem texto fora do JSON), no for
     { "pergunta": string, "resposta": string }
   ],
   "corPrimaria": string,
-  "corSecundaria": string
+  "corSecundaria": string,
+  "comoFunciona": [
+    { "titulo": string, "descricao": string },
+    { "titulo": string, "descricao": string },
+    { "titulo": string, "descricao": string }
+  ],
+  "planos": [
+    { "nome": string, "preco": string, "itens": [string], "destaque": boolean }
+  ],
+  "catalogo": [
+    { "nome": string, "preco": string, "tag": string, "descricao": string }
+  ],
+  "numerosAutoridade": [
+    { "label": string, "valor": string }
+  ],
+  "urgenciaTexto": string,
+  "calculadora": {
+    "titulo": string,
+    "opcoes": [{ "label": string, "valorBase": string }]
+  },
+  "horarioFuncionamento": string,
+  "enderecoSugestao": string
 }
 
 Regras:
 - Tom comercial premium, claro e persuasivo em português do Brasil.
-- headline impactante (máx. ~12 palavras); subheadline objetiva.
-- servicos: 3 ou 4 itens alinhados ao nicho descrito.
-- diferenciais: exatamente 3 itens curtos e concretos.
-- depoimentos: exatamente 3, ficcionais porém realistas e alinhados ao nicho/cidade (sem celebridades).
-- faq: exatamente 4 perguntas que um cliente local faria de verdade.
-- corPrimaria e corSecundaria: hex (#RRGGBB) combinando o segmento + estilo visual informado.
-  Evite roxo genérico; prefira paletas sofisticadas (teal, slate, navy, forest, champagne).
-- Adapte o tom ao estilo visual: "Moderno Escuro", "Limpo Corporativo" ou "Acolhedor Local".
-- Sem placeholders genéricos como "Empresa X" ou "Lorem ipsum".`;
+- Adapte headline, CTAs e estrutura ao OBJETIVO informado (orçamentos / agendamento / catálogo / portfólio).
+- Adapte o tom visual à ARQUITETURA (editorial luxo / tech conversão / impacto local).
+- Use a PALETA/COR informada: corPrimaria e corSecundaria em hex (#RRGGBB). Se o usuário mandou cor custom, respeite-a como primaria.
+- Gere conteúdo rico para TODOS os módulos possíveis (mesmo se alguns não forem exibidos).
+- servicos: 3 ou 4. diferenciais: 3. depoimentos: 3. faq: 4.
+- catalogo: 3 a 6 itens com preços realistas em BRL (pode ser "Sob consulta").
+- planos: 3 pacotes com itens.
+- comoFunciona: exatamente 3 passos.
+- numerosAutoridade: 3 métricas de autoridade alinhadas ao nicho.
+- Sem placeholders genéricos tipo "Empresa X" ou "Lorem ipsum".`;
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
 const MODEL = process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
@@ -62,10 +90,8 @@ function isPlaceholderKey(key: string | undefined): boolean {
   return false;
 }
 
-/** Strip markdown fences / prose so JSON.parse stays reliable. */
 function extractJsonObject(raw: string): string {
   let text = raw.trim();
-
   text = text.replace(/^\uFEFF/, "").replace(/^[\u200B-\u200D\u2060]+/, "");
 
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -91,6 +117,12 @@ export async function generateSiteContent(input: {
   cidade: string;
   estilo: EstiloSite;
   descricao: string;
+  objetivo: ObjetivoSite;
+  arquitetura: ArquiteturaSite;
+  paletaPreset: PaletaPreset;
+  corPrimaria: string;
+  corSecundaria: string;
+  modulos: ModuloSite[];
 }): Promise<ConteudoSite> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) {
@@ -104,8 +136,14 @@ export async function generateSiteContent(input: {
     cidade: input.cidade,
     estilo: input.estilo,
     descricao: input.descricao,
+    objetivo: input.objetivo,
+    arquitetura: input.arquitetura,
+    paletaPreset: input.paletaPreset,
+    corPrimaria: input.corPrimaria,
+    corSecundaria: input.corSecundaria,
+    modulosSelecionados: input.modulos,
     instrucao:
-      "Gere copy de site institucional premium para conversão via WhatsApp.",
+      "Personalize copy, CTAs e módulos para NÃO parecer template genérico. Respeite objetivo + arquitetura + cor.",
   });
 
   const response = await ai.models.generateContent({
@@ -118,8 +156,8 @@ export async function generateSiteContent(input: {
     ],
     config: {
       systemInstruction: SYSTEM_PROMPT,
-      temperature: 0.7,
-      maxOutputTokens: 4096,
+      temperature: 0.75,
+      maxOutputTokens: 8192,
       responseMimeType: "application/json",
     },
   });
@@ -149,8 +187,21 @@ export async function generateSiteContent(input: {
     throw new Error("JSON do Gemini fora do formato esperado");
   }
 
-  return withContentDefaults(parsed, {
-    cidade: input.cidade,
-    estilo: input.estilo,
-  });
+  const merged = withContentDefaults(
+    {
+      ...parsed,
+      objetivo: input.objetivo,
+      arquitetura: input.arquitetura,
+      paletaPreset: input.paletaPreset,
+      modulos: input.modulos,
+      corPrimaria: input.corPrimaria || parsed.corPrimaria,
+      corSecundaria: input.corSecundaria || parsed.corSecundaria,
+    },
+    {
+      cidade: input.cidade,
+      estilo: input.estilo,
+    },
+  );
+
+  return merged;
 }

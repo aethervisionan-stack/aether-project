@@ -4,8 +4,10 @@ import { Monitor, Smartphone } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CheckoutModal } from "@/components/saas/CheckoutModal";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
+import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
 import {
   withContentDefaults,
+  type ConteudoSite,
   type SiteRecord,
 } from "@/lib/saas/types";
 
@@ -13,15 +15,21 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [site, setSite] = useState(initialSite);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [liveContent, setLiveContent] = useState<ConteudoSite>(() =>
+    withContentDefaults(initialSite.conteudo_json, {
+      cidade: initialSite.cidade,
+      estilo: initialSite.estilo,
+    }),
+  );
   const isPending = site.status_pagamento === "pendente";
 
   const content = useMemo(
     () =>
-      withContentDefaults(site.conteudo_json, {
+      withContentDefaults(liveContent, {
         cidade: site.cidade,
         estilo: site.estilo,
       }),
-    [site],
+    [liveContent, site.cidade, site.estilo],
   );
 
   return (
@@ -85,9 +93,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
       <div
         className={`mx-auto transition-all duration-300 ${
-          device === "mobile"
-            ? "max-w-[430px] px-3 py-4 sm:py-6"
-            : "w-full"
+          device === "mobile" ? "max-w-[430px] px-3 py-4 sm:py-6" : "w-full"
         }`}
       >
         <div
@@ -97,9 +103,25 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               : undefined
           }
         >
-          <GeneratedSite site={{ ...site, conteudo_json: content }} device={device} />
+          <GeneratedSite
+            site={{ ...site, conteudo_json: content }}
+            device={device}
+            contentOverride={content}
+          />
         </div>
       </div>
+
+      <PersonalizarVisual
+        content={content}
+        onChange={(partial) => {
+          setLiveContent((prev) =>
+            withContentDefaults(
+              { ...prev, ...partial },
+              { cidade: site.cidade, estilo: site.estilo },
+            ),
+          );
+        }}
+      />
 
       <CheckoutModal
         open={checkoutOpen}

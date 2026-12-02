@@ -21,7 +21,17 @@ import {
   sanitizeDomainSlug,
   suggestDomainVariations,
 } from "@/lib/saas/domain";
-import { ESTILOS, type EstiloSite } from "@/lib/saas/types";
+import {
+  ARQUITETURAS,
+  MODULOS,
+  OBJETIVOS,
+  PALETAS,
+  paletteFromPreset,
+  type ArquiteturaSite,
+  type ModuloSite,
+  type ObjetivoSite,
+  type PaletaPreset,
+} from "@/lib/saas/personalization";
 
 type PreviewImage = {
   id: string;
@@ -31,8 +41,9 @@ type PreviewImage = {
 
 const LOADING_STEPS = [
   "Analisando seu segmento...",
+  "Personalizando arquitetura e CTAs...",
   "Escrevendo textos persuasivos...",
-  "Otimizando layout para celular...",
+  "Montando módulos escolhidos...",
   "Finalizando seu site...",
 ];
 
@@ -45,8 +56,17 @@ export function SiteGeneratorForm() {
   const [whatsapp, setWhatsapp] = useState("");
   const [cidade, setCidade] = useState("");
   const [dominio, setDominio] = useState("");
-  const [estilo, setEstilo] = useState<EstiloSite>("Limpo Corporativo");
   const [descricao, setDescricao] = useState("");
+  const [objetivo, setObjetivo] = useState<ObjetivoSite>("orcamentos");
+  const [arquitetura, setArquitetura] =
+    useState<ArquiteturaSite>("impacto_local");
+  const [paletaPreset, setPaletaPreset] =
+    useState<PaletaPreset>("verde_esmeralda");
+  const [corCustom, setCorCustom] = useState("#0d9488");
+  const [modulos, setModulos] = useState<ModuloSite[]>([
+    "como_funciona",
+    "localizacao",
+  ]);
   const [images, setImages] = useState<PreviewImage[]>([]);
   const [domainOk, setDomainOk] = useState(false);
   const [checkingDomain, setCheckingDomain] = useState(false);
@@ -64,7 +84,7 @@ export function SiteGeneratorForm() {
     }
     const stepTimer = window.setInterval(() => {
       setLoadingStep((s) => Math.min(s + 1, LOADING_STEPS.length - 1));
-    }, 2200);
+    }, 2000);
     const progressTimer = window.setInterval(() => {
       setProgress((p) => Math.min(p + Math.random() * 9 + 3, 92));
     }, 450);
@@ -89,8 +109,7 @@ export function SiteGeneratorForm() {
     if (!dominio.trim()) return;
     setCheckingDomain(true);
     setDomainOk(false);
-    const generic = looksGenericDomain(dominio, nomeEmpresa);
-    if (generic) {
+    if (looksGenericDomain(dominio, nomeEmpresa)) {
       setSuggestions(suggestDomainVariations(dominio, nomeEmpresa, cidade));
     }
     window.setTimeout(() => {
@@ -99,11 +118,16 @@ export function SiteGeneratorForm() {
     }, 700);
   }
 
+  function toggleModulo(id: ModuloSite) {
+    setModulos((prev) =>
+      prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id],
+    );
+  }
+
   function onFilesSelected(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
     if (!files.length) return;
-
     setImages((prev) => {
       const room = Math.max(0, 5 - prev.length);
       const next = files.slice(0, room).map((file) => ({
@@ -126,7 +150,6 @@ export function SiteGeneratorForm() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
-
     if (!domainOk) {
       setError('Clique em "Verificar" para confirmar a disponibilidade do domínio.');
       return;
@@ -134,27 +157,34 @@ export function SiteGeneratorForm() {
 
     setLoading(true);
     try {
+      const colors = paletteFromPreset(
+        paletaPreset,
+        paletaPreset === "custom" ? corCustom : undefined,
+      );
       const form = new FormData();
       form.set("nomeEmpresa", nomeEmpresa.trim());
       form.set("whatsapp", whatsapp.trim());
       form.set("cidade", cidade.trim());
       form.set("dominio", sanitizeDomainSlug(dominio));
-      form.set("estilo", estilo);
       form.set("descricao", descricao.trim());
-      for (const img of images) {
-        form.append("imagens", img.file);
-      }
+      form.set("objetivo", objetivo);
+      form.set("arquitetura", arquitetura);
+      form.set("paletaPreset", paletaPreset);
+      form.set(
+        "corPrimaria",
+        paletaPreset === "custom" ? corCustom : colors.primary,
+      );
+      form.set("modulos", JSON.stringify(modulos));
+      for (const img of images) form.append("imagens", img.file);
 
       const res = await fetch("/api/generate-site", {
         method: "POST",
         body: form,
       });
       const data = (await res.json()) as { id?: string; error?: string };
-
       if (!res.ok || !data.id) {
         throw new Error(data.error || "Não foi possível gerar o site.");
       }
-
       setProgress(100);
       router.push(`/preview/${data.id}`);
     } catch (err) {
@@ -181,33 +211,10 @@ export function SiteGeneratorForm() {
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-black/5">
             <div
-              className="vitrine-progress-bar h-full rounded-full bg-[linear-gradient(90deg,var(--vt-accent),#5eead4)] transition-[width] duration-500"
+              className="h-full rounded-full bg-[linear-gradient(90deg,var(--vt-accent),#5eead4)] transition-[width] duration-500"
               style={{ width: `${progress}%` }}
             />
           </div>
-          <ul className="mt-3 space-y-1.5">
-            {LOADING_STEPS.map((step, i) => (
-              <li
-                key={step}
-                className={`flex items-center gap-2 text-xs transition ${
-                  i <= loadingStep
-                    ? "text-[var(--vt-ink)]"
-                    : "text-[var(--vt-muted)]/55"
-                }`}
-              >
-                <span
-                  className={`size-1.5 rounded-full ${
-                    i < loadingStep
-                      ? "bg-teal-500"
-                      : i === loadingStep
-                        ? "animate-pulse bg-[var(--vt-accent)]"
-                        : "bg-black/15"
-                  }`}
-                />
-                {step}
-              </li>
-            ))}
-          </ul>
         </div>
       )}
 
@@ -238,14 +245,7 @@ export function SiteGeneratorForm() {
         <input
           required
           value={cidade}
-          onChange={(e) => {
-            setCidade(e.target.value);
-            if (dominio && looksGenericDomain(dominio, nomeEmpresa)) {
-              setSuggestions(
-                suggestDomainVariations(dominio, nomeEmpresa, e.target.value),
-              );
-            }
-          }}
+          onChange={(e) => setCidade(e.target.value)}
           placeholder="Campinas, SP"
           className="vitrine-input"
           disabled={loading}
@@ -283,54 +283,183 @@ export function SiteGeneratorForm() {
           </p>
         )}
         {suggestions.length > 0 && (
-          <div className="mt-3">
-            <p className="text-xs font-medium text-[var(--vt-muted)]">
-              Sugestões mais fortes para sua marca:
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {suggestions.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setDominio(s);
-                    setDomainOk(false);
-                    setSuggestions(
-                      suggestDomainVariations(s, nomeEmpresa, cidade),
-                    );
-                  }}
-                  className="rounded-full border border-[var(--vt-line)] bg-white/70 px-3 py-1 text-xs font-semibold text-[var(--vt-ink)] transition hover:border-[var(--vt-accent)] hover:bg-[var(--vt-accent-soft)]"
-                >
-                  {s}.com.br
-                </button>
-              ))}
-            </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {suggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setDominio(s);
+                  setDomainOk(false);
+                }}
+                className="rounded-full border border-[var(--vt-line)] bg-white/70 px-3 py-1 text-xs font-semibold"
+              >
+                {s}.com.br
+              </button>
+            ))}
           </div>
         )}
       </Field>
 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-[var(--vt-ink)]">
-          Estilo
+          Objetivo principal
         </legend>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {ESTILOS.map((option) => {
-            const active = estilo === option;
+        <div className="grid gap-2 sm:grid-cols-2">
+          {OBJETIVOS.map((opt) => {
+            const active = objetivo === opt.id;
             return (
               <button
-                key={option}
+                key={opt.id}
                 type="button"
                 disabled={loading}
-                onClick={() => setEstilo(option)}
-                className={`rounded-xl border px-3 py-3 text-left text-sm font-medium transition ${
+                onClick={() => setObjetivo(opt.id)}
+                className={`rounded-xl border px-3 py-3 text-left transition ${
                   active
-                    ? "border-[var(--vt-accent)] bg-[var(--vt-accent-soft)] text-[var(--vt-ink)] shadow-[0_0_0_1px_var(--vt-accent)]"
-                    : "border-[var(--vt-line)] bg-[var(--vt-field)] text-[var(--vt-muted)] hover:border-[var(--vt-accent)]/50"
+                    ? "border-[var(--vt-accent)] bg-[var(--vt-accent-soft)] shadow-[0_0_0_1px_var(--vt-accent)]"
+                    : "border-[var(--vt-line)] bg-[var(--vt-field)]"
                 }`}
               >
-                {option}
+                <span className="block text-sm font-semibold text-[var(--vt-ink)]">
+                  {opt.title}
+                </span>
+                <span className="mt-1 block text-xs text-[var(--vt-muted)]">
+                  {opt.blurb}
+                </span>
               </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold text-[var(--vt-ink)]">
+          Arquitetura
+        </legend>
+        <div className="grid gap-2">
+          {ARQUITETURAS.map((opt) => {
+            const active = arquitetura === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={loading}
+                onClick={() => setArquitetura(opt.id)}
+                className={`rounded-xl border px-3 py-3 text-left transition ${
+                  active
+                    ? "border-[var(--vt-accent)] bg-[var(--vt-accent-soft)] shadow-[0_0_0_1px_var(--vt-accent)]"
+                    : "border-[var(--vt-line)] bg-[var(--vt-field)]"
+                }`}
+              >
+                <span className="block text-sm font-semibold text-[var(--vt-ink)]">
+                  {opt.title}
+                </span>
+                <span className="mt-1 block text-xs text-[var(--vt-muted)]">
+                  {opt.blurb}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold text-[var(--vt-ink)]">
+          Paleta de cores
+        </legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {PALETAS.map((p) => {
+            const active = paletaPreset === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                disabled={loading}
+                onClick={() => setPaletaPreset(p.id)}
+                className={`rounded-xl border px-3 py-3 text-left transition ${
+                  active
+                    ? "border-[var(--vt-accent)] shadow-[0_0_0_1px_var(--vt-accent)]"
+                    : "border-[var(--vt-line)] bg-[var(--vt-field)]"
+                }`}
+              >
+                <span className="mb-2 flex gap-1">
+                  <span
+                    className="size-4 rounded-full"
+                    style={{ background: p.primary }}
+                  />
+                  <span
+                    className="size-4 rounded-full"
+                    style={{ background: p.secondary }}
+                  />
+                </span>
+                <span className="text-xs font-semibold text-[var(--vt-ink)]">
+                  {p.title}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setPaletaPreset("custom")}
+            className={`rounded-xl border px-3 py-3 text-left transition ${
+              paletaPreset === "custom"
+                ? "border-[var(--vt-accent)] shadow-[0_0_0_1px_var(--vt-accent)]"
+                : "border-[var(--vt-line)] bg-[var(--vt-field)]"
+            }`}
+          >
+            <span className="mb-2 block text-xs font-semibold text-[var(--vt-ink)]">
+              Cor da marca
+            </span>
+            <input
+              type="color"
+              value={corCustom}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                setPaletaPreset("custom");
+                setCorCustom(e.target.value);
+              }}
+              className="h-8 w-full cursor-pointer rounded border-0 bg-transparent"
+              disabled={loading}
+              aria-label="Escolher cor da marca"
+            />
+          </button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold text-[var(--vt-ink)]">
+          Módulos extras
+        </legend>
+        <div className="space-y-2">
+          {MODULOS.map((m) => {
+            const checked = modulos.includes(m.id);
+            return (
+              <label
+                key={m.id}
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 transition ${
+                  checked
+                    ? "border-[var(--vt-accent)] bg-[var(--vt-accent-soft)]"
+                    : "border-[var(--vt-line)] bg-[var(--vt-field)]"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={checked}
+                  disabled={loading}
+                  onChange={() => toggleModulo(m.id)}
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-[var(--vt-ink)]">
+                    {m.title}
+                  </span>
+                  <span className="block text-xs text-[var(--vt-muted)]">
+                    {m.blurb}
+                  </span>
+                </span>
+              </label>
             );
           })}
         </div>
@@ -342,7 +471,7 @@ export function SiteGeneratorForm() {
           rows={4}
           value={descricao}
           onChange={(e) => setDescricao(e.target.value)}
-          placeholder="Somos uma padaria artesanal no centro, famosos pelo pão de fermentação natural e atendimento de família…"
+          placeholder="Somos uma padaria artesanal no centro…"
           className="vitrine-input resize-y"
           disabled={loading}
         />
@@ -360,7 +489,6 @@ export function SiteGeneratorForm() {
             {images.length}/5
           </span>
         </div>
-
         <input
           ref={fileRef}
           id={fileInputId}
@@ -371,17 +499,15 @@ export function SiteGeneratorForm() {
           onChange={onFilesSelected}
           disabled={loading}
         />
-
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={images.length >= 5 || loading}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--vt-line)] bg-[var(--vt-field)] px-4 py-6 text-sm font-medium text-[var(--vt-muted)] transition hover:border-[var(--vt-accent)] hover:text-[var(--vt-ink)] disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--vt-line)] bg-[var(--vt-field)] px-4 py-6 text-sm font-medium text-[var(--vt-muted)] transition hover:border-[var(--vt-accent)] disabled:opacity-50"
         >
           <ImagePlus className="size-5" aria-hidden />
           Adicionar imagens
         </button>
-
         {images.length > 0 && (
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
             {images.map((img, index) => (
@@ -398,17 +524,12 @@ export function SiteGeneratorForm() {
                 <button
                   type="button"
                   onClick={() => removeImage(img.id)}
-                  className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                  className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"
                   aria-label="Remover imagem"
                   disabled={loading}
                 >
                   <X className="size-3.5" />
                 </button>
-                {index === 0 && (
-                  <span className="absolute bottom-1 left-1 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                    Logo
-                  </span>
-                )}
               </li>
             ))}
           </ul>
@@ -434,7 +555,7 @@ export function SiteGeneratorForm() {
           {loading ? (
             <>
               <Loader2 className="size-5 animate-spin" aria-hidden />
-              Criando sua presença digital…
+              Personalizando seu site…
             </>
           ) : (
             <>

@@ -81,15 +81,15 @@ export default function Page() {
             <ul className="mt-8 space-y-3 text-sm text-[var(--vt-muted)]">
               <li className="flex items-center gap-2">
                 <span className="size-1.5 rounded-full bg-[var(--vt-accent)]" />
-                Copy e FAQ gerados com Gemini 3.5 Flash Lite
+                Objetivo, arquitetura e módulos anti-genéricos
               </li>
               <li className="flex items-center gap-2">
                 <span className="size-1.5 rounded-full bg-[var(--vt-accent)]" />
-                Paleta, depoimentos e seções sob medida
+                3 layouts distintos + paleta da sua marca
               </li>
               <li className="flex items-center gap-2">
                 <span className="size-1.5 rounded-full bg-[var(--vt-accent)]" />
-                Prévia agency-ready + ativação de domínio
+                Personalizar Visual ao vivo na prévia
               </li>
             </ul>
           </div>

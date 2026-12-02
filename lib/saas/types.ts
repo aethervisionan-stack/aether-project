@@ -1,3 +1,15 @@
+import {
+  isArquitetura,
+  isObjetivo,
+  isPaletaPreset,
+  parseModulos,
+  paletteFromPreset,
+  type ArquiteturaSite,
+  type ModuloSite,
+  type ObjetivoSite,
+  type PaletaPreset,
+} from "./personalization";
+
 export type EstiloSite =
   | "Moderno Escuro"
   | "Limpo Corporativo"
@@ -19,6 +31,35 @@ export type FaqItem = {
   resposta: string;
 };
 
+export type PassoItem = {
+  titulo: string;
+  descricao: string;
+};
+
+export type PlanoItem = {
+  nome: string;
+  preco: string;
+  itens: string[];
+  destaque?: boolean;
+};
+
+export type CatalogoItem = {
+  nome: string;
+  preco: string;
+  tag?: string;
+  descricao?: string;
+};
+
+export type NumeroAutoridade = {
+  label: string;
+  valor: string;
+};
+
+export type CalculadoraConfig = {
+  titulo: string;
+  opcoes: { label: string; valorBase: string }[];
+};
+
 export type ConteudoSite = {
   headline: string;
   subheadline: string;
@@ -26,13 +67,23 @@ export type ConteudoSite = {
   servicos: ServicoItem[];
   diferenciais: string[];
   ctaTexto: string;
-  /** 3 niche-aligned fictional testimonials */
   depoimentos: DepoimentoItem[];
-  /** 4 niche-specific FAQ items */
   faq: FaqItem[];
-  /** Segment + style matched palette */
   corPrimaria: string;
   corSecundaria: string;
+  /** Anti-generic personalization (persisted in conteudo_json only) */
+  objetivo: ObjetivoSite;
+  arquitetura: ArquiteturaSite;
+  paletaPreset: PaletaPreset;
+  modulos: ModuloSite[];
+  comoFunciona: PassoItem[];
+  planos: PlanoItem[];
+  catalogo: CatalogoItem[];
+  numerosAutoridade: NumeroAutoridade[];
+  urgenciaTexto: string;
+  calculadora: CalculadoraConfig;
+  horarioFuncionamento: string;
+  enderecoSugestao: string;
 };
 
 export type SiteRecord = {
@@ -66,13 +117,32 @@ export function normalizeHex(
   return fallback;
 }
 
+function arquiteturaFromEstilo(estilo: EstiloSite): ArquiteturaSite {
+  if (estilo === "Moderno Escuro") return "tech_conversao";
+  if (estilo === "Acolhedor Local") return "editorial_luxo";
+  return "impacto_local";
+}
+
 /** Fill missing AI fields so older previews still render. */
 export function withContentDefaults(
   raw: Partial<ConteudoSite> | null | undefined,
   fallbacks?: { cidade?: string; estilo?: EstiloSite },
 ): ConteudoSite {
   const estilo = fallbacks?.estilo || "Limpo Corporativo";
-  const palette =
+  const arquitetura: ArquiteturaSite = isArquitetura(raw?.arquitetura)
+    ? raw!.arquitetura!
+    : arquiteturaFromEstilo(estilo);
+  const objetivo: ObjetivoSite = isObjetivo(raw?.objetivo)
+    ? raw!.objetivo!
+    : "orcamentos";
+  const paletaPreset: PaletaPreset = isPaletaPreset(raw?.paletaPreset)
+    ? raw!.paletaPreset!
+    : "verde_esmeralda";
+  const presetColors = paletteFromPreset(
+    paletaPreset,
+    typeof raw?.corPrimaria === "string" ? raw.corPrimaria : undefined,
+  );
+  const fallbackPalette =
     estilo === "Moderno Escuro"
       ? { corPrimaria: "#0f766e", corSecundaria: "#fbbf24" }
       : estilo === "Acolhedor Local"
@@ -87,6 +157,15 @@ export function withContentDefaults(
     ? raw!.depoimentos
     : [];
   const faq = Array.isArray(raw?.faq) ? raw!.faq : [];
+  const comoFunciona = Array.isArray(raw?.comoFunciona) ? raw!.comoFunciona : [];
+  const planos = Array.isArray(raw?.planos) ? raw!.planos : [];
+  const catalogo = Array.isArray(raw?.catalogo) ? raw!.catalogo : [];
+  const numeros = Array.isArray(raw?.numerosAutoridade)
+    ? raw!.numerosAutoridade
+    : [];
+  const calcOpcoes = Array.isArray(raw?.calculadora?.opcoes)
+    ? raw!.calculadora!.opcoes
+    : [];
 
   return {
     headline: String(raw?.headline || "Sua marca no Google, pronta para vender"),
@@ -169,7 +248,145 @@ export function withContentDefaults(
         pergunta: String(f?.pergunta || "Pergunta"),
         resposta: String(f?.resposta || ""),
       })),
-    corPrimaria: normalizeHex(raw?.corPrimaria, palette.corPrimaria),
-    corSecundaria: normalizeHex(raw?.corSecundaria, palette.corSecundaria),
+    corPrimaria: normalizeHex(
+      raw?.corPrimaria,
+      presetColors.primary || fallbackPalette.corPrimaria,
+    ),
+    corSecundaria: normalizeHex(
+      raw?.corSecundaria,
+      presetColors.secondary || fallbackPalette.corSecundaria,
+    ),
+    objetivo,
+    arquitetura,
+    paletaPreset,
+    modulos: parseModulos(raw?.modulos),
+    comoFunciona: (
+      comoFunciona.length
+        ? comoFunciona
+        : [
+            {
+              titulo: "Conte o que precisa",
+              descricao: "Envie detalhes pelo WhatsApp em poucos minutos.",
+            },
+            {
+              titulo: "Receba a proposta",
+              descricao: "Alinhamos prazo, escopo e investimento com clareza.",
+            },
+            {
+              titulo: "Começamos juntos",
+              descricao: "Execução com acompanhamento e suporte local.",
+            },
+          ]
+    )
+      .slice(0, 3)
+      .map((p) => ({
+        titulo: String(p?.titulo || "Passo"),
+        descricao: String(p?.descricao || ""),
+      })),
+    planos: (
+      planos.length
+        ? planos
+        : [
+            {
+              nome: "Essencial",
+              preco: "Sob consulta",
+              itens: ["Atendimento ágil", "Escopo claro", "Suporte local"],
+            },
+            {
+              nome: "Completo",
+              preco: "Sob consulta",
+              itens: ["Tudo do Essencial", "Prioridade", "Acompanhamento"],
+              destaque: true,
+            },
+            {
+              nome: "Premium",
+              preco: "Sob consulta",
+              itens: ["Tudo do Completo", "Consultoria", "Extras sob medida"],
+            },
+          ]
+    )
+      .slice(0, 4)
+      .map((p) => ({
+        nome: String(p?.nome || "Plano"),
+        preco: String(p?.preco || "Sob consulta"),
+        itens: Array.isArray(p?.itens)
+          ? p.itens.slice(0, 5).map(String)
+          : [],
+        destaque: Boolean(p?.destaque),
+      })),
+    catalogo: (
+      catalogo.length
+        ? catalogo
+        : [
+            {
+              nome: "Item destaque",
+              preco: "Sob consulta",
+              tag: "Popular",
+              descricao: "Opção mais pedida pelos clientes locais.",
+            },
+            {
+              nome: "Combo da casa",
+              preco: "Sob consulta",
+              tag: "Oferta",
+              descricao: "Melhor custo-benefício para começar.",
+            },
+            {
+              nome: "Premium",
+              preco: "Sob consulta",
+              descricao: "Experiência completa com acabamento superior.",
+            },
+          ]
+    )
+      .slice(0, 6)
+      .map((c) => ({
+        nome: String(c?.nome || "Produto"),
+        preco: String(c?.preco || "Sob consulta"),
+        tag: c?.tag ? String(c.tag) : undefined,
+        descricao: c?.descricao ? String(c.descricao) : undefined,
+      })),
+    numerosAutoridade: (
+      numeros.length
+        ? numeros
+        : [
+            { label: "Anos de experiência", valor: "10+" },
+            { label: "Clientes atendidos", valor: "500+" },
+            { label: "Avaliação média", valor: "4.9" },
+          ]
+    )
+      .slice(0, 4)
+      .map((n) => ({
+        label: String(n?.label || "Número"),
+        valor: String(n?.valor || "—"),
+      })),
+    urgenciaTexto: String(
+      raw?.urgenciaTexto ||
+        "Oferta especial desta semana — fale agora no WhatsApp e garanta condições exclusivas.",
+    ),
+    calculadora: {
+      titulo: String(
+        raw?.calculadora?.titulo || "Simule um orçamento rápido",
+      ),
+      opcoes: (
+        calcOpcoes.length
+          ? calcOpcoes
+          : [
+              { label: "Serviço básico", valorBase: "A partir de R$ 99" },
+              { label: "Serviço completo", valorBase: "A partir de R$ 249" },
+              { label: "Pacote premium", valorBase: "Sob consulta" },
+            ]
+      )
+        .slice(0, 5)
+        .map((o) => ({
+          label: String(o?.label || "Opção"),
+          valorBase: String(o?.valorBase || "Sob consulta"),
+        })),
+    },
+    horarioFuncionamento: String(
+      raw?.horarioFuncionamento || "Seg–Sáb · 08h às 18h",
+    ),
+    enderecoSugestao: String(
+      raw?.enderecoSugestao ||
+        `Atendimento em ${fallbacks?.cidade || "sua cidade"} e região`,
+    ),
   };
 }

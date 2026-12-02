@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
 import { generateSiteContent } from "@/lib/saas/gemini";
 import {
+  estiloFromArquitetura,
+  isArquitetura,
+  isObjetivo,
+  isPaletaPreset,
+  parseModulos,
+  paletteFromPreset,
+  type ArquiteturaSite,
+  type ObjetivoSite,
+  type PaletaPreset,
+} from "@/lib/saas/personalization";
+import {
   ensureSiteImagesBucket,
   resolveImageUrl,
 } from "@/lib/saas/site-images";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
-import type { EstiloSite } from "@/lib/saas/types";
-import { ESTILOS } from "@/lib/saas/types";
+import { normalizeHex } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -32,8 +42,22 @@ export async function POST(request: Request) {
       .trim()
       .toLowerCase()
       .replace(/\.com\.br$/i, "");
-    const estilo = String(form.get("estilo") || "").trim() as EstiloSite;
     const descricao = String(form.get("descricao") || "").trim();
+
+    const objetivoRaw = String(form.get("objetivo") || "orcamentos").trim();
+    const arquiteturaRaw = String(
+      form.get("arquitetura") || "impacto_local",
+    ).trim();
+    const paletaRaw = String(form.get("paletaPreset") || "verde_esmeralda").trim();
+    const corCustom = String(form.get("corPrimaria") || "").trim();
+    const modulosRaw = String(form.get("modulos") || "[]");
+
+    let modulosParsed: unknown = [];
+    try {
+      modulosParsed = JSON.parse(modulosRaw);
+    } catch {
+      modulosParsed = [];
+    }
 
     if (!nomeEmpresa || !whatsapp || !cidade || !dominioBase || !descricao) {
       return NextResponse.json(
@@ -42,9 +66,26 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!ESTILOS.includes(estilo)) {
-      return NextResponse.json({ error: "Estilo inválido." }, { status: 400 });
-    }
+    const objetivo: ObjetivoSite = isObjetivo(objetivoRaw)
+      ? objetivoRaw
+      : "orcamentos";
+    const arquitetura: ArquiteturaSite = isArquitetura(arquiteturaRaw)
+      ? arquiteturaRaw
+      : "impacto_local";
+    const paletaPreset: PaletaPreset = isPaletaPreset(paletaRaw)
+      ? paletaRaw
+      : "verde_esmeralda";
+    const modulos = parseModulos(modulosParsed);
+    const estilo = estiloFromArquitetura(arquitetura);
+    const preset = paletteFromPreset(
+      paletaPreset,
+      normalizeHex(corCustom, "#059669"),
+    );
+    const corPrimaria = normalizeHex(
+      paletaPreset === "custom" ? corCustom : preset.primary,
+      preset.primary,
+    );
+    const corSecundaria = preset.secondary;
 
     const images = form
       .getAll("imagens")
@@ -55,7 +96,6 @@ export async function POST(request: Request) {
     const folder = `${Date.now()}-${slugify(nomeEmpresa) || "empresa"}`;
     const imagensUrls: string[] = [];
 
-    // Prefer Storage; if bucket create fails, still continue with Data URL fallback.
     const bucket = await ensureSiteImagesBucket(supabase);
     if (!bucket.ok) {
       console.warn(
@@ -86,6 +126,12 @@ export async function POST(request: Request) {
       cidade,
       estilo,
       descricao,
+      objetivo,
+      arquitetura,
+      paletaPreset,
+      corPrimaria,
+      corSecundaria,
+      modulos,
     });
 
     const dominio = `${dominioBase}.com.br`;
