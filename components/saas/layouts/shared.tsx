@@ -78,7 +78,19 @@ export function ModulesBlock({
           </h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {content.catalogo.map((item) => (
-              <article key={item.id || item.nome} className={`rounded-3xl p-5 ${card}`}>
+              <article
+                key={item.id || item.nome}
+                className={`overflow-hidden rounded-3xl ${card}`}
+              >
+                {item.imagemUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.imagemUrl}
+                    alt={item.nome}
+                    className="aspect-[4/3] w-full object-cover"
+                  />
+                ) : null}
+                <div className="p-5">
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="text-lg font-semibold">{item.nome}</h3>
                   {item.destaque && (
@@ -108,6 +120,7 @@ export function ModulesBlock({
                 >
                   Pedir no WhatsApp
                 </a>
+                </div>
               </article>
             ))}
           </div>

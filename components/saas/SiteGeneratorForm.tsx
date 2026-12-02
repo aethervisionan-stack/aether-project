@@ -83,7 +83,14 @@ export function SiteGeneratorForm() {
     "galeria_faq",
   ]);
   const [catalogDrafts, setCatalogDrafts] = useState<ManualCatalogDraft[]>([
-    { nome: "", preco: "", categoria: "Mais Pedidos", descricao: "" },
+    {
+      nome: "",
+      preco: "",
+      categoria: "Mais Pedidos",
+      descricao: "",
+      imagemFile: null,
+      imagemPreviewUrl: undefined,
+    },
   ]);
   const [images, setImages] = useState<PreviewImage[]>([]);
   const [domainOk, setDomainOk] = useState(false);
@@ -235,13 +242,29 @@ export function SiteGeneratorForm() {
         ]),
       );
       form.set("recursosVendas", JSON.stringify(recursosForApi));
-      form.set("catalogoManual", JSON.stringify(catalogDrafts));
+      // Serialize drafts without File blobs
+      form.set(
+        "catalogoManual",
+        JSON.stringify(
+          catalogDrafts.map(({ nome, preco, categoria, descricao }) => ({
+            nome,
+            preco,
+            categoria,
+            descricao,
+          })),
+        ),
+      );
       if (tipoSite === "completo" && !chavePix.trim()) {
         throw new Error(
           "No modo Completo Automatizado, informe a chave Pix para receber pagamentos.",
         );
       }
       for (const img of images) form.append("imagens", img.file);
+      catalogDrafts.forEach((draft, index) => {
+        if (draft.imagemFile) {
+          form.append(`catalogoImagem_${index}`, draft.imagemFile);
+        }
+      });
 
       const res = await fetch("/api/generate-site", {
         method: "POST",
@@ -664,6 +687,8 @@ export function SiteGeneratorForm() {
                     preco: "",
                     categoria: "Mais Pedidos",
                     descricao: "",
+                    imagemFile: null,
+                    imagemPreviewUrl: undefined,
                   },
                 ])
               }
@@ -674,7 +699,7 @@ export function SiteGeneratorForm() {
           </div>
           <p className="mb-3 text-xs text-[var(--vt-muted)]">
             Deixe em branco para a IA montar um catálogo completo com preços
-            sugeridos.
+            sugeridos. Você pode anexar uma foto por item.
           </p>
           <div className="space-y-3">
             {catalogDrafts.map((row, index) => (
@@ -714,6 +739,68 @@ export function SiteGeneratorForm() {
                   className="vitrine-input"
                   disabled={loading}
                 />
+                <div className="flex items-center gap-2 sm:col-span-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[var(--vt-line)] bg-white/80 px-3 py-2 text-xs font-semibold text-[var(--vt-muted)]">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={loading}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        e.target.value = "";
+                        setCatalogDrafts((prev) =>
+                          prev.map((d, i) => {
+                            if (i !== index) return d;
+                            if (d.imagemPreviewUrl) {
+                              URL.revokeObjectURL(d.imagemPreviewUrl);
+                            }
+                            return {
+                              ...d,
+                              imagemFile: file,
+                              imagemPreviewUrl: file
+                                ? URL.createObjectURL(file)
+                                : undefined,
+                            };
+                          }),
+                        );
+                      }}
+                    />
+                    {row.imagemPreviewUrl ? "Trocar foto" : "Anexar foto"}
+                  </label>
+                  {row.imagemPreviewUrl && (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={row.imagemPreviewUrl}
+                        alt=""
+                        className="size-10 rounded-lg object-cover"
+                      />
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() =>
+                          setCatalogDrafts((prev) =>
+                            prev.map((d, i) => {
+                              if (i !== index) return d;
+                              if (d.imagemPreviewUrl) {
+                                URL.revokeObjectURL(d.imagemPreviewUrl);
+                              }
+                              return {
+                                ...d,
+                                imagemFile: null,
+                                imagemPreviewUrl: undefined,
+                              };
+                            }),
+                          )
+                        }
+                        className="text-xs font-semibold text-red-600"
+                      >
+                        Remover
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -741,7 +828,7 @@ export function SiteGeneratorForm() {
             Imagens (logo + até 4 fotos)
           </label>
           <span className="text-xs text-[var(--vt-muted)]">
-            {images.length}/5
+            {images.length}/5 · opcional — IA gera se vazio
           </span>
         </div>
         <input

@@ -281,6 +281,7 @@ export function TransactionPanel({
           preco: 29.9,
           categoria: "Mais Pedidos",
           destaque: false,
+          imagemUrl: undefined,
         },
       ],
     });
@@ -399,8 +400,17 @@ export function TransactionPanel({
             {filtered.map((item) => (
               <article
                 key={item.id}
-                className="flex flex-col rounded-3xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
               >
+                {item.imagemUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.imagemUrl}
+                    alt={item.nome}
+                    className="aspect-[4/3] w-full object-cover"
+                  />
+                ) : null}
+                <div className="flex flex-1 flex-col p-4">
                 <div className="mb-3 flex items-start justify-between gap-2">
                   {ownerMode ? (
                     <input
@@ -487,6 +497,7 @@ export function TransactionPanel({
                       </button>
                     </div>
                   )}
+                </div>
                 </div>
               </article>
             ))}

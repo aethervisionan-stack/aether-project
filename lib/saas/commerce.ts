@@ -42,6 +42,8 @@ export type CatalogoProduto = {
   preco: number;
   categoria: string;
   destaque: boolean;
+  /** Optional product photo (storage URL or data URL) */
+  imagemUrl?: string;
 };
 
 export const RECURSOS_VENDAS: {
@@ -176,6 +178,7 @@ export function normalizeCatalogo(
   return raw.slice(0, 12).map((item, index) => {
     const row = (item || {}) as Record<string, unknown>;
     const nome = String(row.nome || `Item ${index + 1}`);
+    const imagemUrl = String(row.imagemUrl || row.imagem || "").trim();
     return {
       id: String(row.id || slugId("item", nome, index)),
       nome,
@@ -183,6 +186,7 @@ export function normalizeCatalogo(
       preco: parsePriceInput(row.preco),
       categoria: String(row.categoria || "Geral"),
       destaque: Boolean(row.destaque),
+      ...(imagemUrl ? { imagemUrl } : {}),
     };
   });
 }
@@ -192,6 +196,10 @@ export type ManualCatalogDraft = {
   preco: string;
   categoria: string;
   descricao: string;
+  /** Local object URL for UI preview only */
+  imagemPreviewUrl?: string;
+  /** Optional attached File (client-side only; not JSON-serialized) */
+  imagemFile?: File | null;
 };
 
 export function draftsToCatalog(

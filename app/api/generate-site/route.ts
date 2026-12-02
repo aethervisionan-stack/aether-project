@@ -3,9 +3,14 @@ import {
   draftsToCatalog,
   parseRecursos,
   parseTipoSite,
+  type CatalogoProduto,
   type ManualCatalogDraft,
 } from "@/lib/saas/commerce";
 import { generateSiteContent } from "@/lib/saas/gemini";
+import {
+  generateSiteImagesFromDescription,
+  renderCatalogProductImage,
+} from "@/lib/saas/generate-site-images";
 import {
   estiloFromArquitetura,
   isArquitetura,
@@ -192,6 +197,55 @@ export async function POST(request: Request) {
       imagensUrls.push(resolved.url);
     }
 
+    // No uploads → synthesize usable gallery from the company description
+    if (imagensUrls.length === 0 && descricao) {
+      try {
+        const generated = await generateSiteImagesFromDescription({
+          nomeEmpresa,
+          cidade,
+          descricao,
+          corPrimaria,
+          corSecundaria,
+          count: 4,
+        });
+        console.log(
+          `[generate-site] auto images via ${generated.via} (${generated.buffers.length})`,
+        );
+        for (let i = 0; i < generated.buffers.length; i++) {
+          const buffer = generated.buffers[i];
+          const resolved = await resolveImageUrl({
+            supabase,
+            buffer,
+            contentType: "image/jpeg",
+            path: `${folder}/auto-${i + 1}.jpg`,
+            storageEnabled,
+          });
+          imagensUrls.push(resolved.url);
+        }
+      } catch (imgErr) {
+        console.warn("[generate-site] auto image generation failed:", imgErr);
+      }
+    }
+
+    // Manual catalog item photos: catalogoImagem_0, catalogoImagem_1, …
+    const catalogPhotoByIndex = new Map<number, string>();
+    for (const [key, value] of form.entries()) {
+      const match = /^catalogoImagem_(\d+)$/.exec(key);
+      if (!match) continue;
+      if (!(value instanceof File) || value.size <= 0) continue;
+      const index = Number.parseInt(match[1], 10);
+      const ext = value.name.split(".").pop()?.toLowerCase() || "jpg";
+      const buffer = Buffer.from(await value.arrayBuffer());
+      const resolved = await resolveImageUrl({
+        supabase,
+        buffer,
+        contentType: value.type || "image/jpeg",
+        path: `${folder}/catalog-${index}.${ext}`,
+        storageEnabled,
+      });
+      catalogPhotoByIndex.set(index, resolved.url);
+    }
+
     let conteudo;
     try {
       conteudo = await generateSiteContent({
@@ -262,6 +316,86 @@ export async function POST(request: Request) {
       tokenWhatsappApi: tipoSite === "completo" ? tokenWhatsappApi : "",
       recursosVendas,
     };
+
+    // Attach manual catalog photos (by draft index) + fill missing product images
+    {
+      const namedDraftIndexes = (Array.isArray(catalogoParsed)
+        ? (catalogoParsed as ManualCatalogDraft[])
+        : []
+      )
+        .map((d, index) => ({ index, nome: String(d?.nome || "").trim() }))
+        .filter((d) => d.nome);
+
+      let catalogo: CatalogoProduto[] = Array.isArray(conteudo.catalogo)
+        ? [...conteudo.catalogo]
+        : [];
+
+      // Map uploaded photos onto matching named drafts / catalog rows
+      for (const draft of namedDraftIndexes) {
+        const url = catalogPhotoByIndex.get(draft.index);
+        if (!url) continue;
+        const hit = catalogo.findIndex(
+          (c) =>
+            c.nome.trim().toLowerCase() === draft.nome.toLowerCase() ||
+            c.id.includes(slugify(draft.nome)),
+        );
+        if (hit >= 0) {
+          catalogo[hit] = { ...catalogo[hit], imagemUrl: url };
+        } else if (draft.index < catalogo.length) {
+          catalogo[draft.index] = {
+            ...catalogo[draft.index],
+            imagemUrl: url,
+          };
+        }
+      }
+
+      // Also apply by raw draft index order for filled rows
+      let filled = 0;
+      for (let i = 0; i < (Array.isArray(catalogoParsed) ? catalogoParsed.length : 0); i++) {
+        const url = catalogPhotoByIndex.get(i);
+        if (!url) continue;
+        const draft = (catalogoParsed as ManualCatalogDraft[])[i];
+        if (!draft?.nome?.trim()) continue;
+        if (filled < catalogo.length && !catalogo[filled]?.imagemUrl) {
+          catalogo[filled] = { ...catalogo[filled], imagemUrl: url };
+        }
+        filled += 1;
+      }
+
+      // Ensure every catalog item carries a usable image URL
+      for (let i = 0; i < catalogo.length; i++) {
+        const item = catalogo[i];
+        if (item.imagemUrl) continue;
+        const recycled =
+          imagensUrls.length > 1
+            ? imagensUrls[1 + (i % Math.max(1, imagensUrls.length - 1))]
+            : imagensUrls[0];
+        try {
+          const buffer = await renderCatalogProductImage({
+            nome: item.nome,
+            descricao: item.descricao,
+            primary: corPrimaria,
+            secondary: corSecundaria,
+            seed: i + 21,
+          });
+          const resolved = await resolveImageUrl({
+            supabase,
+            buffer,
+            contentType: "image/jpeg",
+            path: `${folder}/product-${i + 1}.jpg`,
+            storageEnabled,
+          });
+          catalogo[i] = { ...item, imagemUrl: resolved.url };
+        } catch (prodErr) {
+          console.warn("[generate-site] catalog product image failed:", prodErr);
+          if (recycled) {
+            catalogo[i] = { ...item, imagemUrl: recycled };
+          }
+        }
+      }
+
+      conteudo = { ...conteudo, catalogo };
+    }
 
     const dominio = `${dominioBase}.com.br`;
 

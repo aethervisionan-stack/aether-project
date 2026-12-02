@@ -50,7 +50,8 @@ Responda APENAS com JSON válido (sem markdown e sem texto fora do JSON), no for
       "descricao": string,
       "preco": number,
       "categoria": string,
-      "destaque": boolean
+      "destaque": boolean,
+      "imagemUrl": string
     }
   ],
   "numerosAutoridade": [
@@ -71,6 +72,7 @@ Regras:
 - Adapte o tom visual à ARQUITETURA (editorial luxo / tech conversão / impacto local).
 - Use a PALETA/COR informada: corPrimaria e corSecundaria em hex (#RRGGBB).
 - catalogo: 6 a 8 itens. preco deve ser NUMBER em BRL (ex.: 49.9). Categorias reais: "Mais Pedidos", "Serviços Principais", "Combos", etc.
+- catalogo.imagemUrl: deixe "" (vazio) — fotos são anexadas no servidor; preserve imagemUrl se o item manual já trouxer URL.
 - Se o usuário enviou itens manuais, USE-OS como base e melhore só as descrições (não invente preços diferentes sem necessidade).
 - Se NÃO houver itens manuais, invente um cardápio/catálogo completo e persuasivo com preços sugeridos realistas.
 - servicos: 3 ou 4. diferenciais: 3. depoimentos: 3. faq: 4.
