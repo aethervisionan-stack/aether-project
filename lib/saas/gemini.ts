@@ -137,6 +137,7 @@ export async function generateSiteContent(input: {
   catalogoManual: CatalogoProduto[];
   tipoSite?: "vitrine" | "completo";
   modoPrincipal?: "site" | "loja";
+  templateLoja?: import("./commerce").TemplateLoja;
   tokenGateway?: string;
   tokenWhatsappApi?: string;
 }): Promise<ConteudoSite> {
@@ -228,6 +229,7 @@ export async function generateSiteContent(input: {
       recursosVendas: input.recursosVendas,
       tipoSite: input.tipoSite || "vitrine",
       modoPrincipal: input.modoPrincipal || "site",
+      templateLoja: input.templateLoja || "delivery_rapido",
       tokenGateway: input.tokenGateway || "",
       tokenWhatsappApi: input.tokenWhatsappApi || "",
       catalogo: input.modoPrincipal === "site" ? [] : catalogo,

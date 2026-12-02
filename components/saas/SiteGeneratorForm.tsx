@@ -26,10 +26,12 @@ import {
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
   MODOS_PRINCIPAIS,
+  TEMPLATES_LOJA,
   tipoSiteFromModo,
   type ManualCatalogDraft,
   type ModoPrincipal,
   type RecursoVenda,
+  type TemplateLoja,
 } from "@/lib/saas/commerce";
 import {
   ARQUITETURAS,
@@ -101,6 +103,8 @@ export function SiteGeneratorForm() {
     useState<PaletaPreset>("verde_esmeralda");
   const [corCustom, setCorCustom] = useState("#0d9488");
   const [modoPrincipal, setModoPrincipal] = useState<ModoPrincipal>("loja");
+  const [templateLoja, setTemplateLoja] =
+    useState<TemplateLoja>("delivery_rapido");
   const [chavePix, setChavePix] = useState("");
   const [catalogDrafts, setCatalogDrafts] = useState<ManualCatalogDraft[]>([
     emptyDraft(),
@@ -273,8 +277,22 @@ export function SiteGeneratorForm() {
         ),
       );
       form.set("modoPrincipal", modoPrincipal);
+      form.set("templateLoja", templateLoja);
       form.set("tipoSite", tipoSiteFromModo(modoPrincipal));
       form.set("chavePix", modoPrincipal === "loja" ? chavePix.trim() : "");
+      // Nudge palette from template on create
+      if (modoPrincipal === "loja") {
+        if (templateLoja === "delivery_rapido") {
+          form.set("corPrimaria", "#ea580c");
+          form.set("paletaPreset", "custom");
+        } else if (templateLoja === "cardapio_gourmet") {
+          form.set("corPrimaria", "#d4a017");
+          form.set("paletaPreset", "custom");
+        } else if (templateLoja === "vitrine_moderna") {
+          form.set("corPrimaria", "#0f172a");
+          form.set("paletaPreset", "custom");
+        }
+      }
       form.set("tokenGateway", "");
       form.set("tokenWhatsappApi", "");
       const recursos: RecursoVenda[] =
@@ -447,6 +465,41 @@ export function SiteGeneratorForm() {
                 );
               })}
             </div>
+            {modoPrincipal === "loja" && (
+              <div className="space-y-2 pt-2">
+                <p className="text-sm font-medium text-slate-700">
+                  Template da loja
+                </p>
+                {TEMPLATES_LOJA.map((t) => {
+                  const selected = templateLoja === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setTemplateLoja(t.id)}
+                      className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                        selected
+                          ? "border-slate-900 bg-white shadow-sm"
+                          : "border-slate-200/80 bg-slate-50/80"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-900">
+                          {t.title}
+                        </span>
+                        <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                          {t.badge}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs text-slate-500">
+                        {t.blurb}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
 

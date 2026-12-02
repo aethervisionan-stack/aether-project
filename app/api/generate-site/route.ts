@@ -3,6 +3,7 @@ import {
   draftsToCatalog,
   parseModoPrincipal,
   parseRecursos,
+  parseTemplateLoja,
   tipoSiteFromModo,
   type CatalogoProduto,
   type ManualCatalogDraft,
@@ -64,6 +65,9 @@ export async function POST(request: Request) {
     const chavePix = String(form.get("chavePix") || "").trim();
     const modoPrincipal = parseModoPrincipal(
       String(form.get("modoPrincipal") || form.get("tipoSite") || "site"),
+    );
+    const templateLoja = parseTemplateLoja(
+      String(form.get("templateLoja") || "delivery_rapido"),
     );
     const tipoSite = tipoSiteFromModo(modoPrincipal);
     const tokenGateway = String(form.get("tokenGateway") || "").trim();
@@ -239,6 +243,7 @@ export async function POST(request: Request) {
         catalogoManual: manualForAi,
         tipoSite,
         modoPrincipal,
+        templateLoja,
         tokenGateway,
         tokenWhatsappApi,
       });
@@ -271,6 +276,7 @@ export async function POST(request: Request) {
           recursosVendas,
           tipoSite,
           modoPrincipal,
+          templateLoja,
           tokenGateway,
           tokenWhatsappApi,
           corPrimaria,
@@ -290,6 +296,7 @@ export async function POST(request: Request) {
     conteudo = {
       ...conteudo,
       modoPrincipal,
+      templateLoja,
       tipoSite,
       chavePix: modoPrincipal === "loja" ? chavePix : conteudo.chavePix || "",
       tokenGateway: modoPrincipal === "loja" ? tokenGateway : "",

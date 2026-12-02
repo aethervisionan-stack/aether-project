@@ -16,7 +16,9 @@ import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import {
   cityToMerchantCity,
   formatBRL,
+  themeForTemplateLoja,
   type CatalogoProduto,
+  type LojaTemplateTheme,
 } from "@/lib/saas/commerce";
 import { buildPixCopyPaste } from "@/lib/pix";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
@@ -30,6 +32,7 @@ type Props = {
   content: ConteudoSite;
   onContentChange?: (next: ConteudoSite) => void;
   ownerMode?: boolean;
+  theme?: LojaTemplateTheme;
 };
 
 export function TransactionPanel({
@@ -37,6 +40,7 @@ export function TransactionPanel({
   content,
   onContentChange,
   ownerMode = false,
+  theme: themeProp,
 }: Props) {
   const isCompleto =
     content.modoPrincipal === "loja" || content.tipoSite === "completo";
@@ -46,8 +50,13 @@ export function TransactionPanel({
   const scheduleOn =
     content.modoPrincipal !== "loja" &&
     content.recursosVendas.includes("agendamento_online");
-  const primary = content.corPrimaria;
-  const secondary = content.corSecundaria;
+  const theme = themeProp || themeForTemplateLoja(content.templateLoja);
+  const primary = content.corPrimaria || theme.accentFallback;
+  const secondary = content.corSecundaria || theme.accentFallback;
+  const cardClass = theme.dark
+    ? "border border-white/10 bg-[#141414] text-stone-100"
+    : "border border-slate-200 bg-white text-slate-900";
+  const sectionClass = theme.dark ? "bg-transparent" : "bg-white";
 
   const catalog = content.catalogo;
   const categories = useMemo(() => {
@@ -297,7 +306,14 @@ export function TransactionPanel({
   if (!lojaOn && !scheduleOn) return null;
 
   return (
-    <section className="relative z-30 border-t border-black/5 bg-white">
+    <section
+      className="relative z-30"
+      style={{
+        borderTop: `1px solid ${theme.headerBorder}`,
+        background: sectionClass === "bg-white" ? theme.shellBg : "transparent",
+        color: theme.text,
+      }}
+    >
       {paidBanner && (
         <div className="border-b border-emerald-500/30 bg-emerald-50">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -329,14 +345,23 @@ export function TransactionPanel({
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                {isCompleto ? "Loja / Cardápio" : "Vitrine / Catálogo"}
+              <p
+                className="text-xs font-semibold uppercase tracking-[0.16em]"
+                style={{ color: theme.muted }}
+              >
+                {theme.eyebrow}
               </p>
-              <h2 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
+              <h2
+                className={`mt-1 text-3xl font-semibold tracking-tight ${
+                  content.templateLoja === "cardapio_gourmet"
+                    ? "font-serif"
+                    : ""
+                }`}
+              >
                 {isCompleto ? "Peça agora" : "Conheça o cardápio"}
               </h2>
               {!isCompleto && (
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm" style={{ color: theme.muted }}>
                   Sem checkout — fale no WhatsApp ou monte uma lista de
                   interesse.
                 </p>
@@ -346,7 +371,12 @@ export function TransactionPanel({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar item…"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm sm:max-w-xs"
+              className="w-full rounded-xl px-3 py-2 text-sm sm:max-w-xs"
+              style={{
+                border: `1px solid ${theme.cardBorder}`,
+                background: theme.cardBg,
+                color: theme.text,
+              }}
             />
           </div>
 
@@ -407,7 +437,14 @@ export function TransactionPanel({
             {filtered.map((item) => (
               <article
                 key={item.id}
-                className="flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
+                className={`flex flex-col overflow-hidden shadow-sm ${
+                  content.templateLoja === "vitrine_moderna"
+                    ? "rounded-2xl"
+                    : content.templateLoja === "cardapio_gourmet"
+                      ? "rounded-xl"
+                      : "rounded-3xl"
+                } ${cardClass}`}
+                style={{ borderColor: theme.cardBorder, background: theme.cardBg }}
               >
                 {item.imagemUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element

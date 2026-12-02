@@ -63,6 +63,103 @@ export function tipoSiteFromModo(modo: ModoPrincipal): TipoSite {
   return modo === "loja" ? "completo" : "vitrine";
 }
 
+/** Exclusive Loja storefront templates */
+export type TemplateLoja =
+  | "delivery_rapido"
+  | "vitrine_moderna"
+  | "cardapio_gourmet";
+
+export const TEMPLATES_LOJA: {
+  id: TemplateLoja;
+  title: string;
+  blurb: string;
+  badge: string;
+}[] = [
+  {
+    id: "delivery_rapido",
+    title: "Delivery Rápido",
+    blurb: "Estilo iFood: pedidos rápidos, categorias e CTA forte.",
+    badge: "iFood",
+  },
+  {
+    id: "vitrine_moderna",
+    title: "Vitrine Moderna",
+    blurb: "Estilo Shopify: limpo, produto em destaque, checkout leve.",
+    badge: "Shopify",
+  },
+  {
+    id: "cardapio_gourmet",
+    title: "Cardápio Gourmet Dark",
+    blurb: "Dark premium: tipografia elegante e atmosfera de restaurante.",
+    badge: "Dark",
+  },
+];
+
+export function isTemplateLoja(v: unknown): v is TemplateLoja {
+  return TEMPLATES_LOJA.some((t) => t.id === v);
+}
+
+export function parseTemplateLoja(raw: unknown): TemplateLoja {
+  return isTemplateLoja(raw) ? raw : "delivery_rapido";
+}
+
+export type LojaTemplateTheme = {
+  shellBg: string;
+  headerBg: string;
+  headerBorder: string;
+  text: string;
+  muted: string;
+  cardBg: string;
+  cardBorder: string;
+  accentFallback: string;
+  dark: boolean;
+  eyebrow: string;
+};
+
+export function themeForTemplateLoja(id: TemplateLoja): LojaTemplateTheme {
+  if (id === "vitrine_moderna") {
+    return {
+      shellBg: "#fafafa",
+      headerBg: "rgba(255,255,255,0.92)",
+      headerBorder: "rgba(15,23,42,0.08)",
+      text: "#0f172a",
+      muted: "#64748b",
+      cardBg: "#ffffff",
+      cardBorder: "rgba(15,23,42,0.08)",
+      accentFallback: "#0f172a",
+      dark: false,
+      eyebrow: "Loja online",
+    };
+  }
+  if (id === "cardapio_gourmet") {
+    return {
+      shellBg: "#0a0a0a",
+      headerBg: "rgba(18,18,18,0.94)",
+      headerBorder: "rgba(255,255,255,0.08)",
+      text: "#f5f5f4",
+      muted: "#a8a29e",
+      cardBg: "#141414",
+      cardBorder: "rgba(255,255,255,0.08)",
+      accentFallback: "#d4a017",
+      dark: true,
+      eyebrow: "Cardápio gourmet",
+    };
+  }
+  // delivery_rapido
+  return {
+    shellBg: "#fff7ed",
+    headerBg: "rgba(255,255,255,0.95)",
+    headerBorder: "rgba(234,88,12,0.15)",
+    text: "#1c1917",
+    muted: "#78716c",
+    cardBg: "#ffffff",
+    cardBorder: "rgba(234,88,12,0.12)",
+    accentFallback: "#ea580c",
+    dark: false,
+    eyebrow: "Delivery rápido",
+  };
+}
+
 export type RecursoVenda =
   | "loja"
   | "agendamento_online"

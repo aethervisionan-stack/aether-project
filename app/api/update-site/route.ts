@@ -1,0 +1,240 @@
+import { NextResponse } from "next/server";
+import {
+  normalizeCatalogo,
+  parseModoPrincipal,
+  parseRecursos,
+  parseTemplateLoja,
+  tipoSiteFromModo,
+  type CatalogoProduto,
+} from "@/lib/saas/commerce";
+import {
+  ensureSiteImagesBucket,
+  resolveImageUrl,
+} from "@/lib/saas/site-images";
+import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+function slugify(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 48);
+}
+
+export async function POST(request: Request) {
+  try {
+    const contentType = request.headers.get("content-type") || "";
+    const supabase = getSupabaseAdmin();
+
+    let id = "";
+    let conteudoPartial: Partial<ConteudoSite> = {};
+    let imagensUrls: string[] | undefined;
+    let nomeEmpresa: string | undefined;
+    let whatsapp: string | undefined;
+    let cidade: string | undefined;
+    const catalogPhotoByIndex = new Map<number, string>();
+    const newGalleryFiles: { buffer: Buffer; contentType: string; name: string }[] =
+      [];
+
+    if (contentType.includes("multipart/form-data")) {
+      const form = await request.formData();
+      id = String(form.get("id") || "").trim();
+      const rawConteudo = String(form.get("conteudo_json") || "");
+      if (rawConteudo) {
+        try {
+          conteudoPartial = JSON.parse(rawConteudo) as Partial<ConteudoSite>;
+        } catch {
+          return NextResponse.json(
+            { error: "conteudo_json inválido" },
+            { status: 400 },
+          );
+        }
+      }
+      const rawImagens = String(form.get("imagens_urls") || "");
+      if (rawImagens) {
+        try {
+          const parsed = JSON.parse(rawImagens);
+          if (Array.isArray(parsed)) imagensUrls = parsed.map(String);
+        } catch {
+          /* ignore */
+        }
+      }
+      const ne = String(form.get("nome_empresa") || "").trim();
+      const wa = String(form.get("whatsapp") || "").trim();
+      const ci = String(form.get("cidade") || "").trim();
+      if (ne) nomeEmpresa = ne;
+      if (wa) whatsapp = wa;
+      if (ci) cidade = ci;
+
+      const bucket = await ensureSiteImagesBucket(supabase);
+      const storageEnabled = bucket.ok;
+      const folder = `edit-${id || Date.now()}-${slugify(ne || "site")}`;
+
+      for (const file of form
+        .getAll("imagens")
+        .filter((f): f is File => f instanceof File && f.size > 0)
+        .slice(0, 5)) {
+        const buffer = Buffer.from(await file.arrayBuffer());
+        newGalleryFiles.push({
+          buffer,
+          contentType: file.type || "image/jpeg",
+          name: file.name,
+        });
+      }
+
+      for (const [key, value] of form.entries()) {
+        const match = /^catalogoImagem_(\d+)$/.exec(key);
+        if (!match || !(value instanceof File) || value.size <= 0) continue;
+        const index = Number.parseInt(match[1], 10);
+        const ext = value.name.split(".").pop()?.toLowerCase() || "jpg";
+        const buffer = Buffer.from(await value.arrayBuffer());
+        const resolved = await resolveImageUrl({
+          supabase,
+          buffer,
+          contentType: value.type || "image/jpeg",
+          path: `${folder}/catalog-${index}-${Date.now()}.${ext}`,
+          storageEnabled,
+        });
+        catalogPhotoByIndex.set(index, resolved.url);
+      }
+
+      if (newGalleryFiles.length) {
+        const urls: string[] = Array.isArray(imagensUrls) ? [...imagensUrls] : [];
+        for (let i = 0; i < newGalleryFiles.length; i++) {
+          const file = newGalleryFiles[i];
+          const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+          const resolved = await resolveImageUrl({
+            supabase,
+            buffer: file.buffer,
+            contentType: file.contentType,
+            path: `${folder}/gallery-${Date.now()}-${i}.${ext}`,
+            storageEnabled,
+          });
+          urls.push(resolved.url);
+        }
+        imagensUrls = urls.slice(0, 8);
+      }
+    } else {
+      const body = (await request.json()) as {
+        id?: string;
+        conteudo_json?: Partial<ConteudoSite>;
+        imagens_urls?: string[];
+        nome_empresa?: string;
+        whatsapp?: string;
+        cidade?: string;
+      };
+      id = String(body.id || "").trim();
+      conteudoPartial = body.conteudo_json || {};
+      if (Array.isArray(body.imagens_urls)) {
+        imagensUrls = body.imagens_urls.map(String);
+      }
+      if (body.nome_empresa?.trim()) nomeEmpresa = body.nome_empresa.trim();
+      if (body.whatsapp?.trim()) whatsapp = body.whatsapp.trim();
+      if (body.cidade?.trim()) cidade = body.cidade.trim();
+    }
+
+    if (!id) {
+      return NextResponse.json({ error: "id obrigatório" }, { status: 400 });
+    }
+
+    const { data: existing, error: fetchError } = await supabase
+      .from("sites")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (fetchError || !existing) {
+      return NextResponse.json(
+        { error: fetchError?.message || "Site não encontrado" },
+        { status: 404 },
+      );
+    }
+
+    const merged = withContentDefaults(
+      {
+        ...(existing.conteudo_json as Partial<ConteudoSite>),
+        ...conteudoPartial,
+      },
+      {
+        cidade: cidade || existing.cidade,
+        estilo: existing.estilo,
+      },
+    );
+
+    const modo = parseModoPrincipal(
+      conteudoPartial.modoPrincipal ?? merged.modoPrincipal,
+    );
+    const templateLoja = parseTemplateLoja(
+      conteudoPartial.templateLoja ?? merged.templateLoja,
+    );
+    let catalogo: CatalogoProduto[] = normalizeCatalogo(
+      conteudoPartial.catalogo ?? merged.catalogo,
+    );
+
+    if (catalogPhotoByIndex.size > 0) {
+      catalogo = catalogo.map((item, index) => {
+        const url = catalogPhotoByIndex.get(index);
+        return url ? { ...item, imagemUrl: url } : item;
+      });
+    }
+
+    const conteudo: ConteudoSite = {
+      ...merged,
+      modoPrincipal: modo,
+      templateLoja,
+      tipoSite: tipoSiteFromModo(modo),
+      recursosVendas:
+        modo === "loja"
+          ? Array.from(
+              new Set([
+                ...parseRecursos(merged.recursosVendas).filter((r) => r !== "loja"),
+                "loja" as const,
+                "galeria_faq" as const,
+              ]),
+            )
+          : parseRecursos(merged.recursosVendas).filter((r) => r !== "loja"),
+      catalogo: modo === "loja" ? catalogo : [],
+      chavePix:
+        modo === "loja"
+          ? String(conteudoPartial.chavePix ?? merged.chavePix ?? "").trim()
+          : merged.chavePix,
+    };
+
+    const patch: Record<string, unknown> = {
+      conteudo_json: conteudo,
+    };
+    if (imagensUrls) patch.imagens_urls = imagensUrls;
+    if (nomeEmpresa) patch.nome_empresa = nomeEmpresa;
+    if (whatsapp) patch.whatsapp = whatsapp;
+    if (cidade) patch.cidade = cidade;
+
+    const { data, error } = await supabase
+      .from("sites")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      return NextResponse.json(
+        { error: error?.message || "Falha ao salvar" },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json({
+      id: data.id,
+      site: data,
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Erro ao atualizar o site.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

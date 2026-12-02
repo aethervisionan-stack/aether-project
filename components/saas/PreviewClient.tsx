@@ -42,9 +42,18 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     );
   }
 
+  function applySavedSite(next: SiteRecord) {
+    setSite(next);
+    setLiveContent(
+      withContentDefaults(next.conteudo_json, {
+        cidade: next.cidade,
+        estilo: next.estilo,
+      }),
+    );
+  }
+
   return (
     <>
-      {/* Sleek conversion bar — device + domain only */}
       <div className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 text-slate-900 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <p className="text-sm text-slate-500">
@@ -129,10 +138,15 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       </div>
 
       <PersonalizarVisual
+        site={site}
         content={content}
         onChange={(partial) => patchContent(partial)}
+        onSiteMetaChange={(patch) =>
+          setSite((prev) => ({ ...prev, ...patch }))
+        }
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
+        onSaved={applySavedSite}
       />
 
       <CheckoutModal

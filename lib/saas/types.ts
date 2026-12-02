@@ -2,10 +2,12 @@ import {
   normalizeCatalogo,
   parseModoPrincipal,
   parseRecursos,
+  parseTemplateLoja,
   tipoSiteFromModo,
   type CatalogoProduto,
   type ModoPrincipal,
   type RecursoVenda,
+  type TemplateLoja,
   type TipoSite,
 } from "./commerce";
 import {
@@ -24,6 +26,7 @@ export type {
   CatalogoProduto,
   ModoPrincipal,
   RecursoVenda,
+  TemplateLoja,
   TipoSite,
 } from "./commerce";
 
@@ -109,6 +112,8 @@ export type ConteudoSite = {
   recursosVendas: RecursoVenda[];
   /** Exclusive path: institutional site vs delivery store */
   modoPrincipal: ModoPrincipal;
+  /** Loja storefront template (ignored for Site mode) */
+  templateLoja: TemplateLoja;
   /** Derived cart flag (loja → completo) */
   tipoSite: TipoSite;
   /** Optional payment gateway token (Completo) */
@@ -399,6 +404,7 @@ export function withContentDefaults(
       if (raw?.modoPrincipal != null) return parseModoPrincipal(raw.modoPrincipal);
       return parseModoPrincipal(raw?.tipoSite);
     })(),
+    templateLoja: parseTemplateLoja(raw?.templateLoja),
     tipoSite: (() => {
       const modo =
         raw?.modoPrincipal != null
