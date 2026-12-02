@@ -1,34 +1,28 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Newsreader } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
 
-const display = Newsreader({
-  subsets: ["latin"],
-  variable: "--font-vt-display",
-  display: "swap",
-});
-
-const sans = Manrope({
+const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-vt-sans",
   display: "swap",
 });
 
 export const viewport: Viewport = {
-  themeColor: "#071018",
+  themeColor: "#f8fafc",
   width: "device-width",
   initialScale: 1,
 };
 
 export const metadata: Metadata = {
-  title: "Vitrine — Agência digital para empresas locais em 2 minutos",
+  title: "Vitrine — Site profissional em minutos",
   description:
-    "Crie um site premium para sua empresa local com IA: copy persuasiva, layout mobile e domínio .com.br prontos para converter no WhatsApp.",
+    "Crie um site premium para sua empresa local: modelo, identidade, estilo e vendas em quatro passos.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Crie o site profissional da sua empresa em 2 minutos",
+    title: "Crie o site da sua empresa em minutos",
     description:
-      "Mais de 1.400 empresas já colocaram sua marca no Google com a Vitrine.",
+      "Wizard simples · prévia pronta para converter no WhatsApp.",
     locale: "pt_BR",
     type: "website",
     url: "/",
@@ -39,65 +33,29 @@ export default function Page() {
   return (
     <div
       lang="pt-BR"
-      className={`${display.variable} ${sans.variable} vitrine-shell min-h-screen font-[family-name:var(--font-vt-sans)] antialiased`}
+      className={`${sans.variable} vitrine-shell min-h-screen font-[family-name:var(--font-vt-sans)] antialiased`}
     >
-      <div className="vitrine-atmosphere" aria-hidden>
-        <div className="vitrine-orb vitrine-orb-a" />
-        <div className="vitrine-orb vitrine-orb-b" />
-        <div className="vitrine-grain" />
-      </div>
-
-      <main className="relative mx-auto flex min-h-screen max-w-6xl flex-col px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-        <header className="mb-8 flex items-center justify-between gap-4 sm:mb-10">
-          <p className="font-[family-name:var(--font-vt-display)] text-2xl font-semibold tracking-tight text-[var(--vt-ink)] sm:text-3xl">
+      <main className="relative mx-auto flex min-h-screen max-w-xl flex-col px-4 pb-10 pt-8 sm:px-6">
+        <header className="mb-8 flex items-center justify-between">
+          <p className="text-lg font-semibold tracking-tight text-slate-900">
             Vitrine
           </p>
-          <p className="hidden text-sm text-[var(--vt-muted)] sm:block">
-            Agência digital · IA
-          </p>
+          <p className="text-xs font-medium text-slate-400">4 passos</p>
         </header>
 
-        <section className="grid flex-1 items-start gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:pt-4">
-          <div className="vitrine-hero-copy max-w-xl lg:pt-6">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--vt-accent-strong)]">
-              Presença premium no Google
-            </p>
-            <h1 className="font-[family-name:var(--font-vt-display)] text-[2.15rem] font-semibold leading-[1.08] tracking-tight text-[var(--vt-ink)] sm:text-5xl">
-              Crie o site profissional da sua empresa em 2 minutos
-            </h1>
-            <p className="mt-5 max-w-md text-base leading-relaxed text-[var(--vt-muted)] sm:text-lg">
-              Copy persuasiva, layout mobile e domínio .com.br — uma prévia de
-              agência pronta para converter no WhatsApp.
-            </p>
+        <div className="mb-8">
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+            Seu site profissional, em minutos
+          </h1>
+          <p className="mt-3 max-w-md text-base leading-relaxed text-slate-500">
+            Modelo, identidade, estilo e vendas — uma prévia pronta para o
+            WhatsApp.
+          </p>
+        </div>
 
-            <div className="vitrine-proof mt-8 inline-flex items-center gap-3 rounded-full border border-[var(--vt-line)] bg-white/55 px-4 py-2 text-sm text-[var(--vt-ink)] shadow-[0_10px_30px_rgba(7,16,24,0.06)] backdrop-blur">
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-teal-400 opacity-60" />
-                <span className="relative inline-flex size-2 rounded-full bg-teal-500" />
-              </span>
-              Mais de 1.400 empresas já colocaram sua marca no Google
-            </div>
-
-            <ul className="mt-8 space-y-3 text-sm text-[var(--vt-muted)]">
-              <li className="flex items-center gap-2">
-                <span className="size-1.5 rounded-full bg-[var(--vt-accent)]" />
-                Objetivo, arquitetura e módulos anti-genéricos
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="size-1.5 rounded-full bg-[var(--vt-accent)]" />
-                3 layouts distintos + paleta da sua marca
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="size-1.5 rounded-full bg-[var(--vt-accent)]" />
-                Personalizar Visual ao vivo na prévia
-              </li>
-            </ul>
-          </div>
-
-          <div className="vitrine-panel rounded-[1.75rem] border border-[var(--vt-line)] bg-[var(--vt-panel)] p-5 shadow-[0_30px_80px_rgba(7,16,24,0.12)] backdrop-blur-md sm:p-7">
-            <SiteGeneratorForm />
-          </div>
-        </section>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+          <SiteGeneratorForm />
+        </div>
       </main>
     </div>
   );
