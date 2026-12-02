@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Arquétipo — Descubra o arquétipo que guia sua essência",
-  alternates: { canonical: "/" },
-  robots: { index: false, follow: true },
+  alternates: { canonical: "/arquetipos" },
+  robots: { index: true, follow: true },
 };
 
 export default function ArquetiposLayout({
