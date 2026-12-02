@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { generateSiteContent } from "@/lib/saas/openai";
+import { generateSiteContent } from "@/lib/saas/gemini";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import type { EstiloSite } from "@/lib/saas/types";
 import { ESTILOS } from "@/lib/saas/types";
