@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { Manrope, Newsreader } from "next/font/google";
 import { notFound } from "next/navigation";
 import { PreviewClient } from "@/components/saas/PreviewClient";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
-import type { SiteRecord } from "@/lib/saas/types";
+import {
+  withContentDefaults,
+  type SiteRecord,
+} from "@/lib/saas/types";
 
-const display = Fraunces({
+const display = Newsreader({
   subsets: ["latin"],
   variable: "--font-vt-display",
   display: "swap",
 });
 
-const sans = Outfit({
+const sans = Manrope({
   subsets: ["latin"],
   variable: "--font-vt-sans",
   display: "swap",
@@ -33,7 +36,14 @@ async function loadSite(id: string): Promise<SiteRecord | null> {
       .maybeSingle();
 
     if (error || !data) return null;
-    return data as SiteRecord;
+    const record = data as SiteRecord;
+    return {
+      ...record,
+      conteudo_json: withContentDefaults(record.conteudo_json, {
+        cidade: record.cidade,
+        estilo: record.estilo,
+      }),
+    };
   } catch {
     return null;
   }
@@ -47,9 +57,23 @@ export async function generateMetadata({
   if (!site) {
     return { title: "Prévia do site" };
   }
+  const content = withContentDefaults(site.conteudo_json, {
+    cidade: site.cidade,
+    estilo: site.estilo,
+  });
+  const title = `${site.nome_empresa} em ${site.cidade} | Site oficial`;
+  const description =
+    content.subheadline ||
+    `${site.nome_empresa} em ${site.cidade}. Atendimento local e orçamento pelo WhatsApp.`;
   return {
-    title: `Prévia · ${site.nome_empresa}`,
-    description: site.conteudo_json?.subheadline || `Prévia de ${site.dominio}`,
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      locale: "pt_BR",
+      type: "website",
+    },
   };
 }
 

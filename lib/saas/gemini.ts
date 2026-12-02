@@ -1,21 +1,46 @@
 import { GoogleGenAI } from "@google/genai";
-import type { ConteudoSite, EstiloSite } from "./types";
+import {
+  withContentDefaults,
+  type ConteudoSite,
+  type EstiloSite,
+} from "./types";
 
-const SYSTEM_PROMPT = `Você é um copywriter sênior especializado em sites de empresas locais brasileiras.
-Responda APENAS com JSON válido (sem markdown), no formato:
+const SYSTEM_PROMPT = `Você é um Senior Copywriter de agência digital premium, especializado em empresas locais brasileiras de alta conversão (Google + WhatsApp).
+
+Responda APENAS com JSON válido (sem markdown e sem texto fora do JSON), no formato:
 {
   "headline": string,
   "subheadline": string,
   "sobreNos": string,
   "servicos": [{ "titulo": string, "descricao": string }],
   "diferenciais": [string, string, string],
-  "ctaTexto": string
+  "ctaTexto": string,
+  "depoimentos": [
+    { "nome": string, "cargo": string, "texto": string },
+    { "nome": string, "cargo": string, "texto": string },
+    { "nome": string, "cargo": string, "texto": string }
+  ],
+  "faq": [
+    { "pergunta": string, "resposta": string },
+    { "pergunta": string, "resposta": string },
+    { "pergunta": string, "resposta": string },
+    { "pergunta": string, "resposta": string }
+  ],
+  "corPrimaria": string,
+  "corSecundaria": string
 }
+
 Regras:
-- Tom comercial, claro e persuasivo em português do Brasil.
-- servicos: 3 ou 4 itens.
-- diferenciais: exatamente 3 itens curtos.
-- Adapte o tom ao estilo visual informado.`;
+- Tom comercial premium, claro e persuasivo em português do Brasil.
+- headline impactante (máx. ~12 palavras); subheadline objetiva.
+- servicos: 3 ou 4 itens alinhados ao nicho descrito.
+- diferenciais: exatamente 3 itens curtos e concretos.
+- depoimentos: exatamente 3, ficcionais porém realistas e alinhados ao nicho/cidade (sem celebridades).
+- faq: exatamente 4 perguntas que um cliente local faria de verdade.
+- corPrimaria e corSecundaria: hex (#RRGGBB) combinando o segmento + estilo visual informado.
+  Evite roxo genérico; prefira paletas sofisticadas (teal, slate, navy, forest, champagne).
+- Adapte o tom ao estilo visual: "Moderno Escuro", "Limpo Corporativo" ou "Acolhedor Local".
+- Sem placeholders genéricos como "Empresa X" ou "Lorem ipsum".`;
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
 const MODEL = process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
@@ -27,7 +52,11 @@ function isPlaceholderKey(key: string | undefined): boolean {
   const upper = k.toUpperCase();
   if (upper === PLACEHOLDER_KEY) return true;
   if (upper.startsWith("COLE_AQUI")) return true;
-  if (upper.includes("YOUR_") || upper.includes("REPLACE") || upper.includes("SUA_CHAVE")) {
+  if (
+    upper.includes("YOUR_") ||
+    upper.includes("REPLACE") ||
+    upper.includes("SUA_CHAVE")
+  ) {
     return true;
   }
   return false;
@@ -37,15 +66,12 @@ function isPlaceholderKey(key: string | undefined): boolean {
 function extractJsonObject(raw: string): string {
   let text = raw.trim();
 
-  // Remove BOM and zero-width chars that sometimes prefix model output
   text = text.replace(/^\uFEFF/, "").replace(/^[\u200B-\u200D\u2060]+/, "");
 
-  // Prefer fenced ```json ... ``` / ``` ... ``` blocks when present
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenced?.[1]) {
     text = fenced[1].trim();
   } else {
-    // Drop a leading fence line even if the closing fence is missing
     text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
   }
 
@@ -78,6 +104,8 @@ export async function generateSiteContent(input: {
     cidade: input.cidade,
     estilo: input.estilo,
     descricao: input.descricao,
+    instrucao:
+      "Gere copy de site institucional premium para conversão via WhatsApp.",
   });
 
   const response = await ai.models.generateContent({
@@ -91,7 +119,7 @@ export async function generateSiteContent(input: {
     config: {
       systemInstruction: SYSTEM_PROMPT,
       temperature: 0.7,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 4096,
       responseMimeType: "application/json",
     },
   });
@@ -101,9 +129,9 @@ export async function generateSiteContent(input: {
     throw new Error("Gemini retornou resposta vazia");
   }
 
-  let parsed: ConteudoSite;
+  let parsed: Partial<ConteudoSite>;
   try {
-    parsed = JSON.parse(extractJsonObject(raw)) as ConteudoSite;
+    parsed = JSON.parse(extractJsonObject(raw)) as Partial<ConteudoSite>;
   } catch {
     throw new Error("Gemini retornou JSON inválido");
   }
@@ -121,15 +149,8 @@ export async function generateSiteContent(input: {
     throw new Error("JSON do Gemini fora do formato esperado");
   }
 
-  return {
-    headline: String(parsed.headline),
-    subheadline: String(parsed.subheadline),
-    sobreNos: String(parsed.sobreNos),
-    servicos: parsed.servicos.slice(0, 4).map((s) => ({
-      titulo: String(s.titulo),
-      descricao: String(s.descricao),
-    })),
-    diferenciais: parsed.diferenciais.slice(0, 3).map(String),
-    ctaTexto: String(parsed.ctaTexto),
-  };
+  return withContentDefaults(parsed, {
+    cidade: input.cidade,
+    estilo: input.estilo,
+  });
 }

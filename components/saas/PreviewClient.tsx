@@ -1,30 +1,75 @@
 "use client";
 
-import { useState } from "react";
+import { Monitor, Smartphone } from "lucide-react";
+import { useMemo, useState } from "react";
 import { CheckoutModal } from "@/components/saas/CheckoutModal";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
-import type { SiteRecord } from "@/lib/saas/types";
+import {
+  withContentDefaults,
+  type SiteRecord,
+} from "@/lib/saas/types";
 
 export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [site, setSite] = useState(initialSite);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const isPending = site.status_pagamento === "pendente";
+
+  const content = useMemo(
+    () =>
+      withContentDefaults(site.conteudo_json, {
+        cidade: site.cidade,
+        estilo: site.estilo,
+      }),
+    [site],
+  );
 
   return (
     <>
       {isPending && (
-        <div className="sticky top-0 z-50 border-b border-amber-500/30 bg-[#142018] text-[#f4f7f5]">
+        <div className="sticky top-0 z-50 border-b border-teal-400/20 bg-[#071018]/95 text-[#e8eef5] backdrop-blur-xl">
           <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p className="text-sm leading-snug">
-              Prévia gratuita do seu site — Ative seu domínio agora por{" "}
-              <strong className="font-semibold">R$ 150 + R$ 50/mês</strong>
-            </p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+              <p className="text-sm leading-snug">
+                Prévia gratuita · ative{" "}
+                <strong className="font-semibold">{site.dominio}</strong> e publique
+                sua marca no Google
+              </p>
+              <div className="inline-flex rounded-full border border-white/10 bg-white/5 p-1">
+                <button
+                  type="button"
+                  onClick={() => setDevice("mobile")}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    device === "mobile"
+                      ? "bg-white text-slate-900"
+                      : "text-white/70 hover:text-white"
+                  }`}
+                  aria-pressed={device === "mobile"}
+                >
+                  <Smartphone className="size-3.5" aria-hidden />
+                  Celular
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDevice("desktop")}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    device === "desktop"
+                      ? "bg-white text-slate-900"
+                      : "text-white/70 hover:text-white"
+                  }`}
+                  aria-pressed={device === "desktop"}
+                >
+                  <Monitor className="size-3.5" aria-hidden />
+                  Computador
+                </button>
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => setCheckoutOpen(true)}
-              className="shrink-0 rounded-full bg-[linear-gradient(120deg,#7dffc8,#ffe08a)] px-4 py-2 text-sm font-bold text-[#06221f]"
+              className="agency-pulse-cta shrink-0 rounded-full bg-[linear-gradient(120deg,#5eead4,#fde68a)] px-4 py-2.5 text-sm font-bold text-[#042f2e]"
             >
-              Publicar Meu Site Agora
+              Ativar Meu Domínio Oficial (R$ 150 + R$ 50/mês)
             </button>
           </div>
         </div>
@@ -38,7 +83,23 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         </div>
       )}
 
-      <GeneratedSite site={site} />
+      <div
+        className={`mx-auto transition-all duration-300 ${
+          device === "mobile"
+            ? "max-w-[430px] px-3 py-4 sm:py-6"
+            : "w-full"
+        }`}
+      >
+        <div
+          className={
+            device === "mobile"
+              ? "overflow-hidden rounded-[1.75rem] border border-slate-800/20 shadow-[0_30px_80px_rgba(7,16,24,0.25)] ring-1 ring-black/5"
+              : undefined
+          }
+        >
+          <GeneratedSite site={{ ...site, conteudo_json: content }} device={device} />
+        </div>
+      </div>
 
       <CheckoutModal
         open={checkoutOpen}
