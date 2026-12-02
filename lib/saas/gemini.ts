@@ -136,6 +136,7 @@ export async function generateSiteContent(input: {
   recursosVendas: RecursoVenda[];
   catalogoManual: CatalogoProduto[];
   tipoSite?: "vitrine" | "completo";
+  modoPrincipal?: "site" | "loja";
   tokenGateway?: string;
   tokenWhatsappApi?: string;
 }): Promise<ConteudoSite> {
@@ -160,6 +161,7 @@ export async function generateSiteContent(input: {
     recursosVendas: input.recursosVendas,
     chavePixInformada: Boolean(input.chavePix),
     tipoSite: input.tipoSite || "vitrine",
+    modoPrincipal: input.modoPrincipal || "site",
     catalogoManual: input.catalogoManual,
     instrucao:
       input.catalogoManual.length > 0
@@ -225,9 +227,10 @@ export async function generateSiteContent(input: {
       chavePix: input.chavePix,
       recursosVendas: input.recursosVendas,
       tipoSite: input.tipoSite || "vitrine",
+      modoPrincipal: input.modoPrincipal || "site",
       tokenGateway: input.tokenGateway || "",
       tokenWhatsappApi: input.tokenWhatsappApi || "",
-      catalogo,
+      catalogo: input.modoPrincipal === "site" ? [] : catalogo,
     },
     {
       cidade: input.cidade,

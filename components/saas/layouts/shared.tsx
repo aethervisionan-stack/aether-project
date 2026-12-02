@@ -68,8 +68,10 @@ export function ModulesBlock({
 
   return (
     <>
-      {/* Simple catalog strip only when loja module is OFF (loja uses TransactionPanel) */}
-      {content.objetivo === "catalogo" &&
+      {/* Catalog strip never on exclusive Site mode; Loja uses TransactionPanel alone */}
+      {content.modoPrincipal !== "site" &&
+        content.modoPrincipal !== "loja" &&
+        content.objetivo === "catalogo" &&
         !content.recursosVendas.includes("loja") &&
         content.catalogo.length > 0 && (
         <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
@@ -89,7 +91,7 @@ export function ModulesBlock({
                     alt={item.nome}
                     className="aspect-[4/3] w-full object-cover"
                   />
-                ) : null}
+                ) : null /* exclusive modes use MediaPlaceholder in TransactionPanel */}
                 <div className="p-5">
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="text-lg font-semibold">{item.nome}</h3>

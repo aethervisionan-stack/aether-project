@@ -25,10 +25,11 @@ import {
 } from "@/lib/saas/domain";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
-  TIPOS_SITE,
+  MODOS_PRINCIPAIS,
+  tipoSiteFromModo,
   type ManualCatalogDraft,
+  type ModoPrincipal,
   type RecursoVenda,
-  type TipoSite,
 } from "@/lib/saas/commerce";
 import {
   ARQUITETURAS,
@@ -99,14 +100,13 @@ export function SiteGeneratorForm() {
   const [paletaPreset, setPaletaPreset] =
     useState<PaletaPreset>("verde_esmeralda");
   const [corCustom, setCorCustom] = useState("#0d9488");
-  const [tipoSite, setTipoSite] = useState<TipoSite>("completo");
+  const [modoPrincipal, setModoPrincipal] = useState<ModoPrincipal>("loja");
   const [chavePix, setChavePix] = useState("");
   const [catalogDrafts, setCatalogDrafts] = useState<ManualCatalogDraft[]>([
     emptyDraft(),
   ]);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [images, setImages] = useState<PreviewImage[]>([]);
-  const [useAiPhotos, setUseAiPhotos] = useState(true);
   const [domainOk, setDomainOk] = useState(false);
   const [checkingDomain, setCheckingDomain] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -181,7 +181,6 @@ export function SiteGeneratorForm() {
     const compressed = await Promise.all(
       picked.map((f) => compressImageFile(f)),
     );
-    setUseAiPhotos(false);
     setImages((prev) => [
       ...prev,
       ...compressed.map((file) => ({
@@ -207,7 +206,7 @@ export function SiteGeneratorForm() {
   }
 
   function canContinue(): boolean {
-    if (step === 1) return Boolean(tipoSite);
+    if (step === 1) return Boolean(modoPrincipal);
     if (step === 2) {
       return Boolean(
         nomeEmpresa.trim() &&
@@ -220,7 +219,7 @@ export function SiteGeneratorForm() {
     }
     if (step === 3) return Boolean(arquitetura && paletaPreset);
     if (step === 4) {
-      if (tipoSite === "completo" && !chavePix.trim()) return false;
+      if (modoPrincipal === "loja" && !chavePix.trim()) return false;
       return true;
     }
     return false;
@@ -231,8 +230,8 @@ export function SiteGeneratorForm() {
     if (!canContinue()) {
       if (step === 2 && !domainOk) {
         setError("Aguarde a validação do domínio.");
-      } else if (step === 4 && tipoSite === "completo" && !chavePix.trim()) {
-        setError("Informe a chave Pix para o modo Completo.");
+      } else if (step === 4 && modoPrincipal === "loja" && !chavePix.trim()) {
+        setError("Informe a chave Pix para a Loja Virtual.");
       } else {
         setError("Preencha os campos obrigatórios para continuar.");
       }
@@ -256,46 +255,64 @@ export function SiteGeneratorForm() {
       form.set("cidade", cidade.trim());
       form.set("dominio", sanitizeDomainSlug(dominio));
       form.set("descricao", descricao.trim());
-      form.set("objetivo", objetivo);
+      const resolvedObjetivo: ObjetivoSite =
+        modoPrincipal === "loja" ? "catalogo" : objetivo;
+      form.set("objetivo", resolvedObjetivo);
       form.set("arquitetura", arquitetura);
       form.set("paletaPreset", paletaPreset);
       form.set(
         "corPrimaria",
         paletaPreset === "custom" ? corCustom : colors.primary,
       );
-      form.set("modulos", JSON.stringify(["como_funciona", "localizacao"]));
-      form.set("tipoSite", tipoSite);
-      form.set("chavePix", tipoSite === "completo" ? chavePix.trim() : "");
+      form.set(
+        "modulos",
+        JSON.stringify(
+          modoPrincipal === "site"
+            ? ["como_funciona", "localizacao"]
+            : ["localizacao"],
+        ),
+      );
+      form.set("modoPrincipal", modoPrincipal);
+      form.set("tipoSite", tipoSiteFromModo(modoPrincipal));
+      form.set("chavePix", modoPrincipal === "loja" ? chavePix.trim() : "");
       form.set("tokenGateway", "");
       form.set("tokenWhatsappApi", "");
-      const recursos: RecursoVenda[] = ["loja", "galeria_faq"];
-      if (objetivo === "agendamento") recursos.push("agendamento_online");
+      const recursos: RecursoVenda[] =
+        modoPrincipal === "loja"
+          ? ["loja", "galeria_faq"]
+          : ["galeria_faq"];
+      if (modoPrincipal === "site" && resolvedObjetivo === "agendamento") {
+        recursos.push("agendamento_online");
+      }
       form.set("recursosVendas", JSON.stringify(recursos));
       form.set(
         "catalogoManual",
         JSON.stringify(
-          catalogDrafts.map(({ nome, preco, categoria, descricao: d }) => ({
-            nome,
-            preco,
-            categoria,
-            descricao: d,
-          })),
+          modoPrincipal === "loja"
+            ? catalogDrafts.map(({ nome, preco, categoria, descricao: d }) => ({
+                nome,
+                preco,
+                categoria,
+                descricao: d,
+              }))
+            : [],
         ),
       );
 
-      const imgs =
-        useAiPhotos && images.length === 0
-          ? []
-          : await Promise.all(images.map((i) => compressImageFile(i.file)));
+      const imgs = await Promise.all(
+        images.map((i) => compressImageFile(i.file)),
+      );
       for (const file of imgs) form.append("imagens", file);
 
-      for (let index = 0; index < catalogDrafts.length; index++) {
-        const draft = catalogDrafts[index];
-        if (draft.imagemFile) {
-          form.append(
-            `catalogoImagem_${index}`,
-            await compressImageFile(draft.imagemFile),
-          );
+      if (modoPrincipal === "loja") {
+        for (let index = 0; index < catalogDrafts.length; index++) {
+          const draft = catalogDrafts[index];
+          if (draft.imagemFile) {
+            form.append(
+              `catalogoImagem_${index}`,
+              await compressImageFile(draft.imagemFile),
+            );
+          }
         }
       }
 
@@ -389,21 +406,25 @@ export function SiteGeneratorForm() {
           <>
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-                Como seu site deve vender?
+                Qual experiência você quer?
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Escolha o modelo. Você pode alternar depois na prévia.
+                Escolha um caminho exclusivo. Você pode alternar na prévia.
               </p>
             </div>
             <div className="grid gap-3">
-              {TIPOS_SITE.map((t) => {
-                const selected = tipoSite === t.id;
+              {MODOS_PRINCIPAIS.map((t) => {
+                const selected = modoPrincipal === t.id;
                 return (
                   <button
                     key={t.id}
                     type="button"
                     disabled={loading}
-                    onClick={() => setTipoSite(t.id)}
+                    onClick={() => {
+                      setModoPrincipal(t.id);
+                      if (t.id === "loja") setObjetivo("catalogo");
+                      else setObjetivo("orcamentos");
+                    }}
                     aria-pressed={selected}
                     className={`relative rounded-2xl border px-5 py-5 text-left transition ${
                       selected
@@ -411,7 +432,7 @@ export function SiteGeneratorForm() {
                         : "border-slate-200/80 bg-slate-50/80 hover:border-slate-300"
                     }`}
                   >
-                    {t.id === "completo" && (
+                    {t.id === "loja" && (
                       <span className="absolute right-4 top-4 rounded-full bg-slate-900 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">
                         Mais escolhido para Delivery
                       </span>
@@ -662,7 +683,7 @@ export function SiteGeneratorForm() {
                   </button>
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
-                  Até 5 imagens · comprimidas automaticamente
+                  Opcional · até 5 · sem fotos usamos um visual elegante
                 </p>
               </div>
               {images.length > 0 && (
@@ -691,23 +712,6 @@ export function SiteGeneratorForm() {
                   ))}
                 </ul>
               )}
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setUseAiPhotos(true);
-                  images.forEach((i) => URL.revokeObjectURL(i.url));
-                  setImages([]);
-                }}
-                className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
-                  useAiPhotos && images.length === 0
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                }`}
-              >
-                <Sparkles className="size-4" aria-hidden />
-                Gerar fotos profissionais com IA
-              </button>
             </div>
           </>
         )}
@@ -719,13 +723,13 @@ export function SiteGeneratorForm() {
                 Vendas
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                {tipoSite === "completo"
+                {modoPrincipal === "loja"
                   ? "Configure o Pix e, se quiser, itens do cardápio."
-                  : "Opcional: já deixe alguns itens do catálogo."}
+                  : "Site institucional — nada de carrinho aqui."}
               </p>
             </div>
 
-            {tipoSite === "completo" && (
+            {modoPrincipal === "loja" && (
               <Field label="Chave Pix">
                 <input
                   required
@@ -738,6 +742,7 @@ export function SiteGeneratorForm() {
               </Field>
             )}
 
+            {modoPrincipal === "loja" && (
             <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
               <button
                 type="button"
@@ -854,6 +859,14 @@ export function SiteGeneratorForm() {
                 </div>
               )}
             </div>
+            )}
+
+            {modoPrincipal === "site" && (
+              <p className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                Seu site terá páginas institucionais (sobre, serviços, prova
+                social). Sem carrinho de delivery.
+              </p>
+            )}
           </>
         )}
       </div>

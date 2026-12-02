@@ -21,6 +21,7 @@ import {
 import { buildPixCopyPaste } from "@/lib/pix";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 import { waLink } from "@/components/saas/layouts/shared";
+import { MediaPlaceholder } from "@/components/saas/layouts/placeholders";
 
 type CartLine = { id: string; qty: number };
 
@@ -37,10 +38,16 @@ export function TransactionPanel({
   onContentChange,
   ownerMode = false,
 }: Props) {
-  const isCompleto = content.tipoSite === "completo";
-  const lojaOn = content.recursosVendas.includes("loja");
-  const scheduleOn = content.recursosVendas.includes("agendamento_online");
+  const isCompleto =
+    content.modoPrincipal === "loja" || content.tipoSite === "completo";
+  const lojaOn =
+    content.modoPrincipal === "loja" ||
+    content.recursosVendas.includes("loja");
+  const scheduleOn =
+    content.modoPrincipal !== "loja" &&
+    content.recursosVendas.includes("agendamento_online");
   const primary = content.corPrimaria;
+  const secondary = content.corSecundaria;
 
   const catalog = content.catalogo;
   const categories = useMemo(() => {
@@ -409,7 +416,15 @@ export function TransactionPanel({
                     alt={item.nome}
                     className="aspect-[4/3] w-full object-cover"
                   />
-                ) : null}
+                ) : (
+                  <MediaPlaceholder
+                    primary={primary}
+                    secondary={secondary}
+                    variant="product"
+                    label={item.nome}
+                    className="aspect-[4/3] w-full"
+                  />
+                )}
                 <div className="flex flex-1 flex-col p-4">
                 <div className="mb-3 flex items-start justify-between gap-2">
                   {ownerMode ? (

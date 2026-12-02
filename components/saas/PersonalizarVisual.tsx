@@ -1,6 +1,6 @@
 "use client";
 
-import { formatBRL } from "@/lib/saas/commerce";
+import { formatBRL, tipoSiteFromModo } from "@/lib/saas/commerce";
 import {
   ARQUITETURAS,
   PALETAS,
@@ -23,7 +23,7 @@ type Props = {
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "visual", label: "Visual & Cores" },
-  { id: "modo", label: "Modo Vitrine/Completo" },
+  { id: "modo", label: "Alternar Modo Site | Modo Loja" },
   { id: "cardapio", label: "Editar Cardápio/Preços" },
   { id: "pix", label: "Chave Pix e Entrega" },
 ];
@@ -181,26 +181,48 @@ export function PersonalizarVisual({
               {tab === "modo" && (
                 <div className="space-y-3">
                   <p className="text-sm text-slate-500">
-                    Alterna o comportamento da loja na prévia.
+                    Troca a experiência completa da prévia — Site ou Loja, nunca
+                    os dois juntos.
                   </p>
-                  {(["vitrine", "completo"] as const).map((mode) => (
+                  {(["site", "loja"] as const).map((mode) => (
                     <button
                       key={mode}
                       type="button"
-                      onClick={() => onChange({ tipoSite: mode })}
+                      onClick={() =>
+                        onChange({
+                          modoPrincipal: mode,
+                          tipoSite: tipoSiteFromModo(mode),
+                          recursosVendas:
+                            mode === "loja"
+                              ? Array.from(
+                                  new Set([
+                                    ...content.recursosVendas.filter(
+                                      (r) => r !== "loja",
+                                    ),
+                                    "loja" as const,
+                                    "galeria_faq" as const,
+                                  ]),
+                                )
+                              : content.recursosVendas.filter(
+                                  (r) => r !== "loja",
+                                ),
+                        })
+                      }
                       className={`w-full rounded-2xl border px-4 py-4 text-left ${
-                        content.tipoSite === mode
+                        content.modoPrincipal === mode
                           ? "border-slate-900 shadow-sm"
                           : "border-slate-200/80 bg-slate-50"
                       }`}
                     >
-                      <span className="block font-semibold capitalize">
-                        {mode === "vitrine" ? "Vitrine" : "Completo"}
+                      <span className="block font-semibold">
+                        {mode === "site"
+                          ? "Modo Site"
+                          : "Modo Loja / Delivery"}
                       </span>
                       <span className="mt-1 block text-xs text-slate-500">
-                        {mode === "vitrine"
-                          ? "Catálogo + WhatsApp, sem checkout."
-                          : "Carrinho, Pix e ticket de produção."}
+                        {mode === "site"
+                          ? "Institucional e serviços — sem carrinho."
+                          : "Cardápio, carrinho e Pix — sem Sobre/Como Funciona."}
                       </span>
                     </button>
                   ))}

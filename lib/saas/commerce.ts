@@ -1,4 +1,37 @@
-/** Site commerce mode: showcase+WhatsApp vs full sell/pay/production */
+/** Exclusive product path: institutional site vs delivery storefront */
+export type ModoPrincipal = "site" | "loja";
+
+export const MODOS_PRINCIPAIS: {
+  id: ModoPrincipal;
+  title: string;
+  blurb: string;
+}[] = [
+  {
+    id: "site",
+    title: "Site Profissional",
+    blurb: "Institucional e serviços — autoridade, WhatsApp e presença no Google.",
+  },
+  {
+    id: "loja",
+    title: "Loja Virtual / Delivery Completo",
+    blurb: "Cardápio, carrinho, Pix e ticket de produção — experiência tipo iFood/Shopify.",
+  },
+];
+
+export function isModoPrincipal(v: unknown): v is ModoPrincipal {
+  return v === "site" || v === "loja";
+}
+
+export function parseModoPrincipal(raw: unknown): ModoPrincipal {
+  if (isModoPrincipal(raw)) return raw;
+  // Legacy: tipoSite completo → loja
+  if (raw === "completo" || raw === "vitrine") {
+    return raw === "completo" ? "loja" : "site";
+  }
+  return "site";
+}
+
+/** @deprecated prefer modoPrincipal; kept for cart UX flags */
 export type TipoSite = "vitrine" | "completo";
 
 export const TIPOS_SITE: {
@@ -9,14 +42,12 @@ export const TIPOS_SITE: {
   {
     id: "vitrine",
     title: "Vitrine",
-    blurb:
-      "Catálogo bonito + WhatsApp. Ideal para mostrar produtos e receber interesse sem checkout.",
+    blurb: "Catálogo + WhatsApp.",
   },
   {
     id: "completo",
     title: "Completo Automatizado",
-    blurb:
-      "Venda, pagamento e produção: carrinho, Pix/cartão, confirmação e ticket do pedido.",
+    blurb: "Carrinho, Pix e produção.",
   },
 ];
 
@@ -26,6 +57,10 @@ export function isTipoSite(v: unknown): v is TipoSite {
 
 export function parseTipoSite(raw: unknown): TipoSite {
   return isTipoSite(raw) ? raw : "vitrine";
+}
+
+export function tipoSiteFromModo(modo: ModoPrincipal): TipoSite {
+  return modo === "loja" ? "completo" : "vitrine";
 }
 
 export type RecursoVenda =

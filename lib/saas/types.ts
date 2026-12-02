@@ -1,8 +1,10 @@
 import {
   normalizeCatalogo,
+  parseModoPrincipal,
   parseRecursos,
-  parseTipoSite,
+  tipoSiteFromModo,
   type CatalogoProduto,
+  type ModoPrincipal,
   type RecursoVenda,
   type TipoSite,
 } from "./commerce";
@@ -18,7 +20,12 @@ import {
   type PaletaPreset,
 } from "./personalization";
 
-export type { CatalogoProduto, RecursoVenda, TipoSite } from "./commerce";
+export type {
+  CatalogoProduto,
+  ModoPrincipal,
+  RecursoVenda,
+  TipoSite,
+} from "./commerce";
 
 export type EstiloSite =
   | "Moderno Escuro"
@@ -100,7 +107,9 @@ export type ConteudoSite = {
   chavePix: string;
   /** Sales/platform modules */
   recursosVendas: RecursoVenda[];
-  /** Vitrine (WhatsApp) vs Completo (cart + pay + production) */
+  /** Exclusive path: institutional site vs delivery store */
+  modoPrincipal: ModoPrincipal;
+  /** Derived cart flag (loja → completo) */
   tipoSite: TipoSite;
   /** Optional payment gateway token (Completo) */
   tokenGateway: string;
@@ -386,7 +395,17 @@ export function withContentDefaults(
       recursosVendas.length > 0
         ? recursosVendas
         : (["galeria_faq"] as RecursoVenda[]),
-    tipoSite: parseTipoSite(raw?.tipoSite),
+    modoPrincipal: (() => {
+      if (raw?.modoPrincipal != null) return parseModoPrincipal(raw.modoPrincipal);
+      return parseModoPrincipal(raw?.tipoSite);
+    })(),
+    tipoSite: (() => {
+      const modo =
+        raw?.modoPrincipal != null
+          ? parseModoPrincipal(raw.modoPrincipal)
+          : parseModoPrincipal(raw?.tipoSite);
+      return tipoSiteFromModo(modo);
+    })(),
     tokenGateway: String(raw?.tokenGateway || "").trim(),
     tokenWhatsappApi: String(raw?.tokenWhatsappApi || "").trim(),
   };
