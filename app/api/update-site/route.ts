@@ -8,6 +8,11 @@ import {
   type CatalogoProduto,
 } from "@/lib/saas/commerce";
 import {
+  estiloToTemplateLoja,
+  parseCategoriasOrdem,
+  parseEstiloVisual,
+} from "@/lib/saas/estilo-visual";
+import {
   ensureSiteImagesBucket,
   resolveImageUrl,
 } from "@/lib/saas/site-images";
@@ -170,9 +175,22 @@ export async function POST(request: Request) {
     const modo = parseModoPrincipal(
       conteudoPartial.modoPrincipal ?? merged.modoPrincipal,
     );
-    const templateLoja = parseTemplateLoja(
-      conteudoPartial.templateLoja ?? merged.templateLoja,
+    const estiloVisual = parseEstiloVisual(
+      conteudoPartial.estiloVisual ?? merged.estiloVisual,
     );
+    const templateLoja =
+      conteudoPartial.estiloVisual != null
+        ? estiloToTemplateLoja(estiloVisual)
+        : parseTemplateLoja(
+            conteudoPartial.templateLoja ?? merged.templateLoja,
+          );
+    const categoriasOrdem = (() => {
+      const explicit = parseCategoriasOrdem(
+        conteudoPartial.categoriasOrdem ?? merged.categoriasOrdem,
+      );
+      if (explicit.length) return explicit;
+      return merged.categoriasOrdem;
+    })();
     let catalogo: CatalogoProduto[] = normalizeCatalogo(
       conteudoPartial.catalogo ?? merged.catalogo,
     );
@@ -188,6 +206,12 @@ export async function POST(request: Request) {
       ...merged,
       modoPrincipal: modo,
       templateLoja,
+      estiloVisual,
+      categoriasOrdem,
+      useLogoPalette:
+        conteudoPartial.useLogoPalette !== undefined
+          ? Boolean(conteudoPartial.useLogoPalette)
+          : merged.useLogoPalette,
       tipoSite: tipoSiteFromModo(modo),
       recursosVendas:
         modo === "loja"

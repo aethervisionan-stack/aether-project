@@ -1,23 +1,27 @@
 "use client";
 
+import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
-  TEMPLATES_LOJA,
-  formatBRL,
+  parsePriceInput,
   slugId,
   tipoSiteFromModo,
   type CatalogoProduto,
-  type TemplateLoja,
+  type ManualCatalogDraft,
 } from "@/lib/saas/commerce";
 import {
-  ARQUITETURAS,
+  ESTILOS_VISUAIS,
+  estiloToArquitetura,
+  estiloToTemplateLoja,
+  type EstiloVisual,
+} from "@/lib/saas/estilo-visual";
+import {
   PALETAS,
   paletteFromPreset,
-  type ArquiteturaSite,
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
-import { Check, Loader2, Palette, Plus, Trash2, X } from "lucide-react";
+import { Check, Loader2, Palette, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 type Tab = "visual" | "textos" | "catalogo" | "fotos";
@@ -62,10 +66,6 @@ export function PersonalizarVisual({
   const [dirty, setDirty] = useState(false);
   const autosaveTimer = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const catalogFileRef = useRef<HTMLInputElement>(null);
-  const [pendingCatalogIndex, setPendingCatalogIndex] = useState<number | null>(
-    null,
-  );
 
   useEffect(() => {
     setCustom(content.corPrimaria);
@@ -192,52 +192,107 @@ export function PersonalizarVisual({
     }
   }
 
-  function updateProduct(id: string, patch: Partial<CatalogoProduto>) {
+  function applyEstilo(estiloVisual: EstiloVisual) {
+    const hints: Record<
+      EstiloVisual,
+      { primary: string; secondary: string }
+    > = {
+      delivery_comercial: { primary: "#ea580c", secondary: "#9a3412" },
+      moderno_clean: { primary: "#0f172a", secondary: "#64748b" },
+      gourmet_dark: { primary: "#d4a017", secondary: "#1c1917" },
+    };
+    const h = hints[estiloVisual];
     markDirty({
-      catalogo: content.catalogo.map((c) =>
-        c.id === id ? { ...c, ...patch } : c,
-      ),
-    });
-  }
-
-  function addProduct() {
-    const id = slugId("edit", "item", content.catalogo.length);
-    markDirty({
-      catalogo: [
-        ...content.catalogo,
-        {
-          id,
-          nome: "Novo item",
-          descricao: "",
-          preco: 29.9,
-          categoria: "Mais Pedidos",
-          destaque: false,
-        },
-      ],
-    });
-  }
-
-  function removeProduct(id: string) {
-    markDirty({
-      catalogo: content.catalogo.filter((c) => c.id !== id),
-    });
-  }
-
-  function applyTemplate(templateLoja: TemplateLoja) {
-    const hints: Record<TemplateLoja, { primary: string; secondary: string }> =
-      {
-        delivery_rapido: { primary: "#ea580c", secondary: "#9a3412" },
-        vitrine_moderna: { primary: "#0f172a", secondary: "#64748b" },
-        cardapio_gourmet: { primary: "#d4a017", secondary: "#1c1917" },
-      };
-    const h = hints[templateLoja];
-    markDirty({
-      templateLoja,
+      estiloVisual,
+      templateLoja: estiloToTemplateLoja(estiloVisual),
+      arquitetura: estiloToArquitetura(estiloVisual),
       corPrimaria: h.primary,
       corSecundaria: h.secondary,
       paletaPreset: "custom",
     });
     setCustom(h.primary);
+  }
+
+  const [localDrafts, setLocalDrafts] = useState<ManualCatalogDraft[]>([]);
+  const [localCats, setLocalCats] = useState<string[]>([]);
+
+  function catalogToDrafts(catalog: CatalogoProduto[]): ManualCatalogDraft[] {
+    return catalog.map((c) => ({
+      nome: c.nome,
+      preco: String(c.preco),
+      categoria: c.categoria,
+      descricao: c.descricao,
+      imagemPreviewUrl: c.imagemUrl,
+      imagemFile: null,
+    }));
+  }
+
+  function syncOrganizerFromContent(catalog: CatalogoProduto[], cats: string[]) {
+    setLocalDrafts(catalogToDrafts(catalog));
+    setLocalCats(
+      cats.length
+        ? cats
+        : Array.from(
+            new Set(catalog.map((c) => c.categoria || "Geral")),
+          ),
+    );
+  }
+
+  useEffect(() => {
+    if (tab !== "catalogo") return;
+    syncOrganizerFromContent(content.catalogo, content.categoriasOrdem);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, site.id]);
+
+  function draftsToCatalog(
+    drafts: ManualCatalogDraft[],
+    previous: CatalogoProduto[],
+  ): CatalogoProduto[] {
+    const used = new Set<string>();
+    return drafts.map((d, i) => {
+      const nameKey = d.nome.trim().toLowerCase();
+      const byName = previous.find(
+        (c) =>
+          !used.has(c.id) &&
+          c.categoria === d.categoria &&
+          c.nome.trim().toLowerCase() === nameKey &&
+          Boolean(nameKey),
+      );
+      const bySlot =
+        !byName && previous[i] && !used.has(previous[i].id)
+          ? previous[i]
+          : undefined;
+      const matched = byName || bySlot;
+      if (matched) used.add(matched.id);
+      return {
+        id: matched?.id || slugId("edit", d.nome || "item", i),
+        nome: d.nome.trim() || "Novo item",
+        descricao: d.descricao.trim(),
+        preco: parsePriceInput(d.preco),
+        categoria: d.categoria.trim() || "Geral",
+        destaque: matched?.destaque ?? i < 2,
+        imagemUrl: d.imagemPreviewUrl || matched?.imagemUrl,
+      };
+    });
+  }
+
+  function applyCatalogDrafts(drafts: ManualCatalogDraft[]) {
+    setLocalDrafts(drafts);
+    const next = draftsToCatalog(drafts, content.catalogo);
+    markDirty({ catalogo: next });
+    drafts.forEach((d, i) => {
+      if (d.imagemFile instanceof File) {
+        void uploadCatalogPhoto(i, d.imagemFile).then(() => {
+          setLocalDrafts((prev) =>
+            prev.map((row, idx) =>
+              idx === i
+                ? { ...row, imagemFile: null }
+                : row,
+            ),
+          );
+        });
+      }
+    });
   }
 
   return (
@@ -348,66 +403,35 @@ export function PersonalizarVisual({
                     ))}
                   </div>
 
-                  {content.modoPrincipal === "loja" && (
-                    <div>
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-                        Template da Loja
-                      </p>
-                      <div className="space-y-2">
-                        {TEMPLATES_LOJA.map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => applyTemplate(t.id)}
-                            className={`w-full rounded-2xl border px-3 py-3 text-left text-sm ${
-                              content.templateLoja === t.id
-                                ? "border-slate-900 shadow-sm"
-                                : "border-slate-200/80 bg-slate-50"
-                            }`}
-                          >
-                            <span className="flex items-center justify-between gap-2">
-                              <span className="font-semibold">{t.title}</span>
-                              <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
-                                {t.badge}
-                              </span>
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                      Estilo visual
+                    </p>
+                    <div className="space-y-2">
+                      {ESTILOS_VISUAIS.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => applyEstilo(t.id)}
+                          className={`w-full rounded-2xl border px-3 py-3 text-left text-sm ${
+                            content.estiloVisual === t.id
+                              ? "border-slate-900 shadow-sm"
+                              : "border-slate-200/80 bg-slate-50"
+                          }`}
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-semibold">{t.title}</span>
+                            <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                              {t.badge}
                             </span>
-                            <span className="mt-1 block text-xs text-slate-500">
-                              {t.blurb}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                          </span>
+                          <span className="mt-1 block text-xs text-slate-500">
+                            {t.blurb}
+                          </span>
+                        </button>
+                      ))}
                     </div>
-                  )}
-
-                  {content.modoPrincipal === "site" && (
-                    <div>
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-                        Arquitetura
-                      </p>
-                      <div className="space-y-2">
-                        {ARQUITETURAS.map((a) => (
-                          <button
-                            key={a.id}
-                            type="button"
-                            onClick={() =>
-                              markDirty({ arquitetura: a.id as ArquiteturaSite })
-                            }
-                            className={`w-full rounded-2xl border px-3 py-3 text-left text-sm ${
-                              content.arquitetura === a.id
-                                ? "border-slate-900 shadow-sm"
-                                : "border-slate-200/80 bg-slate-50"
-                            }`}
-                          >
-                            <span className="font-semibold">{a.title}</span>
-                            <span className="mt-1 block text-xs text-slate-500">
-                              {a.blurb}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  </div>
 
                   <div>
                     <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
@@ -564,120 +588,16 @@ export function PersonalizarVisual({
                       Catálogo disponível no Modo Loja.
                     </p>
                   ) : (
-                    <>
-                      {content.catalogo.map((item, index) => (
-                        <div
-                          key={item.id}
-                          className="rounded-2xl border border-slate-200/80 p-3"
-                        >
-                          <div className="mb-2 flex gap-2">
-                            {item.imagemUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={item.imagemUrl}
-                                alt=""
-                                className="size-14 rounded-xl object-cover"
-                              />
-                            ) : (
-                              <div className="flex size-14 items-center justify-center rounded-xl bg-slate-100 text-[10px] text-slate-400">
-                                foto
-                              </div>
-                            )}
-                            <div className="flex flex-1 flex-col gap-1">
-                              <button
-                                type="button"
-                                className="text-left text-xs font-semibold text-slate-600 underline"
-                                onClick={() => {
-                                  setPendingCatalogIndex(index);
-                                  catalogFileRef.current?.click();
-                                }}
-                              >
-                                {item.imagemUrl ? "Trocar foto" : "Enviar foto"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => removeProduct(item.id)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-red-600"
-                              >
-                                <Trash2 className="size-3" /> Remover
-                              </button>
-                            </div>
-                          </div>
-                          <input
-                            value={item.nome}
-                            onChange={(e) =>
-                              updateProduct(item.id, { nome: e.target.value })
-                            }
-                            className="wiz-input mb-2"
-                            placeholder="Nome"
-                          />
-                          <textarea
-                            value={item.descricao}
-                            onChange={(e) =>
-                              updateProduct(item.id, {
-                                descricao: e.target.value,
-                              })
-                            }
-                            className="wiz-input mb-2 min-h-[56px]"
-                            placeholder="Descrição"
-                          />
-                          <div className="grid grid-cols-2 gap-2">
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={item.preco}
-                              onChange={(e) =>
-                                updateProduct(item.id, {
-                                  preco:
-                                    Number.parseFloat(e.target.value) || 0,
-                                })
-                              }
-                              className="wiz-input"
-                            />
-                            <input
-                              value={item.categoria}
-                              onChange={(e) =>
-                                updateProduct(item.id, {
-                                  categoria: e.target.value,
-                                })
-                              }
-                              className="wiz-input"
-                              placeholder="Categoria"
-                            />
-                          </div>
-                          <p className="mt-1 text-xs text-slate-400">
-                            {formatBRL(item.preco)}
-                          </p>
-                        </div>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={addProduct}
-                        className="inline-flex items-center gap-1 text-sm font-semibold text-slate-800 underline"
-                      >
-                        <Plus className="size-4" /> Adicionar item
-                      </button>
-                      <input
-                        ref={catalogFileRef}
-                        type="file"
-                        accept="image/*"
-                        className="sr-only"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = "";
-                          if (
-                            file &&
-                            pendingCatalogIndex != null
-                          ) {
-                            void uploadCatalogPhoto(
-                              pendingCatalogIndex,
-                              file,
-                            );
-                          }
-                          setPendingCatalogIndex(null);
-                        }}
-                      />
-                    </>
+                    <CategoryOrganizer
+                      categories={localCats}
+                      onCategoriesChange={(cats) => {
+                        setLocalCats(cats);
+                        markDirty({ categoriasOrdem: cats });
+                      }}
+                      drafts={localDrafts}
+                      onDraftsChange={applyCatalogDrafts}
+                      disabled={saving}
+                    />
                   )}
                 </div>
               )}

@@ -60,9 +60,21 @@ export function TransactionPanel({
 
   const catalog = content.catalogo;
   const categories = useMemo(() => {
+    const ownerOrder = (content.categoriasOrdem || []).filter(Boolean);
+    if (ownerOrder.length > 0) {
+      const active = new Set(ownerOrder.map((c) => c.toLowerCase()));
+      const extras = Array.from(
+        new Set(
+          catalog
+            .map((c) => c.categoria || "Geral")
+            .filter((c) => !active.has(c.toLowerCase())),
+        ),
+      );
+      return ["Todos", ...ownerOrder, ...extras];
+    }
     const set = new Set(catalog.map((c) => c.categoria || "Geral"));
     return ["Todos", ...Array.from(set)];
-  }, [catalog]);
+  }, [catalog, content.categoriasOrdem]);
 
   const [category, setCategory] = useState("Todos");
   const [query, setQuery] = useState("");
@@ -93,15 +105,49 @@ export function TransactionPanel({
   });
   const [slot, setSlot] = useState("09:00");
 
-  const filtered = catalog.filter((item) => {
-    const catOk = category === "Todos" || item.categoria === category;
+  const groupedSections = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const qOk =
+    const matchQ = (item: CatalogoProduto) =>
       !q ||
       item.nome.toLowerCase().includes(q) ||
       item.descricao.toLowerCase().includes(q);
-    return catOk && qOk;
-  });
+
+    if (category !== "Todos") {
+      return [
+        {
+          title: category,
+          items: catalog.filter(
+            (item) => item.categoria === category && matchQ(item),
+          ),
+        },
+      ].filter((s) => s.items.length > 0);
+    }
+
+    const ownerOrder = (content.categoriasOrdem || []).filter(Boolean);
+    const order =
+      ownerOrder.length > 0
+        ? ownerOrder
+        : Array.from(
+            new Set(catalog.map((c) => c.categoria || "Geral")),
+          );
+
+    const sections = order.map((title) => ({
+      title,
+      items: catalog.filter(
+        (item) => (item.categoria || "Geral") === title && matchQ(item),
+      ),
+    }));
+
+    const known = new Set(order.map((c) => c.toLowerCase()));
+    const orphans = catalog.filter(
+      (item) =>
+        !known.has((item.categoria || "Geral").toLowerCase()) && matchQ(item),
+    );
+    if (orphans.length) {
+      sections.push({ title: "Outros", items: orphans });
+    }
+    return sections.filter((s) => s.items.length > 0);
+  }, [catalog, category, content.categoriasOrdem, query]);
 
   function linesFrom(source: CartLine[]) {
     return source
@@ -433,126 +479,161 @@ export function TransactionPanel({
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((item) => (
-              <article
-                key={item.id}
-                className={`flex flex-col overflow-hidden shadow-sm ${
-                  content.templateLoja === "vitrine_moderna"
-                    ? "rounded-2xl"
-                    : content.templateLoja === "cardapio_gourmet"
-                      ? "rounded-xl"
-                      : "rounded-3xl"
-                } ${cardClass}`}
-                style={{ borderColor: theme.cardBorder, background: theme.cardBg }}
-              >
-                {item.imagemUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={item.imagemUrl}
-                    alt={item.nome}
-                    className="aspect-[4/3] w-full object-cover"
+          <div className="space-y-10">
+            {groupedSections.map((section) => (
+              <section key={section.title}>
+                <div className="mb-4 flex items-center gap-3">
+                  <h3
+                    className="text-lg font-semibold tracking-tight"
+                    style={{ color: theme.dark ? "#fafaf9" : "#0f172a" }}
+                  >
+                    {section.title}
+                  </h3>
+                  <span
+                    className="h-px flex-1"
+                    style={{ background: `${primary}33` }}
                   />
-                ) : (
-                  <MediaPlaceholder
-                    primary={primary}
-                    secondary={secondary}
-                    variant="product"
-                    label={item.nome}
-                    className="aspect-[4/3] w-full"
-                  />
-                )}
-                <div className="flex flex-1 flex-col p-4">
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  {ownerMode ? (
-                    <input
-                      value={item.nome}
-                      onChange={(e) =>
-                        updateProduct(item.id, { nome: e.target.value })
-                      }
-                      className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm font-semibold"
-                    />
-                  ) : (
-                    <h3 className="text-base font-semibold text-slate-900">
-                      {item.nome}
-                    </h3>
-                  )}
-                  {item.destaque && (
-                    <span
-                      className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white"
-                      style={{ background: primary }}
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {section.items.map((item) => (
+                    <article
+                      key={item.id}
+                      className={`flex flex-col overflow-hidden shadow-sm ${
+                        content.templateLoja === "vitrine_moderna"
+                          ? "rounded-2xl"
+                          : content.templateLoja === "cardapio_gourmet"
+                            ? "rounded-xl"
+                            : "rounded-3xl"
+                      } ${cardClass}`}
+                      style={{
+                        borderColor: theme.cardBorder,
+                        background: theme.cardBg,
+                      }}
                     >
-                      Destaque
-                    </span>
-                  )}
+                      {item.imagemUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.imagemUrl}
+                          alt={item.nome}
+                          className="aspect-[4/3] w-full object-cover"
+                        />
+                      ) : (
+                        <MediaPlaceholder
+                          primary={primary}
+                          secondary={secondary}
+                          variant="product"
+                          label={item.nome}
+                          className="aspect-[4/3] w-full"
+                        />
+                      )}
+                      <div className="flex flex-1 flex-col p-4">
+                        <div className="mb-3 flex items-start justify-between gap-2">
+                          {ownerMode ? (
+                            <input
+                              value={item.nome}
+                              onChange={(e) =>
+                                updateProduct(item.id, {
+                                  nome: e.target.value,
+                                })
+                              }
+                              className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm font-semibold"
+                            />
+                          ) : (
+                            <h3 className="text-base font-semibold text-slate-900">
+                              {item.nome}
+                            </h3>
+                          )}
+                          {item.destaque && (
+                            <span
+                              className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white"
+                              style={{ background: primary }}
+                            >
+                              Destaque
+                            </span>
+                          )}
+                        </div>
+                        {ownerMode ? (
+                          <textarea
+                            value={item.descricao}
+                            onChange={(e) =>
+                              updateProduct(item.id, {
+                                descricao: e.target.value,
+                              })
+                            }
+                            className="min-h-[64px] rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-600"
+                          />
+                        ) : (
+                          <p className="text-sm leading-relaxed text-slate-600">
+                            {item.descricao}
+                          </p>
+                        )}
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
+                          {ownerMode ? (
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={item.preco}
+                              onChange={(e) =>
+                                updateProduct(item.id, {
+                                  preco:
+                                    Number.parseFloat(e.target.value) || 0,
+                                })
+                              }
+                              className="w-28 rounded-lg border border-slate-200 px-2 py-1 text-sm font-bold"
+                              style={{ color: primary }}
+                            />
+                          ) : (
+                            <p
+                              className="text-lg font-bold"
+                              style={{ color: primary }}
+                            >
+                              {formatBRL(item.preco)}
+                            </p>
+                          )}
+                          {isCompleto ? (
+                            <button
+                              type="button"
+                              onClick={() => addToCart(item.id)}
+                              className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-white"
+                              style={{ background: primary }}
+                            >
+                              <Plus className="size-3.5" />
+                              Adicionar
+                            </button>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => itemWhatsApp(item)}
+                                className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-white"
+                                style={{ background: primary }}
+                              >
+                                <MessageCircle className="size-3.5" />
+                                WhatsApp
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => addInterest(item.id)}
+                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
+                              >
+                                <Heart className="size-3.5" />
+                                Interesse
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
                 </div>
-                {ownerMode ? (
-                  <textarea
-                    value={item.descricao}
-                    onChange={(e) =>
-                      updateProduct(item.id, { descricao: e.target.value })
-                    }
-                    className="min-h-[64px] rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-600"
-                  />
-                ) : (
-                  <p className="text-sm leading-relaxed text-slate-600">
-                    {item.descricao}
-                  </p>
-                )}
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-                  {ownerMode ? (
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={item.preco}
-                      onChange={(e) =>
-                        updateProduct(item.id, {
-                          preco: Number.parseFloat(e.target.value) || 0,
-                        })
-                      }
-                      className="w-28 rounded-lg border border-slate-200 px-2 py-1 text-sm font-bold"
-                    />
-                  ) : (
-                    <p className="text-lg font-bold" style={{ color: primary }}>
-                      {formatBRL(item.preco)}
-                    </p>
-                  )}
-                  {isCompleto ? (
-                    <button
-                      type="button"
-                      onClick={() => addToCart(item.id)}
-                      className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-white"
-                      style={{ background: primary }}
-                    >
-                      <Plus className="size-3.5" />
-                      Adicionar
-                    </button>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => itemWhatsApp(item)}
-                        className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-white"
-                        style={{ background: primary }}
-                      >
-                        <MessageCircle className="size-3.5" />
-                        WhatsApp
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => addInterest(item.id)}
-                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
-                      >
-                        <Heart className="size-3.5" />
-                        Interesse
-                      </button>
-                    </div>
-                  )}
-                </div>
-                </div>
-              </article>
+              </section>
             ))}
+            {groupedSections.length === 0 && (
+              <p className="text-sm" style={{ color: theme.muted }}>
+                Nenhum item nesta categoria.
+              </p>
+            )}
           </div>
 
           {!isCompleto && interestCount > 0 && (

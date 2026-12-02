@@ -3,11 +3,16 @@ import {
   draftsToCatalog,
   parseModoPrincipal,
   parseRecursos,
-  parseTemplateLoja,
   tipoSiteFromModo,
   type CatalogoProduto,
   type ManualCatalogDraft,
 } from "@/lib/saas/commerce";
+import {
+  estiloToArquitetura,
+  estiloToTemplateLoja,
+  parseCategoriasOrdem,
+  parseEstiloVisual,
+} from "@/lib/saas/estilo-visual";
 import { generateSiteContent } from "@/lib/saas/gemini";
 import {
   estiloFromArquitetura,
@@ -59,6 +64,13 @@ export async function POST(request: Request) {
     ).trim();
     const paletaRaw = String(form.get("paletaPreset") || "verde_esmeralda").trim();
     const corCustom = String(form.get("corPrimaria") || "").trim();
+    const corSecundariaRaw = String(form.get("corSecundaria") || "").trim();
+    const useLogoPalette =
+      String(form.get("useLogoPalette") || "0").trim() === "1";
+    const estiloVisual = parseEstiloVisual(
+      String(form.get("estiloVisual") || "").trim(),
+    );
+    const categoriasRaw = String(form.get("categoriasOrdem") || "[]");
     const modulosRaw = String(form.get("modulos") || "[]");
     const recursosRaw = String(form.get("recursosVendas") || "[]");
     const catalogoRaw = String(form.get("catalogoManual") || "[]");
@@ -66,9 +78,7 @@ export async function POST(request: Request) {
     const modoPrincipal = parseModoPrincipal(
       String(form.get("modoPrincipal") || form.get("tipoSite") || "site"),
     );
-    const templateLoja = parseTemplateLoja(
-      String(form.get("templateLoja") || "delivery_rapido"),
-    );
+    const templateLoja = estiloToTemplateLoja(estiloVisual);
     const tipoSite = tipoSiteFromModo(modoPrincipal);
     const tokenGateway = String(form.get("tokenGateway") || "").trim();
     const tokenWhatsappApi = String(form.get("tokenWhatsappApi") || "").trim();
@@ -76,6 +86,7 @@ export async function POST(request: Request) {
     let modulosParsed: unknown = [];
     let recursosParsed: unknown = [];
     let catalogoParsed: unknown = [];
+    let categoriasParsed: unknown = [];
     try {
       modulosParsed = JSON.parse(modulosRaw);
     } catch {
@@ -91,6 +102,12 @@ export async function POST(request: Request) {
     } catch {
       catalogoParsed = [];
     }
+    try {
+      categoriasParsed = JSON.parse(categoriasRaw);
+    } catch {
+      categoriasParsed = [];
+    }
+    const categoriasOrdem = parseCategoriasOrdem(categoriasParsed);
 
     if (!nomeEmpresa || !whatsapp || !cidade || !dominioBase || !descricao) {
       return NextResponse.json(
@@ -104,10 +121,10 @@ export async function POST(request: Request) {
       : "orcamentos";
     const arquitetura: ArquiteturaSite = isArquitetura(arquiteturaRaw)
       ? arquiteturaRaw
-      : "impacto_local";
+      : estiloToArquitetura(estiloVisual);
     const paletaPreset: PaletaPreset = isPaletaPreset(paletaRaw)
       ? paletaRaw
-      : "verde_esmeralda";
+      : "custom";
     const modulos = parseModulos(modulosParsed);
     let recursosVendas = parseRecursos(recursosParsed);
     // Also accept a raw JSON string if multipart parsing left it as a string
@@ -168,7 +185,10 @@ export async function POST(request: Request) {
       paletaPreset === "custom" ? corCustom : preset.primary,
       preset.primary,
     );
-    const corSecundaria = preset.secondary;
+    const corSecundaria = normalizeHex(
+      corSecundariaRaw || preset.secondary,
+      preset.secondary,
+    );
 
     const images = form
       .getAll("imagens")
@@ -244,6 +264,9 @@ export async function POST(request: Request) {
         tipoSite,
         modoPrincipal,
         templateLoja,
+        estiloVisual,
+        categoriasOrdem,
+        useLogoPalette,
         tokenGateway,
         tokenWhatsappApi,
       });
@@ -277,6 +300,9 @@ export async function POST(request: Request) {
           tipoSite,
           modoPrincipal,
           templateLoja,
+          estiloVisual,
+          categoriasOrdem,
+          useLogoPalette,
           tokenGateway,
           tokenWhatsappApi,
           corPrimaria,
@@ -293,10 +319,30 @@ export async function POST(request: Request) {
     }
 
     // Stamp exclusive mode + tokens (AI must not override)
+    const orderFromCatalog = (() => {
+      if (categoriasOrdem.length) return categoriasOrdem;
+      const seen = new Set<string>();
+      const order: string[] = [];
+      for (const item of Array.isArray(conteudo.catalogo)
+        ? conteudo.catalogo
+        : []) {
+        const c = String(item?.categoria || "").trim() || "Geral";
+        if (seen.has(c.toLowerCase())) continue;
+        seen.add(c.toLowerCase());
+        order.push(c);
+      }
+      return order;
+    })();
+
     conteudo = {
       ...conteudo,
       modoPrincipal,
       templateLoja,
+      estiloVisual,
+      categoriasOrdem: orderFromCatalog,
+      useLogoPalette,
+      corPrimaria,
+      corSecundaria,
       tipoSite,
       chavePix: modoPrincipal === "loja" ? chavePix : conteudo.chavePix || "",
       tokenGateway: modoPrincipal === "loja" ? tokenGateway : "",

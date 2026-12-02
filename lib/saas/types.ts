@@ -11,6 +11,13 @@ import {
   type TipoSite,
 } from "./commerce";
 import {
+  parseCategoriasOrdem,
+  parseEstiloVisual,
+  estiloToArquitetura,
+  estiloToTemplateLoja,
+  type EstiloVisual,
+} from "./estilo-visual";
+import {
   isArquitetura,
   isObjetivo,
   isPaletaPreset,
@@ -29,6 +36,7 @@ export type {
   TemplateLoja,
   TipoSite,
 } from "./commerce";
+export type { EstiloVisual } from "./estilo-visual";
 
 export type EstiloSite =
   | "Moderno Escuro"
@@ -114,6 +122,12 @@ export type ConteudoSite = {
   modoPrincipal: ModoPrincipal;
   /** Loja storefront template (ignored for Site mode) */
   templateLoja: TemplateLoja;
+  /** Unified visual style pick (Site + Loja) */
+  estiloVisual: EstiloVisual;
+  /** Owner-ordered active catalog categories */
+  categoriasOrdem: string[];
+  /** Prefer colors extracted from logo */
+  useLogoPalette: boolean;
   /** Derived cart flag (loja → completo) */
   tipoSite: TipoSite;
   /** Optional payment gateway token (Completo) */
@@ -165,9 +179,21 @@ export function withContentDefaults(
   fallbacks?: { cidade?: string; estilo?: EstiloSite },
 ): ConteudoSite {
   const estilo = fallbacks?.estilo || "Limpo Corporativo";
+  const estiloVisualResolved =
+    raw?.estiloVisual != null
+      ? parseEstiloVisual(raw.estiloVisual)
+      : parseEstiloVisual(
+          parseTemplateLoja(raw?.templateLoja) === "vitrine_moderna"
+            ? "moderno_clean"
+            : parseTemplateLoja(raw?.templateLoja) === "cardapio_gourmet"
+              ? "gourmet_dark"
+              : "delivery_comercial",
+        );
   const arquitetura: ArquiteturaSite = isArquitetura(raw?.arquitetura)
     ? raw!.arquitetura!
-    : arquiteturaFromEstilo(estilo);
+    : raw?.estiloVisual != null
+      ? estiloToArquitetura(estiloVisualResolved)
+      : arquiteturaFromEstilo(estilo);
   const objetivo: ObjetivoSite = isObjetivo(raw?.objetivo)
     ? raw!.objetivo!
     : "orcamentos";
@@ -404,7 +430,37 @@ export function withContentDefaults(
       if (raw?.modoPrincipal != null) return parseModoPrincipal(raw.modoPrincipal);
       return parseModoPrincipal(raw?.tipoSite);
     })(),
-    templateLoja: parseTemplateLoja(raw?.templateLoja),
+    templateLoja: (() => {
+      if (raw?.estiloVisual != null) {
+        return estiloToTemplateLoja(parseEstiloVisual(raw.estiloVisual));
+      }
+      return parseTemplateLoja(raw?.templateLoja);
+    })(),
+    estiloVisual: (() => {
+      if (raw?.estiloVisual != null) return parseEstiloVisual(raw.estiloVisual);
+      return parseEstiloVisual(
+        parseTemplateLoja(raw?.templateLoja) === "vitrine_moderna"
+          ? "moderno_clean"
+          : parseTemplateLoja(raw?.templateLoja) === "cardapio_gourmet"
+            ? "gourmet_dark"
+            : "delivery_comercial",
+      );
+    })(),
+    categoriasOrdem: (() => {
+      const explicit = parseCategoriasOrdem(raw?.categoriasOrdem);
+      if (explicit.length) return explicit;
+      const fromCatalog = normalizeCatalogo(raw?.catalogo);
+      const seen = new Set<string>();
+      const order: string[] = [];
+      for (const item of fromCatalog) {
+        const c = item.categoria.trim() || "Geral";
+        if (seen.has(c.toLowerCase())) continue;
+        seen.add(c.toLowerCase());
+        order.push(c);
+      }
+      return order;
+    })(),
+    useLogoPalette: raw?.useLogoPalette !== false,
     tipoSite: (() => {
       const modo =
         raw?.modoPrincipal != null

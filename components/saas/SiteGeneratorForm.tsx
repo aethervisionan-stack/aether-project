@@ -6,8 +6,8 @@ import {
   useId,
   useRef,
   useState,
-  type DragEvent,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import {
   ArrowLeft,
@@ -24,23 +24,27 @@ import {
   suggestDomainVariations,
 } from "@/lib/saas/domain";
 import { compressImageFile } from "@/lib/saas/compress-image";
+import { extractLogoPalette } from "@/lib/saas/logo-palette";
 import {
   MODOS_PRINCIPAIS,
-  TEMPLATES_LOJA,
   tipoSiteFromModo,
   type ManualCatalogDraft,
   type ModoPrincipal,
   type RecursoVenda,
-  type TemplateLoja,
 } from "@/lib/saas/commerce";
 import {
-  ARQUITETURAS,
+  ESTILOS_VISUAIS,
+  estiloToArquitetura,
+  estiloToTemplateLoja,
+  type EstiloVisual,
+} from "@/lib/saas/estilo-visual";
+import {
   PALETAS,
   paletteFromPreset,
-  type ArquiteturaSite,
   type ObjetivoSite,
   type PaletaPreset,
 } from "@/lib/saas/personalization";
+import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
 
 type PreviewImage = {
   id: string;
@@ -76,19 +80,10 @@ const LOADING_STEPS = [
   "Quase pronto…",
 ];
 
-const emptyDraft = (): ManualCatalogDraft => ({
-  nome: "",
-  preco: "",
-  categoria: "Mais Pedidos",
-  descricao: "",
-  imagemFile: null,
-  imagemPreviewUrl: undefined,
-});
-
 export function SiteGeneratorForm() {
   const router = useRouter();
-  const fileInputId = useId();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const logoInputId = useId();
+  const logoRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState(1);
   const [nomeEmpresa, setNomeEmpresa] = useState("");
@@ -97,20 +92,26 @@ export function SiteGeneratorForm() {
   const [dominio, setDominio] = useState("");
   const [descricao, setDescricao] = useState("");
   const [objetivo, setObjetivo] = useState<ObjetivoSite>("catalogo");
-  const [arquitetura, setArquitetura] =
-    useState<ArquiteturaSite>("impacto_local");
-  const [paletaPreset, setPaletaPreset] =
-    useState<PaletaPreset>("verde_esmeralda");
-  const [corCustom, setCorCustom] = useState("#0d9488");
   const [modoPrincipal, setModoPrincipal] = useState<ModoPrincipal>("loja");
-  const [templateLoja, setTemplateLoja] =
-    useState<TemplateLoja>("delivery_rapido");
+  const [estiloVisual, setEstiloVisual] = useState<EstiloVisual | null>(null);
+  const [paletaPreset, setPaletaPreset] = useState<PaletaPreset>("custom");
+  const [corCustom, setCorCustom] = useState("#ea580c");
+  const [corSecundaria, setCorSecundaria] = useState("#9a3412");
+  const [useLogoPalette, setUseLogoPalette] = useState(true);
+  const [logoPalette, setLogoPalette] = useState<{
+    primary: string;
+    secondary: string;
+  } | null>(null);
+  const [manualColorsOpen, setManualColorsOpen] = useState(false);
   const [chavePix, setChavePix] = useState("");
-  const [catalogDrafts, setCatalogDrafts] = useState<ManualCatalogDraft[]>([
-    emptyDraft(),
+  const [categories, setCategories] = useState<string[]>([
+    "Lanches",
+    "Bebidas",
+    "Combos",
   ]);
-  const [catalogOpen, setCatalogOpen] = useState(false);
-  const [images, setImages] = useState<PreviewImage[]>([]);
+  const [catalogDrafts, setCatalogDrafts] = useState<ManualCatalogDraft[]>([]);
+  const [logo, setLogo] = useState<PreviewImage | null>(null);
+  const [extraImages, setExtraImages] = useState<PreviewImage[]>([]);
   const [domainOk, setDomainOk] = useState(false);
   const [checkingDomain, setCheckingDomain] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -118,7 +119,7 @@ export function SiteGeneratorForm() {
   const [loadingStep, setLoadingStep] = useState(0);
   const [progress, setProgress] = useState(8);
   const [error, setError] = useState<string | null>(null);
-  const [dragOver, setDragOver] = useState(false);
+  const [extracting, setExtracting] = useState(false);
 
   useEffect(() => {
     if (!loading) {
@@ -138,7 +139,6 @@ export function SiteGeneratorForm() {
     };
   }, [loading]);
 
-  // Live domain validation
   useEffect(() => {
     if (!dominio.trim()) {
       setDomainOk(false);
@@ -178,39 +178,35 @@ export function SiteGeneratorForm() {
     }
   }
 
-  async function addFiles(fileList: File[]) {
-    const room = Math.max(0, 5 - images.length);
-    const picked = fileList.slice(0, room);
-    if (!picked.length) return;
-    const compressed = await Promise.all(
-      picked.map((f) => compressImageFile(f)),
-    );
-    setImages((prev) => [
-      ...prev,
-      ...compressed.map((file) => ({
-        id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
-        file,
-        url: URL.createObjectURL(file),
-      })),
-    ]);
-  }
-
-  function removeImage(id: string) {
-    setImages((prev) => {
-      const target = prev.find((img) => img.id === id);
-      if (target) URL.revokeObjectURL(target.url);
-      return prev.filter((img) => img.id !== id);
+  async function setLogoFile(file: File | null) {
+    if (logo) URL.revokeObjectURL(logo.url);
+    if (!file) {
+      setLogo(null);
+      setLogoPalette(null);
+      return;
+    }
+    const compressed = await compressImageFile(file);
+    const url = URL.createObjectURL(compressed);
+    setLogo({
+      id: `logo-${Date.now()}`,
+      file: compressed,
+      url,
     });
-  }
-
-  function onDrop(e: DragEvent) {
-    e.preventDefault();
-    setDragOver(false);
-    void addFiles(Array.from(e.dataTransfer.files || []));
+    setExtracting(true);
+    const palette = await extractLogoPalette(compressed);
+    setExtracting(false);
+    if (palette) {
+      setLogoPalette(palette);
+      if (useLogoPalette) {
+        setCorCustom(palette.primary);
+        setCorSecundaria(palette.secondary);
+        setPaletaPreset("custom");
+      }
+    }
   }
 
   function canContinue(): boolean {
-    if (step === 1) return Boolean(modoPrincipal);
+    if (step === 1) return Boolean(modoPrincipal && estiloVisual);
     if (step === 2) {
       return Boolean(
         nomeEmpresa.trim() &&
@@ -218,10 +214,11 @@ export function SiteGeneratorForm() {
           cidade.trim() &&
           dominio.trim() &&
           domainOk &&
-          descricao.trim(),
+          descricao.trim() &&
+          logo,
       );
     }
-    if (step === 3) return Boolean(arquitetura && paletaPreset);
+    if (step === 3) return Boolean(estiloVisual);
     if (step === 4) {
       if (modoPrincipal === "loja" && !chavePix.trim()) return false;
       return true;
@@ -232,7 +229,11 @@ export function SiteGeneratorForm() {
   function goNext() {
     setError(null);
     if (!canContinue()) {
-      if (step === 2 && !domainOk) {
+      if (step === 1 && !estiloVisual) {
+        setError("Escolha um estilo visual para continuar.");
+      } else if (step === 2 && !logo) {
+        setError("Envie a logo da empresa para continuar.");
+      } else if (step === 2 && !domainOk) {
         setError("Aguarde a validação do domínio.");
       } else if (step === 4 && modoPrincipal === "loja" && !chavePix.trim()) {
         setError("Informe a chave Pix para a Loja Virtual.");
@@ -246,13 +247,21 @@ export function SiteGeneratorForm() {
   }
 
   async function submit() {
+    if (!estiloVisual || !logo) return;
     setError(null);
     setLoading(true);
     try {
-      const colors = paletteFromPreset(
-        paletaPreset,
-        paletaPreset === "custom" ? corCustom : undefined,
-      );
+      const primary =
+        useLogoPalette && logoPalette
+          ? logoPalette.primary
+          : paletaPreset === "custom"
+            ? corCustom
+            : paletteFromPreset(paletaPreset).primary;
+      const secondary =
+        useLogoPalette && logoPalette
+          ? logoPalette.secondary
+          : corSecundaria || paletteFromPreset(paletaPreset).secondary;
+
       const form = new FormData();
       form.set("nomeEmpresa", nomeEmpresa.trim());
       form.set("whatsapp", whatsapp.trim());
@@ -262,12 +271,14 @@ export function SiteGeneratorForm() {
       const resolvedObjetivo: ObjetivoSite =
         modoPrincipal === "loja" ? "catalogo" : objetivo;
       form.set("objetivo", resolvedObjetivo);
-      form.set("arquitetura", arquitetura);
-      form.set("paletaPreset", paletaPreset);
-      form.set(
-        "corPrimaria",
-        paletaPreset === "custom" ? corCustom : colors.primary,
-      );
+      form.set("arquitetura", estiloToArquitetura(estiloVisual));
+      form.set("estiloVisual", estiloVisual);
+      form.set("templateLoja", estiloToTemplateLoja(estiloVisual));
+      form.set("paletaPreset", "custom");
+      form.set("corPrimaria", primary);
+      form.set("corSecundaria", secondary);
+      form.set("useLogoPalette", useLogoPalette ? "1" : "0");
+      form.set("categoriasOrdem", JSON.stringify(categories));
       form.set(
         "modulos",
         JSON.stringify(
@@ -277,22 +288,8 @@ export function SiteGeneratorForm() {
         ),
       );
       form.set("modoPrincipal", modoPrincipal);
-      form.set("templateLoja", templateLoja);
       form.set("tipoSite", tipoSiteFromModo(modoPrincipal));
       form.set("chavePix", modoPrincipal === "loja" ? chavePix.trim() : "");
-      // Nudge palette from template on create
-      if (modoPrincipal === "loja") {
-        if (templateLoja === "delivery_rapido") {
-          form.set("corPrimaria", "#ea580c");
-          form.set("paletaPreset", "custom");
-        } else if (templateLoja === "cardapio_gourmet") {
-          form.set("corPrimaria", "#d4a017");
-          form.set("paletaPreset", "custom");
-        } else if (templateLoja === "vitrine_moderna") {
-          form.set("corPrimaria", "#0f172a");
-          form.set("paletaPreset", "custom");
-        }
-      }
       form.set("tokenGateway", "");
       form.set("tokenWhatsappApi", "");
       const recursos: RecursoVenda[] =
@@ -307,24 +304,27 @@ export function SiteGeneratorForm() {
         "catalogoManual",
         JSON.stringify(
           modoPrincipal === "loja"
-            ? catalogDrafts.map(({ nome, preco, categoria, descricao: d }) => ({
-                nome,
-                preco,
-                categoria,
-                descricao: d,
-              }))
+            ? catalogDrafts
+                .filter((d) => d.nome.trim())
+                .map(({ nome, preco, categoria, descricao: d }) => ({
+                  nome,
+                  preco,
+                  categoria,
+                  descricao: d,
+                }))
             : [],
         ),
       );
 
-      const imgs = await Promise.all(
-        images.map((i) => compressImageFile(i.file)),
-      );
-      for (const file of imgs) form.append("imagens", file);
+      form.append("imagens", logo.file);
+      for (const img of extraImages) {
+        form.append("imagens", await compressImageFile(img.file));
+      }
 
       if (modoPrincipal === "loja") {
-        for (let index = 0; index < catalogDrafts.length; index++) {
-          const draft = catalogDrafts[index];
+        const named = catalogDrafts.filter((d) => d.nome.trim());
+        for (let index = 0; index < named.length; index++) {
+          const draft = named[index];
           if (draft.imagemFile) {
             form.append(
               `catalogoImagem_${index}`,
@@ -350,19 +350,16 @@ export function SiteGeneratorForm() {
     }
   }
 
-  function onFormSubmit(e: FormEvent) {
-    e.preventDefault();
-    goNext();
-  }
-
   const progressPct = (step / 4) * 100;
 
   return (
     <form
-      onSubmit={onFormSubmit}
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        goNext();
+      }}
       className="flex min-h-[28rem] flex-col"
     >
-      {/* Progress */}
       <div className="mb-6">
         <div className="mb-3 flex items-center justify-between gap-2">
           <p className="text-xs font-medium text-slate-500">
@@ -377,20 +374,6 @@ export function SiteGeneratorForm() {
             className="h-full rounded-full bg-slate-900 transition-[width] duration-500 ease-out"
             style={{ width: `${progressPct}%` }}
           />
-        </div>
-        <div className="mt-3 flex gap-1.5">
-          {STEPS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              disabled={loading || s.id > step}
-              onClick={() => s.id < step && setStep(s.id)}
-              className={`h-1.5 flex-1 rounded-full transition ${
-                s.id <= step ? "bg-slate-900" : "bg-slate-100"
-              }`}
-              aria-label={s.label}
-            />
-          ))}
         </div>
       </div>
 
@@ -416,10 +399,7 @@ export function SiteGeneratorForm() {
         </div>
       )}
 
-      <div
-        key={step}
-        className="wizard-step flex-1 space-y-5"
-      >
+      <div key={step} className="wizard-step flex-1 space-y-5">
         {step === 1 && (
           <>
             <div>
@@ -427,7 +407,7 @@ export function SiteGeneratorForm() {
                 Qual experiência você quer?
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Escolha um caminho exclusivo. Você pode alternar na prévia.
+                Escolha o caminho e o estilo visual.
               </p>
             </div>
             <div className="grid gap-3">
@@ -465,41 +445,40 @@ export function SiteGeneratorForm() {
                 );
               })}
             </div>
-            {modoPrincipal === "loja" && (
-              <div className="space-y-2 pt-2">
-                <p className="text-sm font-medium text-slate-700">
-                  Template da loja
-                </p>
-                {TEMPLATES_LOJA.map((t) => {
-                  const selected = templateLoja === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => setTemplateLoja(t.id)}
-                      className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
-                        selected
-                          ? "border-slate-900 bg-white shadow-sm"
-                          : "border-slate-200/80 bg-slate-50/80"
-                      }`}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-900">
-                          {t.title}
-                        </span>
-                        <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
-                          {t.badge}
-                        </span>
+
+            <div className="space-y-2 pt-1">
+              <p className="text-sm font-medium text-slate-700">
+                Estilo visual <span className="text-red-500">*</span>
+              </p>
+              {ESTILOS_VISUAIS.map((t) => {
+                const selected = estiloVisual === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setEstiloVisual(t.id)}
+                    className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                      selected
+                        ? "border-slate-900 bg-white shadow-sm"
+                        : "border-slate-200/80 bg-slate-50/80"
+                    }`}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">
+                        {t.title}
                       </span>
-                      <span className="mt-1 block text-xs text-slate-500">
-                        {t.blurb}
+                      <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                        {t.badge}
                       </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                    </span>
+                    <span className="mt-1 block text-xs text-slate-500">
+                      {t.blurb}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </>
         )}
 
@@ -510,9 +489,64 @@ export function SiteGeneratorForm() {
                 Identidade
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Dados essenciais para personalizar o site.
+                Logo obrigatória — extraímos a paleta automaticamente.
               </p>
             </div>
+
+            <div>
+              <p className="mb-2 text-sm font-medium text-slate-700">
+                Logo <span className="text-red-500">*</span>
+              </p>
+              <input
+                ref={logoRef}
+                id={logoInputId}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                disabled={loading}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  e.target.value = "";
+                  void setLogoFile(file);
+                }}
+              />
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => logoRef.current?.click()}
+                className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-8 text-sm text-slate-600"
+              >
+                {logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={logo.url}
+                    alt="Logo"
+                    className="size-24 rounded-2xl object-cover shadow-sm"
+                  />
+                ) : (
+                  <ImagePlus className="size-8 text-slate-400" />
+                )}
+                <span className="font-semibold text-slate-900">
+                  {logo ? "Trocar logo" : "Enviar logo"}
+                </span>
+                {extracting && (
+                  <span className="text-xs text-slate-400">
+                    Analisando cores…
+                  </span>
+                )}
+              </button>
+              {logo && (
+                <button
+                  type="button"
+                  className="mt-2 text-xs font-semibold text-red-600"
+                  onClick={() => void setLogoFile(null)}
+                  disabled={loading}
+                >
+                  Remover logo
+                </button>
+              )}
+            </div>
+
             <Field label="Nome da empresa">
               <input
                 required
@@ -591,7 +625,7 @@ export function SiteGeneratorForm() {
                 rows={3}
                 value={descricao}
                 onChange={(e) => setDescricao(e.target.value)}
-                placeholder="Descreva em uma frase o que sua empresa oferece…"
+                placeholder="Descreva em uma frase o que sua empresa faz…"
                 className="wiz-input resize-none"
                 disabled={loading}
               />
@@ -603,7 +637,7 @@ export function SiteGeneratorForm() {
                   type="button"
                   disabled={loading}
                   onClick={() => applyNiche(chip)}
-                  className="rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:border-slate-300"
+                  className="rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm"
                 >
                   {chip}
                 </button>
@@ -616,132 +650,160 @@ export function SiteGeneratorForm() {
           <>
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-                Estilo
+                Cores & fotos
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Layout, cores e fotos da marca.
+                Paleta da logo recomendada. Fotos extras são opcionais.
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {ARQUITETURAS.map((a) => {
-                const selected = arquitetura === a.id;
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => setArquitetura(a.id)}
-                    className={`rounded-2xl border p-3 text-left transition ${
-                      selected
-                        ? "border-slate-900 shadow-sm"
-                        : "border-slate-200/80 bg-slate-50/60"
-                    }`}
-                  >
-                    <div
-                      className={`mb-3 aspect-[4/3] rounded-xl ${
-                        a.id === "editorial_luxo"
-                          ? "bg-gradient-to-br from-stone-200 to-amber-100"
-                          : a.id === "tech_conversao"
-                            ? "bg-gradient-to-br from-slate-800 to-cyan-700"
-                            : "bg-gradient-to-br from-teal-100 to-sky-200"
-                      }`}
-                    />
-                    <span className="block text-sm font-semibold text-slate-900">
-                      {a.title}
-                    </span>
-                    <span className="mt-0.5 block text-xs text-slate-500">
-                      {a.blurb}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
 
-            <div>
-              <p className="mb-2 text-sm font-medium text-slate-700">Cores</p>
-              <div className="flex flex-wrap items-center gap-3">
-                {PALETAS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    title={p.title}
-                    disabled={loading}
-                    onClick={() => setPaletaPreset(p.id)}
-                    className={`size-9 rounded-full border-2 transition ${
-                      paletaPreset === p.id
-                        ? "border-slate-900 scale-110"
-                        : "border-white shadow-sm"
-                    }`}
-                    style={{ background: p.primary }}
-                    aria-label={p.title}
-                  />
-                ))}
-                <label className="relative size-9 cursor-pointer overflow-hidden rounded-full border-2 border-dashed border-slate-300 shadow-sm">
-                  <input
-                    type="color"
-                    value={corCustom}
-                    disabled={loading}
-                    onChange={(e) => {
-                      setCorCustom(e.target.value);
-                      setPaletaPreset("custom");
-                    }}
-                    className="absolute inset-0 size-full cursor-pointer opacity-0"
-                  />
-                  <span
-                    className="block size-full"
-                    style={{ background: corCustom }}
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-2 text-sm font-medium text-slate-700">Fotos</p>
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOver(true);
-                }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={onDrop}
-                className={`rounded-2xl border border-dashed p-6 text-center transition ${
-                  dragOver
-                    ? "border-slate-900 bg-slate-50"
-                    : "border-slate-200/80 bg-white"
+            {logoPalette ? (
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-4 ${
+                  useLogoPalette
+                    ? "border-emerald-500 bg-emerald-50/70"
+                    : "border-slate-200 bg-white"
                 }`}
               >
                 <input
-                  ref={fileRef}
-                  id={fileInputId}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="sr-only"
-                  onChange={(e) => {
-                    void addFiles(Array.from(e.target.files || []));
-                    e.target.value = "";
-                  }}
+                  type="checkbox"
+                  className="mt-1"
+                  checked={useLogoPalette}
                   disabled={loading}
+                  onChange={(e) => {
+                    setUseLogoPalette(e.target.checked);
+                    if (e.target.checked && logoPalette) {
+                      setCorCustom(logoPalette.primary);
+                      setCorSecundaria(logoPalette.secondary);
+                      setPaletaPreset("custom");
+                    }
+                  }}
                 />
-                <ImagePlus className="mx-auto size-6 text-slate-400" />
-                <p className="mt-2 text-sm text-slate-600">
-                  Arraste fotos ou{" "}
-                  <button
-                    type="button"
-                    className="font-semibold text-slate-900 underline"
-                    onClick={() => fileRef.current?.click()}
-                    disabled={loading || images.length >= 5}
-                  >
-                    escolha arquivos
-                  </button>
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Opcional · até 5 · sem fotos usamos um visual elegante
-                </p>
-              </div>
-              {images.length > 0 && (
-                <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
-                  {images.map((img, index) => (
+                <span className="flex-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-slate-900">
+                      Usar paleta extraída da logotipo
+                    </span>
+                    <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                      Recomendado
+                    </span>
+                  </span>
+                  <span className="mt-2 flex items-center gap-2">
+                    <span
+                      className="size-7 rounded-full border border-white shadow-sm"
+                      style={{ background: logoPalette.primary }}
+                    />
+                    <span
+                      className="size-7 rounded-full border border-white shadow-sm"
+                      style={{ background: logoPalette.secondary }}
+                    />
+                    <span className="text-xs text-slate-500">
+                      {logoPalette.primary} · {logoPalette.secondary}
+                    </span>
+                  </span>
+                </span>
+              </label>
+            ) : (
+              <p className="rounded-2xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                Envie a logo no passo Identidade para extrair cores
+                automaticamente.
+              </p>
+            )}
+
+            <div className="overflow-hidden rounded-2xl border border-slate-200/80">
+              <button
+                type="button"
+                onClick={() => setManualColorsOpen((v) => !v)}
+                className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-slate-800"
+                disabled={loading}
+              >
+                Escolher outras cores manualmente
+                <span className="text-xs font-medium text-slate-400">
+                  {manualColorsOpen ? "Recolher" : "Abrir"}
+                </span>
+              </button>
+              {manualColorsOpen && (
+                <div className="space-y-3 border-t border-slate-100 px-4 py-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {PALETAS.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        title={p.title}
+                        disabled={loading}
+                        onClick={() => {
+                          setUseLogoPalette(false);
+                          setPaletaPreset(p.id);
+                          setCorCustom(p.primary);
+                          setCorSecundaria(p.secondary);
+                        }}
+                        className={`size-9 rounded-full border-2 transition ${
+                          !useLogoPalette && paletaPreset === p.id
+                            ? "border-slate-900 scale-110"
+                            : "border-white shadow-sm"
+                        }`}
+                        style={{ background: p.primary }}
+                      />
+                    ))}
+                    <label className="relative size-9 cursor-pointer overflow-hidden rounded-full border-2 border-dashed border-slate-300">
+                      <input
+                        type="color"
+                        value={corCustom}
+                        disabled={loading}
+                        onChange={(e) => {
+                          setUseLogoPalette(false);
+                          setCorCustom(e.target.value);
+                          setPaletaPreset("custom");
+                        }}
+                        className="absolute inset-0 opacity-0"
+                      />
+                      <span
+                        className="block size-full"
+                        style={{ background: corCustom }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <p className="mb-2 text-sm font-medium text-slate-700">
+                Fotos extras (opcional)
+              </p>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                id="extra-photos"
+                disabled={loading}
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  const room = Math.max(0, 4 - extraImages.length);
+                  const next = await Promise.all(
+                    files.slice(0, room).map(async (f) => {
+                      const file = await compressImageFile(f);
+                      return {
+                        id: `${file.name}-${Math.random().toString(36).slice(2)}`,
+                        file,
+                        url: URL.createObjectURL(file),
+                      };
+                    }),
+                  );
+                  setExtraImages((prev) => [...prev, ...next]);
+                }}
+              />
+              <label
+                htmlFor="extra-photos"
+                className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600"
+              >
+                <ImagePlus className="size-5" /> Adicionar fotos
+              </label>
+              {extraImages.length > 0 && (
+                <ul className="mt-3 grid grid-cols-4 gap-2">
+                  {extraImages.map((img) => (
                     <li
                       key={img.id}
                       className="relative aspect-square overflow-hidden rounded-xl border border-slate-200"
@@ -749,17 +811,20 @@ export function SiteGeneratorForm() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={img.url}
-                        alt={index === 0 ? "Logo" : `Foto ${index}`}
+                        alt=""
                         className="size-full object-cover"
                       />
                       <button
                         type="button"
-                        onClick={() => removeImage(img.id)}
                         className="absolute right-1 top-1 rounded-full bg-black/55 p-1 text-white"
-                        aria-label="Remover"
-                        disabled={loading}
+                        onClick={() => {
+                          URL.revokeObjectURL(img.url);
+                          setExtraImages((prev) =>
+                            prev.filter((x) => x.id !== img.id),
+                          );
+                        }}
                       >
-                        <X className="size-3.5" />
+                        <X className="size-3" />
                       </button>
                     </li>
                   ))}
@@ -777,147 +842,36 @@ export function SiteGeneratorForm() {
               </h2>
               <p className="mt-1 text-sm text-slate-500">
                 {modoPrincipal === "loja"
-                  ? "Configure o Pix e, se quiser, itens do cardápio."
-                  : "Site institucional — nada de carrinho aqui."}
+                  ? "Pix e cardápio por categorias."
+                  : "Site institucional — sem carrinho."}
               </p>
             </div>
 
             {modoPrincipal === "loja" && (
-              <Field label="Chave Pix">
-                <input
-                  required
-                  value={chavePix}
-                  onChange={(e) => setChavePix(e.target.value)}
-                  placeholder="CPF, CNPJ, e-mail ou telefone"
-                  className="wiz-input"
+              <>
+                <Field label="Chave Pix">
+                  <input
+                    required
+                    value={chavePix}
+                    onChange={(e) => setChavePix(e.target.value)}
+                    placeholder="CPF, CNPJ, e-mail ou telefone"
+                    className="wiz-input"
+                    disabled={loading}
+                  />
+                </Field>
+                <CategoryOrganizer
+                  categories={categories}
+                  onCategoriesChange={setCategories}
+                  drafts={catalogDrafts}
+                  onDraftsChange={setCatalogDrafts}
                   disabled={loading}
                 />
-              </Field>
-            )}
-
-            {modoPrincipal === "loja" && (
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-              <button
-                type="button"
-                onClick={() => setCatalogOpen((v) => !v)}
-                className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-slate-800"
-                disabled={loading}
-              >
-                Itens do cardápio
-                <span className="text-xs font-medium text-slate-400">
-                  {catalogOpen ? "Recolher" : "Opcional"}
-                </span>
-              </button>
-              {catalogOpen && (
-                <div className="space-y-3 border-t border-slate-100 px-4 py-4">
-                  <p className="text-xs text-slate-500">
-                    Em branco, a IA monta o catálogo com preços sugeridos.
-                  </p>
-                  {catalogDrafts.map((row, index) => (
-                    <div
-                      key={index}
-                      className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3 sm:grid-cols-2"
-                    >
-                      <input
-                        value={row.nome}
-                        onChange={(e) =>
-                          setCatalogDrafts((prev) =>
-                            prev.map((d, i) =>
-                              i === index ? { ...d, nome: e.target.value } : d,
-                            ),
-                          )
-                        }
-                        placeholder="Nome"
-                        className="wiz-input"
-                        disabled={loading}
-                      />
-                      <input
-                        value={row.preco}
-                        onChange={(e) =>
-                          setCatalogDrafts((prev) =>
-                            prev.map((d, i) =>
-                              i === index ? { ...d, preco: e.target.value } : d,
-                            ),
-                          )
-                        }
-                        placeholder="Preço R$"
-                        className="wiz-input"
-                        disabled={loading}
-                      />
-                      <input
-                        value={row.categoria}
-                        onChange={(e) =>
-                          setCatalogDrafts((prev) =>
-                            prev.map((d, i) =>
-                              i === index
-                                ? { ...d, categoria: e.target.value }
-                                : d,
-                            ),
-                          )
-                        }
-                        placeholder="Categoria"
-                        className="wiz-input"
-                        disabled={loading}
-                      />
-                      <label className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          disabled={loading}
-                          onChange={async (e) => {
-                            const raw = e.target.files?.[0];
-                            e.target.value = "";
-                            if (!raw) return;
-                            const file = await compressImageFile(raw);
-                            setCatalogDrafts((prev) =>
-                              prev.map((d, i) => {
-                                if (i !== index) return d;
-                                if (d.imagemPreviewUrl) {
-                                  URL.revokeObjectURL(d.imagemPreviewUrl);
-                                }
-                                return {
-                                  ...d,
-                                  imagemFile: file,
-                                  imagemPreviewUrl: URL.createObjectURL(file),
-                                };
-                              }),
-                            );
-                          }}
-                        />
-                        <span className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5">
-                          {row.imagemPreviewUrl ? "Trocar foto" : "Foto"}
-                        </span>
-                        {row.imagemPreviewUrl && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={row.imagemPreviewUrl}
-                            alt=""
-                            className="size-8 rounded-lg object-cover"
-                          />
-                        )}
-                      </label>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() =>
-                      setCatalogDrafts((prev) => [...prev, emptyDraft()])
-                    }
-                    className="text-xs font-semibold text-slate-700 underline"
-                  >
-                    + Adicionar item
-                  </button>
-                </div>
-              )}
-            </div>
+              </>
             )}
 
             {modoPrincipal === "site" && (
               <p className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                Seu site terá páginas institucionais (sobre, serviços, prova
-                social). Sem carrinho de delivery.
+                Seu site terá páginas institucionais. Sem carrinho de delivery.
               </p>
             )}
           </>
@@ -933,7 +887,6 @@ export function SiteGeneratorForm() {
         </p>
       )}
 
-      {/* Fixed-feel footer nav */}
       <div className="sticky bottom-0 -mx-1 mt-8 flex items-center justify-between gap-3 border-t border-slate-100 bg-white/95 pt-4 backdrop-blur">
         <button
           type="button"
@@ -949,8 +902,8 @@ export function SiteGeneratorForm() {
         </button>
         <button
           type="submit"
-          disabled={loading}
-          className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
+          disabled={loading || !canContinue()}
+          className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-40"
         >
           {loading ? (
             <>
@@ -979,7 +932,7 @@ function Field({
   children,
 }: {
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <label className="block">
