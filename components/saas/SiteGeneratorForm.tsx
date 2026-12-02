@@ -23,8 +23,10 @@ import {
 } from "@/lib/saas/domain";
 import {
   RECURSOS_VENDAS,
+  TIPOS_SITE,
   type ManualCatalogDraft,
   type RecursoVenda,
+  type TipoSite,
 } from "@/lib/saas/commerce";
 import {
   ARQUITETURAS,
@@ -72,7 +74,10 @@ export function SiteGeneratorForm() {
     "como_funciona",
     "localizacao",
   ]);
+  const [tipoSite, setTipoSite] = useState<TipoSite>("vitrine");
   const [chavePix, setChavePix] = useState("");
+  const [tokenGateway, setTokenGateway] = useState("");
+  const [tokenWhatsappApi, setTokenWhatsappApi] = useState("");
   const [recursosVendas, setRecursosVendas] = useState<RecursoVenda[]>([
     "loja",
     "galeria_faq",
@@ -211,11 +216,30 @@ export function SiteGeneratorForm() {
         ]),
       );
       form.set("modulos", JSON.stringify(syncedModulos));
-      form.set("chavePix", chavePix.trim());
-      form.set("recursosVendas", JSON.stringify(recursosVendas));
+      form.set("tipoSite", tipoSite);
+      form.set("chavePix", tipoSite === "completo" ? chavePix.trim() : "");
+      form.set(
+        "tokenGateway",
+        tipoSite === "completo" ? tokenGateway.trim() : "",
+      );
+      form.set(
+        "tokenWhatsappApi",
+        tipoSite === "completo" ? tokenWhatsappApi.trim() : "",
+      );
+      // Both modes need catalog; Completo also expects checkout modules
+      const recursosForApi = Array.from(
+        new Set<RecursoVenda>([
+          ...recursosVendas,
+          "loja",
+          ...(tipoSite === "completo" ? ([] as RecursoVenda[]) : []),
+        ]),
+      );
+      form.set("recursosVendas", JSON.stringify(recursosForApi));
       form.set("catalogoManual", JSON.stringify(catalogDrafts));
-      if (recursosVendas.includes("loja") && objetivo !== "catalogo") {
-        // keep user objetivo; loja still mounts TransactionPanel via recursosVendas
+      if (tipoSite === "completo" && !chavePix.trim()) {
+        throw new Error(
+          "No modo Completo Automatizado, informe a chave Pix para receber pagamentos.",
+        );
       }
       for (const img of images) form.append("imagens", img.file);
 
@@ -509,17 +533,88 @@ export function SiteGeneratorForm() {
 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-[var(--vt-ink)]">
+          Tipo do seu site
+        </legend>
+        <p className="mb-3 text-xs text-[var(--vt-muted)]">
+          Escolha como seus clientes vão comprar — obrigatório.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {TIPOS_SITE.map((t) => {
+            const selected = tipoSite === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                disabled={loading}
+                onClick={() => setTipoSite(t.id)}
+                aria-pressed={selected}
+                className={`rounded-2xl border px-4 py-5 text-left transition ${
+                  selected
+                    ? "border-[var(--vt-accent)] bg-[var(--vt-accent-soft)] shadow-[0_12px_40px_rgba(13,148,136,0.12)]"
+                    : "border-[var(--vt-line)] bg-[var(--vt-field)] hover:border-[var(--vt-accent)]"
+                }`}
+              >
+                <span className="block text-lg font-bold text-[var(--vt-ink)]">
+                  {t.title}
+                </span>
+                <span className="mt-1 block text-sm leading-snug text-[var(--vt-muted)]">
+                  {t.blurb}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold text-[var(--vt-ink)]">
           Recursos e Vendas do Seu Site
         </legend>
-        <Field label="Chave Pix (CPF/CNPJ/e-mail/telefone/aleatória)">
-          <input
-            value={chavePix}
-            onChange={(e) => setChavePix(e.target.value)}
-            placeholder="ex.: 11999998888 ou pix@suaempresa.com"
-            className="vitrine-input"
-            disabled={loading}
-          />
-        </Field>
+
+        {tipoSite === "completo" && (
+          <div className="mb-4 space-y-3 rounded-2xl border border-[var(--vt-line)] bg-[var(--vt-field)] p-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--vt-muted)]">
+              Completo Automatizado — pagamentos
+            </p>
+            <Field label="Chave Pix (CPF/CNPJ/e-mail/telefone/aleatória) *">
+              <input
+                required={tipoSite === "completo"}
+                value={chavePix}
+                onChange={(e) => setChavePix(e.target.value)}
+                placeholder="ex.: 11999998888 ou pix@suaempresa.com"
+                className="vitrine-input"
+                disabled={loading}
+              />
+            </Field>
+            <Field label="Token do gateway (opcional)">
+              <input
+                value={tokenGateway}
+                onChange={(e) => setTokenGateway(e.target.value)}
+                placeholder="Token do provedor de pagamento"
+                className="vitrine-input"
+                disabled={loading}
+                autoComplete="off"
+              />
+            </Field>
+            <Field label="Token WhatsApp API (opcional)">
+              <input
+                value={tokenWhatsappApi}
+                onChange={(e) => setTokenWhatsappApi(e.target.value)}
+                placeholder="Token da API oficial do WhatsApp Business"
+                className="vitrine-input"
+                disabled={loading}
+                autoComplete="off"
+              />
+            </Field>
+          </div>
+        )}
+
+        {tipoSite === "vitrine" && (
+          <p className="mb-3 rounded-xl border border-[var(--vt-line)] bg-[var(--vt-field)] px-3 py-2 text-xs text-[var(--vt-muted)]">
+            Modo Vitrine: catálogo com CTA no WhatsApp e lista de interesse —
+            sem carrinho nem checkout.
+          </p>
+        )}
 
         <div className="mt-3 space-y-2">
           {RECURSOS_VENDAS.map((r) => {

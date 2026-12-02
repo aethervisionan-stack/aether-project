@@ -84,6 +84,21 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 </div>
                 <button
                   type="button"
+                  onClick={() =>
+                    patchContent({
+                      tipoSite:
+                        content.tipoSite === "completo"
+                          ? "vitrine"
+                          : "completo",
+                    })
+                  }
+                  className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/10"
+                >
+                  Alternar Modo{" "}
+                  {content.tipoSite === "completo" ? "Vitrine" : "Completo"}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setOwnerMode((v) => !v)}
                   className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
                     ownerMode
@@ -110,15 +125,30 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         <div className="border-b border-emerald-500/25 bg-emerald-950 text-emerald-50">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm sm:px-6">
             <span>Domínio ativo · {site.dominio} publicado com sucesso.</span>
-            <button
-              type="button"
-              onClick={() => setOwnerMode((v) => !v)}
-              className={`rounded-full px-3 py-1 text-xs font-bold ${
-                ownerMode ? "bg-amber-300 text-slate-900" : "bg-white/10"
-              }`}
-            >
-              Modo Edição (Dono)
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  patchContent({
+                    tipoSite:
+                      content.tipoSite === "completo" ? "vitrine" : "completo",
+                  })
+                }
+                className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold"
+              >
+                Alternar Modo{" "}
+                {content.tipoSite === "completo" ? "Vitrine" : "Completo"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOwnerMode((v) => !v)}
+                className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  ownerMode ? "bg-amber-300 text-slate-900" : "bg-white/10"
+                }`}
+              >
+                Modo Edição (Dono)
+              </button>
+            </div>
           </div>
         </div>
       )}

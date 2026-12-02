@@ -1,3 +1,33 @@
+/** Site commerce mode: showcase+WhatsApp vs full sell/pay/production */
+export type TipoSite = "vitrine" | "completo";
+
+export const TIPOS_SITE: {
+  id: TipoSite;
+  title: string;
+  blurb: string;
+}[] = [
+  {
+    id: "vitrine",
+    title: "Vitrine",
+    blurb:
+      "Catálogo bonito + WhatsApp. Ideal para mostrar produtos e receber interesse sem checkout.",
+  },
+  {
+    id: "completo",
+    title: "Completo Automatizado",
+    blurb:
+      "Venda, pagamento e produção: carrinho, Pix/cartão, confirmação e ticket do pedido.",
+  },
+];
+
+export function isTipoSite(v: unknown): v is TipoSite {
+  return v === "vitrine" || v === "completo";
+}
+
+export function parseTipoSite(raw: unknown): TipoSite {
+  return isTipoSite(raw) ? raw : "vitrine";
+}
+
 export type RecursoVenda =
   | "loja"
   | "agendamento_online"

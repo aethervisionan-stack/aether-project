@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   draftsToCatalog,
   parseRecursos,
+  parseTipoSite,
   type ManualCatalogDraft,
 } from "@/lib/saas/commerce";
 import { generateSiteContent } from "@/lib/saas/gemini";
@@ -59,6 +60,9 @@ export async function POST(request: Request) {
     const recursosRaw = String(form.get("recursosVendas") || "[]");
     const catalogoRaw = String(form.get("catalogoManual") || "[]");
     const chavePix = String(form.get("chavePix") || "").trim();
+    const tipoSite = parseTipoSite(String(form.get("tipoSite") || "vitrine"));
+    const tokenGateway = String(form.get("tokenGateway") || "").trim();
+    const tokenWhatsappApi = String(form.get("tokenWhatsappApi") || "").trim();
 
     let modulosParsed: unknown = [];
     let recursosParsed: unknown = [];
@@ -109,6 +113,10 @@ export async function POST(request: Request) {
             .filter(Boolean),
         );
       }
+    }
+    // Both vitrine and completo need a catalog surface
+    if (!recursosVendas.includes("loja")) {
+      recursosVendas = [...recursosVendas, "loja"];
     }
     // Align sales modules with the chosen business objective
     if (objetivo === "catalogo" && !recursosVendas.includes("loja")) {
@@ -200,6 +208,9 @@ export async function POST(request: Request) {
         chavePix,
         recursosVendas,
         catalogoManual: manualForAi,
+        tipoSite,
+        tokenGateway,
+        tokenWhatsappApi,
       });
     } catch (genErr) {
       // Transient Gemini outages should not block transactional previews.
@@ -228,6 +239,9 @@ export async function POST(request: Request) {
           modulos,
           chavePix,
           recursosVendas,
+          tipoSite,
+          tokenGateway,
+          tokenWhatsappApi,
           corPrimaria,
           corSecundaria,
           catalogo:
@@ -238,6 +252,16 @@ export async function POST(request: Request) {
         { cidade, estilo },
       );
     }
+
+    // Always stamp tipoSite + tokens from the form (AI must not override)
+    conteudo = {
+      ...conteudo,
+      tipoSite,
+      chavePix: tipoSite === "completo" ? chavePix : conteudo.chavePix || "",
+      tokenGateway: tipoSite === "completo" ? tokenGateway : "",
+      tokenWhatsappApi: tipoSite === "completo" ? tokenWhatsappApi : "",
+      recursosVendas,
+    };
 
     const dominio = `${dominioBase}.com.br`;
 

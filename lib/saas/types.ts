@@ -1,8 +1,10 @@
 import {
   normalizeCatalogo,
   parseRecursos,
+  parseTipoSite,
   type CatalogoProduto,
   type RecursoVenda,
+  type TipoSite,
 } from "./commerce";
 import {
   isArquitetura,
@@ -16,7 +18,7 @@ import {
   type PaletaPreset,
 } from "./personalization";
 
-export type { CatalogoProduto, RecursoVenda } from "./commerce";
+export type { CatalogoProduto, RecursoVenda, TipoSite } from "./commerce";
 
 export type EstiloSite =
   | "Moderno Escuro"
@@ -98,6 +100,12 @@ export type ConteudoSite = {
   chavePix: string;
   /** Sales/platform modules */
   recursosVendas: RecursoVenda[];
+  /** Vitrine (WhatsApp) vs Completo (cart + pay + production) */
+  tipoSite: TipoSite;
+  /** Optional payment gateway token (Completo) */
+  tokenGateway: string;
+  /** Optional WhatsApp Business API token (Completo) */
+  tokenWhatsappApi: string;
 };
 
 export type SiteRecord = {
@@ -378,5 +386,8 @@ export function withContentDefaults(
       recursosVendas.length > 0
         ? recursosVendas
         : (["galeria_faq"] as RecursoVenda[]),
+    tipoSite: parseTipoSite(raw?.tipoSite),
+    tokenGateway: String(raw?.tokenGateway || "").trim(),
+    tokenWhatsappApi: String(raw?.tokenWhatsappApi || "").trim(),
   };
 }

@@ -1,0 +1,152 @@
+import { randomUUID } from "crypto";
+import { formatBRL, type CatalogoProduto } from "@/lib/saas/commerce";
+
+export type SiteOrderLine = {
+  id: string;
+  nome: string;
+  qty: number;
+  preco: number;
+  subtotal: number;
+};
+
+export type SiteOrder = {
+  id: string;
+  siteId: string;
+  empresa: string;
+  whatsapp: string;
+  status: "pending" | "paid" | "failed";
+  payMethod: "pix" | "card" | "on_delivery" | "link";
+  fulfillment: "delivery" | "pickup";
+  customerName: string;
+  address: string;
+  notes: string;
+  items: SiteOrderLine[];
+  total: number;
+  pixPayload?: string;
+  ticketMessage: string;
+  createdAt: string;
+  paidAt?: string;
+};
+
+export type CreateSiteOrderInput = {
+  siteId: string;
+  empresa: string;
+  whatsapp: string;
+  payMethod: SiteOrder["payMethod"];
+  fulfillment: SiteOrder["fulfillment"];
+  customerName: string;
+  address: string;
+  notes: string;
+  lines: { product: CatalogoProduto; qty: number; subtotal: number }[];
+  total: number;
+  pixPayload?: string;
+};
+
+const g = globalThis as typeof globalThis & {
+  __saasSiteOrders?: Map<string, SiteOrder>;
+};
+
+function store(): Map<string, SiteOrder> {
+  if (!g.__saasSiteOrders) g.__saasSiteOrders = new Map();
+  return g.__saasSiteOrders;
+}
+
+export function buildOwnerTicket(order: Omit<SiteOrder, "ticketMessage">): string {
+  const itemsText = order.items
+    .map((l) => `• ${l.qty}x ${l.nome} — ${formatBRL(l.subtotal)}`)
+    .join("\n");
+  const fulfillmentLabel =
+    order.fulfillment === "delivery" ? "Entrega" : "Retirada";
+  const payLabel =
+    order.payMethod === "pix"
+      ? "Pix Instantâneo"
+      : order.payMethod === "card"
+        ? "Cartão"
+        : order.payMethod === "on_delivery"
+          ? "Pagar na entrega/retirada"
+          : "Link de pagamento";
+  const statusLine =
+    order.status === "paid"
+      ? "✅ PAGO CONFIRMADO"
+      : order.status === "failed"
+        ? "❌ FALHOU"
+        : "⏳ AGUARDANDO PAGAMENTO";
+
+  let msg =
+    `*🎫 TICKET DE PRODUÇÃO — ${order.empresa}*\n` +
+    `━━━━━━━━━━━━━━\n` +
+    `*Pedido:* #${order.id.slice(0, 8).toUpperCase()}\n` +
+    `*Status:* ${statusLine}\n` +
+    `*Cliente:* ${order.customerName || "—"}\n` +
+    `*Modalidade:* ${fulfillmentLabel}\n`;
+  if (order.fulfillment === "delivery") {
+    msg += `*Endereço:* ${order.address || "—"}\n`;
+  }
+  msg +=
+    `\n*Itens:*\n${itemsText}\n\n` +
+    `*Total:* ${formatBRL(order.total)}\n` +
+    `*Pagamento:* ${payLabel}\n`;
+  if (order.notes.trim()) msg += `*Obs.:* ${order.notes.trim()}\n`;
+  if (order.payMethod === "pix" && order.pixPayload) {
+    msg += `\n*Pix copia-e-cola:*\n${order.pixPayload}\n`;
+  }
+  msg +=
+    `━━━━━━━━━━━━━━\n` +
+    (order.status === "paid"
+      ? "Produzir agora e avisar o cliente."
+      : "Aguardando confirmação de pagamento.");
+  return msg;
+}
+
+export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
+  const id = randomUUID();
+  const items: SiteOrderLine[] = input.lines.map((l) => ({
+    id: l.product.id,
+    nome: l.product.nome,
+    qty: l.qty,
+    preco: l.product.preco,
+    subtotal: l.subtotal,
+  }));
+  const base: Omit<SiteOrder, "ticketMessage"> = {
+    id,
+    siteId: input.siteId,
+    empresa: input.empresa,
+    whatsapp: input.whatsapp,
+    status: "pending",
+    payMethod: input.payMethod,
+    fulfillment: input.fulfillment,
+    customerName: input.customerName,
+    address: input.address,
+    notes: input.notes,
+    items,
+    total: input.total,
+    pixPayload: input.pixPayload,
+    createdAt: new Date().toISOString(),
+  };
+  const order: SiteOrder = {
+    ...base,
+    ticketMessage: buildOwnerTicket(base),
+  };
+  store().set(id, order);
+  return order;
+}
+
+export function getSiteOrder(id: string): SiteOrder | null {
+  return store().get(id) ?? null;
+}
+
+export function markSiteOrderPaid(id: string): SiteOrder | null {
+  const existing = store().get(id);
+  if (!existing) return null;
+  const nextBase: Omit<SiteOrder, "ticketMessage"> = {
+    ...existing,
+    status: "paid",
+    paidAt: new Date().toISOString(),
+  };
+  const next: SiteOrder = {
+    ...nextBase,
+    ticketMessage: buildOwnerTicket(nextBase),
+  };
+  store().set(id, next);
+  return next;
+}

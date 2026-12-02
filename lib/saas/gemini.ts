@@ -133,6 +133,9 @@ export async function generateSiteContent(input: {
   chavePix: string;
   recursosVendas: RecursoVenda[];
   catalogoManual: CatalogoProduto[];
+  tipoSite?: "vitrine" | "completo";
+  tokenGateway?: string;
+  tokenWhatsappApi?: string;
 }): Promise<ConteudoSite> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) {
@@ -154,6 +157,7 @@ export async function generateSiteContent(input: {
     modulosSelecionados: input.modulos,
     recursosVendas: input.recursosVendas,
     chavePixInformada: Boolean(input.chavePix),
+    tipoSite: input.tipoSite || "vitrine",
     catalogoManual: input.catalogoManual,
     instrucao:
       input.catalogoManual.length > 0
@@ -218,6 +222,9 @@ export async function generateSiteContent(input: {
       corSecundaria: input.corSecundaria || parsed.corSecundaria,
       chavePix: input.chavePix,
       recursosVendas: input.recursosVendas,
+      tipoSite: input.tipoSite || "vitrine",
+      tokenGateway: input.tokenGateway || "",
+      tokenWhatsappApi: input.tokenWhatsappApi || "",
       catalogo,
     },
     {

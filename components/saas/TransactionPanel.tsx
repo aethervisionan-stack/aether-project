@@ -4,13 +4,15 @@ import {
   CalendarDays,
   Check,
   Copy,
+  Heart,
+  MessageCircle,
   Minus,
   Plus,
   ShoppingBag,
   Trash2,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import {
   cityToMerchantCity,
   formatBRL,
@@ -35,6 +37,7 @@ export function TransactionPanel({
   onContentChange,
   ownerMode = false,
 }: Props) {
+  const isCompleto = content.tipoSite === "completo";
   const lojaOn = content.recursosVendas.includes("loja");
   const scheduleOn = content.recursosVendas.includes("agendamento_online");
   const primary = content.corPrimaria;
@@ -48,6 +51,7 @@ export function TransactionPanel({
   const [category, setCategory] = useState("Todos");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [interest, setInterest] = useState<CartLine[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">(
     "delivery",
@@ -59,8 +63,12 @@ export function TransactionPanel({
     "pix" | "card" | "on_delivery" | "link"
   >("pix");
   const [copied, setCopied] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [paidBanner, setPaidBanner] = useState<{
+    orderId: string;
+    ticketMessage: string;
+  } | null>(null);
 
-  // Scheduling
   const [svc, setSvc] = useState(content.servicos[0]?.titulo || "");
   const [day, setDay] = useState(() => {
     const d = new Date();
@@ -79,20 +87,25 @@ export function TransactionPanel({
     return catOk && qOk;
   });
 
-  const lines = cart
-    .map((line) => {
-      const product = catalog.find((c) => c.id === line.id);
-      if (!product) return null;
-      return { product, qty: line.qty, subtotal: product.preco * line.qty };
-    })
-    .filter(Boolean) as {
-    product: CatalogoProduto;
-    qty: number;
-    subtotal: number;
-  }[];
+  function linesFrom(source: CartLine[]) {
+    return source
+      .map((line) => {
+        const product = catalog.find((c) => c.id === line.id);
+        if (!product) return null;
+        return { product, qty: line.qty, subtotal: product.preco * line.qty };
+      })
+      .filter(Boolean) as {
+      product: CatalogoProduto;
+      qty: number;
+      subtotal: number;
+    }[];
+  }
 
+  const lines = linesFrom(cart);
+  const interestLines = linesFrom(interest);
   const total = lines.reduce((sum, l) => sum + l.subtotal, 0);
   const cartCount = cart.reduce((sum, l) => sum + l.qty, 0);
+  const interestCount = interest.reduce((sum, l) => sum + l.qty, 0);
 
   const pixPayload =
     content.chavePix && total > 0
@@ -105,8 +118,11 @@ export function TransactionPanel({
         })
       : "";
 
-  function addToCart(id: string) {
-    setCart((prev) => {
+  function bumpList(
+    setter: Dispatch<SetStateAction<CartLine[]>>,
+    id: string,
+  ) {
+    setter((prev) => {
       const found = prev.find((l) => l.id === id);
       if (found) {
         return prev.map((l) =>
@@ -115,11 +131,23 @@ export function TransactionPanel({
       }
       return [...prev, { id, qty: 1 }];
     });
+  }
+
+  function addToCart(id: string) {
+    bumpList(setCart, id);
     setDrawerOpen(true);
   }
 
-  function setQty(id: string, qty: number) {
-    setCart((prev) =>
+  function addInterest(id: string) {
+    bumpList(setInterest, id);
+  }
+
+  function setQty(
+    setter: Dispatch<SetStateAction<CartLine[]>>,
+    id: string,
+    qty: number,
+  ) {
+    setter((prev) =>
       prev
         .map((l) => (l.id === id ? { ...l, qty } : l))
         .filter((l) => l.qty > 0),
@@ -133,33 +161,95 @@ export function TransactionPanel({
     window.setTimeout(() => setCopied(false), 1800);
   }
 
-  function confirmOrder() {
-    const itemsText = lines
+  function itemWhatsApp(item: CatalogoProduto) {
+    const msg = `Olá! Tenho interesse em *${item.nome}* (${formatBRL(item.preco)}) da ${site.nome_empresa}.`;
+    window.open(waLink(site.whatsapp, msg), "_blank", "noopener,noreferrer");
+  }
+
+  function sendInterestList() {
+    if (interestLines.length === 0) return;
+    const itemsText = interestLines
       .map(
         (l) =>
           `• ${l.qty}x ${l.product.nome} — ${formatBRL(l.subtotal)}`,
       )
       .join("\n");
-    const fulfillmentLabel =
-      fulfillment === "delivery" ? "Entrega" : "Retirada";
-    const payLabel =
-      payMethod === "pix"
-        ? "Pix Instantâneo"
-        : payMethod === "card"
-          ? "Cartão"
-          : payMethod === "on_delivery"
-            ? "Pagar na entrega/retirada"
-            : "Link de pagamento";
-
-    let msg = `*Novo pedido — ${site.nome_empresa}*\n\n${itemsText}\n\n*Total:* ${formatBRL(total)}\n*Modalidade:* ${fulfillmentLabel}\n*Pagamento:* ${payLabel}\n*Cliente:* ${customerName || "—"}\n`;
-    if (fulfillment === "delivery") {
-      msg += `*Endereço:* ${address || "—"}\n`;
-    }
-    if (notes.trim()) msg += `*Obs.:* ${notes.trim()}\n`;
-    if (payMethod === "pix" && pixPayload) {
-      msg += `\n*Pix copia-e-cola:*\n${pixPayload}\n`;
-    }
+    const msg =
+      `*Lista de interesse — ${site.nome_empresa}*\n\n${itemsText}\n\n` +
+      `*Total estimado:* ${formatBRL(interestLines.reduce((s, l) => s + l.subtotal, 0))}\n` +
+      `*Cliente:* ${customerName || "—"}\n` +
+      (notes.trim() ? `*Obs.:* ${notes.trim()}\n` : "");
     window.open(waLink(site.whatsapp, msg), "_blank", "noopener,noreferrer");
+  }
+
+  async function confirmOrder() {
+    if (lines.length === 0 || confirming) return;
+    setConfirming(true);
+    setPaidBanner(null);
+    try {
+      const res = await fetch("/api/orders/confirm-payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId: site.id,
+          empresa: site.nome_empresa,
+          whatsapp: site.whatsapp,
+          payMethod,
+          fulfillment,
+          customerName,
+          address,
+          notes,
+          total,
+          pixPayload: payMethod === "pix" ? pixPayload : undefined,
+          lines: lines.map((l) => ({
+            product: l.product,
+            qty: l.qty,
+            subtotal: l.subtotal,
+          })),
+        }),
+      });
+      const data = (await res.json()) as {
+        confirmed?: boolean;
+        status?: string;
+        ticketMessage?: string;
+        order?: { id: string; ticketMessage: string; status: string };
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error || "Falha ao confirmar pagamento");
+      }
+
+      const ticket = data.ticketMessage || data.order.ticketMessage;
+      if (data.confirmed || data.order.status === "paid") {
+        setPaidBanner({ orderId: data.order.id, ticketMessage: ticket });
+      }
+      window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
+    } catch (err) {
+      console.error(err);
+      // Fallback WhatsApp receipt if API unavailable
+      const itemsText = lines
+        .map(
+          (l) =>
+            `• ${l.qty}x ${l.product.nome} — ${formatBRL(l.subtotal)}`,
+        )
+        .join("\n");
+      const fulfillmentLabel =
+        fulfillment === "delivery" ? "Entrega" : "Retirada";
+      const payLabel =
+        payMethod === "pix"
+          ? "Pix Instantâneo"
+          : payMethod === "card"
+            ? "Cartão"
+            : payMethod === "on_delivery"
+              ? "Pagar na entrega/retirada"
+              : "Link de pagamento";
+      let msg = `*Novo pedido — ${site.nome_empresa}*\n\n${itemsText}\n\n*Total:* ${formatBRL(total)}\n*Modalidade:* ${fulfillmentLabel}\n*Pagamento:* ${payLabel}\n*Cliente:* ${customerName || "—"}\n`;
+      if (fulfillment === "delivery") msg += `*Endereço:* ${address || "—"}\n`;
+      if (notes.trim()) msg += `*Obs.:* ${notes.trim()}\n`;
+      window.open(waLink(site.whatsapp, msg), "_blank", "noopener,noreferrer");
+    } finally {
+      setConfirming(false);
+    }
   }
 
   function confirmSchedule() {
@@ -200,16 +290,49 @@ export function TransactionPanel({
 
   return (
     <section className="relative z-30 border-t border-black/5 bg-white">
+      {paidBanner && (
+        <div className="border-b border-emerald-500/30 bg-emerald-50">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <p className="text-sm font-semibold text-emerald-800">
+              ✅ Pagamento confirmado · Pedido #
+              {paidBanner.orderId.slice(0, 8).toUpperCase()} · status{" "}
+              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold uppercase text-white">
+                Pago
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                window.open(
+                  waLink(site.whatsapp, paidBanner.ticketMessage),
+                  "_blank",
+                  "noopener,noreferrer",
+                )
+              }
+              className="rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
+            >
+              Reabrir ticket WhatsApp
+            </button>
+          </div>
+        </div>
+      )}
+
       {lojaOn && (
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Loja / Cardápio
+                {isCompleto ? "Loja / Cardápio" : "Vitrine / Catálogo"}
               </p>
               <h2 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
-                Peça agora
+                {isCompleto ? "Peça agora" : "Conheça o cardápio"}
               </h2>
+              {!isCompleto && (
+                <p className="mt-1 text-sm text-slate-500">
+                  Sem checkout — fale no WhatsApp ou monte uma lista de
+                  interesse.
+                </p>
+              )}
             </div>
             <input
               value={query}
@@ -241,7 +364,8 @@ export function TransactionPanel({
             <div className="mb-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm font-semibold text-slate-800">
-                  Modo Edição (Dono) — produtos e Pix
+                  Modo Edição (Dono) — produtos
+                  {isCompleto ? " e Pix" : ""}
                 </p>
                 <button
                   type="button"
@@ -252,17 +376,22 @@ export function TransactionPanel({
                   + Adicionar produto
                 </button>
               </div>
-              <label className="mt-3 block text-xs font-semibold text-slate-600">
-                Chave Pix
-                <input
-                  value={content.chavePix}
-                  onChange={(e) =>
-                    onContentChange?.({ ...content, chavePix: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  placeholder="CPF, CNPJ, e-mail, telefone ou aleatória"
-                />
-              </label>
+              {isCompleto && (
+                <label className="mt-3 block text-xs font-semibold text-slate-600">
+                  Chave Pix
+                  <input
+                    value={content.chavePix}
+                    onChange={(e) =>
+                      onContentChange?.({
+                        ...content,
+                        chavePix: e.target.value,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    placeholder="CPF, CNPJ, e-mail, telefone ou aleatória"
+                  />
+                </label>
+              )}
             </div>
           )}
 
@@ -308,7 +437,7 @@ export function TransactionPanel({
                     {item.descricao}
                   </p>
                 )}
-                <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
                   {ownerMode ? (
                     <input
                       type="number"
@@ -327,19 +456,93 @@ export function TransactionPanel({
                       {formatBRL(item.preco)}
                     </p>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => addToCart(item.id)}
-                    className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-white"
-                    style={{ background: primary }}
-                  >
-                    <Plus className="size-3.5" />
-                    Adicionar
-                  </button>
+                  {isCompleto ? (
+                    <button
+                      type="button"
+                      onClick={() => addToCart(item.id)}
+                      className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-white"
+                      style={{ background: primary }}
+                    >
+                      <Plus className="size-3.5" />
+                      Adicionar
+                    </button>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => itemWhatsApp(item)}
+                        className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-white"
+                        style={{ background: primary }}
+                      >
+                        <MessageCircle className="size-3.5" />
+                        WhatsApp
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => addInterest(item.id)}
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
+                      >
+                        <Heart className="size-3.5" />
+                        Interesse
+                      </button>
+                    </div>
+                  )}
                 </div>
               </article>
             ))}
           </div>
+
+          {!isCompleto && interestCount > 0 && (
+            <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-slate-800">
+                  Lista de interesse · {interestCount}{" "}
+                  {interestCount === 1 ? "item" : "itens"}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setInterest([])}
+                  className="text-xs font-semibold text-slate-500 underline"
+                >
+                  Limpar
+                </button>
+              </div>
+              <ul className="mb-3 space-y-1 text-sm text-slate-700">
+                {interestLines.map((l) => (
+                  <li key={l.product.id} className="flex justify-between gap-2">
+                    <span>
+                      {l.qty}x {l.product.nome}
+                    </span>
+                    <span className="font-semibold">
+                      {formatBRL(l.subtotal)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mb-3 grid gap-2 sm:grid-cols-2">
+                <input
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Seu nome"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                />
+                <input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Observações"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={sendInterestList}
+                className="w-full rounded-2xl px-4 py-3 text-sm font-bold text-white"
+                style={{ background: primary }}
+              >
+                Enviar lista no WhatsApp
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -424,7 +627,7 @@ export function TransactionPanel({
         </div>
       )}
 
-      {lojaOn && cartCount > 0 && (
+      {isCompleto && lojaOn && cartCount > 0 && (
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
@@ -436,7 +639,7 @@ export function TransactionPanel({
         </button>
       )}
 
-      {lojaOn && drawerOpen && (
+      {isCompleto && lojaOn && drawerOpen && (
         <div
           className="fixed inset-0 z-[75] flex justify-end bg-black/45"
           onClick={() => setDrawerOpen(false)}
@@ -476,7 +679,7 @@ export function TransactionPanel({
                     <button
                       type="button"
                       className="rounded-full border p-1"
-                      onClick={() => setQty(l.product.id, l.qty - 1)}
+                      onClick={() => setQty(setCart, l.product.id, l.qty - 1)}
                     >
                       <Minus className="size-3.5" />
                     </button>
@@ -486,14 +689,14 @@ export function TransactionPanel({
                     <button
                       type="button"
                       className="rounded-full border p-1"
-                      onClick={() => setQty(l.product.id, l.qty + 1)}
+                      onClick={() => setQty(setCart, l.product.id, l.qty + 1)}
                     >
                       <Plus className="size-3.5" />
                     </button>
                     <button
                       type="button"
                       className="rounded-full border p-1 text-red-500"
-                      onClick={() => setQty(l.product.id, 0)}
+                      onClick={() => setQty(setCart, l.product.id, 0)}
                     >
                       <Trash2 className="size-3.5" />
                     </button>
@@ -622,12 +825,14 @@ export function TransactionPanel({
               </div>
               <button
                 type="button"
-                disabled={lines.length === 0}
-                onClick={confirmOrder}
+                disabled={lines.length === 0 || confirming}
+                onClick={() => void confirmOrder()}
                 className="w-full rounded-2xl px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
                 style={{ background: primary }}
               >
-                Confirmar Pedido no WhatsApp
+                {confirming
+                  ? "Confirmando pagamento…"
+                  : "Confirmar pagamento e pedir"}
               </button>
             </div>
           </aside>
