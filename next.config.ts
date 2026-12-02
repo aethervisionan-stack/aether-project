@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // Do not auto-write AGENTS.md on `next dev`.
   agentRules: false,
-  // Prefer http://127.0.0.1:3000; keep Cross-Origin quiet if preview hits localhost.
+  // Local SaaS prefers :3010 (auto-bumps via scripts/dev-port.mjs); keep Cross-Origin quiet.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   serverExternalPackages: ["@neondatabase/serverless"],
   transpilePackages: [

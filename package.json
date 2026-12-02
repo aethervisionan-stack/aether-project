@@ -6,9 +6,9 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "node scripts/dev-port.mjs",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3010",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "token:metadata": "tsx scripts/register-vision-metadata.ts",

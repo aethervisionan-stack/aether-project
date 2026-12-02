@@ -79,8 +79,39 @@ export function canCreateRealCheckout(): boolean {
   return isRealApiKey() || !isPlaceholderHandle();
 }
 
-export function appPublicUrl(): string {
-  const fromEnv = (process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/$/, "");
+/** Resolve public origin from the incoming request (any local port works). */
+export function originFromRequest(request: Request): string | null {
+  const headers = request.headers;
+  const host =
+    headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    headers.get("host")?.trim() ||
+    "";
+  if (!host) return null;
+
+  const forwardedProto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const proto =
+    forwardedProto ||
+    (host.startsWith("localhost") || host.startsWith("127.0.0.1")
+      ? "http"
+      : "https");
+
+  return `${proto}://${host}`.replace(/\/$/, "");
+}
+
+/**
+ * Public app origin for redirects / webhooks.
+ * Prefer request Host when provided so a bumped local port still works;
+ * then NEXT_PUBLIC_APP_URL / Vercel; finally localhost:3010.
+ */
+export function appPublicUrl(request?: Request): string {
+  if (request) {
+    const fromRequest = originFromRequest(request);
+    if (fromRequest) return fromRequest;
+  }
+
+  const fromEnv = (process.env.NEXT_PUBLIC_APP_URL ?? "")
+    .trim()
+    .replace(/\/$/, "");
   if (fromEnv) return fromEnv;
   if (process.env.VERCEL_URL) {
     return `https://${process.env.VERCEL_URL.replace(/\/$/, "")}`;

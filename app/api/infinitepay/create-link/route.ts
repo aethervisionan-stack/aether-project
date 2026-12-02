@@ -85,7 +85,8 @@ export async function POST(req: Request) {
     const meta = INFINITEPAY_TIERS[tier as InfinitePayTier];
     const order_nsu = `${sessionId}__${tier}__${Date.now()}`;
     const handle = infinitepayHandle();
-    const appUrl = appPublicUrl();
+    // Prefer request Host so any local port (3010+) works without hard-coded origins.
+    const appUrl = appPublicUrl(req);
     // Quiz lives at `/`. Do not use `/arquetipos` — that route redirects and drops query params.
     const redirectUrl = `${appUrl}/?payment_return=1`;
     const webhookUrl = `${appUrl}/api/infinitepay/webhook`;

@@ -9,7 +9,7 @@
  *   npx tsx scripts/test-fulfillment.ts --replay-order <ORDER_ID> --sol-signature <TX>
  *
  * HTTP (dev server running):
- *   curl -X POST http://localhost:3000/api/orders/<ORDER_ID>/sol-paid ^
+ *   curl -X POST http://localhost:3010/api/orders/<ORDER_ID>/sol-paid ^
  *     -H "Content-Type: application/json" ^
  *     -d "{\"signature\":\"<SOL_TX>\"}"
  */
@@ -252,7 +252,7 @@ function printSolPaidHelp() {
   console.log("4. Replay internally:");
   console.log("     npx tsx scripts/test-fulfillment.ts --replay-order <ORDER_ID> --sol-signature <SOL_TX>");
   console.log("5. Or hit the dev endpoint:");
-  console.log("     curl -X POST http://localhost:3000/api/orders/<ORDER_ID>/sol-paid -H \"Content-Type: application/json\" -d \"{\\\"signature\\\":\\\"<SOL_TX>\\\"}\"");
+  console.log("     curl -X POST http://localhost:3010/api/orders/<ORDER_ID>/sol-paid -H \"Content-Type: application/json\" -d \"{\\\"signature\\\":\\\"<SOL_TX>\\\"}\"");
   console.log("Watch the Next.js terminal for [sol-paid] and [fulfill] lines, then the Solscan tx hash.");
 }
 
