@@ -39,12 +39,12 @@ import {
   type EstiloVisual,
 } from "@/lib/saas/estilo-visual";
 import {
-  PALETAS,
   paletteFromPreset,
   type ObjetivoSite,
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
+import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 
 type PreviewImage = {
   id: string;
@@ -94,15 +94,16 @@ export function SiteGeneratorForm() {
   const [objetivo, setObjetivo] = useState<ObjetivoSite>("catalogo");
   const [modoPrincipal, setModoPrincipal] = useState<ModoPrincipal>("loja");
   const [estiloVisual, setEstiloVisual] = useState<EstiloVisual | null>(null);
-  const [paletaPreset, setPaletaPreset] = useState<PaletaPreset>("custom");
-  const [corCustom, setCorCustom] = useState("#ea580c");
-  const [corSecundaria, setCorSecundaria] = useState("#9a3412");
-  const [useLogoPalette, setUseLogoPalette] = useState(true);
+  const [paletaPreset, setPaletaPreset] =
+    useState<PaletaPreset>("vermelho_apetite");
+  const [corCustom, setCorCustom] = useState("#EA1D2C");
+  const [corSecundaria, setCorSecundaria] = useState("#16A34A");
+  const [useLogoPalette, setUseLogoPalette] = useState(false);
   const [logoPalette, setLogoPalette] = useState<{
     primary: string;
     secondary: string;
   } | null>(null);
-  const [manualColorsOpen, setManualColorsOpen] = useState(false);
+  const [secondaryColorsOpen, setSecondaryColorsOpen] = useState(false);
   const [chavePix, setChavePix] = useState("");
   const [categories, setCategories] = useState<string[]>([
     "Lanches",
@@ -202,11 +203,6 @@ export function SiteGeneratorForm() {
         secondary: "#9a3412",
       };
       setLogoPalette(resolved);
-      if (useLogoPalette) {
-        setCorCustom(resolved.primary);
-        setCorSecundaria(resolved.secondary);
-        setPaletaPreset("custom");
-      }
     } catch (err) {
       setExtracting(false);
       setError(
@@ -286,7 +282,10 @@ export function SiteGeneratorForm() {
       form.set("arquitetura", estiloToArquitetura(estiloVisual));
       form.set("estiloVisual", estiloVisual);
       form.set("templateLoja", estiloToTemplateLoja(estiloVisual));
-      form.set("paletaPreset", "custom");
+      form.set(
+        "paletaPreset",
+        useLogoPalette ? "custom" : paletaPreset,
+      );
       form.set("corPrimaria", primary);
       form.set("corSecundaria", secondary);
       form.set("useLogoPalette", useLogoPalette ? "1" : "0");
@@ -675,115 +674,128 @@ export function SiteGeneratorForm() {
                 Cores e fotos
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Recomendamos as cores da logo. Fotos extras são opcionais.
+                Comece por uma paleta de alta conversão. Logo e cores manuais
+                ficam em opções secundárias.
               </p>
             </div>
 
-            {logoPalette ? (
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-4 ${
-                  useLogoPalette
-                    ? "border-emerald-500 bg-emerald-50/70"
-                    : "border-slate-200 bg-white"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={useLogoPalette}
-                  disabled={loading}
-                  onChange={(e) => {
-                    setUseLogoPalette(e.target.checked);
-                    if (e.target.checked && logoPalette) {
-                      setCorCustom(logoPalette.primary);
-                      setCorSecundaria(logoPalette.secondary);
-                      setPaletaPreset("custom");
-                    }
-                  }}
-                />
-                <span className="flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900">
-                      Usar paleta extraída da logotipo
-                    </span>
-                    <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
-                      Recomendado
-                    </span>
-                  </span>
-                  <span className="mt-2 flex items-center gap-2">
-                    <span
-                      className="size-7 rounded-full border border-white shadow-sm"
-                      style={{ background: logoPalette.primary }}
-                    />
-                    <span
-                      className="size-7 rounded-full border border-white shadow-sm"
-                      style={{ background: logoPalette.secondary }}
-                    />
-                    <span className="text-xs text-slate-500">
-                      {logoPalette.primary} · {logoPalette.secondary}
-                    </span>
-                  </span>
-                </span>
-              </label>
-            ) : (
-              <p className="rounded-2xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                Volte ao passo Identidade e envie a logo para sugerirmos as
-                cores automaticamente.
-              </p>
-            )}
+            <ConversionPalettes
+              selected={useLogoPalette ? "custom" : paletaPreset}
+              primary={corCustom}
+              secondary={corSecundaria}
+              disabled={loading}
+              onSelect={(id) => {
+                const colors = paletteFromPreset(id);
+                setUseLogoPalette(false);
+                setPaletaPreset(id);
+                setCorCustom(colors.primary);
+                setCorSecundaria(colors.secondary);
+              }}
+            />
 
             <div className="overflow-hidden rounded-2xl border border-slate-200/80">
               <button
                 type="button"
-                onClick={() => setManualColorsOpen((v) => !v)}
+                onClick={() => setSecondaryColorsOpen((v) => !v)}
                 className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-slate-800"
                 disabled={loading}
               >
-                Escolher outras cores manualmente
+                Opções avançadas (logo e cores manuais)
                 <span className="text-xs font-medium text-slate-400">
-                  {manualColorsOpen ? "Recolher" : "Abrir"}
+                  {secondaryColorsOpen ? "Recolher" : "Abrir"}
                 </span>
               </button>
-              {manualColorsOpen && (
-                <div className="space-y-3 border-t border-slate-100 px-4 py-4">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {PALETAS.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        title={p.title}
-                        disabled={loading}
-                        onClick={() => {
-                          setUseLogoPalette(false);
-                          setPaletaPreset(p.id);
-                          setCorCustom(p.primary);
-                          setCorSecundaria(p.secondary);
-                        }}
-                        className={`size-9 rounded-full border-2 transition ${
-                          !useLogoPalette && paletaPreset === p.id
-                            ? "border-slate-900 scale-110"
-                            : "border-white shadow-sm"
-                        }`}
-                        style={{ background: p.primary }}
-                      />
-                    ))}
-                    <label className="relative size-9 cursor-pointer overflow-hidden rounded-full border-2 border-dashed border-slate-300">
+              {secondaryColorsOpen && (
+                <div className="space-y-4 border-t border-slate-100 px-4 py-4">
+                  {logoPalette ? (
+                    <label
+                      className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-3 ${
+                        useLogoPalette
+                          ? "border-emerald-500 bg-emerald-50/70"
+                          : "border-slate-200 bg-white"
+                      }`}
+                    >
                       <input
-                        type="color"
-                        value={corCustom}
+                        type="checkbox"
+                        className="mt-1"
+                        checked={useLogoPalette}
                         disabled={loading}
                         onChange={(e) => {
-                          setUseLogoPalette(false);
-                          setCorCustom(e.target.value);
-                          setPaletaPreset("custom");
+                          setUseLogoPalette(e.target.checked);
+                          if (e.target.checked && logoPalette) {
+                            setCorCustom(logoPalette.primary);
+                            setCorSecundaria(logoPalette.secondary);
+                            setPaletaPreset("custom");
+                          } else {
+                            const colors = paletteFromPreset("vermelho_apetite");
+                            setPaletaPreset("vermelho_apetite");
+                            setCorCustom(colors.primary);
+                            setCorSecundaria(colors.secondary);
+                          }
                         }}
-                        className="absolute inset-0 opacity-0"
                       />
-                      <span
-                        className="block size-full"
-                        style={{ background: corCustom }}
-                      />
+                      <span className="flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-900">
+                            Usar paleta extraída da logotipo
+                          </span>
+                        </span>
+                        <span className="mt-2 flex items-center gap-2">
+                          <span
+                            className="size-7 rounded-full border border-white shadow-sm"
+                            style={{ background: logoPalette.primary }}
+                          />
+                          <span
+                            className="size-7 rounded-full border border-white shadow-sm"
+                            style={{ background: logoPalette.secondary }}
+                          />
+                          <span className="text-xs text-slate-500">
+                            {logoPalette.primary} · {logoPalette.secondary}
+                          </span>
+                        </span>
+                      </span>
                     </label>
+                  ) : (
+                    <p className="text-xs text-slate-500">
+                      Envie a logo no passo Identidade para extrair cores
+                      automaticamente.
+                    </p>
+                  )}
+
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-slate-600">
+                      Escolher outras cores manualmente
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="flex items-center gap-2 text-xs text-slate-600">
+                        Primária
+                        <input
+                          type="color"
+                          value={corCustom}
+                          disabled={loading}
+                          onChange={(e) => {
+                            setUseLogoPalette(false);
+                            setCorCustom(e.target.value);
+                            setPaletaPreset("custom");
+                          }}
+                          className="size-9 cursor-pointer overflow-hidden rounded-full border border-slate-200 bg-transparent p-0"
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 text-xs text-slate-600">
+                        Secundária
+                        <input
+                          type="color"
+                          value={corSecundaria}
+                          disabled={loading}
+                          onChange={(e) => {
+                            setUseLogoPalette(false);
+                            setCorSecundaria(e.target.value);
+                            setPaletaPreset("custom");
+                          }}
+                          className="size-9 cursor-pointer overflow-hidden rounded-full border border-slate-200 bg-transparent p-0"
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
               )}

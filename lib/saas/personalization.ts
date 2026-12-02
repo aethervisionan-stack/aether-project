@@ -11,13 +11,18 @@ export type ArquiteturaSite =
   | "tech_conversao"
   | "impacto_local";
 
+/** Conversion + legacy palette ids (legacy still parse for old sites). */
 export type PaletaPreset =
+  | "vermelho_apetite"
+  | "laranja_energia"
+  | "preto_gourmet"
+  | "azul_confianca"
+  | "custom"
   | "azul_executivo"
   | "verde_esmeralda"
   | "dourado_preto"
   | "terracota"
-  | "vermelho_energia"
-  | "custom";
+  | "vermelho_energia";
 
 export type ModuloSite =
   | "calculadora"
@@ -79,42 +84,63 @@ export const ARQUITETURAS: {
   },
 ];
 
-export const PALETAS: {
+/** Top scientific conversion palettes (wizard + Edit Studio). */
+export const PALETAS_ALTA_CONVERSAO: {
   id: Exclude<PaletaPreset, "custom">;
   title: string;
   primary: string;
   secondary: string;
+  psychology: string;
+  badge?: string;
 }[] = [
   {
-    id: "azul_executivo",
-    title: "Azul Executivo",
-    primary: "#1d4ed8",
-    secondary: "#0f172a",
+    id: "vermelho_apetite",
+    title: "Vermelho Apetite",
+    primary: "#EA1D2C",
+    secondary: "#16A34A",
+    psychology:
+      "Vermelho estimula o apetite; verde transmite frescor e confiança no pedido.",
+    badge: "Mais Vendido",
   },
   {
-    id: "verde_esmeralda",
-    title: "Verde Esmeralda",
-    primary: "#059669",
-    secondary: "#134e4a",
+    id: "laranja_energia",
+    title: "Laranja Urgência",
+    primary: "#FF6A00",
+    secondary: "#1F2937",
+    psychology:
+      "Laranja acelera a decisão; combina com delivery rápido e promoções.",
   },
   {
-    id: "dourado_preto",
-    title: "Dourado & Preto",
-    primary: "#d4a017",
-    secondary: "#111111",
+    id: "preto_gourmet",
+    title: "Preto Gourmet",
+    primary: "#111827",
+    secondary: "#D4A017",
+    psychology:
+      "Preto e dourado sugerem premium, exclusividade e ticket médio maior.",
   },
   {
-    id: "terracota",
-    title: "Terracota Acolhedor",
-    primary: "#c2410c",
-    secondary: "#7c2d12",
+    id: "azul_confianca",
+    title: "Azul Confiança",
+    primary: "#2563EB",
+    secondary: "#0F172A",
+    psychology:
+      "Azul transmite segurança e profissionalismo — forte em serviços e assinaturas.",
   },
-  {
-    id: "vermelho_energia",
-    title: "Vermelho Energia",
-    primary: "#dc2626",
-    secondary: "#7f1d1d",
-  },
+];
+
+/** Alias used across the app — conversion set first. */
+export const PALETAS = PALETAS_ALTA_CONVERSAO;
+
+const LEGACY_PALETAS: {
+  id: Exclude<PaletaPreset, "custom">;
+  primary: string;
+  secondary: string;
+}[] = [
+  { id: "azul_executivo", primary: "#1d4ed8", secondary: "#0f172a" },
+  { id: "verde_esmeralda", primary: "#059669", secondary: "#134e4a" },
+  { id: "dourado_preto", primary: "#d4a017", secondary: "#111111" },
+  { id: "terracota", primary: "#c2410c", secondary: "#7c2d12" },
+  { id: "vermelho_energia", primary: "#dc2626", secondary: "#7f1d1d" },
 ];
 
 export const MODULOS: {
@@ -158,9 +184,9 @@ export function isArquitetura(v: unknown): v is ArquiteturaSite {
 }
 
 export function isPaletaPreset(v: unknown): v is PaletaPreset {
-  return (
-    v === "custom" || PALETAS.some((p) => p.id === v)
-  );
+  if (v === "custom") return true;
+  if (PALETAS_ALTA_CONVERSAO.some((p) => p.id === v)) return true;
+  return LEGACY_PALETAS.some((p) => p.id === v);
 }
 
 export function isModulo(v: unknown): v is ModuloSite {
@@ -175,11 +201,18 @@ export function parseModulos(raw: unknown): ModuloSite[] {
 export function paletteFromPreset(
   preset: PaletaPreset,
   customPrimary?: string,
+  customSecondary?: string,
 ): { primary: string; secondary: string } {
   if (preset === "custom" && customPrimary) {
-    return { primary: customPrimary, secondary: "#0f172a" };
+    return {
+      primary: customPrimary,
+      secondary: customSecondary || "#0f172a",
+    };
   }
-  const found = PALETAS.find((p) => p.id === preset) || PALETAS[0];
+  const found =
+    PALETAS_ALTA_CONVERSAO.find((p) => p.id === preset) ||
+    LEGACY_PALETAS.find((p) => p.id === preset) ||
+    PALETAS_ALTA_CONVERSAO[0];
   return { primary: found.primary, secondary: found.secondary };
 }
 

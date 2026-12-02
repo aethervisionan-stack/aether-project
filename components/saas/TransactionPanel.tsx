@@ -3,16 +3,25 @@
 import {
   CalendarDays,
   Check,
+  Clock3,
   Copy,
   Heart,
   MessageCircle,
   Minus,
   Plus,
+  Search,
   ShoppingBag,
+  Star,
   Trash2,
   X,
 } from "lucide-react";
-import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import {
   cityToMerchantCity,
   formatBRL,
@@ -25,7 +34,7 @@ import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 import { waLink } from "@/components/saas/layouts/shared";
 import { MediaPlaceholder } from "@/components/saas/layouts/placeholders";
 
-type CartLine = { id: string; qty: number };
+type CartLine = { id: string; qty: number; notes?: string };
 
 type Props = {
   site: SiteRecord;
@@ -53,34 +62,26 @@ export function TransactionPanel({
   const theme = themeProp || themeForTemplateLoja(content.templateLoja);
   const primary = content.corPrimaria || theme.accentFallback;
   const secondary = content.corSecundaria || theme.accentFallback;
-  const cardClass = theme.dark
-    ? "border border-white/10 bg-[#141414] text-stone-100"
-    : "border border-slate-200 bg-white text-slate-900";
-  const sectionClass = theme.dark ? "bg-transparent" : "bg-white";
 
   const catalog = content.catalogo;
-  const categories = useMemo(() => {
+  const logo = site.imagens_urls?.[0];
+  const banner =
+    site.imagens_urls?.[1] || site.imagens_urls?.[0] || undefined;
+
+  const categoryTabs = useMemo(() => {
     const ownerOrder = (content.categoriasOrdem || []).filter(Boolean);
-    if (ownerOrder.length > 0) {
-      const active = new Set(ownerOrder.map((c) => c.toLowerCase()));
-      const extras = Array.from(
-        new Set(
-          catalog
-            .map((c) => c.categoria || "Geral")
-            .filter((c) => !active.has(c.toLowerCase())),
-        ),
-      );
-      return ["Todos", ...ownerOrder, ...extras];
-    }
-    const set = new Set(catalog.map((c) => c.categoria || "Geral"));
-    return ["Todos", ...Array.from(set)];
+    if (ownerOrder.length > 0) return ownerOrder;
+    return Array.from(new Set(catalog.map((c) => c.categoria || "Geral")));
   }, [catalog, content.categoriasOrdem]);
 
-  const [category, setCategory] = useState("Todos");
+  const [category, setCategory] = useState(categoryTabs[0] || "Todos");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [interest, setInterest] = useState<CartLine[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [detailItem, setDetailItem] = useState<CatalogoProduto | null>(null);
+  const [detailQty, setDetailQty] = useState(1);
+  const [detailNotes, setDetailNotes] = useState("");
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">(
     "delivery",
   );
@@ -105,60 +106,65 @@ export function TransactionPanel({
   });
   const [slot, setSlot] = useState("09:00");
 
-  const groupedSections = useMemo(() => {
+  useEffect(() => {
+    if (!categoryTabs.includes(category) && categoryTabs.length) {
+      setCategory(categoryTabs[0]);
+    }
+  }, [category, categoryTabs]);
+
+  const matchQuery = (item: CatalogoProduto) => {
     const q = query.trim().toLowerCase();
-    const matchQ = (item: CatalogoProduto) =>
+    return (
       !q ||
       item.nome.toLowerCase().includes(q) ||
-      item.descricao.toLowerCase().includes(q);
-
-    if (category !== "Todos") {
-      return [
-        {
-          title: category,
-          items: catalog.filter(
-            (item) => item.categoria === category && matchQ(item),
-          ),
-        },
-      ].filter((s) => s.items.length > 0);
-    }
-
-    const ownerOrder = (content.categoriasOrdem || []).filter(Boolean);
-    const order =
-      ownerOrder.length > 0
-        ? ownerOrder
-        : Array.from(
-            new Set(catalog.map((c) => c.categoria || "Geral")),
-          );
-
-    const sections = order.map((title) => ({
-      title,
-      items: catalog.filter(
-        (item) => (item.categoria || "Geral") === title && matchQ(item),
-      ),
-    }));
-
-    const known = new Set(order.map((c) => c.toLowerCase()));
-    const orphans = catalog.filter(
-      (item) =>
-        !known.has((item.categoria || "Geral").toLowerCase()) && matchQ(item),
+      item.descricao.toLowerCase().includes(q)
     );
-    if (orphans.length) {
-      sections.push({ title: "Outros", items: orphans });
-    }
-    return sections.filter((s) => s.items.length > 0);
-  }, [catalog, category, content.categoriasOrdem, query]);
+  };
+
+  const highlights = useMemo(
+    () =>
+      catalog
+        .filter((c) => c.destaque || c.categoria === "Mais Pedidos")
+        .filter(matchQuery)
+        .slice(0, 8),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [catalog, query],
+  );
+
+  const groupedSections = useMemo(() => {
+    const tabs =
+      categoryTabs.length > 0
+        ? categoryTabs
+        : Array.from(new Set(catalog.map((c) => c.categoria || "Geral")));
+    const visible =
+      category && tabs.includes(category) ? [category] : tabs;
+    return visible
+      .map((title) => ({
+        title,
+        items: catalog.filter(
+          (item) => (item.categoria || "Geral") === title && matchQuery(item),
+        ),
+      }))
+      .filter((s) => s.items.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog, category, categoryTabs, query]);
 
   function linesFrom(source: CartLine[]) {
     return source
       .map((line) => {
         const product = catalog.find((c) => c.id === line.id);
         if (!product) return null;
-        return { product, qty: line.qty, subtotal: product.preco * line.qty };
+        return {
+          product,
+          qty: line.qty,
+          notes: line.notes,
+          subtotal: product.preco * line.qty,
+        };
       })
       .filter(Boolean) as {
       product: CatalogoProduto;
       qty: number;
+      notes?: string;
       subtotal: number;
     }[];
   }
@@ -166,18 +172,10 @@ export function TransactionPanel({
   const lines = linesFrom(cart);
   const interestLines = linesFrom(interest);
   const total = lines.reduce((sum, l) => {
-    const part =
-      Number.isFinite(l.subtotal) && Number.isFinite(l.product.preco)
-        ? l.subtotal
-        : (Number.isFinite(l.product.preco) ? l.product.preco : 0) *
-          (Number.isFinite(l.qty) ? l.qty : 0);
-    return sum + (Number.isFinite(part) ? part : 0);
+    const part = Number.isFinite(l.subtotal) ? l.subtotal : 0;
+    return sum + part;
   }, 0);
   const cartCount = cart.reduce(
-    (sum, l) => sum + (Number.isFinite(l.qty) ? l.qty : 0),
-    0,
-  );
-  const interestCount = interest.reduce(
     (sum, l) => sum + (Number.isFinite(l.qty) ? l.qty : 0),
     0,
   );
@@ -196,25 +194,48 @@ export function TransactionPanel({
   function bumpList(
     setter: Dispatch<SetStateAction<CartLine[]>>,
     id: string,
+    qty = 1,
+    itemNotes?: string,
   ) {
     setter((prev) => {
       const found = prev.find((l) => l.id === id);
       if (found) {
         return prev.map((l) =>
-          l.id === id ? { ...l, qty: l.qty + 1 } : l,
+          l.id === id
+            ? {
+                ...l,
+                qty: l.qty + qty,
+                notes: itemNotes?.trim() || l.notes,
+              }
+            : l,
         );
       }
-      return [...prev, { id, qty: 1 }];
+      return [
+        ...prev,
+        { id, qty, notes: itemNotes?.trim() || undefined },
+      ];
     });
   }
 
-  function addToCart(id: string) {
-    bumpList(setCart, id);
-    setDrawerOpen(true);
+  function addToCartQuick(id: string) {
+    bumpList(setCart, id, 1);
   }
 
-  function addInterest(id: string) {
-    bumpList(setInterest, id);
+  function openDetail(item: CatalogoProduto) {
+    setDetailItem(item);
+    setDetailQty(1);
+    setDetailNotes("");
+  }
+
+  function confirmDetailAdd() {
+    if (!detailItem) return;
+    if (isCompleto) {
+      bumpList(setCart, detailItem.id, detailQty, detailNotes);
+      setDetailItem(null);
+    } else {
+      bumpList(setInterest, detailItem.id, detailQty, detailNotes);
+      setDetailItem(null);
+    }
   }
 
   function setQty(
@@ -234,27 +255,6 @@ export function TransactionPanel({
     void navigator.clipboard.writeText(pixPayload);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
-  }
-
-  function itemWhatsApp(item: CatalogoProduto) {
-    const msg = `Olá! Tenho interesse em *${item.nome}* (${formatBRL(item.preco)}) da ${site.nome_empresa}.`;
-    window.open(waLink(site.whatsapp, msg), "_blank", "noopener,noreferrer");
-  }
-
-  function sendInterestList() {
-    if (interestLines.length === 0) return;
-    const itemsText = interestLines
-      .map(
-        (l) =>
-          `• ${l.qty}x ${l.product.nome} — ${formatBRL(l.subtotal)}`,
-      )
-      .join("\n");
-    const msg =
-      `*Lista de interesse — ${site.nome_empresa}*\n\n${itemsText}\n\n` +
-      `*Total estimado:* ${formatBRL(interestLines.reduce((s, l) => s + l.subtotal, 0))}\n` +
-      `*Cliente:* ${customerName || "—"}\n` +
-      (notes.trim() ? `*Obs.:* ${notes.trim()}\n` : "");
-    window.open(waLink(site.whatsapp, msg), "_blank", "noopener,noreferrer");
   }
 
   async function confirmOrder() {
@@ -280,12 +280,12 @@ export function TransactionPanel({
             product: l.product,
             qty: l.qty,
             subtotal: l.subtotal,
+            notes: l.notes,
           })),
         }),
       });
       const data = (await res.json()) as {
         confirmed?: boolean;
-        status?: string;
         ticketMessage?: string;
         order?: { id: string; ticketMessage: string; status: string };
         error?: string;
@@ -296,20 +296,20 @@ export function TransactionPanel({
             "Não foi possível confirmar o pagamento. Tente de novo.",
         );
       }
-
       const ticket = data.ticketMessage || data.order.ticketMessage;
       if (data.confirmed || data.order.status === "paid") {
         setPaidBanner({ orderId: data.order.id, ticketMessage: ticket });
       }
       window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
+      setCart([]);
+      setDrawerOpen(false);
     } catch (err) {
       console.error(err);
-      // Fallback WhatsApp receipt if API unavailable
       const itemsText = lines
-        .map(
-          (l) =>
-            `• ${l.qty}x ${l.product.nome} — ${formatBRL(l.subtotal)}`,
-        )
+        .map((l) => {
+          const note = l.notes ? ` (${l.notes})` : "";
+          return `• ${l.qty}x ${l.product.nome}${note} — ${formatBRL(l.subtotal)}`;
+        })
         .join("\n");
       const fulfillmentLabel =
         fulfillment === "delivery" ? "Entrega" : "Retirada";
@@ -345,46 +345,19 @@ export function TransactionPanel({
     });
   }
 
-  function addOwnerProduct() {
-    if (!onContentChange) return;
-    const id = `owner-${Date.now()}`;
-    onContentChange({
-      ...content,
-      catalogo: [
-        ...content.catalogo,
-        {
-          id,
-          nome: "Novo produto",
-          descricao: "Descrição curta",
-          preco: 29.9,
-          categoria: "Mais Pedidos",
-          destaque: false,
-          imagemUrl: undefined,
-        },
-      ],
-    });
-  }
-
   if (!lojaOn && !scheduleOn) return null;
 
+  const etaMinutes = 35;
+  const rating = "4.9";
+
   return (
-    <section
-      className="relative z-30"
-      style={{
-        borderTop: `1px solid ${theme.headerBorder}`,
-        background: sectionClass === "bg-white" ? theme.shellBg : "transparent",
-        color: theme.text,
-      }}
-    >
+    <section className="relative z-30 pb-28" style={{ color: theme.text }}>
       {paidBanner && (
         <div className="border-b border-emerald-500/30 bg-emerald-50">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-3">
             <p className="text-sm font-semibold text-emerald-800">
-              ✅ Pagamento confirmado · Pedido #
-              {paidBanner.orderId.slice(0, 8).toUpperCase()} · status{" "}
-              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold uppercase text-white">
-                Pago
-              </span>
+              Pagamento confirmado · Pedido #
+              {paidBanner.orderId.slice(0, 8).toUpperCase()}
             </p>
             <button
               type="button"
@@ -397,140 +370,159 @@ export function TransactionPanel({
               }
               className="rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
             >
-              Reabrir ticket WhatsApp
+              Abrir no WhatsApp
             </button>
           </div>
         </div>
       )}
 
       {lojaOn && (
-        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p
-                className="text-xs font-semibold uppercase tracking-[0.16em]"
-                style={{ color: theme.muted }}
-              >
-                {theme.eyebrow}
-              </p>
-              <h2
-                className={`mt-1 text-3xl font-semibold tracking-tight ${
-                  content.templateLoja === "cardapio_gourmet"
-                    ? "font-serif"
-                    : ""
-                }`}
-              >
-                {isCompleto ? "Peça agora" : "Conheça o cardápio"}
-              </h2>
-              {!isCompleto && (
-                <p className="mt-1 text-sm" style={{ color: theme.muted }}>
-                  Sem checkout automático — fale no WhatsApp ou monte uma lista
-                  de interesse.
-                </p>
-              )}
-            </div>
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar item…"
-              className="w-full rounded-xl px-3 py-2 text-sm sm:max-w-xs"
+        <div className="mx-auto max-w-3xl">
+          {/* Banner + logo card */}
+          <div className="relative">
+            <div
+              className="h-36 w-full overflow-hidden sm:h-44"
               style={{
-                border: `1px solid ${theme.cardBorder}`,
-                background: theme.cardBg,
-                color: theme.text,
+                background: `linear-gradient(135deg, ${primary} 0%, ${secondary} 100%)`,
               }}
-            />
-          </div>
-
-          <div className="mb-5 flex flex-wrap gap-2">
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setCategory(c)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  category === c
-                    ? "text-white"
-                    : "border border-slate-200 bg-slate-50 text-slate-700"
-                }`}
-                style={category === c ? { background: primary } : undefined}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-
-          {ownerMode && (
-            <div className="mb-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm font-semibold text-slate-800">
-                  Edição do dono — produtos
-                  {isCompleto ? " e Pix" : ""}
-                </p>
-                <button
-                  type="button"
-                  onClick={addOwnerProduct}
-                  className="rounded-full px-3 py-1.5 text-xs font-bold text-white"
-                  style={{ background: primary }}
-                >
-                  + Adicionar produto
-                </button>
-              </div>
-              {isCompleto && (
-                <label className="mt-3 block text-xs font-semibold text-slate-600">
-                  Chave Pix
-                  <input
-                    value={content.chavePix}
-                    onChange={(e) =>
-                      onContentChange?.({
-                        ...content,
-                        chavePix: e.target.value,
-                      })
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
-                  />
-                </label>
-              )}
+            >
+              {banner ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={banner}
+                  alt=""
+                  className="size-full object-cover opacity-90"
+                />
+              ) : null}
             </div>
-          )}
-
-          <div className="space-y-10">
-            {groupedSections.map((section) => (
-              <section key={section.title}>
-                <div className="mb-4 flex items-center gap-3">
-                  <h3
-                    className="text-lg font-semibold tracking-tight"
-                    style={{ color: theme.dark ? "#fafaf9" : "#0f172a" }}
-                  >
-                    {section.title}
-                  </h3>
-                  <span
-                    className="h-px flex-1"
-                    style={{ background: `${primary}33` }}
-                  />
+            <div className="relative z-10 -mt-10 px-4 sm:px-5">
+              <div
+                className="rounded-2xl border bg-white p-4 shadow-sm"
+                style={{ borderColor: theme.cardBorder }}
+              >
+                <div className="flex gap-3">
+                  {logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={logo}
+                      alt=""
+                      className="size-16 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-black/5"
+                    />
+                  ) : (
+                    <MediaPlaceholder
+                      primary={primary}
+                      secondary={secondary}
+                      initials={site.nome_empresa}
+                      variant="logo"
+                      className="size-16 shrink-0 rounded-2xl"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <h1 className="truncate text-lg font-bold tracking-tight text-slate-900">
+                      {site.nome_empresa}
+                    </h1>
+                    <p className="truncate text-xs text-slate-500">
+                      {site.cidade} · {content.horarioFuncionamento}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        Aberto agora
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">
+                        <Star className="size-3 fill-amber-500 text-amber-500" />
+                        {rating}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
+                        <Clock3 className="size-3" />
+                        {etaMinutes}–{etaMinutes + 15} min
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {section.items.map((item) => (
-                    <article
-                      key={item.id}
-                      className={`flex flex-col overflow-hidden shadow-sm ${
-                        content.templateLoja === "vitrine_moderna"
-                          ? "rounded-2xl"
-                          : content.templateLoja === "cardapio_gourmet"
-                            ? "rounded-xl"
-                            : "rounded-3xl"
-                      } ${cardClass}`}
-                      style={{
-                        borderColor: theme.cardBorder,
-                        background: theme.cardBg,
-                      }}
+                {ownerMode && isCompleto && (
+                  <label className="mt-3 block text-xs font-semibold text-slate-600">
+                    Chave Pix
+                    <input
+                      value={content.chavePix}
+                      onChange={(e) =>
+                        onContentChange?.({
+                          ...content,
+                          chavePix: e.target.value,
+                        })
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Sticky search + category tabs */}
+          <div
+            className="sticky top-0 z-30 mt-4 border-b bg-white/95 px-4 pb-3 pt-2 backdrop-blur sm:px-5"
+            style={{ borderColor: theme.cardBorder }}
+          >
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar no cardápio…"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-slate-300 focus:bg-white"
+              />
+            </div>
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {categoryTabs.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    setCategory(c);
+                    document
+                      .getElementById(`cat-${encodeURIComponent(c)}`)
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    category === c
+                      ? "text-white"
+                      : "border border-slate-200 bg-white text-slate-700"
+                  }`}
+                  style={category === c ? { background: primary } : undefined}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-8 px-4 py-5 sm:px-5">
+            {/* Mais Pedidos */}
+            {highlights.length > 0 && (
+              <section>
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-base font-bold text-slate-900">
+                    Mais Pedidos
+                  </h2>
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                    Destaques
+                  </span>
+                </div>
+                <div className="flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {highlights.map((item) => (
+                    <button
+                      key={`hl-${item.id}`}
+                      type="button"
+                      onClick={() => openDetail(item)}
+                      className="w-40 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm"
                     >
                       {item.imagemUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={item.imagemUrl}
-                          alt={item.nome}
+                          alt=""
                           className="aspect-[4/3] w-full object-cover"
                         />
                       ) : (
@@ -542,167 +534,176 @@ export function TransactionPanel({
                           className="aspect-[4/3] w-full"
                         />
                       )}
-                      <div className="flex flex-1 flex-col p-4">
-                        <div className="mb-3 flex items-start justify-between gap-2">
-                          {ownerMode ? (
-                            <input
-                              value={item.nome}
-                              onChange={(e) =>
-                                updateProduct(item.id, {
-                                  nome: e.target.value,
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm font-semibold"
-                            />
-                          ) : (
-                            <h3 className="text-base font-semibold text-slate-900">
-                              {item.nome}
-                            </h3>
-                          )}
-                          {item.destaque && (
-                            <span
-                              className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white"
-                              style={{ background: primary }}
-                            >
-                              Destaque
-                            </span>
-                          )}
-                        </div>
+                      <div className="p-2.5">
+                        <p className="line-clamp-2 text-xs font-semibold text-slate-900">
+                          {item.nome}
+                        </p>
+                        <p
+                          className="mt-1 text-sm font-bold"
+                          style={{ color: primary }}
+                        >
+                          {formatBRL(item.preco)}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Category lists */}
+            {groupedSections.map((section) => (
+              <section
+                key={section.title}
+                id={`cat-${encodeURIComponent(section.title)}`}
+              >
+                <h2 className="mb-3 text-base font-bold text-slate-900">
+                  {section.title}
+                </h2>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {section.items.map((item) => (
+                    <article
+                      key={item.id}
+                      className="relative flex gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+                    >
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 text-left"
+                        onClick={() => openDetail(item)}
+                      >
+                        {ownerMode ? (
+                          <input
+                            value={item.nome}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) =>
+                              updateProduct(item.id, { nome: e.target.value })
+                            }
+                            className="mb-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-sm font-semibold"
+                          />
+                        ) : (
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            {item.nome}
+                          </h3>
+                        )}
                         {ownerMode ? (
                           <textarea
                             value={item.descricao}
+                            onClick={(e) => e.stopPropagation()}
                             onChange={(e) =>
                               updateProduct(item.id, {
                                 descricao: e.target.value,
                               })
                             }
-                            className="min-h-[64px] rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-600"
+                            className="mt-1 min-h-[48px] w-full rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600"
                           />
                         ) : (
-                          <p className="text-sm leading-relaxed text-slate-600">
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
                             {item.descricao}
                           </p>
                         )}
-                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-                          {ownerMode ? (
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={item.preco}
-                              onChange={(e) =>
-                                updateProduct(item.id, {
-                                  preco:
-                                    Number.parseFloat(e.target.value) || 0,
-                                })
-                              }
-                              className="w-28 rounded-lg border border-slate-200 px-2 py-1 text-sm font-bold"
-                              style={{ color: primary }}
-                            />
-                          ) : (
-                            <p
-                              className="text-lg font-bold"
-                              style={{ color: primary }}
-                            >
-                              {formatBRL(item.preco)}
-                            </p>
-                          )}
-                          {isCompleto ? (
-                            <button
-                              type="button"
-                              onClick={() => addToCart(item.id)}
-                              className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-white"
-                              style={{ background: primary }}
-                            >
-                              <Plus className="size-3.5" />
-                              Adicionar
-                            </button>
-                          ) : (
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                onClick={() => itemWhatsApp(item)}
-                                className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-white"
-                                style={{ background: primary }}
-                              >
-                                <MessageCircle className="size-3.5" />
-                                WhatsApp
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => addInterest(item.id)}
-                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
-                              >
-                                <Heart className="size-3.5" />
-                                Interesse
-                              </button>
-                            </div>
-                          )}
-                        </div>
+                        {ownerMode ? (
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={item.preco}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) =>
+                              updateProduct(item.id, {
+                                preco: Number.parseFloat(e.target.value) || 0,
+                              })
+                            }
+                            className="mt-2 w-24 rounded-lg border border-slate-200 px-2 py-1 text-sm font-bold"
+                            style={{ color: primary }}
+                          />
+                        ) : (
+                          <p
+                            className="mt-2 text-sm font-bold"
+                            style={{ color: primary }}
+                          >
+                            {formatBRL(item.preco)}
+                          </p>
+                        )}
+                      </button>
+                      <div className="relative shrink-0">
+                        {item.imagemUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.imagemUrl}
+                            alt=""
+                            className="size-24 rounded-xl object-cover sm:size-28"
+                          />
+                        ) : (
+                          <MediaPlaceholder
+                            primary={primary}
+                            secondary={secondary}
+                            variant="product"
+                            label={item.nome}
+                            className="size-24 rounded-xl sm:size-28"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Adicionar ${item.nome}`}
+                          onClick={() =>
+                            isCompleto
+                              ? addToCartQuick(item.id)
+                              : openDetail(item)
+                          }
+                          className="absolute -bottom-2 -right-2 inline-flex size-9 items-center justify-center rounded-full text-white shadow-md"
+                          style={{ background: primary }}
+                        >
+                          <Plus className="size-4" strokeWidth={2.5} />
+                        </button>
                       </div>
                     </article>
                   ))}
                 </div>
               </section>
             ))}
+
             {groupedSections.length === 0 && (
-              <p className="text-sm" style={{ color: theme.muted }}>
-                Nenhum item nesta categoria ainda.
+              <p className="text-sm text-slate-500">
+                Nenhum item encontrado. Tente outra busca.
               </p>
             )}
-          </div>
 
-          {!isCompleto && interestCount > 0 && (
-            <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-slate-800">
-                  Lista de interesse · {interestCount}{" "}
-                  {interestCount === 1 ? "item" : "itens"}
+            {!isCompleto && interestLines.length > 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p className="mb-2 text-sm font-semibold text-slate-800">
+                  Lista de interesse · {interestLines.length}
                 </p>
+                <ul className="mb-3 space-y-1 text-sm text-slate-700">
+                  {interestLines.map((l) => (
+                    <li key={l.product.id}>
+                      {l.qty}x {l.product.nome} — {formatBRL(l.subtotal)}
+                    </li>
+                  ))}
+                </ul>
                 <button
                   type="button"
-                  onClick={() => setInterest([])}
-                  className="text-xs font-semibold text-slate-500 underline"
+                  onClick={() => {
+                    const itemsText = interestLines
+                      .map(
+                        (l) =>
+                          `• ${l.qty}x ${l.product.nome} — ${formatBRL(l.subtotal)}`,
+                      )
+                      .join("\n");
+                    const msg = `*Lista de interesse — ${site.nome_empresa}*\n\n${itemsText}`;
+                    window.open(
+                      waLink(site.whatsapp, msg),
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white"
+                  style={{ background: primary }}
                 >
-                  Limpar
+                  <Heart className="size-3.5" />
+                  Enviar no WhatsApp
                 </button>
               </div>
-              <ul className="mb-3 space-y-1 text-sm text-slate-700">
-                {interestLines.map((l) => (
-                  <li key={l.product.id} className="flex justify-between gap-2">
-                    <span>
-                      {l.qty}x {l.product.nome}
-                    </span>
-                    <span className="font-semibold">
-                      {formatBRL(l.subtotal)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mb-3 grid gap-2 sm:grid-cols-2">
-                <input
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Seu nome"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                />
-                <input
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Observações"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={sendInterestList}
-                className="w-full rounded-2xl px-4 py-3 text-sm font-bold text-white"
-                style={{ background: primary }}
-              >
-                Enviar lista no WhatsApp
-              </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
 
@@ -728,11 +729,6 @@ export function TransactionPanel({
                       {s.titulo}
                     </option>
                   ))}
-                  {catalog.map((c) => (
-                    <option key={c.id} value={c.nome}>
-                      {c.nome}
-                    </option>
-                  ))}
                 </select>
               </label>
               <label className="text-sm font-semibold text-slate-700">
@@ -751,19 +747,13 @@ export function TransactionPanel({
                   onChange={(e) => setSlot(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
                 >
-                  {[
-                    "09:00",
-                    "10:00",
-                    "11:00",
-                    "14:00",
-                    "15:00",
-                    "16:00",
-                    "17:00",
-                  ].map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
+                  {["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"].map(
+                    (s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ),
+                  )}
                 </select>
               </label>
               <label className="text-sm font-semibold text-slate-700">
@@ -787,19 +777,134 @@ export function TransactionPanel({
         </div>
       )}
 
-      {isCompleto && lojaOn && cartCount > 0 && (
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          className="fixed bottom-24 right-5 z-40 inline-flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white shadow-lg"
-          style={{ background: primary }}
+      {/* Product detail modal */}
+      {detailItem && (
+        <div
+          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 sm:items-center"
+          onClick={() => setDetailItem(null)}
         >
-          <ShoppingBag className="size-4" />
-          Carrinho · {cartCount} {cartCount === 1 ? "item" : "itens"} ·{" "}
-          {formatBRL(total)}
-        </button>
+          <div
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white text-slate-900 shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {detailItem.imagemUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={detailItem.imagemUrl}
+                alt=""
+                className="aspect-[16/10] w-full object-cover"
+              />
+            ) : (
+              <MediaPlaceholder
+                primary={primary}
+                secondary={secondary}
+                variant="product"
+                label={detailItem.nome}
+                className="aspect-[16/10] w-full"
+              />
+            )}
+            <div className="space-y-4 p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold">{detailItem.nome}</h3>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {detailItem.descricao}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailItem(null)}
+                  className="rounded-full bg-slate-100 p-2"
+                  aria-label="Fechar"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+              <p className="text-xl font-bold" style={{ color: primary }}>
+                {formatBRL(detailItem.preco)}
+              </p>
+              <label className="block text-sm font-semibold text-slate-700">
+                Observações
+                <textarea
+                  value={detailNotes}
+                  onChange={(e) => setDetailNotes(e.target.value)}
+                  placeholder="Ex.: sem cebola, ponto da carne…"
+                  className="mt-1 min-h-[72px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <div className="flex items-center justify-between gap-3">
+                <div className="inline-flex items-center gap-3 rounded-full border border-slate-200 px-2 py-1">
+                  <button
+                    type="button"
+                    className="rounded-full p-1"
+                    onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
+                  >
+                    <Minus className="size-4" />
+                  </button>
+                  <span className="w-6 text-center text-sm font-bold">
+                    {detailQty}
+                  </span>
+                  <button
+                    type="button"
+                    className="rounded-full p-1"
+                    onClick={() => setDetailQty((q) => q + 1)}
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={confirmDetailAdd}
+                  className="flex-1 rounded-2xl px-4 py-3 text-sm font-bold text-white"
+                  style={{ background: primary }}
+                >
+                  Adicionar · {formatBRL(detailItem.preco * detailQty)}
+                </button>
+              </div>
+              {!isCompleto && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const msg = `Olá! Tenho interesse em *${detailItem.nome}* (${formatBRL(detailItem.preco)}) da ${site.nome_empresa}.`;
+                    window.open(
+                      waLink(site.whatsapp, msg),
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700"
+                >
+                  <MessageCircle className="size-4" />
+                  Pedir no WhatsApp
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
+      {/* Mobile fixed bag bar */}
+      {isCompleto && lojaOn && cartCount > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur sm:px-6">
+          <div className="mx-auto max-w-3xl">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-bold text-white shadow-lg"
+              style={{ background: primary }}
+            >
+              <span className="inline-flex items-center gap-2">
+                <ShoppingBag className="size-4" />
+                Ver sacola · {cartCount}{" "}
+                {cartCount === 1 ? "item" : "itens"}
+              </span>
+              <span>{formatBRL(total)}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Checkout drawer */}
       {isCompleto && lojaOn && drawerOpen && (
         <div
           className="fixed inset-0 z-[75] flex justify-end bg-black/45"
@@ -810,7 +915,7 @@ export function TransactionPanel({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4">
-              <h3 className="text-base font-semibold">Seu pedido</h3>
+              <h3 className="text-base font-semibold">Sua sacola</h3>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
@@ -824,7 +929,7 @@ export function TransactionPanel({
             <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
               {lines.length === 0 && (
                 <p className="text-sm text-slate-500">
-                  Seu carrinho está vazio. Adicione itens do cardápio.
+                  Sua sacola está vazia. Adicione itens do cardápio.
                 </p>
               )}
               {lines.map((l) => (
@@ -837,6 +942,11 @@ export function TransactionPanel({
                     <p className="text-xs text-slate-500">
                       {formatBRL(l.product.preco)}
                     </p>
+                    {l.notes && (
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        Obs.: {l.notes}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -901,7 +1011,7 @@ export function TransactionPanel({
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Observações"
+                  placeholder="Observações do pedido"
                   className="min-h-[70px] rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
 
@@ -939,8 +1049,7 @@ export function TransactionPanel({
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                     {!content.chavePix ? (
                       <p className="text-xs text-amber-700">
-                        Defina a chave Pix na edição do dono ou no
-                        formulário para gerar o QR.
+                        Defina a chave Pix na edição do dono para gerar o QR.
                       </p>
                     ) : total <= 0 ? (
                       <p className="text-xs text-slate-500">

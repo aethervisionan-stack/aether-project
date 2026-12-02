@@ -199,7 +199,7 @@ export function withContentDefaults(
     : "orcamentos";
   const paletaPreset: PaletaPreset = isPaletaPreset(raw?.paletaPreset)
     ? raw!.paletaPreset!
-    : "verde_esmeralda";
+    : "vermelho_apetite";
   const presetColors = paletteFromPreset(
     paletaPreset,
     typeof raw?.corPrimaria === "string" ? raw.corPrimaria : undefined,

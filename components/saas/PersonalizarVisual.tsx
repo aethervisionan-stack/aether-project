@@ -16,11 +16,11 @@ import {
   type EstiloVisual,
 } from "@/lib/saas/estilo-visual";
 import {
-  PALETAS,
   paletteFromPreset,
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
+import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { Check, Loader2, Palette, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -454,57 +454,95 @@ export function PersonalizarVisual({
                     </div>
                   </div>
 
-                  <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-                      Cores
-                    </p>
-                    <div className="flex flex-wrap gap-3">
-                      {PALETAS.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          title={p.title}
-                          onClick={() => {
-                            const colors = paletteFromPreset(p.id);
-                            markDirty({
-                              paletaPreset: p.id,
-                              corPrimaria: colors.primary,
-                              corSecundaria: colors.secondary,
-                            });
-                          }}
-                          className={`size-9 rounded-full border-2 ${
-                            content.paletaPreset === p.id
-                              ? "border-slate-900"
-                              : "border-white shadow-sm"
-                          }`}
-                          style={{ background: p.primary }}
-                        />
-                      ))}
-                      <label className="relative size-9 overflow-hidden rounded-full border-2 border-dashed border-slate-300">
+                  <ConversionPalettes
+                    selected={content.paletaPreset}
+                    primary={content.corPrimaria}
+                    secondary={content.corSecundaria}
+                    onSelect={(id) => {
+                      const colors = paletteFromPreset(id);
+                      setCustom(colors.primary);
+                      markDirty({
+                        paletaPreset: id,
+                        corPrimaria: colors.primary,
+                        corSecundaria: colors.secondary,
+                        useLogoPalette: false,
+                      });
+                    }}
+                  />
+
+                  <details className="rounded-2xl border border-slate-200/80">
+                    <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
+                      Opções avançadas (logo e cores manuais)
+                    </summary>
+                    <div className="space-y-3 border-t border-slate-100 px-4 py-3">
+                      <label className="flex items-start gap-3 text-sm">
                         <input
-                          type="color"
-                          value={custom}
+                          type="checkbox"
+                          className="mt-1"
+                          checked={content.useLogoPalette}
                           onChange={(e) => {
-                            setCustom(e.target.value);
-                            const colors = paletteFromPreset(
-                              "custom",
-                              e.target.value,
-                            );
-                            markDirty({
-                              paletaPreset: "custom" as PaletaPreset,
-                              corPrimaria: colors.primary,
-                              corSecundaria: colors.secondary,
-                            });
+                            if (e.target.checked) {
+                              markDirty({
+                                useLogoPalette: true,
+                                paletaPreset: "custom",
+                              });
+                            } else {
+                              const colors =
+                                paletteFromPreset("vermelho_apetite");
+                              setCustom(colors.primary);
+                              markDirty({
+                                useLogoPalette: false,
+                                paletaPreset: "vermelho_apetite",
+                                corPrimaria: colors.primary,
+                                corSecundaria: colors.secondary,
+                              });
+                            }
                           }}
-                          className="absolute inset-0 opacity-0"
                         />
-                        <span
-                          className="block size-full"
-                          style={{ background: custom }}
-                        />
+                        <span>
+                          <span className="font-semibold text-slate-900">
+                            Preferir cores da logotipo
+                          </span>
+                          <span className="mt-0.5 block text-xs text-slate-500">
+                            Mantém a paleta extraída na criação do site.
+                          </span>
+                        </span>
                       </label>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label className="flex items-center gap-2 text-xs text-slate-600">
+                          Primária
+                          <input
+                            type="color"
+                            value={custom}
+                            onChange={(e) => {
+                              setCustom(e.target.value);
+                              markDirty({
+                                paletaPreset: "custom" as PaletaPreset,
+                                corPrimaria: e.target.value,
+                                useLogoPalette: false,
+                              });
+                            }}
+                            className="size-9 cursor-pointer rounded-full border border-slate-200"
+                          />
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-slate-600">
+                          Secundária
+                          <input
+                            type="color"
+                            value={content.corSecundaria}
+                            onChange={(e) =>
+                              markDirty({
+                                paletaPreset: "custom" as PaletaPreset,
+                                corSecundaria: e.target.value,
+                                useLogoPalette: false,
+                              })
+                            }
+                            className="size-9 cursor-pointer rounded-full border border-slate-200"
+                          />
+                        </label>
+                      </div>
                     </div>
-                  </div>
+                  </details>
                 </>
               )}
 

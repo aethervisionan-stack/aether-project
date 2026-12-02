@@ -127,7 +127,7 @@ export async function POST(request: Request) {
       : estiloToArquitetura(estiloVisual);
     const paletaPreset: PaletaPreset = isPaletaPreset(paletaRaw)
       ? paletaRaw
-      : "custom";
+      : "vermelho_apetite";
     const modulos = parseModulos(modulosParsed);
     let recursosVendas = parseRecursos(recursosParsed);
     // Also accept a raw JSON string if multipart parsing left it as a string
