@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { generateSiteContent } from "@/lib/saas/gemini";
+import {
+  ensureSiteImagesBucket,
+  resolveImageUrl,
+} from "@/lib/saas/site-images";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import type { EstiloSite } from "@/lib/saas/types";
 import { ESTILOS } from "@/lib/saas/types";
@@ -51,28 +55,30 @@ export async function POST(request: Request) {
     const folder = `${Date.now()}-${slugify(nomeEmpresa) || "empresa"}`;
     const imagensUrls: string[] = [];
 
+    // Prefer Storage; if bucket create fails, still continue with Data URL fallback.
+    const bucket = await ensureSiteImagesBucket(supabase);
+    if (!bucket.ok) {
+      console.warn(
+        "[generate-site] site-images bucket unavailable, using Data URL fallback:",
+        bucket.error,
+      );
+    }
+    const storageEnabled = bucket.ok;
+
     for (let i = 0; i < images.length; i++) {
       const file = images[i];
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const path = `${folder}/${i + 1}.${ext}`;
       const buffer = Buffer.from(await file.arrayBuffer());
 
-      const { error: uploadError } = await supabase.storage
-        .from("site-images")
-        .upload(path, buffer, {
-          contentType: file.type || "image/jpeg",
-          upsert: false,
-        });
-
-      if (uploadError) {
-        return NextResponse.json(
-          { error: `Falha no upload da imagem: ${uploadError.message}` },
-          { status: 500 },
-        );
-      }
-
-      const { data } = supabase.storage.from("site-images").getPublicUrl(path);
-      imagensUrls.push(data.publicUrl);
+      const resolved = await resolveImageUrl({
+        supabase,
+        buffer,
+        contentType: file.type || "image/jpeg",
+        path,
+        storageEnabled,
+      });
+      imagensUrls.push(resolved.url);
     }
 
     const conteudo = await generateSiteContent({
