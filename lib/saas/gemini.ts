@@ -18,7 +18,7 @@ Regras:
 - Adapte o tom ao estilo visual informado.`;
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
-const MODEL = process.env.GEMINI_SITE_MODEL?.trim() || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
 
 function isPlaceholderKey(key: string | undefined): boolean {
   if (!key) return true;
@@ -33,15 +33,31 @@ function isPlaceholderKey(key: string | undefined): boolean {
   return false;
 }
 
+/** Strip markdown fences / prose so JSON.parse stays reliable. */
 function extractJsonObject(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.startsWith("{") && trimmed.endsWith("}")) return trimmed;
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced?.[1]) return fenced[1].trim();
-  const start = trimmed.indexOf("{");
-  const end = trimmed.lastIndexOf("}");
-  if (start >= 0 && end > start) return trimmed.slice(start, end + 1);
-  return trimmed;
+  let text = raw.trim();
+
+  // Remove BOM and zero-width chars that sometimes prefix model output
+  text = text.replace(/^\uFEFF/, "").replace(/^[\u200B-\u200D\u2060]+/, "");
+
+  // Prefer fenced ```json ... ``` / ``` ... ``` blocks when present
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced?.[1]) {
+    text = fenced[1].trim();
+  } else {
+    // Drop a leading fence line even if the closing fence is missing
+    text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  }
+
+  if (text.startsWith("{") && text.endsWith("}")) return text;
+
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    return text.slice(start, end + 1).trim();
+  }
+
+  return text;
 }
 
 export async function generateSiteContent(input: {
