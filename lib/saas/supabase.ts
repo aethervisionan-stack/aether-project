@@ -10,7 +10,7 @@ export function getSupabaseAdmin(): SupabaseClient {
 
   if (!url || !key || url.includes("sua_url") || key.includes("sua_chave")) {
     throw new Error(
-      "Configure NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY em .env.local",
+      "Falta configurar o Supabase. Confira NEXT_PUBLIC_SUPABASE_URL e a chave em .env.local.",
     );
   }
 
@@ -26,7 +26,9 @@ export function getSupabaseBrowser(): SupabaseClient {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !key) {
-    throw new Error("Supabase env vars missing");
+    throw new Error(
+      "Falta configurar o Supabase no navegador. Confira as variáveis em .env.local.",
+    );
   }
 
   browserClient = createClient(url, key);

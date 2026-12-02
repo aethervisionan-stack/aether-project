@@ -56,7 +56,10 @@ export async function POST(request: Request) {
           conteudoPartial = JSON.parse(rawConteudo) as Partial<ConteudoSite>;
         } catch {
           return NextResponse.json(
-            { error: "conteudo_json inválido" },
+            {
+              error:
+                "Os dados do site estão inválidos. Recarregue a página e tente de novo.",
+            },
             { status: 400 },
           );
         }
@@ -145,7 +148,10 @@ export async function POST(request: Request) {
     }
 
     if (!id) {
-      return NextResponse.json({ error: "id obrigatório" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Identificador do site ausente. Recarregue a prévia." },
+        { status: 400 },
+      );
     }
 
     const { data: existing, error: fetchError } = await supabase
@@ -156,7 +162,11 @@ export async function POST(request: Request) {
 
     if (fetchError || !existing) {
       return NextResponse.json(
-        { error: fetchError?.message || "Site não encontrado" },
+        {
+          error:
+            fetchError?.message ||
+            "Não encontramos este site. Gere uma nova prévia.",
+        },
         { status: 404 },
       );
     }
@@ -247,7 +257,11 @@ export async function POST(request: Request) {
 
     if (error || !data) {
       return NextResponse.json(
-        { error: error?.message || "Falha ao salvar" },
+        {
+          error:
+            error?.message ||
+            "Não foi possível salvar as alterações. Tente de novo.",
+        },
         { status: 500 },
       );
     }
@@ -258,7 +272,9 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Erro ao atualizar o site.";
+      err instanceof Error
+        ? err.message
+        : "Erro ao atualizar o site. Tente novamente.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

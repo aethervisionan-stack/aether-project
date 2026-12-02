@@ -2,6 +2,8 @@
 
 const MAX_WIDTH = 1200;
 const JPEG_QUALITY = 0.8;
+/** Refuse absurd uploads before canvas work (raw bytes). */
+export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
 function loadImage(file: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -13,7 +15,7 @@ function loadImage(file: Blob): Promise<HTMLImageElement> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Falha ao ler imagem"));
+      reject(new Error("Não foi possível ler esta imagem. Tente outro arquivo."));
     };
     img.src = url;
   });
@@ -23,14 +25,24 @@ export async function compressImageFile(
   file: File,
   options?: { maxWidth?: number; quality?: number },
 ): Promise<File> {
-  if (!file.type.startsWith("image/")) return file;
+  if (!file.type.startsWith("image/") && !/\.(jpe?g|png|webp|gif)$/i.test(file.name)) {
+    throw new Error("Envie uma imagem (JPG, PNG ou WebP).");
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(
+      "Essa imagem está grande demais (máx. 12 MB). Compacte ou escolha outra foto.",
+    );
+  }
   // Skip tiny / already-small JPEGs that don't need work
   if (file.size < 80_000 && file.type === "image/jpeg") return file;
 
   try {
     const img = await loadImage(file);
     const maxWidth = options?.maxWidth ?? MAX_WIDTH;
-    const quality = options?.quality ?? JPEG_QUALITY;
+    // Heavier compression for large originals
+    const quality =
+      options?.quality ??
+      (file.size > 4 * 1024 * 1024 ? 0.72 : JPEG_QUALITY);
     const scale = img.width > maxWidth ? maxWidth / img.width : 1;
     const width = Math.max(1, Math.round(img.width * scale));
     const height = Math.max(1, Math.round(img.height * scale));
@@ -52,8 +64,11 @@ export async function compressImageFile(
       type: "image/jpeg",
       lastModified: Date.now(),
     });
-  } catch {
-    return file;
+  } catch (err) {
+    if (err instanceof Error && /MB|imagem|ler/i.test(err.message)) throw err;
+    throw new Error(
+      "Não foi possível processar esta imagem. Tente outro arquivo.",
+    );
   }
 }
 

@@ -74,9 +74,9 @@ const NICHE_CHIPS = [
 
 const LOADING_STEPS = [
   "Analisando seu negócio…",
-  "Escrevendo textos…",
+  "Escrevendo os textos…",
   "Montando o visual…",
-  "Preparando o catálogo…",
+  "Organizando o cardápio…",
   "Quase pronto…",
 ];
 
@@ -185,23 +185,35 @@ export function SiteGeneratorForm() {
       setLogoPalette(null);
       return;
     }
-    const compressed = await compressImageFile(file);
-    const url = URL.createObjectURL(compressed);
-    setLogo({
-      id: `logo-${Date.now()}`,
-      file: compressed,
-      url,
-    });
-    setExtracting(true);
-    const palette = await extractLogoPalette(compressed);
-    setExtracting(false);
-    if (palette) {
-      setLogoPalette(palette);
+    setError(null);
+    try {
+      const compressed = await compressImageFile(file);
+      const url = URL.createObjectURL(compressed);
+      setLogo({
+        id: `logo-${Date.now()}`,
+        file: compressed,
+        url,
+      });
+      setExtracting(true);
+      const palette = await extractLogoPalette(compressed);
+      setExtracting(false);
+      const resolved = palette || {
+        primary: "#ea580c",
+        secondary: "#9a3412",
+      };
+      setLogoPalette(resolved);
       if (useLogoPalette) {
-        setCorCustom(palette.primary);
-        setCorSecundaria(palette.secondary);
+        setCorCustom(resolved.primary);
+        setCorSecundaria(resolved.secondary);
         setPaletaPreset("custom");
       }
+    } catch (err) {
+      setExtracting(false);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível usar esta logo. Tente outro arquivo.",
+      );
     }
   }
 
@@ -230,15 +242,15 @@ export function SiteGeneratorForm() {
     setError(null);
     if (!canContinue()) {
       if (step === 1 && !estiloVisual) {
-        setError("Escolha um estilo visual para continuar.");
+        setError("Escolha um dos 3 estilos visuais para continuar.");
       } else if (step === 2 && !logo) {
         setError("Envie a logo da empresa para continuar.");
       } else if (step === 2 && !domainOk) {
-        setError("Aguarde a validação do domínio.");
+        setError("Aguarde um instante enquanto validamos o domínio.");
       } else if (step === 4 && modoPrincipal === "loja" && !chavePix.trim()) {
-        setError("Informe a chave Pix para a Loja Virtual.");
+        setError("Informe a chave Pix para receber pagamentos na loja.");
       } else {
-        setError("Preencha os campos obrigatórios para continuar.");
+        setError("Preencha os campos marcados para continuar.");
       }
       return;
     }
@@ -340,12 +352,19 @@ export function SiteGeneratorForm() {
       });
       const data = (await res.json()) as { id?: string; error?: string };
       if (!res.ok || !data.id) {
-        throw new Error(data.error || "Não foi possível gerar o site.");
+        throw new Error(
+          data.error ||
+            "Não foi possível gerar o site agora. Tente de novo em instantes.",
+        );
       }
       setProgress(100);
       router.push(`/preview/${data.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Algo deu errado ao gerar. Tente novamente.",
+      );
       setLoading(false);
     }
   }
@@ -404,10 +423,10 @@ export function SiteGeneratorForm() {
           <>
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-                Qual experiência você quer?
+                O que você quer criar?
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Escolha o caminho e o estilo visual.
+                Escolha o tipo de presença e o estilo visual.
               </p>
             </div>
             <div className="grid gap-3">
@@ -432,7 +451,7 @@ export function SiteGeneratorForm() {
                   >
                     {t.id === "loja" && (
                       <span className="absolute right-4 top-4 rounded-full bg-slate-900 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">
-                        Mais escolhido para Delivery
+                        Ideal para delivery
                       </span>
                     )}
                     <span className="block text-lg font-semibold text-slate-900">
@@ -448,7 +467,10 @@ export function SiteGeneratorForm() {
 
             <div className="space-y-2 pt-1">
               <p className="text-sm font-medium text-slate-700">
-                Estilo visual <span className="text-red-500">*</span>
+                Estilo visual <span className="text-red-500">*</span>{" "}
+                <span className="font-normal text-slate-400">
+                  (obrigatório)
+                </span>
               </p>
               {ESTILOS_VISUAIS.map((t) => {
                 const selected = estiloVisual === t.id;
@@ -486,10 +508,10 @@ export function SiteGeneratorForm() {
           <>
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-                Identidade
+                Identidade da empresa
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Logo obrigatória — extraímos a paleta automaticamente.
+                A logo é obrigatória — usamos as cores dela na paleta do site.
               </p>
             </div>
 
@@ -531,7 +553,7 @@ export function SiteGeneratorForm() {
                 </span>
                 {extracting && (
                   <span className="text-xs text-slate-400">
-                    Analisando cores…
+                    Lendo as cores da logo…
                   </span>
                 )}
               </button>
@@ -563,7 +585,7 @@ export function SiteGeneratorForm() {
                 inputMode="tel"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
-                placeholder="11999998888"
+                placeholder="11 99999-8888"
                 className="wiz-input"
                 disabled={loading}
               />
@@ -578,7 +600,7 @@ export function SiteGeneratorForm() {
                 disabled={loading}
               />
             </Field>
-            <Field label="Domínio">
+            <Field label="Domínio desejado">
               <div className="flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
                 <input
                   required
@@ -594,12 +616,12 @@ export function SiteGeneratorForm() {
               </div>
               <div className="mt-2 min-h-[1.25rem] text-sm">
                 {checkingDomain && (
-                  <span className="text-slate-400">Verificando…</span>
+                  <span className="text-slate-400">Verificando disponibilidade…</span>
                 )}
                 {!checkingDomain && domainOk && dominio && (
                   <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600">
                     <CheckCircle2 className="size-4" aria-hidden />
-                    Disponível
+                    Domínio disponível
                   </span>
                 )}
               </div>
@@ -619,13 +641,13 @@ export function SiteGeneratorForm() {
                 </div>
               )}
             </Field>
-            <Field label="O que você vende?">
+            <Field label="O que você vende ou oferece?">
               <textarea
                 required
                 rows={3}
                 value={descricao}
                 onChange={(e) => setDescricao(e.target.value)}
-                placeholder="Descreva em uma frase o que sua empresa faz…"
+                placeholder="Descreva em poucas frases o que sua empresa faz…"
                 className="wiz-input resize-none"
                 disabled={loading}
               />
@@ -650,10 +672,10 @@ export function SiteGeneratorForm() {
           <>
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-                Cores & fotos
+                Cores e fotos
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Paleta da logo recomendada. Fotos extras são opcionais.
+                Recomendamos as cores da logo. Fotos extras são opcionais.
               </p>
             </div>
 
@@ -705,8 +727,8 @@ export function SiteGeneratorForm() {
               </label>
             ) : (
               <p className="rounded-2xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                Envie a logo no passo Identidade para extrair cores
-                automaticamente.
+                Volte ao passo Identidade e envie a logo para sugerirmos as
+                cores automaticamente.
               </p>
             )}
 
@@ -782,17 +804,25 @@ export function SiteGeneratorForm() {
                   const files = Array.from(e.target.files || []);
                   e.target.value = "";
                   const room = Math.max(0, 4 - extraImages.length);
-                  const next = await Promise.all(
-                    files.slice(0, room).map(async (f) => {
-                      const file = await compressImageFile(f);
-                      return {
-                        id: `${file.name}-${Math.random().toString(36).slice(2)}`,
-                        file,
-                        url: URL.createObjectURL(file),
-                      };
-                    }),
-                  );
-                  setExtraImages((prev) => [...prev, ...next]);
+                  try {
+                    const next = await Promise.all(
+                      files.slice(0, room).map(async (f) => {
+                        const file = await compressImageFile(f);
+                        return {
+                          id: `${file.name}-${Math.random().toString(36).slice(2)}`,
+                          file,
+                          url: URL.createObjectURL(file),
+                        };
+                      }),
+                    );
+                    setExtraImages((prev) => [...prev, ...next]);
+                  } catch (err) {
+                    setError(
+                      err instanceof Error
+                        ? err.message
+                        : "Não foi possível adicionar essa foto.",
+                    );
+                  }
                 }}
               />
               <label
@@ -838,12 +868,12 @@ export function SiteGeneratorForm() {
           <>
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-                Vendas
+                Vendas e cardápio
               </h2>
               <p className="mt-1 text-sm text-slate-500">
                 {modoPrincipal === "loja"
-                  ? "Pix e cardápio por categorias."
-                  : "Site institucional — sem carrinho."}
+                  ? "Informe o Pix e organize os produtos por categoria."
+                  : "Site institucional — sem carrinho de delivery."}
               </p>
             </div>
 
@@ -871,7 +901,8 @@ export function SiteGeneratorForm() {
 
             {modoPrincipal === "site" && (
               <p className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                Seu site terá páginas institucionais. Sem carrinho de delivery.
+                Seu site terá páginas institucionais com WhatsApp. Sem carrinho
+                de delivery.
               </p>
             )}
           </>
@@ -918,7 +949,7 @@ export function SiteGeneratorForm() {
           ) : (
             <>
               <Sparkles className="size-4" aria-hidden />
-              Gerar meu site
+              Gerar minha prévia
             </>
           )}
         </button>

@@ -17,12 +17,13 @@ export function digitsOnly(value: string): string {
 }
 
 export function waLink(whatsapp: string, message?: string): string {
-  const wa = digitsOnly(whatsapp);
+  const wa = digitsOnly(String(whatsapp || ""));
   if (!wa) return "#";
   const phone = wa.startsWith("55") ? wa : `55${wa}`;
   const base = `https://wa.me/${phone}`;
-  if (!message) return base;
-  return `${base}?text=${encodeURIComponent(message)}`;
+  const text = typeof message === "string" ? message.trim() : "";
+  if (!text) return base;
+  return `${base}?text=${encodeURIComponent(text)}`;
 }
 
 export type LayoutProps = {

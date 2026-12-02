@@ -8,13 +8,15 @@ export const MODOS_PRINCIPAIS: {
 }[] = [
   {
     id: "site",
-    title: "Site Profissional",
-    blurb: "Institucional e serviços — autoridade, WhatsApp e presença no Google.",
+    title: "Site profissional",
+    blurb:
+      "Página institucional com serviços, autoridade e contato direto no WhatsApp.",
   },
   {
     id: "loja",
-    title: "Loja Virtual / Delivery Completo",
-    blurb: "Cardápio, carrinho, Pix e ticket de produção — experiência tipo iFood/Shopify.",
+    title: "Loja virtual / delivery",
+    blurb:
+      "Cardápio digital, carrinho, Pix e aviso no WhatsApp — sem comissão por pedido.",
   },
 ];
 
@@ -77,20 +79,20 @@ export const TEMPLATES_LOJA: {
 }[] = [
   {
     id: "delivery_rapido",
-    title: "Delivery Rápido",
-    blurb: "Estilo iFood: pedidos rápidos, categorias e CTA forte.",
-    badge: "iFood",
+    title: "Delivery rápido",
+    blurb: "Pedidos ágeis, categorias claras e botão de compra em destaque.",
+    badge: "Delivery",
   },
   {
     id: "vitrine_moderna",
-    title: "Vitrine Moderna",
-    blurb: "Estilo Shopify: limpo, produto em destaque, checkout leve.",
-    badge: "Shopify",
+    title: "Vitrine moderna",
+    blurb: "Visual limpo, produto em evidência e checkout leve.",
+    badge: "Clean",
   },
   {
     id: "cardapio_gourmet",
-    title: "Cardápio Gourmet Dark",
-    blurb: "Dark premium: tipografia elegante e atmosfera de restaurante.",
+    title: "Cardápio gourmet",
+    blurb: "Visual escuro e elegante, com cara de restaurante premium.",
     badge: "Dark",
   },
 ];
@@ -215,9 +217,16 @@ export function parseRecursos(raw: unknown): RecursoVenda[] {
 }
 
 export function formatBRL(value: number): string {
-  return value.toLocaleString("pt-BR", {
+  const n =
+    typeof value === "number" && Number.isFinite(value)
+      ? value
+      : Number.parseFloat(String(value ?? "").replace(",", "."));
+  const safe = Number.isFinite(n) ? n : 0;
+  return safe.toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
 }
 
@@ -226,12 +235,19 @@ export function parsePriceInput(raw: unknown): number {
     return Math.max(0, Math.round(raw * 100) / 100);
   }
   if (typeof raw === "string") {
-    const cleaned = raw
-      .replace(/R\$\s?/gi, "")
-      .replace(/\./g, "")
-      .replace(",", ".")
-      .replace(/[^\d.]/g, "")
-      .trim();
+    const trimmed = raw.trim();
+    if (!trimmed) return 0;
+    // "12,50" / "R$ 12,50" / "1.234,56" (pt-BR) vs "12.50" (US-ish)
+    const hasComma = trimmed.includes(",");
+    const cleaned = hasComma
+      ? trimmed
+          .replace(/R\$\s?/gi, "")
+          .replace(/\./g, "")
+          .replace(",", ".")
+          .replace(/[^\d.]/g, "")
+      : trimmed
+          .replace(/R\$\s?/gi, "")
+          .replace(/[^\d.]/g, "");
     const n = Number.parseFloat(cleaned);
     if (Number.isFinite(n)) return Math.max(0, Math.round(n * 100) / 100);
   }

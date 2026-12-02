@@ -16,19 +16,19 @@ export const ESTILOS_VISUAIS: {
   {
     id: "moderno_clean",
     title: "Moderno & Clean",
-    blurb: "Limpo, produto em destaque, tipografia clara.",
+    blurb: "Visual limpo, produto em destaque e tipografia clara.",
     badge: "Clean",
   },
   {
     id: "delivery_comercial",
-    title: "Delivery Rápido / Comercial",
-    blurb: "CTA forte, categorias e ritmo de pedido rápido.",
+    title: "Delivery rápido / comercial",
+    blurb: "Botões fortes, categorias e ritmo de pedido rápido.",
     badge: "Delivery",
   },
   {
     id: "gourmet_dark",
     title: "Gourmet & Dark",
-    blurb: "Atmosfera premium escura com contraste elegante.",
+    blurb: "Clima premium escuro, com contraste elegante.",
     badge: "Dark",
   },
 ];

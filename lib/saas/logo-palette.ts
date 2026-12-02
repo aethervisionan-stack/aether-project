@@ -111,7 +111,13 @@ export async function extractLogoPalette(
       counts.set(key, prev);
     }
 
-    if (counts.size === 0) return null;
+    // Fallback when logo is mostly white/black/transparent
+    const FALLBACK: LogoPalette = {
+      primary: "#ea580c",
+      secondary: "#9a3412",
+    };
+
+    if (counts.size === 0) return FALLBACK;
 
     let bestKey = "";
     let bestScore = -1;
@@ -121,13 +127,13 @@ export async function extractLogoPalette(
         bestKey = key;
       }
     }
-    if (!bestKey) return null;
+    if (!bestKey) return FALLBACK;
 
     return {
       primary: bestKey,
       secondary: harmonicSecondary(bestKey),
     };
   } catch {
-    return null;
+    return { primary: "#ea580c", secondary: "#9a3412" };
   }
 }

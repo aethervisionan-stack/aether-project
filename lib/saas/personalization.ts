@@ -33,23 +33,23 @@ export const OBJETIVOS: {
 }[] = [
   {
     id: "orcamentos",
-    title: "Gerar Orçamentos no WhatsApp",
-    blurb: "CTAs e serviços pensados para pedir preço rápido.",
+    title: "Gerar orçamentos no WhatsApp",
+    blurb: "Botões e serviços pensados para pedir preço rápido.",
   },
   {
     id: "agendamento",
-    title: "Agendamento de Horários / Consultas",
-    blurb: "Widget de horários que leva direto ao WhatsApp.",
+    title: "Agendamento de horários",
+    blurb: "Escolha de horário que leva direto ao WhatsApp.",
   },
   {
     id: "catalogo",
-    title: "Catálogo de Produtos / Cardápio",
-    blurb: "Preços, tags e botões de pedido.",
+    title: "Catálogo / cardápio",
+    blurb: "Preços, categorias e botões de pedido.",
   },
   {
     id: "portfolio",
-    title: "Portfólio e Autoridade",
-    blurb: "Galeria full, números de experiência e antes/depois.",
+    title: "Portfólio e autoridade",
+    blurb: "Galeria, números de experiência e prova social.",
   },
 ];
 
@@ -61,20 +61,20 @@ export const ARQUITETURAS: {
 }[] = [
   {
     id: "editorial_luxo",
-    title: "Editorial & Luxo",
-    blurb: "Serif, respiro, fotos grandes.",
+    title: "Editorial e luxo",
+    blurb: "Tipografia elegante, respiro e fotos grandes.",
     estilo: "Acolhedor Local",
   },
   {
     id: "tech_conversao",
-    title: "Tech & Alta Conversão",
-    blurb: "Stripe/Linear: cards sutis, gradientes, velocidade.",
+    title: "Tech e alta conversão",
+    blurb: "Cards sutis, ritmo rápido e foco no clique.",
     estilo: "Moderno Escuro",
   },
   {
     id: "impacto_local",
-    title: "Impacto Local & Comercial",
-    blurb: "Header forte, telefone/endereço e prova social no topo.",
+    title: "Impacto local e comercial",
+    blurb: "Topo forte com telefone, endereço e prova social.",
     estilo: "Limpo Corporativo",
   },
 ];

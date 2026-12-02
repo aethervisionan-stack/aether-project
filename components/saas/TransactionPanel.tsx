@@ -165,9 +165,22 @@ export function TransactionPanel({
 
   const lines = linesFrom(cart);
   const interestLines = linesFrom(interest);
-  const total = lines.reduce((sum, l) => sum + l.subtotal, 0);
-  const cartCount = cart.reduce((sum, l) => sum + l.qty, 0);
-  const interestCount = interest.reduce((sum, l) => sum + l.qty, 0);
+  const total = lines.reduce((sum, l) => {
+    const part =
+      Number.isFinite(l.subtotal) && Number.isFinite(l.product.preco)
+        ? l.subtotal
+        : (Number.isFinite(l.product.preco) ? l.product.preco : 0) *
+          (Number.isFinite(l.qty) ? l.qty : 0);
+    return sum + (Number.isFinite(part) ? part : 0);
+  }, 0);
+  const cartCount = cart.reduce(
+    (sum, l) => sum + (Number.isFinite(l.qty) ? l.qty : 0),
+    0,
+  );
+  const interestCount = interest.reduce(
+    (sum, l) => sum + (Number.isFinite(l.qty) ? l.qty : 0),
+    0,
+  );
 
   const pixPayload =
     content.chavePix && total > 0
@@ -278,7 +291,10 @@ export function TransactionPanel({
         error?: string;
       };
       if (!res.ok || !data.order) {
-        throw new Error(data.error || "Falha ao confirmar pagamento");
+        throw new Error(
+          data.error ||
+            "Não foi possível confirmar o pagamento. Tente de novo.",
+        );
       }
 
       const ticket = data.ticketMessage || data.order.ticketMessage;
@@ -408,8 +424,8 @@ export function TransactionPanel({
               </h2>
               {!isCompleto && (
                 <p className="mt-1 text-sm" style={{ color: theme.muted }}>
-                  Sem checkout — fale no WhatsApp ou monte uma lista de
-                  interesse.
+                  Sem checkout automático — fale no WhatsApp ou monte uma lista
+                  de interesse.
                 </p>
               )}
             </div>
@@ -448,7 +464,7 @@ export function TransactionPanel({
             <div className="mb-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm font-semibold text-slate-800">
-                  Modo Edição (Dono) — produtos
+                  Edição do dono — produtos
                   {isCompleto ? " e Pix" : ""}
                 </p>
                 <button
@@ -472,7 +488,7 @@ export function TransactionPanel({
                       })
                     }
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    placeholder="CPF, CNPJ, e-mail, telefone ou aleatória"
+                    placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
                   />
                 </label>
               )}
@@ -631,7 +647,7 @@ export function TransactionPanel({
             ))}
             {groupedSections.length === 0 && (
               <p className="text-sm" style={{ color: theme.muted }}>
-                Nenhum item nesta categoria.
+                Nenhum item nesta categoria ainda.
               </p>
             )}
           </div>
@@ -779,7 +795,8 @@ export function TransactionPanel({
           style={{ background: primary }}
         >
           <ShoppingBag className="size-4" />
-          Carrinho · {cartCount} · {formatBRL(total)}
+          Carrinho · {cartCount} {cartCount === 1 ? "item" : "itens"} ·{" "}
+          {formatBRL(total)}
         </button>
       )}
 
@@ -806,7 +823,9 @@ export function TransactionPanel({
 
             <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
               {lines.length === 0 && (
-                <p className="text-sm text-slate-500">Carrinho vazio.</p>
+                <p className="text-sm text-slate-500">
+                  Seu carrinho está vazio. Adicione itens do cardápio.
+                </p>
               )}
               {lines.map((l) => (
                 <div
@@ -920,7 +939,7 @@ export function TransactionPanel({
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                     {!content.chavePix ? (
                       <p className="text-xs text-amber-700">
-                        Defina a chave Pix no Modo Edição (Dono) ou no
+                        Defina a chave Pix na edição do dono ou no
                         formulário para gerar o QR.
                       </p>
                     ) : total <= 0 ? (
@@ -951,7 +970,7 @@ export function TransactionPanel({
                           ) : (
                             <>
                               <Copy className="size-3.5" />
-                              Copiar Código
+                              Copiar código Pix
                             </>
                           )}
                         </button>

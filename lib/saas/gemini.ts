@@ -12,9 +12,9 @@ import {
   type EstiloSite,
 } from "./types";
 
-const SYSTEM_PROMPT = `Você é um Senior Copywriter de agência digital premium, especializado em empresas locais brasileiras de alta conversão (Google + WhatsApp + loja/cardápio).
+const SYSTEM_PROMPT = `Você é um copywriter sênior de agência digital, especializado em empresas locais brasileiras (Google + WhatsApp + loja/cardápio).
 
-Responda APENAS com JSON válido (sem markdown e sem texto fora do JSON), no formato:
+Responda APENAS com um único objeto JSON válido (sem markdown e sem texto fora do JSON), no formato:
 {
   "headline": string,
   "subheadline": string,
@@ -67,17 +67,18 @@ Responda APENAS com JSON válido (sem markdown e sem texto fora do JSON), no for
 }
 
 Regras:
-- Tom comercial premium, claro e persuasivo em português do Brasil.
+- Tom comercial claro, humano e persuasivo em português do Brasil (pt-BR natural, com acentos corretos).
 - Adapte headline, CTAs e estrutura ao OBJETIVO e aos RECURSOS DE VENDAS (loja, agendamento, calculadora).
 - Adapte o tom visual à ARQUITETURA (editorial luxo / tech conversão / impacto local).
 - Use a PALETA/COR informada: corPrimaria e corSecundaria em hex (#RRGGBB).
-- catalogo: 6 a 8 itens. preco deve ser NUMBER em BRL (ex.: 49.9). Categorias reais: "Mais Pedidos", "Serviços Principais", "Combos", etc.
+- catalogo: 6 a 8 itens. preco deve ser NUMBER em BRL (ex.: 49.9). Categorias reais: "Lanches", "Bebidas", "Combos", "Sobremesas", etc.
 - catalogo.imagemUrl: deixe "" (vazio) — fotos são anexadas no servidor; preserve imagemUrl se o item manual já trouxer URL.
-- Se o usuário enviou itens manuais, USE-OS como base e melhore só as descrições (não invente preços diferentes sem necessidade).
+- Se o usuário enviou itens manuais, USE-OS como base e melhore só as descrições (não mude preços sem necessidade).
 - Se NÃO houver itens manuais, invente um cardápio/catálogo completo e persuasivo com preços sugeridos realistas.
 - servicos: 3 ou 4. diferenciais: 3. depoimentos: 3. faq: 4.
 - planos: 3 pacotes. comoFunciona: 3 passos. numerosAutoridade: 3.
-- Sem placeholders genéricos tipo "Empresa X" ou "Lorem ipsum".`;
+- Nunca use placeholders genéricos tipo "Empresa X" ou "Lorem ipsum".
+- Se não souber um detalhe, invente algo plausível para a cidade/nicho — nunca devolva campos vazios.`;
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
 const MODEL = process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
@@ -110,15 +111,23 @@ function extractJsonObject(raw: string): string {
     text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
   }
 
+  if (!text || text === "{}" || text === "null") {
+    throw new Error("JSON vazio");
+  }
+
   if (text.startsWith("{") && text.endsWith("}")) return text;
 
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start >= 0 && end > start) {
-    return text.slice(start, end + 1).trim();
+    const sliced = text.slice(start, end + 1).trim();
+    if (sliced.length < 3 || sliced === "{}") {
+      throw new Error("JSON vazio");
+    }
+    return sliced;
   }
 
-  return text;
+  throw new Error("JSON não encontrado");
 }
 
 export async function generateSiteContent(input: {
@@ -146,7 +155,9 @@ export async function generateSiteContent(input: {
 }): Promise<ConteudoSite> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) {
-    throw new Error("Configure GEMINI_API_KEY em .env.local");
+    throw new Error(
+      "Falta a chave do Gemini. Configure GEMINI_API_KEY em .env.local.",
+    );
   }
 
   const ai = new GoogleGenAI({ apiKey: apiKey! });
@@ -191,14 +202,29 @@ export async function generateSiteContent(input: {
 
   const raw = typeof response.text === "string" ? response.text.trim() : "";
   if (!raw) {
-    throw new Error("Gemini retornou resposta vazia");
+    throw new Error(
+      "A IA não devolveu conteúdo. Tente de novo em instantes.",
+    );
   }
 
   let parsed: Partial<ConteudoSite>;
   try {
-    parsed = JSON.parse(extractJsonObject(raw)) as Partial<ConteudoSite>;
+    const jsonText = extractJsonObject(raw);
+    parsed = JSON.parse(jsonText) as Partial<ConteudoSite>;
   } catch {
-    throw new Error("Gemini retornou JSON inválido");
+    throw new Error(
+      "A IA devolveu um texto inválido. Vamos usar um conteúdo local de reserva.",
+    );
+  }
+
+  if (
+    !parsed ||
+    typeof parsed !== "object" ||
+    Object.keys(parsed).length === 0
+  ) {
+    throw new Error(
+      "A IA devolveu JSON vazio. Vamos usar um conteúdo local de reserva.",
+    );
   }
 
   if (
@@ -211,7 +237,9 @@ export async function generateSiteContent(input: {
     parsed.diferenciais.length < 3 ||
     !parsed.ctaTexto
   ) {
-    throw new Error("JSON do Gemini fora do formato esperado");
+    throw new Error(
+      "A IA incompletou o texto do site. Vamos completar com um modelo local.",
+    );
   }
 
   const catalogo =

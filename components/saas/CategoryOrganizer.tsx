@@ -2,7 +2,11 @@
 
 import { CATEGORIA_PRESETS } from "@/lib/saas/estilo-visual";
 import { compressImageFile } from "@/lib/saas/compress-image";
-import type { ManualCatalogDraft } from "@/lib/saas/commerce";
+import {
+  formatBRL,
+  parsePriceInput,
+  type ManualCatalogDraft,
+} from "@/lib/saas/commerce";
 import { Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 
@@ -104,6 +108,9 @@ export function CategoryOrganizer({
         <p className="mb-2 text-sm font-medium text-slate-700">
           Categorias do cardápio
         </p>
+        <p className="mb-2 text-xs text-slate-500">
+          Marque as que quiser usar. A ordem abaixo é a ordem na loja.
+        </p>
         <div className="flex flex-wrap gap-2">
           {CATEGORIA_PRESETS.map((name) => {
             const active = categories.some(
@@ -134,7 +141,7 @@ export function CategoryOrganizer({
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="+ Nova categoria"
+            placeholder="Nome da nova categoria"
             className="wiz-input flex-1"
             disabled={disabled}
             onKeyDown={(e) => {
@@ -150,14 +157,14 @@ export function CategoryOrganizer({
             onClick={addCategory}
             className="rounded-2xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"
           >
-            Adicionar
+            + Nova
           </button>
         </div>
       </div>
 
       {categories.length === 0 && (
         <p className="rounded-2xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-          Ative presets ou crie categorias para organizar os produtos.
+          Marque categorias prontas ou crie uma nova para organizar os produtos.
         </p>
       )}
 
@@ -225,16 +232,28 @@ export function CategoryOrganizer({
                   <input
                     value={d.preco}
                     onChange={(e) => updateDraft(i, { preco: e.target.value })}
-                    placeholder="Preço R$"
+                    onBlur={() => {
+                      const n = parsePriceInput(d.preco);
+                      if (!d.preco.trim()) return;
+                      updateDraft(i, {
+                        preco: n.toLocaleString("pt-BR", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        }),
+                      });
+                    }}
+                    inputMode="decimal"
+                    placeholder="Preço (ex.: 29,90)"
                     className="wiz-input"
                     disabled={disabled}
+                    aria-label={`Preço — ${formatBRL(parsePriceInput(d.preco))}`}
                   />
                   <textarea
                     value={d.descricao}
                     onChange={(e) =>
                       updateDraft(i, { descricao: e.target.value })
                     }
-                    placeholder="Descrição"
+                    placeholder="Descrição curta do produto"
                     className="wiz-input min-h-[56px] sm:col-span-2"
                     disabled={disabled}
                   />
@@ -249,17 +268,28 @@ export function CategoryOrganizer({
                           const raw = e.target.files?.[0];
                           e.target.value = "";
                           if (!raw) return;
-                          const file = await compressImageFile(raw);
-                          if (d.imagemPreviewUrl) {
-                            URL.revokeObjectURL(d.imagemPreviewUrl);
+                          try {
+                            const file = await compressImageFile(raw);
+                            if (
+                              d.imagemPreviewUrl &&
+                              d.imagemPreviewUrl.startsWith("blob:")
+                            ) {
+                              URL.revokeObjectURL(d.imagemPreviewUrl);
+                            }
+                            updateDraft(i, {
+                              imagemFile: file,
+                              imagemPreviewUrl: URL.createObjectURL(file),
+                            });
+                          } catch (err) {
+                            window.alert(
+                              err instanceof Error
+                                ? err.message
+                                : "Não foi possível usar esta foto.",
+                            );
                           }
-                          updateDraft(i, {
-                            imagemFile: file,
-                            imagemPreviewUrl: URL.createObjectURL(file),
-                          });
                         }}
                       />
-                      {d.imagemPreviewUrl ? "Trocar foto" : "Foto"}
+                      {d.imagemPreviewUrl ? "Trocar foto" : "Adicionar foto"}
                     </label>
                     {d.imagemPreviewUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -288,7 +318,7 @@ export function CategoryOrganizer({
               onClick={() => addProduct(cat)}
               className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-slate-800 underline"
             >
-              <Plus className="size-3.5" /> Adicionar produto
+              <Plus className="size-3.5" /> Adicionar produto em {cat}
             </button>
           </div>
         );

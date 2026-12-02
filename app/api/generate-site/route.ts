@@ -111,7 +111,10 @@ export async function POST(request: Request) {
 
     if (!nomeEmpresa || !whatsapp || !cidade || !dominioBase || !descricao) {
       return NextResponse.json(
-        { error: "Preencha todos os campos obrigatórios." },
+        {
+          error:
+            "Preencha nome, WhatsApp, cidade, domínio e a descrição do negócio.",
+        },
         { status: 400 },
       );
     }
@@ -426,7 +429,11 @@ export async function POST(request: Request) {
 
     if (error || !data?.id) {
       return NextResponse.json(
-        { error: error?.message || "Falha ao salvar o site." },
+        {
+          error:
+            error?.message ||
+            "Não foi possível salvar o site. Tente de novo em instantes.",
+        },
         { status: 500 },
       );
     }
@@ -434,7 +441,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: data.id });
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Erro interno ao gerar o site.";
+      err instanceof Error
+        ? err.message
+        : "Erro interno ao gerar o site. Tente novamente.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

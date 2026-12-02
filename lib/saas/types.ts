@@ -230,7 +230,9 @@ export function withContentDefaults(
   const recursosVendas = parseRecursos(raw?.recursosVendas);
 
   return {
-    headline: String(raw?.headline || "Sua marca no Google, pronta para vender"),
+    headline: String(
+      raw?.headline || "Sua marca no Google, pronta para vender",
+    ),
     subheadline: String(
       raw?.subheadline ||
         "Atendimento local, presença profissional e conversão pelo WhatsApp.",

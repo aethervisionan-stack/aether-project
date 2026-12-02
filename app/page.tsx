@@ -15,14 +15,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Vitrine — Site profissional em minutos",
+  title: "Vitrine — Site ou loja profissional em minutos",
   description:
-    "Crie um site premium para sua empresa local: modelo, identidade, estilo e vendas em quatro passos.",
+    "Crie um site institucional ou um cardápio digital com Pix e pedidos no WhatsApp — sem comissão, em quatro passos.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Crie o site da sua empresa em minutos",
+    title: "Seu site ou loja profissional para vendas automáticas em minutos",
     description:
-      "Wizard simples · prévia pronta para converter no WhatsApp.",
+      "Site institucional ou cardápio digital com Pix e WhatsApp. Sem comissão.",
     locale: "pt_BR",
     type: "website",
     url: "/",
@@ -45,11 +45,11 @@ export default function Page() {
 
         <div className="mb-8">
           <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-            Seu site profissional, em minutos
+            Seu site ou loja profissional para vendas automáticas em minutos
           </h1>
           <p className="mt-3 max-w-md text-base leading-relaxed text-slate-500">
-            Modelo, identidade, estilo e vendas — uma prévia pronta para o
-            WhatsApp.
+            Site institucional ou cardápio digital com Pix e pedidos no
+            WhatsApp — sem comissão.
           </p>
         </div>
 

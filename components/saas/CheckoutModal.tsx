@@ -44,11 +44,18 @@ export function CheckoutModal({
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        throw new Error(data.error || "Falha ao confirmar pagamento.");
+        throw new Error(
+          data.error ||
+            "Não foi possível confirmar a publicação. Tente de novo.",
+        );
       }
       onPublished();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Algo deu errado. Tente publicar novamente.",
+      );
       setLoading(false);
     }
   }
@@ -89,8 +96,9 @@ export function CheckoutModal({
               Publique {dominio}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-white/70">
-              Ative o domínio da sua empresa com setup único e hospedagem
-              mensal. O pagamento abaixo é simulado para esta prévia.
+              Ative o domínio da sua empresa com taxa única de setup e
+              hospedagem mensal. O pagamento abaixo é só uma simulação nesta
+              prévia.
             </p>
           </div>
 

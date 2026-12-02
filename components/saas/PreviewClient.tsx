@@ -66,7 +66,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               </>
             ) : (
               <>
-                Ativo ·{" "}
+                Publicado ·{" "}
                 <span className="font-semibold text-emerald-700">
                   {site.dominio}
                 </span>
@@ -86,7 +86,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 aria-pressed={device === "mobile"}
               >
                 <Smartphone className="size-3.5" aria-hidden />
-                Mobile
+                Celular
               </button>
               <button
                 type="button"
@@ -99,7 +99,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 aria-pressed={device === "desktop"}
               >
                 <Monitor className="size-3.5" aria-hidden />
-                Desktop
+                Computador
               </button>
             </div>
             {isPending && (
@@ -108,7 +108,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 onClick={() => setCheckoutOpen(true)}
                 className="rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm"
               >
-                Ativar Domínio Oficial
+                Ativar domínio oficial
               </button>
             )}
           </div>

@@ -37,10 +37,10 @@ type Props = {
 };
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: "visual", label: "Visual & Templates" },
-  { id: "textos", label: "Textos & Info" },
-  { id: "catalogo", label: "Catálogo" },
-  { id: "fotos", label: "Fotos & Logo" },
+  { id: "visual", label: "Visual" },
+  { id: "textos", label: "Textos" },
+  { id: "catalogo", label: "Cardápio" },
+  { id: "fotos", label: "Fotos" },
 ];
 
 export function PersonalizarVisual({
@@ -98,7 +98,9 @@ export function PersonalizarVisual({
         error?: string;
       };
       if (!res.ok || !data.site) {
-        throw new Error(data.error || "Falha ao salvar");
+        throw new Error(
+          data.error || "Não foi possível salvar. Tente de novo.",
+        );
       }
       onSaved?.(data.site);
       setDirty(false);
@@ -143,7 +145,11 @@ export function PersonalizarVisual({
       }
       const res = await fetch("/api/update-site", { method: "POST", body: form });
       const data = (await res.json()) as { site?: SiteRecord; error?: string };
-      if (!res.ok || !data.site) throw new Error(data.error || "Upload falhou");
+      if (!res.ok || !data.site) {
+        throw new Error(
+          data.error || "Não foi possível enviar as fotos. Tente de novo.",
+        );
+      }
       onSaved?.(data.site);
       setDirty(false);
       setSavedAt(
@@ -153,7 +159,11 @@ export function PersonalizarVisual({
         }),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro no upload");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível enviar as fotos.",
+      );
     } finally {
       setSaving(false);
     }
@@ -173,7 +183,12 @@ export function PersonalizarVisual({
       );
       const res = await fetch("/api/update-site", { method: "POST", body: form });
       const data = (await res.json()) as { site?: SiteRecord; error?: string };
-      if (!res.ok || !data.site) throw new Error(data.error || "Upload falhou");
+      if (!res.ok || !data.site) {
+        throw new Error(
+          data.error ||
+            "Não foi possível enviar a foto do produto. Tente de novo.",
+        );
+      }
       onSaved?.(data.site);
       if (data.site.conteudo_json) {
         onChange(data.site.conteudo_json as ConteudoSite);
@@ -186,7 +201,11 @@ export function PersonalizarVisual({
         }),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro no upload");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível enviar a foto do produto.",
+      );
     } finally {
       setSaving(false);
     }
@@ -303,7 +322,7 @@ export function PersonalizarVisual({
         className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-sm"
       >
         <Palette className="size-4" aria-hidden />
-        Personalizar & Editar Site
+        Personalizar e editar site
       </button>
 
       {open && (
@@ -320,7 +339,7 @@ export function PersonalizarVisual({
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <div>
                 <h2 className="text-base font-semibold tracking-tight">
-                  Edit Studio
+                  Estúdio de edição
                 </h2>
                 <p className="text-xs text-slate-400">
                   {saving
@@ -328,8 +347,8 @@ export function PersonalizarVisual({
                     : savedAt
                       ? `Salvo às ${savedAt}`
                       : dirty
-                        ? "Alterações não salvas"
-                        : "Ao vivo na prévia"}
+                        ? "Alterações ainda não salvas"
+                        : "Mudanças aparecem na prévia"}
                 </p>
               </div>
               <button
@@ -364,7 +383,7 @@ export function PersonalizarVisual({
                 <>
                   <div className="space-y-2">
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-                      Alternar Modo Site | Modo Loja
+                      Alternar entre site e loja
                     </p>
                     {(["site", "loja"] as const).map((mode) => (
                       <button
@@ -397,7 +416,9 @@ export function PersonalizarVisual({
                         }`}
                       >
                         <span className="font-semibold">
-                          {mode === "site" ? "Modo Site" : "Modo Loja"}
+                          {mode === "site"
+                            ? "Modo site (institucional)"
+                            : "Modo loja (cardápio + Pix)"}
                         </span>
                       </button>
                     ))}
@@ -519,14 +540,14 @@ export function PersonalizarVisual({
                       className="wiz-input"
                     />
                   </Field>
-                  <Field label="Headline">
+                  <Field label="Título principal">
                     <input
                       value={content.headline}
                       onChange={(e) => markDirty({ headline: e.target.value })}
                       className="wiz-input"
                     />
                   </Field>
-                  <Field label="Subheadline">
+                  <Field label="Subtítulo">
                     <textarea
                       value={content.subheadline}
                       onChange={(e) =>
@@ -542,14 +563,14 @@ export function PersonalizarVisual({
                       className="wiz-input min-h-[96px]"
                     />
                   </Field>
-                  <Field label="CTA">
+                  <Field label="Texto do botão (CTA)">
                     <input
                       value={content.ctaTexto}
                       onChange={(e) => markDirty({ ctaTexto: e.target.value })}
                       className="wiz-input"
                     />
                   </Field>
-                  <Field label="Horário">
+                  <Field label="Horário de funcionamento">
                     <input
                       value={content.horarioFuncionamento}
                       onChange={(e) =>
@@ -558,7 +579,7 @@ export function PersonalizarVisual({
                       className="wiz-input"
                     />
                   </Field>
-                  <Field label="Endereço / entrega">
+                  <Field label="Endereço ou área de entrega">
                     <input
                       value={content.enderecoSugestao}
                       onChange={(e) =>
@@ -585,7 +606,7 @@ export function PersonalizarVisual({
                 <div className="space-y-3">
                   {content.modoPrincipal !== "loja" ? (
                     <p className="rounded-2xl bg-slate-50 px-3 py-2 text-sm text-slate-500">
-                      Catálogo disponível no Modo Loja.
+                      O cardápio fica disponível no modo Loja.
                     </p>
                   ) : (
                     <CategoryOrganizer
@@ -605,15 +626,15 @@ export function PersonalizarVisual({
               {tab === "fotos" && (
                 <div className="space-y-3">
                   <p className="text-sm text-slate-500">
-                    Logo = primeira imagem. Sem fotos, o site usa placeholders
-                    elegantes.
+                    A primeira imagem é a logo. Sem fotos, usamos um visual
+                    elegante automático.
                   </p>
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     className="w-full rounded-2xl border border-dashed border-slate-300 px-4 py-6 text-sm font-semibold text-slate-600"
                   >
-                    Enviar fotos / logo
+                    Enviar fotos ou logo
                   </button>
                   <input
                     ref={fileRef}
@@ -677,7 +698,7 @@ export function PersonalizarVisual({
                   </>
                 ) : (
                   <>
-                    <Check className="size-4" /> Salvar Alterações
+                    <Check className="size-4" /> Salvar alterações
                   </>
                 )}
               </button>
