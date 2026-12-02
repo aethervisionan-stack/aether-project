@@ -22,6 +22,11 @@ import {
   suggestDomainVariations,
 } from "@/lib/saas/domain";
 import {
+  RECURSOS_VENDAS,
+  type ManualCatalogDraft,
+  type RecursoVenda,
+} from "@/lib/saas/commerce";
+import {
   ARQUITETURAS,
   MODULOS,
   OBJETIVOS,
@@ -66,6 +71,14 @@ export function SiteGeneratorForm() {
   const [modulos, setModulos] = useState<ModuloSite[]>([
     "como_funciona",
     "localizacao",
+  ]);
+  const [chavePix, setChavePix] = useState("");
+  const [recursosVendas, setRecursosVendas] = useState<RecursoVenda[]>([
+    "loja",
+    "galeria_faq",
+  ]);
+  const [catalogDrafts, setCatalogDrafts] = useState<ManualCatalogDraft[]>([
+    { nome: "", preco: "", categoria: "Mais Pedidos", descricao: "" },
   ]);
   const [images, setImages] = useState<PreviewImage[]>([]);
   const [domainOk, setDomainOk] = useState(false);
@@ -124,6 +137,18 @@ export function SiteGeneratorForm() {
     );
   }
 
+  function toggleRecurso(id: RecursoVenda) {
+    setRecursosVendas((prev) =>
+      prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id],
+    );
+  }
+
+  function updateDraft(index: number, patch: Partial<ManualCatalogDraft>) {
+    setCatalogDrafts((prev) =>
+      prev.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
+  }
+
   function onFilesSelected(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
@@ -174,7 +199,24 @@ export function SiteGeneratorForm() {
         "corPrimaria",
         paletaPreset === "custom" ? corCustom : colors.primary,
       );
-      form.set("modulos", JSON.stringify(modulos));
+      const syncedModulos = Array.from(
+        new Set([
+          ...modulos,
+          ...(recursosVendas.includes("calculadora_instantanea")
+            ? (["calculadora"] as ModuloSite[])
+            : []),
+          ...(recursosVendas.includes("galeria_faq")
+            ? ([] as ModuloSite[])
+            : []),
+        ]),
+      );
+      form.set("modulos", JSON.stringify(syncedModulos));
+      form.set("chavePix", chavePix.trim());
+      form.set("recursosVendas", JSON.stringify(recursosVendas));
+      form.set("catalogoManual", JSON.stringify(catalogDrafts));
+      if (recursosVendas.includes("loja") && objetivo !== "catalogo") {
+        // keep user objetivo; loja still mounts TransactionPanel via recursosVendas
+      }
       for (const img of images) form.append("imagens", img.file);
 
       const res = await fetch("/api/generate-site", {
@@ -462,6 +504,124 @@ export function SiteGeneratorForm() {
               </label>
             );
           })}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold text-[var(--vt-ink)]">
+          Recursos e Vendas do Seu Site
+        </legend>
+        <Field label="Chave Pix (CPF/CNPJ/e-mail/telefone/aleatória)">
+          <input
+            value={chavePix}
+            onChange={(e) => setChavePix(e.target.value)}
+            placeholder="ex.: 11999998888 ou pix@suaempresa.com"
+            className="vitrine-input"
+            disabled={loading}
+          />
+        </Field>
+
+        <div className="mt-3 space-y-2">
+          {RECURSOS_VENDAS.map((r) => {
+            const checked = recursosVendas.includes(r.id);
+            return (
+              <label
+                key={r.id}
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 transition ${
+                  checked
+                    ? "border-[var(--vt-accent)] bg-[var(--vt-accent-soft)]"
+                    : "border-[var(--vt-line)] bg-[var(--vt-field)]"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={checked}
+                  disabled={loading}
+                  onChange={() => toggleRecurso(r.id)}
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-[var(--vt-ink)]">
+                    {r.title}
+                  </span>
+                  <span className="block text-xs text-[var(--vt-muted)]">
+                    {r.blurb}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 rounded-xl border border-[var(--vt-line)] bg-[var(--vt-field)] p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-[var(--vt-ink)]">
+              Produtos / serviços / cardápio
+            </p>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() =>
+                setCatalogDrafts((prev) => [
+                  ...prev,
+                  {
+                    nome: "",
+                    preco: "",
+                    categoria: "Mais Pedidos",
+                    descricao: "",
+                  },
+                ])
+              }
+              className="rounded-full border border-[var(--vt-line)] px-3 py-1 text-xs font-semibold"
+            >
+              + Adicionar Item
+            </button>
+          </div>
+          <p className="mb-3 text-xs text-[var(--vt-muted)]">
+            Deixe em branco para a IA montar um catálogo completo com preços
+            sugeridos.
+          </p>
+          <div className="space-y-3">
+            {catalogDrafts.map((row, index) => (
+              <div
+                key={index}
+                className="grid gap-2 rounded-lg border border-[var(--vt-line)] bg-white/60 p-2 sm:grid-cols-2"
+              >
+                <input
+                  value={row.nome}
+                  onChange={(e) => updateDraft(index, { nome: e.target.value })}
+                  placeholder="Nome do item"
+                  className="vitrine-input"
+                  disabled={loading}
+                />
+                <input
+                  value={row.preco}
+                  onChange={(e) => updateDraft(index, { preco: e.target.value })}
+                  placeholder="Preço R$ (ex.: 49,90)"
+                  className="vitrine-input"
+                  disabled={loading}
+                />
+                <input
+                  value={row.categoria}
+                  onChange={(e) =>
+                    updateDraft(index, { categoria: e.target.value })
+                  }
+                  placeholder="Categoria"
+                  className="vitrine-input"
+                  disabled={loading}
+                />
+                <input
+                  value={row.descricao}
+                  onChange={(e) =>
+                    updateDraft(index, { descricao: e.target.value })
+                  }
+                  placeholder="Descrição curta"
+                  className="vitrine-input"
+                  disabled={loading}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </fieldset>
 

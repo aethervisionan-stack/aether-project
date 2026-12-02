@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  draftsToCatalog,
+  parseRecursos,
+  type ManualCatalogDraft,
+} from "@/lib/saas/commerce";
 import { generateSiteContent } from "@/lib/saas/gemini";
 import {
   estiloFromArquitetura,
@@ -51,12 +56,27 @@ export async function POST(request: Request) {
     const paletaRaw = String(form.get("paletaPreset") || "verde_esmeralda").trim();
     const corCustom = String(form.get("corPrimaria") || "").trim();
     const modulosRaw = String(form.get("modulos") || "[]");
+    const recursosRaw = String(form.get("recursosVendas") || "[]");
+    const catalogoRaw = String(form.get("catalogoManual") || "[]");
+    const chavePix = String(form.get("chavePix") || "").trim();
 
     let modulosParsed: unknown = [];
+    let recursosParsed: unknown = [];
+    let catalogoParsed: unknown = [];
     try {
       modulosParsed = JSON.parse(modulosRaw);
     } catch {
       modulosParsed = [];
+    }
+    try {
+      recursosParsed = JSON.parse(recursosRaw);
+    } catch {
+      recursosParsed = [];
+    }
+    try {
+      catalogoParsed = JSON.parse(catalogoRaw);
+    } catch {
+      catalogoParsed = [];
     }
 
     if (!nomeEmpresa || !whatsapp || !cidade || !dominioBase || !descricao) {
@@ -76,6 +96,49 @@ export async function POST(request: Request) {
       ? paletaRaw
       : "verde_esmeralda";
     const modulos = parseModulos(modulosParsed);
+    let recursosVendas = parseRecursos(recursosParsed);
+    // Also accept a raw JSON string if multipart parsing left it as a string
+    if (recursosVendas.length === 0 && typeof recursosRaw === "string") {
+      try {
+        recursosVendas = parseRecursos(JSON.parse(recursosRaw));
+      } catch {
+        recursosVendas = parseRecursos(
+          recursosRaw
+            .split(",")
+            .map((s) => s.replace(/[\[\]\"]/g, "").trim())
+            .filter(Boolean),
+        );
+      }
+    }
+    // Align sales modules with the chosen business objective
+    if (objetivo === "catalogo" && !recursosVendas.includes("loja")) {
+      recursosVendas = [...recursosVendas, "loja"];
+    }
+    if (
+      objetivo === "agendamento" &&
+      !recursosVendas.includes("agendamento_online")
+    ) {
+      recursosVendas = [...recursosVendas, "agendamento_online"];
+    }
+    if (!recursosVendas.includes("galeria_faq")) {
+      recursosVendas = [...recursosVendas, "galeria_faq"];
+    }
+    if (recursosVendas.length === 0) {
+      recursosVendas = ["galeria_faq"];
+    }
+    // Blank drafts → empty array so Gemini invents a full 6–8 item catalog
+    let manualForAi: ReturnType<typeof draftsToCatalog> = [];
+    if (Array.isArray(catalogoParsed)) {
+      manualForAi = draftsToCatalog(catalogoParsed as ManualCatalogDraft[]);
+    } else if (typeof catalogoRaw === "string" && catalogoRaw.trim()) {
+      try {
+        manualForAi = draftsToCatalog(
+          JSON.parse(catalogoRaw) as ManualCatalogDraft[],
+        );
+      } catch {
+        manualForAi = [];
+      }
+    }
     const estilo = estiloFromArquitetura(arquitetura);
     const preset = paletteFromPreset(
       paletaPreset,
@@ -121,18 +184,60 @@ export async function POST(request: Request) {
       imagensUrls.push(resolved.url);
     }
 
-    const conteudo = await generateSiteContent({
-      nomeEmpresa,
-      cidade,
-      estilo,
-      descricao,
-      objetivo,
-      arquitetura,
-      paletaPreset,
-      corPrimaria,
-      corSecundaria,
-      modulos,
-    });
+    let conteudo;
+    try {
+      conteudo = await generateSiteContent({
+        nomeEmpresa,
+        cidade,
+        estilo,
+        descricao,
+        objetivo,
+        arquitetura,
+        paletaPreset,
+        corPrimaria,
+        corSecundaria,
+        modulos,
+        chavePix,
+        recursosVendas,
+        catalogoManual: manualForAi,
+      });
+    } catch (genErr) {
+      // Transient Gemini outages should not block transactional previews.
+      console.warn("[generate-site] Gemini failed, using local fallback:", genErr);
+      const { withContentDefaults } = await import("@/lib/saas/types");
+      const { normalizeCatalogo } = await import("@/lib/saas/commerce");
+      conteudo = withContentDefaults(
+        {
+          headline: `${nomeEmpresa} — pronto para atender ${cidade}`,
+          subheadline: descricao.slice(0, 160),
+          sobreNos: descricao,
+          ctaTexto: "Pedir no WhatsApp",
+          servicos: [
+            { titulo: "Atendimento principal", descricao: descricao.slice(0, 120) },
+            { titulo: "Serviço completo", descricao: "Solução sob medida para o seu pedido." },
+            { titulo: "Combo da casa", descricao: "Melhor custo-benefício do cardápio." },
+          ],
+          diferenciais: [
+            "Atendimento rápido",
+            "Qualidade garantida",
+            "Suporte local",
+          ],
+          objetivo,
+          arquitetura,
+          paletaPreset,
+          modulos,
+          chavePix,
+          recursosVendas,
+          corPrimaria,
+          corSecundaria,
+          catalogo:
+            manualForAi.length > 0
+              ? manualForAi
+              : normalizeCatalogo([], { nomeEmpresa }),
+        },
+        { cidade, estilo },
+      );
+    }
 
     const dominio = `${dominioBase}.com.br`;
 

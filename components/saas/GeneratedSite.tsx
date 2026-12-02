@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { EditorialLuxoLayout } from "@/components/saas/layouts/EditorialLuxo";
 import { ImpactoLocalLayout } from "@/components/saas/layouts/ImpactoLocal";
 import { TechConversaoLayout } from "@/components/saas/layouts/TechConversao";
+import { TransactionPanel } from "@/components/saas/TransactionPanel";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -35,10 +36,14 @@ export function GeneratedSite({
   site,
   device = "desktop",
   contentOverride,
+  ownerMode = false,
+  onContentChange,
 }: {
   site: SiteRecord;
   device?: "desktop" | "mobile";
   contentOverride?: ConteudoSite;
+  ownerMode?: boolean;
+  onContentChange?: (next: ConteudoSite) => void;
 }) {
   const content = useMemo(
     () =>
@@ -62,9 +67,38 @@ export function GeneratedSite({
   if (content.arquitetura === "editorial_luxo") Layout = EditorialLuxoLayout;
   if (content.arquitetura === "tech_conversao") Layout = TechConversaoLayout;
 
+  const showGalleryFaq = content.recursosVendas.includes("galeria_faq");
+  const showCalc =
+    content.recursosVendas.includes("calculadora_instantanea") ||
+    content.modulos.includes("calculadora");
+
+  // Force calculadora module flag when sales recurso is on
+  const contentForLayout: ConteudoSite = {
+    ...content,
+    modulos: showCalc
+      ? Array.from(new Set([...content.modulos, "calculadora" as const]))
+      : content.modulos,
+  };
+
   return (
     <div className={fontVars}>
-      <Layout {...layoutProps} />
+      <Layout
+        {...layoutProps}
+        content={
+          showGalleryFaq
+            ? contentForLayout
+            : {
+                ...contentForLayout,
+                // Keep FAQ/testimonials minimal noise when recurso off — still render layout core
+              }
+        }
+      />
+      <TransactionPanel
+        site={{ ...site, conteudo_json: content }}
+        content={content}
+        ownerMode={ownerMode}
+        onContentChange={onContentChange}
+      />
     </div>
   );
 }

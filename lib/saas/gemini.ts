@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import type { CatalogoProduto, RecursoVenda } from "./commerce";
 import type {
   ArquiteturaSite,
   ModuloSite,
@@ -11,7 +12,7 @@ import {
   type EstiloSite,
 } from "./types";
 
-const SYSTEM_PROMPT = `Você é um Senior Copywriter de agência digital premium, especializado em empresas locais brasileiras de alta conversão (Google + WhatsApp).
+const SYSTEM_PROMPT = `Você é um Senior Copywriter de agência digital premium, especializado em empresas locais brasileiras de alta conversão (Google + WhatsApp + loja/cardápio).
 
 Responda APENAS com JSON válido (sem markdown e sem texto fora do JSON), no formato:
 {
@@ -43,7 +44,14 @@ Responda APENAS com JSON válido (sem markdown e sem texto fora do JSON), no for
     { "nome": string, "preco": string, "itens": [string], "destaque": boolean }
   ],
   "catalogo": [
-    { "nome": string, "preco": string, "tag": string, "descricao": string }
+    {
+      "id": string,
+      "nome": string,
+      "descricao": string,
+      "preco": number,
+      "categoria": string,
+      "destaque": boolean
+    }
   ],
   "numerosAutoridade": [
     { "label": string, "valor": string }
@@ -59,15 +67,14 @@ Responda APENAS com JSON válido (sem markdown e sem texto fora do JSON), no for
 
 Regras:
 - Tom comercial premium, claro e persuasivo em português do Brasil.
-- Adapte headline, CTAs e estrutura ao OBJETIVO informado (orçamentos / agendamento / catálogo / portfólio).
+- Adapte headline, CTAs e estrutura ao OBJETIVO e aos RECURSOS DE VENDAS (loja, agendamento, calculadora).
 - Adapte o tom visual à ARQUITETURA (editorial luxo / tech conversão / impacto local).
-- Use a PALETA/COR informada: corPrimaria e corSecundaria em hex (#RRGGBB). Se o usuário mandou cor custom, respeite-a como primaria.
-- Gere conteúdo rico para TODOS os módulos possíveis (mesmo se alguns não forem exibidos).
+- Use a PALETA/COR informada: corPrimaria e corSecundaria em hex (#RRGGBB).
+- catalogo: 6 a 8 itens. preco deve ser NUMBER em BRL (ex.: 49.9). Categorias reais: "Mais Pedidos", "Serviços Principais", "Combos", etc.
+- Se o usuário enviou itens manuais, USE-OS como base e melhore só as descrições (não invente preços diferentes sem necessidade).
+- Se NÃO houver itens manuais, invente um cardápio/catálogo completo e persuasivo com preços sugeridos realistas.
 - servicos: 3 ou 4. diferenciais: 3. depoimentos: 3. faq: 4.
-- catalogo: 3 a 6 itens com preços realistas em BRL (pode ser "Sob consulta").
-- planos: 3 pacotes com itens.
-- comoFunciona: exatamente 3 passos.
-- numerosAutoridade: 3 métricas de autoridade alinhadas ao nicho.
+- planos: 3 pacotes. comoFunciona: 3 passos. numerosAutoridade: 3.
 - Sem placeholders genéricos tipo "Empresa X" ou "Lorem ipsum".`;
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
@@ -123,6 +130,9 @@ export async function generateSiteContent(input: {
   corPrimaria: string;
   corSecundaria: string;
   modulos: ModuloSite[];
+  chavePix: string;
+  recursosVendas: RecursoVenda[];
+  catalogoManual: CatalogoProduto[];
 }): Promise<ConteudoSite> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) {
@@ -142,8 +152,13 @@ export async function generateSiteContent(input: {
     corPrimaria: input.corPrimaria,
     corSecundaria: input.corSecundaria,
     modulosSelecionados: input.modulos,
+    recursosVendas: input.recursosVendas,
+    chavePixInformada: Boolean(input.chavePix),
+    catalogoManual: input.catalogoManual,
     instrucao:
-      "Personalize copy, CTAs e módulos para NÃO parecer template genérico. Respeite objetivo + arquitetura + cor.",
+      input.catalogoManual.length > 0
+        ? "Use os itens de catalogoManual como base do catalogo (melhore descrições; preserve preços). Complete até 6–8 itens se faltar."
+        : "Monte um catalogo completo de 6–8 itens com preços numéricos sugeridos e categorias variadas.",
   });
 
   const response = await ai.models.generateContent({
@@ -187,6 +202,11 @@ export async function generateSiteContent(input: {
     throw new Error("JSON do Gemini fora do formato esperado");
   }
 
+  const catalogo =
+    Array.isArray(parsed.catalogo) && parsed.catalogo.length > 0
+      ? parsed.catalogo
+      : input.catalogoManual;
+
   const merged = withContentDefaults(
     {
       ...parsed,
@@ -196,6 +216,9 @@ export async function generateSiteContent(input: {
       modulos: input.modulos,
       corPrimaria: input.corPrimaria || parsed.corPrimaria,
       corSecundaria: input.corSecundaria || parsed.corSecundaria,
+      chavePix: input.chavePix,
+      recursosVendas: input.recursosVendas,
+      catalogo,
     },
     {
       cidade: input.cidade,

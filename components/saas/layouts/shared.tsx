@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { formatBRL } from "@/lib/saas/commerce";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 
 export function digitsOnly(value: string): string {
@@ -67,22 +68,25 @@ export function ModulesBlock({
 
   return (
     <>
-      {content.objetivo === "catalogo" && content.catalogo.length > 0 && (
+      {/* Simple catalog strip only when loja module is OFF (loja uses TransactionPanel) */}
+      {content.objetivo === "catalogo" &&
+        !content.recursosVendas.includes("loja") &&
+        content.catalogo.length > 0 && (
         <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
           <h2 className="font-[family-name:var(--font-site-display)] text-3xl font-semibold tracking-tight">
             Catálogo / Cardápio
           </h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {content.catalogo.map((item) => (
-              <article key={item.nome} className={`rounded-3xl p-5 ${card}`}>
+              <article key={item.id || item.nome} className={`rounded-3xl p-5 ${card}`}>
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="text-lg font-semibold">{item.nome}</h3>
-                  {item.tag && (
+                  {item.destaque && (
                     <span
                       className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white"
                       style={{ background: primary }}
                     >
-                      {item.tag}
+                      Destaque
                     </span>
                   )}
                 </div>
@@ -90,12 +94,12 @@ export function ModulesBlock({
                   <p className={`mt-2 text-sm ${muted}`}>{item.descricao}</p>
                 )}
                 <p className="mt-3 text-base font-bold" style={{ color: primary }}>
-                  {item.preco}
+                  {formatBRL(item.preco)}
                 </p>
                 <a
                   href={waLink(
                     site.whatsapp,
-                    `Quero pedir: ${item.nome} (${item.preco})`,
+                    `Quero pedir: ${item.nome} (${formatBRL(item.preco)})`,
                   )}
                   target="_blank"
                   rel="noreferrer"

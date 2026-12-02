@@ -1,4 +1,10 @@
 import {
+  normalizeCatalogo,
+  parseRecursos,
+  type CatalogoProduto,
+  type RecursoVenda,
+} from "./commerce";
+import {
   isArquitetura,
   isObjetivo,
   isPaletaPreset,
@@ -9,6 +15,8 @@ import {
   type ObjetivoSite,
   type PaletaPreset,
 } from "./personalization";
+
+export type { CatalogoProduto, RecursoVenda } from "./commerce";
 
 export type EstiloSite =
   | "Moderno Escuro"
@@ -43,6 +51,7 @@ export type PlanoItem = {
   destaque?: boolean;
 };
 
+/** @deprecated legacy string-price catalog; prefer CatalogoProduto */
 export type CatalogoItem = {
   nome: string;
   preco: string;
@@ -78,12 +87,17 @@ export type ConteudoSite = {
   modulos: ModuloSite[];
   comoFunciona: PassoItem[];
   planos: PlanoItem[];
-  catalogo: CatalogoItem[];
+  /** Transactional catalog (numeric BRL prices) */
+  catalogo: CatalogoProduto[];
   numerosAutoridade: NumeroAutoridade[];
   urgenciaTexto: string;
   calculadora: CalculadoraConfig;
   horarioFuncionamento: string;
   enderecoSugestao: string;
+  /** Brazilian Pix key for instant checkout EMV */
+  chavePix: string;
+  /** Sales/platform modules */
+  recursosVendas: RecursoVenda[];
 };
 
 export type SiteRecord = {
@@ -159,13 +173,13 @@ export function withContentDefaults(
   const faq = Array.isArray(raw?.faq) ? raw!.faq : [];
   const comoFunciona = Array.isArray(raw?.comoFunciona) ? raw!.comoFunciona : [];
   const planos = Array.isArray(raw?.planos) ? raw!.planos : [];
-  const catalogo = Array.isArray(raw?.catalogo) ? raw!.catalogo : [];
   const numeros = Array.isArray(raw?.numerosAutoridade)
     ? raw!.numerosAutoridade
     : [];
   const calcOpcoes = Array.isArray(raw?.calculadora?.opcoes)
     ? raw!.calculadora!.opcoes
     : [];
+  const recursosVendas = parseRecursos(raw?.recursosVendas);
 
   return {
     headline: String(raw?.headline || "Sua marca no Google, pronta para vender"),
@@ -314,36 +328,7 @@ export function withContentDefaults(
           : [],
         destaque: Boolean(p?.destaque),
       })),
-    catalogo: (
-      catalogo.length
-        ? catalogo
-        : [
-            {
-              nome: "Item destaque",
-              preco: "Sob consulta",
-              tag: "Popular",
-              descricao: "Opção mais pedida pelos clientes locais.",
-            },
-            {
-              nome: "Combo da casa",
-              preco: "Sob consulta",
-              tag: "Oferta",
-              descricao: "Melhor custo-benefício para começar.",
-            },
-            {
-              nome: "Premium",
-              preco: "Sob consulta",
-              descricao: "Experiência completa com acabamento superior.",
-            },
-          ]
-    )
-      .slice(0, 6)
-      .map((c) => ({
-        nome: String(c?.nome || "Produto"),
-        preco: String(c?.preco || "Sob consulta"),
-        tag: c?.tag ? String(c.tag) : undefined,
-        descricao: c?.descricao ? String(c.descricao) : undefined,
-      })),
+    catalogo: normalizeCatalogo(raw?.catalogo),
     numerosAutoridade: (
       numeros.length
         ? numeros
@@ -388,5 +373,10 @@ export function withContentDefaults(
       raw?.enderecoSugestao ||
         `Atendimento em ${fallbacks?.cidade || "sua cidade"} e região`,
     ),
+    chavePix: String(raw?.chavePix || "").trim(),
+    recursosVendas:
+      recursosVendas.length > 0
+        ? recursosVendas
+        : (["galeria_faq"] as RecursoVenda[]),
   };
 }
