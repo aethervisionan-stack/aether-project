@@ -161,6 +161,24 @@ export function QuizHero({ onStart }: Props) {
                 — entre os 12 arquétipos de Jung.
               </motion.p>
 
+              <motion.aside
+                {...fade(0.24)}
+                aria-label="Conselho para maior precisão"
+                className="mt-6 max-w-lg rounded-sm border border-[color:var(--cine-amber)]/35 bg-[rgba(12,10,8,0.55)] px-4 py-3.5"
+              >
+                <p className="cine-display text-[10px] uppercase tracking-[0.28em] text-[color:var(--cine-amber)]">
+                  Conselho do grimório
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-[color:var(--cine-amber-soft)]">
+                  Para maior precisão na leitura do seu espelho, priorize
+                  responder pela opção{" "}
+                  <span className="cine-display tracking-wide text-[color:var(--cine-amber)]">
+                    E
+                  </span>{" "}
+                  — com as suas próprias palavras.
+                </p>
+              </motion.aside>
+
               <motion.div {...fade(0.28)} className="mt-9">
                 <button
                   type="button"
@@ -309,6 +327,13 @@ export function QuizHero({ onStart }: Props) {
               </h2>
               <p className="mt-4 text-sm text-[color:var(--cine-muted)]">
                 16 perguntas. Quatro eixos. Confluência dominante + sub.
+              </p>
+              <p className="mx-auto mt-5 max-w-sm text-sm leading-relaxed text-[color:var(--cine-amber-soft)]/90">
+                Quer uma leitura mais precisa? Prefira a opção{" "}
+                <span className="cine-display tracking-wide text-[color:var(--cine-amber)]">
+                  E
+                </span>{" "}
+                em cada dilema — o grimório escuta melhor as suas palavras.
               </p>
               <button
                 type="button"

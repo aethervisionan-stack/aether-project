@@ -143,7 +143,15 @@ export function QuizFlow({
                 {question.text}
               </h2>
 
-              <ul className="mt-8 flex flex-col gap-3">
+              <p className="mt-4 text-xs leading-relaxed text-[color:var(--cart-copper)]/85">
+                Dica do grimório: escolher{" "}
+                <span className="cart-display tracking-wide text-[color:var(--cart-copper-bright)]">
+                  E
+                </span>{" "}
+                em todas as perguntas aprofunda a precisão da revelação.
+              </p>
+
+              <ul className="mt-6 flex flex-col gap-3">
                 {question.options.map((option, i) => {
                   const isSelected = selected === option.id;
                   return (
@@ -182,12 +190,12 @@ export function QuizFlow({
                       delay: reduce ? 0 : 0.22,
                     }}
                     onClick={openCustom}
-                    className={`cart-option w-full rounded-sm px-4 py-4 text-left text-[0.95rem] leading-snug ${
+                    className={`cart-option cart-option-e-hint w-full rounded-sm px-4 py-4 text-left text-[0.95rem] leading-snug ${
                       showCustom || isCustomSelected ? "cart-option-active" : ""
                     }`}
                     aria-expanded={showCustom}
                   >
-                    <span className="cart-display mr-3 inline-block text-sm text-[color:var(--cart-copper)]">
+                    <span className="cart-display mr-3 inline-block text-sm text-[color:var(--cart-copper-bright)]">
                       E
                     </span>
                     {CUSTOM_LABEL}

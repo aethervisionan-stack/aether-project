@@ -288,6 +288,17 @@
   box-shadow: 0 0 16px rgba(155, 44, 44, 0.16);
 }
 
+/* Subtle precision hint on custom option E — visual only */
+.arquetipo-root .cart-option-e-hint:not(.cart-option-active) {
+  border-color: rgba(201, 137, 74, 0.42);
+  background: rgba(201, 137, 74, 0.06);
+}
+
+.arquetipo-root .cart-option-e-hint:not(.cart-option-active):hover {
+  border-color: rgba(224, 166, 106, 0.65);
+  background: rgba(201, 137, 74, 0.1);
+}
+
 .arquetipo-root .cart-trail {
   height: 3px;
   background: rgba(0, 0, 0, 0.45);
