@@ -1,10 +1,10 @@
-import { GoogleGenAI, Modality } from "@google/genai";
 import { NextResponse } from "next/server";
 import {
   SUPPORT_TTS_MODEL,
   SUPPORT_TTS_VOICE,
   ensureWavBase64,
-  stripMarkdownForSpeech,
+  pcmToWav,
+  prepareSpeakText,
 } from "@/lib/saas/support-chat";
 
 export const runtime = "nodejs";
@@ -30,108 +30,178 @@ function isPlaceholderKey(key: string | undefined): boolean {
   return false;
 }
 
-function fallbackJson(
-  code: string,
-  error: string,
-  status: number,
-) {
+function fallbackJson(code: string, error: string, status: number) {
   return NextResponse.json(
     {
       fallback: true as const,
       code,
       error,
-      hint: "speechSynthesis",
-      preferredVoice: "Ara",
+      hint: "online_google_ptbr_only",
+      preferredVoice: "Google português do Brasil",
       lang: "pt-BR",
+      unavailableMessage: "Áudio temporariamente indisponível",
     },
     { status },
   );
 }
 
-export async function POST(request: Request) {
-  try {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    if (isPlaceholderKey(apiKey)) {
-      return fallbackJson(
-        "MISSING_API_KEY",
-        "Configure GEMINI_API_KEY para TTS Gemini (Aoede).",
-        503,
-      );
-    }
-
-    let body: { text?: string } = {};
-    try {
-      body = (await request.json()) as typeof body;
-    } catch {
-      return fallbackJson("BAD_JSON", "JSON inválido.", 400);
-    }
-
-    const plain = stripMarkdownForSpeech(String(body.text || "")).slice(
-      0,
-      MAX_CHARS,
-    );
-    if (!plain) {
-      return fallbackJson("EMPTY_TEXT", "Texto vazio para TTS.", 400);
-    }
-
-    const ai = new GoogleGenAI({ apiKey: apiKey! });
-    const response = await ai.models.generateContent({
-      model: SUPPORT_TTS_MODEL,
+/**
+ * Gemini TTS via REST (snake_case speech_config).
+ * @google/genai currently sends camelCase speechConfig which the API rejects.
+ */
+async function synthesizeGemini(text: string, apiKey: string) {
+  const model = SUPPORT_TTS_MODEL;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
       contents: [
         {
-          role: "user",
           parts: [
             {
-              text: `Leia em português do Brasil, tom claro e acolhedor de suporte comercial:\n\n${plain}`,
+              text: `Leia em português do Brasil, tom claro e acolhedor de suporte comercial:\n\n${text}`,
             },
           ],
         },
       ],
-      config: {
-        responseModalities: [Modality.AUDIO],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: SUPPORT_TTS_VOICE },
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speech_config: {
+          voice_config: {
+            prebuilt_voice_config: { voice_name: SUPPORT_TTS_VOICE },
           },
-          languageCode: "pt-BR",
         },
       },
-    });
+    }),
+  });
 
-    const inline =
-      response.candidates?.[0]?.content?.parts?.find(
-        (p) => p.inlineData?.data,
-      )?.inlineData;
+  const json = (await res.json()) as {
+    error?: { message?: string; code?: number };
+    candidates?: Array<{
+      content?: {
+        parts?: Array<{
+          inlineData?: { data?: string; mimeType?: string };
+          inline_data?: { data?: string; mime_type?: string };
+        }>;
+      };
+    }>;
+  };
 
-    const rawB64 =
-      typeof inline?.data === "string" ? inline.data.trim() : "";
-    if (!rawB64) {
-      return fallbackJson(
-        "EMPTY_AUDIO",
-        "Gemini TTS não retornou áudio.",
-        502,
-      );
-    }
-
-    const audioBase64 = ensureWavBase64(rawB64);
-    return NextResponse.json({
-      fallback: false as const,
-      audioBase64,
-      mimeType: "audio/wav",
-      voice: SUPPORT_TTS_VOICE,
-      model: SUPPORT_TTS_MODEL,
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "support_tts_failed";
-    const lower = message.toLowerCase();
-    if (
-      lower.includes("quota") ||
-      lower.includes("rate") ||
-      lower.includes("429") ||
-      lower.includes("resource_exhausted")
-    ) {
-      return fallbackJson("QUOTA", message, 429);
-    }
-    return fallbackJson("PROVIDER_ERROR", message, 502);
+  if (!res.ok) {
+    throw new Error(
+      json.error?.message || `gemini_tts_http_${res.status}`,
+    );
   }
+
+  const part = json.candidates?.[0]?.content?.parts?.[0];
+  const rawB64 =
+    part?.inlineData?.data?.trim() || part?.inline_data?.data?.trim() || "";
+  if (!rawB64) {
+    return null;
+  }
+
+  return {
+    audioBase64: ensureWavBase64(rawB64, 24000),
+    mimeType: "audio/wav" as const,
+    voice: SUPPORT_TTS_VOICE,
+    model: SUPPORT_TTS_MODEL,
+    provider: "gemini" as const,
+  };
+}
+
+/** Optional secondary: OpenAI tts-1 nova → WAV. */
+async function synthesizeOpenAI(text: string, apiKey: string) {
+  const res = await fetch("https://api.openai.com/v1/audio/speech", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "tts-1",
+      voice: "nova",
+      input: text,
+      response_format: "wav",
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`openai_tts_${res.status}:${errText.slice(0, 200)}`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  const wav = pcmToWav(buf, 24000);
+  return {
+    audioBase64: wav.toString("base64"),
+    mimeType: "audio/wav" as const,
+    voice: "nova",
+    model: "tts-1",
+    provider: "openai" as const,
+  };
+}
+
+export async function POST(request: Request) {
+  let body: { text?: string } = {};
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return fallbackJson("BAD_JSON", "JSON inválido.", 400);
+  }
+
+  const plain = prepareSpeakText(String(body.text || "")).slice(0, MAX_CHARS);
+  if (!plain) {
+    return fallbackJson("EMPTY_TEXT", "Texto vazio para TTS.", 400);
+  }
+
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  const errors: string[] = [];
+
+  if (!isPlaceholderKey(geminiKey)) {
+    try {
+      const gemini = await synthesizeGemini(plain, geminiKey!);
+      if (gemini) {
+        return NextResponse.json({
+          fallback: false as const,
+          ...gemini,
+        });
+      }
+      errors.push("EMPTY_AUDIO");
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : "gemini_failed");
+    }
+  } else {
+    errors.push("MISSING_GEMINI_KEY");
+  }
+
+  if (openaiKey && !isPlaceholderKey(openaiKey)) {
+    try {
+      const openai = await synthesizeOpenAI(plain, openaiKey);
+      return NextResponse.json({
+        fallback: false as const,
+        ...openai,
+      });
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : "openai_failed");
+    }
+  }
+
+  const joined = errors.join(" | ") || "no_provider";
+  const lower = joined.toLowerCase();
+  if (
+    lower.includes("quota") ||
+    lower.includes("rate") ||
+    lower.includes("429") ||
+    lower.includes("resource_exhausted")
+  ) {
+    return fallbackJson("QUOTA", joined, 429);
+  }
+  if (errors.includes("MISSING_GEMINI_KEY") && !openaiKey) {
+    return fallbackJson(
+      "MISSING_API_KEY",
+      "Configure GEMINI_API_KEY (Aoede) ou OPENAI_API_KEY (tts-1 nova).",
+      503,
+    );
+  }
+  return fallbackJson("PROVIDER_ERROR", joined, 502);
 }

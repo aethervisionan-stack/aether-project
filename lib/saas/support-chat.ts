@@ -53,9 +53,14 @@ export const SUPPORT_QUICK_QUESTIONS = [
   "Como funciona o Pix e a entrega 99?",
 ] as const;
 
-/** Plain text for TTS / speechSynthesis — strip common markdown. */
+/** Plain text for TTS — strip markdown, expand money/domains, drop * / emoji. */
 export function stripMarkdownForSpeech(raw: string): string {
-  let s = raw;
+  return prepareSpeakText(raw);
+}
+
+/** Speak-text cleanup for Gemini/OpenAI/browser TTS. */
+export function prepareSpeakText(raw: string): string {
+  let s = String(raw || "");
   s = s.replace(/```[\s\S]*?```/g, " ");
   s = s.replace(/`([^`]+)`/g, "$1");
   s = s.replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1");
@@ -68,22 +73,44 @@ export function stripMarkdownForSpeech(raw: string): string {
   s = s.replace(/^\d+\.\s+/gm, "");
   s = s.replace(/~~(.*?)~~/g, "$1");
   s = s.replace(/\|/g, " ");
+
+  // Money spoken forms (common Vitrine prices first).
+  s = s.replace(/R\$\s*150(?:[,.]00)?\b/gi, "cento e cinquenta reais");
+  s = s.replace(/R\$\s*50(?:[,.]00)?\b/gi, "cinquenta reais");
+  s = s.replace(/R\$\s*1[,.]99\b/gi, "um real e noventa e nove centavos");
+  s = s.replace(/R\$\s*0(?:[,.]00)?\b/gi, "zero reais");
+  s = s.replace(/0%\b/gi, "zero por cento");
+  s = s.replace(/(\d+)\s*%/g, "$1 por cento");
+
+  // Domains / paths that sound robotic if read literally.
+  s = s.replace(/\.com\.br\b/gi, " ponto com ponto br");
+  s = s.replace(/\/painel\b/gi, " painel ");
+  s = s.replace(/\bSSL\b/g, "esse esse ele");
+  s = s.replace(/\bPix\b/gi, "Pix");
+
+  // Strip leftover markdown asterisks, slashes, emoji.
+  s = s.replace(/[*_~`#]+/g, " ");
+  s = s.replace(/\//g, " ");
+  s = s.replace(
+    /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,
+    " ",
+  );
+
   s = s.replace(/\n{2,}/g, ". ");
   s = s.replace(/\n/g, " ");
   s = s.replace(/\s{2,}/g, " ").trim();
   return s;
 }
 
-/** Wrap raw PCM (24 kHz mono 16-bit LE) as WAV base64; passthrough if already RIFF. */
-export function ensureWavBase64(
-  audioBase64: string,
+/** Wrap raw PCM (24 kHz mono 16-bit LE) as WAV Buffer with RIFF header. */
+export function pcmToWav(
+  pcm: Buffer,
   sampleRate = 24000,
   channels = 1,
   bitDepth = 16,
-): string {
-  const pcm = Buffer.from(audioBase64, "base64");
+): Buffer {
   if (pcm.length >= 4 && pcm.subarray(0, 4).toString("ascii") === "RIFF") {
-    return audioBase64;
+    return pcm;
   }
   const byteRate = (sampleRate * channels * bitDepth) / 8;
   const blockAlign = (channels * bitDepth) / 8;
@@ -102,5 +129,16 @@ export function ensureWavBase64(
   header.writeUInt16LE(bitDepth, 34);
   header.write("data", 36);
   header.writeUInt32LE(dataSize, 40);
-  return Buffer.concat([header, pcm]).toString("base64");
+  return Buffer.concat([header, pcm]);
+}
+
+/** Wrap raw PCM base64 as WAV base64 (24 kHz RIFF); passthrough if already RIFF. */
+export function ensureWavBase64(
+  audioBase64: string,
+  sampleRate = 24000,
+  channels = 1,
+  bitDepth = 16,
+): string {
+  const pcm = Buffer.from(audioBase64, "base64");
+  return pcmToWav(pcm, sampleRate, channels, bitDepth).toString("base64");
 }

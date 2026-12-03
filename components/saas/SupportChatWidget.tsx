@@ -12,9 +12,14 @@ import {
 } from "react";
 import {
   SUPPORT_QUICK_QUESTIONS,
+  prepareSpeakText,
   stripMarkdownForSpeech,
   type SupportChatMessage,
 } from "@/lib/saas/support-chat";
+
+export { stripMarkdownForSpeech, prepareSpeakText };
+
+const AUDIO_UNAVAILABLE = "Áudio temporariamente indisponível";
 
 const STORAGE_KEY = "vitrine_support_chat_v1";
 const STOREFRONT_EVENT = "vitrine:storefront-status";
@@ -27,8 +32,6 @@ type StoredState = {
 
 const WELCOME =
   "Olá! Sou o assistente da Vitrine. Posso explicar Site vs Loja, preços (R$ 150 + R$ 50/mês), Pix sem comissão e entrega 99.";
-
-export { stripMarkdownForSpeech };
 
 function loadStored(): SupportChatMessage[] {
   if (typeof window === "undefined") return [];
@@ -67,38 +70,36 @@ function pathAllowsChat(pathname: string, hideActiveStorefront: boolean): boolea
 }
 
 /**
- * Voice priority: Ara → Francisca / Thalita / Google pt-BR Natural Online → any pt.
+ * Only Online / Google pt-BR natural voices — never robotic desktop Maria/Daniel.
  */
 export function pickPtBrSupportVoice(
   voices: SpeechSynthesisVoice[],
 ): SpeechSynthesisVoice | null {
   if (!voices.length) return null;
 
-  const rank = (v: SpeechSynthesisVoice): number => {
+  const isAllowed = (v: SpeechSynthesisVoice): boolean => {
     const name = v.name.toLowerCase();
     const lang = (v.lang || "").toLowerCase();
-    const blob = `${name} ${lang}`;
-    const isPt = lang.startsWith("pt");
-
-    if (/\bara\b/.test(name) && isPt) return 400;
-    if (/\bara\b/.test(name)) return 350;
-
-    if (/\bfrancisca\b/.test(name)) return 300;
-    if (/\bthalita\b/.test(name)) return 290;
-    if (
-      /google/.test(name) &&
-      (/pt-?br/.test(blob) || isPt) &&
-      (/natural/.test(name) || /online/.test(name))
-    ) {
-      return 280;
+    if (!lang.startsWith("pt")) return false;
+    // Hard-reject classic robotic OS voices.
+    if (/\b(maria|daniel)\b/.test(name) && !/(online|google|natural)/.test(name)) {
+      return false;
     }
-    if (/microsoft/.test(name) && (/francisca|maria|thalita/.test(name) || isPt)) {
-      return 270;
+    if (/\bmicrosoft\b/.test(name) && !/(online|natural)/.test(name)) {
+      return false;
     }
+    // Allow only Online / Google quality (never desktop Maria/Daniel).
+    return /(online|google)/.test(name);
+  };
 
-    if (lang === "pt-br" || lang === "pt_br") return 120;
-    if (isPt) return 100;
-    return 0;
+  const rank = (v: SpeechSynthesisVoice): number => {
+    if (!isAllowed(v)) return 0;
+    const name = v.name.toLowerCase();
+    if (/\bara\b/.test(name)) return 400;
+    if (/google/.test(name) && /natural|online/.test(name)) return 300;
+    if (/online/.test(name)) return 250;
+    if (/google/.test(name)) return 200;
+    return 100;
   };
 
   const sorted = [...voices].sort((a, b) => rank(b) - rank(a));
@@ -111,29 +112,31 @@ function cancelBrowserSpeech() {
   window.speechSynthesis.cancel();
 }
 
+/** Online/Google pt-BR only. Returns false if no suitable voice. */
 function speakBrowserFallback(
   text: string,
   voice: SpeechSynthesisVoice | null,
   onEnd?: () => void,
-) {
-  if (typeof window === "undefined" || !window.speechSynthesis) {
+): boolean {
+  if (!voice || typeof window === "undefined" || !window.speechSynthesis) {
     onEnd?.();
-    return;
+    return false;
   }
-  const plain = stripMarkdownForSpeech(text);
+  const plain = prepareSpeakText(text);
   if (!plain) {
     onEnd?.();
-    return;
+    return false;
   }
   cancelBrowserSpeech();
   const utter = new SpeechSynthesisUtterance(plain);
-  utter.lang = voice?.lang || "pt-BR";
-  if (voice) utter.voice = voice;
+  utter.lang = voice.lang || "pt-BR";
+  utter.voice = voice;
   utter.rate = 1;
   utter.pitch = 1;
   utter.onend = () => onEnd?.();
   utter.onerror = () => onEnd?.();
   window.speechSynthesis.speak(utter);
+  return true;
 }
 
 function b64ToAudioUrl(b64: string, mimeType = "audio/wav"): string {
@@ -155,6 +158,7 @@ export function SupportChatWidget() {
   const [autoRead, setAutoRead] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [loadingIndex, setLoadingIndex] = useState<number | null>(null);
+  const [audioErrorIndex, setAudioErrorIndex] = useState<number | null>(null);
   const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -253,6 +257,29 @@ export function SupportChatWidget() {
     setLoadingIndex(null);
   }, []);
 
+  const markUnavailable = useCallback((index: number) => {
+    setSpeakingIndex(null);
+    setLoadingIndex(null);
+    setAudioErrorIndex(index);
+  }, []);
+
+  const tryOnlineFallback = useCallback(
+    (index: number, content: string, gen: number) => {
+      const ok = speakBrowserFallback(content, voiceRef.current, () => {
+        if (gen !== playGenRef.current) return;
+        setSpeakingIndex((cur) => (cur === index ? null : cur));
+      });
+      if (ok) {
+        setAudioErrorIndex(null);
+        setSpeakingIndex(index);
+        setLoadingIndex(null);
+      } else {
+        markUnavailable(index);
+      }
+    },
+    [markUnavailable],
+  );
+
   const closeChat = useCallback(() => {
     stopSpeaking();
     setOpen(false);
@@ -262,8 +289,8 @@ export function SupportChatWidget() {
     if (!open) stopSpeaking();
   }, [open, stopSpeaking]);
 
-  const playGeminiAudio = useCallback(
-    (index: number, audioBase64: string, mimeType: string, gen: number) => {
+  const playServerAudio = useCallback(
+    (index: number, audioBase64: string, mimeType: string, gen: number, content: string) => {
       if (gen !== playGenRef.current) return;
       if (audioUrlRef.current) {
         URL.revokeObjectURL(audioUrlRef.current);
@@ -277,6 +304,7 @@ export function SupportChatWidget() {
       audioUrlRef.current = url;
       const audio = new Audio(url);
       audioRef.current = audio;
+      setAudioErrorIndex(null);
       setLoadingIndex(null);
       setSpeakingIndex(index);
       audio.onended = () => {
@@ -290,25 +318,14 @@ export function SupportChatWidget() {
       };
       audio.onerror = () => {
         if (gen !== playGenRef.current) return;
-        setSpeakingIndex(null);
-        setLoadingIndex(null);
-        speakBrowserFallback(messages[index]?.content || "", voiceRef.current, () => {
-          if (gen !== playGenRef.current) return;
-          setSpeakingIndex((cur) => (cur === index ? null : cur));
-        });
-        setSpeakingIndex(index);
+        tryOnlineFallback(index, content, gen);
       };
       void audio.play().catch(() => {
         if (gen !== playGenRef.current) return;
-        speakBrowserFallback(messages[index]?.content || "", voiceRef.current, () => {
-          if (gen !== playGenRef.current) return;
-          setSpeakingIndex((cur) => (cur === index ? null : cur));
-        });
-        setSpeakingIndex(index);
-        setLoadingIndex(null);
+        tryOnlineFallback(index, content, gen);
       });
     },
-    [messages],
+    [tryOnlineFallback],
   );
 
   const speakMessage = useCallback(
@@ -320,6 +337,7 @@ export function SupportChatWidget() {
         audioRef.current = null;
       }
       setSpeakingIndex(null);
+      setAudioErrorIndex(null);
       setLoadingIndex(index);
 
       try {
@@ -340,33 +358,24 @@ export function SupportChatWidget() {
           typeof data.audioBase64 === "string" &&
           data.audioBase64.length > 0
         ) {
-          playGeminiAudio(
+          playServerAudio(
             index,
             data.audioBase64,
             data.mimeType || "audio/wav",
             gen,
+            content,
           );
           return;
         }
 
-        // Fallback signal → browser speechSynthesis (Ara / pt-BR)
-        setLoadingIndex(null);
-        setSpeakingIndex(index);
-        speakBrowserFallback(content, voiceRef.current, () => {
-          if (gen !== playGenRef.current) return;
-          setSpeakingIndex((cur) => (cur === index ? null : cur));
-        });
+        // Only Online/Google pt-BR — never Maria/Daniel robotic voices.
+        tryOnlineFallback(index, content, gen);
       } catch {
         if (gen !== playGenRef.current) return;
-        setLoadingIndex(null);
-        setSpeakingIndex(index);
-        speakBrowserFallback(content, voiceRef.current, () => {
-          if (gen !== playGenRef.current) return;
-          setSpeakingIndex((cur) => (cur === index ? null : cur));
-        });
+        tryOnlineFallback(index, content, gen);
       }
     },
-    [playGeminiAudio],
+    [playServerAudio, tryOnlineFallback],
   );
 
   // Auto-read newest assistant reply when enabled (off by default).
@@ -512,30 +521,35 @@ export function SupportChatWidget() {
               >
                 <div>{m.content}</div>
                 {m.role === "assistant" && (
-                  <div className="mt-1.5 flex items-center gap-2 border-t border-white/10 pt-1.5">
-                    {loadingIndex === i ? (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                        <Loader2 className="size-3 animate-spin" />
-                        Carregando…
-                      </span>
-                    ) : speakingIndex === i ? (
-                      <button
-                        type="button"
-                        onClick={stopSpeaking}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-white/10"
-                      >
-                        <Pause className="size-3" />
-                        Parar
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void speakMessage(i, m.content)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-white/10"
-                      >
-                        <Volume2 className="size-3" />
-                        Escutar
-                      </button>
+                  <div className="mt-1.5 flex flex-col gap-1 border-t border-white/10 pt-1.5">
+                    <div className="flex items-center gap-2">
+                      {loadingIndex === i ? (
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                          <Loader2 className="size-3 animate-spin" />
+                          Carregando…
+                        </span>
+                      ) : speakingIndex === i ? (
+                        <button
+                          type="button"
+                          onClick={stopSpeaking}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-white/10"
+                        >
+                          <Pause className="size-3" />
+                          Parar
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void speakMessage(i, m.content)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-white/10"
+                        >
+                          <Volume2 className="size-3" />
+                          Escutar
+                        </button>
+                      )}
+                    </div>
+                    {audioErrorIndex === i && (
+                      <p className="text-[10px] text-amber-300/90">{AUDIO_UNAVAILABLE}</p>
                     )}
                   </div>
                 )}
