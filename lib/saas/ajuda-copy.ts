@@ -1,0 +1,17 @@
+/** Exact PT-BR help copy for (?) AjudaTooltip — do not paraphrase. */
+export const AJUDA = {
+  dominioComBr:
+    "É o endereço oficial da sua loja na internet (ex: sualoja.com.br). Já está incluso gratuitamente na sua ativação.",
+  siteVitrineVsLoja:
+    "No Site Vitrine o cliente escolhe e finaliza o pedido conversando com você no WhatsApp. Na Loja Completa ele paga direto no site via Pix e você já recebe o pedido pago.",
+  chavePixCarteira:
+    "É onde o dinheiro das suas vendas cai direto na sua conta bancária, sem passar pela nossa mão.",
+  entrega99:
+    "Quando seu cliente paga o pedido com entrega, o frete já é cobrado dele e o sistema chama um motoqueiro parceiro da 99 até a sua loja sem custo para você.",
+  paletaConversao:
+    "Cores testadas psicologicamente para despertar apetite e aumentar o número de clientes que fecham o pedido.",
+  sslSeguranca:
+    "Proteção automática que mostra o cadeado seguro no navegador dos seus clientes.",
+} as const;
+
+export type AjudaKey = keyof typeof AJUDA;

@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, Loader2, Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
 
 type CheckResponse = {
@@ -24,7 +24,7 @@ type Props = {
   disabled?: boolean;
   /** When false, skip auto-debounce (button-only). Default true. */
   autoCheck?: boolean;
-  label?: string;
+  label?: ReactNode;
   className?: string;
   onStatusChange?: (status: DomainStatus) => void;
 };

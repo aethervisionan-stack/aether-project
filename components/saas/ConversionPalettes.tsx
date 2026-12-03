@@ -1,5 +1,7 @@
 "use client";
 
+import { AjudaLabel } from "@/components/saas/AjudaTooltip";
+import { AJUDA } from "@/lib/saas/ajuda-copy";
 import {
   PALETAS_ALTA_CONVERSAO,
   type PaletaPreset,
@@ -24,7 +26,9 @@ export function ConversionPalettes({
     <div className="space-y-3">
       <div>
         <p className="text-sm font-semibold text-slate-900">
-          Paletas de Alta Conversão
+          <AjudaLabel texto={AJUDA.paletaConversao} light>
+            Paleta de Cores de Conversão
+          </AjudaLabel>
         </p>
         <p className="mt-0.5 text-xs text-slate-500">
           Cores testadas para delivery e vendas digitais — escolha uma para

@@ -38,9 +38,11 @@ import {
   type ObjetivoSite,
   type PaletaPreset,
 } from "@/lib/saas/personalization";
+import { AjudaLabel } from "@/components/saas/AjudaTooltip";
 import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
+import { AJUDA } from "@/lib/saas/ajuda-copy";
 
 type PreviewImage = {
   id: string;
@@ -458,7 +460,9 @@ export function SiteGeneratorForm() {
           <>
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-                O que você quer criar?
+                <AjudaLabel texto={AJUDA.siteVitrineVsLoja} light>
+                  Site Vitrine vs. Loja Completa
+                </AjudaLabel>
               </h2>
               <p className="mt-1 text-sm text-slate-500">
                 Escolha o tipo de presença e o estilo visual.
@@ -638,6 +642,11 @@ export function SiteGeneratorForm() {
             <DomainAvailabilityField
               value={dominio}
               disabled={loading}
+              label={
+                <AjudaLabel texto={AJUDA.dominioComBr} light>
+                  Domínio .com.br
+                </AjudaLabel>
+              }
               onChange={(slug) => {
                 setDominio(slug);
                 setDomainOk(false);
@@ -647,6 +656,12 @@ export function SiteGeneratorForm() {
                 setDomainOk(status.disponivel === true);
               }}
             />
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <AjudaLabel texto={AJUDA.sslSeguranca} light>
+                SSL / Cadeado de Segurança
+              </AjudaLabel>
+              <span>· incluso na ativação</span>
+            </p>
             <Field label="O que você vende ou oferece?">
               <textarea
                 required
@@ -898,7 +913,13 @@ export function SiteGeneratorForm() {
 
             {modoPrincipal === "loja" && (
               <>
-                <Field label="Chave Pix">
+                <Field
+                  label={
+                    <AjudaLabel texto={AJUDA.chavePixCarteira} light>
+                      Chave Pix / Carteira de Recebimento
+                    </AjudaLabel>
+                  }
+                >
                   <input
                     required
                     value={chavePix}
@@ -910,12 +931,19 @@ export function SiteGeneratorForm() {
                 </Field>
                 <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
                   <p className="text-sm font-semibold text-slate-900">
-                    Carteira split (Asaas)
+                    <AjudaLabel texto={AJUDA.chavePixCarteira} light>
+                      Carteira split (Asaas)
+                    </AjudaLabel>
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
                     CPF/CNPJ, razão social e e-mail para a carteira split.
                     Comissão da plataforma: 0%. Só a taxa Pix padrão (R$ 1,99);
                     frete 99 + taxa ficam na master.
+                  </p>
+                  <p className="mt-2 text-xs font-medium text-slate-600">
+                    <AjudaLabel texto={AJUDA.entrega99} light>
+                      Entrega Automática 99Entrega
+                    </AjudaLabel>
                   </p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <Field label="CPF ou CNPJ">
@@ -1029,7 +1057,7 @@ function Field({
   label,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   children: ReactNode;
 }) {
   return (

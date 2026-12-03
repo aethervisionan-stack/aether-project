@@ -20,7 +20,9 @@ import {
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
+import { AjudaLabel } from "@/components/saas/AjudaTooltip";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
+import { AJUDA } from "@/lib/saas/ajuda-copy";
 import { Check, Loader2, Palette, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -635,7 +637,13 @@ export function PersonalizarVisual({
                   </Field>
                   {content.modoPrincipal === "loja" && (
                     <>
-                      <Field label="Chave Pix">
+                      <Field
+                        label={
+                          <AjudaLabel texto={AJUDA.chavePixCarteira} light>
+                            Chave Pix / Carteira de Recebimento
+                          </AjudaLabel>
+                        }
+                      >
                         <input
                           value={content.chavePix}
                           onChange={(e) =>
@@ -646,7 +654,14 @@ export function PersonalizarVisual({
                       </Field>
                       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          Carteira split Asaas
+                          <AjudaLabel texto={AJUDA.chavePixCarteira} light>
+                            Carteira split Asaas
+                          </AjudaLabel>
+                        </p>
+                        <p className="mt-1 text-[11px] font-medium text-slate-600">
+                          <AjudaLabel texto={AJUDA.entrega99} light>
+                            Entrega Automática 99Entrega
+                          </AjudaLabel>
                         </p>
                         <div className="mt-2 grid gap-2">
                           <Field label="CPF / CNPJ">
@@ -911,7 +926,7 @@ function Field({
   label,
   children,
 }: {
-  label: string;
+  label: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (

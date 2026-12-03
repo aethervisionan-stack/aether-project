@@ -14,7 +14,7 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#0B1F3A",
+  themeColor: "#090D16",
   width: "device-width",
   initialScale: 1,
   colorScheme: "dark",
@@ -37,7 +37,7 @@ export default async function PainelLoginPage() {
       className={`${sans.variable} min-h-screen font-[family-name:var(--font-painel-sans)] antialiased`}
       style={{
         background:
-          "radial-gradient(1200px 600px at 10% -10%, rgba(16,185,129,0.22), transparent 55%), radial-gradient(900px 500px at 100% 0%, rgba(37,99,235,0.35), transparent 50%), linear-gradient(160deg, #071526 0%, #0B1F3A 45%, #0a2a28 100%)",
+          "radial-gradient(900px 480px at 10% -10%, rgba(37,99,235,0.28), transparent 55%), radial-gradient(700px 420px at 95% 5%, rgba(16,185,129,0.16), transparent 50%), linear-gradient(165deg, #090D16 0%, #0B1220 48%, #0A1628 100%)",
       }}
     >
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10 sm:px-6">
