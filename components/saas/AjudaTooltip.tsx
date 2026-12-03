@@ -5,23 +5,54 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 
 type Props = {
   texto: string;
   label?: string;
   className?: string;
-  /** Light surface (wizard on white) */
+  /** Kept for API compat — balloon is always high-contrast solid. */
   light?: boolean;
   children?: ReactNode;
 };
 
+type TipPos = {
+  top: number;
+  left: number;
+  placement: "bottom" | "top";
+};
+
+const TIP_W = 288; // ~w-72
+const GAP = 10;
+const PAD = 12;
+
+function computePos(anchor: DOMRect): TipPos {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const spaceBelow = vh - anchor.bottom;
+  const spaceAbove = anchor.top;
+  const placement: TipPos["placement"] =
+    spaceBelow < 140 && spaceAbove > spaceBelow ? "top" : "bottom";
+
+  let left = anchor.left + anchor.width / 2 - TIP_W / 2;
+  left = Math.max(PAD, Math.min(left, vw - TIP_W - PAD));
+
+  const top =
+    placement === "bottom"
+      ? anchor.bottom + GAP
+      : Math.max(PAD, anchor.top - GAP - 120);
+
+  return { top, left, placement };
+}
+
 /**
- * Hover (desktop) + tap/focus (touch) help bubble.
- * Closes on outside click / Escape.
+ * Portal popover: hover + click/touch, outside-click close,
+ * edge-aware placement, never clipped by parent overflow.
  */
 export function AjudaTooltip({
   texto,
@@ -31,23 +62,81 @@ export function AjudaTooltip({
   children,
 }: Props) {
   const id = useId();
-  const rootRef = useRef<HTMLSpanElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<TipPos | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
 
   const close = useCallback(() => setOpen(false), []);
+
+  const updatePos = useCallback(() => {
+    const el = btnRef.current;
+    if (!el) return;
+    setPos(computePos(el.getBoundingClientRect()));
+  }, []);
+
+  const refinePos = useCallback(() => {
+    const btn = btnRef.current;
+    const tipEl = tipRef.current;
+    if (!btn) return;
+    const anchor = btn.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const tipH = tipEl?.offsetHeight || 140;
+    const spaceBelow = vh - anchor.bottom;
+    const spaceAbove = anchor.top;
+    const placement: TipPos["placement"] =
+      spaceBelow < tipH + GAP && spaceAbove > spaceBelow ? "top" : "bottom";
+
+    let left = anchor.left + anchor.width / 2 - TIP_W / 2;
+    left = Math.max(PAD, Math.min(left, vw - TIP_W - PAD));
+
+    const top =
+      placement === "bottom"
+        ? anchor.bottom + GAP
+        : Math.max(PAD, anchor.top - GAP - tipH);
+
+    setPos({ top, left, placement });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePos();
+    // Second pass after tip mounts to use real height.
+    const t = window.requestAnimationFrame(() => refinePos());
+    return () => window.cancelAnimationFrame(t);
+  }, [open, updatePos, refinePos, texto]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onScrollOrResize() {
+      refinePos();
+    }
+    window.addEventListener("resize", onScrollOrResize);
+    window.addEventListener("scroll", onScrollOrResize, true);
+    return () => {
+      window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("scroll", onScrollOrResize, true);
+    };
+  }, [open, refinePos]);
 
   useEffect(() => {
     if (!open) return;
     function onDoc(e: MouseEvent | TouchEvent) {
-      const el = rootRef.current;
-      if (!el) return;
-      if (e.target instanceof Node && !el.contains(e.target)) close();
+      const t = e.target;
+      if (!(t instanceof Node)) return;
+      if (btnRef.current?.contains(t)) return;
+      if (tipRef.current?.contains(t)) return;
+      close();
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") close();
     }
     document.addEventListener("mousedown", onDoc);
-    document.addEventListener("touchstart", onDoc);
+    document.addEventListener("touchstart", onDoc, { passive: true });
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("mousedown", onDoc);
@@ -56,55 +145,84 @@ export function AjudaTooltip({
     };
   }, [open, close]);
 
-  const btn = light
-    ? "border-slate-300 bg-slate-50 text-slate-500 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-blue-500"
-    : "border-white/20 bg-white/5 text-slate-300 hover:border-blue-400/50 hover:bg-blue-500/15 hover:text-blue-200 focus-visible:outline-blue-400";
-
-  const tip = light
-    ? "border-slate-200 bg-white text-slate-700 shadow-lg shadow-slate-900/10"
-    : "border-white/15 bg-[#0c1220]/95 text-slate-100 shadow-[0_18px_50px_-20px_rgba(0,0,0,0.65)] backdrop-blur-xl";
-
-  const arrow = light
-    ? "border-slate-200 bg-white"
-    : "border-white/15 bg-[#0c1220]";
+  const tip =
+    open &&
+    mounted &&
+    pos &&
+    createPortal(
+      <div
+        ref={tipRef}
+        id={id}
+        role="tooltip"
+        style={{
+          position: "fixed",
+          top: pos.top,
+          left: pos.left,
+          width: TIP_W,
+          maxWidth: `calc(100vw - ${PAD * 2}px)`,
+          zIndex: 9999,
+        }}
+        className="rounded-2xl border border-slate-700 bg-slate-900 px-3.5 py-3 text-left text-[12px] font-medium leading-relaxed whitespace-normal text-white shadow-2xl"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span
+          aria-hidden
+          className={`absolute left-1/2 size-2.5 -translate-x-1/2 rotate-45 border-slate-700 bg-slate-900 ${
+            pos.placement === "bottom"
+              ? "-top-1 border-l border-t"
+              : "-bottom-1 border-r border-b"
+          }`}
+          style={{
+            left: Math.min(
+              TIP_W / 2,
+              Math.max(
+                16,
+                (btnRef.current?.getBoundingClientRect().left ?? 0) +
+                  (btnRef.current?.getBoundingClientRect().width ?? 0) / 2 -
+                  pos.left,
+              ),
+            ),
+          }}
+        />
+        {texto}
+      </div>,
+      document.body,
+    );
 
   return (
-    <span
-      ref={rootRef}
-      className={`relative inline-flex align-middle ${className}`}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
+    <span className={`relative inline-flex align-middle ${className}`}>
       <button
+        ref={btnRef}
         type="button"
         aria-label={label}
         aria-describedby={open ? id : undefined}
         aria-expanded={open}
+        onMouseEnter={() => {
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        onFocus={() => setOpen(true)}
-        className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${btn}`}
+        onTouchEnd={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
+          light
+            ? "border-slate-300 bg-white text-slate-600 hover:border-blue-500 hover:bg-blue-50 hover:text-blue-700"
+            : "border-slate-500/60 bg-slate-800/80 text-slate-200 hover:border-blue-400 hover:bg-blue-500/20 hover:text-blue-100"
+        }`}
       >
         {children ?? (
           <HelpCircle className="size-3.5" strokeWidth={2.25} aria-hidden />
         )}
       </button>
-      {open && (
-        <span
-          id={id}
-          role="tooltip"
-          className={`absolute left-1/2 top-[calc(100%+8px)] z-50 w-[min(18.5rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border px-3.5 py-3 text-left text-[12px] font-medium leading-relaxed ${tip}`}
-        >
-          <span
-            aria-hidden
-            className={`absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 border-l border-t ${arrow}`}
-          />
-          {texto}
-        </span>
-      )}
+      {tip}
     </span>
   );
 }

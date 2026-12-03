@@ -367,7 +367,7 @@ export function PainelGerenciarClient() {
       )}
 
       {/* Live status header */}
-      <section className={`${glass} relative overflow-hidden p-5 sm:p-6`}>
+      <section className={`${glass} relative p-5 sm:p-6`}>
         <div
           aria-hidden
           className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-blue-500/20 blur-3xl"
