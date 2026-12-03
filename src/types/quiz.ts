@@ -301,6 +301,15 @@ export interface CognitiveProfile {
   improvements: { id: CognitiveIndexId; score: number; label: string }[];
 }
 
+/** Four product CHC domains used by deterministic calculateIQ */
+export type IqDomainId =
+  | "fluid_reasoning"
+  | "visual_processing"
+  | "working_memory"
+  | "quantitative_reasoning";
+
+export type IqDomainScores = Record<IqDomainId, number>;
+
 export interface IqResult {
   mode: AssessmentMode;
   rawScore: number;
@@ -308,6 +317,16 @@ export interface IqResult {
   accuracy: number;
   /** Point estimate (Wechsler-like, mean 100, SD 15) */
   iq: number;
+  /**
+   * Deterministic weighted IQ from calculateIQ (same value as `iq` after finish).
+   * Present on sessions scored with the rational engine.
+   */
+  iqScore?: number;
+  /**
+   * Per-domain weighted accuracy 0–100 from calculateIQ
+   * (fluid_reasoning / visual_processing / working_memory / quantitative_reasoning).
+   */
+  domainScores?: IqDomainScores;
   /** Latent ability θ from 3PL MAP (mean 0, SD≈1) */
   theta: number;
   /** Half-width of ~68% CI, e.g. 5 → "128 (±5)" — alias of confidenceMargin */

@@ -1,9 +1,11 @@
 import { INDEX_META, indexLabel } from "@/src/lib/chcCatalog";
+import { IQ_DOMAINS, type IqDomain } from "@/src/lib/calculateIQ";
 import {
   MODE_META,
   type AnomalyKind,
   type AnomalyHit,
   type CognitiveIndexId,
+  type IqDomainScores,
   type IqResult,
   type PrecisionDiagnosis,
   type TimeMetrics,
@@ -116,6 +118,28 @@ export function normalizeIqResult(raw: Partial<IqResult> | null | undefined): Iq
   const profileRaw = raw.cognitiveProfile;
   const diagnosisRaw = raw.diagnosis;
 
+  const domainScoresRaw = raw.domainScores;
+  let domainScores: IqDomainScores | undefined;
+  if (domainScoresRaw && typeof domainScoresRaw === "object") {
+    const next: IqDomainScores = {
+      fluid_reasoning: 0,
+      visual_processing: 0,
+      working_memory: 0,
+      quantitative_reasoning: 0,
+    };
+    for (const d of IQ_DOMAINS) {
+      next[d] = asNumber(
+        (domainScoresRaw as Record<IqDomain, unknown>)[d],
+        0,
+      );
+    }
+    domainScores = next;
+  }
+  const iqScore =
+    typeof raw.iqScore === "number" && Number.isFinite(raw.iqScore)
+      ? raw.iqScore
+      : raw.iq;
+
   const hits: AnomalyHit[] = asArray(anomaliesRaw?.hits).map((h) => ({
     kind: asAnomalyKind((h as { kind?: string }).kind),
     label: asString((h as { label?: string }).label, "Sinal"),
@@ -197,6 +221,8 @@ export function normalizeIqResult(raw: Partial<IqResult> | null | undefined): Iq
     marginOfError: confidenceMargin,
     confidenceMargin,
     consistencyScore: asNumber(raw.consistencyScore, diagnosis.consistencyScore),
+    iqScore,
+    domainScores,
     iqLow: asNumber(raw.iqLow, raw.iq),
     iqHigh: asNumber(raw.iqHigh, raw.iq),
     percentile: asNumber(raw.percentile, 50),
@@ -268,7 +294,8 @@ export function buildGroundedSnapshot(ctx: ProfileAssistantContext) {
   return {
     nome: participantName?.trim() || "Participante",
     modo: MODE_META[result.mode]?.label ?? result.mode,
-    qi: result.iq,
+    qi: result.iqScore ?? result.iq,
+    dominios: result.domainScores ?? null,
     intervaloConfianca: {
       low: result.iqLow,
       high: result.iqHigh,

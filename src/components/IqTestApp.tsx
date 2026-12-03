@@ -12,10 +12,17 @@ import {
   isTextQuestion,
 } from "@/src/lib/assessmentBank";
 import {
+  answersArrayToRecord,
+  calculateIQ,
+  quizItemsToCalculateQuestions,
+} from "@/src/lib/calculateIQ";
+import {
   calculateIqResult,
   competenceLabel,
   distractorErrorLabel,
   findNextUnanswered,
+  iqBand,
+  normalCdf,
   percentilePlainLanguage,
   sessionConsistencyLabel,
 } from "@/src/lib/iqCalculator";
@@ -431,7 +438,7 @@ export function IqTestApp() {
         timeSpent[prev.currentIndex] += Date.now() - prev.questionStartedAt;
       }
       const switches = prev.optionSwitches ?? Array(n).fill(0);
-      const result = calculateIqResult(
+      const irtResult = calculateIqResult(
         items,
         prev.answers,
         timeSpent,
@@ -439,6 +446,28 @@ export function IqTestApp() {
         prev.mode,
         { timedOut: Boolean(opts.timedOut) },
       );
+      // Deterministic weighted engine — canonical iq / domainScores for unlock + AI
+      const det = calculateIQ(
+        quizItemsToCalculateQuestions(items),
+        answersArrayToRecord(items, prev.answers),
+      );
+      const iqScore = det.iqScore;
+      const margin = irtResult.confidenceMargin;
+      const percentile =
+        Math.round(normalCdf((iqScore - 100) / 15) * 1000) / 10;
+      const result = {
+        ...irtResult,
+        rawScore: det.weightedScore,
+        maxScore: det.maxWeightedScore,
+        accuracy: det.accuracyRatio,
+        iq: iqScore,
+        iqScore,
+        domainScores: det.domainScores,
+        iqLow: Math.max(70, iqScore - margin),
+        iqHigh: Math.min(145, iqScore + margin),
+        percentile,
+        band: iqBand(iqScore),
+      };
       const finishedAt = Date.now();
       const displayName = normalizeParticipantName(prev.participantName ?? "");
       const avatarUrl = prev.participantAvatarUrl || null;

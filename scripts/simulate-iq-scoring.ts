@@ -11,6 +11,12 @@ import {
   getSessionAssessmentItems,
 } from "../src/lib/assessmentBank";
 import {
+  accuracyRatioToIq,
+  answersArrayToRecord,
+  calculateIQ,
+  quizItemsToCalculateQuestions,
+} from "../src/lib/calculateIQ";
+import {
   calculateIqResult,
   estimateTheta,
   findNextUnanswered,
@@ -552,10 +558,70 @@ function testFinishFlowState(): void {
   void currentIndex;
 }
 
+/** Deterministic calculateIQ — weighted score, 70–145 clamp, four domains. */
+function testCalculateIQDeterministic(): void {
+  const items = getAssessmentItems("hybrid");
+  const questions = quizItemsToCalculateQuestions(items);
+
+  assert(questions.length === items.length, "calculateIQ adapter size");
+  for (const q of questions) {
+    assert(q.weight != null && q.weight > 0, `weight ${q.id}`);
+    assert(
+      q.chcDomain === "fluid_reasoning" ||
+        q.chcDomain === "visual_processing" ||
+        q.chcDomain === "working_memory" ||
+        q.chcDomain === "quantitative_reasoning",
+      `domain ${q.id}`,
+    );
+  }
+
+  // Defaults when weight/chcDomain omitted
+  const defaults = calculateIQ(
+    [{ id: 1, correctIndex: 0 }],
+    { 1: 0 },
+  );
+  assert(defaults.maxWeightedScore === 1.5, "default weight 1.5");
+  assert(defaults.domainScores.fluid_reasoning === 100, "default domain fluid");
+  assert(defaults.iqScore === 145, "all-correct single item → ceiling");
+
+  const allWrong = calculateIQ(
+    [{ id: 1, correctIndex: 0, weight: 2, chcDomain: "working_memory" }],
+    { 1: 3 },
+  );
+  assert(allWrong.iqScore === 70, "all-wrong → floor 70");
+  assert(allWrong.domainScores.working_memory === 0, "wrong domain 0");
+  assert(allWrong.accuracyRatio === 0, "accuracy 0");
+
+  assert(accuracyRatioToIq(0.5) === 100, "mid → 100");
+  assert(accuracyRatioToIq(0) === 70, "0 → 70");
+  assert(accuracyRatioToIq(1) === 145, "1 → 145");
+
+  const allCorrectSel = items.map((q) => q.correctIndex);
+  const detHi = calculateIQ(
+    questions,
+    answersArrayToRecord(items, allCorrectSel),
+  );
+  assert(detHi.accuracyRatio === 1, "all correct ratio");
+  assert(detHi.iqScore >= 130 && detHi.iqScore <= 145, `hi iq ${detHi.iqScore}`);
+  assert(
+    Object.values(detHi.domainScores).some((v) => v === 100),
+    "some domain at 100",
+  );
+
+  const allWrongSel = items.map((q) => (q.correctIndex + 1) % q.options.length);
+  const detLo = calculateIQ(
+    questions,
+    answersArrayToRecord(items, allWrongSel),
+  );
+  assert(detLo.iqScore <= 85, `lo iq ${detLo.iqScore}`);
+  assert(detHi.iqScore > detLo.iqScore, "monotonic hi>lo");
+}
+
 function main(): void {
   const scenarios: ScenarioResult[] = [];
 
   try {
+    testCalculateIQDeterministic();
     testChcCoverage();
     testIrtSanity();
     testNavHelpers();
