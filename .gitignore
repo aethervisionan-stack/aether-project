@@ -10,6 +10,23 @@ out
 .vercel
 .data
 
+# Heavy local video/audio edit pipelines — never ship to Vercel/GitHub
+editados/
+editado/
+edits/
+footage/
+renders/
+raw-videos/
+**/editados/
+**/editado/
+*.mp4
+*.webm
+*.mov
+*.mkv
+# Intentional site assets under public/ may still be added with -f if needed
+!public/**/*.mp4
+!public/**/*.webm
+
 # Python / FastAPI (backend/)
 backend/.venv/
 backend/**/__pycache__/

@@ -35,6 +35,11 @@ type Props = {
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
+/** Chat message clock — module scope so React purity lint stays clear of handlers. */
+function chatMessageAt(): number {
+  return Date.now();
+}
+
 const CHIPS = [
   "Como usar meu arquétipo no trabalho?",
   "Onde minha sombra me sabota?",
@@ -136,7 +141,7 @@ export function ArchetypeMentor({ result }: Props) {
     const userMsg: MentorChatMessage = {
       role: "user",
       content: trimmed,
-      at: Date.now(),
+      at: chatMessageAt(),
     };
     const nextHistory = [...baseHistory, userMsg];
     persistHistory(nextHistory);
@@ -192,7 +197,7 @@ export function ArchetypeMentor({ result }: Props) {
       const assistantMsg: MentorChatMessage = {
         role: "assistant",
         content: data.reply,
-        at: Date.now(),
+        at: chatMessageAt(),
       };
       persistHistory([...nextHistory, assistantMsg]);
     } catch {

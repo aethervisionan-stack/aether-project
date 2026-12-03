@@ -1,5 +1,7 @@
 /** InfinitePay Checkout Integrado — oferta arquetipos */
 
+import { resolvePublicBaseUrl } from "@/lib/public-base-url";
+
 export type InfinitePayTier = "result" | "mentor_upgrade" | "combo";
 
 export const INFINITEPAY_TIERS: Record<
@@ -81,13 +83,9 @@ export function canCreateRealCheckout(): boolean {
   return isRealApiKey() || !isPlaceholderHandle();
 }
 
-export function appPublicUrl(): string {
-  const fromEnv = (process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/$/, "");
-  if (fromEnv) return fromEnv;
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL.replace(/\/$/, "")}`;
-  }
-  return "http://localhost:3010";
+/** Canonical origin for InfinitePay redirect_url / webhook_url (no trailing slash). */
+export function appPublicUrl(request?: Request): string {
+  return resolvePublicBaseUrl(request);
 }
 
 export function parseInfinitePayTier(raw: unknown): InfinitePayTier | null {

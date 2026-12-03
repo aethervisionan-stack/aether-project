@@ -8,7 +8,6 @@ import { QUESTIONS, TOTAL_QUESTIONS } from "@/src/data/scoring";
 import {
   CUSTOM_ANSWER_MAX_CHARS,
   CUSTOM_ANSWER_SOFT_MIN,
-  CUSTOM_OPTION_ID,
   isCustomOptionId,
   validateCustomAnswerText,
 } from "@/lib/custom-answer-analyzer";

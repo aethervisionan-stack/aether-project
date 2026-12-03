@@ -29,7 +29,7 @@ export function loadSecretKeypair(
 ): Keypair {
   const pathValue = filePath?.trim();
   if (pathValue) {
-    const absolute = resolve(process.cwd(), pathValue);
+    const absolute = resolve(/* turbopackIgnore: true */ process.cwd(), pathValue);
     if (existsSync(absolute)) {
       const json = JSON.parse(readFileSync(absolute, "utf8")) as unknown;
       return keypairFromJson(json, absolute);

@@ -1,17 +1,7 @@
-function resolveSiteUrl(): string {
-  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (explicit) return explicit.replace(/\/$/, "");
-  const vercel = process.env.VERCEL_URL?.trim();
-  if (vercel) {
-    return (vercel.startsWith("http") ? vercel : `https://${vercel}`).replace(
-      /\/$/,
-      "",
-    );
-  }
-  return "https://aether-project-eight.vercel.app";
-}
+import { resolvePublicBaseUrl } from "@/lib/public-base-url";
 
-export const SITE_URL = resolveSiteUrl();
+/** Canonical origin for metadataBase / OG / sitemap (no trailing slash). */
+export const SITE_URL = resolvePublicBaseUrl();
 
 export const SITE_NAME = "Aether Vision";
 export const SITE_TITLE =
