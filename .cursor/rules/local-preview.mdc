@@ -1,0 +1,14 @@
+---
+description: Sempre subir e testar este projeto no localhost exclusivamente na porta 3010 (landing de produção ARCANUM)
+alwaysApply: true
+---
+
+# Local preview (porta 3010)
+
+Sempre que o usuário pedir para subir, rodar ou testar este projeto no localhost:
+
+- Execute os comandos EXCLUSIVAMENTE dentro do diretório raiz deste projeto atual (`C:\Users\Next\aether-project` / onde está o `package.json` deste repositório **aether-project**).
+- O que deve aparecer em `http://localhost:3010` é a **mesma landing de produção** do quiz de arquétipos publicada em https://aether-project-eight.vercel.app (ARCANUM • XII / arquétipos Jung deste checkout) — **nunca** outro projeto, nem um gerador SaaS/site/loja, nem outra porta de outro app.
+- Antes de subir: confira que o código local é o da landing de produção (tipicamente alinhado a `origin/main` / o que a Vercel Production deploia), não um branch de outro produto.
+- Verifique se a porta 3010 está sendo usada por algum processo antigo; se estiver, encerre **apenas** o processo da porta 3010 antes de iniciar.
+- Suba o servidor exclusivamente na porta 3010 (`npm run dev`) e abra exatamente `http://localhost:3010` no Google Chrome, nunca abrindo portas de outros projetos (como 3000, 3001, 3011, 3012, etc.).
