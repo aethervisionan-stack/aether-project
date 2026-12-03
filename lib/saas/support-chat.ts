@@ -1,6 +1,13 @@
 export const SUPPORT_CHAT_MODEL =
   process.env.GEMINI_SUPPORT_MODEL?.trim() || "gemini-3.5-flash-lite";
 
+/** Gemini TTS model (Aoede voice). Override with GEMINI_TTS_MODEL. */
+export const SUPPORT_TTS_MODEL =
+  process.env.GEMINI_TTS_MODEL?.trim() || "gemini-2.5-flash-preview-tts";
+
+export const SUPPORT_TTS_VOICE =
+  process.env.GEMINI_TTS_VOICE?.trim() || "Aoede";
+
 export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o assistente oficial de vendas e suporte da Vitrine (SaaS brasileiro para sites e lojas locais), em português do Brasil (pt-BR natural, claro e confiante).
 
 ## O que a Vitrine faz
@@ -45,3 +52,55 @@ export const SUPPORT_QUICK_QUESTIONS = [
   "Quanto custa ativar e a mensalidade?",
   "Como funciona o Pix e a entrega 99?",
 ] as const;
+
+/** Plain text for TTS / speechSynthesis — strip common markdown. */
+export function stripMarkdownForSpeech(raw: string): string {
+  let s = raw;
+  s = s.replace(/```[\s\S]*?```/g, " ");
+  s = s.replace(/`([^`]+)`/g, "$1");
+  s = s.replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1");
+  s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  s = s.replace(/^#{1,6}\s+/gm, "");
+  s = s.replace(/(\*\*|__)(.*?)\1/g, "$2");
+  s = s.replace(/(\*|_)(.*?)\1/g, "$2");
+  s = s.replace(/^>\s?/gm, "");
+  s = s.replace(/^[-*+]\s+/gm, "");
+  s = s.replace(/^\d+\.\s+/gm, "");
+  s = s.replace(/~~(.*?)~~/g, "$1");
+  s = s.replace(/\|/g, " ");
+  s = s.replace(/\n{2,}/g, ". ");
+  s = s.replace(/\n/g, " ");
+  s = s.replace(/\s{2,}/g, " ").trim();
+  return s;
+}
+
+/** Wrap raw PCM (24 kHz mono 16-bit LE) as WAV base64; passthrough if already RIFF. */
+export function ensureWavBase64(
+  audioBase64: string,
+  sampleRate = 24000,
+  channels = 1,
+  bitDepth = 16,
+): string {
+  const pcm = Buffer.from(audioBase64, "base64");
+  if (pcm.length >= 4 && pcm.subarray(0, 4).toString("ascii") === "RIFF") {
+    return audioBase64;
+  }
+  const byteRate = (sampleRate * channels * bitDepth) / 8;
+  const blockAlign = (channels * bitDepth) / 8;
+  const dataSize = pcm.length;
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + dataSize, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitDepth, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(dataSize, 40);
+  return Buffer.concat([header, pcm]).toString("base64");
+}

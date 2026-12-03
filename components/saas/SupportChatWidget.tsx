@@ -12,6 +12,7 @@ import {
 } from "react";
 import {
   SUPPORT_QUICK_QUESTIONS,
+  stripMarkdownForSpeech,
   type SupportChatMessage,
 } from "@/lib/saas/support-chat";
 
@@ -26,6 +27,8 @@ type StoredState = {
 
 const WELCOME =
   "Olá! Sou o assistente da Vitrine. Posso explicar Site vs Loja, preços (R$ 150 + R$ 50/mês), Pix sem comissão e entrega 99.";
+
+export { stripMarkdownForSpeech };
 
 function loadStored(): SupportChatMessage[] {
   if (typeof window === "undefined") return [];
@@ -61,27 +64,6 @@ function pathAllowsChat(pathname: string, hideActiveStorefront: boolean): boolea
   if (pathname === "/" || pathname.startsWith("/painel")) return true;
   if (pathname.startsWith("/preview/")) return !hideActiveStorefront;
   return false;
-}
-
-/** Plain text for speechSynthesis — strip common markdown. */
-export function stripMarkdownForSpeech(raw: string): string {
-  let s = raw;
-  s = s.replace(/```[\s\S]*?```/g, " ");
-  s = s.replace(/`([^`]+)`/g, "$1");
-  s = s.replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1");
-  s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
-  s = s.replace(/^#{1,6}\s+/gm, "");
-  s = s.replace(/(\*\*|__)(.*?)\1/g, "$2");
-  s = s.replace(/(\*|_)(.*?)\1/g, "$2");
-  s = s.replace(/^>\s?/gm, "");
-  s = s.replace(/^[-*+]\s+/gm, "");
-  s = s.replace(/^\d+\.\s+/gm, "");
-  s = s.replace(/~~(.*?)~~/g, "$1");
-  s = s.replace(/\|/g, " ");
-  s = s.replace(/\n{2,}/g, ". ");
-  s = s.replace(/\n/g, " ");
-  s = s.replace(/\s{2,}/g, " ").trim();
-  return s;
 }
 
 /**
@@ -124,12 +106,16 @@ export function pickPtBrSupportVoice(
   return best && rank(best) > 0 ? best : null;
 }
 
-function cancelSpeech() {
+function cancelBrowserSpeech() {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   window.speechSynthesis.cancel();
 }
 
-function speakPlain(text: string, voice: SpeechSynthesisVoice | null, onEnd?: () => void) {
+function speakBrowserFallback(
+  text: string,
+  voice: SpeechSynthesisVoice | null,
+  onEnd?: () => void,
+) {
   if (typeof window === "undefined" || !window.speechSynthesis) {
     onEnd?.();
     return;
@@ -139,7 +125,7 @@ function speakPlain(text: string, voice: SpeechSynthesisVoice | null, onEnd?: ()
     onEnd?.();
     return;
   }
-  cancelSpeech();
+  cancelBrowserSpeech();
   const utter = new SpeechSynthesisUtterance(plain);
   utter.lang = voice?.lang || "pt-BR";
   if (voice) utter.voice = voice;
@@ -148,6 +134,14 @@ function speakPlain(text: string, voice: SpeechSynthesisVoice | null, onEnd?: ()
   utter.onend = () => onEnd?.();
   utter.onerror = () => onEnd?.();
   window.speechSynthesis.speak(utter);
+}
+
+function b64ToAudioUrl(b64: string, mimeType = "audio/wav"): string {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: mimeType });
+  return URL.createObjectURL(blob);
 }
 
 export function SupportChatWidget() {
@@ -160,12 +154,16 @@ export function SupportChatWidget() {
   const [hydrated, setHydrated] = useState(false);
   const [autoRead, setAutoRead] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const [loadingIndex, setLoadingIndex] = useState<number | null>(null);
   const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
   const autoReadRef = useRef(false);
   const lastAutoSpokenRef = useRef<string | null>(null);
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const playGenRef = useRef(0);
 
   useEffect(() => {
     setMessages(loadStored());
@@ -203,7 +201,17 @@ export function SupportChatWidget() {
     window.speechSynthesis.addEventListener("voiceschanged", refresh);
     return () => {
       window.speechSynthesis.removeEventListener("voiceschanged", refresh);
-      cancelSpeech();
+      playGenRef.current += 1;
+      cancelBrowserSpeech();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+        audioRef.current = null;
+      }
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
     };
   }, []);
 
@@ -230,8 +238,19 @@ export function SupportChatWidget() {
   }, [open, messages, typing]);
 
   const stopSpeaking = useCallback(() => {
-    cancelSpeech();
+    playGenRef.current += 1;
+    cancelBrowserSpeech();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
     setSpeakingIndex(null);
+    setLoadingIndex(null);
   }, []);
 
   const closeChat = useCallback(() => {
@@ -243,14 +262,111 @@ export function SupportChatWidget() {
     if (!open) stopSpeaking();
   }, [open, stopSpeaking]);
 
-  const speakMessage = useCallback(
-    (index: number, content: string) => {
+  const playGeminiAudio = useCallback(
+    (index: number, audioBase64: string, mimeType: string, gen: number) => {
+      if (gen !== playGenRef.current) return;
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      const url = b64ToAudioUrl(audioBase64, mimeType || "audio/wav");
+      audioUrlRef.current = url;
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      setLoadingIndex(null);
       setSpeakingIndex(index);
-      speakPlain(content, voiceRef.current, () => {
+      audio.onended = () => {
+        if (gen !== playGenRef.current) return;
         setSpeakingIndex((cur) => (cur === index ? null : cur));
+        if (audioUrlRef.current === url) {
+          URL.revokeObjectURL(url);
+          audioUrlRef.current = null;
+        }
+        audioRef.current = null;
+      };
+      audio.onerror = () => {
+        if (gen !== playGenRef.current) return;
+        setSpeakingIndex(null);
+        setLoadingIndex(null);
+        speakBrowserFallback(messages[index]?.content || "", voiceRef.current, () => {
+          if (gen !== playGenRef.current) return;
+          setSpeakingIndex((cur) => (cur === index ? null : cur));
+        });
+        setSpeakingIndex(index);
+      };
+      void audio.play().catch(() => {
+        if (gen !== playGenRef.current) return;
+        speakBrowserFallback(messages[index]?.content || "", voiceRef.current, () => {
+          if (gen !== playGenRef.current) return;
+          setSpeakingIndex((cur) => (cur === index ? null : cur));
+        });
+        setSpeakingIndex(index);
+        setLoadingIndex(null);
       });
     },
-    [],
+    [messages],
+  );
+
+  const speakMessage = useCallback(
+    async (index: number, content: string) => {
+      const gen = ++playGenRef.current;
+      cancelBrowserSpeech();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setSpeakingIndex(null);
+      setLoadingIndex(index);
+
+      try {
+        const res = await fetch("/api/support-tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: content }),
+        });
+        const data = (await res.json()) as {
+          fallback?: boolean;
+          audioBase64?: string;
+          mimeType?: string;
+        };
+        if (gen !== playGenRef.current) return;
+
+        if (
+          !data.fallback &&
+          typeof data.audioBase64 === "string" &&
+          data.audioBase64.length > 0
+        ) {
+          playGeminiAudio(
+            index,
+            data.audioBase64,
+            data.mimeType || "audio/wav",
+            gen,
+          );
+          return;
+        }
+
+        // Fallback signal → browser speechSynthesis (Ara / pt-BR)
+        setLoadingIndex(null);
+        setSpeakingIndex(index);
+        speakBrowserFallback(content, voiceRef.current, () => {
+          if (gen !== playGenRef.current) return;
+          setSpeakingIndex((cur) => (cur === index ? null : cur));
+        });
+      } catch {
+        if (gen !== playGenRef.current) return;
+        setLoadingIndex(null);
+        setSpeakingIndex(index);
+        speakBrowserFallback(content, voiceRef.current, () => {
+          if (gen !== playGenRef.current) return;
+          setSpeakingIndex((cur) => (cur === index ? null : cur));
+        });
+      }
+    },
+    [playGeminiAudio],
   );
 
   // Auto-read newest assistant reply when enabled (off by default).
@@ -263,7 +379,7 @@ export function SupportChatWidget() {
     const key = `${lastIdx}:${last.content}`;
     if (lastAutoSpokenRef.current === key) return;
     lastAutoSpokenRef.current = key;
-    speakMessage(lastIdx, last.content);
+    void speakMessage(lastIdx, last.content);
   }, [messages, autoRead, open, typing, speakMessage]);
 
   const visible = pathAllowsChat(pathname, hideActiveStorefront);
@@ -397,7 +513,12 @@ export function SupportChatWidget() {
                 <div>{m.content}</div>
                 {m.role === "assistant" && (
                   <div className="mt-1.5 flex items-center gap-2 border-t border-white/10 pt-1.5">
-                    {speakingIndex === i ? (
+                    {loadingIndex === i ? (
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                        <Loader2 className="size-3 animate-spin" />
+                        Carregando…
+                      </span>
+                    ) : speakingIndex === i ? (
                       <button
                         type="button"
                         onClick={stopSpeaking}
@@ -409,7 +530,7 @@ export function SupportChatWidget() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => speakMessage(i, m.content)}
+                        onClick={() => void speakMessage(i, m.content)}
                         className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-white/10"
                       >
                         <Volume2 className="size-3" />
