@@ -1,14 +1,26 @@
 import { randomUUID } from "crypto";
 
-export const ASAAS_API_BASE =
-  process.env.ASAAS_API_BASE?.trim() || "https://api.asaas.com/v3";
-
 export function asaasApiKey(): string {
-  return String(process.env.ASAAS_API_KEY || "").trim();
+  return String(process.env.ASAAS_API_KEY || "")
+    .trim()
+    .replace(/^['"]|['"]$/g, "");
 }
 
 export function asaasWebhookToken(): string {
-  return String(process.env.ASAAS_WEBHOOK_TOKEN || "").trim();
+  return String(process.env.ASAAS_WEBHOOK_TOKEN || "")
+    .trim()
+    .replace(/^['"]|['"]$/g, "");
+}
+
+/** Sandbox if key contains hmlg/sandbox; override with ASAAS_API_BASE. */
+export function asaasApiBase(): string {
+  const override = String(process.env.ASAAS_API_BASE || "").trim();
+  if (override) return override.replace(/\/$/, "");
+  const key = asaasApiKey().toLowerCase();
+  if (key.includes("hmlg") || key.includes("sandbox")) {
+    return "https://sandbox.asaas.com/api/v3";
+  }
+  return "https://api.asaas.com/v3";
 }
 
 export function hasAsaasApiKey(): boolean {
@@ -25,7 +37,7 @@ async function asaasFetch(
   init?: RequestInit,
 ): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const key = asaasApiKey();
-  const res = await fetch(`${ASAAS_API_BASE}${path}`, {
+  const res = await fetch(`${asaasApiBase()}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
