@@ -119,6 +119,9 @@ export async function createLojistaWallet(
   };
 }
 
+/** Standard Pix bank fee passed through to master (not a platform commission). */
+export const TAXA_PIX_PADRAO_BRL = 1.99;
+
 export type SplitPixInput = {
   orderId: string;
   valorProdutos: number;
@@ -133,6 +136,17 @@ export type SplitPixInput = {
   description?: string;
 };
 
+export type SplitBreakdown = {
+  valorProdutos: number;
+  valorFrete99: number;
+  taxaPixPadrao: number;
+  /** Products minus Pix fee (floor 0). */
+  lojistaNet: number;
+  /** Freight + Pix fee retained on master (never negative). */
+  masterRetain: number;
+  total: number;
+};
+
 export type SplitPixResult = {
   paymentId: string;
   pixCopiaCola: string;
@@ -140,9 +154,42 @@ export type SplitPixResult = {
   total: number;
   valorProdutos: number;
   valorFrete99: number;
+  taxaPixPadrao: number;
+  lojistaNet: number;
+  masterRetain: number;
   simulated: boolean;
   split: { walletId: string; fixedValue: number }[];
 };
+
+/**
+ * Lojista net = valorProdutos - 1.99 (floor 0).
+ * Master retains valorFrete99 + applied Pix fee (never negative).
+ * Platform commission = 0%.
+ */
+export function computeSplitBreakdown(
+  valorProdutosRaw: number,
+  valorFrete99Raw: number,
+): SplitBreakdown {
+  const valorProdutos = Math.max(0, Number(valorProdutosRaw) || 0);
+  const valorFrete99 = Math.max(0, Number(valorFrete99Raw) || 0);
+  const total = Number((valorProdutos + valorFrete99).toFixed(2));
+  const taxaPixPadrao = TAXA_PIX_PADRAO_BRL;
+  const lojistaNet = Number(
+    Math.max(0, valorProdutos - taxaPixPadrao).toFixed(2),
+  );
+  // Master keeps freight + the Pix fee actually withheld from products.
+  const masterRetain = Number(
+    Math.max(0, total - lojistaNet).toFixed(2),
+  );
+  return {
+    valorProdutos: Number(valorProdutos.toFixed(2)),
+    valorFrete99: Number(valorFrete99.toFixed(2)),
+    taxaPixPadrao,
+    lojistaNet,
+    masterRetain,
+    total,
+  };
+}
 
 function buildSimulatedPixPayload(total: number, orderId: string): string {
   const txid = `ASAAS${orderId.replace(/-/g, "").slice(0, 16)}`.slice(0, 25);
@@ -156,20 +203,34 @@ function buildSimulatedPixPayload(total: number, orderId: string): string {
   ].join("");
 }
 
-/** Create Pix charge with product amount split 100% to lojista; freight stays on master. */
+/**
+ * Create Pix charge with split:
+ * - lojista receives valorProdutos - R$1.99 (Pix bank fee)
+ * - master retains valorFrete99 + R$1.99 (never negative)
+ * - 0% platform commission
+ */
 export async function createSplitPixPayment(
   input: SplitPixInput,
 ): Promise<SplitPixResult> {
-  const valorProdutos = Math.max(0, Number(input.valorProdutos) || 0);
-  const valorFrete99 = Math.max(0, Number(input.valorFrete99) || 0);
-  const total = Number((valorProdutos + valorFrete99).toFixed(2));
+  const breakdown = computeSplitBreakdown(
+    input.valorProdutos,
+    input.valorFrete99,
+  );
+  const {
+    valorProdutos,
+    valorFrete99,
+    total,
+    lojistaNet,
+    masterRetain,
+    taxaPixPadrao,
+  } = breakdown;
   const walletId = String(input.lojistaWalletId || "").trim();
   if (!walletId) throw new Error("lojistaWalletId obrigatório");
   if (total <= 0) throw new Error("Total do pedido deve ser maior que zero");
 
   const split =
-    valorProdutos > 0
-      ? [{ walletId, fixedValue: Number(valorProdutos.toFixed(2)) }]
+    lojistaNet > 0
+      ? [{ walletId, fixedValue: lojistaNet }]
       : [];
 
   if (!hasAsaasApiKey() || walletId.startsWith("sim_wallet_")) {
@@ -182,6 +243,9 @@ export async function createSplitPixPayment(
       total,
       valorProdutos,
       valorFrete99,
+      taxaPixPadrao,
+      lojistaNet,
+      masterRetain,
       simulated: true,
       split,
     };
@@ -218,6 +282,9 @@ export async function createSplitPixPayment(
       total,
       valorProdutos,
       valorFrete99,
+      taxaPixPadrao,
+      lojistaNet,
+      masterRetain,
       simulated: true,
       split,
     };
@@ -251,6 +318,9 @@ export async function createSplitPixPayment(
       total,
       valorProdutos,
       valorFrete99,
+      taxaPixPadrao,
+      lojistaNet,
+      masterRetain,
       simulated: true,
       split,
     };
@@ -274,6 +344,9 @@ export async function createSplitPixPayment(
     total,
     valorProdutos,
     valorFrete99,
+    taxaPixPadrao,
+    lojistaNet,
+    masterRetain,
     simulated: false,
     split,
   };

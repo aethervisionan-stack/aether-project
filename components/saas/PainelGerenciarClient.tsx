@@ -420,8 +420,7 @@ export function PainelGerenciarClient() {
           <p className="mt-1 text-sm text-slate-400">
             CPF/CNPJ, razão social e e-mail geram o{" "}
             <code className="text-emerald-200">asaas_wallet_id</code> no
-            conteúdo da loja. Produtos vão 100% para o lojista; frete 99 fica na
-            master.
+            conteúdo da loja.
           </p>
           <dl className="mt-4 grid gap-2 text-sm text-slate-300 sm:grid-cols-2">
             <div>
@@ -453,6 +452,23 @@ export function PainelGerenciarClient() {
               <dd className="break-all font-mono text-emerald-200">
                 {content.asaas_wallet_id || "ainda não criado"}
               </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-slate-500">
+                Comissão da plataforma
+              </dt>
+              <dd className="font-semibold text-emerald-200">0%</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-slate-500">
+                Taxa Pix (banco)
+              </dt>
+              <dd className="text-white">R$ 1,99 por pedido</dd>
+            </div>
+            <div className="sm:col-span-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs leading-relaxed text-slate-300">
+              Você recebe <strong className="text-white">produtos − R$ 1,99</strong>.
+              A master retém o <strong className="text-white">frete 99 + R$ 1,99</strong>{" "}
+              (taxa Pix padrão). Sem comissão percentual da Vitrine.
             </div>
           </dl>
           <button

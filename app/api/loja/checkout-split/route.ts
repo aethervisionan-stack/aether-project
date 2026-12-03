@@ -15,8 +15,9 @@ export const FRETE_99_PADRAO = 12.9;
 /**
  * POST /api/loja/checkout-split
  * Creates a pending order + Asaas Pix with split:
- * - 100% of product value → lojista wallet
- * - freight retained on master account
+ * - lojista net = valorProdutos - R$1.99 (standard Pix bank fee)
+ * - master retains valorFrete99 + R$1.99 (never negative)
+ * - 0% platform commission
  */
 export async function POST(request: Request) {
   try {
@@ -151,6 +152,10 @@ export async function POST(request: Request) {
       qrCodeImage: pix.qrCodeImage,
       valorProdutos: pix.valorProdutos,
       valorFrete99: pix.valorFrete99,
+      taxaPixPadrao: pix.taxaPixPadrao,
+      lojistaNet: pix.lojistaNet,
+      masterRetain: pix.masterRetain,
+      plataformaComissaoPct: 0,
       total: pix.total,
       simulated: pix.simulated,
       split: pix.split,

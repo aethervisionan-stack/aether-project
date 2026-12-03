@@ -1188,11 +1188,10 @@ export function TransactionPanel({
                     {hasSplitWallet ? (
                       !splitCheckout ? (
                         <p className="text-xs text-slate-600">
-                          Checkout split Asaas ativo. Gere o Pix para pagar
-                          produtos (lojista) + frete 99 (plataforma).
-                          {valorFrete99 > 0 && (
-                            <> Frete estimado: {formatBRL(valorFrete99)}.</>
-                          )}
+                          Checkout split Asaas: lojista recebe produtos − R$
+                          1,99 (taxa Pix); master retém frete
+                          {valorFrete99 > 0 ? ` ${formatBRL(valorFrete99)}` : ""}{" "}
+                          + R$ 1,99. Comissão da plataforma: 0%.
                         </p>
                       ) : (
                         <>

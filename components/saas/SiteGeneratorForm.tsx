@@ -913,8 +913,9 @@ export function SiteGeneratorForm() {
                     Carteira split (Asaas)
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    CPF/CNPJ, razão social e e-mail para receber 100% dos
-                    produtos. O frete 99 fica na conta master da plataforma.
+                    CPF/CNPJ, razão social e e-mail para a carteira split.
+                    Comissão da plataforma: 0%. Só a taxa Pix padrão (R$ 1,99);
+                    frete 99 + taxa ficam na master.
                   </p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <Field label="CPF ou CNPJ">
