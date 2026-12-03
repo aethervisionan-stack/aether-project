@@ -3,6 +3,10 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CUSTOM_OPTION_ID } from "@/lib/custom-answer-analyzer";
+import {
+  ARCHETYPE_ORDER,
+  type ArchetypeId,
+} from "@/src/data/archetypes";
 import { buildNarrativeResult, QUESTIONS } from "@/src/data/scoring";
 import {
   readIsUnlocked,
@@ -18,6 +22,7 @@ import {
   isResultUnlocked,
   readQuizSession,
   unlockByTier,
+  unlockResultTier,
   writeQuizSession,
   type InfinitePayTier,
 } from "@/src/utils/quizSession";
@@ -38,6 +43,22 @@ type Stage = "welcome" | "quiz" | "processing" | "paywall" | "result";
 const PROCESSING_MS = 1200;
 const ADVANCE_MS = 300;
 const IS_DEV = process.env.NODE_ENV === "development";
+
+/** Dev-only: pick options that score a given archetype as dominant. */
+function answersForArchetypePreview(id: ArchetypeId): Record<string, string> {
+  const answers: Record<string, string> = {};
+  for (const q of QUESTIONS) {
+    const primary = q.options.find((o) => o.primary === id);
+    const secondary = q.options.find((o) => o.secondary === id);
+    const pick = primary ?? secondary ?? q.options[0];
+    answers[q.id] = pick.id;
+  }
+  return answers;
+}
+
+function isArchetypeId(value: string): value is ArchetypeId {
+  return (ARCHETYPE_ORDER as readonly string[]).includes(value);
+}
 
 type ReturnParams = {
   order_nsu: string | null;
@@ -243,6 +264,34 @@ export function ArchetypeQuizApp() {
 
   useEffect(() => {
     setMounted(true);
+
+    // DEV-only: ?preview=governante (or any ArchetypeId) → unlocked result for local QA
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const previewRaw = params.get("preview");
+      if (IS_DEV && previewRaw && isArchetypeId(previewRaw)) {
+        const seeded = answersForArchetypePreview(previewRaw);
+        unlockResultTier(`LOCAL_DEV_PREVIEW_${previewRaw}`);
+        writeQuizSession({
+          answers: seeded,
+          customAnswers: {},
+          completed: true,
+          updatedAt: Date.now(),
+          resultUnlocked: true,
+          mentorUnlocked: false,
+          paidPlan: "result",
+          orderNsu: `LOCAL_DEV_PREVIEW_${previewRaw}`,
+        });
+        writeIsUnlocked(true);
+        setAnswers(seeded);
+        setCustomAnswers({});
+        setUnlocked(true);
+        setStage("result");
+        return;
+      }
+    } catch {
+      // ignore
+    }
 
     // ?restore=<token> — reabre Passe do Mentor neste aparelho
     try {
