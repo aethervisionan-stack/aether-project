@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { LivingBrainLogo } from "@/src/components/LivingBrainLogo";
+import { iqLandingCopy } from "@/src/lib/iqLandingCopy";
+import { useIqLocale } from "@/src/lib/iqLocale";
 
 type Variant = "full" | "icon" | "living";
 
@@ -72,6 +74,8 @@ export function TestLineQiFooter({
 }: {
   className?: string;
 }) {
+  const { locale } = useIqLocale();
+  const copy = iqLandingCopy(locale);
   return (
     <footer
       className={`mt-10 border-t border-white/[0.08] pt-8 ${className}`}
@@ -79,8 +83,7 @@ export function TestLineQiFooter({
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <LivingBrainLogo href="/teste-qi" size="sm" />
         <p className="max-w-md text-xs leading-relaxed text-zinc-500">
-          TestLineQi — um teste online feito com cuidado, para você entender
-          seu perfil com clareza e confiança.
+          {copy.footer}
         </p>
       </div>
     </footer>

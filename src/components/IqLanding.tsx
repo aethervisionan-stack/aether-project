@@ -5,7 +5,6 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   ANONYMOUS_PARTICIPANT_NAME,
   LEADERBOARD_MODE_LABEL,
-  MODE_META,
   type AssessmentMode,
 } from "@/src/types/quiz";
 import { ChallengeInviteBanner } from "@/src/components/ChallengeSharePanel";
@@ -14,38 +13,11 @@ import { OnlinePresenceBadge } from "@/src/components/OnlinePresenceBadge";
 import { AvatarPicker } from "@/src/components/ParticipantAvatar";
 import { SkillHelpTip } from "@/src/components/SkillHelpTip";
 import { LivingBrainLogo } from "@/src/components/LivingBrainLogo";
+import { IqLangToggle } from "@/src/components/IqLangToggle";
 import { TestLineQiFooter } from "@/src/components/TestLineQiLogo";
 import type { ChallengeInvite } from "@/src/lib/challengeInvite";
-import { ESCALA_HELP } from "@/src/lib/skillHelp";
-
-/** Promessas do hero alinhadas ao painel de resultados. */
-const HERO_PROMISE_PILLS = [
-  {
-    t: "Seu perfil",
-    d: "Equilibrado ou com pontos fortes diferentes — o resumo da sua sessão",
-  },
-  {
-    t: "Fortes e fracos",
-    d: "O que te ajuda a ir bem e o que ainda puxa o resultado para baixo",
-  },
-  {
-    t: "Onde você brilha",
-    d: "O tipo de tarefa em que você tende a se sair melhor",
-  },
-] as const;
-
-const TRANSPARENCY = [
-  {
-    t: "Em que nos baseamos",
-    d: "O teste olha seis áreas: palavras, lógica, visão espacial, memória de curto prazo, velocidade e tempo de reação. Cada uma tem suas perguntas. O QI geral vem do seu desempenho no conjunto — não de decorar matéria da escola.",
-    span: "md:col-span-2 md:row-span-1",
-  },
-  {
-    t: "Como as perguntas são feitas",
-    d: "As questões vão do mais fácil ao mais difícil, em figura ou texto. Cada uma tem uma resposta certa, com explicação. Também olhamos tempo e hesitação para ver se o resultado ficou estável.",
-    span: "md:col-span-1",
-  },
-] as const;
+import { iqLandingCopy, iqScaleHelp } from "@/src/lib/iqLandingCopy";
+import { useIqLocale } from "@/src/lib/iqLocale";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -73,6 +45,8 @@ export function IqLanding({
   onSelectMode: (mode: AssessmentMode) => void;
 }) {
   const reduce = useReducedMotion();
+  const { locale } = useIqLocale();
+  const copy = iqLandingCopy(locale);
   const [pendingMode, setPendingMode] = useState<AssessmentMode | null>(null);
   const [modeHint, setModeHint] = useState<string | null>(null);
 
@@ -92,7 +66,7 @@ export function IqLanding({
 
   const onCta = () => {
     if (!pendingMode) {
-      setModeHint("Escolha um tipo de teste para continuar.");
+      setModeHint(copy.modeRequired);
       document.getElementById("iq-mode-cards")?.scrollIntoView({
         behavior: reduce ? "auto" : "smooth",
         block: "nearest",
@@ -112,18 +86,12 @@ export function IqLanding({
       className="space-y-14 sm:space-y-20"
     >
       <nav
-        aria-label="Navegação do teste"
+        aria-label={copy.navLabel}
         className="sticky top-3 z-30 mx-auto flex max-w-full items-center justify-between gap-3 overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#0B0D14]/70 px-3 py-2.5 shadow-[0_0_0_1px_rgba(255,255,255,0.03)] backdrop-blur-xl sm:px-4"
       >
         <LivingBrainLogo href="#iniciar" size="sm" />
         <div className="flex items-center gap-1 sm:gap-2">
-          {(
-            [
-              ["#iniciar", "Iniciar"],
-              ["#metodologia", "Como funciona"],
-              ["#ranking", "Ranking"],
-            ] as const
-          ).map(([href, label]) => (
+          {copy.nav.map(({ href, label }) => (
             <a
               key={href}
               href={href}
@@ -132,6 +100,7 @@ export function IqLanding({
               {label}
             </a>
           ))}
+          <IqLangToggle />
         </div>
       </nav>
 
@@ -161,20 +130,18 @@ export function IqLanding({
               className="drop-shadow-[0_0_28px_rgba(34,211,238,0.28)]"
             />
             <p className="text-[11px] font-medium uppercase tracking-[0.28em] text-cyan-300/80">
-              Teste online · Perfil e QI
+              {copy.eyebrow}
             </p>
           </div>
           <OnlinePresenceBadge className="pt-1" />
           <h1 className="font-iq-display max-w-[16ch] text-4xl leading-[1.05] tracking-tight text-zinc-50 sm:text-5xl lg:text-[3.35rem]">
-            Descubra como você pensa
+            {copy.heroTitle}
           </h1>
           <p className="max-w-lg text-base leading-relaxed text-zinc-400 sm:text-lg">
-            Veja seus pontos fortes, o que ainda trava e onde você tende a
-            brilhar — lógica, memória, visão espacial ou decisões rápidas. Quiz
-            com ranking neste aparelho.
+            {copy.heroBody}
           </p>
           <ul className="grid max-w-xl grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
-            {HERO_PROMISE_PILLS.map((pill) => (
+            {copy.pills.map((pill) => (
               <li
                 key={pill.t}
                 className="rounded-xl border border-white/[0.07] bg-[#0C0E16]/60 px-3 py-3 backdrop-blur-sm"
@@ -207,12 +174,9 @@ export function IqLanding({
             <div className="relative space-y-5">
               <div>
                 <h2 className="font-iq-display text-lg tracking-tight text-zinc-50">
-                  Começar o teste
+                  {copy.startTitle}
                 </h2>
-                <p className="mt-1 text-sm text-zinc-500">
-                  Nome opcional e escolha do tipo. Cada tipo guarda o progresso
-                  separado.
-                </p>
+                <p className="mt-1 text-sm text-zinc-500">{copy.startBody}</p>
               </div>
 
               <div className="space-y-2">
@@ -220,7 +184,7 @@ export function IqLanding({
                   htmlFor="iq-landing-participant-name"
                   className="block text-sm font-medium text-zinc-200"
                 >
-                  Nome ou apelido
+                  {copy.nameLabel}
                 </label>
                 <input
                   id="iq-landing-participant-name"
@@ -229,13 +193,14 @@ export function IqLanding({
                   maxLength={40}
                   value={participantName}
                   onChange={(e) => onNameChange(e.target.value)}
-                  placeholder={`Ex.: Maria Silva (vazio → ${ANONYMOUS_PARTICIPANT_NAME})`}
+                  placeholder={copy.namePlaceholder.replace(
+                    "{anon}",
+                    ANONYMOUS_PARTICIPANT_NAME,
+                  )}
                   className="w-full rounded-xl border border-white/[0.08] bg-[#06070A]/80 px-3 py-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-cyan-400/40 focus:ring-1 focus:ring-cyan-400/25"
                 />
                 <p className="text-xs leading-relaxed text-zinc-500">
-                  Use um nome real se quiser aparecer com clareza no ranking
-                  deste aparelho. Se deixar em branco, fica como{" "}
-                  {ANONYMOUS_PARTICIPANT_NAME}.
+                  {copy.nameHelp.replace("{anon}", ANONYMOUS_PARTICIPANT_NAME)}
                 </p>
                 {nameError ? (
                   <p className="text-xs text-amber-400" role="alert">
@@ -258,11 +223,10 @@ export function IqLanding({
 
               <div id="iq-mode-cards" className="space-y-2.5 scroll-mt-28">
                 <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-500">
-                  Tipo de teste
+                  {copy.modeEyebrow}
                 </p>
                 <div className="grid gap-2">
-                  {(Object.keys(MODE_META) as AssessmentMode[]).map((m) => {
-                    const meta = MODE_META[m];
+                  {(Object.keys(copy.modes) as AssessmentMode[]).map((m) => {
                     const active = pendingMode === m;
                     return (
                       <motion.button
@@ -282,13 +246,13 @@ export function IqLanding({
                         }`}
                       >
                         <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">
-                          Opção
+                          {copy.optionEyebrow}
                         </p>
                         <h3 className="mt-0.5 font-iq-display text-base tracking-tight text-zinc-50">
-                          {meta.label}
+                          {copy.modes[m].label}
                         </h3>
                         <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                          {meta.blurb}
+                          {copy.modes[m].blurb}
                         </p>
                       </motion.button>
                     );
@@ -299,9 +263,7 @@ export function IqLanding({
                     {modeHint}
                   </p>
                 ) : (
-                  <p className="text-[11px] text-zinc-600">
-                    Clique em um tipo para ver o tutorial e as regras.
-                  </p>
+                  <p className="text-[11px] text-zinc-600">{copy.modeHintEmpty}</p>
                 )}
               </div>
 
@@ -319,7 +281,7 @@ export function IqLanding({
                 onClick={onCta}
                 className="relative w-full overflow-hidden rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-400 px-6 py-3.5 text-sm font-semibold text-[#06070A] shadow-[0_0_28px_-6px_rgba(52,211,153,0.55)] transition"
               >
-                Ir para a preparação
+                {copy.cta}
               </motion.button>
             </div>
           </div>
@@ -334,25 +296,24 @@ export function IqLanding({
       >
         <div className="space-y-2">
           <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-indigo-300/80">
-            Como funciona
+            {copy.howEyebrow}
           </p>
           <h2
             id="iq-transparency-heading"
             className="font-iq-display text-2xl tracking-tight text-zinc-50 sm:text-3xl"
           >
-            Tudo com transparência
+            {copy.howTitle}
           </h2>
           <p className="max-w-2xl text-sm text-zinc-500 sm:text-base">
-            Em que o teste se baseia, como as perguntas são feitas e o que o
-            resultado significa — em linguagem clara.
+            {copy.howBody}
           </p>
           <p className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-            Pontuação: média 100
-            <SkillHelpTip label="Pontuação: média 100" help={ESCALA_HELP} />
+            {copy.scaleLabel}
+            <SkillHelpTip label={copy.scaleLabel} help={iqScaleHelp(locale)} />
           </p>
         </div>
         <div className="grid gap-3 md:grid-cols-3">
-          {TRANSPARENCY.map((c, i) => (
+          {copy.transparency.map((c, i) => (
             <motion.article
               key={c.t}
               {...(reduce
@@ -390,7 +351,9 @@ export function PsychometricTransparencyBlock({
 }: {
   compact?: boolean;
 }) {
-  const cards = TRANSPARENCY.map(({ t, d }) => ({ t, d }));
+  const { locale } = useIqLocale();
+  const copy = iqLandingCopy(locale);
+  const cards = copy.transparency.map(({ t, d }) => ({ t, d }));
 
   return (
     <section
@@ -404,7 +367,7 @@ export function PsychometricTransparencyBlock({
           id="iq-transparency-heading-compact"
           className="font-iq-display text-sm tracking-tight text-zinc-100 sm:text-base"
         >
-          Tudo com transparência
+          {copy.howTitle}
         </h2>
         <p
           className={
@@ -413,12 +376,11 @@ export function PsychometricTransparencyBlock({
               : "text-sm text-zinc-500"
           }
         >
-          Em que o teste se baseia, como as perguntas são feitas e o que o
-          resultado significa — em linguagem clara.
+          {copy.howBody}
         </p>
         <p className="inline-flex items-center gap-1.5 pt-1 text-xs font-medium text-zinc-400">
-          Pontuação: média 100
-          <SkillHelpTip label="Pontuação: média 100" help={ESCALA_HELP} />
+          {copy.scaleLabel}
+          <SkillHelpTip label={copy.scaleLabel} help={iqScaleHelp(locale)} />
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">

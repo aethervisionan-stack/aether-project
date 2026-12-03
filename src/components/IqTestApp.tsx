@@ -95,6 +95,8 @@ import { MatrixRenderer, OptionGrid } from "@/src/components/MatrixRenderer";
 import { ShareResultCard } from "@/src/components/ShareResultCard";
 import { IqUnlockCard } from "@/src/components/IqUnlockCard";
 import { TestLineQiLogo } from "@/src/components/TestLineQiLogo";
+import { iqLandingCopy } from "@/src/lib/iqLandingCopy";
+import { useIqLocale } from "@/src/lib/iqLocale";
 import {
   parseChallengeInvite,
   type ChallengeInvite,
@@ -134,6 +136,7 @@ function useCountdown(endsAt: number | null, onExpire: () => void) {
 const LETTERS = "ABCDEFGH";
 
 export function IqTestApp() {
+  const { locale } = useIqLocale();
   const [hydrated, setHydrated] = useState(false);
   const [state, setState] = useState<QuizPersistedState>(createModeSelectState);
   const [tutorialPick, setTutorialPick] = useState<number | null>(null);
@@ -870,7 +873,7 @@ export function IqTestApp() {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-zinc-500">
         <TestLineQiLogo href={null} priority />
-        <p className="text-sm">Carregando avaliação…</p>
+        <p className="text-sm">{iqLandingCopy(locale).loading}</p>
       </div>
     );
   }

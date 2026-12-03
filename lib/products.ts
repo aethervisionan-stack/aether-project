@@ -7,6 +7,8 @@
  * Slugs (internal ids) vs public brands vs routes:
  * - `quiz-medieval` → brand ARCANUM • XII → `/` (legacy `/arquetipos` → `/`)
  * - `testlineqi`    → brand TestLineQi    → `/teste-qi` (keep 100% intact)
+ *   Hosts `linetestqi.company` and `www.linetestqi.company` rewrite `/` to
+ *   this route (proxy.ts + next.config beforeFiles). Not a redirect.
  * - `aether-vision` → brand Aether Vision → `/aether`
  *
  * App Router isolation uses route groups (URL-neutral):
