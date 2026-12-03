@@ -1,5 +1,5 @@
 /**
- * InfinitePay Pix helpers for IQ unlock (R$1 via INFINITEPAY_HANDLE / INFINITEPAY_API_KEY).
+ * InfinitePay Pix helpers for the Portuguese IQ unlock (BRL via pricing.ts).
  * Creates Checkout Integrado link and resolves Pix EMV when InfinitePay exposes it.
  * Docs: Checkout Integrado does NOT return Pix EMV/QR — only a checkout URL. Never encode
  * that URL as a bank-scannable "Pix" payload (banks reject it as serviço indisponível).

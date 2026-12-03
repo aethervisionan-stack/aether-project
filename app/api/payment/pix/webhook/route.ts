@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { iqAmountCentavosForItemType } from "@/lib/iq-payment/config";
+import { iqChargeCentsForWebhook } from "@/lib/iq-payment/pricing";
 import { isInfinitePayPaidStatus } from "@/lib/iq-payment/infinitepay-pix";
 import {
   extractItemTypeFromOrderNsu,
@@ -97,10 +97,11 @@ export async function POST(req: Request) {
               ? "iq_unlock_combo"
               : "iq_unlock_result",
         sessionId: sessionGuess,
-        amountCentavos:
-          typeof body.amount === "number"
-            ? body.amount
-            : iqAmountCentavosForItemType(guessedItem),
+        amountCentavos: iqChargeCentsForWebhook(
+          body.amount,
+          guessedItem,
+          "BRL",
+        ),
         status: "paid",
         paidAt: Date.now(),
         transaction_nsu: transaction_nsu ?? undefined,
@@ -137,11 +138,7 @@ export async function POST(req: Request) {
       order_nsu,
       transaction_nsu: transaction_nsu ?? undefined,
       slug: slug ?? undefined,
-      amountCentavos:
-        typeof body.amount === "number"
-          ? body.amount
-          : unlockRow?.amountCentavos ??
-            iqAmountCentavosForItemType(itemType),
+      amountCentavos: iqChargeCentsForWebhook(body.amount, itemType, "BRL"),
       simulated: false,
       itemType,
     });

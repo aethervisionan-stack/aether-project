@@ -7,6 +7,11 @@ import {
   type ProfileChatMessage,
 } from "@/src/lib/iqProfileAssistant";
 import { isIqSessionAiUnlocked } from "@/lib/iq-payment/sessionUnlock";
+import {
+  formatIqMoney,
+  iqAmountCents,
+  iqQuote,
+} from "@/lib/iq-payment/pricing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +20,8 @@ type Body = {
   messages?: ProfileChatMessage[];
   context?: ProfileAssistantContext;
   sessionId?: unknown;
+  locale?: unknown;
+  lang?: unknown;
 };
 
 /** Keep enough turns for fluent follow-ups while staying grounded. */
@@ -223,10 +230,18 @@ export async function POST(req: Request) {
       typeof body.sessionId === "string" ? body.sessionId.trim() : "";
     // Gemini assistant requires stage-2 aiUnlocked — result unlock alone is not enough.
     if (!sessionId || !(await isIqSessionAiUnlocked(sessionId))) {
+      const quote = iqQuote(body.locale ?? body.lang, "en");
+      const aiLabel = formatIqMoney(
+        iqAmountCents(quote.locale, "ai_upsell"),
+        quote.currency,
+      );
+      const error =
+        quote.locale === "pt"
+          ? `Assistente bloqueado. A liberação do resultado não inclui a IA — confirme o pagamento extra (${aiLabel}).`
+          : `Assistant is locked. Opening the result does not include AI — confirm the extra payment (${aiLabel}).`;
       return NextResponse.json(
         {
-          error:
-            "Assistente bloqueado. Liberação do resultado não inclui a IA — confirme o Pix extra (+R$1) para o Gemini especializado no seu IqResult.",
+          error,
           code: "AI_LOCKED",
           aiUnlocked: false,
         },

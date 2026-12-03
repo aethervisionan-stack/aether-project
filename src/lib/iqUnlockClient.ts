@@ -1,6 +1,32 @@
-/** Client helpers for IQ InfinitePay Pix unlock — never treat localStorage as authority. */
+/** Client helpers for IQ unlock — never treat localStorage as authority. */
+
+import {
+  formatIqMoney,
+  iqAmountCents,
+  iqQuote,
+  type IqCheckoutProvider,
+  type IqPayCurrency,
+} from "@/lib/iq-payment/pricing";
 
 export type IqUnlockItemType = "result" | "ai_upsell" | "combo";
+
+function quoteFor(locale: unknown, itemType: IqUnlockItemType) {
+  const quote = iqQuote(locale, "en");
+  return {
+    quote,
+    cents: iqAmountCents(quote.locale, itemType),
+    label: formatIqMoney(iqAmountCents(quote.locale, itemType), quote.currency),
+  };
+}
+
+function matchesCurrency(label: string, currency: IqPayCurrency): boolean {
+  if (currency === "USD") return label.startsWith("US$");
+  return label.startsWith("R$");
+}
+
+function isZeroMoney(label: string): boolean {
+  return /^(R\$|US\$)\s*0([.,]00)?$/.test(label);
+}
 
 export function createIqSessionId(): string {
   const rand =
@@ -18,6 +44,8 @@ export type IqPixCreateResult = {
   amountCentavos: number;
   amountLabel: string;
   itemType: IqUnlockItemType;
+  provider?: IqCheckoutProvider;
+  currency?: IqPayCurrency;
   simulated?: boolean;
   emvResolved?: boolean;
   checkoutUrl?: string | null;
@@ -31,19 +59,29 @@ export type IqPixCreateResult = {
 
 export async function createIqPixPayment(
   sessionId: string,
-  opts: { itemType?: IqUnlockItemType; includeAi?: boolean } = {},
+  opts: {
+    itemType?: IqUnlockItemType;
+    includeAi?: boolean;
+    locale?: unknown;
+  } = {},
 ): Promise<IqPixCreateResult> {
   const itemType: IqUnlockItemType =
     opts.includeAi && (!opts.itemType || opts.itemType === "result")
       ? "combo"
       : (opts.itemType ?? "result");
-  const res = await fetch("/api/payment/pix/create", {
+  const priced = quoteFor(opts.locale, itemType);
+  const endpoint =
+    priced.quote.provider === "stripe"
+      ? "/api/payment/stripe/create"
+      : "/api/payment/pix/create";
+  const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       sessionId,
       itemType,
       includeAi: Boolean(opts.includeAi || itemType === "combo"),
+      locale: priced.quote.locale,
     }),
   });
   const data = (await res.json().catch(() => ({}))) as {
@@ -54,6 +92,8 @@ export async function createIqPixPayment(
     amountCentavos?: number;
     amountLabel?: string;
     itemType?: IqUnlockItemType;
+    provider?: IqCheckoutProvider;
+    currency?: IqPayCurrency;
     simulated?: boolean;
     emvResolved?: boolean;
     checkoutUrl?: string | null;
@@ -74,10 +114,17 @@ export async function createIqPixPayment(
       qrCodeBase64: "",
       expiresAt: new Date().toISOString(),
       amountCentavos:
-        typeof data.amountCentavos === "number" ? data.amountCentavos : 100,
+        typeof data.amountCentavos === "number" && data.amountCentavos > 0
+          ? data.amountCentavos
+          : priced.cents,
       amountLabel:
-        typeof data.amountLabel === "string" ? data.amountLabel : "R$ 1,00",
+        typeof data.amountLabel === "string" &&
+        matchesCurrency(data.amountLabel, priced.quote.currency)
+          ? data.amountLabel
+          : priced.label,
       itemType: data.itemType ?? itemType,
+      provider: data.provider ?? priced.quote.provider,
+      currency: data.currency ?? priced.quote.currency,
       alreadyUnlocked: true,
       resultUnlocked: Boolean(data.resultUnlocked ?? data.unlocked),
       aiUnlocked: Boolean(data.aiUnlocked),
@@ -88,24 +135,38 @@ export async function createIqPixPayment(
   const hasEmv = typeof data.qrCode === "string" && data.qrCode.startsWith("000201");
   const hasCheckout =
     typeof data.checkoutUrl === "string" && /^https?:\/\//i.test(data.checkoutUrl);
-  // Accept real EMV, InfinitePay checkout-only, or honest simulation (no fake bank QR).
-  if (!res.ok || !data.paymentId || !(hasEmv || hasCheckout || data.simulated)) {
+  const provider = data.provider ?? priced.quote.provider;
+  const stripeReady = provider === "stripe" && hasCheckout;
+  // Accept real EMV, hosted checkout (InfinitePay or Stripe), or honest simulation.
+  if (!res.ok || !data.paymentId || !(hasEmv || hasCheckout || data.simulated || stripeReady)) {
     throw new Error(
       data.error ||
         data.notice ||
-        "Não foi possível gerar o Pix. Tente de novo — sua sessão permanece salva.",
+        (priced.quote.locale === "pt"
+          ? "Não foi possível gerar o Pix. Tente de novo — sua sessão permanece salva."
+          : "Could not open checkout. Try again — your session is still saved."),
     );
   }
+  const serverLabel =
+    typeof data.amountLabel === "string" ? data.amountLabel.trim() : "";
   return {
     paymentId: data.paymentId,
     qrCode: hasEmv ? data.qrCode! : "",
     qrCodeBase64: data.qrCodeBase64 || "",
     expiresAt: data.expiresAt || new Date(Date.now() + 30 * 60_000).toISOString(),
     amountCentavos:
-      typeof data.amountCentavos === "number" ? data.amountCentavos : 100,
+      typeof data.amountCentavos === "number" && data.amountCentavos > 0
+        ? data.amountCentavos
+        : priced.cents,
     amountLabel:
-      typeof data.amountLabel === "string" ? data.amountLabel : "R$ 1,00",
+      serverLabel &&
+      matchesCurrency(serverLabel, priced.quote.currency) &&
+      !isZeroMoney(serverLabel)
+        ? serverLabel
+        : priced.label,
     itemType: data.itemType ?? itemType,
+    provider,
+    currency: data.currency ?? priced.quote.currency,
     simulated: data.simulated,
     emvResolved: Boolean(data.emvResolved && hasEmv),
     checkoutUrl: hasCheckout ? data.checkoutUrl : null,
@@ -144,6 +205,8 @@ export type IqStatusPollHints = {
   transaction_nsu?: string | null;
   slug?: string | null;
   simulated?: boolean;
+  locale?: unknown;
+  stripeSessionId?: string | null;
 };
 
 function mapStatusPayload(data: {
@@ -164,19 +227,30 @@ function mapStatusPayload(data: {
   canSimApprove?: boolean;
   simulated?: boolean;
   error?: string;
-}): IqUnlockStatus {
+  currency?: IqPayCurrency;
+}, locale?: unknown): IqUnlockStatus {
+  const itemType = data.itemType ?? "result";
+  const priced = quoteFor(locale, itemType);
   const resultUnlocked = Boolean(
     data.resultUnlocked ?? data.unlocked ?? false,
   );
-  const amountCentavos =
-    typeof data.amountCentavos === "number" && data.amountCentavos > 0
-      ? data.amountCentavos
-      : 100;
+  const amountCentavos = iqAmountCents(priced.quote.locale, itemType);
   const rawLabel =
     typeof data.amountLabel === "string" ? data.amountLabel.trim() : "";
-  // Never adopt a R$0,00 label from a snapshot-only server row.
   const amountLabel =
-    rawLabel && !/R\$\s*0([.,]0+)?/.test(rawLabel) ? rawLabel : "R$ 1,00";
+    rawLabel &&
+    matchesCurrency(rawLabel, priced.quote.currency) &&
+    !isZeroMoney(rawLabel)
+      ? rawLabel
+      : priced.label;
+  const pick = (raw: string | undefined, item: IqUnlockItemType) => {
+    const text = raw?.trim() ?? "";
+    return text &&
+      matchesCurrency(text, priced.quote.currency) &&
+      !isZeroMoney(text)
+      ? text
+      : formatIqMoney(iqAmountCents(priced.quote.locale, item), priced.quote.currency);
+  };
   return {
     unlocked: resultUnlocked,
     resultUnlocked,
@@ -184,12 +258,12 @@ function mapStatusPayload(data: {
     itemType: data.itemType,
     amountCentavos,
     amountLabel,
-    resultAmountCentavos: data.resultAmountCentavos,
-    resultAmountLabel: data.resultAmountLabel,
-    aiAmountCentavos: data.aiAmountCentavos,
-    aiAmountLabel: data.aiAmountLabel,
-    comboAmountCentavos: data.comboAmountCentavos,
-    comboAmountLabel: data.comboAmountLabel,
+    resultAmountCentavos: iqAmountCents(priced.quote.locale, "result"),
+    resultAmountLabel: pick(data.resultAmountLabel, "result"),
+    aiAmountCentavos: iqAmountCents(priced.quote.locale, "ai_upsell"),
+    aiAmountLabel: pick(data.aiAmountLabel, "ai_upsell"),
+    comboAmountCentavos: iqAmountCents(priced.quote.locale, "combo"),
+    comboAmountLabel: pick(data.comboAmountLabel, "combo"),
     paymentId: data.paymentId ?? data.order_nsu ?? null,
     order_nsu: data.order_nsu ?? data.paymentId ?? null,
     canSimApprove: Boolean(data.canSimApprove),
@@ -209,9 +283,15 @@ export async function fetchIqUnlockStatus(
   if (opts.transaction_nsu) qs.set("transaction_nsu", opts.transaction_nsu);
   if (opts.slug) qs.set("slug", opts.slug);
   if (opts.simulated) qs.set("simulated", "1");
+  if (opts.locale === "pt" || opts.locale === "en") qs.set("locale", opts.locale);
+  if (opts.stripeSessionId) qs.set("stripe_session_id", opts.stripeSessionId);
 
   const hasReturnHints = Boolean(
-    opts.order_nsu || opts.transaction_nsu || opts.slug || opts.simApprove,
+    opts.order_nsu ||
+      opts.transaction_nsu ||
+      opts.slug ||
+      opts.simApprove ||
+      opts.stripeSessionId,
   );
 
   // Prefer POST when reconciling checkout return / sim — body carries full hints.
@@ -228,6 +308,8 @@ export async function fetchIqUnlockStatus(
           transaction_nsu: opts.transaction_nsu ?? undefined,
           slug: opts.slug ?? undefined,
           simulated: Boolean(opts.simulated),
+          locale: opts.locale,
+          stripeSessionId: opts.stripeSessionId ?? undefined,
         }),
       })
     : await fetch(`/api/payment/pix/status?${qs.toString()}`, {
@@ -238,7 +320,7 @@ export async function fetchIqUnlockStatus(
   const data = (await res.json().catch(() => ({}))) as Parameters<
     typeof mapStatusPayload
   >[0];
-  return mapStatusPayload(data);
+  return mapStatusPayload(data, opts.locale);
 }
 
 export type IqPaymentReturnParams = {
@@ -248,6 +330,7 @@ export type IqPaymentReturnParams = {
   simulated: boolean;
   session_id: string | null;
   itemType: IqUnlockItemType | null;
+  stripeSessionId: string | null;
 };
 
 /** Parse InfinitePay redirect return query on /teste-qi. */
@@ -258,14 +341,22 @@ export function readIqPaymentReturnParams(
     const params = new URLSearchParams(search);
     // InfinitePay often replaces our redirect query with only
     // transaction_id + receipt_url (dropping payment_return / session_id).
+    if (
+      params.get("payment_cancel") === "1" &&
+      params.get("payment_return") !== "1"
+    ) {
+      return null;
+    }
     const transaction_nsu =
       params.get("transaction_nsu") || params.get("transaction_id");
+    const stripeSessionId = params.get("stripe_session_id");
     const paymentReturn =
       params.get("payment_return") === "1" ||
       params.has("order_nsu") ||
       params.has("transaction_nsu") ||
       params.has("transaction_id") ||
-      params.has("receipt_url");
+      params.has("receipt_url") ||
+      Boolean(stripeSessionId && stripeSessionId.startsWith("cs_"));
     if (!paymentReturn) return null;
     const rawType = params.get("itemType");
     const itemType: IqUnlockItemType | null =
@@ -281,6 +372,10 @@ export function readIqPaymentReturnParams(
         Boolean(transaction_nsu?.startsWith("SIM_")),
       session_id: params.get("session_id"),
       itemType,
+      stripeSessionId:
+        stripeSessionId && stripeSessionId.startsWith("cs_")
+          ? stripeSessionId
+          : null,
     };
   } catch {
     return null;
@@ -350,6 +445,9 @@ export function cleanIqPaymentReturnUrl(opts?: {
       "capture_method",
       "receipt_url",
       "itemType",
+      "stripe_session_id",
+      "provider",
+      "payment_cancel",
     ];
     let changed = false;
     for (const k of keys) {

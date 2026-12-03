@@ -1,11 +1,12 @@
 /**
- * TestLineQi (`testlineqi`) post-test unlock via InfinitePay Pix.
- * Amounts are env-driven (centavos); never hardcode the charge in routes.
+ * TestLineQi (`testlineqi`) post-test unlock.
+ * Prices, currency, and provider live in `lib/iq-payment/pricing.ts`.
+ * pt / pt-BR → BRL + InfinitePay Pix. en / en-US → USD + Stripe.
  * Public route: `/teste-qi` — keep payment / IA / logo intact.
  *
  * Two tiers on the same sessionId:
- * - result (IQ_UNLOCK_AMOUNT_CENTAVOS) → resultUnlocked
- * - ai_upsell (IQ_AI_UPSELL_AMOUNT_CENTAVOS) → aiUnlocked
+ * - result → resultUnlocked
+ * - ai_upsell → aiUnlocked
  *
  * Shares InfinitePay credentials with Quiz Medieval (`lib/infinitepay/config`)
  * but uses separate APIs under `/api/payment/*` and `/api/iq-*`.
@@ -21,6 +22,14 @@ import {
   isPlaceholderHandle,
   normalizeHandle,
 } from "@/lib/infinitepay/config";
+import {
+  IQ_AI_UPSELL_CENTS,
+  IQ_RESULT_CENTS,
+  formatIqMoney,
+  iqAmountCents,
+  iqItemDescription,
+  type IqUnlockItemType,
+} from "@/lib/iq-payment/pricing";
 
 export {
   appPublicUrl,
@@ -33,55 +42,41 @@ export {
   normalizeHandle,
 };
 
-/** Checkout item: result, AI-only upsell, or combo (result+AI in one Pix). */
-export type IqUnlockItemType = "result" | "ai_upsell" | "combo";
+export type { IqUnlockItemType };
+export {
+  IQ_AI_UPSELL_CENTS,
+  IQ_RESULT_CENTS,
+  formatIqMoney,
+  iqAmountCents,
+  iqChargeCentsForWebhook,
+  iqItemDescription,
+  iqQuote,
+  normalizeIqPayLocale,
+} from "@/lib/iq-payment/pricing";
 
-const DEFAULT_UNLOCK_CENTAVOS = 100;
-const DEFAULT_AI_UPSELL_CENTAVOS = 100;
-
-function parseCentavosEnv(raw: string, fallback: number): number {
-  const trimmed = raw.trim();
-  if (!trimmed) return fallback;
-  const n = Number.parseInt(trimmed, 10);
-  if (Number.isFinite(n) && n > 0 && n <= 1_000_000) return n;
-  return fallback;
-}
-
-/** Stage-1 result unlock in centavos — IQ_UNLOCK_AMOUNT_CENTAVOS (fallback 100 = R$1,00). */
+/** Stage-1 result unlock in BRL cents (R$ 10,00). */
 export function iqUnlockAmountCentavos(): number {
-  return parseCentavosEnv(
-    process.env.IQ_UNLOCK_AMOUNT_CENTAVOS ?? "",
-    DEFAULT_UNLOCK_CENTAVOS,
-  );
+  return IQ_RESULT_CENTS;
 }
 
-/** Stage-2 AI upsell in centavos — IQ_AI_UPSELL_AMOUNT_CENTAVOS (fallback 100 = R$1,00). */
+/** Stage-2 AI upsell in BRL cents (R$ 5,00). */
 export function iqAiUpsellAmountCentavos(): number {
-  return parseCentavosEnv(
-    process.env.IQ_AI_UPSELL_AMOUNT_CENTAVOS ?? "",
-    DEFAULT_AI_UPSELL_CENTAVOS,
-  );
+  return IQ_AI_UPSELL_CENTS;
 }
 
+/** Portuguese / InfinitePay charge. English charges go through `iqAmountCents`. */
 export function iqAmountCentavosForItemType(
   itemType: IqUnlockItemType,
 ): number {
-  if (itemType === "ai_upsell") return iqAiUpsellAmountCentavos();
-  if (itemType === "combo") {
-    return iqUnlockAmountCentavos() + iqAiUpsellAmountCentavos();
-  }
-  return iqUnlockAmountCentavos();
+  return iqAmountCents("pt", itemType);
 }
 
 export function iqUnlockAmountLabel(centavos = iqUnlockAmountCentavos()): string {
   const safe =
     typeof centavos === "number" && Number.isFinite(centavos) && centavos > 0
-      ? centavos
+      ? Math.round(centavos)
       : iqUnlockAmountCentavos();
-  return (safe / 100).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
+  return formatIqMoney(safe, "BRL");
 }
 
 /** Prefer a positive stored amount; never treat 0 as a real Pix price. */
@@ -106,21 +101,14 @@ export function parseIqUnlockItemType(
   return null;
 }
 
-export const IQ_UNLOCK_DESCRIPTION =
-  "Desbloqueio do resultado do Teste de QI — perfil, ranking e revisão";
-
-export const IQ_AI_UPSELL_DESCRIPTION =
-  "Assistente de IA especializado no seu resultado do Teste de QI";
-
-export const IQ_COMBO_DESCRIPTION =
-  "Resultado do Teste de QI + assistente de IA (combo)";
+export const IQ_UNLOCK_DESCRIPTION = iqItemDescription("pt", "result");
+export const IQ_AI_UPSELL_DESCRIPTION = iqItemDescription("pt", "ai_upsell");
+export const IQ_COMBO_DESCRIPTION = iqItemDescription("pt", "combo");
 
 export function iqDescriptionForItemType(
   itemType: IqUnlockItemType,
 ): string {
-  if (itemType === "ai_upsell") return IQ_AI_UPSELL_DESCRIPTION;
-  if (itemType === "combo") return IQ_COMBO_DESCRIPTION;
-  return IQ_UNLOCK_DESCRIPTION;
+  return iqItemDescription("pt", itemType);
 }
 
 export function iqInfinitePayTierForItemType(
@@ -293,6 +281,8 @@ export function iqPaymentRedirectUrl(
   if (itemType === "ai_upsell" || itemType === "combo" || itemType === "result") {
     params.set("itemType", itemType);
   }
+  // This helper builds InfinitePay return URLs (Portuguese / BRL).
+  params.set("lang", "pt");
   return `${base}/teste-qi?${params.toString()}`;
 }
 

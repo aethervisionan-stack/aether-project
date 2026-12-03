@@ -1,16 +1,23 @@
 import { NextResponse } from "next/server";
 import {
-  coercePositiveCentavos,
   infinitepayApiKey,
   infinitepayHandle,
   iqAmountCentavosForItemType,
   iqPaymentSimulateLocal,
-  iqUnlockAmountLabel,
   isLocalRequest,
   isRealApiKey,
   parseIqUnlockItemType,
   type IqUnlockItemType,
 } from "@/lib/iq-payment/config";
+import {
+  formatIqMoney,
+  iqAmountCents,
+  iqQuote,
+} from "@/lib/iq-payment/pricing";
+import {
+  acceptedStripeCharge,
+  retrieveStripeCheckout,
+} from "@/lib/iq-payment/stripe-checkout";
 import { isInfinitePayPaidStatus } from "@/lib/iq-payment/infinitepay-pix";
 import {
   extractItemTypeFromOrderNsu,
@@ -74,6 +81,8 @@ type ResolveOpts = {
   transaction_nsu?: string | null;
   slug?: string | null;
   simulated?: boolean;
+  locale?: unknown;
+  stripeSessionId?: string | null;
 };
 
 async function tryMarkFromStore(
@@ -304,6 +313,31 @@ async function resolveStatus(
     (rec?.order_nsu ? extractItemTypeFromOrderNsu(rec.order_nsu) : null) ??
     "result";
 
+  const stripeSessionId = opts.stripeSessionId?.startsWith("cs_")
+    ? opts.stripeSessionId
+    : rec?.order_nsu?.startsWith("cs_")
+      ? rec.order_nsu
+      : null;
+  if (stripeSessionId) {
+    try {
+      const stripeSession = await retrieveStripeCheckout(stripeSessionId);
+      const accepted = stripeSession
+        ? acceptedStripeCharge(stripeSession, sessionId)
+        : null;
+      if (accepted) {
+        await markIqSessionPaid(sessionId, {
+          paymentId: stripeSessionId,
+          order_nsu: stripeSessionId,
+          amountCentavos: accepted.amountCents,
+          simulated: false,
+          itemType: accepted.itemType,
+        });
+      }
+    } catch (err) {
+      console.error("[iq-stripe-status] confirm failed", err);
+    }
+  }
+
   // Always try store + return-hint reconciliation first (webhook may lag).
   await reconcileReturnHints(sessionId, req, {
     ...opts,
@@ -326,8 +360,7 @@ async function resolveStatus(
         : resultUnlocked;
 
   if (!focusUnlocked && opts.simApprove && simGate) {
-    const amountCentavos =
-      rec?.amountCentavos ?? iqAmountCentavosForItemType(focusItem);
+    const amountCentavos = iqAmountCentavosForItemType(focusItem);
     await markIqSessionPaid(sessionId, {
       paymentId: rec?.paymentId ?? `sim_approve_${focusItem}_${sessionId}`,
       order_nsu: rec?.order_nsu,
@@ -344,12 +377,11 @@ async function resolveStatus(
     resultUnlocked || (await isIqSessionResultUnlocked(sessionId));
   aiUnlocked = aiUnlocked || (await isIqSessionAiUnlocked(sessionId));
 
-  const amountForFocus = iqAmountCentavosForItemType(focusItem);
-  // Snapshot-only rows often store amountCentavos=0 — never surface R$0,00.
-  const amountCentavos = coercePositiveCentavos(
-    fresh?.amountCentavos,
-    amountForFocus,
+  const labelLocale = iqQuote(
+    opts.locale ?? (stripeSessionId ? "en" : "pt"),
+    stripeSessionId ? "en" : "pt",
   );
+  const amountCentavos = iqAmountCents(labelLocale.locale, focusItem);
   const freshFocusUnlocked =
     focusItem === "ai_upsell"
       ? aiUnlocked
@@ -367,18 +399,24 @@ async function resolveStatus(
     paymentId: fresh?.paymentId ?? fresh?.order_nsu ?? null,
     order_nsu: fresh?.order_nsu ?? fresh?.paymentId ?? null,
     amountCentavos,
-    amountLabel: iqUnlockAmountLabel(amountCentavos),
-    resultAmountCentavos: iqAmountCentavosForItemType("result"),
-    resultAmountLabel: iqUnlockAmountLabel(
-      iqAmountCentavosForItemType("result"),
+    amountLabel: formatIqMoney(amountCentavos, labelLocale.currency),
+    currency: labelLocale.currency,
+    provider: labelLocale.provider,
+    locale: labelLocale.locale,
+    resultAmountCentavos: iqAmountCents(labelLocale.locale, "result"),
+    resultAmountLabel: formatIqMoney(
+      iqAmountCents(labelLocale.locale, "result"),
+      labelLocale.currency,
     ),
-    aiAmountCentavos: iqAmountCentavosForItemType("ai_upsell"),
-    aiAmountLabel: iqUnlockAmountLabel(
-      iqAmountCentavosForItemType("ai_upsell"),
+    aiAmountCentavos: iqAmountCents(labelLocale.locale, "ai_upsell"),
+    aiAmountLabel: formatIqMoney(
+      iqAmountCents(labelLocale.locale, "ai_upsell"),
+      labelLocale.currency,
     ),
-    comboAmountCentavos: iqAmountCentavosForItemType("combo"),
-    comboAmountLabel: iqUnlockAmountLabel(
-      iqAmountCentavosForItemType("combo"),
+    comboAmountCentavos: iqAmountCents(labelLocale.locale, "combo"),
+    comboAmountLabel: formatIqMoney(
+      iqAmountCents(labelLocale.locale, "combo"),
+      labelLocale.currency,
     ),
     paidAt: fresh?.paidAt ?? null,
     expiresAt: fresh?.expiresAt ?? null,
@@ -398,10 +436,19 @@ function parseReturnHints(
     transaction_nsu?: unknown;
     slug?: unknown;
     simulated?: unknown;
+    locale?: unknown;
+    lang?: unknown;
+    stripeSessionId?: unknown;
+    stripe_session_id?: unknown;
   },
 ): Pick<
   ResolveOpts,
-  "order_nsu" | "transaction_nsu" | "slug" | "simulated"
+  | "order_nsu"
+  | "transaction_nsu"
+  | "slug"
+  | "simulated"
+  | "locale"
+  | "stripeSessionId"
 > {
   return {
     order_nsu:
@@ -418,6 +465,16 @@ function parseReturnHints(
       body?.simulated === 1 ||
       url.searchParams.get("simulated") === "1" ||
       url.searchParams.get("simulated") === "true",
+    locale:
+      body?.locale ??
+      body?.lang ??
+      url.searchParams.get("locale") ??
+      url.searchParams.get("lang"),
+    stripeSessionId:
+      pickString(body?.stripeSessionId) ||
+      pickString(body?.stripe_session_id) ||
+      pickString(url.searchParams.get("stripe_session_id")) ||
+      pickString(url.searchParams.get("stripeSessionId")),
   };
 }
 
@@ -474,6 +531,10 @@ export async function POST(req: Request) {
       transaction_nsu?: unknown;
       slug?: unknown;
       simulated?: unknown;
+      locale?: unknown;
+      lang?: unknown;
+      stripeSessionId?: unknown;
+      stripe_session_id?: unknown;
     };
     const sessionId = sanitizeSessionId(
       typeof body.sessionId === "string" ? body.sessionId : "",

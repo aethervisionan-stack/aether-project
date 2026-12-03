@@ -15,6 +15,8 @@ import {
 } from "@/src/lib/iqUnlockClient";
 import { redirectToCheckout } from "@/src/utils/checkoutRedirect";
 import { OnlinePresenceBadge } from "@/src/components/OnlinePresenceBadge";
+import { useIqLocale } from "@/src/lib/iqLocale";
+import { iqCheckoutCopy } from "@/src/lib/iqPaywallCopy";
 
 type UnlockFlags = {
   resultUnlocked: boolean;
@@ -23,10 +25,10 @@ type UnlockFlags = {
 
 type Props = {
   sessionId: string;
-  amountLabel: string;
+  amountLabel?: string;
   /** Stage-1 result unlock (default), combo, or stage-2 AI upsell. */
   itemType?: IqUnlockItemType;
-  /** Stage-1 only: show +R$ AI checkbox (ignored for ai_upsell). */
+  /** Stage-1 only: show the AI add-on checkbox (ignored for ai_upsell). */
   offerAiAddon?: boolean;
   aiAmountLabel?: string;
   onUnlocked?: (paymentId: string | null, flags?: UnlockFlags) => void;
@@ -34,32 +36,19 @@ type Props = {
   compact?: boolean;
 };
 
-const RESULT_BENEFITS = [
-  "Seu QI estimado, explicado com clareza",
-  "Entrada no Hall of Fame",
-  "Perfil cognitivo completo, em linguagem simples",
-  "Revisão das perguntas + cartão para compartilhar",
-] as const;
-
-const AI_BENEFITS = [
-  "Assistente de IA focado só no seu resultado",
-  "Perguntas sobre forças, fraquezas e próximos passos",
-  "Conversas em português, com base nesta sessão",
-] as const;
-
 const POLL_FAST_MS = 1200;
 const POLL_MS = 2500;
 
 export function IqUnlockCard({
   sessionId,
-  amountLabel,
   itemType = "result",
   offerAiAddon = itemType === "result",
-  aiAmountLabel = "R$ 1,00",
   onUnlocked,
   onAmountLabel,
   compact = false,
 }: Props) {
+  const { locale } = useIqLocale();
+  const copy = iqCheckoutCopy(locale);
   const reduce = useReducedMotion();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,13 +58,6 @@ export function IqUnlockCard({
   const [canSimApprove, setCanSimApprove] = useState(false);
   const [simBusy, setSimBusy] = useState(false);
   const [includeAi, setIncludeAi] = useState(false);
-  const [resultAmtLabel, setResultAmtLabel] = useState(() =>
-    amountLabel && !/R\$\s*0([.,]0+)?/.test(amountLabel.trim())
-      ? amountLabel
-      : "R$ 1,00",
-  );
-  const [aiAmtLabel, setAiAmtLabel] = useState(aiAmountLabel);
-  const [comboAmtLabel, setComboAmtLabel] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const unlockedRef = useRef(false);
   const returnHandledRef = useRef(false);
@@ -148,15 +130,14 @@ export function IqUnlockCard({
       const pending = pendingRef.current;
       const status = await fetchIqUnlockStatus(sessionId, {
         itemType: checkoutItemType,
+        locale,
+        stripeSessionId: returnParams?.stripeSessionId,
         order_nsu:
           returnParams?.order_nsu || pending?.order_nsu || pending?.paymentId,
         transaction_nsu: returnParams?.transaction_nsu,
         slug: returnParams?.slug,
         simulated: returnParams?.simulated,
       });
-      if (status.resultAmountLabel) setResultAmtLabel(status.resultAmountLabel);
-      if (status.aiAmountLabel) setAiAmtLabel(status.aiAmountLabel);
-      if (status.comboAmountLabel) setComboAmtLabel(status.comboAmountLabel);
       if (status.amountLabel) onAmountLabel?.(status.amountLabel);
       setCanSimApprove(Boolean(status.canSimApprove));
       if (isStatusUnlocked(status)) {
@@ -172,6 +153,7 @@ export function IqUnlockCard({
     checkoutItemType,
     handleUnlocked,
     isStatusUnlocked,
+    locale,
     onAmountLabel,
     sessionId,
   ]);
@@ -242,6 +224,8 @@ export function IqUnlockCard({
           try {
             const status = await fetchIqUnlockStatus(sessionId, {
               itemType: returnFocus,
+              locale,
+              stripeSessionId: returnParams.stripeSessionId,
               order_nsu:
                 returnParams.order_nsu ||
                 pendingSaved?.order_nsu ||
@@ -284,17 +268,10 @@ export function IqUnlockCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount/session gate
   }, [sessionId]);
 
-  // Keep labels in sync with props when parent updates from status.
   useEffect(() => {
-    setResultAmtLabel(
-      amountLabel && !/R\$\s*0([.,]0+)?/.test(amountLabel.trim())
-        ? amountLabel
-        : "R$ 1,00",
-    );
-  }, [amountLabel]);
-  useEffect(() => {
-    setAiAmtLabel(aiAmountLabel);
-  }, [aiAmountLabel]);
+    setPix(null);
+    setError(null);
+  }, [copy.provider]);
 
   async function startPix() {
     if (loading || !sessionId) return;
@@ -306,6 +283,7 @@ export function IqUnlockCard({
       const created = await createIqPixPayment(sessionId, {
         itemType: checkoutItemType,
         includeAi: checkoutItemType === "combo",
+        locale,
       });
       if (created.alreadyUnlocked) {
         handleUnlocked(created.paymentId, {
@@ -345,12 +323,16 @@ export function IqUnlockCard({
         // ignore
       }
       setCanSimApprove(Boolean(created.canSimApprove ?? created.simulated));
+      if (created.provider === "stripe" && created.checkoutUrl) {
+        redirectToCheckout(created.checkoutUrl);
+        return;
+      }
       startPoll(true);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Erro ao gerar Pix. Tente de novo — sua sessão permanece salva.",
+          : copy.payError,
       );
       setPix(null);
       stopPoll();
@@ -368,7 +350,7 @@ export function IqUnlockCard({
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
       setError(
-        "Não foi possível copiar automaticamente. Selecione o código e copie manualmente.",
+        copy.copyError,
       );
     }
   }
@@ -394,6 +376,7 @@ export function IqUnlockCard({
       const status = await fetchIqUnlockStatus(sessionId, {
         simApprove: true,
         itemType: checkoutItemType,
+        locale,
         order_nsu: pending?.order_nsu ?? pending?.paymentId,
         simulated: true,
       });
@@ -405,14 +388,14 @@ export function IqUnlockCard({
       } else {
         setError(
           status.error ||
-            "Simulação não disponível neste host. Use localhost em desenvolvimento.",
+            copy.simUnavailable,
         );
       }
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Falha ao simular pagamento local.",
+          : copy.simFail,
       );
     } finally {
       setSimBusy(false);
@@ -431,13 +414,8 @@ export function IqUnlockCard({
       ? pix.checkoutUrl
       : null;
   const isSim = Boolean(pix?.simulated);
-  const benefits = isAi ? AI_BENEFITS : RESULT_BENEFITS;
-  const payLabel = includeAi
-    ? comboAmtLabel ||
-      `${resultAmtLabel} + ${aiAmtLabel}`.replace(/\s+/g, " ")
-    : isAi
-      ? amountLabel
-      : resultAmtLabel;
+  const benefits = isAi ? copy.benefitsAi : copy.benefitsResult;
+  const isStripe = copy.provider === "stripe";
 
   return (
     <motion.section
@@ -472,7 +450,7 @@ export function IqUnlockCard({
             isAi ? "text-cyan-300/85" : "text-emerald-300/85"
           }`}
         >
-          {isAi ? "Complemento · Assistente IA" : "Selo de conclusão"}
+          {isAi ? copy.kickerAi : copy.kickerResult}
         </p>
         {!isAi ? (
           <OnlinePresenceBadge className="mt-3 justify-center" compact />
@@ -483,34 +461,10 @@ export function IqUnlockCard({
             compact || isAi ? "text-2xl" : "text-3xl"
           }`}
         >
-          {isAi
-            ? "Quer conversar com a IA sobre o seu resultado?"
-            : "Seu resultado está pronto"}
+          {isAi ? copy.titleAi : copy.titleResult}
         </h1>
         <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-400">
-          {isAi ? (
-            <>
-              Seu perfil já está liberado. Por mais {amountLabel} via Pix você
-              abre o assistente de IA especializado no seu resultado — forças,
-              o que treinar e dúvidas desta sessão.
-            </>
-          ) : (
-            <>
-              Você terminou o teste — obrigado pela dedicação. Com{" "}
-              {includeAi ? (
-                <>
-                  Com {payLabel} você libera o diagnóstico e já leva o assistente
-                  de IA pra interpretar o seu perfil com você.
-                </>
-              ) : (
-                <>
-                  {resultAmtLabel} via Pix você apoia os servidores deste projeto
-                  e libera o Hall of Fame, a revisão e o restante do seu
-                  diagnóstico.
-                </>
-              )}
-            </>
-          )}
+          {isAi ? copy.bodyAi : includeAi ? copy.bodyCombo : copy.bodyResult}
         </p>
       </div>
 
@@ -540,11 +494,10 @@ export function IqUnlockCard({
               />
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-cyan-100">
-                  Quero o assistente de IA junto (+{aiAmtLabel})
+                  {copy.addonTitle}
                 </span>
                 <span className="mt-1 block text-xs leading-relaxed text-zinc-400">
-                  Assim que o resultado abrir, você já conversa sobre o que ele
-                  significa pra você — forças, o que treinar e próximos passos.
+                  {copy.addonBody}
                 </span>
               </span>
             </label>
@@ -568,23 +521,17 @@ export function IqUnlockCard({
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                Gerando Pix…
+                {copy.generating}
               </>
             ) : isAi ? (
-              `Liberar assistente por +${amountLabel}`
+              copy.buttonAi
             ) : includeAi ? (
-              `Desbloquear resultado + IA por ${payLabel}`
+              copy.buttonCombo
             ) : (
-              `Desbloquear meu resultado por ${resultAmtLabel}`
+              copy.buttonResult
             )}
           </button>
-          <p className="mt-3 text-center text-xs text-zinc-600">
-            Pagamento Pix via InfinitePay. A liberação só acontece depois da
-            confirmação do pagamento
-            {isAi
-              ? " (somente em localhost/dev a simulação está disponível)."
-              : "."}
-          </p>
+          <p className="mt-3 text-center text-xs text-zinc-600">{copy.footnote}</p>
         </>
       ) : (
         <div className="mt-6 space-y-4">
@@ -612,9 +559,7 @@ export function IqUnlockCard({
                 )}
               </div>
 
-              <p className="text-center text-sm text-zinc-300">
-                Escaneie o QR Code ou copie o código Pix abaixo.
-              </p>
+              <p className="text-center text-sm text-zinc-300">{copy.pixScan}</p>
 
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/80 px-3 py-2">
                 <p className="break-all font-mono text-[11px] leading-relaxed text-zinc-400">
@@ -630,12 +575,12 @@ export function IqUnlockCard({
                 {copied ? (
                   <>
                     <Check className="h-4 w-4 text-emerald-300" aria-hidden />
-                    Código Pix copiado
+                    {copy.pixCopied}
                   </>
                 ) : (
                   <>
                     <Copy className="h-4 w-4" aria-hidden />
-                    Copiar código Pix
+                    {copy.pixCopy}
                   </>
                 )}
               </button>
@@ -645,15 +590,18 @@ export function IqUnlockCard({
           {!hasRealEmv && checkoutUrl && !isSim ? (
             <div className="space-y-3">
               <p className="text-center text-sm leading-relaxed text-zinc-300">
-                Abra a InfinitePay para pagar com Pix. Depois volte aqui — a
-                liberação acontece assim que o pagamento confirmar.
+                {isStripe || pix.provider === "stripe"
+                  ? copy.stripeBody
+                  : copy.pixOpenBody}
               </p>
               <button
                 type="button"
                 onClick={openCheckout}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-400 px-6 py-3.5 text-sm font-semibold text-[#06070A] shadow-[0_0_28px_-6px_rgba(52,211,153,0.45)] transition hover:brightness-110"
               >
-                Abrir InfinitePay para pagar Pix
+                {isStripe || pix.provider === "stripe"
+                  ? copy.stripeButton
+                  : copy.pixOpenButton}
               </button>
             </div>
           ) : null}
@@ -677,7 +625,7 @@ export function IqUnlockCard({
               aria-live="polite"
             >
               <Loader2 className="h-4 w-4 animate-spin text-cyan-300" aria-hidden />
-              Aguardando confirmação do pagamento…
+              {copy.awaiting}
             </p>
           ) : null}
 
@@ -688,9 +636,7 @@ export function IqUnlockCard({
               onClick={() => void simApprove()}
               className="w-full rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-100/90 disabled:opacity-50"
             >
-              {simBusy
-                ? "Simulando…"
-                : "Simular pagamento (somente localhost / dev)"}
+              {simBusy ? copy.simBusy : copy.simButton}
             </button>
           ) : null}
 
@@ -700,7 +646,7 @@ export function IqUnlockCard({
             onClick={() => void startPix()}
             className="w-full text-center text-xs text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline"
           >
-            {hasRealEmv ? "Gerar novo QR Pix" : "Gerar novo pagamento"}
+            {hasRealEmv ? copy.newQr : copy.newPayment}
           </button>
         </div>
       )}

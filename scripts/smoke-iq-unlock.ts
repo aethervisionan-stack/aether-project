@@ -21,6 +21,7 @@ import {
   iqUnlockAmountCentavos,
   iqUnlockAmountLabel,
 } from "../lib/iq-payment/config";
+import { formatIqMoney, iqQuote } from "../lib/iq-payment/pricing";
 import { createIqSessionId } from "../src/lib/iqUnlockClient";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -29,15 +30,27 @@ function assert(cond: unknown, msg: string): asserts cond {
 
 async function main() {
   const amount = iqUnlockAmountCentavos();
-  assert(amount === 100 || amount > 0, `amount centavos ${amount}`);
+  assert(amount === 1000, `result centavos ${amount}`);
   const aiAmount = iqAiUpsellAmountCentavos();
-  assert(aiAmount === 100 || aiAmount > 0, `ai amount centavos ${aiAmount}`);
-  const label100 = iqUnlockAmountLabel(100);
-  assert(/R\$\s*1,00/.test(label100), `label R$1 got ${JSON.stringify(label100)}`);
+  assert(aiAmount === 500, `ai centavos ${aiAmount}`);
   assert(
-    /R\$\s*1,00/.test(iqUnlockAmountLabel(0)),
-    "label coerces 0 centavos → R$1",
+    iqAmountCentavosForItemType("combo") === 1500,
+    "combo is result + AI",
   );
+  assert(
+    /R\$\s*10,00/.test(iqUnlockAmountLabel(amount)),
+    `label R$10 got ${JSON.stringify(iqUnlockAmountLabel(amount))}`,
+  );
+  assert(
+    /R\$\s*10,00/.test(iqUnlockAmountLabel(0)),
+    "label coerces 0 centavos to the result price",
+  );
+  assert(formatIqMoney(1000, "USD") === "US$ 10.00", "USD result label");
+  assert(formatIqMoney(500, "USD") === "US$ 5.00", "USD ai label");
+  assert(iqQuote("pt").provider === "infinitepay", "pt provider");
+  assert(iqQuote("pt-BR").currency === "BRL", "pt-BR currency");
+  assert(iqQuote("en").provider === "stripe", "en provider");
+  assert(iqQuote("en-US").currency === "USD", "en-US currency");
   assert(coercePositiveCentavos(0, 100) === 100, "coerce 0 → fallback");
   assert(coercePositiveCentavos(100, 200) === 100, "coerce keeps positive");
   assert(

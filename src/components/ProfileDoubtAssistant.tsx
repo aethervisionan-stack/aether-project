@@ -9,6 +9,8 @@ import {
   type ProfileChatMessage,
 } from "@/src/lib/iqProfileAssistant";
 import type { IqResult } from "@/src/types/quiz";
+import { useIqLocale } from "@/src/lib/iqLocale";
+import { iqUnlockGateCopy, iqCheckoutCopy } from "@/src/lib/iqPaywallCopy";
 
 type Props = {
   result: IqResult;
@@ -31,6 +33,8 @@ export function ProfileDoubtAssistant({
   rankTotal,
   sessionId = null,
 }: Props) {
+  const { locale } = useIqLocale();
+  const aiLabel = iqCheckoutCopy(locale).aiLabel;
   const ctx = useMemo<ProfileAssistantContext | null>(
     () =>
       normalizeAssistantContext({
@@ -87,6 +91,7 @@ export function ProfileDoubtAssistant({
           messages: apiMessages,
           context: ctx,
           sessionId,
+          locale,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -103,7 +108,7 @@ export function ProfileDoubtAssistant({
       ) {
         setError(
           data.error ||
-            "Assistente ainda bloqueado. Liberação do resultado não inclui a IA — confirme o Pix extra (+R$1).",
+            iqUnlockGateCopy(locale).aiLocked(aiLabel),
         );
         setSending(false);
         return;

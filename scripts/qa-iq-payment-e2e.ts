@@ -322,8 +322,8 @@ async function main() {
     });
     assert(
       combo.data.itemType === "combo" &&
-        Number(combo.data.amountCentavos) === 200,
-      "combo amount 200 centavos",
+        Number(combo.data.amountCentavos) === 1500,
+      "combo amount 1500 centavos",
     );
     const comboPaid = await jsonFetch("/api/payment/pix/status", {
       method: "POST",
@@ -359,7 +359,7 @@ async function main() {
         status: "paid",
         transaction_nsu: `tx_${Date.now()}`,
         slug: "wh-sim",
-        amount: 100,
+        amount: 1000,
       }),
     });
     assert(

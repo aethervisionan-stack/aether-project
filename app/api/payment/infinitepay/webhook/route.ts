@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  iqAmountCentavosForItemType,
-  iqUnlockAmountCentavos,
-} from "@/lib/iq-payment/config";
+import { iqChargeCentsForWebhook } from "@/lib/iq-payment/pricing";
 import {
   extractItemTypeFromOrderNsu,
   extractSessionIdFromOrderNsu,
@@ -79,10 +76,11 @@ export async function POST(req: Request) {
           order_nsu,
           tier: "iq_unlock",
           sessionId,
-          amountCentavos:
-            typeof body.amount === "number"
-              ? body.amount
-              : iqUnlockAmountCentavos(),
+          amountCentavos: iqChargeCentsForWebhook(
+            body.amount,
+            extractItemTypeFromOrderNsu(order_nsu) ?? "result",
+            "BRL",
+          ),
           status: "paid",
           paidAt: Date.now(),
           transaction_nsu: transaction_nsu ?? undefined,
@@ -107,11 +105,11 @@ export async function POST(req: Request) {
           order_nsu,
           transaction_nsu: transaction_nsu ?? undefined,
           slug: slug ?? undefined,
-          amountCentavos:
-            typeof body.amount === "number"
-              ? body.amount
-              : unlockRow?.amountCentavos ??
-                iqAmountCentavosForItemType(itemType),
+          amountCentavos: iqChargeCentsForWebhook(
+            body.amount,
+            itemType,
+            "BRL",
+          ),
           itemType,
         });
       }

@@ -1,4 +1,5 @@
 import dynamic from "next/dynamic";
+import { normalizeIqPayLocale } from "@/lib/iq-payment/pricing";
 import {
   IqLocaleLoading,
   IqLocaleProvider,
@@ -6,8 +7,7 @@ import {
 } from "@/src/lib/iqLocale";
 
 function localeFromParam(lang: string | string[] | undefined): IqLocale {
-  const raw = (Array.isArray(lang) ? lang[0] : lang)?.toLowerCase();
-  return raw === "pt" || raw === "en" ? raw : "en";
+  return normalizeIqPayLocale(Array.isArray(lang) ? lang[0] : lang) ?? "en";
 }
 
 /** TestLineQi (`testlineqi`) — IQ assessment at `/teste-qi`. Do not break payment/IA/logo. */

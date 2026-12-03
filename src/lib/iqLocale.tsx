@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { normalizeIqPayLocale } from "@/lib/iq-payment/pricing";
 
 /** TestLineQi UI language. Default is English; PT is opt-in. */
 export type IqLocale = "en" | "pt";
@@ -23,14 +24,9 @@ type IqLocaleContextValue = {
 
 const IqLocaleContext = createContext<IqLocaleContextValue | null>(null);
 
-function isIqLocale(value: string | null | undefined): value is IqLocale {
-  return value === "en" || value === "pt";
-}
-
-/** `?lang=pt` or `?lang=en`. Anything else is ignored. */
+/** `?lang=pt`, `pt-BR`, `en`, or `en-US`. Anything else is ignored. */
 export function iqLocaleFromSearch(search: string): IqLocale | null {
-  const raw = new URLSearchParams(search).get("lang")?.toLowerCase() ?? null;
-  return isIqLocale(raw) ? raw : null;
+  return normalizeIqPayLocale(new URLSearchParams(search).get("lang"));
 }
 
 function persistLocale(locale: IqLocale) {
@@ -50,7 +46,7 @@ export function IqLocaleProvider({
   initialLocale?: IqLocale;
 }) {
   const [locale, setLocaleState] = useState<IqLocale>(
-    isIqLocale(initialLocale) ? initialLocale : "en",
+    normalizeIqPayLocale(initialLocale) ?? "en",
   );
 
   useLayoutEffect(() => {
@@ -61,8 +57,8 @@ export function IqLocaleProvider({
       return;
     }
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (isIqLocale(stored)) setLocaleState(stored);
+      const stored = normalizeIqPayLocale(localStorage.getItem(STORAGE_KEY));
+      if (stored) setLocaleState(stored);
     } catch {
       // Private mode / blocked storage — stay on English.
     }
@@ -71,6 +67,19 @@ export function IqLocaleProvider({
   const setLocale = useCallback((next: IqLocale) => {
     setLocaleState(next);
     persistLocale(next);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("lang") !== next) {
+        url.searchParams.set("lang", next);
+        window.history.replaceState(
+          {},
+          "",
+          `${url.pathname}${url.search}${url.hash}`,
+        );
+      }
+    } catch {
+      // Ignore a missing window or a bad URL.
+    }
   }, []);
 
   useEffect(() => {

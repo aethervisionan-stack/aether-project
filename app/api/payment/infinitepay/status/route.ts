@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import {
   iqAiUpsellAmountCentavos,
+  iqAmountCentavosForItemType,
   iqUnlockAmountCentavos,
   iqUnlockAmountLabel,
+  type IqUnlockItemType,
 } from "@/lib/iq-payment/config";
 import {
   getIqUnlockSession,
@@ -12,6 +14,19 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+function canonicalAmount(itemType: string | null | undefined): {
+  amountCentavos: number;
+  amountLabel: string;
+} {
+  const item: IqUnlockItemType =
+    itemType === "ai_upsell" || itemType === "combo" ? itemType : "result";
+  const amountCentavos = iqAmountCentavosForItemType(item);
+  return {
+    amountCentavos,
+    amountLabel: iqUnlockAmountLabel(amountCentavos),
+  };
+}
 
 /**
  * Server source of truth for unlock. Client localStorage/query alone cannot unlock.
@@ -40,10 +55,7 @@ export async function GET(req: Request) {
     sessionId,
     status: rec?.status ?? (unlocked || aiUnlocked ? "paid" : "unknown"),
     order_nsu: rec?.order_nsu ?? null,
-    amountCentavos: rec?.amountCentavos ?? iqUnlockAmountCentavos(),
-    amountLabel: iqUnlockAmountLabel(
-      rec?.amountCentavos ?? iqUnlockAmountCentavos(),
-    ),
+    ...canonicalAmount(rec?.itemType),
     resultAmountCentavos: iqUnlockAmountCentavos(),
     resultAmountLabel: iqUnlockAmountLabel(iqUnlockAmountCentavos()),
     aiAmountCentavos: iqAiUpsellAmountCentavos(),
@@ -79,10 +91,7 @@ export async function POST(req: Request) {
       sessionId,
       status: rec?.status ?? (unlocked || aiUnlocked ? "paid" : "unknown"),
       order_nsu: rec?.order_nsu ?? null,
-      amountCentavos: rec?.amountCentavos ?? iqUnlockAmountCentavos(),
-      amountLabel: iqUnlockAmountLabel(
-        rec?.amountCentavos ?? iqUnlockAmountCentavos(),
-      ),
+      ...canonicalAmount(rec?.itemType),
       resultAmountCentavos: iqUnlockAmountCentavos(),
       resultAmountLabel: iqUnlockAmountLabel(iqUnlockAmountCentavos()),
       aiAmountCentavos: iqAiUpsellAmountCentavos(),

@@ -178,10 +178,7 @@ export async function POST(req: Request) {
         order_nsu,
         transaction_nsu: transaction_nsu ?? localOrder?.transaction_nsu,
         slug: slug ?? localOrder?.slug,
-        amountCentavos:
-          localOrder?.amountCentavos ||
-          localUnlock?.amountCentavos ||
-          iqAmountCentavosForItemType(itemTypeHint),
+        amountCentavos: iqAmountCentavosForItemType(itemTypeHint),
         simulated: localOrder?.simulated || localUnlock?.simulated,
         itemType: itemTypeHint,
       });
@@ -334,7 +331,7 @@ export async function POST(req: Request) {
         order_nsu,
         transaction_nsu,
         slug,
-        amountCentavos: amountRaw ?? expected,
+        amountCentavos: expected,
         itemType: itemTypeHint,
       });
       return NextResponse.json({

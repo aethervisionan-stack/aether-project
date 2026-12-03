@@ -97,6 +97,7 @@ import { IqUnlockCard } from "@/src/components/IqUnlockCard";
 import { TestLineQiLogo } from "@/src/components/TestLineQiLogo";
 import { iqLandingCopy } from "@/src/lib/iqLandingCopy";
 import { useIqLocale } from "@/src/lib/iqLocale";
+import { iqCheckoutCopy, iqUnlockGateCopy } from "@/src/lib/iqPaywallCopy";
 import {
   parseChallengeInvite,
   type ChallengeInvite,
@@ -150,8 +151,8 @@ export function IqTestApp() {
   const [finishWarning, setFinishWarning] = useState<string | null>(null);
   const [serverUnlocked, setServerUnlocked] = useState(false);
   const [serverAiUnlocked, setServerAiUnlocked] = useState(false);
-  const [unlockAmountLabel, setUnlockAmountLabel] = useState("R$ 1,00");
-  const [aiUpsellAmountLabel, setAiUpsellAmountLabel] = useState("R$ 1,00");
+  const paywall = iqCheckoutCopy(locale);
+  const gateCopy = iqUnlockGateCopy(locale);
   const [unlockChecking, setUnlockChecking] = useState(false);
   const [unlockVerifyError, setUnlockVerifyError] = useState<string | null>(
     null,
@@ -336,20 +337,18 @@ export function IqTestApp() {
         const focusItem = ret?.itemType || pending?.itemType;
         const status = await fetchIqUnlockStatus(sessionId, {
           itemType: focusItem,
-          order_nsu: ret?.order_nsu || pending?.order_nsu || pending?.paymentId,
+          locale,
+          stripeSessionId: ret?.stripeSessionId,
+          order_nsu:
+            ret?.stripeSessionId ||
+            ret?.order_nsu ||
+            pending?.order_nsu ||
+            pending?.paymentId,
           transaction_nsu: ret?.transaction_nsu,
           slug: ret?.slug,
           simulated: ret?.simulated,
         });
         if (cancelled) return;
-        if (status.resultAmountLabel) {
-          setUnlockAmountLabel(status.resultAmountLabel);
-        } else if (status.amountLabel) {
-          setUnlockAmountLabel(status.amountLabel);
-        }
-        if (status.aiAmountLabel) {
-          setAiUpsellAmountLabel(status.aiAmountLabel);
-        }
         const resultOk = Boolean(status.resultUnlocked || status.unlocked);
         const aiOk = Boolean(status.aiUnlocked);
         setServerAiUnlocked(aiOk);
@@ -366,9 +365,7 @@ export function IqTestApp() {
         // URL cleanup is NOT done here — dedicated useEffect after commit.
       } catch {
         if (!cancelled) {
-          setUnlockVerifyError(
-            "Não foi possível verificar o desbloqueio no servidor. Tente de novo — sua sessão permanece salva.",
-          );
+          setUnlockVerifyError(iqUnlockGateCopy(locale).verifyError);
         }
       } finally {
         if (!cancelled && opts.showSpinner) setUnlockChecking(false);
@@ -394,7 +391,7 @@ export function IqTestApp() {
       document.removeEventListener("visibilitychange", onVisibility);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: gate on phase/sessionId
-  }, [hydrated, state.phase, state.sessionId]);
+  }, [hydrated, locale, state.phase, state.sessionId]);
 
   const finishTest = useCallback(
     (
@@ -580,8 +577,6 @@ export function IqTestApp() {
     setServerAiUnlocked(false);
     setUnlockVerifyError(null);
     setUnlockChecking(false);
-    setUnlockAmountLabel("R$ 1,00");
-    setAiUpsellAmountLabel("R$ 1,00");
     const keepName = state.participantName ?? "";
     const keepAvatar = state.participantAvatarUrl ?? null;
 
@@ -638,8 +633,6 @@ export function IqTestApp() {
     setServerUnlocked(false);
     setServerAiUnlocked(false);
     setUnlockVerifyError(null);
-    setUnlockAmountLabel("R$ 1,00");
-    setAiUpsellAmountLabel("R$ 1,00");
     // Clear any stale completed snapshot for this mode before the official run.
     clearQuizState(mode);
     const name = raw.trim();
@@ -1109,15 +1102,13 @@ export function IqTestApp() {
             >
               <header className="space-y-2 text-center">
                 <p className="text-[11px] font-medium uppercase tracking-[0.28em] text-emerald-300/80">
-                  Selo de conclusão · {MODE_META[state.mode].short}
+                  {gateCopy.kicker} · {MODE_META[state.mode].short}
                 </p>
                 <h1 className="font-iq-display text-3xl text-zinc-50 sm:text-4xl">
-                  Parabéns — você concluiu
+                  {gateCopy.title}
                 </h1>
                 <p className="mx-auto max-w-md text-sm text-zinc-500">
-                  {unlockChecking
-                    ? "Só um instante — confirmando se seu resultado já foi liberado…"
-                    : "Seu diagnóstico já foi calculado. Falta só o passo abaixo para abrir tudo com carinho."}
+                  {unlockChecking ? gateCopy.checking : gateCopy.ready}
                 </p>
               </header>
               {unlockVerifyError ? (
@@ -1133,9 +1124,8 @@ export function IqTestApp() {
                   sessionId={state.sessionId}
                   itemType="result"
                   offerAiAddon
-                  amountLabel={unlockAmountLabel}
-                  aiAmountLabel={aiUpsellAmountLabel}
-                  onAmountLabel={setUnlockAmountLabel}
+                  amountLabel={paywall.resultLabel}
+                  aiAmountLabel={paywall.aiLabel}
                   onUnlocked={(paymentId, flags) => {
                     applyServerUnlock(paymentId);
                     if (flags?.aiUnlocked) setServerAiUnlocked(true);
@@ -1154,14 +1144,14 @@ export function IqTestApp() {
                   onClick={() => resetAll(true)}
                   className="text-xs text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline"
                 >
-                  Nova tentativa (mesmo nome)
+                  {gateCopy.retrySame}
                 </button>
                 <button
                   type="button"
                   onClick={() => resetAll(false)}
                   className="text-xs text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline"
                 >
-                  Começar com outro nome
+                  {gateCopy.retryOther}
                 </button>
               </div>
             </motion.div>
@@ -1185,8 +1175,6 @@ export function IqTestApp() {
               leaderboardTick={leaderboardTick}
               sessionId={state.sessionId}
               aiUnlocked={serverAiUnlocked}
-              aiUpsellAmountLabel={aiUpsellAmountLabel}
-              onAiAmountLabel={setAiUpsellAmountLabel}
               onAiUnlocked={() => setServerAiUnlocked(true)}
               onOpenReview={() => {
                 setReviewIndex(0);
@@ -1452,8 +1440,6 @@ function ResultsDashboard({
   leaderboardTick,
   sessionId,
   aiUnlocked,
-  aiUpsellAmountLabel,
-  onAiAmountLabel,
   onAiUnlocked,
   onOpenReview,
   onBackFromReview,
@@ -1472,14 +1458,15 @@ function ResultsDashboard({
   leaderboardTick: number;
   sessionId: string | null;
   aiUnlocked: boolean;
-  aiUpsellAmountLabel: string;
-  onAiAmountLabel: (label: string) => void;
   onAiUnlocked: () => void;
   onOpenReview: () => void;
   onBackFromReview: () => void;
   onResetSameName: () => void;
   onResetOtherName: () => void;
 }) {
+  const { locale } = useIqLocale();
+  const paywall = iqCheckoutCopy(locale);
+  const gateCopy = iqUnlockGateCopy(locale);
   const pctCopy = percentilePlainLanguage(result.percentile);
   const consistency = sessionConsistencyLabel(result.diagnosis);
   const consistencyToneClass =
@@ -1844,16 +1831,14 @@ function ResultsDashboard({
           <IqUnlockCard
             sessionId={sessionId}
             itemType="ai_upsell"
-            amountLabel={aiUpsellAmountLabel}
-            onAmountLabel={onAiAmountLabel}
+            amountLabel={paywall.aiLabel}
             onUnlocked={(_paymentId, flags) => {
               if (flags?.aiUnlocked) onAiUnlocked();
             }}
             compact
           />
           <p className="text-center text-xs text-zinc-600">
-            O assistente de IA fica disponível depois deste complemento — seu
-            resultado e o Hall of Fame já estão liberados.
+            {gateCopy.aiNote}
           </p>
         </div>
       ) : null}
