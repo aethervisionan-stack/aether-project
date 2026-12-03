@@ -19,10 +19,11 @@ const repoRoot = path.resolve(dir, "../..");
 const voiceoverPath = path.join(dir, "voiceover.txt");
 const outputDir = path.join(dir, "output");
 const outputPath = path.join(outputDir, "voiceover.mp3");
+const subtitlePath = path.join(outputDir, "voiceover.vtt");
 
 /** Same neural voice the TikTok generator uses for a lighter PT-BR read. */
 const EDGE_VOICE = "pt-BR-ThalitaMultilingualNeural";
-const EDGE_RATE = "+0%";
+const EDGE_RATE = "-8%";
 const EDGE_PITCH = "+0Hz";
 
 const ELEVEN_MODEL = "eleven_multilingual_v2";
@@ -165,6 +166,8 @@ async function edgeNeural(): Promise<void> {
       voiceoverPath,
       "--write-media",
       outputPath,
+      "--write-subtitles",
+      subtitlePath,
       "--no-progress",
     ],
     { cwd: repoRoot, timeout: 90_000 },
@@ -188,6 +191,9 @@ async function openAi(text: string, apiKey: string): Promise<Buffer> {
 async function main() {
   const text = (await readFile(voiceoverPath, "utf8")).trim();
   if (!text) throw new Error(`Empty script: ${voiceoverPath}`);
+  if (/R\$|\bum real\b|gratuit|\bpago\b|\bpix\b|preço|preco/i.test(text)) {
+    throw new Error("Voiceover includes a forbidden price or payment word.");
+  }
 
   const elevenKey = process.env.ELEVENLABS_API_KEY?.trim();
   const openAiKey = process.env.OPENAI_API_KEY?.trim();
