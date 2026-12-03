@@ -29,3 +29,7 @@ venv/
 client/dist/
 client/.vite/
 client/node_modules/
+
+# Exclusive local port claim
+.cursor/dev-port-*.lock
+
