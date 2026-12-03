@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       locale: "pt-BR",
-      // Stripe SDK v23+: prefer allowed_payment_method_types (card only).
+      // SDK v23 create params use allowed_*; card-only filter.
       allowed_payment_method_types: ["card"],
       ...(emailCliente ? { customer_email: emailCliente } : {}),
       client_reference_id: siteId,
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
           quantity: 1,
           price_data: {
             currency: "brl",
-            unit_amount: 15000,
+            unit_amount: 15000, // R$ 150 ativação + domínio
             product_data: {
               name: `Ativação + registro do domínio ${dominio}`,
               description: `Setup e 1º mês para ${nomeEmpresa}`,
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
           quantity: 1,
           price_data: {
             currency: "brl",
-            unit_amount: 5000,
+            unit_amount: 5000, // R$ 50/mês manutenção
             recurring: { interval: "month" },
             product_data: {
               name: "Manutenção mensal do site",

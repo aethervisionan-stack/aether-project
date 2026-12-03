@@ -1,0 +1,76 @@
+import { NextResponse } from "next/server";
+import { activateSiteAfterPayment } from "@/lib/saas/activate-site";
+import { getStripe } from "@/lib/saas/stripe";
+
+export const runtime = "nodejs";
+
+/**
+ * Client-side success return: retrieve Checkout Session and activate if paid.
+ * Complements the webhook for local/dev when webhooks are delayed or missing.
+ */
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json().catch(() => ({}))) as {
+      session_id?: string;
+      sessionId?: string;
+    };
+    const sessionId = String(body.session_id || body.sessionId || "").trim();
+    if (!sessionId) {
+      return NextResponse.json(
+        { error: "session_id é obrigatório." },
+        { status: 400 },
+      );
+    }
+
+    const stripe = getStripe();
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+
+    const siteId = String(
+      session.metadata?.siteId ||
+        session.metadata?.site_id ||
+        session.client_reference_id ||
+        "",
+    ).trim();
+    const dominio = String(session.metadata?.dominio || "").trim();
+
+    if (!siteId) {
+      return NextResponse.json(
+        { error: "Sessão sem siteId nos metadados." },
+        { status: 400 },
+      );
+    }
+
+    const paid =
+      session.payment_status === "paid" ||
+      session.payment_status === "no_payment_required" ||
+      session.status === "complete";
+
+    if (!paid) {
+      return NextResponse.json({
+        ok: false,
+        paid: false,
+        payment_status: session.payment_status,
+        status: session.status,
+        siteId,
+        message: "Pagamento ainda não confirmado nesta sessão.",
+      });
+    }
+
+    const result = await activateSiteAfterPayment({ siteId, dominio });
+
+    return NextResponse.json({
+      ok: true,
+      paid: true,
+      payment_status: session.payment_status,
+      siteId: result.site.id,
+      dominio: result.dominio,
+      status_pagamento: result.site.status_pagamento,
+      codigo_acesso: result.codigo_acesso,
+      mensagem: result.mensagem,
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Falha ao verificar sessão Stripe.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

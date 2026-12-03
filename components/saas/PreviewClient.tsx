@@ -73,17 +73,84 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       setCancelNotice(true);
       return;
     }
-    if (flag === "sucesso") {
+    if (flag !== "sucesso") return;
+
+    const sessionId = search.get("session_id") || "";
+    let cancelled = false;
+
+    async function confirmStripeSession() {
       setActivationBanner(
-        "Pagamento recebido! Estamos ativando seu domínio — atualize em alguns segundos se o status ainda estiver pendente.",
+        "Pagamento recebido! Confirmando com o Stripe e ativando seu domínio…",
       );
-      if (!authUser) setShowSaveAccess(true);
-      // Soft refresh site status from server after webhook race.
-      void fetch(`/api/painel/me`, { cache: "no-store" })
-        .then(() => router.refresh())
-        .catch(() => undefined);
+      try {
+        if (sessionId) {
+          const res = await fetch("/api/stripe/verify-session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: sessionId }),
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            paid?: boolean;
+            error?: string;
+            status_pagamento?: string;
+            dominio?: string;
+            codigo_acesso?: string;
+            mensagem?: string;
+          };
+          if (!cancelled && res.ok && data.ok && data.paid) {
+            setSite((prev) => ({
+              ...prev,
+              status_pagamento: data.status_pagamento || "ativo",
+              dominio: data.dominio || prev.dominio,
+              conteudo_json: withContentDefaults(
+                {
+                  ...prev.conteudo_json,
+                  dominio_status: "ativo",
+                  assinatura_status: "ativa",
+                  codigo_acesso:
+                    data.codigo_acesso || prev.conteudo_json.codigo_acesso,
+                },
+                { cidade: prev.cidade, estilo: prev.estilo },
+              ),
+            }));
+            const base =
+              data.mensagem ||
+              `Seu domínio ${data.dominio || site.dominio} foi reservado e estará no ar em instantes!`;
+            setActivationBanner(
+              data.codigo_acesso
+                ? `${base} Guarde seu acesso ao Painel: /painel • Código: ${data.codigo_acesso}`
+                : base,
+            );
+            if (!authUser) setShowSaveAccess(true);
+            router.refresh();
+            return;
+          }
+          if (!cancelled) {
+            setActivationBanner(
+              data.error ||
+                "Pagamento registrado — se o status ainda estiver pendente, aguarde o webhook ou atualize a página.",
+            );
+          }
+        } else if (!cancelled) {
+          setActivationBanner(
+            "Pagamento recebido! Atualize em alguns segundos se o status ainda estiver pendente.",
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setActivationBanner(
+            "Pagamento recebido, mas a confirmação automática falhou. Atualize a página em instantes.",
+          );
+        }
+      }
     }
-  }, [search, authUser, router]);
+
+    void confirmStripeSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [search, authUser, router, site.dominio]);
 
   async function startStripeCheckout() {
     setStripeLoading(true);

@@ -4,7 +4,12 @@ let stripe: Stripe | null = null;
 
 export function getStripe(): Stripe {
   const key = String(process.env.STRIPE_SECRET_KEY || "").trim();
-  if (!key || key.includes("sua_") || key.startsWith("sk_test_xxx")) {
+  if (
+    !key ||
+    key.includes("sua_chave") ||
+    key === "sk_test_xxx" ||
+    key.startsWith("sk_test_xxx")
+  ) {
     throw new Error(
       "Configure STRIPE_SECRET_KEY no .env.local (chave secreta do Stripe).",
     );
