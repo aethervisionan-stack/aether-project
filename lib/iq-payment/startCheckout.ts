@@ -174,10 +174,14 @@ export async function startIqCheckout(
 
     if (quote.provider === "stripe") {
       if (!stripeSecretConfigured()) {
+        console.error("[iq-checkout] STRIPE_SECRET_KEY is not set");
         return {
           status: 503,
           body: {
-            error: "Stripe is not configured. Set STRIPE_SECRET_KEY.",
+            error:
+              quote.locale === "pt"
+                ? "Não foi possível iniciar o pagamento. Tente de novo."
+                : "Could not start checkout. Try again.",
             code: "MISSING_CREDENTIALS",
           },
         };

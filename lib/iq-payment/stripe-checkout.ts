@@ -12,17 +12,23 @@ import {
 
 const STRIPE_API = "https://api.stripe.com/v1";
 
+/** Computed access so the bundler does not inline the value at build time. */
+function readServerEnv(name: string): string {
+  const value = process.env[name];
+  return typeof value === "string" ? value.trim() : "";
+}
+
 export function stripeSecretKey(): string {
-  return (process.env.STRIPE_SECRET_KEY ?? "").trim();
+  return readServerEnv("STRIPE_SECRET_KEY");
 }
 
 export function stripeWebhookSecret(): string {
-  return (process.env.STRIPE_WEBHOOK_SECRET ?? "").trim();
+  return readServerEnv("STRIPE_WEBHOOK_SECRET");
 }
 
 /** Hosted Checkout does not send this to the browser. Read so the name stays wired. */
 export function stripePublishableKey(): string {
-  return (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "").trim();
+  return readServerEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY");
 }
 
 export function stripeSecretConfigured(): boolean {
@@ -86,9 +92,10 @@ export async function createStripeIqCheckout(input: {
   origin: string;
 }): Promise<StripeCheckoutCreated> {
   if (!stripeSecretConfigured()) {
-    const err = new Error(
-      "Stripe is not configured. Set STRIPE_SECRET_KEY.",
-    ) as Error & { status?: number };
+    console.error("[iq-stripe] STRIPE_SECRET_KEY is not set");
+    const err = new Error("Could not start checkout.") as Error & {
+      status?: number;
+    };
     err.status = 503;
     throw err;
   }
