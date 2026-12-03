@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     const arquiteturaRaw = String(
       form.get("arquitetura") || "impacto_local",
     ).trim();
-    const paletaRaw = String(form.get("paletaPreset") || "verde_esmeralda").trim();
+    const paletaRaw = String(form.get("paletaPreset") || "vermelho_apetite").trim();
     const corCustom = String(form.get("corPrimaria") || "").trim();
     const corSecundariaRaw = String(form.get("corSecundaria") || "").trim();
     const useLogoPalette =

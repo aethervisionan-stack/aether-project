@@ -30,6 +30,7 @@ import {
   type LojaTemplateTheme,
 } from "@/lib/saas/commerce";
 import { buildPixCopyPaste } from "@/lib/pix";
+import { inkOnBackground } from "@/lib/saas/personalization";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 import { waLink } from "@/components/saas/layouts/shared";
 import { MediaPlaceholder } from "@/components/saas/layouts/placeholders";
@@ -61,6 +62,7 @@ export function TransactionPanel({
     content.recursosVendas.includes("agendamento_online");
   const theme = themeProp || themeForTemplateLoja(content.templateLoja);
   const primary = content.corPrimaria || theme.accentFallback;
+  const onPrimary = inkOnBackground(primary);
   const secondary = content.corSecundaria || theme.accentFallback;
 
   const catalog = content.catalogo;
@@ -487,10 +489,10 @@ export function TransactionPanel({
                   }}
                   className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                     category === c
-                      ? "text-white"
+                      ? ""
                       : "border border-slate-200 bg-white text-slate-700"
                   }`}
-                  style={category === c ? { background: primary } : undefined}
+                  style={category === c ? { background: primary, color: onPrimary } : undefined}
                 >
                   {c}
                 </button>
@@ -649,8 +651,8 @@ export function TransactionPanel({
                               ? addToCartQuick(item.id)
                               : openDetail(item)
                           }
-                          className="absolute -bottom-2 -right-2 inline-flex size-9 items-center justify-center rounded-full text-white shadow-md"
-                          style={{ background: primary }}
+                          className="absolute -bottom-2 -right-2 inline-flex size-9 items-center justify-center rounded-full shadow-md"
+                          style={{ background: primary, color: onPrimary }}
                         >
                           <Plus className="size-4" strokeWidth={2.5} />
                         </button>
@@ -695,8 +697,8 @@ export function TransactionPanel({
                       "noopener,noreferrer",
                     );
                   }}
-                  className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white"
-                  style={{ background: primary }}
+                  className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold"
+                  style={{ background: primary, color: onPrimary }}
                 >
                   <Heart className="size-3.5" />
                   Enviar no WhatsApp
@@ -768,8 +770,8 @@ export function TransactionPanel({
             <button
               type="button"
               onClick={confirmSchedule}
-              className="mt-5 rounded-full px-5 py-3 text-sm font-bold text-white"
-              style={{ background: primary }}
+              className="mt-5 rounded-full px-5 py-3 text-sm font-bold"
+              style={{ background: primary, color: onPrimary }}
             >
               Confirmar no WhatsApp
             </button>
@@ -855,8 +857,8 @@ export function TransactionPanel({
                 <button
                   type="button"
                   onClick={confirmDetailAdd}
-                  className="flex-1 rounded-2xl px-4 py-3 text-sm font-bold text-white"
-                  style={{ background: primary }}
+                  className="flex-1 rounded-2xl px-4 py-3 text-sm font-bold"
+                  style={{ background: primary, color: onPrimary }}
                 >
                   Adicionar · {formatBRL(detailItem.preco * detailQty)}
                 </button>
@@ -890,8 +892,8 @@ export function TransactionPanel({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-bold text-white shadow-lg"
-              style={{ background: primary }}
+              className="flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-bold shadow-lg"
+              style={{ background: primary, color: onPrimary }}
             >
               <span className="inline-flex items-center gap-2">
                 <ShoppingBag className="size-4" />
@@ -1033,11 +1035,13 @@ export function TransactionPanel({
                       onClick={() => setPayMethod(id)}
                       className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
                         payMethod === id
-                          ? "border-transparent text-white"
+                          ? "border-transparent"
                           : "border-slate-200"
                       }`}
                       style={
-                        payMethod === id ? { background: primary } : undefined
+                        payMethod === id
+                          ? { background: primary, color: onPrimary }
+                          : undefined
                       }
                     >
                       {label}
@@ -1099,8 +1103,8 @@ export function TransactionPanel({
                 type="button"
                 disabled={lines.length === 0 || confirming}
                 onClick={() => void confirmOrder()}
-                className="w-full rounded-2xl px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
-                style={{ background: primary }}
+                className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
+                style={{ background: primary, color: onPrimary }}
               >
                 {confirming
                   ? "Confirmando pagamento…"

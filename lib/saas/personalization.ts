@@ -84,22 +84,49 @@ export const ARQUITETURAS: {
   },
 ];
 
+/** Readable ink color on a solid brand fill (WCAG-minded heuristics). */
+export function inkOnBackground(hex: string): string {
+  const raw = String(hex || "").replace("#", "").trim();
+  const full =
+    raw.length === 3
+      ? raw
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : raw;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return "#FFFFFF";
+  const r = Number.parseInt(full.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(full.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(full.slice(4, 6), 16) / 255;
+  const lin = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  // Light fills (gold/yellow) → near-black; dark/saturated (red) → white.
+  return L > 0.45 ? "#111827" : "#FFFFFF";
+}
+
 /** Top scientific conversion palettes (wizard + Edit Studio). */
 export const PALETAS_ALTA_CONVERSAO: {
   id: Exclude<PaletaPreset, "custom">;
   title: string;
   primary: string;
   secondary: string;
+  /** Text/icon color on primary fill */
+  onPrimary: string;
+  /** Text/icon color on secondary fill */
+  onSecondary: string;
   psychology: string;
   badge?: string;
 }[] = [
   {
     id: "vermelho_apetite",
-    title: "Vermelho Apetite",
+    title: "Vermelho & Amarelo Apetite",
     primary: "#EA1D2C",
-    secondary: "#16A34A",
+    secondary: "#F59E0B",
+    onPrimary: "#FFFFFF",
+    onSecondary: "#111827",
     psychology:
-      "Vermelho estimula o apetite; verde transmite frescor e confiança no pedido.",
+      "Combinação clássica do fast-food: o vermelho desperta o apetite e a urgência, enquanto o amarelo estimula a energia e a compra rápida.",
     badge: "Mais Vendido",
   },
   {
@@ -107,6 +134,8 @@ export const PALETAS_ALTA_CONVERSAO: {
     title: "Laranja Urgência",
     primary: "#FF6A00",
     secondary: "#1F2937",
+    onPrimary: "#FFFFFF",
+    onSecondary: "#FFFFFF",
     psychology:
       "Laranja acelera a decisão; combina com delivery rápido e promoções.",
   },
@@ -115,6 +144,8 @@ export const PALETAS_ALTA_CONVERSAO: {
     title: "Preto Gourmet",
     primary: "#111827",
     secondary: "#D4A017",
+    onPrimary: "#FFFFFF",
+    onSecondary: "#111827",
     psychology:
       "Preto e dourado sugerem premium, exclusividade e ticket médio maior.",
   },
@@ -123,6 +154,8 @@ export const PALETAS_ALTA_CONVERSAO: {
     title: "Azul Confiança",
     primary: "#2563EB",
     secondary: "#0F172A",
+    onPrimary: "#FFFFFF",
+    onSecondary: "#FFFFFF",
     psychology:
       "Azul transmite segurança e profissionalismo — forte em serviços e assinaturas.",
   },
@@ -202,18 +235,46 @@ export function paletteFromPreset(
   preset: PaletaPreset,
   customPrimary?: string,
   customSecondary?: string,
-): { primary: string; secondary: string } {
+): {
+  primary: string;
+  secondary: string;
+  onPrimary: string;
+  onSecondary: string;
+} {
   if (preset === "custom" && customPrimary) {
+    const secondary = customSecondary || "#0f172a";
     return {
       primary: customPrimary,
-      secondary: customSecondary || "#0f172a",
+      secondary,
+      onPrimary: inkOnBackground(customPrimary),
+      onSecondary: inkOnBackground(secondary),
     };
   }
-  const found =
-    PALETAS_ALTA_CONVERSAO.find((p) => p.id === preset) ||
-    LEGACY_PALETAS.find((p) => p.id === preset) ||
-    PALETAS_ALTA_CONVERSAO[0];
-  return { primary: found.primary, secondary: found.secondary };
+  const foundConv = PALETAS_ALTA_CONVERSAO.find((p) => p.id === preset);
+  if (foundConv) {
+    return {
+      primary: foundConv.primary,
+      secondary: foundConv.secondary,
+      onPrimary: foundConv.onPrimary,
+      onSecondary: foundConv.onSecondary,
+    };
+  }
+  const legacy = LEGACY_PALETAS.find((p) => p.id === preset);
+  if (legacy) {
+    return {
+      primary: legacy.primary,
+      secondary: legacy.secondary,
+      onPrimary: inkOnBackground(legacy.primary),
+      onSecondary: inkOnBackground(legacy.secondary),
+    };
+  }
+  const fallback = PALETAS_ALTA_CONVERSAO[0];
+  return {
+    primary: fallback.primary,
+    secondary: fallback.secondary,
+    onPrimary: fallback.onPrimary,
+    onSecondary: fallback.onSecondary,
+  };
 }
 
 export function estiloFromArquitetura(arch: ArquiteturaSite): EstiloSite {

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { formatBRL } from "@/lib/saas/commerce";
+import { inkOnBackground } from "@/lib/saas/personalization";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 
 export function digitsOnly(value: string): string {
@@ -42,8 +43,8 @@ export function UrgencyBar({
   if (!content.modulos.includes("urgencia")) return null;
   return (
     <div
-      className="px-4 py-2 text-center text-xs font-semibold text-white sm:text-sm"
-      style={{ background: primary }}
+      className="px-4 py-2 text-center text-xs font-semibold sm:text-sm"
+      style={{ background: primary, color: inkOnBackground(primary) }}
     >
       {content.urgenciaTexto}
     </div>
@@ -98,8 +99,11 @@ export function ModulesBlock({
                   <h3 className="text-lg font-semibold">{item.nome}</h3>
                   {item.destaque && (
                     <span
-                      className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white"
-                      style={{ background: primary }}
+                      className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                      style={{
+                        background: primary,
+                        color: inkOnBackground(primary),
+                      }}
                     >
                       Destaque
                     </span>
@@ -118,8 +122,11 @@ export function ModulesBlock({
                   )}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-4 inline-flex rounded-full px-4 py-2 text-sm font-bold text-white"
-                  style={{ background: primary }}
+                  className="mt-4 inline-flex rounded-full px-4 py-2 text-sm font-bold"
+                  style={{
+                    background: primary,
+                    color: inkOnBackground(primary),
+                  }}
                 >
                   Pedir no WhatsApp
                 </a>
@@ -189,8 +196,11 @@ export function ModulesBlock({
             {content.comoFunciona.map((passo, i) => (
               <div key={passo.titulo} className={`rounded-3xl p-5 ${card}`}>
                 <span
-                  className="mb-3 inline-flex size-8 items-center justify-center rounded-full text-sm font-bold text-white"
-                  style={{ background: primary }}
+                  className="mb-3 inline-flex size-8 items-center justify-center rounded-full text-sm font-bold"
+                  style={{
+                    background: primary,
+                    color: inkOnBackground(primary),
+                  }}
                 >
                   {i + 1}
                 </span>
@@ -235,8 +245,11 @@ export function ModulesBlock({
                     )}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-5 inline-flex rounded-full px-4 py-2 text-sm font-bold text-white"
-                    style={{ background: primary }}
+                    className="mt-5 inline-flex rounded-full px-4 py-2 text-sm font-bold"
+                    style={{
+                      background: primary,
+                      color: inkOnBackground(primary),
+                    }}
                   >
                     Escolher no WhatsApp
                   </a>
@@ -262,13 +275,18 @@ export function ModulesBlock({
                   onClick={() => setCalcChoice(i)}
                   className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left text-sm transition ${
                     calcChoice === i
-                      ? "border-transparent text-white"
+                      ? "border-transparent"
                       : dark
                         ? "border-white/10"
                         : "border-slate-200"
                   }`}
                   style={
-                    calcChoice === i ? { background: primary } : undefined
+                    calcChoice === i
+                      ? {
+                          background: primary,
+                          color: inkOnBackground(primary),
+                        }
+                      : undefined
                   }
                 >
                   <span className="font-semibold">{op.label}</span>
@@ -283,8 +301,11 @@ export function ModulesBlock({
               )}
               target="_blank"
               rel="noreferrer"
-              className="mt-5 inline-flex rounded-full px-5 py-3 text-sm font-bold text-white"
-              style={{ background: primary }}
+              className="mt-5 inline-flex rounded-full px-5 py-3 text-sm font-bold"
+              style={{
+                background: primary,
+                color: inkOnBackground(primary),
+              }}
             >
               Pedir orçamento no WhatsApp
             </a>

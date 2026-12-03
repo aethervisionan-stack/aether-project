@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock3, MapPin, MessageCircle, Phone } from "lucide-react";
+import { inkOnBackground } from "@/lib/saas/personalization";
 import {
   FloatingWhatsApp,
   GalleryLightbox,
@@ -15,6 +16,7 @@ import {
 export function ImpactoLocalLayout({ site, content }: LayoutProps) {
   const primary = content.corPrimaria;
   const secondary = content.corSecundaria;
+  const onPrimary = inkOnBackground(primary);
   const logo = site.imagens_urls?.[0];
   const gallery = site.imagens_urls?.slice(1) || [];
   const hero = gallery[0] || logo;
@@ -51,8 +53,8 @@ export function ImpactoLocalLayout({ site, content }: LayoutProps) {
               <img src={logo} alt="" className="size-12 rounded-xl object-cover" />
             ) : (
               <div
-                className="flex size-12 items-center justify-center rounded-xl text-sm font-bold text-white"
-                style={{ background: primary }}
+                className="flex size-12 items-center justify-center rounded-xl text-sm font-bold"
+                style={{ background: primary, color: onPrimary }}
               >
                 {site.nome_empresa.slice(0, 2).toUpperCase()}
               </div>
@@ -69,8 +71,8 @@ export function ImpactoLocalLayout({ site, content }: LayoutProps) {
             href={waLink(site.whatsapp, content.ctaTexto)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow"
-            style={{ background: primary }}
+            className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow"
+            style={{ background: primary, color: onPrimary }}
           >
             <MessageCircle className="size-4" />
             Chamar agora
@@ -95,8 +97,8 @@ export function ImpactoLocalLayout({ site, content }: LayoutProps) {
       <section className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
         <div>
           <span
-            className="mb-3 inline-flex rounded-md px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-white"
-            style={{ background: primary }}
+            className="mb-3 inline-flex rounded-md px-2.5 py-1 text-xs font-bold uppercase tracking-wide"
+            style={{ background: primary, color: onPrimary }}
           >
             Referência em {city}
           </span>
@@ -111,8 +113,8 @@ export function ImpactoLocalLayout({ site, content }: LayoutProps) {
               href={waLink(site.whatsapp, content.ctaTexto)}
               target="_blank"
               rel="noreferrer"
-              className="rounded-xl px-6 py-3 text-sm font-bold text-white"
-              style={{ background: primary }}
+              className="rounded-xl px-6 py-3 text-sm font-bold"
+              style={{ background: primary, color: onPrimary }}
             >
               {content.ctaTexto}
             </a>
@@ -176,8 +178,8 @@ export function ImpactoLocalLayout({ site, content }: LayoutProps) {
                   )}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-4 inline-flex rounded-lg px-3 py-2 text-sm font-bold text-white"
-                  style={{ background: primary }}
+                  className="mt-4 inline-flex rounded-lg px-3 py-2 text-sm font-bold"
+                  style={{ background: primary, color: onPrimary }}
                 >
                   Solicitar orçamento no WhatsApp
                 </a>

@@ -93,7 +93,7 @@ export function SiteGeneratorForm() {
   const [paletaPreset, setPaletaPreset] =
     useState<PaletaPreset>("vermelho_apetite");
   const [corCustom, setCorCustom] = useState("#EA1D2C");
-  const [corSecundaria, setCorSecundaria] = useState("#16A34A");
+  const [corSecundaria, setCorSecundaria] = useState("#F59E0B");
   const [useLogoPalette, setUseLogoPalette] = useState(false);
   const [logoPalette, setLogoPalette] = useState<{
     primary: string;

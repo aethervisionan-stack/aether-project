@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageCircle, ShieldCheck, Zap } from "lucide-react";
+import { inkOnBackground } from "@/lib/saas/personalization";
 import {
   FloatingWhatsApp,
   GalleryLightbox,
@@ -15,6 +16,8 @@ import {
 export function TechConversaoLayout({ site, content }: LayoutProps) {
   const primary = content.corPrimaria;
   const secondary = content.corSecundaria;
+  const onPrimary = inkOnBackground(primary);
+  const onSecondary = inkOnBackground(secondary);
   const logo = site.imagens_urls?.[0];
   const gallery = site.imagens_urls?.slice(1) || [];
   const hero = gallery[0] || logo;
@@ -40,8 +43,8 @@ export function TechConversaoLayout({ site, content }: LayoutProps) {
               <img src={logo} alt="" className="size-9 rounded-lg object-cover" />
             ) : (
               <div
-                className="flex size-9 items-center justify-center rounded-lg text-xs font-bold text-white"
-                style={{ background: primary }}
+                className="flex size-9 items-center justify-center rounded-lg text-xs font-bold"
+                style={{ background: primary, color: onPrimary }}
               >
                 {site.nome_empresa.slice(0, 2).toUpperCase()}
               </div>
@@ -52,9 +55,10 @@ export function TechConversaoLayout({ site, content }: LayoutProps) {
             href={waLink(site.whatsapp, content.ctaTexto)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold"
             style={{
               background: `linear-gradient(120deg, ${primary}, ${secondary})`,
+              color: onPrimary,
             }}
           >
             <MessageCircle className="size-3.5" />
@@ -90,8 +94,8 @@ export function TechConversaoLayout({ site, content }: LayoutProps) {
                 href={waLink(site.whatsapp, content.ctaTexto)}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full px-6 py-3 text-sm font-bold text-white shadow-lg"
-                style={{ background: primary }}
+                className="rounded-full px-6 py-3 text-sm font-bold shadow-lg"
+                style={{ background: primary, color: onPrimary }}
               >
                 {content.ctaTexto}
               </a>
@@ -138,8 +142,11 @@ export function TechConversaoLayout({ site, content }: LayoutProps) {
           {content.diferenciais.map((item, i) => (
             <div key={item} className="flex items-center gap-3">
               <span
-                className="flex size-9 items-center justify-center rounded-xl text-white"
-                style={{ background: i === 1 ? secondary : primary }}
+                className="flex size-9 items-center justify-center rounded-xl"
+                style={{
+                  background: i === 1 ? secondary : primary,
+                  color: i === 1 ? onSecondary : onPrimary,
+                }}
               >
                 <ShieldCheck className="size-4" />
               </span>

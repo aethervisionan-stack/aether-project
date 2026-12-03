@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageCircle } from "lucide-react";
+import { inkOnBackground } from "@/lib/saas/personalization";
 import {
   FloatingWhatsApp,
   GalleryLightbox,
@@ -15,6 +16,7 @@ import {
 export function EditorialLuxoLayout({ site, content }: LayoutProps) {
   const primary = content.corPrimaria;
   const secondary = content.corSecundaria;
+  const onPrimary = inkOnBackground(primary);
   const logo = site.imagens_urls?.[0];
   const gallery = site.imagens_urls?.slice(1) || [];
   const hero = gallery[0] || logo;
@@ -40,8 +42,8 @@ export function EditorialLuxoLayout({ site, content }: LayoutProps) {
               <img src={logo} alt="" className="size-11 rounded-full object-cover" />
             ) : (
               <div
-                className="flex size-11 items-center justify-center rounded-full text-sm font-bold text-white"
-                style={{ background: primary }}
+                className="flex size-11 items-center justify-center rounded-full text-sm font-bold"
+                style={{ background: primary, color: onPrimary }}
               >
                 {site.nome_empresa.slice(0, 2).toUpperCase()}
               </div>
@@ -78,8 +80,8 @@ export function EditorialLuxoLayout({ site, content }: LayoutProps) {
             href={waLink(site.whatsapp, content.ctaTexto)}
             target="_blank"
             rel="noreferrer"
-            className="rounded-full px-7 py-3 text-sm font-semibold text-white"
-            style={{ background: primary }}
+            className="rounded-full px-7 py-3 text-sm font-semibold"
+            style={{ background: primary, color: onPrimary }}
           >
             {content.ctaTexto}
           </a>
