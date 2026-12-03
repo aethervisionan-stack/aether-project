@@ -91,7 +91,9 @@ export async function POST(req: Request) {
     const webhookUrl = `${appUrl}/api/infinitepay/webhook`;
 
     if (infinitepaySimulateLocal(handle)) {
-      const url = `${appUrl}/?payment_return=1&order_nsu=${encodeURIComponent(order_nsu)}&transaction_nsu=SIM_${Date.now()}&slug=sim-local&capture_method=pix&simulated=1`;
+      // Pending sim checkout only — NEVER a payment_return with paid-looking params.
+      // Clicking pay must not unlock; user confirms (or cancels) on the sim screen.
+      const url = `${appUrl}/?infinitepay_sim_checkout=1&order_nsu=${encodeURIComponent(order_nsu)}&tier=${encodeURIComponent(tier)}`;
       await putInfinitePayOrderAsync({
         order_nsu,
         tier,
@@ -109,6 +111,7 @@ export async function POST(req: Request) {
         amountCentavos: meta.priceCentavos,
         amountLabel: meta.amountLabel,
         tier,
+        simulated: true,
       });
     }
 

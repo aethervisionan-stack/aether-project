@@ -21,7 +21,8 @@ type Body = {
   order_nsu?: unknown;
   transaction_nsu?: unknown;
   slug?: unknown;
-  simulated?: unknown;
+  /** Explicit confirm from local sim checkout UI — never trust URL forges alone. */
+  confirm_sim?: unknown;
 };
 
 function buildAuthHeaders(): HeadersInit {
@@ -68,6 +69,8 @@ export async function POST(req: Request) {
 
     const transaction_nsu = pickString(body.transaction_nsu);
     const slug = pickString(body.slug);
+    const confirmSim =
+      body.confirm_sim === true || body.confirm_sim === "1";
     const tierFromNsu = extractTierFromOrderNsu(order_nsu);
     const local = await getInfinitePayOrderAsync(order_nsu);
 
@@ -87,29 +90,41 @@ export async function POST(req: Request) {
       });
     }
 
-    const wantsSimComplete =
-      Boolean(transaction_nsu) &&
-      (infinitepaySimulateLocal() ||
-        body.simulated === true ||
-        body.simulated === "1" ||
-        local?.simulated ||
-        Boolean(transaction_nsu?.startsWith("SIM_")));
-
-    // Local simulated checkout — only when redirect params are present
-    // (opening the sim checkout URL), never on bare order_nsu poll.
-    if (wantsSimComplete) {
+    // Local simulated checkout: ONLY after explicit confirm_sim from the sim UI,
+    // with server-side simulate enabled and a known simulated order in the store.
+    // Never trust client URL forges (simulated=1, SIM_* transaction_nsu alone).
+    if (confirmSim) {
+      if (!infinitepaySimulateLocal()) {
+        return NextResponse.json(
+          {
+            paid: false,
+            error: "Simulação local desabilitada neste ambiente",
+          },
+          { status: 403 },
+        );
+      }
+      if (!local?.simulated || local.status !== "created") {
+        return NextResponse.json(
+          {
+            paid: false,
+            error: "Pedido simulado inválido ou já processado",
+          },
+          { status: 400 },
+        );
+      }
       const tier =
         tierFromNsu ??
-        (parseInfinitePayTier(local?.tier) as InfinitePayTier | null);
+        (parseInfinitePayTier(local.tier) as InfinitePayTier | null);
       if (!tier) {
         return NextResponse.json(
           { paid: false, error: "tier não encontrado no order_nsu" },
           { status: 400 },
         );
       }
+      const simTxn = `SIM_CONFIRMED_${Date.now()}`;
       await markInfinitePayPaidAsync(order_nsu, {
-        transaction_nsu: transaction_nsu ?? undefined,
-        slug: slug ?? undefined,
+        transaction_nsu: simTxn,
+        slug: "sim-local",
       });
       return NextResponse.json({
         paid: true,
@@ -117,6 +132,18 @@ export async function POST(req: Request) {
         order_nsu,
         simulated: true,
         amount: expectedAmountForTier(tier),
+      });
+    }
+
+    // Simulated orders never unlock via forged payment_return params —
+    // only confirm_sim (above) or a later store paid mark.
+    if (local?.simulated) {
+      return NextResponse.json({
+        paid: false,
+        pending: true,
+        order_nsu,
+        tier: tierFromNsu ?? parseInfinitePayTier(local.tier) ?? null,
+        simulated: true,
       });
     }
 

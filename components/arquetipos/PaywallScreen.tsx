@@ -23,6 +23,10 @@ type Props = {
   verifyError?: string | null;
   onRetryVerify?: () => void;
   onBackFromVerify?: () => void;
+  /** Local InfinitePay simulate — pending confirm (not paid yet). */
+  simCheckout?: { order_nsu: string; tier: string | null } | null;
+  onConfirmSimCheckout?: () => void;
+  onCancelSimCheckout?: () => void;
 };
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -103,6 +107,9 @@ export function PaywallScreen({
   verifyError = null,
   onRetryVerify,
   onBackFromVerify,
+  simCheckout = null,
+  onConfirmSimCheckout,
+  onCancelSimCheckout,
 }: Props) {
   const reduce = useReducedMotion();
   const dominant = result.dominants[0]?.profile ?? null;
@@ -208,6 +215,50 @@ export function PaywallScreen({
       setError(err instanceof Error ? err.message : "Erro ao iniciar pagamento");
       setLoading(false);
     }
+  }
+
+  if (simCheckout) {
+    return (
+      <section className="cine-sanctuary-band relative mx-auto min-h-[100dvh] w-full max-w-2xl px-5 pb-16 pt-12">
+        <SanctuaryBackdrop opacity={0.28} />
+        <div className="relative z-10 flex flex-col items-center py-20 text-center">
+          <p className="cart-display text-[11px] uppercase tracking-[0.32em] text-[color:var(--cart-copper)]">
+            Checkout simulado
+          </p>
+          <h1 className="cart-display mt-4 text-2xl text-[color:var(--cine-ink)]">
+            InfinitePay (local)
+          </h1>
+          <p className="mt-3 max-w-sm text-sm text-[color:var(--cart-muted)]">
+            Credenciais InfinitePay ausentes neste ambiente. O diagnóstico
+            permanece bloqueado até você confirmar o pagamento simulado — ou
+            cancele para voltar ao paywall.
+          </p>
+          <p className="mt-2 max-w-sm break-all text-[10px] text-[color:var(--cart-dim)]">
+            {simCheckout.order_nsu}
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            {onConfirmSimCheckout ? (
+              <button
+                type="button"
+                className="cart-cta rounded-sm px-5 py-3 text-sm font-semibold"
+                onClick={onConfirmSimCheckout}
+              >
+                Confirmar pagamento simulado
+              </button>
+            ) : null}
+            {onCancelSimCheckout ? (
+              <button
+                type="button"
+                className="rounded-sm border border-[color:var(--cart-border-soft)] px-5 py-3 text-sm text-[color:var(--cart-muted)] hover:border-[color:var(--cart-copper)]"
+                onClick={onCancelSimCheckout}
+              >
+                Cancelar
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    );
   }
 
   if (verifying) {

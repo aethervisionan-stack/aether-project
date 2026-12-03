@@ -63,6 +63,8 @@ export function isRealApiKey(key = infinitepayApiKey()): boolean {
  * A real API key wins over a missing/placeholder handle (docs: handle optional with key).
  * Never simulate on Vercel Production — missing creds must fail loudly instead of
  * returning a fake on-site URL that looks like "pay did nothing".
+ * Sim create-link returns a pending checkout screen; unlock requires confirm_sim
+ * on verify (never unlock on pay click / forged payment_return alone).
  */
 export function infinitepaySimulateLocal(
   handle = infinitepayHandle(),

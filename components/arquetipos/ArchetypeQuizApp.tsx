@@ -64,24 +64,42 @@ type ReturnParams = {
   order_nsu: string | null;
   transaction_nsu: string | null;
   slug: string | null;
-  simulated: boolean;
 };
+
+type SimCheckoutParams = {
+  order_nsu: string;
+  tier: string | null;
+};
+
+function readSimCheckoutParams(): SimCheckoutParams | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("infinitepay_sim_checkout") !== "1") return null;
+    const order_nsu = params.get("order_nsu");
+    if (!order_nsu) return null;
+    return {
+      order_nsu,
+      tier: params.get("tier"),
+    };
+  } catch {
+    return null;
+  }
+}
 
 function readReturnParams(): ReturnParams | null {
   try {
     const params = new URLSearchParams(window.location.search);
+    // Pending local sim checkout is NOT a payment return — do not auto-verify.
+    if (params.get("infinitepay_sim_checkout") === "1") return null;
     const paymentReturn =
       params.get("payment_return") === "1" ||
-      params.has("order_nsu") ||
-      params.has("transaction_nsu");
+      (params.has("order_nsu") &&
+        (params.has("transaction_nsu") || params.has("slug")));
     if (!paymentReturn) return null;
     return {
       order_nsu: params.get("order_nsu"),
       transaction_nsu: params.get("transaction_nsu"),
       slug: params.get("slug"),
-      simulated:
-        params.get("simulated") === "1" ||
-        Boolean(params.get("transaction_nsu")?.startsWith("SIM_")),
     };
   } catch {
     return null;
@@ -99,6 +117,8 @@ function cleanReturnUrl() {
       "capture_method",
       "receipt_url",
       "simulated",
+      "infinitepay_sim_checkout",
+      "tier",
     ].forEach((k) => params.delete(k));
     const next = params.toString();
     const url = `${window.location.pathname}${next ? `?${next}` : ""}${window.location.hash}`;
@@ -126,6 +146,9 @@ export function ArchetypeQuizApp() {
   );
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [simCheckout, setSimCheckout] = useState<SimCheckoutParams | null>(
+    null,
+  );
   const returnParamsRef = useRef<ReturnParams | null>(null);
   const verifyStartedRef = useRef(false);
 
@@ -208,9 +231,12 @@ export function ArchetypeQuizApp() {
   );
 
   const runVerify = useCallback(
-    async (params: ReturnParams) => {
+    async (
+      params: ReturnParams & { confirm_sim?: boolean },
+    ) => {
       setVerifying(true);
       setVerifyError(null);
+      setSimCheckout(null);
       setStage("paywall");
       try {
         const res = await fetch("/api/infinitepay/verify", {
@@ -220,7 +246,7 @@ export function ArchetypeQuizApp() {
             order_nsu: params.order_nsu,
             transaction_nsu: params.transaction_nsu,
             slug: params.slug,
-            simulated: params.simulated,
+            ...(params.confirm_sim ? { confirm_sim: true } : {}),
           }),
         });
         const data = (await res.json()) as {
@@ -255,6 +281,7 @@ export function ArchetypeQuizApp() {
     setIndex(0);
     setVerifying(false);
     setVerifyError(null);
+    setSimCheckout(null);
     verifyStartedRef.current = false;
     returnParamsRef.current = null;
     cleanReturnUrl();
@@ -326,6 +353,7 @@ export function ArchetypeQuizApp() {
       // ignore
     }
 
+    const simParams = readSimCheckoutParams();
     const returnParams = readReturnParams();
     returnParamsRef.current = returnParams;
 
@@ -360,8 +388,18 @@ export function ArchetypeQuizApp() {
       setAnswers(session.answers);
       setCustomAnswers(session.customAnswers ?? {});
       if (session.completed) {
-        setStage(grantsResult && !returnParams ? "result" : "paywall");
+        setStage(
+          grantsResult && !returnParams && !simParams ? "result" : "paywall",
+        );
       }
+    }
+
+    // Local sim: show pending checkout UI — stay locked until explicit confirm.
+    if (simParams) {
+      setSimCheckout(simParams);
+      setStage("paywall");
+      setUnlocked(false);
+      return;
     }
 
     if (returnParams && !verifyStartedRef.current) {
@@ -541,6 +579,22 @@ export function ArchetypeQuizApp() {
               onUnlocked={handleUnlocked}
               verifying={verifying}
               verifyError={verifyError}
+              simCheckout={simCheckout}
+              onConfirmSimCheckout={() => {
+                if (!simCheckout) return;
+                void runVerify({
+                  order_nsu: simCheckout.order_nsu,
+                  transaction_nsu: null,
+                  slug: null,
+                  confirm_sim: true,
+                });
+              }}
+              onCancelSimCheckout={() => {
+                setSimCheckout(null);
+                cleanReturnUrl();
+                setUnlocked(false);
+                setStage("paywall");
+              }}
               onRetryVerify={() => {
                 const p = returnParamsRef.current;
                 if (p) void runVerify(p);
