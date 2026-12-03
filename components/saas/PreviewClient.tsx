@@ -1,10 +1,12 @@
 "use client";
 
-import { Monitor, Smartphone } from "lucide-react";
+import { Loader2, Monitor, Smartphone } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CheckoutModal } from "@/components/saas/CheckoutModal";
+import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
 import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
+import { sanitizeDomainSlug, toComBrDomain } from "@/lib/saas/domain";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -16,6 +18,14 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingDomain, setEditingDomain] = useState(false);
+  const [domainDraft, setDomainDraft] = useState(
+    sanitizeDomainSlug(initialSite.dominio),
+  );
+  const [domainOk, setDomainOk] = useState(true);
+  const [savingDomain, setSavingDomain] = useState(false);
+  const [domainError, setDomainError] = useState<string | null>(null);
+  const [activationBanner, setActivationBanner] = useState<string | null>(null);
   const [liveContent, setLiveContent] = useState<ConteudoSite>(() =>
     withContentDefaults(initialSite.conteudo_json, {
       cidade: initialSite.cidade,
@@ -44,12 +54,45 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
   function applySavedSite(next: SiteRecord) {
     setSite(next);
+    setDomainDraft(sanitizeDomainSlug(next.dominio));
     setLiveContent(
       withContentDefaults(next.conteudo_json, {
         cidade: next.cidade,
         estilo: next.estilo,
       }),
     );
+  }
+
+  async function saveDomain() {
+    if (!domainOk) {
+      setDomainError("Escolha um domínio disponível antes de salvar.");
+      return;
+    }
+    setSavingDomain(true);
+    setDomainError(null);
+    try {
+      const fqdn = toComBrDomain(domainDraft);
+      const res = await fetch("/api/update-site", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: site.id, dominio: fqdn }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        site?: SiteRecord;
+      };
+      if (!res.ok || !data.site) {
+        throw new Error(data.error || "Não foi possível atualizar o domínio.");
+      }
+      applySavedSite(data.site);
+      setEditingDomain(false);
+    } catch (err) {
+      setDomainError(
+        err instanceof Error ? err.message : "Erro ao salvar domínio.",
+      );
+    } finally {
+      setSavingDomain(false);
+    }
   }
 
   return (
@@ -103,17 +146,84 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               </button>
             </div>
             {isPending && (
-              <button
-                type="button"
-                onClick={() => setCheckoutOpen(true)}
-                className="rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm"
-              >
-                Ativar domínio oficial
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingDomain((v) => !v);
+                    setDomainDraft(sanitizeDomainSlug(site.dominio));
+                    setDomainError(null);
+                  }}
+                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm"
+                >
+                  {editingDomain ? "Fechar domínio" : "Trocar domínio"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutOpen(true)}
+                  className="rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+                >
+                  Ativar domínio oficial
+                </button>
+              </>
             )}
           </div>
         </div>
+
+        {isPending && (
+          <div className="border-t border-emerald-100 bg-emerald-50/95 px-4 py-2.5 text-center text-sm text-emerald-950 sm:px-6">
+            Domínio oficial{" "}
+            <strong>{site.dominio}</strong> INCLUSO no plano — Ative agora por{" "}
+            <strong>R$ 150</strong> (1º mês + registro do domínio) e{" "}
+            <strong>R$ 50/mês</strong> nos próximos meses no cartão de crédito.
+          </div>
+        )}
       </div>
+
+      {editingDomain && isPending && (
+        <div className="mx-auto max-w-xl px-4 py-4 sm:px-6">
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+            <DomainAvailabilityField
+              label="Alterar domínio antes do pagamento"
+              value={domainDraft}
+              disabled={savingDomain}
+              onChange={(slug) => {
+                setDomainDraft(slug);
+                setDomainOk(false);
+              }}
+              onStatusChange={(status) => {
+                setDomainOk(status.disponivel === true);
+              }}
+            />
+            {domainError && (
+              <p className="mt-2 text-sm text-red-600">{domainError}</p>
+            )}
+            <button
+              type="button"
+              disabled={savingDomain || !domainOk}
+              onClick={() => void saveDomain()}
+              className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {savingDomain ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                  Salvando…
+                </>
+              ) : (
+                "Salvar domínio"
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activationBanner && (
+        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
+          <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
+            {activationBanner}
+          </p>
+        </div>
+      )}
 
       <div
         className={`mx-auto transition-all duration-300 ${
@@ -154,8 +264,25 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         siteId={site.id}
         dominio={site.dominio}
         onClose={() => setCheckoutOpen(false)}
-        onPublished={() => {
-          setSite((prev) => ({ ...prev, status_pagamento: "ativo" }));
+        onPublished={(payload) => {
+          setSite((prev) => ({
+            ...prev,
+            status_pagamento: "ativo",
+            dominio: payload?.dominio || prev.dominio,
+            conteudo_json: withContentDefaults(
+              {
+                ...prev.conteudo_json,
+                dominio_status:
+                  (payload?.dominio_status as ConteudoSite["dominio_status"]) ||
+                  "ativo",
+              },
+              { cidade: prev.cidade, estilo: prev.estilo },
+            ),
+          }));
+          setActivationBanner(
+            payload?.mensagem ||
+              `Seu domínio ${payload?.dominio || site.dominio} foi reservado e estará no ar em instantes!`,
+          );
           setCheckoutOpen(false);
         }}
       />

@@ -134,6 +134,8 @@ export type ConteudoSite = {
   tokenGateway: string;
   /** Optional WhatsApp Business API token (Completo) */
   tokenWhatsappApi: string;
+  /** Domain activation lifecycle after payment */
+  dominio_status: "pendente" | "registrando" | "ativo" | "erro";
 };
 
 export type SiteRecord = {
@@ -472,5 +474,17 @@ export function withContentDefaults(
     })(),
     tokenGateway: String(raw?.tokenGateway || "").trim(),
     tokenWhatsappApi: String(raw?.tokenWhatsappApi || "").trim(),
+    dominio_status: (() => {
+      const v = String(raw?.dominio_status || "pendente");
+      if (
+        v === "registrando" ||
+        v === "ativo" ||
+        v === "erro" ||
+        v === "pendente"
+      ) {
+        return v;
+      }
+      return "pendente";
+    })(),
   };
 }

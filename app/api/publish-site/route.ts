@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
+import { toComBrDomain } from "@/lib/saas/domain";
+import { provisionarDominioEApontarDNS } from "@/lib/saas/provision-domain";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { id?: string };
+    const body = (await request.json()) as {
+      id?: string;
+      dominio?: string;
+    };
     const id = body.id?.trim();
 
     if (!id) {
@@ -16,11 +21,43 @@ export async function POST(request: Request) {
     }
 
     const supabase = getSupabaseAdmin();
+    const { data: existing, error: fetchError } = await supabase
+      .from("sites")
+      .select("id, dominio, status_pagamento")
+      .eq("id", id)
+      .single();
+
+    if (fetchError || !existing) {
+      return NextResponse.json(
+        {
+          error:
+            fetchError?.message ||
+            "Não encontramos este site para publicar. Gere uma nova prévia.",
+        },
+        { status: 404 },
+      );
+    }
+
+    const dominio =
+      toComBrDomain(body.dominio || "") ||
+      toComBrDomain(existing.dominio) ||
+      existing.dominio;
+
+    const provision = await provisionarDominioEApontarDNS(id, dominio);
+
+    if (!provision.ok && !provision.site) {
+      return NextResponse.json(
+        { error: provision.mensagem || "Falha ao provisionar o domínio." },
+        { status: 500 },
+      );
+    }
+
+    // Payment confirm always flips status_pagamento to ativo when provision lands.
     const { data, error } = await supabase
       .from("sites")
-      .update({ status_pagamento: "ativo" })
+      .update({ status_pagamento: "ativo", dominio: provision.dominio })
       .eq("id", id)
-      .select("id, status_pagamento")
+      .select("id, status_pagamento, dominio, conteudo_json")
       .single();
 
     if (error || !data) {
@@ -37,6 +74,13 @@ export async function POST(request: Request) {
     return NextResponse.json({
       id: data.id,
       status_pagamento: data.status_pagamento,
+      dominio: data.dominio,
+      dominio_status: provision.dominio_status,
+      mensagem: provision.mensagem,
+      provision: {
+        registrar: provision.registrar,
+        vercel: provision.vercel,
+      },
     });
   } catch (err) {
     const message =

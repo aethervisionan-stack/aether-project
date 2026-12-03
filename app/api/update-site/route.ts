@@ -7,6 +7,7 @@ import {
   tipoSiteFromModo,
   type CatalogoProduto,
 } from "@/lib/saas/commerce";
+import { toComBrDomain } from "@/lib/saas/domain";
 import {
   estiloToTemplateLoja,
   parseCategoriasOrdem,
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
     let nomeEmpresa: string | undefined;
     let whatsapp: string | undefined;
     let cidade: string | undefined;
+    let dominio: string | undefined;
     const catalogPhotoByIndex = new Map<number, string>();
     const newGalleryFiles: { buffer: Buffer; contentType: string; name: string }[] =
       [];
@@ -76,9 +78,11 @@ export async function POST(request: Request) {
       const ne = String(form.get("nome_empresa") || "").trim();
       const wa = String(form.get("whatsapp") || "").trim();
       const ci = String(form.get("cidade") || "").trim();
+      const dom = String(form.get("dominio") || "").trim();
       if (ne) nomeEmpresa = ne;
       if (wa) whatsapp = wa;
       if (ci) cidade = ci;
+      if (dom) dominio = dom;
 
       const bucket = await ensureSiteImagesBucket(supabase);
       const storageEnabled = bucket.ok;
@@ -136,6 +140,7 @@ export async function POST(request: Request) {
         nome_empresa?: string;
         whatsapp?: string;
         cidade?: string;
+        dominio?: string;
       };
       id = String(body.id || "").trim();
       conteudoPartial = body.conteudo_json || {};
@@ -145,6 +150,7 @@ export async function POST(request: Request) {
       if (body.nome_empresa?.trim()) nomeEmpresa = body.nome_empresa.trim();
       if (body.whatsapp?.trim()) whatsapp = body.whatsapp.trim();
       if (body.cidade?.trim()) cidade = body.cidade.trim();
+      if (body.dominio?.trim()) dominio = body.dominio.trim();
     }
 
     if (!id) {
@@ -247,6 +253,10 @@ export async function POST(request: Request) {
     if (nomeEmpresa) patch.nome_empresa = nomeEmpresa;
     if (whatsapp) patch.whatsapp = whatsapp;
     if (cidade) patch.cidade = cidade;
+    if (dominio) {
+      const fqdn = toComBrDomain(dominio);
+      if (fqdn) patch.dominio = fqdn;
+    }
 
     const { data, error } = await supabase
       .from("sites")

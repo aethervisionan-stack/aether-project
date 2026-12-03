@@ -12,17 +12,12 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   ImagePlus,
   Loader2,
   Sparkles,
   X,
 } from "lucide-react";
-import {
-  looksGenericDomain,
-  sanitizeDomainSlug,
-  suggestDomainVariations,
-} from "@/lib/saas/domain";
+import { sanitizeDomainSlug } from "@/lib/saas/domain";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import { extractLogoPalette } from "@/lib/saas/logo-palette";
 import {
@@ -45,6 +40,7 @@ import {
 } from "@/lib/saas/personalization";
 import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
+import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
 
 type PreviewImage = {
   id: string;
@@ -115,7 +111,6 @@ export function SiteGeneratorForm() {
   const [extraImages, setExtraImages] = useState<PreviewImage[]>([]);
   const [domainOk, setDomainOk] = useState(false);
   const [checkingDomain, setCheckingDomain] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
   const [progress, setProgress] = useState(8);
@@ -139,30 +134,6 @@ export function SiteGeneratorForm() {
       window.clearInterval(progressTimer);
     };
   }, [loading]);
-
-  useEffect(() => {
-    if (!dominio.trim()) {
-      setDomainOk(false);
-      setCheckingDomain(false);
-      return;
-    }
-    setCheckingDomain(true);
-    setDomainOk(false);
-    const t = window.setTimeout(() => {
-      if (looksGenericDomain(dominio, nomeEmpresa)) {
-        setSuggestions(suggestDomainVariations(dominio, nomeEmpresa, cidade));
-      } else {
-        setSuggestions([]);
-      }
-      setDomainOk(true);
-      setCheckingDomain(false);
-    }, 550);
-    return () => window.clearTimeout(t);
-  }, [dominio, nomeEmpresa, cidade]);
-
-  function onDomainChange(value: string) {
-    setDominio(sanitizeDomainSlug(value));
-  }
 
   function applyNiche(chip: string) {
     setDescricao((prev) => {
@@ -241,8 +212,12 @@ export function SiteGeneratorForm() {
         setError("Escolha um dos 3 estilos visuais para continuar.");
       } else if (step === 2 && !logo) {
         setError("Envie a logo da empresa para continuar.");
+      } else if (step === 2 && checkingDomain) {
+        setError("Aguarde a verificação do domínio no Registro.br.");
       } else if (step === 2 && !domainOk) {
-        setError("Aguarde um instante enquanto validamos o domínio.");
+        setError(
+          "Escolha um domínio .com.br disponível (ou clique numa sugestão livre).",
+        );
       } else if (step === 4 && modoPrincipal === "loja" && !chavePix.trim()) {
         setError("Informe a chave Pix para receber pagamentos na loja.");
       } else {
@@ -599,47 +574,18 @@ export function SiteGeneratorForm() {
                 disabled={loading}
               />
             </Field>
-            <Field label="Domínio desejado">
-              <div className="flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                <input
-                  required
-                  value={dominio}
-                  onChange={(e) => onDomainChange(e.target.value)}
-                  placeholder="suaempresa"
-                  className="wiz-input min-w-0 flex-1 rounded-none border-0 shadow-none"
-                  disabled={loading}
-                />
-                <span className="flex shrink-0 items-center border-l border-slate-200/80 px-3 text-sm text-slate-400">
-                  .com.br
-                </span>
-              </div>
-              <div className="mt-2 min-h-[1.25rem] text-sm">
-                {checkingDomain && (
-                  <span className="text-slate-400">Verificando disponibilidade…</span>
-                )}
-                {!checkingDomain && domainOk && dominio && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600">
-                    <CheckCircle2 className="size-4" aria-hidden />
-                    Domínio disponível
-                  </span>
-                )}
-              </div>
-              {suggestions.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {suggestions.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => onDomainChange(s)}
-                      className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600"
-                    >
-                      {s}.com.br
-                    </button>
-                  ))}
-                </div>
-              )}
-            </Field>
+            <DomainAvailabilityField
+              value={dominio}
+              disabled={loading}
+              onChange={(slug) => {
+                setDominio(slug);
+                setDomainOk(false);
+              }}
+              onStatusChange={(status) => {
+                setCheckingDomain(status.checking);
+                setDomainOk(status.disponivel === true);
+              }}
+            />
             <Field label="O que você vende ou oferece?">
               <textarea
                 required

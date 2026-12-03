@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, ShieldCheck, X } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
 type Props = {
@@ -8,7 +8,11 @@ type Props = {
   siteId: string;
   dominio: string;
   onClose: () => void;
-  onPublished: () => void;
+  onPublished: (payload?: {
+    dominio?: string;
+    dominio_status?: string;
+    mensagem?: string;
+  }) => void;
 };
 
 export function CheckoutModal({
@@ -21,35 +25,57 @@ export function CheckoutModal({
   const titleId = useId();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setLoading(false);
+      setError(null);
+      setSuccessMsg(null);
+      return;
+    }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !loading) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, loading]);
 
   if (!open) return null;
 
   async function simulatePayment() {
     setLoading(true);
     setError(null);
+    setSuccessMsg(null);
     try {
       const res = await fetch("/api/publish-site", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: siteId }),
+        body: JSON.stringify({ id: siteId, dominio }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        error?: string;
+        dominio?: string;
+        dominio_status?: string;
+        mensagem?: string;
+      };
       if (!res.ok) {
         throw new Error(
           data.error ||
             "Não foi possível confirmar a publicação. Tente de novo.",
         );
       }
-      onPublished();
+      const msg =
+        data.mensagem ||
+        `Seu domínio ${data.dominio || dominio} foi reservado e estará no ar em instantes!`;
+      setSuccessMsg(msg);
+      window.setTimeout(() => {
+        onPublished({
+          dominio: data.dominio || dominio,
+          dominio_status: data.dominio_status,
+          mensagem: msg,
+        });
+      }, 1200);
     } catch (err) {
       setError(
         err instanceof Error
@@ -66,7 +92,9 @@ export function CheckoutModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={onClose}
+      onClick={() => {
+        if (!loading && !successMsg) onClose();
+      }}
     >
       <div
         className="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/10 bg-[#0d1f1c] text-[#e8f4f1] shadow-2xl"
@@ -76,7 +104,8 @@ export function CheckoutModal({
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-3 top-3 z-10 rounded-full bg-white/10 p-2 text-white/80 hover:bg-white/15"
+          disabled={loading}
+          className="absolute right-3 top-3 z-10 rounded-full bg-white/10 p-2 text-white/80 hover:bg-white/15 disabled:opacity-50"
           aria-label="Fechar"
         >
           <X className="size-4" />
@@ -96,19 +125,23 @@ export function CheckoutModal({
               Publique {dominio}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-white/70">
-              Ative o domínio da sua empresa com taxa única de setup e
-              hospedagem mensal. O pagamento abaixo é só uma simulação nesta
-              prévia.
+              Domínio oficial <strong className="text-white">{dominio}</strong>{" "}
+              INCLUSO no plano — Ative agora por{" "}
+              <strong className="text-white">R$ 150</strong> (1º mês + registro
+              do domínio) e <strong className="text-white">R$ 50/mês</strong> nos
+              próximos meses no cartão de crédito.
             </p>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm text-white/65">Ativação</span>
+              <span className="text-sm text-white/65">
+                Ativação (1º mês + domínio)
+              </span>
               <span className="text-lg font-semibold">R$ 150</span>
             </div>
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-white/10 pt-2">
-              <span className="text-sm text-white/65">Mensalidade</span>
+              <span className="text-sm text-white/65">Próximos meses</span>
               <span className="text-lg font-semibold">R$ 50/mês</span>
             </div>
           </div>
@@ -119,21 +152,30 @@ export function CheckoutModal({
             </p>
           )}
 
-          <button
-            type="button"
-            onClick={simulatePayment}
-            disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(120deg,#7dffc8,#ffe08a)] px-4 py-3.5 text-sm font-bold text-[#06221f] transition hover:brightness-105 disabled:opacity-70"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="size-4 animate-spin" aria-hidden />
-                Confirmando pagamento…
-              </>
-            ) : (
-              "Simular pagamento e publicar"
-            )}
-          </button>
+          {successMsg && (
+            <p className="flex items-start gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {successMsg}
+            </p>
+          )}
+
+          {!successMsg && (
+            <button
+              type="button"
+              onClick={simulatePayment}
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(120deg,#7dffc8,#ffe08a)] px-4 py-3.5 text-sm font-bold text-[#06221f] transition hover:brightness-105 disabled:opacity-70"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                  Reservando domínio e ativando…
+                </>
+              ) : (
+                "Simular pagamento e ativar domínio"
+              )}
+            </button>
+          )}
         </div>
       </div>
     </div>
