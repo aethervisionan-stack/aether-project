@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, MessageCircle, Send, X } from "lucide-react";
+import { Loader2, MessageCircle, Pause, Send, Volume2, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   useCallback,
@@ -17,6 +17,7 @@ import {
 
 const STORAGE_KEY = "vitrine_support_chat_v1";
 const STOREFRONT_EVENT = "vitrine:storefront-status";
+const AUTO_READ_KEY = "vitrine_support_chat_auto_read";
 
 type StoredState = {
   messages: SupportChatMessage[];
@@ -62,6 +63,93 @@ function pathAllowsChat(pathname: string, hideActiveStorefront: boolean): boolea
   return false;
 }
 
+/** Plain text for speechSynthesis — strip common markdown. */
+export function stripMarkdownForSpeech(raw: string): string {
+  let s = raw;
+  s = s.replace(/```[\s\S]*?```/g, " ");
+  s = s.replace(/`([^`]+)`/g, "$1");
+  s = s.replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1");
+  s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  s = s.replace(/^#{1,6}\s+/gm, "");
+  s = s.replace(/(\*\*|__)(.*?)\1/g, "$2");
+  s = s.replace(/(\*|_)(.*?)\1/g, "$2");
+  s = s.replace(/^>\s?/gm, "");
+  s = s.replace(/^[-*+]\s+/gm, "");
+  s = s.replace(/^\d+\.\s+/gm, "");
+  s = s.replace(/~~(.*?)~~/g, "$1");
+  s = s.replace(/\|/g, " ");
+  s = s.replace(/\n{2,}/g, ". ");
+  s = s.replace(/\n/g, " ");
+  s = s.replace(/\s{2,}/g, " ").trim();
+  return s;
+}
+
+/**
+ * Voice priority: Ara → Francisca / Thalita / Google pt-BR Natural Online → any pt.
+ */
+export function pickPtBrSupportVoice(
+  voices: SpeechSynthesisVoice[],
+): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+
+  const rank = (v: SpeechSynthesisVoice): number => {
+    const name = v.name.toLowerCase();
+    const lang = (v.lang || "").toLowerCase();
+    const blob = `${name} ${lang}`;
+    const isPt = lang.startsWith("pt");
+
+    if (/\bara\b/.test(name) && isPt) return 400;
+    if (/\bara\b/.test(name)) return 350;
+
+    if (/\bfrancisca\b/.test(name)) return 300;
+    if (/\bthalita\b/.test(name)) return 290;
+    if (
+      /google/.test(name) &&
+      (/pt-?br/.test(blob) || isPt) &&
+      (/natural/.test(name) || /online/.test(name))
+    ) {
+      return 280;
+    }
+    if (/microsoft/.test(name) && (/francisca|maria|thalita/.test(name) || isPt)) {
+      return 270;
+    }
+
+    if (lang === "pt-br" || lang === "pt_br") return 120;
+    if (isPt) return 100;
+    return 0;
+  };
+
+  const sorted = [...voices].sort((a, b) => rank(b) - rank(a));
+  const best = sorted[0];
+  return best && rank(best) > 0 ? best : null;
+}
+
+function cancelSpeech() {
+  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+}
+
+function speakPlain(text: string, voice: SpeechSynthesisVoice | null, onEnd?: () => void) {
+  if (typeof window === "undefined" || !window.speechSynthesis) {
+    onEnd?.();
+    return;
+  }
+  const plain = stripMarkdownForSpeech(text);
+  if (!plain) {
+    onEnd?.();
+    return;
+  }
+  cancelSpeech();
+  const utter = new SpeechSynthesisUtterance(plain);
+  utter.lang = voice?.lang || "pt-BR";
+  if (voice) utter.voice = voice;
+  utter.rate = 1;
+  utter.pitch = 1;
+  utter.onend = () => onEnd?.();
+  utter.onerror = () => onEnd?.();
+  window.speechSynthesis.speak(utter);
+}
+
 export function SupportChatWidget() {
   const pathname = usePathname() || "/";
   const [hideActiveStorefront, setHideActiveStorefront] = useState(false);
@@ -70,12 +158,53 @@ export function SupportChatWidget() {
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [autoRead, setAutoRead] = useState(false);
+  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const autoReadRef = useRef(false);
+  const lastAutoSpokenRef = useRef<string | null>(null);
+  const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
 
   useEffect(() => {
     setMessages(loadStored());
+    try {
+      setAutoRead(sessionStorage.getItem(AUTO_READ_KEY) === "1");
+    } catch {
+      setAutoRead(false);
+    }
     setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    autoReadRef.current = autoRead;
+    try {
+      sessionStorage.setItem(AUTO_READ_KEY, autoRead ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  }, [autoRead]);
+
+  useEffect(() => {
+    voiceRef.current = voice;
+  }, [voice]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+
+    const refresh = () => {
+      const picked = pickPtBrSupportVoice(window.speechSynthesis.getVoices());
+      setVoice(picked);
+      voiceRef.current = picked;
+    };
+
+    refresh();
+    window.speechSynthesis.addEventListener("voiceschanged", refresh);
+    return () => {
+      window.speechSynthesis.removeEventListener("voiceschanged", refresh);
+      cancelSpeech();
+    };
   }, []);
 
   useEffect(() => {
@@ -99,6 +228,43 @@ export function SupportChatWidget() {
     if (el) el.scrollTop = el.scrollHeight;
     inputRef.current?.focus();
   }, [open, messages, typing]);
+
+  const stopSpeaking = useCallback(() => {
+    cancelSpeech();
+    setSpeakingIndex(null);
+  }, []);
+
+  const closeChat = useCallback(() => {
+    stopSpeaking();
+    setOpen(false);
+  }, [stopSpeaking]);
+
+  useEffect(() => {
+    if (!open) stopSpeaking();
+  }, [open, stopSpeaking]);
+
+  const speakMessage = useCallback(
+    (index: number, content: string) => {
+      setSpeakingIndex(index);
+      speakPlain(content, voiceRef.current, () => {
+        setSpeakingIndex((cur) => (cur === index ? null : cur));
+      });
+    },
+    [],
+  );
+
+  // Auto-read newest assistant reply when enabled (off by default).
+  useEffect(() => {
+    if (!autoRead || !open || typing) return;
+    const lastIdx = messages.length - 1;
+    if (lastIdx < 0) return;
+    const last = messages[lastIdx];
+    if (last.role !== "assistant") return;
+    const key = `${lastIdx}:${last.content}`;
+    if (lastAutoSpokenRef.current === key) return;
+    lastAutoSpokenRef.current = key;
+    speakMessage(lastIdx, last.content);
+  }, [messages, autoRead, open, typing, speakMessage]);
 
   const visible = pathAllowsChat(pathname, hideActiveStorefront);
 
@@ -170,18 +336,29 @@ export function SupportChatWidget() {
           aria-label="Assistente Vitrine"
         >
           <header className="flex items-center justify-between gap-2 border-b border-white/10 bg-gradient-to-r from-blue-600/30 to-emerald-500/20 px-4 py-3">
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-semibold text-white">Assistente Vitrine</p>
               <p className="text-[11px] text-slate-300">Vendas & suporte · pt-BR</p>
             </div>
-            <button
-              type="button"
-              aria-label="Fechar chat"
-              onClick={() => setOpen(false)}
-              className="rounded-full border border-white/15 bg-white/5 p-1.5 text-slate-200 hover:bg-white/10"
-            >
-              <X className="size-4" />
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={autoRead}
+                  onChange={(e) => setAutoRead(e.target.checked)}
+                  className="size-3.5 rounded border-white/20 bg-white/10 accent-blue-500"
+                />
+                Auto-ler
+              </label>
+              <button
+                type="button"
+                aria-label="Fechar chat"
+                onClick={closeChat}
+                className="rounded-full border border-white/15 bg-white/5 p-1.5 text-slate-200 hover:bg-white/10"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
           </header>
 
           <div
@@ -217,7 +394,30 @@ export function SupportChatWidget() {
                     : "mr-auto border border-white/10 bg-white/[0.05] text-slate-100"
                 }`}
               >
-                {m.content}
+                <div>{m.content}</div>
+                {m.role === "assistant" && (
+                  <div className="mt-1.5 flex items-center gap-2 border-t border-white/10 pt-1.5">
+                    {speakingIndex === i ? (
+                      <button
+                        type="button"
+                        onClick={stopSpeaking}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-white/10"
+                      >
+                        <Pause className="size-3" />
+                        Parar
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => speakMessage(i, m.content)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-white/10"
+                      >
+                        <Volume2 className="size-3" />
+                        Escutar
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
 
@@ -257,7 +457,13 @@ export function SupportChatWidget() {
       <button
         type="button"
         aria-label={open ? "Fechar assistente" : "Abrir assistente Vitrine"}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (open) {
+            closeChat();
+          } else {
+            setOpen(true);
+          }
+        }}
         className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-blue-500 px-4 py-3 text-sm font-bold text-white shadow-[0_0_32px_-8px_rgba(37,99,235,0.95)] transition hover:bg-blue-400"
       >
         <MessageCircle className="size-5" />
