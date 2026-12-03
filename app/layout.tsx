@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { SupportChatWidget } from "@/components/saas/SupportChatWidget";
 import { AppProviders } from "./providers";
 import {
   SITE_DESCRIPTION,
@@ -100,7 +101,10 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          {children}
+          <SupportChatWidget />
+        </AppProviders>
       </body>
     </html>
   );

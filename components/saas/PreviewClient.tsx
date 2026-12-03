@@ -8,6 +8,7 @@ import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
 import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
+import { publishStorefrontSupportVisibility } from "@/components/saas/SupportChatWidget";
 import { sanitizeDomainSlug, toComBrDomain } from "@/lib/saas/domain";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
@@ -49,6 +50,11 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const isPending =
     site.status_pagamento === "pendente" ||
     site.status_pagamento === "cancelado";
+
+  useEffect(() => {
+    publishStorefrontSupportVisibility(site.status_pagamento === "ativo");
+    return () => publishStorefrontSupportVisibility(false);
+  }, [site.status_pagamento]);
 
   useEffect(() => {
     try {
