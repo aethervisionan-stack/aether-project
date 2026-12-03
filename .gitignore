@@ -28,3 +28,7 @@ venv/
 client/dist/
 client/.vite/
 client/node_modules/
+
+# TestLineQi ad generator (not part of the Next app)
+scripts/ad-generator/node_modules/
+scripts/ad-generator/output/

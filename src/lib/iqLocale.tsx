@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -22,14 +23,43 @@ type IqLocaleContextValue = {
 
 const IqLocaleContext = createContext<IqLocaleContextValue | null>(null);
 
-function isIqLocale(value: string | null): value is IqLocale {
+function isIqLocale(value: string | null | undefined): value is IqLocale {
   return value === "en" || value === "pt";
 }
 
-export function IqLocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<IqLocale>("en");
+/** `?lang=pt` or `?lang=en`. Anything else is ignored. */
+export function iqLocaleFromSearch(search: string): IqLocale | null {
+  const raw = new URLSearchParams(search).get("lang")?.toLowerCase() ?? null;
+  return isIqLocale(raw) ? raw : null;
+}
 
-  useEffect(() => {
+function persistLocale(locale: IqLocale) {
+  try {
+    localStorage.setItem(STORAGE_KEY, locale);
+  } catch {
+    // Ignore quota / private mode.
+  }
+}
+
+export function IqLocaleProvider({
+  children,
+  initialLocale = "en",
+}: {
+  children: ReactNode;
+  /** Server-read `lang` query. Client still prefers the live URL. */
+  initialLocale?: IqLocale;
+}) {
+  const [locale, setLocaleState] = useState<IqLocale>(
+    isIqLocale(initialLocale) ? initialLocale : "en",
+  );
+
+  useLayoutEffect(() => {
+    const fromUrl = iqLocaleFromSearch(window.location.search);
+    if (fromUrl) {
+      setLocaleState(fromUrl);
+      persistLocale(fromUrl);
+      return;
+    }
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (isIqLocale(stored)) setLocaleState(stored);
@@ -40,11 +70,7 @@ export function IqLocaleProvider({ children }: { children: ReactNode }) {
 
   const setLocale = useCallback((next: IqLocale) => {
     setLocaleState(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Ignore quota / private mode.
-    }
+    persistLocale(next);
   }, []);
 
   useEffect(() => {
@@ -70,4 +96,14 @@ export function useIqLocale(): IqLocaleContextValue {
   const ctx = useContext(IqLocaleContext);
   if (ctx) return ctx;
   return { locale: "en", setLocale: () => {} };
+}
+
+/** First paint while the quiz chunk loads. Follows `?lang=` and the saved choice. */
+export function IqLocaleLoading() {
+  const { locale } = useIqLocale();
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center text-sm text-zinc-400">
+      {locale === "pt" ? "Carregando…" : "Loading…"}
+    </div>
+  );
 }

@@ -1,0 +1,8 @@
+{
+  "name": "testlineqi-ad-generator",
+  "private": true,
+  "description": "Isolated from the Next.js app. Install only when rendering the ad.",
+  "dependencies": {
+    "playwright": "^1.49.1"
+  }
+}

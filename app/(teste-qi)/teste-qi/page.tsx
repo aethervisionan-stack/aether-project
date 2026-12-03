@@ -1,5 +1,14 @@
 import dynamic from "next/dynamic";
-import { IqLocaleProvider } from "@/src/lib/iqLocale";
+import {
+  IqLocaleLoading,
+  IqLocaleProvider,
+  type IqLocale,
+} from "@/src/lib/iqLocale";
+
+function localeFromParam(lang: string | string[] | undefined): IqLocale {
+  const raw = (Array.isArray(lang) ? lang[0] : lang)?.toLowerCase();
+  return raw === "pt" || raw === "en" ? raw : "en";
+}
 
 /** TestLineQi (`testlineqi`) — IQ assessment at `/teste-qi`. Do not break payment/IA/logo. */
 
@@ -9,17 +18,18 @@ const IqTestApp = dynamic(
       default: m.IqTestApp,
     })),
   {
-    loading: () => (
-      <div className="flex min-h-[50vh] items-center justify-center text-sm text-zinc-400">
-        Loading…
-      </div>
-    ),
+    loading: () => <IqLocaleLoading />,
   },
 );
 
-export default function TesteQiPage() {
+export default async function TesteQiPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ lang?: string | string[] }>;
+}) {
+  const params = await searchParams;
   return (
-    <IqLocaleProvider>
+    <IqLocaleProvider initialLocale={localeFromParam(params.lang)}>
       <IqTestApp />
     </IqLocaleProvider>
   );
