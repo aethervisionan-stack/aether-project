@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
+import {
+  generateAccessCode,
+  nextChargeDateISO,
+} from "@/lib/saas/access-code";
 import { toComBrDomain } from "@/lib/saas/domain";
 import { provisionarDominioEApontarDNS } from "@/lib/saas/provision-domain";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
 
@@ -23,7 +28,7 @@ export async function POST(request: Request) {
     const supabase = getSupabaseAdmin();
     const { data: existing, error: fetchError } = await supabase
       .from("sites")
-      .select("id, dominio, status_pagamento")
+      .select("id, dominio, status_pagamento, cidade, estilo, conteudo_json")
       .eq("id", id)
       .single();
 
@@ -52,10 +57,33 @@ export async function POST(request: Request) {
       );
     }
 
-    // Payment confirm always flips status_pagamento to ativo when provision lands.
+    const prevContent = withContentDefaults(
+      (provision.site?.conteudo_json ||
+        existing.conteudo_json) as Partial<ConteudoSite>,
+      { cidade: existing.cidade, estilo: existing.estilo },
+    );
+
+    const codigo_acesso =
+      prevContent.codigo_acesso || generateAccessCode();
+    const conteudo = withContentDefaults(
+      {
+        ...prevContent,
+        dominio_status: provision.dominio_status,
+        codigo_acesso,
+        assinatura_status: "ativa",
+        assinatura_proxima_cobranca:
+          prevContent.assinatura_proxima_cobranca || nextChargeDateISO(),
+      },
+      { cidade: existing.cidade, estilo: existing.estilo },
+    );
+
     const { data, error } = await supabase
       .from("sites")
-      .update({ status_pagamento: "ativo", dominio: provision.dominio })
+      .update({
+        status_pagamento: "ativo",
+        dominio: provision.dominio,
+        conteudo_json: conteudo,
+      })
       .eq("id", id)
       .select("id, status_pagamento, dominio, conteudo_json")
       .single();
@@ -76,6 +104,8 @@ export async function POST(request: Request) {
       status_pagamento: data.status_pagamento,
       dominio: data.dominio,
       dominio_status: provision.dominio_status,
+      codigo_acesso,
+      painel_url: "/painel",
       mensagem: provision.mensagem,
       provision: {
         registrar: provision.registrar,

@@ -43,7 +43,12 @@ export default function Page() {
           <p className="text-lg font-semibold tracking-tight text-slate-900">
             Vitrine
           </p>
-          <p className="text-xs font-medium text-slate-400">4 passos</p>
+          <a
+            href="/painel"
+            className="text-xs font-semibold text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline"
+          >
+            Área do cliente
+          </a>
         </header>
 
         <div className="mb-8">

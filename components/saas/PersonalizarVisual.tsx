@@ -24,7 +24,7 @@ import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { Check, Loader2, Palette, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-type Tab = "visual" | "textos" | "catalogo" | "fotos";
+export type EditStudioTab = "visual" | "textos" | "catalogo" | "fotos";
 
 type Props = {
   site: SiteRecord;
@@ -34,9 +34,11 @@ type Props = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onSaved?: (site: SiteRecord) => void;
+  /** Open Edit Studio on a specific tab (painel shortcuts). */
+  initialTab?: EditStudioTab;
 };
 
-const TABS: { id: Tab; label: string }[] = [
+const TABS: { id: EditStudioTab; label: string }[] = [
   { id: "visual", label: "Visual" },
   { id: "textos", label: "Textos" },
   { id: "catalogo", label: "Cardápio" },
@@ -51,6 +53,7 @@ export function PersonalizarVisual({
   open: openProp,
   onOpenChange,
   onSaved,
+  initialTab = "visual",
 }: Props) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
@@ -58,7 +61,11 @@ export function PersonalizarVisual({
     onOpenChange?.(v);
     if (openProp === undefined) setInternalOpen(v);
   };
-  const [tab, setTab] = useState<Tab>("visual");
+  const [tab, setTab] = useState<EditStudioTab>(initialTab);
+
+  useEffect(() => {
+    if (open && initialTab) setTab(initialTab);
+  }, [open, initialTab]);
   const [custom, setCustom] = useState(content.corPrimaria);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);

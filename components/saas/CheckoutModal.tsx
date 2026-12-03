@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, Loader2, ShieldCheck, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
     dominio?: string;
     dominio_status?: string;
     mensagem?: string;
+    codigo_acesso?: string;
   }) => void;
 };
 
@@ -26,12 +28,14 @@ export function CheckoutModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [accessCode, setAccessCode] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setLoading(false);
       setError(null);
       setSuccessMsg(null);
+      setAccessCode(null);
       return;
     }
     const onKey = (event: KeyboardEvent) => {
@@ -47,6 +51,7 @@ export function CheckoutModal({
     setLoading(true);
     setError(null);
     setSuccessMsg(null);
+    setAccessCode(null);
     try {
       const res = await fetch("/api/publish-site", {
         method: "POST",
@@ -58,6 +63,7 @@ export function CheckoutModal({
         dominio?: string;
         dominio_status?: string;
         mensagem?: string;
+        codigo_acesso?: string;
       };
       if (!res.ok) {
         throw new Error(
@@ -69,13 +75,15 @@ export function CheckoutModal({
         data.mensagem ||
         `Seu domínio ${data.dominio || dominio} foi reservado e estará no ar em instantes!`;
       setSuccessMsg(msg);
+      setAccessCode(data.codigo_acesso || null);
       window.setTimeout(() => {
         onPublished({
           dominio: data.dominio || dominio,
           dominio_status: data.dominio_status,
           mensagem: msg,
+          codigo_acesso: data.codigo_acesso,
         });
-      }, 1200);
+      }, 2200);
     } catch (err) {
       setError(
         err instanceof Error
@@ -153,10 +161,29 @@ export function CheckoutModal({
           )}
 
           {successMsg && (
-            <p className="flex items-start gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {successMsg}
-            </p>
+            <div className="space-y-3">
+              <p className="flex items-start gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {successMsg}
+              </p>
+              {accessCode && (
+                <div className="rounded-2xl border border-cyan-300/30 bg-cyan-400/10 px-4 py-3 text-sm text-cyan-50">
+                  <p className="font-medium leading-relaxed">
+                    Guarde seu acesso ao Painel de Edição:{" "}
+                    <Link
+                      href="/painel"
+                      className="underline decoration-cyan-200/60 underline-offset-2"
+                    >
+                      /painel
+                    </Link>{" "}
+                    • Código:{" "}
+                    <span className="font-mono text-base tracking-[0.2em] text-white">
+                      {accessCode}
+                    </span>
+                  </p>
+                </div>
+              )}
+            </div>
           )}
 
           {!successMsg && (

@@ -136,6 +136,12 @@ export type ConteudoSite = {
   tokenWhatsappApi: string;
   /** Domain activation lifecycle after payment */
   dominio_status: "pendente" | "registrando" | "ativo" | "erro";
+  /** 6-digit client area access code (set on payment) */
+  codigo_acesso: string;
+  /** Next recurring charge date (YYYY-MM-DD) */
+  assinatura_proxima_cobranca: string;
+  /** Subscription status for Minha Assinatura card */
+  assinatura_status: "ativa" | "cancelada" | "pendente";
 };
 
 export type SiteRecord = {
@@ -484,6 +490,18 @@ export function withContentDefaults(
       ) {
         return v;
       }
+      return "pendente";
+    })(),
+    codigo_acesso: (() => {
+      const digits = String(raw?.codigo_acesso || "").replace(/\D+/g, "");
+      return digits.length === 6 ? digits : "";
+    })(),
+    assinatura_proxima_cobranca: String(
+      raw?.assinatura_proxima_cobranca || "",
+    ).slice(0, 10),
+    assinatura_status: (() => {
+      const v = String(raw?.assinatura_status || "pendente");
+      if (v === "ativa" || v === "cancelada" || v === "pendente") return v;
       return "pendente";
     })(),
   };

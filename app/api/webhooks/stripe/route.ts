@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
+import {
+  generateAccessCode,
+  nextChargeDateISO,
+} from "@/lib/saas/access-code";
 import { toComBrDomain } from "@/lib/saas/domain";
 import { provisionarDominioEApontarDNS } from "@/lib/saas/provision-domain";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
 
@@ -64,7 +69,7 @@ export async function POST(request: Request) {
     const supabase = getSupabaseAdmin();
     const { data: existing } = await supabase
       .from("sites")
-      .select("id, dominio")
+      .select("id, dominio, cidade, estilo, conteudo_json")
       .eq("id", siteId)
       .maybeSingle();
 
@@ -76,15 +81,35 @@ export async function POST(request: Request) {
     }
 
     const dominio =
-      toComBrDomain(dominioRaw) || toComBrDomain(existing.dominio) || existing.dominio;
+      toComBrDomain(dominioRaw) ||
+      toComBrDomain(existing.dominio) ||
+      existing.dominio;
 
     const provision = await provisionarDominioEApontarDNS(siteId, dominio);
+    const prev = withContentDefaults(
+      (provision.site?.conteudo_json ||
+        existing.conteudo_json) as Partial<ConteudoSite>,
+      { cidade: existing.cidade, estilo: existing.estilo },
+    );
+    const codigo_acesso = prev.codigo_acesso || generateAccessCode();
+    const conteudo = withContentDefaults(
+      {
+        ...prev,
+        dominio_status: provision.dominio_status,
+        codigo_acesso,
+        assinatura_status: "ativa",
+        assinatura_proxima_cobranca:
+          prev.assinatura_proxima_cobranca || nextChargeDateISO(),
+      },
+      { cidade: existing.cidade, estilo: existing.estilo },
+    );
 
     await supabase
       .from("sites")
       .update({
         status_pagamento: "ativo",
         dominio: provision.dominio,
+        conteudo_json: conteudo,
       })
       .eq("id", siteId);
 
@@ -93,6 +118,7 @@ export async function POST(request: Request) {
       siteId,
       dominio: provision.dominio,
       dominio_status: provision.dominio_status,
+      codigo_acesso,
       mensagem: provision.mensagem,
       ok: provision.ok,
     });

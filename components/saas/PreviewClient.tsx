@@ -265,6 +265,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         dominio={site.dominio}
         onClose={() => setCheckoutOpen(false)}
         onPublished={(payload) => {
+          const code = payload?.codigo_acesso;
           setSite((prev) => ({
             ...prev,
             status_pagamento: "ativo",
@@ -275,13 +276,19 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 dominio_status:
                   (payload?.dominio_status as ConteudoSite["dominio_status"]) ||
                   "ativo",
+                codigo_acesso: code || prev.conteudo_json.codigo_acesso,
+                assinatura_status: "ativa",
               },
               { cidade: prev.cidade, estilo: prev.estilo },
             ),
           }));
-          setActivationBanner(
+          const base =
             payload?.mensagem ||
-              `Seu domínio ${payload?.dominio || site.dominio} foi reservado e estará no ar em instantes!`,
+            `Seu domínio ${payload?.dominio || site.dominio} foi reservado e estará no ar em instantes!`;
+          setActivationBanner(
+            code
+              ? `${base} Guarde seu acesso ao Painel de Edição: /painel • Código: ${code}`
+              : base,
           );
           setCheckoutOpen(false);
         }}
