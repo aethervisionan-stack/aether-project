@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PainelBackHome } from "@/components/saas/PainelBackHome";
 import { PainelGerenciarClient } from "@/components/saas/PainelGerenciarClient";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
@@ -39,6 +40,9 @@ export default async function PainelGerenciarPage() {
       }}
     >
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
+        <div className="mb-6">
+          <PainelBackHome />
+        </div>
         <Suspense
           fallback={
             <div className="flex min-h-[40vh] items-center justify-center text-emerald-200/80">

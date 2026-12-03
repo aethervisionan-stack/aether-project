@@ -324,12 +324,28 @@ export function SiteGeneratorForm() {
         method: "POST",
         body: form,
       });
-      const data = (await res.json()) as { id?: string; error?: string };
+      const data = (await res.json()) as {
+        id?: string;
+        error?: string;
+        linked?: boolean;
+      };
       if (!res.ok || !data.id) {
         throw new Error(
           data.error ||
             "Não foi possível gerar o site agora. Tente de novo em instantes.",
         );
+      }
+      // Belt-and-suspenders: claim if the user is logged in but server didn't link.
+      if (!data.linked) {
+        try {
+          await fetch("/api/painel/claim-site", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ siteId: data.id }),
+          });
+        } catch {
+          /* unauthenticated — ignore */
+        }
       }
       setProgress(100);
       router.push(`/preview/${data.id}`);

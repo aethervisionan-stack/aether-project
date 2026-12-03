@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PainelBackHome } from "@/components/saas/PainelBackHome";
 import { PainelLoginClient } from "@/components/saas/PainelLoginClient";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
@@ -40,9 +41,12 @@ export default async function PainelLoginPage() {
       }}
     >
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10 sm:px-6">
-        <p className="mb-6 text-center text-sm font-semibold tracking-wide text-emerald-300/90">
-          Vitrine · Painel
-        </p>
+        <div className="mb-6 flex flex-col items-center gap-3">
+          <PainelBackHome />
+          <p className="text-sm font-semibold tracking-wide text-emerald-300/90">
+            Vitrine · Painel
+          </p>
+        </div>
         <Suspense fallback={null}>
           <PainelLoginClient />
         </Suspense>

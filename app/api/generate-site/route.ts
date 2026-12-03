@@ -30,7 +30,8 @@ import {
   resolveImageUrl,
 } from "@/lib/saas/site-images";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
-import { normalizeHex } from "@/lib/saas/types";
+import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
+import { normalizeHex, withContentDefaults } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -412,20 +413,60 @@ export async function POST(request: Request) {
 
     const dominio = `${dominioBase}.com.br`;
 
-    const { data, error } = await supabase
+    // Auto-link to Supabase Auth user when already logged in (no “Salvar acesso” needed).
+    const authUser = await getSupabaseAuthUser();
+    const owner_id = authUser?.id || "";
+    const owner_email = String(authUser?.email || "")
+      .trim()
+      .toLowerCase();
+    const owner_phone = String(authUser?.phone || "").trim();
+    const conteudoOwned = withContentDefaults(
+      {
+        ...conteudo,
+        ...(owner_id
+          ? { owner_id, owner_email, owner_phone }
+          : {}),
+      },
+      { cidade, estilo },
+    );
+
+    const baseInsert: Record<string, unknown> = {
+      nome_empresa: nomeEmpresa,
+      dominio,
+      whatsapp,
+      cidade,
+      estilo,
+      conteudo_json: conteudoOwned,
+      imagens_urls: imagensUrls,
+      status_pagamento: "pendente",
+    };
+
+    const insertWithOwner = owner_id
+      ? {
+          ...baseInsert,
+          owner_id,
+          owner_email: owner_email || null,
+          owner_phone: owner_phone || null,
+        }
+      : baseInsert;
+
+    let data: { id: string } | null = null;
+    let error: { message?: string } | null = null;
+
+    ({ data, error } = await supabase
       .from("sites")
-      .insert({
-        nome_empresa: nomeEmpresa,
-        dominio,
-        whatsapp,
-        cidade,
-        estilo,
-        conteudo_json: conteudo,
-        imagens_urls: imagensUrls,
-        status_pagamento: "pendente",
-      })
+      .insert(insertWithOwner)
       .select("id")
-      .single();
+      .single());
+
+    if (error && owner_id) {
+      // Schema may lack owner_* columns — retry with conteudo_json only.
+      ({ data, error } = await supabase
+        .from("sites")
+        .insert(baseInsert)
+        .select("id")
+        .single());
+    }
 
     if (error || !data?.id) {
       return NextResponse.json(
@@ -438,7 +479,10 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ id: data.id });
+    return NextResponse.json({
+      id: data.id,
+      linked: Boolean(owner_id),
+    });
   } catch (err) {
     const message =
       err instanceof Error

@@ -1,7 +1,6 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
@@ -81,11 +80,6 @@ export function PainelLoginClient() {
         )}
       </button>
 
-      <p className="text-center text-sm text-slate-400">
-        <Link href="/" className="text-emerald-300 hover:underline">
-          Voltar para Vitrine
-        </Link>
-      </p>
     </div>
   );
 }

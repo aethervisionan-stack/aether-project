@@ -153,10 +153,12 @@ export function PainelGerenciarClient() {
   const [studioTab, setStudioTab] = useState<EditStudioTab>("visual");
   const [portalMsg, setPortalMsg] = useState<string | null>(null);
   const [authMode, setAuthMode] = useState<string>("");
+  const [emptySites, setEmptySites] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setEmptySites(false);
     try {
       const claim = search.get("claim");
       if (claim) {
@@ -177,13 +179,14 @@ export function PainelGerenciarClient() {
         : data.site
           ? [data.site]
           : [];
+      setAuthMode(data.auth || "");
       if (!list.length) {
-        throw new Error(
-          "Nenhum site vinculado a esta conta ainda. Crie um na Vitrine e salve o acesso.",
-        );
+        setEmptySites(true);
+        setSites([]);
+        setSite(null);
+        return;
       }
       setSites(list);
-      setAuthMode(data.auth || "");
       const preferred =
         (claim && list.find((s) => s.id === claim)) || list[0];
       setSite(preferred);
@@ -191,6 +194,7 @@ export function PainelGerenciarClient() {
       setError(err instanceof Error ? err.message : "Falha ao carregar.");
       setSite(null);
       setSites([]);
+      setEmptySites(false);
     } finally {
       setLoading(false);
     }
@@ -236,16 +240,52 @@ export function PainelGerenciarClient() {
     );
   }
 
+  if (emptySites) {
+    return (
+      <div className="mx-auto max-w-md space-y-5">
+        <div className="rounded-3xl border border-white/10 bg-[#0c2744]/80 p-6 text-center sm:p-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-300/90">
+            Seu painel está pronto
+          </p>
+          <h2 className="mt-3 text-xl font-semibold tracking-tight text-white">
+            Nenhum site vinculado a esta conta ainda
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            Crie seu primeiro site institucional ou loja na Vitrine — com você
+            logado, o projeto já entra automaticamente no painel.
+          </p>
+          <Link
+            href="/"
+            className="mt-6 inline-flex w-full items-center justify-center rounded-2xl bg-emerald-400 px-4 py-3.5 text-sm font-bold text-[#062018] transition hover:bg-emerald-300"
+          >
+            Criar Meu Primeiro Site ou Loja Agora
+          </Link>
+          <Link
+            href="/"
+            className="mt-3 inline-flex w-full items-center justify-center rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10"
+          >
+            Voltar para a Página Inicial
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (error || !site || !content) {
     return (
       <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-[#0c2744]/80 p-6 text-center">
         <p className="text-sm text-red-200">{error || "Não autenticado."}</p>
-        <Link
-          href="/painel"
-          className="mt-4 inline-block text-sm font-semibold text-emerald-300 underline"
-        >
-          Ir para o login
-        </Link>
+        <div className="mt-4 flex flex-col gap-2">
+          <Link
+            href="/painel"
+            className="text-sm font-semibold text-emerald-300 underline"
+          >
+            Ir para o login
+          </Link>
+          <Link href="/" className="text-sm text-slate-400 hover:text-slate-200">
+            ← Voltar para o Início
+          </Link>
+        </div>
       </div>
     );
   }
