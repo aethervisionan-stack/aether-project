@@ -76,6 +76,22 @@ export async function POST(request: Request) {
     const recursosRaw = String(form.get("recursosVendas") || "[]");
     const catalogoRaw = String(form.get("catalogoManual") || "[]");
     const chavePix = String(form.get("chavePix") || "").trim();
+    const lojistaCpfCnpj = String(
+      form.get("lojistaCpfCnpj") || form.get("lojista_cpf_cnpj") || "",
+    )
+      .replace(/\D+/g, "")
+      .trim();
+    const lojistaRazaoSocial = String(
+      form.get("lojistaRazaoSocial") || form.get("lojista_razao_social") || "",
+    ).trim();
+    const lojistaEmail = String(
+      form.get("lojistaEmail") || form.get("lojista_email") || "",
+    )
+      .trim()
+      .toLowerCase();
+    const asaasWalletIdForm = String(
+      form.get("asaasWalletId") || form.get("asaas_wallet_id") || "",
+    ).trim();
     const modoPrincipal = parseModoPrincipal(
       String(form.get("modoPrincipal") || form.get("tipoSite") || "site"),
     );
@@ -349,6 +365,13 @@ export async function POST(request: Request) {
       corSecundaria,
       tipoSite,
       chavePix: modoPrincipal === "loja" ? chavePix : conteudo.chavePix || "",
+      lojista_cpf_cnpj:
+        modoPrincipal === "loja" ? lojistaCpfCnpj : "",
+      lojista_razao_social:
+        modoPrincipal === "loja" ? lojistaRazaoSocial : "",
+      lojista_email: modoPrincipal === "loja" ? lojistaEmail : "",
+      asaas_wallet_id:
+        modoPrincipal === "loja" ? asaasWalletIdForm : "",
       tokenGateway: modoPrincipal === "loja" ? tokenGateway : "",
       tokenWhatsappApi: modoPrincipal === "loja" ? tokenWhatsappApi : "",
       recursosVendas,

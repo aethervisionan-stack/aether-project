@@ -116,6 +116,12 @@ export type ConteudoSite = {
   enderecoSugestao: string;
   /** Brazilian Pix key for instant checkout EMV */
   chavePix: string;
+  /** Asaas split wallet (Plano B Modo Loja) */
+  asaas_wallet_id: string;
+  /** Lojista KYC for Asaas subaccount */
+  lojista_cpf_cnpj: string;
+  lojista_razao_social: string;
+  lojista_email: string;
   /** Sales/platform modules */
   recursosVendas: RecursoVenda[];
   /** Exclusive path: institutional site vs delivery store */
@@ -440,6 +446,10 @@ export function withContentDefaults(
         `Atendimento em ${fallbacks?.cidade || "sua cidade"} e região`,
     ),
     chavePix: String(raw?.chavePix || "").trim(),
+    asaas_wallet_id: String(raw?.asaas_wallet_id || "").trim(),
+    lojista_cpf_cnpj: String(raw?.lojista_cpf_cnpj || "").replace(/\D+/g, ""),
+    lojista_razao_social: String(raw?.lojista_razao_social || "").trim(),
+    lojista_email: String(raw?.lojista_email || "").trim().toLowerCase(),
     recursosVendas:
       recursosVendas.length > 0
         ? recursosVendas

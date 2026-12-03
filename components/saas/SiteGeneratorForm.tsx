@@ -101,6 +101,9 @@ export function SiteGeneratorForm() {
   } | null>(null);
   const [secondaryColorsOpen, setSecondaryColorsOpen] = useState(false);
   const [chavePix, setChavePix] = useState("");
+  const [lojistaCpfCnpj, setLojistaCpfCnpj] = useState("");
+  const [lojistaRazaoSocial, setLojistaRazaoSocial] = useState("");
+  const [lojistaEmail, setLojistaEmail] = useState("");
   const [categories, setCategories] = useState<string[]>([
     "Lanches",
     "Bebidas",
@@ -199,7 +202,12 @@ export function SiteGeneratorForm() {
     }
     if (step === 3) return Boolean(estiloVisual);
     if (step === 4) {
-      if (modoPrincipal === "loja" && !chavePix.trim()) return false;
+      if (modoPrincipal === "loja") {
+        if (!chavePix.trim()) return false;
+        if (lojistaCpfCnpj.replace(/\D+/g, "").length < 11) return false;
+        if (!lojistaRazaoSocial.trim()) return false;
+        if (!lojistaEmail.trim() || !lojistaEmail.includes("@")) return false;
+      }
       return true;
     }
     return false;
@@ -218,8 +226,16 @@ export function SiteGeneratorForm() {
         setError(
           "Escolha um domínio .com.br disponível (ou clique numa sugestão livre).",
         );
-      } else if (step === 4 && modoPrincipal === "loja" && !chavePix.trim()) {
-        setError("Informe a chave Pix para receber pagamentos na loja.");
+      } else if (step === 4 && modoPrincipal === "loja") {
+        if (!chavePix.trim()) {
+          setError("Informe a chave Pix para receber pagamentos na loja.");
+        } else if (lojistaCpfCnpj.replace(/\D+/g, "").length < 11) {
+          setError("Informe o CPF ou CNPJ do lojista (carteira split).");
+        } else if (!lojistaRazaoSocial.trim()) {
+          setError("Informe o nome / razão social do lojista.");
+        } else if (!lojistaEmail.trim() || !lojistaEmail.includes("@")) {
+          setError("Informe o e-mail do lojista para a carteira Asaas.");
+        }
       } else {
         setError("Preencha os campos marcados para continuar.");
       }
@@ -276,6 +292,18 @@ export function SiteGeneratorForm() {
       form.set("modoPrincipal", modoPrincipal);
       form.set("tipoSite", tipoSiteFromModo(modoPrincipal));
       form.set("chavePix", modoPrincipal === "loja" ? chavePix.trim() : "");
+      form.set(
+        "lojistaCpfCnpj",
+        modoPrincipal === "loja" ? lojistaCpfCnpj.replace(/\D+/g, "") : "",
+      );
+      form.set(
+        "lojistaRazaoSocial",
+        modoPrincipal === "loja" ? lojistaRazaoSocial.trim() : "",
+      );
+      form.set(
+        "lojistaEmail",
+        modoPrincipal === "loja" ? lojistaEmail.trim().toLowerCase() : "",
+      );
       form.set("tokenGateway", "");
       form.set("tokenWhatsappApi", "");
       const recursos: RecursoVenda[] =
@@ -345,6 +373,23 @@ export function SiteGeneratorForm() {
           });
         } catch {
           /* unauthenticated — ignore */
+        }
+      }
+      if (modoPrincipal === "loja") {
+        try {
+          await fetch("/api/lojista/criar-carteira-split", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              siteId: data.id,
+              cpfCnpj: lojistaCpfCnpj.replace(/\D+/g, ""),
+              nomeRazaoSocial: lojistaRazaoSocial.trim(),
+              email: lojistaEmail.trim().toLowerCase(),
+              mobilePhone: whatsapp.trim(),
+            }),
+          });
+        } catch {
+          /* wallet can be created later in /painel */
         }
       }
       setProgress(100);
@@ -863,6 +908,53 @@ export function SiteGeneratorForm() {
                     disabled={loading}
                   />
                 </Field>
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
+                  <p className="text-sm font-semibold text-slate-900">
+                    Carteira split (Asaas)
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    CPF/CNPJ, razão social e e-mail para receber 100% dos
+                    produtos. O frete 99 fica na conta master da plataforma.
+                  </p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <Field label="CPF ou CNPJ">
+                      <input
+                        required
+                        value={lojistaCpfCnpj}
+                        onChange={(e) => setLojistaCpfCnpj(e.target.value)}
+                        placeholder="Somente números"
+                        className="wiz-input"
+                        disabled={loading}
+                        inputMode="numeric"
+                      />
+                    </Field>
+                    <Field label="E-mail do lojista">
+                      <input
+                        required
+                        type="email"
+                        value={lojistaEmail}
+                        onChange={(e) => setLojistaEmail(e.target.value)}
+                        placeholder="financeiro@suaempresa.com"
+                        className="wiz-input"
+                        disabled={loading}
+                      />
+                    </Field>
+                    <div className="sm:col-span-2">
+                      <Field label="Nome / Razão Social">
+                        <input
+                          required
+                          value={lojistaRazaoSocial}
+                          onChange={(e) =>
+                            setLojistaRazaoSocial(e.target.value)
+                          }
+                          placeholder="Como no documento"
+                          className="wiz-input"
+                          disabled={loading}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                </div>
                 <CategoryOrganizer
                   categories={categories}
                   onCategoriesChange={setCategories}

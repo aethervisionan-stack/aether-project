@@ -95,6 +95,16 @@ export function TransactionPanel({
   >("pix");
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [splitBusy, setSplitBusy] = useState(false);
+  const [splitCheckout, setSplitCheckout] = useState<{
+    orderId: string;
+    pixCopiaCola: string;
+    qrCodeImage: string;
+    valorProdutos: number;
+    valorFrete99: number;
+    total: number;
+    simulated: boolean;
+  } | null>(null);
   const [paidBanner, setPaidBanner] = useState<{
     orderId: string;
     ticketMessage: string;
@@ -113,6 +123,10 @@ export function TransactionPanel({
       setCategory(categoryTabs[0]);
     }
   }, [category, categoryTabs]);
+
+  useEffect(() => {
+    setSplitCheckout(null);
+  }, [fulfillment, cart, payMethod]);
 
   const matchQuery = (item: CatalogoProduto) => {
     const q = query.trim().toLowerCase();
@@ -173,16 +187,21 @@ export function TransactionPanel({
 
   const lines = linesFrom(cart);
   const interestLines = linesFrom(interest);
-  const total = lines.reduce((sum, l) => {
+  const valorProdutos = lines.reduce((sum, l) => {
     const part = Number.isFinite(l.subtotal) ? l.subtotal : 0;
     return sum + part;
   }, 0);
+  const FRETE_99_PADRAO = 12.9;
+  const valorFrete99 =
+    fulfillment === "delivery" && valorProdutos > 0 ? FRETE_99_PADRAO : 0;
+  const total = Number((valorProdutos + valorFrete99).toFixed(2));
   const cartCount = cart.reduce(
     (sum, l) => sum + (Number.isFinite(l.qty) ? l.qty : 0),
     0,
   );
+  const hasSplitWallet = Boolean(content.asaas_wallet_id?.trim());
 
-  const pixPayload =
+  const legacyPixPayload =
     content.chavePix && total > 0
       ? buildPixCopyPaste({
           pixKey: content.chavePix,
@@ -192,6 +211,7 @@ export function TransactionPanel({
           txid: `VT${Date.now().toString(36)}`.slice(0, 25),
         })
       : "";
+  const pixPayload = splitCheckout?.pixCopiaCola || legacyPixPayload;
 
   function bumpList(
     setter: Dispatch<SetStateAction<CartLine[]>>,
@@ -259,8 +279,120 @@ export function TransactionPanel({
     window.setTimeout(() => setCopied(false), 1800);
   }
 
+  async function startSplitCheckout() {
+    if (lines.length === 0 || splitBusy || !hasSplitWallet) return;
+    setSplitBusy(true);
+    setPaidBanner(null);
+    try {
+      const res = await fetch("/api/loja/checkout-split", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId: site.id,
+          empresa: site.nome_empresa,
+          whatsapp: site.whatsapp,
+          lojistaWalletId: content.asaas_wallet_id,
+          fulfillment,
+          customerName,
+          address,
+          notes,
+          valorProdutos,
+          valorFrete99,
+          buyer: {
+            name: customerName,
+            phone: site.whatsapp,
+          },
+          cart: lines.map((l) => ({
+            product: l.product,
+            qty: l.qty,
+            subtotal: l.subtotal,
+            notes: l.notes,
+          })),
+        }),
+      });
+      const data = (await res.json()) as {
+        orderId?: string;
+        pixCopiaCola?: string;
+        qrCodeImage?: string;
+        valorProdutos?: number;
+        valorFrete99?: number;
+        total?: number;
+        simulated?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.orderId || !data.pixCopiaCola) {
+        throw new Error(data.error || "Falha no checkout split");
+      }
+      setSplitCheckout({
+        orderId: data.orderId,
+        pixCopiaCola: data.pixCopiaCola,
+        qrCodeImage: data.qrCodeImage || data.pixCopiaCola,
+        valorProdutos: data.valorProdutos ?? valorProdutos,
+        valorFrete99: data.valorFrete99 ?? valorFrete99,
+        total: data.total ?? total,
+        simulated: Boolean(data.simulated),
+      });
+    } catch (err) {
+      console.error(err);
+      setSplitCheckout(null);
+      window.alert(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível gerar o Pix split.",
+      );
+    } finally {
+      setSplitBusy(false);
+    }
+  }
+
+  async function simulatePaymentApproved() {
+    if (!splitCheckout?.orderId || confirming) return;
+    setConfirming(true);
+    try {
+      const res = await fetch("/api/orders/confirm-payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: splitCheckout.orderId,
+          simulate: true,
+        }),
+      });
+      const data = (await res.json()) as {
+        confirmed?: boolean;
+        ticketMessage?: string;
+        order?: { id: string; ticketMessage: string; status: string };
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error || "Falha ao simular pagamento");
+      }
+      const ticket = data.ticketMessage || data.order.ticketMessage;
+      setPaidBanner({ orderId: data.order.id, ticketMessage: ticket });
+      window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
+      setCart([]);
+      setSplitCheckout(null);
+      setDrawerOpen(false);
+    } catch (err) {
+      console.error(err);
+      window.alert(
+        err instanceof Error ? err.message : "Não foi possível simular.",
+      );
+    } finally {
+      setConfirming(false);
+    }
+  }
+
   async function confirmOrder() {
     if (lines.length === 0 || confirming) return;
+    // Pix + wallet → split checkout first (QR), then simulate/webhook
+    if (payMethod === "pix" && hasSplitWallet) {
+      if (!splitCheckout) {
+        await startSplitCheckout();
+        return;
+      }
+      await simulatePaymentApproved();
+      return;
+    }
     setConfirming(true);
     setPaidBanner(null);
     try {
@@ -277,6 +409,8 @@ export function TransactionPanel({
           address,
           notes,
           total,
+          valorProdutos,
+          valorFrete99,
           pixPayload: payMethod === "pix" ? pixPayload : undefined,
           lines: lines.map((l) => ({
             product: l.product,
@@ -1051,9 +1185,58 @@ export function TransactionPanel({
 
                 {payMethod === "pix" && (
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                    {!content.chavePix ? (
+                    {hasSplitWallet ? (
+                      !splitCheckout ? (
+                        <p className="text-xs text-slate-600">
+                          Checkout split Asaas ativo. Gere o Pix para pagar
+                          produtos (lojista) + frete 99 (plataforma).
+                          {valorFrete99 > 0 && (
+                            <> Frete estimado: {formatBRL(valorFrete99)}.</>
+                          )}
+                        </p>
+                      ) : (
+                        <>
+                          {splitCheckout.simulated && (
+                            <p className="mb-2 text-[11px] font-semibold text-amber-700">
+                              Pix simulado (ASAAS_API_KEY ausente ou fallback)
+                            </p>
+                          )}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={
+                              splitCheckout.qrCodeImage.startsWith("data:")
+                                ? splitCheckout.qrCodeImage
+                                : `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(splitCheckout.pixCopiaCola)}`
+                            }
+                            alt="QR Code Pix"
+                            className="mx-auto size-44 rounded-xl bg-white p-2"
+                          />
+                          <p className="mt-2 break-all rounded-lg bg-white p-2 font-mono text-[10px] leading-relaxed text-slate-600">
+                            {splitCheckout.pixCopiaCola}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={copyPix}
+                            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
+                          >
+                            {copied ? (
+                              <>
+                                <Check className="size-3.5 text-emerald-600" />
+                                Copiado
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="size-3.5" />
+                                Copiar código Pix
+                              </>
+                            )}
+                          </button>
+                        </>
+                      )
+                    ) : !content.chavePix ? (
                       <p className="text-xs text-amber-700">
-                        Defina a chave Pix na edição do dono para gerar o QR.
+                        Defina a chave Pix ou crie a carteira split Asaas na
+                        edição do dono / painel.
                       </p>
                     ) : total <= 0 ? (
                       <p className="text-xs text-slate-500">
@@ -1095,21 +1278,54 @@ export function TransactionPanel({
             </div>
 
             <div className="border-t border-slate-200 p-4">
+              <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
+                <span>Produtos</span>
+                <span>{formatBRL(valorProdutos)}</span>
+              </div>
+              {valorFrete99 > 0 && (
+                <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
+                  <span>Frete 99</span>
+                  <span>{formatBRL(valorFrete99)}</span>
+                </div>
+              )}
               <div className="mb-3 flex items-center justify-between text-sm">
                 <span className="text-slate-600">Total</span>
                 <span className="text-lg font-bold">{formatBRL(total)}</span>
               </div>
-              <button
-                type="button"
-                disabled={lines.length === 0 || confirming}
-                onClick={() => void confirmOrder()}
-                className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
-                style={{ background: primary, color: onPrimary }}
-              >
-                {confirming
-                  ? "Confirmando pagamento…"
-                  : "Confirmar pagamento e pedir"}
-              </button>
+              {payMethod === "pix" && hasSplitWallet && !splitCheckout ? (
+                <button
+                  type="button"
+                  disabled={lines.length === 0 || splitBusy}
+                  onClick={() => void startSplitCheckout()}
+                  className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
+                  style={{ background: primary, color: onPrimary }}
+                >
+                  {splitBusy ? "Gerando Pix split…" : "Gerar Pix (split Asaas)"}
+                </button>
+              ) : payMethod === "pix" && hasSplitWallet && splitCheckout ? (
+                <button
+                  type="button"
+                  disabled={confirming}
+                  onClick={() => void simulatePaymentApproved()}
+                  className="w-full rounded-2xl border border-emerald-600 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900 disabled:opacity-50"
+                >
+                  {confirming
+                    ? "Confirmando…"
+                    : "Simular Pagamento Aprovado"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={lines.length === 0 || confirming}
+                  onClick={() => void confirmOrder()}
+                  className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
+                  style={{ background: primary, color: onPrimary }}
+                >
+                  {confirming
+                    ? "Confirmando pagamento…"
+                    : "Confirmar pagamento e pedir"}
+                </button>
+              )}
             </div>
           </aside>
         </div>

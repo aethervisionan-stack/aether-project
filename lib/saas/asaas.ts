@@ -1,0 +1,296 @@
+import { randomUUID } from "crypto";
+
+export const ASAAS_API_BASE =
+  process.env.ASAAS_API_BASE?.trim() || "https://api.asaas.com/v3";
+
+export function asaasApiKey(): string {
+  return String(process.env.ASAAS_API_KEY || "").trim();
+}
+
+export function asaasWebhookToken(): string {
+  return String(process.env.ASAAS_WEBHOOK_TOKEN || "").trim();
+}
+
+export function hasAsaasApiKey(): boolean {
+  const key = asaasApiKey();
+  return Boolean(key) && !/^sua_|your_|xxx|placeholder/i.test(key);
+}
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function asaasFetch(
+  path: string,
+  init?: RequestInit,
+): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  const key = asaasApiKey();
+  const res = await fetch(`${ASAAS_API_BASE}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      access_token: key,
+      ...(init?.headers || {}),
+    },
+  });
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    data = {};
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+export type CreateWalletInput = {
+  name: string;
+  email: string;
+  cpfCnpj: string;
+  mobilePhone?: string;
+};
+
+export type CreateWalletResult = {
+  walletId: string;
+  accountId?: string;
+  simulated: boolean;
+  raw?: Record<string, unknown>;
+};
+
+/** POST /v3/accounts — simulated when ASAAS_API_KEY is missing. */
+export async function createLojistaWallet(
+  input: CreateWalletInput,
+): Promise<CreateWalletResult> {
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  const cpfCnpj = input.cpfCnpj.replace(/\D+/g, "");
+  if (!name || !email || cpfCnpj.length < 11) {
+    throw new Error("Informe CPF/CNPJ, nome/razão social e e-mail válidos.");
+  }
+
+  if (!hasAsaasApiKey()) {
+    const walletId = `sim_wallet_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    return {
+      walletId,
+      accountId: `sim_acc_${cpfCnpj.slice(-6)}`,
+      simulated: true,
+      raw: { mode: "simulated", reason: "ASAAS_API_KEY missing" },
+    };
+  }
+
+  const digits = cpfCnpj;
+  const isCnpj = digits.length > 11;
+  const body: Record<string, unknown> = {
+    name,
+    email,
+    cpfCnpj: digits,
+    mobilePhone: (input.mobilePhone || "").replace(/\D+/g, "") || undefined,
+    companyType: isCnpj ? "LIMITED" : undefined,
+    // Minimal address stubs — Asaas may require them in production KYC.
+    birthDate: isCnpj ? undefined : "1990-01-15",
+    phone: "1130000000",
+    address: "Rua Exemplo",
+    addressNumber: "100",
+    province: "Centro",
+    postalCode: "01310100",
+  };
+
+  const { ok, status, data } = await asaasFetch("/accounts", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+  const walletId = String(data.walletId || "").trim();
+  if (!ok || !walletId) {
+    // Fall back so local Modo Loja keeps working during sandbox/KYC gaps.
+    console.warn("[asaas] create account failed, simulating wallet", status, data);
+    return {
+      walletId: `sim_wallet_${randomUUID().replace(/-/g, "").slice(0, 16)}`,
+      accountId: String(data.id || ""),
+      simulated: true,
+      raw: { ...data, httpStatus: status, fallback: true },
+    };
+  }
+
+  return {
+    walletId,
+    accountId: String(data.id || ""),
+    simulated: false,
+    raw: data,
+  };
+}
+
+export type SplitPixInput = {
+  orderId: string;
+  valorProdutos: number;
+  valorFrete99: number;
+  lojistaWalletId: string;
+  buyer: {
+    name: string;
+    email?: string;
+    cpfCnpj?: string;
+    phone?: string;
+  };
+  description?: string;
+};
+
+export type SplitPixResult = {
+  paymentId: string;
+  pixCopiaCola: string;
+  qrCodeImage: string; // raw base64 or data-URL / payload for QR
+  total: number;
+  valorProdutos: number;
+  valorFrete99: number;
+  simulated: boolean;
+  split: { walletId: string; fixedValue: number }[];
+};
+
+function buildSimulatedPixPayload(total: number, orderId: string): string {
+  const txid = `ASAAS${orderId.replace(/-/g, "").slice(0, 16)}`.slice(0, 25);
+  // Deterministic demo EMV-like payload (not a bank-valid BR Code).
+  return [
+    "00020126580014BR.GOV.BCB.PIX0136",
+    `${txid}`,
+    "520400005303986540",
+    total.toFixed(2).padStart(6, "0"),
+    "5802BR5925AETHER LOJA SPLIT DEMO6009SAO PAULO62070503***6304ABCD",
+  ].join("");
+}
+
+/** Create Pix charge with product amount split 100% to lojista; freight stays on master. */
+export async function createSplitPixPayment(
+  input: SplitPixInput,
+): Promise<SplitPixResult> {
+  const valorProdutos = Math.max(0, Number(input.valorProdutos) || 0);
+  const valorFrete99 = Math.max(0, Number(input.valorFrete99) || 0);
+  const total = Number((valorProdutos + valorFrete99).toFixed(2));
+  const walletId = String(input.lojistaWalletId || "").trim();
+  if (!walletId) throw new Error("lojistaWalletId obrigatório");
+  if (total <= 0) throw new Error("Total do pedido deve ser maior que zero");
+
+  const split =
+    valorProdutos > 0
+      ? [{ walletId, fixedValue: Number(valorProdutos.toFixed(2)) }]
+      : [];
+
+  if (!hasAsaasApiKey() || walletId.startsWith("sim_wallet_")) {
+    const paymentId = `sim_pay_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const pixCopiaCola = buildSimulatedPixPayload(total, input.orderId);
+    return {
+      paymentId,
+      pixCopiaCola,
+      qrCodeImage: pixCopiaCola,
+      total,
+      valorProdutos,
+      valorFrete99,
+      simulated: true,
+      split,
+    };
+  }
+
+  // Ensure customer exists
+  const buyerName = input.buyer.name.trim() || "Cliente Loja";
+  const buyerEmail =
+    (input.buyer.email || "").trim().toLowerCase() ||
+    `cliente+${input.orderId.slice(0, 8)}@aether.local`;
+  const cpf = (input.buyer.cpfCnpj || "").replace(/\D+/g, "");
+
+  const customerBody: Record<string, unknown> = {
+    name: buyerName,
+    email: buyerEmail,
+    cpfCnpj: cpf.length >= 11 ? cpf : undefined,
+    mobilePhone: (input.buyer.phone || "").replace(/\D+/g, "") || undefined,
+    externalReference: input.orderId,
+  };
+
+  const customerRes = await asaasFetch("/customers", {
+    method: "POST",
+    body: JSON.stringify(customerBody),
+  });
+  const customerId = String(customerRes.data.id || "").trim();
+  if (!customerRes.ok || !customerId) {
+    console.warn("[asaas] customer create failed, simulating pix", customerRes.data);
+    const paymentId = `sim_pay_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const pixCopiaCola = buildSimulatedPixPayload(total, input.orderId);
+    return {
+      paymentId,
+      pixCopiaCola,
+      qrCodeImage: pixCopiaCola,
+      total,
+      valorProdutos,
+      valorFrete99,
+      simulated: true,
+      split,
+    };
+  }
+
+  const paymentBody: Record<string, unknown> = {
+    customer: customerId,
+    billingType: "PIX",
+    value: total,
+    dueDate: todayIsoDate(),
+    description:
+      input.description ||
+      `Pedido Loja ${input.orderId.slice(0, 8)} (produtos + frete 99)`,
+    externalReference: input.orderId,
+    split,
+  };
+
+  const payRes = await asaasFetch("/payments", {
+    method: "POST",
+    body: JSON.stringify(paymentBody),
+  });
+  const paymentId = String(payRes.data.id || "").trim();
+  if (!payRes.ok || !paymentId) {
+    console.warn("[asaas] payment create failed, simulating", payRes.data);
+    const simId = `sim_pay_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const pixCopiaCola = buildSimulatedPixPayload(total, input.orderId);
+    return {
+      paymentId: simId,
+      pixCopiaCola,
+      qrCodeImage: pixCopiaCola,
+      total,
+      valorProdutos,
+      valorFrete99,
+      simulated: true,
+      split,
+    };
+  }
+
+  const qrRes = await asaasFetch(`/payments/${paymentId}/pixQrCode`, {
+    method: "GET",
+  });
+  const payload = String(
+    qrRes.data.payload || qrRes.data.pixCopiaECola || "",
+  ).trim();
+  const encodedImage = String(qrRes.data.encodedImage || "").trim();
+  const pixCopiaCola = payload || buildSimulatedPixPayload(total, input.orderId);
+
+  return {
+    paymentId,
+    pixCopiaCola,
+    qrCodeImage: encodedImage
+      ? `data:image/png;base64,${encodedImage}`
+      : pixCopiaCola,
+    total,
+    valorProdutos,
+    valorFrete99,
+    simulated: false,
+    split,
+  };
+}
+
+export function verifyAsaasWebhookToken(request: Request): boolean {
+  const expected = asaasWebhookToken();
+  if (!expected) {
+    // Dev: accept when token unset so local webhooks can be exercised.
+    return true;
+  }
+  const header =
+    request.headers.get("asaas-access-token") ||
+    request.headers.get("Asaas-Access-Token") ||
+    request.headers.get("x-asaas-token") ||
+    "";
+  const url = new URL(request.url);
+  const q = url.searchParams.get("token") || "";
+  return header === expected || q === expected;
+}

@@ -412,6 +412,59 @@ export function PainelGerenciarClient() {
         </div>
       </section>
 
+      {isLoja && (
+        <section className="mt-8 rounded-3xl border border-white/10 bg-[#0c2744]/75 p-5 sm:p-6">
+          <h2 className="text-lg font-semibold text-white">
+            Carteira split (Asaas)
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">
+            CPF/CNPJ, razão social e e-mail geram o{" "}
+            <code className="text-emerald-200">asaas_wallet_id</code> no
+            conteúdo da loja. Produtos vão 100% para o lojista; frete 99 fica na
+            master.
+          </p>
+          <dl className="mt-4 grid gap-2 text-sm text-slate-300 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-slate-500">
+                Documento
+              </dt>
+              <dd className="font-mono text-white">
+                {content.lojista_cpf_cnpj || "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-slate-500">
+                E-mail
+              </dt>
+              <dd className="text-white">{content.lojista_email || "—"}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs uppercase tracking-wide text-slate-500">
+                Razão social
+              </dt>
+              <dd className="text-white">
+                {content.lojista_razao_social || "—"}
+              </dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs uppercase tracking-wide text-slate-500">
+                asaas_wallet_id
+              </dt>
+              <dd className="break-all font-mono text-emerald-200">
+                {content.asaas_wallet_id || "ainda não criado"}
+              </dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            onClick={() => openStudio("textos")}
+            className="mt-4 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-white/10"
+          >
+            Editar / criar carteira no studio
+          </button>
+        </section>
+      )}
+
       <section className="mt-8 rounded-3xl border border-white/10 bg-[#0c2744]/75 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

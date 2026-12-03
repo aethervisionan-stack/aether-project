@@ -26,6 +26,14 @@ export type SiteOrder = {
   ticketMessage: string;
   createdAt: string;
   paidAt?: string;
+  /** Split checkout extras */
+  asaasPaymentId?: string;
+  lojistaWalletId?: string;
+  valorProdutos?: number;
+  valorFrete99?: number;
+  buyerEmail?: string;
+  dispatch99Id?: string;
+  dispatch99Status?: string;
 };
 
 export type CreateSiteOrderInput = {
@@ -40,6 +48,11 @@ export type CreateSiteOrderInput = {
   lines: { product: CatalogoProduto; qty: number; subtotal: number }[];
   total: number;
   pixPayload?: string;
+  asaasPaymentId?: string;
+  lojistaWalletId?: string;
+  valorProdutos?: number;
+  valorFrete99?: number;
+  buyerEmail?: string;
 };
 
 const g = globalThis as typeof globalThis & {
@@ -121,6 +134,11 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     items,
     total: input.total,
     pixPayload: input.pixPayload,
+    asaasPaymentId: input.asaasPaymentId,
+    lojistaWalletId: input.lojistaWalletId,
+    valorProdutos: input.valorProdutos,
+    valorFrete99: input.valorFrete99,
+    buyerEmail: input.buyerEmail,
     createdAt: new Date().toISOString(),
   };
   const order: SiteOrder = {
@@ -133,6 +151,36 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
 
 export function getSiteOrder(id: string): SiteOrder | null {
   return store().get(id) ?? null;
+}
+
+export function findSiteOrderByAsaasPaymentId(
+  paymentId: string,
+): SiteOrder | null {
+  const id = String(paymentId || "").trim();
+  if (!id) return null;
+  for (const order of store().values()) {
+    if (order.asaasPaymentId === id) return order;
+  }
+  return null;
+}
+
+export function patchSiteOrder(
+  id: string,
+  patch: Partial<SiteOrder>,
+): SiteOrder | null {
+  const existing = store().get(id);
+  if (!existing) return null;
+  const nextBase: Omit<SiteOrder, "ticketMessage"> = {
+    ...existing,
+    ...patch,
+    id: existing.id,
+  };
+  const next: SiteOrder = {
+    ...nextBase,
+    ticketMessage: buildOwnerTicket(nextBase),
+  };
+  store().set(id, next);
+  return next;
 }
 
 export function markSiteOrderPaid(id: string): SiteOrder | null {

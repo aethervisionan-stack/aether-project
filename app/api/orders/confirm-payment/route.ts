@@ -4,36 +4,60 @@ import {
   getSiteOrder,
   markSiteOrderPaid,
   type CreateSiteOrderInput,
+  type SiteOrder,
 } from "@/lib/saas/site-orders";
 
 export const runtime = "nodejs";
+
+async function trigger99Dispatch(
+  request: Request,
+  order: SiteOrder,
+): Promise<unknown> {
+  if (order.fulfillment !== "delivery") return null;
+  const origin = new URL(request.url).origin;
+  try {
+    const res = await fetch(`${origin}/api/delivery/99-dispatch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId: order.id }),
+    });
+    return await res.json();
+  } catch (err) {
+    console.warn("[confirm-payment] 99-dispatch failed", err);
+    return { error: "dispatch_call_failed" };
+  }
+}
 
 /**
  * Completo checkout:
  * - POST body with order payload → creates order and immediately confirms (demo/local)
  * - POST/GET with { orderId } or ?orderId= → webhook-style confirm of an existing order
+ * - On paid + delivery → hooks /api/delivery/99-dispatch (Plano B)
  */
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
 
-    // Webhook / delayed confirm path
+    // Webhook / delayed confirm / "Simular Pagamento Aprovado" path
     const orderId =
       typeof body.orderId === "string"
         ? body.orderId
         : typeof body.id === "string"
           ? body.id
           : "";
-    if (orderId && !body.items && !body.lines) {
+    if (orderId && !body.items && !body.lines && !body.cart) {
       const paid = markSiteOrderPaid(orderId);
       if (!paid) {
         return NextResponse.json({ error: "order_not_found" }, { status: 404 });
       }
+      const dispatch = await trigger99Dispatch(request, paid);
       return NextResponse.json({
         status: paid.status,
         order: paid,
         confirmed: true,
-        source: "webhook",
+        source: body.simulate ? "simulate" : "webhook",
+        dispatch,
+        ticketMessage: paid.ticketMessage,
       });
     }
 
@@ -108,18 +132,17 @@ export async function POST(request: Request) {
     });
 
     // Immediate confirm (local/demo) + webhook-compatible paid state
-    const paid =
-      payMethod === "on_delivery"
-        ? markSiteOrderPaid(order.id) // still green "confirmado" for production queue
-        : markSiteOrderPaid(order.id);
+    const paid = markSiteOrderPaid(order.id);
 
     const finalOrder = paid ?? order;
+    const dispatch = await trigger99Dispatch(request, finalOrder);
     return NextResponse.json({
       status: finalOrder.status,
       order: finalOrder,
       confirmed: finalOrder.status === "paid",
       source: "immediate",
       ticketMessage: finalOrder.ticketMessage,
+      dispatch,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "confirm_failed";
@@ -139,10 +162,25 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "order_not_found" }, { status: 404 });
   }
   const paid = markSiteOrderPaid(orderId)!;
+  const origin = new URL(request.url).origin;
+  let dispatch: unknown = null;
+  if (paid.fulfillment === "delivery") {
+    try {
+      const res = await fetch(`${origin}/api/delivery/99-dispatch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: paid.id }),
+      });
+      dispatch = await res.json();
+    } catch {
+      dispatch = { error: "dispatch_call_failed" };
+    }
+  }
   return NextResponse.json({
     status: paid.status,
     order: paid,
     confirmed: true,
     source: "webhook",
+    dispatch,
   });
 }
