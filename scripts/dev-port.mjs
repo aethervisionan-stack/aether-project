@@ -14,8 +14,26 @@ const CLAIM_PORT = Number(process.env.PORT || 3010);
 const CLAIM_OWNER = "aether-project-saas-loja";
 const root = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(root, "..");
-const lockDir = path.join(projectRoot, ".cursor");
-const lockPath = path.join(lockDir, `dev-port-${CLAIM_PORT}.lock`);
+// Keep the lock OUTSIDE the Next.js project tree so Turbopack/webpack
+// file watchers never see claim writes and trigger HMR reload loops.
+const lockDir = path.join(
+  process.env.TEMP || process.env.TMPDIR || osTmpFallback(),
+  "aether-dev-port",
+);
+const lockPath = path.join(
+  lockDir,
+  `dev-port-${CLAIM_PORT}-${hashPath(projectRoot)}.lock`,
+);
+
+function osTmpFallback() {
+  return process.platform === "win32" ? "C:\\Temp" : "/tmp";
+}
+
+function hashPath(p) {
+  let h = 0;
+  for (let i = 0; i < p.length; i++) h = (h * 31 + p.charCodeAt(i)) >>> 0;
+  return h.toString(16);
+}
 
 function isPortFree(port) {
   return new Promise((resolve) => {
@@ -155,7 +173,10 @@ console.log(`[dev-port] Using exclusive port ${CLAIM_PORT} · owner=${CLAIM_OWNE
 
 const child = spawn(
   process.execPath,
-  [nextBin, "dev", "--turbopack", "-p", String(CLAIM_PORT)],
+  // Explicit --webpack: Next 16 defaults to Turbopack; without this flag a
+  // webpack{} config exits with an error. Webpack also avoids Turbopack HMR
+  // full-reload loops that remount the light shell over the dark root body.
+  [nextBin, "dev", "--webpack", "-p", String(CLAIM_PORT)],
   {
     cwd: projectRoot,
     stdio: "inherit",

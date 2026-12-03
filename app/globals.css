@@ -136,6 +136,15 @@ input[type="range"].sol-slider::-moz-range-thumb {
 }
 
 /* ——— Vitrine SaaS (minimal Apple / Linear wizard) ——— */
+/* Root layout is dark (Aether). When the SaaS shell is present, force a
+   stable light canvas so remounts/HMR do not flash onyx → slate. */
+html:has(.vitrine-shell),
+html:has(.vitrine-shell) body {
+  background: #f8fafc !important;
+  color: #0f172a;
+  color-scheme: light;
+}
+
 .vitrine-shell {
   --vt-ink: #0f172a;
   --vt-muted: #64748b;
@@ -147,6 +156,7 @@ input[type="range"].sol-slider::-moz-range-thumb {
   --vt-accent-strong: #020617;
   position: relative;
   isolation: isolate;
+  min-height: 100vh;
   color: var(--vt-ink);
   background: #f8fafc;
 }
@@ -176,7 +186,8 @@ input[type="range"].sol-slider::-moz-range-thumb {
 }
 
 .wizard-step {
-  animation: vitrine-rise 320ms ease-out both;
+  /* One-shot enter only (no infinite opacity loops). */
+  animation: vitrine-rise 280ms ease-out both;
 }
 
 .vitrine-input {

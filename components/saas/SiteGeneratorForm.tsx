@@ -417,7 +417,7 @@ export function SiteGeneratorForm() {
         </div>
       )}
 
-      <div key={step} className="wizard-step flex-1 space-y-5">
+      <div className="wizard-step flex-1 space-y-5" data-step={step}>
         {step === 1 && (
           <>
             <div>

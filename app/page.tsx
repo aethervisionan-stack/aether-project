@@ -12,6 +12,9 @@ export const viewport: Viewport = {
   themeColor: "#f8fafc",
   width: "device-width",
   initialScale: 1,
+  // Override root dark color-scheme so the SaaS landing does not flash
+  // between onyx body and light vitrine shell on remount/HMR.
+  colorScheme: "light",
 };
 
 export const metadata: Metadata = {
