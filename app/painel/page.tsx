@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { PainelLoginClient } from "@/components/saas/PainelLoginClient";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
+import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -23,6 +25,8 @@ export const metadata: Metadata = {
 };
 
 export default async function PainelLoginPage() {
+  const user = await getSupabaseAuthUser();
+  if (user) redirect("/painel/gerenciar");
   const session = await readPainelSessionFromCookies();
   if (session?.siteId) redirect("/painel/gerenciar");
 
@@ -39,7 +43,9 @@ export default async function PainelLoginPage() {
         <p className="mb-6 text-center text-sm font-semibold tracking-wide text-emerald-300/90">
           Vitrine · Painel
         </p>
-        <PainelLoginClient />
+        <Suspense fallback={null}>
+          <PainelLoginClient />
+        </Suspense>
       </main>
     </div>
   );

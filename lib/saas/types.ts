@@ -142,6 +142,10 @@ export type ConteudoSite = {
   assinatura_proxima_cobranca: string;
   /** Subscription status for Minha Assinatura card */
   assinatura_status: "ativa" | "cancelada" | "pendente";
+  /** Supabase Auth owner linkage */
+  owner_id: string;
+  owner_email: string;
+  owner_phone: string;
 };
 
 export type SiteRecord = {
@@ -154,6 +158,10 @@ export type SiteRecord = {
   conteudo_json: ConteudoSite;
   imagens_urls: string[];
   status_pagamento: "pendente" | "ativo" | string;
+  /** Optional top-level columns when present in Supabase */
+  owner_id?: string | null;
+  owner_email?: string | null;
+  owner_phone?: string | null;
 };
 
 export const ESTILOS: EstiloSite[] = [
@@ -504,5 +512,8 @@ export function withContentDefaults(
       if (v === "ativa" || v === "cancelada" || v === "pendente") return v;
       return "pendente";
     })(),
+    owner_id: String(raw?.owner_id || "").trim(),
+    owner_email: String(raw?.owner_email || "").trim().toLowerCase(),
+    owner_phone: String(raw?.owner_phone || "").trim(),
   };
 }

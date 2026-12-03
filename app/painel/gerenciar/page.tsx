@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { PainelGerenciarClient } from "@/components/saas/PainelGerenciarClient";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
+import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -23,8 +25,9 @@ export const metadata: Metadata = {
 };
 
 export default async function PainelGerenciarPage() {
+  const user = await getSupabaseAuthUser();
   const session = await readPainelSessionFromCookies();
-  if (!session?.siteId) redirect("/painel");
+  if (!user && !session?.siteId) redirect("/painel");
 
   return (
     <div
@@ -36,7 +39,15 @@ export default async function PainelGerenciarPage() {
       }}
     >
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
-        <PainelGerenciarClient />
+        <Suspense
+          fallback={
+            <div className="flex min-h-[40vh] items-center justify-center text-emerald-200/80">
+              Carregando painel…
+            </div>
+          }
+        >
+          <PainelGerenciarClient />
+        </Suspense>
       </main>
     </div>
   );

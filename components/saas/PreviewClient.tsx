@@ -1,12 +1,14 @@
 "use client";
 
 import { Loader2, Monitor, Smartphone } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CheckoutModal } from "@/components/saas/CheckoutModal";
+import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
 import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
 import { sanitizeDomainSlug, toComBrDomain } from "@/lib/saas/domain";
+import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -26,6 +28,11 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [savingDomain, setSavingDomain] = useState(false);
   const [domainError, setDomainError] = useState<string | null>(null);
   const [activationBanner, setActivationBanner] = useState<string | null>(null);
+  const [authUser, setAuthUser] = useState(false);
+  const [showSaveAccess, setShowSaveAccess] = useState(false);
+  const [claimed, setClaimed] = useState(
+    Boolean(initialSite.conteudo_json?.owner_id || initialSite.owner_id),
+  );
   const [liveContent, setLiveContent] = useState<ConteudoSite>(() =>
     withContentDefaults(initialSite.conteudo_json, {
       cidade: initialSite.cidade,
@@ -33,6 +40,21 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     }),
   );
   const isPending = site.status_pagamento === "pendente";
+
+  useEffect(() => {
+    try {
+      const supabase = createSupabaseBrowserClient();
+      void supabase.auth.getSession().then(({ data }) => {
+        setAuthUser(Boolean(data.session));
+      });
+      const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+        setAuthUser(Boolean(session));
+      });
+      return () => sub.subscription.unsubscribe();
+    } catch {
+      return undefined;
+    }
+  }, []);
 
   const content = useMemo(
     () =>
@@ -225,6 +247,41 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         </div>
       )}
 
+      {(showSaveAccess || (!authUser && !claimed)) && (
+        <div className="mx-auto max-w-lg px-4 py-4 sm:px-6">
+          <div
+            className="overflow-hidden rounded-3xl border border-slate-200/80 shadow-lg"
+            style={{
+              background:
+                "radial-gradient(700px 280px at 0% 0%, rgba(16,185,129,0.18), transparent 55%), linear-gradient(160deg, #0B1F3A 0%, #0c2744 55%, #0a2a28 100%)",
+            }}
+          >
+            <div className="p-1">
+              <ClientAuthPanel
+                siteId={site.id}
+                nextPath={`/painel/gerenciar?claim=${site.id}`}
+                title="Salve seu projeto e crie seu acesso ao Painel"
+                subtitle="Google, e-mail ou SMS — vincule este site à sua conta para editar depois."
+                onAuthenticated={async () => {
+                  await fetch("/api/painel/claim-site", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ siteId: site.id }),
+                  });
+                  setClaimed(true);
+                  setShowSaveAccess(false);
+                  setAuthUser(true);
+                  setActivationBanner(
+                    (prev) =>
+                      `${prev ? `${prev} · ` : ""}Projeto salvo na sua Área do Cliente (/painel).`,
+                  );
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       <div
         className={`mx-auto transition-all duration-300 ${
           device === "mobile" ? "max-w-[430px] px-3 py-4 sm:py-6" : "w-full"
@@ -290,6 +347,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               ? `${base} Guarde seu acesso ao Painel de Edição: /painel • Código: ${code}`
               : base,
           );
+          if (!authUser) setShowSaveAccess(true);
           setCheckoutOpen(false);
         }}
       />

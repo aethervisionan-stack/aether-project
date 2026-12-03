@@ -1,18 +1,115 @@
 import { NextResponse } from "next/server";
+import { normalizeWhatsappDigits } from "@/lib/saas/access-code";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
-import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
+import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
+import {
+  withContentDefaults,
+  type ConteudoSite,
+  type SiteRecord,
+} from "@/lib/saas/types";
 
 export const runtime = "nodejs";
 
+function mapSite(row: Record<string, unknown>): SiteRecord {
+  const conteudo = withContentDefaults(
+    row.conteudo_json as Partial<ConteudoSite>,
+    { cidade: String(row.cidade || "") },
+  );
+  return {
+    id: String(row.id),
+    nome_empresa: String(row.nome_empresa || ""),
+    dominio: String(row.dominio || ""),
+    whatsapp: String(row.whatsapp || ""),
+    cidade: String(row.cidade || ""),
+    estilo: row.estilo as SiteRecord["estilo"],
+    imagens_urls: Array.isArray(row.imagens_urls)
+      ? (row.imagens_urls as string[])
+      : [],
+    status_pagamento: String(row.status_pagamento || ""),
+    owner_id: (row.owner_id as string) || conteudo.owner_id || null,
+    owner_email: (row.owner_email as string) || conteudo.owner_email || null,
+    owner_phone: (row.owner_phone as string) || conteudo.owner_phone || null,
+    conteudo_json: conteudo,
+  };
+}
+
+function ownedByUser(
+  row: Record<string, unknown>,
+  userId: string,
+  email: string,
+  phone: string,
+): boolean {
+  const c = withContentDefaults(row.conteudo_json as Partial<ConteudoSite>, {});
+  if (String(row.owner_id || "") === userId || c.owner_id === userId) {
+    return true;
+  }
+  if (email) {
+    const e = email.toLowerCase();
+    if (String(row.owner_email || "").toLowerCase() === e) return true;
+    if (c.owner_email.toLowerCase() === e) return true;
+  }
+  if (phone) {
+    const p = normalizeWhatsappDigits(phone);
+    const candidates = [
+      String(row.owner_phone || ""),
+      c.owner_phone,
+      String(row.whatsapp || ""),
+    ].map(normalizeWhatsappDigits);
+    if (p && candidates.some((x) => x && (x === p || x.endsWith(p.slice(-11))))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export async function GET() {
   try {
+    const supabase = getSupabaseAdmin();
+
+    // 1) Supabase Auth session
+    try {
+      const auth = await createSupabaseServerClient();
+      const { data: userData } = await auth.auth.getUser();
+      const user = userData.user;
+      if (user) {
+        const email = String(user.email || "").toLowerCase();
+        const phone = String(user.phone || "");
+
+        let rows: Record<string, unknown>[] = [];
+
+        const byOwnerId = await supabase
+          .from("sites")
+          .select("*")
+          .eq("owner_id", user.id)
+          .limit(50);
+        if (!byOwnerId.error && byOwnerId.data?.length) {
+          rows = byOwnerId.data as Record<string, unknown>[];
+        } else {
+          const { data: all } = await supabase.from("sites").select("*").limit(120);
+          rows = ((all || []) as Record<string, unknown>[]).filter((r) =>
+            ownedByUser(r, user.id, email, phone),
+          );
+        }
+
+        const sites = rows.map(mapSite);
+        return NextResponse.json({
+          auth: "supabase",
+          user: { id: user.id, email, phone },
+          sites,
+          site: sites[0] || null,
+        });
+      }
+    } catch {
+      /* fall through to demo cookie */
+    }
+
+    // 2) Legacy / demo HMAC cookie
     const session = await readPainelSessionFromCookies();
     if (!session?.siteId) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
-    const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from("sites")
       .select("*")
@@ -26,23 +123,12 @@ export async function GET() {
       );
     }
 
-    const conteudo = withContentDefaults(
-      data.conteudo_json as Partial<ConteudoSite>,
-      { cidade: data.cidade, estilo: data.estilo },
-    );
-
+    const site = mapSite(data as Record<string, unknown>);
     return NextResponse.json({
-      site: {
-        id: data.id,
-        nome_empresa: data.nome_empresa,
-        dominio: data.dominio,
-        whatsapp: data.whatsapp,
-        cidade: data.cidade,
-        estilo: data.estilo,
-        imagens_urls: data.imagens_urls || [],
-        status_pagamento: data.status_pagamento,
-        conteudo_json: conteudo,
-      },
+      auth: "demo",
+      user: null,
+      sites: [site],
+      site,
     });
   } catch (err) {
     const message =

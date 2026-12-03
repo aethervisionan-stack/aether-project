@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { ClienteAreaHeaderLink } from "@/components/saas/ClienteAreaHeaderLink";
 import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
 
 const sans = Plus_Jakarta_Sans({
@@ -39,16 +40,11 @@ export default function Page() {
       className={`${sans.variable} vitrine-shell min-h-screen font-[family-name:var(--font-vt-sans)] antialiased`}
     >
       <main className="relative mx-auto flex min-h-screen max-w-xl flex-col px-4 pb-10 pt-8 sm:px-6">
-        <header className="mb-8 flex items-center justify-between">
+        <header className="mb-8 flex items-center justify-between gap-3">
           <p className="text-lg font-semibold tracking-tight text-slate-900">
             Vitrine
           </p>
-          <a
-            href="/painel"
-            className="text-xs font-semibold text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline"
-          >
-            Área do cliente
-          </a>
+          <ClienteAreaHeaderLink />
         </header>
 
         <div className="mb-8">
