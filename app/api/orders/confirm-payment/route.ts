@@ -152,35 +152,40 @@ export async function POST(request: Request) {
 
 /** Gateway webhook: ?orderId=… marks paid */
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const orderId = searchParams.get("orderId") || searchParams.get("id");
-  if (!orderId) {
-    return NextResponse.json({ error: "orderId required" }, { status: 400 });
-  }
-  const existing = getSiteOrder(orderId);
-  if (!existing) {
-    return NextResponse.json({ error: "order_not_found" }, { status: 404 });
-  }
-  const paid = markSiteOrderPaid(orderId)!;
-  const origin = new URL(request.url).origin;
-  let dispatch: unknown = null;
-  if (paid.fulfillment === "delivery") {
-    try {
-      const res = await fetch(`${origin}/api/delivery/99-dispatch`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: paid.id }),
-      });
-      dispatch = await res.json();
-    } catch {
-      dispatch = { error: "dispatch_call_failed" };
+  try {
+    const { searchParams } = new URL(request.url);
+    const orderId = searchParams.get("orderId") || searchParams.get("id");
+    if (!orderId) {
+      return NextResponse.json({ error: "orderId required" }, { status: 400 });
     }
+    const existing = getSiteOrder(orderId);
+    if (!existing) {
+      return NextResponse.json({ error: "order_not_found" }, { status: 404 });
+    }
+    const paid = markSiteOrderPaid(orderId)!;
+    const origin = new URL(request.url).origin;
+    let dispatch: unknown = null;
+    if (paid.fulfillment === "delivery") {
+      try {
+        const res = await fetch(`${origin}/api/delivery/99-dispatch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: paid.id }),
+        });
+        dispatch = await res.json();
+      } catch {
+        dispatch = { error: "dispatch_call_failed" };
+      }
+    }
+    return NextResponse.json({
+      status: paid.status,
+      order: paid,
+      confirmed: true,
+      source: "webhook",
+      dispatch,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "confirm_failed";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
-  return NextResponse.json({
-    status: paid.status,
-    order: paid,
-    confirmed: true,
-    source: "webhook",
-    dispatch,
-  });
 }

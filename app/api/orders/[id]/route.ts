@@ -8,10 +8,19 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  const { id } = await context.params;
-  const order = await getOrder(id);
-  if (!order) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  try {
+    const { id } = await context.params;
+    const orderId = String(id || "").trim();
+    if (!orderId) {
+      return NextResponse.json({ error: "id required" }, { status: 400 });
+    }
+    const order = await getOrder(orderId);
+    if (!order) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    return NextResponse.json({ order: toPublicOrder(order) });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "order_get_failed";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
-  return NextResponse.json({ order: toPublicOrder(order) });
 }

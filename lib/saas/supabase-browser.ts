@@ -22,6 +22,11 @@ export function authRedirectTo(path = "/auth/callback"): string {
   if (typeof window !== "undefined" && window.location?.origin) {
     return `${window.location.origin}${path}`;
   }
+  const vercel = String(process.env.VERCEL_URL || "").trim();
+  if (vercel) {
+    const host = vercel.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+    return `https://${host}${path}`;
+  }
   const base =
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.NEXT_PUBLIC_SITE_URL ||

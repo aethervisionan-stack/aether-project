@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSplitPixPayment } from "@/lib/saas/asaas";
+import { createSplitPixPayment, FRETE_99_PADRAO } from "@/lib/saas/asaas";
 import {
   createSiteOrder,
   patchSiteOrder,
@@ -8,9 +8,6 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-/** Default 99 freight (BRL) when client omits valorFrete99 on delivery. */
-export const FRETE_99_PADRAO = 12.9;
 
 /**
  * POST /api/loja/checkout-split

@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   agentRules: false,
   // Local SaaS prefers :3010 (auto-bumps via scripts/dev-port.mjs); keep Cross-Origin quiet.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
+  // Next 16 defaults to Turbopack; keep empty turbopack block so webpack
+  // watchOptions below remain valid when building with --webpack.
+  turbopack: {},
   serverExternalPackages: ["@neondatabase/serverless"],
   transpilePackages: [
     "@solana/wallet-adapter-react",

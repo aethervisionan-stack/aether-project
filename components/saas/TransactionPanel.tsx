@@ -189,12 +189,17 @@ export function TransactionPanel({
   const interestLines = linesFrom(interest);
   const valorProdutos = lines.reduce((sum, l) => {
     const part = Number.isFinite(l.subtotal) ? l.subtotal : 0;
-    return sum + part;
+    return sum + (Number.isFinite(part) ? part : 0);
   }, 0);
   const FRETE_99_PADRAO = 12.9;
   const valorFrete99 =
     fulfillment === "delivery" && valorProdutos > 0 ? FRETE_99_PADRAO : 0;
-  const total = Number((valorProdutos + valorFrete99).toFixed(2));
+  const total = Number(
+    (
+      (Number.isFinite(valorProdutos) ? valorProdutos : 0) +
+      (Number.isFinite(valorFrete99) ? valorFrete99 : 0)
+    ).toFixed(2),
+  );
   const cartCount = cart.reduce(
     (sum, l) => sum + (Number.isFinite(l.qty) ? l.qty : 0),
     0,
@@ -994,7 +999,11 @@ export function TransactionPanel({
                   className="flex-1 rounded-2xl px-4 py-3 text-sm font-bold"
                   style={{ background: primary, color: onPrimary }}
                 >
-                  Adicionar · {formatBRL(detailItem.preco * detailQty)}
+                  Adicionar ·{" "}
+                  {formatBRL(
+                    (Number.isFinite(detailItem.preco) ? detailItem.preco : 0) *
+                      (Number.isFinite(detailQty) ? detailQty : 1),
+                  )}
                 </button>
               </div>
               {!isCompleto && (

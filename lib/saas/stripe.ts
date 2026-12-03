@@ -24,7 +24,26 @@ export function getStripe(): Stripe {
   return stripe;
 }
 
-export function appBaseUrl(): string {
+/**
+ * Canonical public origin for Stripe redirects / auth.
+ * Prefers the incoming request host (localhost:3010 or Vercel), then env.
+ */
+export function appBaseUrl(request?: Request): string {
+  if (request) {
+    try {
+      const origin = new URL(request.url).origin;
+      if (origin && /^https?:\/\//i.test(origin)) {
+        return origin.replace(/\/$/, "");
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  const vercel = String(process.env.VERCEL_URL || "").trim();
+  if (vercel) {
+    const host = vercel.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+    return `https://${host}`;
+  }
   return (
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.NEXT_PUBLIC_SITE_URL ||

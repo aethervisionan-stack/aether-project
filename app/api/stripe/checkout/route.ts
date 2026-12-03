@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     const emailCliente = String(body.emailCliente || "").trim().toLowerCase();
 
     const stripe = getStripe();
-    const base = appBaseUrl();
+    const base = appBaseUrl(request);
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",

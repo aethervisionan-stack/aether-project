@@ -22,41 +22,50 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  if (process.env.NODE_ENV === "production") {
-    return NextResponse.json({ error: "mock_pay_disabled" }, { status: 403 });
-  }
+  try {
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json({ error: "mock_pay_disabled" }, { status: 403 });
+    }
 
-  const pix = pixConfig();
-  if (!pix.allowMock) {
-    return NextResponse.json({ error: "mock_pay_disabled" }, { status: 403 });
-  }
+    const pix = pixConfig();
+    if (!pix.allowMock) {
+      return NextResponse.json({ error: "mock_pay_disabled" }, { status: 403 });
+    }
 
-  const requiredSecret =
-    process.env.MOCK_PAY_SECRET?.trim() || pix.webhookSecret;
-  if (!requiredSecret) {
-    return NextResponse.json(
-      { error: "mock_pay_secret_required" },
-      { status: 503 },
-    );
-  }
-  const header =
-    request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ??
-    request.headers.get("x-mock-pay-secret") ??
-    "";
-  if (!header || !safeEqual(header, requiredSecret)) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+    const requiredSecret =
+      process.env.MOCK_PAY_SECRET?.trim() || pix.webhookSecret;
+    if (!requiredSecret) {
+      return NextResponse.json(
+        { error: "mock_pay_secret_required" },
+        { status: 503 },
+      );
+    }
+    const header =
+      request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ??
+      request.headers.get("x-mock-pay-secret") ??
+      "";
+    if (!header || !safeEqual(header, requiredSecret)) {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
 
-  const { id } = await context.params;
-  const order = await getOrder(id);
-  if (!order) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
+    const { id } = await context.params;
+    const orderId = String(id || "").trim();
+    if (!orderId) {
+      return NextResponse.json({ error: "id required" }, { status: 400 });
+    }
+    const order = await getOrder(orderId);
+    if (!order) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    const result = await markPaidAndFulfill(order.id, {
+      pixTxid: order.pixTxid,
+    });
+    return NextResponse.json({
+      order: toPublicOrder(result.order),
+      skipped: result.skipped ?? null,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "mock_pay_failed";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
-  const result = await markPaidAndFulfill(order.id, {
-    pixTxid: order.pixTxid,
-  });
-  return NextResponse.json({
-    order: toPublicOrder(result.order),
-    skipped: result.skipped ?? null,
-  });
 }
