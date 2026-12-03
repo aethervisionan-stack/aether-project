@@ -223,8 +223,10 @@ async function callOpenAI(
 }
 
 export async function POST(req: Request) {
+  let replyLocale: "pt" | "en" = "en";
   try {
     const body = (await req.json()) as Body;
+    replyLocale = iqQuote(body.locale ?? body.lang, "en").locale;
 
     const sessionId =
       typeof body.sessionId === "string" ? body.sessionId.trim() : "";
@@ -263,7 +265,10 @@ export async function POST(req: Request) {
     if (!ctx) {
       return NextResponse.json(
         {
-          error: "IqResult esparso demais para o assistente.",
+          error:
+            replyLocale === "pt"
+              ? "Não deu para ler este perfil."
+              : "This profile could not be read.",
           code: "SPARSE_RESULT",
         },
         { status: 400 },
@@ -326,10 +331,15 @@ export async function POST(req: Request) {
         code,
       });
     }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Assistant failed";
+  } catch {
     return NextResponse.json(
-      { error: message, code: "PROVIDER_ERROR" },
+      {
+        error:
+          replyLocale === "pt"
+            ? "Não foi possível responder agora. Tente de novo."
+            : "Could not reply. Try again.",
+        code: "PROVIDER_ERROR",
+      },
       { status: 502 },
     );
   }

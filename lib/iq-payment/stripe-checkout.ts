@@ -20,6 +20,11 @@ export function stripeWebhookSecret(): string {
   return (process.env.STRIPE_WEBHOOK_SECRET ?? "").trim();
 }
 
+/** Hosted Checkout does not send this to the browser. Read so the name stays wired. */
+export function stripePublishableKey(): string {
+  return (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "").trim();
+}
+
 export function stripeSecretConfigured(): boolean {
   const key = stripeSecretKey();
   return key.startsWith("sk_") || key.startsWith("rk_");
@@ -32,7 +37,8 @@ export function stripeWebhookConfigured(): boolean {
 export function redactSecrets(message: string): string {
   return message
     .replace(/\b(sk|rk|pk)_(live|test)_[A-Za-z0-9]+\b/g, "$1_$2_…")
-    .replace(/\bwhsec_[A-Za-z0-9]+\b/g, "whsec_…");
+    .replace(/\bwhsec_[A-Za-z0-9]+\b/g, "whsec_…")
+    .replace(/\bBearer\s+[A-Za-z0-9._\-]+/gi, "Bearer …");
 }
 
 export type StripeCheckoutCreated = {
@@ -141,14 +147,19 @@ export async function createStripeIqCheckout(input: {
     error?: { message?: string };
   };
   if (!res.ok || !data.id || !data.url) {
-    const err = new Error(
-      redactSecrets(
-        data.error?.message || `Stripe checkout failed (${res.status})`,
-      ),
-    ) as Error & { status?: number };
+    console.error(
+      "[iq-stripe] checkout create failed",
+      res.status,
+      redactSecrets(data.error?.message || "stripe_error"),
+    );
+    const err = new Error("Could not start checkout.") as Error & {
+      status?: number;
+    };
     err.status = res.status >= 400 && res.status < 600 ? res.status : 502;
     throw err;
   }
+  // Touch the publishable key without returning it. Checkout uses the secret.
+  void stripePublishableKey();
   return { id: data.id, url: data.url };
 }
 

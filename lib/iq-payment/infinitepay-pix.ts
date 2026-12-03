@@ -215,27 +215,21 @@ export async function createInfinitePayPixPayment(input: {
 
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
-    const message =
-      (typeof data.message === "string" && data.message) ||
-      (typeof data.error === "string" && data.error) ||
-      `InfinitePay create failed (${res.status})`;
-    const err = new Error(message) as Error & {
+    console.error("[iq-infinitepay] create failed", res.status);
+    const err = new Error("Could not start checkout.") as Error & {
       status?: number;
-      details?: unknown;
     };
     err.status = res.status >= 400 && res.status < 600 ? res.status : 502;
-    err.details = data;
     throw err;
   }
 
   const checkoutUrl = extractCheckoutUrl(data);
   if (!checkoutUrl) {
-    const err = new Error("InfinitePay não retornou URL do checkout") as Error & {
+    console.error("[iq-infinitepay] missing checkout url");
+    const err = new Error("Could not start checkout.") as Error & {
       status?: number;
-      details?: unknown;
     };
     err.status = 502;
-    err.details = data;
     throw err;
   }
 

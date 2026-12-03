@@ -8,6 +8,7 @@ import {
   isLocalRequest,
   isRealApiKey,
 } from "@/lib/iq-payment/config";
+import { redactSecrets } from "@/lib/iq-payment/stripe-checkout";
 import {
   extractItemTypeFromOrderNsu,
   extractSessionIdFromOrderNsu,
@@ -289,17 +290,21 @@ export async function POST(req: Request) {
     >;
 
     if (!res.ok) {
+      console.error(
+        "[iq-infinitepay-verify]",
+        res.status,
+        redactSecrets(
+          typeof data.message === "string" ? data.message : "payment_check_failed",
+        ),
+      );
       return NextResponse.json(
         {
           paid: false,
           unlocked: false,
-          error:
-            (typeof data.message === "string" && data.message) ||
-            `Falha ao confirmar pagamento (${res.status}). Tente de novo.`,
+          error: "Não foi possível confirmar o pagamento. Tente de novo.",
           code: "PAYMENT_CHECK_FAILED",
           sessionId,
           order_nsu,
-          details: data,
         },
         { status: 502 },
       );
@@ -316,14 +321,14 @@ export async function POST(req: Request) {
 
     if (paid) {
       if (amountRaw != null && amountRaw < expected) {
+        console.error("[iq-infinitepay-verify] amount mismatch");
         return NextResponse.json({
           paid: false,
           unlocked: false,
           sessionId,
           order_nsu,
-          error: `Valor abaixo do esperado (${amountRaw} < ${expected} centavos).`,
+          error: "O valor pago não confere com o preço do teste.",
           code: "AMOUNT_MISMATCH",
-          amount: amountRaw,
         });
       }
       await markInfinitePayPaidAsync(order_nsu, { transaction_nsu, slug });
@@ -355,14 +360,15 @@ export async function POST(req: Request) {
       amount: amountRaw,
     });
   } catch (err) {
+    console.error(
+      "[iq-infinitepay-verify]",
+      redactSecrets(err instanceof Error ? err.message : "server_error"),
+    );
     return NextResponse.json(
       {
         paid: false,
         unlocked: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : "Erro ao verificar pagamento. Tente de novo sem perder a sessão.",
+        error: "Não foi possível confirmar o pagamento. Tente de novo.",
         code: "SERVER_ERROR",
       },
       { status: 500 },

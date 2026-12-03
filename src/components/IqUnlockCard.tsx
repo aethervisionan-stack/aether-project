@@ -7,6 +7,7 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   createIqPixPayment,
   fetchIqUnlockStatus,
+  iqPendingCheckoutProvider,
   readIqPaymentReturnParams,
   readIqPendingCheckout,
   cleanIqPaymentReturnUrl,
@@ -189,6 +190,7 @@ export function IqUnlockCard({
     // Only resume pending when it matches this card's tier (result vs AI).
     if (
       pendingSaved &&
+      iqPendingCheckoutProvider(pendingSaved) === copy.provider &&
       (pendingSaved.itemType === checkoutItemType ||
         (isAi && pendingSaved.itemType === "ai_upsell") ||
         (!isAi &&
@@ -265,13 +267,31 @@ export function IqUnlockCard({
       window.removeEventListener("pageshow", onFocusish);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount/session gate
-  }, [sessionId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rebind on provider change; pollOnce matches that render
+  }, [sessionId, copy.provider]);
 
+  const checkoutProviderRef = useRef<typeof copy.provider | null>(null);
   useEffect(() => {
+    if (checkoutProviderRef.current == null) {
+      checkoutProviderRef.current = copy.provider;
+      return;
+    }
+    if (checkoutProviderRef.current === copy.provider) return;
+    checkoutProviderRef.current = copy.provider;
     setPix(null);
     setError(null);
-  }, [copy.provider]);
+    setCopied(false);
+    pendingRef.current = null;
+    try {
+      window.sessionStorage.removeItem("iq_pix_pending");
+    } catch {
+      // ignore
+    }
+    if (unlockedRef.current) return;
+    stopPoll();
+    setAwaiting(false);
+    setCanSimApprove(false);
+  }, [copy.provider, stopPoll]);
 
   async function startPix() {
     if (loading || !sessionId) return;
@@ -317,6 +337,7 @@ export function IqUnlockCard({
             paymentId: created.paymentId,
             order_nsu: created.paymentId,
             itemType: created.itemType,
+            provider: created.provider ?? copy.provider,
           }),
         );
       } catch {

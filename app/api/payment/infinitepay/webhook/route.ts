@@ -61,6 +61,16 @@ export async function POST(req: Request) {
     }
 
     if (order_nsu && looksPaid(body)) {
+      const hintedItem = extractItemTypeFromOrderNsu(order_nsu) ?? "result";
+      const charged = iqChargeCentsForWebhook(body.amount, hintedItem, "BRL");
+      if (charged == null) {
+        return NextResponse.json({
+          ok: true,
+          received: true,
+          unlocked: false,
+          reason: "amount",
+        });
+      }
       const existing = await getInfinitePayOrderAsync(order_nsu);
       if (existing) {
         await markInfinitePayPaidAsync(order_nsu, {
@@ -76,11 +86,7 @@ export async function POST(req: Request) {
           order_nsu,
           tier: "iq_unlock",
           sessionId,
-          amountCentavos: iqChargeCentsForWebhook(
-            body.amount,
-            extractItemTypeFromOrderNsu(order_nsu) ?? "result",
-            "BRL",
-          ),
+          amountCentavos: charged,
           status: "paid",
           paidAt: Date.now(),
           transaction_nsu: transaction_nsu ?? undefined,
@@ -105,11 +111,7 @@ export async function POST(req: Request) {
           order_nsu,
           transaction_nsu: transaction_nsu ?? undefined,
           slug: slug ?? undefined,
-          amountCentavos: iqChargeCentsForWebhook(
-            body.amount,
-            itemType,
-            "BRL",
-          ),
+          amountCentavos: charged,
           itemType,
         });
       }

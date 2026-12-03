@@ -3,6 +3,7 @@ import { markIqSessionPaid } from "@/lib/iq-payment/sessionUnlock";
 import { claimWebhookIdempotency } from "@/lib/infinitepay/store";
 import {
   acceptedStripeCharge,
+  redactSecrets,
   stripeWebhookConfigured,
   verifyAndParseStripeEvent,
 } from "@/lib/iq-payment/stripe-checkout";
@@ -57,24 +58,32 @@ export async function POST(req: Request) {
     });
   }
 
-  if (claimWebhookIdempotency(`iq-stripe:${event.id}`)) {
-    return NextResponse.json({ ok: true, received: true, duplicate: true });
+  try {
+    if (claimWebhookIdempotency(`iq-stripe:${event.id}`)) {
+      return NextResponse.json({ ok: true, received: true, duplicate: true });
+    }
+
+    const paid = await markIqSessionPaid(sessionId, {
+      paymentId: event.session.id,
+      order_nsu: event.session.id,
+      amountCentavos: accepted.amountCents,
+      simulated: false,
+      itemType: accepted.itemType,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      sessionId,
+      itemType: accepted.itemType,
+      unlocked: Boolean(paid.resultUnlocked),
+      resultUnlocked: Boolean(paid.resultUnlocked),
+      aiUnlocked: Boolean(paid.aiUnlocked),
+    });
+  } catch (err) {
+    console.error(
+      "[iq-stripe-webhook]",
+      redactSecrets(err instanceof Error ? err.message : "webhook_error"),
+    );
+    return NextResponse.json({ error: "Webhook failed." }, { status: 500 });
   }
-
-  const paid = await markIqSessionPaid(sessionId, {
-    paymentId: event.session.id,
-    order_nsu: event.session.id,
-    amountCentavos: accepted.amountCents,
-    simulated: false,
-    itemType: accepted.itemType,
-  });
-
-  return NextResponse.json({
-    ok: true,
-    sessionId,
-    itemType: accepted.itemType,
-    unlocked: Boolean(paid.resultUnlocked),
-    resultUnlocked: Boolean(paid.resultUnlocked),
-    aiUnlocked: Boolean(paid.aiUnlocked),
-  });
 }

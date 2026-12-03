@@ -24,6 +24,20 @@ function matchesCurrency(label: string, currency: IqPayCurrency): boolean {
   return label.startsWith("R$");
 }
 
+function publicCheckoutError(
+  raw: string | null | undefined,
+  fallback: string,
+): string {
+  const message = (raw ?? "").replace(/\s+/g, " ").trim();
+  if (
+    !message ||
+    /sk_|rk_|pk_|whsec_|Bearer |inchk_|node_modules|at\s+\w+\s+\(/i.test(message)
+  ) {
+    return fallback;
+  }
+  return message.slice(0, 240);
+}
+
 function isZeroMoney(label: string): boolean {
   return /^(R\$|US\$)\s*0([.,]00)?$/.test(label);
 }
@@ -139,13 +153,11 @@ export async function createIqPixPayment(
   const stripeReady = provider === "stripe" && hasCheckout;
   // Accept real EMV, hosted checkout (InfinitePay or Stripe), or honest simulation.
   if (!res.ok || !data.paymentId || !(hasEmv || hasCheckout || data.simulated || stripeReady)) {
-    throw new Error(
-      data.error ||
-        data.notice ||
-        (priced.quote.locale === "pt"
-          ? "Não foi possível gerar o Pix. Tente de novo — sua sessão permanece salva."
-          : "Could not open checkout. Try again — your session is still saved."),
-    );
+    const fallback =
+      priced.quote.locale === "pt"
+        ? "Não foi possível gerar o Pix. Tente de novo — sua sessão permanece salva."
+        : "Could not open checkout. Try again — your session is still saved.";
+    throw new Error(publicCheckoutError(data.error, fallback));
   }
   const serverLabel =
     typeof data.amountLabel === "string" ? data.amountLabel.trim() : "";
@@ -383,11 +395,24 @@ export function readIqPaymentReturnParams(
 }
 
 /** Pending Pix checkout saved before same-tab InfinitePay redirect. */
+export function iqPendingCheckoutProvider(pending: {
+  provider?: string | null;
+  paymentId?: string | null;
+  order_nsu?: string | null;
+}): IqCheckoutProvider {
+  if (pending.provider === "stripe" || pending.provider === "infinitepay") {
+    return pending.provider;
+  }
+  const id = `${pending.paymentId ?? ""} ${pending.order_nsu ?? ""}`;
+  return id.includes("cs_") ? "stripe" : "infinitepay";
+}
+
 export function readIqPendingCheckout(sessionId?: string | null): {
   sessionId: string;
   paymentId?: string;
   order_nsu?: string;
   itemType: IqUnlockItemType;
+  provider: IqCheckoutProvider;
 } | null {
   if (typeof window === "undefined") return null;
   try {
@@ -398,6 +423,7 @@ export function readIqPendingCheckout(sessionId?: string | null): {
       paymentId?: string;
       order_nsu?: string;
       itemType?: IqUnlockItemType;
+      provider?: IqCheckoutProvider;
     };
     if (!parsed.sessionId?.startsWith("iq_")) return null;
     if (sessionId && parsed.sessionId !== sessionId) return null;
@@ -412,6 +438,7 @@ export function readIqPendingCheckout(sessionId?: string | null): {
       paymentId: parsed.paymentId,
       order_nsu: parsed.order_nsu ?? parsed.paymentId,
       itemType,
+      provider: iqPendingCheckoutProvider(parsed),
     };
   } catch {
     return null;

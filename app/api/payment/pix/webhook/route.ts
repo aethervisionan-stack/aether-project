@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { iqChargeCentsForWebhook } from "@/lib/iq-payment/pricing";
+import { redactSecrets } from "@/lib/iq-payment/stripe-checkout";
 import { isInfinitePayPaidStatus } from "@/lib/iq-payment/infinitepay-pix";
 import {
   extractItemTypeFromOrderNsu,
@@ -75,6 +76,17 @@ export async function POST(req: Request) {
       });
     }
 
+    const hintedItem = extractItemTypeFromOrderNsu(order_nsu) ?? "result";
+    const charged = iqChargeCentsForWebhook(body.amount, hintedItem, "BRL");
+    if (charged == null) {
+      return NextResponse.json({
+        ok: true,
+        order_nsu,
+        unlocked: false,
+        reason: "amount",
+      });
+    }
+
     const existing = await getInfinitePayOrderAsync(order_nsu);
     if (existing) {
       await markInfinitePayPaidAsync(order_nsu, {
@@ -97,11 +109,7 @@ export async function POST(req: Request) {
               ? "iq_unlock_combo"
               : "iq_unlock_result",
         sessionId: sessionGuess,
-        amountCentavos: iqChargeCentsForWebhook(
-          body.amount,
-          guessedItem,
-          "BRL",
-        ),
+        amountCentavos: charged,
         status: "paid",
         paidAt: Date.now(),
         transaction_nsu: transaction_nsu ?? undefined,
@@ -138,7 +146,7 @@ export async function POST(req: Request) {
       order_nsu,
       transaction_nsu: transaction_nsu ?? undefined,
       slug: slug ?? undefined,
-      amountCentavos: iqChargeCentsForWebhook(body.amount, itemType, "BRL"),
+      amountCentavos: charged,
       simulated: false,
       itemType,
     });
@@ -153,12 +161,11 @@ export async function POST(req: Request) {
       aiUnlocked: Boolean(paid.aiUnlocked),
     });
   } catch (err) {
-    console.error("[iq-pix-webhook]", err);
-    // Still 200 — avoid infinite retries; status polling will reconcile.
-    return NextResponse.json({
-      ok: true,
-      error: err instanceof Error ? err.message : "webhook_error",
-    });
+    console.error(
+      "[iq-pix-webhook]",
+      redactSecrets(err instanceof Error ? err.message : "webhook_error"),
+    );
+    return NextResponse.json({ ok: true });
   }
 }
 

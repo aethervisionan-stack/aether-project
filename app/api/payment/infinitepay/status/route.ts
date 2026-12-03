@@ -6,6 +6,7 @@ import {
   iqUnlockAmountLabel,
   type IqUnlockItemType,
 } from "@/lib/iq-payment/config";
+import { redactSecrets } from "@/lib/iq-payment/stripe-checkout";
 import {
   getIqUnlockSession,
   isIqSessionAiUnlocked,
@@ -99,12 +100,16 @@ export async function POST(req: Request) {
       paidAt: rec?.paidAt ?? null,
     });
   } catch (err) {
+    console.error(
+      "[iq-infinitepay-status]",
+      redactSecrets(err instanceof Error ? err.message : "status_error"),
+    );
     return NextResponse.json(
       {
         unlocked: false,
         resultUnlocked: false,
         aiUnlocked: false,
-        error: err instanceof Error ? err.message : "Erro de status",
+        error: "Não foi possível consultar o pagamento.",
         code: "SERVER_ERROR",
       },
       { status: 500 },

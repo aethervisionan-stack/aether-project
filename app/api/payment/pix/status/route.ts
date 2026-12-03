@@ -16,6 +16,7 @@ import {
 } from "@/lib/iq-payment/pricing";
 import {
   acceptedStripeCharge,
+  redactSecrets,
   retrieveStripeCheckout,
 } from "@/lib/iq-payment/stripe-checkout";
 import { isInfinitePayPaidStatus } from "@/lib/iq-payment/infinitepay-pix";
@@ -508,12 +509,16 @@ export async function GET(req: Request) {
     });
     return NextResponse.json(payload);
   } catch (err) {
+    console.error(
+      "[iq-pix-status]",
+      redactSecrets(err instanceof Error ? err.message : "status_error"),
+    );
     return NextResponse.json(
       {
         unlocked: false,
         resultUnlocked: false,
         aiUnlocked: false,
-        error: err instanceof Error ? err.message : "Erro de status",
+        error: "Não foi possível consultar o pagamento.",
         code: "SERVER_ERROR",
       },
       { status: 500 },
@@ -561,12 +566,16 @@ export async function POST(req: Request) {
     });
     return NextResponse.json(payload);
   } catch (err) {
+    console.error(
+      "[iq-pix-status]",
+      redactSecrets(err instanceof Error ? err.message : "status_error"),
+    );
     return NextResponse.json(
       {
         unlocked: false,
         resultUnlocked: false,
         aiUnlocked: false,
-        error: err instanceof Error ? err.message : "Erro de status",
+        error: "Não foi possível consultar o pagamento.",
         code: "SERVER_ERROR",
       },
       { status: 500 },

@@ -100,14 +100,18 @@ export function iqItemDescription(
 }
 
 /**
- * Ledger amount for a paid webhook. A payload that is not the canonical
- * charge (including the old 100-cent price) is replaced by the module price.
+ * Ledger amount for a paid webhook.
+ * A missing amount uses the module price.
+ * A positive amount below that price (including the old 100-cent charge) is refused.
  */
 export function iqChargeCentsForWebhook(
   raw: unknown,
   itemType: IqUnlockItemType,
   currency: IqPayCurrency,
-): number {
+): number | null {
   const expected = iqAmountCents(currency === "USD" ? "en" : "pt", itemType);
-  return typeof raw === "number" && raw === expected ? raw : expected;
+  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0 && raw < expected) {
+    return null;
+  }
+  return expected;
 }

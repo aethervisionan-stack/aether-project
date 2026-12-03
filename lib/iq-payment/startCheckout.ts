@@ -65,6 +65,7 @@ export async function startIqCheckout(
   req: Request,
   options: { localeFallback: IqPayLocale },
 ): Promise<IqCheckoutResponse> {
+  let errorLocale: IqPayLocale = options.localeFallback;
   try {
     let body: Body = {};
     try {
@@ -86,6 +87,7 @@ export async function startIqCheckout(
     }
 
     const quote = iqQuote(body.locale ?? body.lang, options.localeFallback);
+    errorLocale = quote.locale;
     const includeAi =
       body.includeAi === true ||
       body.includeAi === "1" ||
@@ -288,17 +290,21 @@ export async function startIqCheckout(
       },
     };
   } catch (err) {
-    const message = redactSecrets(
-      err instanceof Error ? err.message : "Erro ao criar pagamento",
-    );
     const status =
       err && typeof err === "object" && "status" in err
         ? Number((err as { status?: number }).status) || 500
         : 500;
+    console.error(
+      "[iq-checkout]",
+      redactSecrets(err instanceof Error ? err.message : "checkout_error"),
+    );
     return {
       status: status >= 400 && status < 600 ? status : 500,
       body: {
-        error: message,
+        error:
+          errorLocale === "pt"
+            ? "Não foi possível iniciar o pagamento. Tente de novo."
+            : "Could not start checkout. Try again.",
         code: status >= 500 ? "SERVER_ERROR" : "CREATE_FAILED",
       },
     };

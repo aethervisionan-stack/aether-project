@@ -239,22 +239,33 @@ export function iqRequestPublicOrigin(req?: Request | null): string {
     }
   }
 
-  const fromEnv = stripOrigin(process.env.NEXT_PUBLIC_APP_URL ?? "");
-  if (fromEnv && /^https?:\/\//i.test(fromEnv)) {
-    try {
-      if (!isLoopbackHostname(new URL(fromEnv).hostname)) return fromEnv;
-    } catch {
-      // Ignore a malformed APP_URL and try VERCEL_URL.
-    }
-  }
+  const fromEnv = firstPublicOrigin([
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
+  ]);
+  if (fromEnv) return fromEnv;
 
   const vercel = process.env.VERCEL_URL?.trim();
   if (vercel) {
     return stripOrigin(vercel.startsWith("http") ? vercel : `https://${vercel}`);
   }
 
-  if (fromEnv && /^https?:\/\//i.test(fromEnv)) return fromEnv;
+  const loopback = stripOrigin(process.env.NEXT_PUBLIC_APP_URL ?? "");
+  if (loopback && /^https?:\/\//i.test(loopback)) return loopback;
   return "http://127.0.0.1:3010";
+}
+
+function firstPublicOrigin(values: Array<string | undefined>): string | null {
+  for (const raw of values) {
+    const fromEnv = stripOrigin(raw ?? "");
+    if (!fromEnv || !/^https?:\/\//i.test(fromEnv)) continue;
+    try {
+      if (!isLoopbackHostname(new URL(fromEnv).hostname)) return fromEnv;
+    } catch {
+      // Try the next configured origin.
+    }
+  }
+  return null;
 }
 
 export function iqPixWebhookUrl(origin?: string | null): string {

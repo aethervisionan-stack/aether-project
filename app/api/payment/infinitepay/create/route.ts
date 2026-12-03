@@ -12,6 +12,7 @@ import {
   iqUnlockAmountLabel,
   isRealApiKey,
 } from "@/lib/iq-payment/config";
+import { redactSecrets } from "@/lib/iq-payment/stripe-checkout";
 import { putIqUnlockSession } from "@/lib/iq-payment/sessionUnlock";
 import { putInfinitePayOrderAsync } from "@/lib/infinitepay/store";
 
@@ -176,7 +177,7 @@ export async function POST(req: Request) {
       };
       payload.options = {
         single_payment: true,
-        payment_methods_enabled: ["credit_card", "pix"],
+        payment_methods_enabled: ["pix"],
       };
     }
 
@@ -192,23 +193,31 @@ export async function POST(req: Request) {
     >;
 
     if (!res.ok) {
-      const message =
-        (typeof data.message === "string" && data.message) ||
-        (typeof data.error === "string" && data.error) ||
-        `InfinitePay create failed (${res.status})`;
+      console.error(
+        "[iq-infinitepay-create]",
+        res.status,
+        redactSecrets(
+          (typeof data.message === "string" && data.message) ||
+            (typeof data.error === "string" && data.error) ||
+            "create_failed",
+        ),
+      );
       return NextResponse.json(
-        { error: message, code: "CREATE_FAILED", details: data },
+        {
+          error: "Não foi possível iniciar o pagamento. Tente de novo.",
+          code: "CREATE_FAILED",
+        },
         { status: 502 },
       );
     }
 
     const url = extractCheckoutUrl(data);
     if (!url) {
+      console.error("[iq-infinitepay-create] missing checkout url");
       return NextResponse.json(
         {
-          error: "InfinitePay não retornou URL do checkout",
+          error: "Não foi possível iniciar o pagamento. Tente de novo.",
           code: "NO_CHECKOUT_URL",
-          details: data,
         },
         { status: 502 },
       );
@@ -233,12 +242,13 @@ export async function POST(req: Request) {
       simulated: false,
     });
   } catch (err) {
+    console.error(
+      "[iq-infinitepay-create]",
+      redactSecrets(err instanceof Error ? err.message : "server_error"),
+    );
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Erro ao criar checkout InfinitePay",
+        error: "Não foi possível iniciar o pagamento. Tente de novo.",
         code: "SERVER_ERROR",
       },
       { status: 500 },
