@@ -6,11 +6,12 @@
  *   npx tsx scripts/ad-generator/render-ad.ts
  */
 import { execFile } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { Resolver } from "node:dns/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { promisify } from "node:util";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const execFileAsync = promisify(execFile);
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -21,10 +22,9 @@ const require = createRequire(import.meta.url);
 
 const CAPTIONS: { start: number; end: number; text: string }[] = [
   { start: 0, end: 3, text: "Você se acha rápido de raciocínio?" },
-  { start: 3, end: 8, text: "Matriz no estilo Raven" },
-  { start: 8, end: 15, text: "Memória, espaço e lógica verbal" },
-  { start: 15, end: 19, text: "Sem assinatura escondida" },
-  { start: 19, end: 23, text: "Pix de R$ 1 · resultado na hora" },
+  { start: 3, end: 9, text: "Matriz no estilo Raven" },
+  { start: 9, end: 16, text: "Memória, espaço e lógica verbal" },
+  { start: 16, end: 23, text: "Sem assinatura. Pix de R$ 1" },
   { start: 23, end: 40, text: "Saiba mais" },
 ];
 
@@ -49,12 +49,13 @@ type Page = {
     fn: (...args: never[]) => unknown,
     arg?: unknown,
   ) => Promise<unknown>;
+  mouse: { wheel: (deltaX: number, deltaY: number) => Promise<void> };
   waitForTimeout: (ms: number) => Promise<void>;
   video: () => { path: () => Promise<string> } | null;
 };
 
 type BrowserContext = {
-  addInitScript: (fn: () => void) => Promise<void>;
+  addInitScript: (fn: string | (() => void)) => Promise<void>;
   newPage: () => Promise<Page>;
   close: () => Promise<void>;
 };
@@ -64,21 +65,38 @@ type Browser = {
   close: () => Promise<void>;
 };
 
-async function loadChromium(): Promise<{
-  launch: (opts: { headless: boolean }) => Promise<Browser>;
-}> {
-  let entry: string;
+async function publicAddress(hostname: string): Promise<string | null> {
+  const resolver = new Resolver();
+  resolver.setServers(["1.1.1.1", "8.8.8.8"]);
   try {
-    entry = require.resolve("playwright", { paths: [dir] });
+    const ips = await resolver.resolve4(hostname);
+    return ips[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function loadChromium(): {
+  launch: (opts: { headless: boolean; args?: string[] }) => Promise<Browser>;
+} {
+  let mod: {
+    chromium?: { launch: (opts: { headless: boolean; args?: string[] }) => Promise<Browser> };
+    default?: {
+      chromium?: { launch: (opts: { headless: boolean; args?: string[] }) => Promise<Browser> };
+    };
+  };
+  try {
+    mod = require("playwright") as typeof mod;
   } catch {
     throw new Error(
       "Playwright is not installed. From the repo root: npm install --prefix scripts/ad-generator && npx --prefix scripts/ad-generator playwright install chromium",
     );
   }
-  const mod = (await import(pathToFileURL(entry).href)) as {
-    chromium: { launch: (opts: { headless: boolean }) => Promise<Browser> };
-  };
-  return mod.chromium;
+  const chromium = mod.chromium ?? mod.default?.chromium;
+  if (!chromium) {
+    throw new Error("Playwright loaded without a chromium export.");
+  }
+  return chromium;
 }
 
 async function probe(url: string): Promise<boolean> {
@@ -98,30 +116,49 @@ async function resolveTarget(): Promise<string> {
   return "https://linetestqi.company/?lang=pt";
 }
 
+async function waitForText(page: Page, text: string, timeoutMs: number) {
+  const start = Date.now();
+  const locator = page.locator(`text=${text}`).first();
+  while (Date.now() - start < timeoutMs) {
+    if ((await locator.count()) > 0) {
+      try {
+        await locator.scrollIntoViewIfNeeded();
+        return;
+      } catch {
+        // The screen is still swapping. Try again.
+      }
+    }
+    await page.waitForTimeout(200);
+  }
+  throw new Error(`Timed out waiting for “${text}”.`);
+}
+
 async function scrollBy(page: Page, pixels: number, ms: number) {
-  await page.evaluate(
-    (arg) => {
-      const { distance, duration } = arg as { distance: number; duration: number };
-      return new Promise<void>((resolve) => {
-        const start = window.scrollY;
-        const t0 = performance.now();
-        const step = (now: number) => {
-          const p = Math.min(1, (now - t0) / duration);
-          const eased = 1 - (1 - p) ** 3;
-          window.scrollTo(0, start + distance * eased);
-          if (p < 1) requestAnimationFrame(step);
-          else resolve();
-        };
-        requestAnimationFrame(step);
-      });
-    },
-    { distance: pixels, duration: ms },
-  );
+  const steps = 24;
+  const dy = pixels / steps;
+  const pause = Math.max(16, Math.round(ms / steps));
+  for (let i = 0; i < steps; i += 1) {
+    const t = (i + 1) / steps;
+    const eased = 1 - (1 - t) ** 3;
+    const prev = 1 - (1 - i / steps) ** 3;
+    await page.mouse.wheel(0, pixels * (eased - prev) || dy);
+    await page.waitForTimeout(pause);
+  }
 }
 
 async function record(url: string): Promise<string> {
-  const chromium = await loadChromium();
-  const browser = await chromium.launch({ headless: true });
+  const chromium = loadChromium();
+  const host = new URL(url).hostname;
+  const args: string[] = [];
+  if (host === "linetestqi.company" || host === "www.linetestqi.company") {
+    const ip = await publicAddress(host);
+    if (ip) {
+      args.push(
+        `--host-resolver-rules=MAP linetestqi.company ${ip}, MAP www.linetestqi.company ${ip}`,
+      );
+    }
+  }
+  const browser = await chromium.launch({ headless: true, args });
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 3,
@@ -130,17 +167,17 @@ async function record(url: string): Promise<string> {
     locale: "pt-BR",
     recordVideo: {
       dir: outputDir,
-      size: { width: 1170, height: 2532 },
+      size: { width: 390, height: 844 },
     },
   });
-  await context.addInitScript(() => {
-    const drop: string[] = [];
+  await context.addInitScript(`(() => {
+    const drop = [];
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
       if (key && key.startsWith("professional-iq-test")) drop.push(key);
     }
     for (const key of drop) localStorage.removeItem(key);
-  });
+  })();`);
   const page = await context.newPage();
   const video = page.video();
   try {
@@ -156,11 +193,7 @@ async function record(url: string): Promise<string> {
     await page.locator('#iq-mode-cards button:has-text("Figuras Geométricas")').click({
       timeout: 15_000,
     });
-    await page.waitForTimeout(700);
-    await page.getByRole("button", { name: "Ir para a preparação" }).click({
-      timeout: 10_000,
-    });
-    await page.locator("text=Mini-exemplo").first().scrollIntoViewIfNeeded();
+    await waitForText(page, "Mini-exemplo", 12_000);
     await page.waitForTimeout(600);
     for (const label of ["A", "B", "C", "D", "E", "F", "G", "H"]) {
       const ready = await page.locator("text=Correto — pode iniciar").count();
@@ -171,11 +204,17 @@ async function record(url: string): Promise<string> {
       await page.waitForTimeout(280);
     }
     await page.waitForTimeout(1800);
-    await page.getByRole("button", { name: "Iniciar Avaliação Oficial" }).click({
-      timeout: 10_000,
-    });
-    await page.locator("text=Figura").first().scrollIntoViewIfNeeded();
-    await page.waitForTimeout(4500);
+    const startOfficial = page.getByRole("button", { name: "Iniciar Avaliação Oficial" });
+    await startOfficial.click({ timeout: 10_000 });
+    const started = Date.now();
+    while (Date.now() - started < 12_000) {
+      if ((await startOfficial.count()) === 0) break;
+      await page.waitForTimeout(200);
+    }
+    if ((await startOfficial.count()) > 0) {
+      throw new Error("Official test did not start. The tutorial answer may be wrong.");
+    }
+    await page.waitForTimeout(7000);
   } catch (error) {
     await context.close();
     await browser.close();
@@ -189,10 +228,6 @@ async function record(url: string): Promise<string> {
   const recorded = await video.path();
   await browser.close();
   return recorded;
-}
-
-function escapeFilterPath(filePath: string): string {
-  return filePath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
 }
 
 async function durationSeconds(filePath: string): Promise<number> {
@@ -215,13 +250,14 @@ async function durationSeconds(filePath: string): Promise<number> {
 async function mux(videoPath: string, audioPath: string) {
   const captionDir = path.join(outputDir, "captions");
   await mkdir(captionDir, { recursive: true });
+  await copyFile("C:/Windows/Fonts/arialbd.ttf", path.join(outputDir, "arialbd.ttf"));
   const draws: string[] = [];
   for (let i = 0; i < CAPTIONS.length; i += 1) {
     const cue = CAPTIONS[i];
-    const textFile = path.join(captionDir, `cue-${i}.txt`);
-    await writeFile(textFile, cue.text, "utf8");
+    const textFile = path.join("captions", `cue-${i}.txt`);
+    await writeFile(path.join(outputDir, textFile), cue.text, "utf8");
     draws.push(
-      `drawtext=fontfile=${escapeFilterPath("C:/Windows/Fonts/arialbd.ttf")}:textfile=${escapeFilterPath(textFile)}:fontsize=52:fontcolor=white:borderw=4:bordercolor=black@0.85:x=(w-text_w)/2:y=h*0.70:enable='between(t,${cue.start},${cue.end})'`,
+      `drawtext=fontfile=arialbd.ttf:textfile=${textFile.replace(/\\/g, "/")}:fontsize=46:fontcolor=white:borderw=4:bordercolor=black@0.85:x=(w-text_w)/2:y=h*0.82:enable='between(t,${cue.start},${cue.end})'`,
     );
   }
   const audioSeconds = await durationSeconds(audioPath);
@@ -264,7 +300,7 @@ async function mux(videoPath: string, audioPath: string) {
       "+faststart",
       finalPath,
     ],
-    { maxBuffer: 16 * 1024 * 1024 },
+    { cwd: outputDir, maxBuffer: 16 * 1024 * 1024 },
   );
 }
 
@@ -279,7 +315,7 @@ async function main() {
     await access(voicePath);
   } catch {
     throw new Error(
-      `Missing ${voicePath}. Run generate-voice.ts first. That step needs ELEVENLABS_API_KEY or OPENAI_API_KEY.`,
+      `Missing ${voicePath}. Run generate-voice.ts first.`,
     );
   }
   await mkdir(outputDir, { recursive: true });

@@ -1,19 +1,29 @@
 /**
  * TestLineQi ad voiceover. Not imported by the Next.js app.
  *
- * ElevenLabs eleven_multilingual_v2, then OpenAI gpt-4o-mini-tts, then tts-1-hd.
+ * Prefers the repo's existing Edge neural voice (pt-BR Thalita), then
+ * ElevenLabs and OpenAI when those keys are already set.
  * Run from the repo root: npx tsx scripts/ad-generator/generate-voice.ts
  */
+import { execFile } from "node:child_process";
 import { config as loadEnv } from "dotenv";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+
+const execFileAsync = promisify(execFile);
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(dir, "../..");
 const voiceoverPath = path.join(dir, "voiceover.txt");
 const outputDir = path.join(dir, "output");
 const outputPath = path.join(outputDir, "voiceover.mp3");
+
+/** Same neural voice the TikTok generator uses for a lighter PT-BR read. */
+const EDGE_VOICE = "pt-BR-ThalitaMultilingualNeural";
+const EDGE_RATE = "+0%";
+const EDGE_PITCH = "+0Hz";
 
 const ELEVEN_MODEL = "eleven_multilingual_v2";
 const ELEVEN_SETTINGS = {
@@ -138,6 +148,33 @@ async function openAiSpeech(
   return Buffer.from(await res.arrayBuffer());
 }
 
+async function edgeNeural(): Promise<void> {
+  await mkdir(outputDir, { recursive: true });
+  await execFileAsync(
+    "python",
+    [
+      "-m",
+      "edge_tts",
+      "--voice",
+      EDGE_VOICE,
+      "--rate",
+      process.env.EDGE_TTS_RATE?.trim() || EDGE_RATE,
+      "--pitch",
+      process.env.EDGE_TTS_PITCH?.trim() || EDGE_PITCH,
+      "--file",
+      voiceoverPath,
+      "--write-media",
+      outputPath,
+      "--no-progress",
+    ],
+    { cwd: repoRoot, timeout: 90_000 },
+  );
+  const info = await stat(outputPath);
+  if (info.size < 1000) {
+    throw new Error("edge-tts wrote an empty audio file.");
+  }
+}
+
 async function openAi(text: string, apiKey: string): Promise<Buffer> {
   try {
     return await openAiSpeech(text, apiKey, "gpt-4o-mini-tts");
@@ -154,10 +191,18 @@ async function main() {
 
   const elevenKey = process.env.ELEVENLABS_API_KEY?.trim();
   const openAiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!elevenKey && !openAiKey) {
-    throw new Error(
-      "No TTS key. Set ELEVENLABS_API_KEY or OPENAI_API_KEY in the environment or .env.local.",
+
+  try {
+    await edgeNeural();
+    console.log(
+      `Voice source: edge-tts ${EDGE_VOICE} rate ${process.env.EDGE_TTS_RATE?.trim() || EDGE_RATE}`,
     );
+    const info = await stat(outputPath);
+    console.log(`Wrote ${outputPath} (${info.size} bytes)`);
+    return;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`edge-tts failed (${message}).`);
   }
 
   let audio: Buffer | null = null;
@@ -175,7 +220,9 @@ async function main() {
     console.log("Voice source: OpenAI TTS");
   }
   if (!audio) {
-    throw new Error("Voice generation failed. See the provider error above.");
+    throw new Error(
+      "Voice generation failed. edge-tts is the configured PT-BR voice. ElevenLabs and OpenAI run only when ELEVENLABS_API_KEY or OPENAI_API_KEY is already set.",
+    );
   }
 
   await mkdir(outputDir, { recursive: true });
