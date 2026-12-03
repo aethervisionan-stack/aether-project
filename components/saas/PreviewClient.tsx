@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2, Monitor, Smartphone } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CheckoutModal } from "@/components/saas/CheckoutModal";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
@@ -16,8 +17,13 @@ import {
 } from "@/lib/saas/types";
 
 export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
+  const router = useRouter();
+  const search = useSearchParams();
   const [site, setSite] = useState(initialSite);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [stripeLoading, setStripeLoading] = useState(false);
+  const [stripeError, setStripeError] = useState<string | null>(null);
+  const [cancelNotice, setCancelNotice] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingDomain, setEditingDomain] = useState(false);
@@ -29,6 +35,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [domainError, setDomainError] = useState<string | null>(null);
   const [activationBanner, setActivationBanner] = useState<string | null>(null);
   const [authUser, setAuthUser] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
   const [showSaveAccess, setShowSaveAccess] = useState(false);
   const [claimed, setClaimed] = useState(
     Boolean(initialSite.conteudo_json?.owner_id || initialSite.owner_id),
@@ -39,22 +46,80 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       estilo: initialSite.estilo,
     }),
   );
-  const isPending = site.status_pagamento === "pendente";
+  const isPending =
+    site.status_pagamento === "pendente" ||
+    site.status_pagamento === "cancelado";
 
   useEffect(() => {
     try {
       const supabase = createSupabaseBrowserClient();
       void supabase.auth.getSession().then(({ data }) => {
         setAuthUser(Boolean(data.session));
+        setUserEmail(data.session?.user?.email || "");
       });
       const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
         setAuthUser(Boolean(session));
+        setUserEmail(session?.user?.email || "");
       });
       return () => sub.subscription.unsubscribe();
     } catch {
       return undefined;
     }
   }, []);
+
+  useEffect(() => {
+    const flag = search.get("pagamento");
+    if (flag === "cancelado") {
+      setCancelNotice(true);
+      return;
+    }
+    if (flag === "sucesso") {
+      setActivationBanner(
+        "Pagamento recebido! Estamos ativando seu domínio — atualize em alguns segundos se o status ainda estiver pendente.",
+      );
+      if (!authUser) setShowSaveAccess(true);
+      // Soft refresh site status from server after webhook race.
+      void fetch(`/api/painel/me`, { cache: "no-store" })
+        .then(() => router.refresh())
+        .catch(() => undefined);
+    }
+  }, [search, authUser, router]);
+
+  async function startStripeCheckout() {
+    setStripeLoading(true);
+    setStripeError(null);
+    setCancelNotice(false);
+    try {
+      const email =
+        userEmail ||
+        site.owner_email ||
+        site.conteudo_json?.owner_email ||
+        "";
+      const res = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId: site.id,
+          dominio: site.dominio,
+          nomeEmpresa: site.nome_empresa,
+          emailCliente: email,
+        }),
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        throw new Error(
+          data.error ||
+            "Não foi possível abrir o checkout Stripe. Confira STRIPE_SECRET_KEY.",
+        );
+      }
+      window.location.href = data.url;
+    } catch (err) {
+      setStripeError(
+        err instanceof Error ? err.message : "Falha ao iniciar o Stripe.",
+      );
+      setStripeLoading(false);
+    }
+  }
 
   const content = useMemo(
     () =>
@@ -182,10 +247,26 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCheckoutOpen(true)}
-                  className="rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+                  disabled={stripeLoading}
+                  onClick={() => void startStripeCheckout()}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-70"
                 >
-                  Ativar domínio oficial
+                  {stripeLoading ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                      Abrindo Stripe…
+                    </>
+                  ) : (
+                    "Ativar Meu Domínio Oficial"
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutOpen(true)}
+                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 shadow-sm"
+                  title="Somente para testes locais sem Stripe"
+                >
+                  Simular
                 </button>
               </>
             )}
@@ -201,6 +282,24 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           </div>
         )}
       </div>
+
+      {cancelNotice && (
+        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
+          <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            Pagamento cancelado — tudo bem. Seu site continua em prévia. Quando
+            quiser, clique em <strong>Ativar Meu Domínio Oficial</strong> de
+            novo.
+          </p>
+        </div>
+      )}
+
+      {stripeError && (
+        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
+          <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {stripeError}
+          </p>
+        </div>
+      )}
 
       {editingDomain && isPending && (
         <div className="mx-auto max-w-xl px-4 py-4 sm:px-6">

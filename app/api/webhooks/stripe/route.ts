@@ -1,130 +1,121 @@
 import { NextResponse } from "next/server";
+import type Stripe from "stripe";
 import {
-  generateAccessCode,
-  nextChargeDateISO,
-} from "@/lib/saas/access-code";
-import { toComBrDomain } from "@/lib/saas/domain";
-import { provisionarDominioEApontarDNS } from "@/lib/saas/provision-domain";
-import { getSupabaseAdmin } from "@/lib/saas/supabase";
-import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
+  activateSiteAfterPayment,
+  cancelSiteSubscription,
+} from "@/lib/saas/activate-site";
+import { getStripe } from "@/lib/saas/stripe";
 
 export const runtime = "nodejs";
 
-/**
- * Stripe webhook stub for SaaS domain activation.
- * When STRIPE_WEBHOOK_SECRET is set, expects `Stripe-Signature` header presence
- * (full signature verify can be wired once Stripe SDK is added).
- * Metadata should include `siteId` and optional `dominio`.
- */
+function metaSiteId(obj: {
+  metadata?: Stripe.Metadata | null;
+  client_reference_id?: string | null;
+}): string {
+  return String(
+    obj.metadata?.siteId ||
+      obj.metadata?.site_id ||
+      obj.client_reference_id ||
+      "",
+  ).trim();
+}
+
+function metaDominio(obj: { metadata?: Stripe.Metadata | null }): string {
+  return String(obj.metadata?.dominio || "").trim();
+}
+
 export async function POST(request: Request) {
+  const webhookSecret = String(process.env.STRIPE_WEBHOOK_SECRET || "").trim();
+  if (!webhookSecret) {
+    return NextResponse.json(
+      { error: "STRIPE_WEBHOOK_SECRET não configurado." },
+      { status: 500 },
+    );
+  }
+
+  const signature = request.headers.get("stripe-signature");
+  if (!signature) {
+    return NextResponse.json(
+      { error: "Assinatura Stripe ausente." },
+      { status: 401 },
+    );
+  }
+
+  const rawBody = await request.text();
+  let event: Stripe.Event;
   try {
-    const secret = String(process.env.STRIPE_WEBHOOK_SECRET || "").trim();
-    if (secret) {
-      const sig = request.headers.get("stripe-signature");
-      if (!sig) {
-        return NextResponse.json(
-          { error: "Assinatura Stripe ausente." },
-          { status: 401 },
-        );
-      }
-      // Ready hook: swap in stripe.webhooks.constructEvent when SDK is installed.
-    }
-
-    const payload = (await request.json().catch(() => ({}))) as {
-      type?: string;
-      data?: {
-        object?: {
-          metadata?: { siteId?: string; site_id?: string; dominio?: string };
-          id?: string;
-        };
-      };
-      siteId?: string;
-      dominio?: string;
-    };
-
-    const type = String(payload.type || "");
-    const isPaidEvent =
-      !type ||
-      type === "checkout.session.completed" ||
-      type === "payment_intent.succeeded" ||
-      type === "invoice.paid";
-
-    if (!isPaidEvent) {
-      return NextResponse.json({ received: true, ignored: type });
-    }
-
-    const meta = payload.data?.object?.metadata || {};
-    const siteId = String(
-      meta.siteId || meta.site_id || payload.siteId || "",
-    ).trim();
-    const dominioRaw = String(meta.dominio || payload.dominio || "").trim();
-
-    if (!siteId) {
-      return NextResponse.json(
-        { error: "metadata.siteId ausente no evento Stripe." },
-        { status: 400 },
-      );
-    }
-
-    const supabase = getSupabaseAdmin();
-    const { data: existing } = await supabase
-      .from("sites")
-      .select("id, dominio, cidade, estilo, conteudo_json")
-      .eq("id", siteId)
-      .maybeSingle();
-
-    if (!existing) {
-      return NextResponse.json(
-        { error: "Site não encontrado para o webhook." },
-        { status: 404 },
-      );
-    }
-
-    const dominio =
-      toComBrDomain(dominioRaw) ||
-      toComBrDomain(existing.dominio) ||
-      existing.dominio;
-
-    const provision = await provisionarDominioEApontarDNS(siteId, dominio);
-    const prev = withContentDefaults(
-      (provision.site?.conteudo_json ||
-        existing.conteudo_json) as Partial<ConteudoSite>,
-      { cidade: existing.cidade, estilo: existing.estilo },
-    );
-    const codigo_acesso = prev.codigo_acesso || generateAccessCode();
-    const conteudo = withContentDefaults(
-      {
-        ...prev,
-        dominio_status: provision.dominio_status,
-        codigo_acesso,
-        assinatura_status: "ativa",
-        assinatura_proxima_cobranca:
-          prev.assinatura_proxima_cobranca || nextChargeDateISO(),
-      },
-      { cidade: existing.cidade, estilo: existing.estilo },
-    );
-
-    await supabase
-      .from("sites")
-      .update({
-        status_pagamento: "ativo",
-        dominio: provision.dominio,
-        conteudo_json: conteudo,
-      })
-      .eq("id", siteId);
-
-    return NextResponse.json({
-      received: true,
-      siteId,
-      dominio: provision.dominio,
-      dominio_status: provision.dominio_status,
-      codigo_acesso,
-      mensagem: provision.mensagem,
-      ok: provision.ok,
-    });
+    const stripe = getStripe();
+    event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Falha no webhook Stripe.";
+      err instanceof Error ? err.message : "Assinatura Stripe inválida.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+
+  try {
+    switch (event.type) {
+      case "checkout.session.completed": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        const siteId = metaSiteId(session);
+        if (!siteId) break;
+        const result = await activateSiteAfterPayment({
+          siteId,
+          dominio: metaDominio(session),
+        });
+        return NextResponse.json({
+          received: true,
+          type: event.type,
+          siteId,
+          status_pagamento: result.site.status_pagamento,
+          codigo_acesso: result.codigo_acesso,
+        });
+      }
+      case "invoice.paid": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const subDetails = invoice.parent?.subscription_details;
+        let fromSub = String(
+          subDetails?.metadata?.siteId || invoice.metadata?.siteId || "",
+        ).trim();
+        const subRef = subDetails?.subscription;
+        const subId = typeof subRef === "string" ? subRef : subRef?.id;
+        if (!fromSub && subId) {
+          const stripe = getStripe();
+          const sub = await stripe.subscriptions.retrieve(subId);
+          fromSub = metaSiteId(sub);
+        }
+        if (!fromSub) {
+          return NextResponse.json({ received: true, ignored: "no siteId" });
+        }
+        const result = await activateSiteAfterPayment({ siteId: fromSub });
+        return NextResponse.json({
+          received: true,
+          type: event.type,
+          siteId: fromSub,
+          status_pagamento: result.site.status_pagamento,
+        });
+      }
+      case "customer.subscription.deleted": {
+        const sub = event.data.object as Stripe.Subscription;
+        const siteId = metaSiteId(sub);
+        if (!siteId) {
+          return NextResponse.json({ received: true, ignored: "no siteId" });
+        }
+        const data = await cancelSiteSubscription(siteId);
+        return NextResponse.json({
+          received: true,
+          type: event.type,
+          siteId,
+          status_pagamento: data.status_pagamento,
+        });
+      }
+      default:
+        return NextResponse.json({ received: true, ignored: event.type });
+    }
+
+    return NextResponse.json({ received: true, type: event.type });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Falha ao processar webhook.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

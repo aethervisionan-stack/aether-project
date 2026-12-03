@@ -46,7 +46,8 @@
     "openai": "^7.68.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "stripe": "^23.2.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Manrope, Newsreader } from "next/font/google";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { PreviewClient } from "@/components/saas/PreviewClient";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import {
@@ -90,7 +91,9 @@ export default async function PreviewPage({ params }: PageProps) {
       lang="pt-BR"
       className={`${display.variable} ${sans.variable} font-[family-name:var(--font-vt-sans)] antialiased`}
     >
-      <PreviewClient initialSite={site} />
+      <Suspense fallback={null}>
+        <PreviewClient initialSite={site} />
+      </Suspense>
     </div>
   );
 }
