@@ -206,15 +206,6 @@ export function IqTestApp() {
       const allowCompletedRestore =
         paymentReturn || Boolean(preferSessionId);
 
-      console.info("[iq-restore] hydrate start", {
-        paymentReturn,
-        preferSessionId,
-        allowCompletedRestore,
-        order_nsu: ret?.order_nsu ?? params.get("order_nsu"),
-        transaction_nsu: ret?.transaction_nsu,
-        search: window.location.search,
-      });
-
       let restored = findResumableQuizState({
         sessionId: preferSessionId,
         requireCompleted: allowCompletedRestore,
@@ -224,9 +215,6 @@ export function IqTestApp() {
       let serverResult = false;
 
       if (!restored && preferSessionId) {
-        console.info("[iq-restore] local miss — fetching server snapshot", {
-          preferSessionId,
-        });
         const remote = await fetchIqQuizSnapshot(preferSessionId);
         if (cancelled) return;
         if (remote?.quizSnapshot) {
@@ -234,11 +222,6 @@ export function IqTestApp() {
           fromServer = Boolean(restored);
           serverResult = remote.resultUnlocked;
           serverAi = remote.aiUnlocked;
-          console.info("[iq-restore] server snapshot", {
-            ok: Boolean(restored),
-            resultUnlocked: serverResult,
-            aiUnlocked: serverAi,
-          });
         } else {
           console.warn("[iq-restore] server snapshot missing", {
             preferSessionId,
@@ -270,20 +253,12 @@ export function IqTestApp() {
           setServerUnlocked(true);
           if (serverAi) setServerAiUnlocked(true);
         }
-        console.info("[iq-restore] restored →", {
-          phase: next.phase,
-          sessionId: next.sessionId,
-          fromServer,
-          mode: next.mode,
-        });
       } else if (preferSessionId?.startsWith("iq_")) {
         ensureIqSessionIdInUrl(preferSessionId);
         console.warn(
           "[iq-restore] payment/session present but no quiz to restore — landing",
           { preferSessionId, paymentReturn },
         );
-      } else {
-        console.info("[iq-restore] no resumable session — landing");
       }
 
       setHydrated(true);

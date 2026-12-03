@@ -211,16 +211,76 @@ export function canCreateRealPix(): boolean {
   return canCreateRealCheckout();
 }
 
-export function iqPixWebhookUrl(): string {
-  return `${appPublicUrl()}/api/payment/pix/webhook`;
+function stripOrigin(value: string): string {
+  return value.trim().replace(/\/$/, "");
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
+function hostnameFromHeaderHost(host: string): string {
+  const trimmed = host.trim();
+  if (trimmed.startsWith("[")) {
+    const end = trimmed.indexOf("]");
+    return end === -1 ? trimmed : trimmed.slice(1, end);
+  }
+  return trimmed.split(":")[0] ?? trimmed;
+}
+
+/**
+ * Origin for TestLineQi return URLs and webhooks.
+ * A public request host wins over NEXT_PUBLIC_APP_URL, so a localhost value
+ * copied into Vercel cannot send InfinitePay back to :3000/:3010.
+ * Loopback requests keep the Host header (port included). Never uses :3000.
+ */
+export function iqRequestPublicOrigin(req?: Request | null): string {
+  if (req) {
+    const forwarded =
+      req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+      req.headers.get("host")?.trim() ||
+      "";
+    if (forwarded) {
+      const loopback = isLoopbackHostname(hostnameFromHeaderHost(forwarded));
+      const proto =
+        req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+        (loopback ? "http" : "https");
+      const scheme = proto === "http" ? "http" : "https";
+      return `${scheme}://${forwarded}`;
+    }
+  }
+
+  const fromEnv = stripOrigin(process.env.NEXT_PUBLIC_APP_URL ?? "");
+  if (fromEnv && /^https?:\/\//i.test(fromEnv)) {
+    try {
+      if (!isLoopbackHostname(new URL(fromEnv).hostname)) return fromEnv;
+    } catch {
+      // Ignore a malformed APP_URL and try VERCEL_URL.
+    }
+  }
+
+  const vercel = process.env.VERCEL_URL?.trim();
+  if (vercel) {
+    return stripOrigin(vercel.startsWith("http") ? vercel : `https://${vercel}`);
+  }
+
+  if (fromEnv && /^https?:\/\//i.test(fromEnv)) return fromEnv;
+  return "http://127.0.0.1:3010";
+}
+
+export function iqPixWebhookUrl(origin?: string | null): string {
+  const base = stripOrigin(origin || iqRequestPublicOrigin());
+  return `${base}/api/payment/pix/webhook`;
 }
 
 export function iqPaymentRedirectUrl(
   sessionId: string,
   orderNsu?: string | null,
   itemType?: IqUnlockItemType | null,
+  origin?: string | null,
 ): string {
-  const base = appPublicUrl();
+  const base = stripOrigin(origin || iqRequestPublicOrigin());
   const params = new URLSearchParams({
     payment_return: "1",
     session_id: sessionId,
@@ -237,7 +297,7 @@ export function iqPaymentRedirectUrl(
 }
 
 /** InfinitePay webhook endpoint used when creating checkout links. */
-export function iqPaymentWebhookUrl(): string {
+export function iqPaymentWebhookUrl(origin?: string | null): string {
   // Prefer pix webhook (handles InfinitePay payloads) so one URL covers unlock.
-  return iqPixWebhookUrl();
+  return iqPixWebhookUrl(origin);
 }

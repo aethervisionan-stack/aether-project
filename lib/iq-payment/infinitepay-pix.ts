@@ -10,7 +10,6 @@ import { isValidPixEmv, parseCheckoutHandleSlug } from "@/lib/infinitepay/pixEmv
 import { putInfinitePayOrderAsync } from "@/lib/infinitepay/store";
 import {
   type IqUnlockItemType,
-  appPublicUrl,
   canCreateRealCheckout,
   infinitepayApiKey,
   infinitepayHandle,
@@ -113,13 +112,15 @@ export async function createSimulatedInfinitePayPix(input: {
   amountCentavos?: number;
   itemType?: IqUnlockItemType;
   reason?: "missing_credentials" | "forced_simulate";
+  /** Public origin from the incoming request. Avoids localhost:3000. */
+  publicOrigin?: string | null;
 }): Promise<InfinitePayPixCreateResult> {
   const itemType: IqUnlockItemType = input.itemType ?? "result";
   const amountCentavos =
     input.amountCentavos ?? iqAmountCentavosForItemType(itemType);
   const order_nsu = buildIqOrderNsu(input.sessionId, itemType);
   const paymentId = `sim_${input.sessionId}_${itemType}_${Date.now()}`;
-  const checkoutUrl = `${iqPaymentRedirectUrl(input.sessionId, order_nsu, itemType)}&transaction_nsu=SIM_${Date.now()}&slug=sim-iq-local&capture_method=pix&simulated=1`;
+  const checkoutUrl = `${iqPaymentRedirectUrl(input.sessionId, order_nsu, itemType, input.publicOrigin)}&transaction_nsu=SIM_${Date.now()}&slug=sim-iq-local&capture_method=pix&simulated=1`;
 
   const reason = input.reason ?? "missing_credentials";
   const notice =
@@ -157,6 +158,8 @@ export async function createInfinitePayPixPayment(input: {
   amountCentavos?: number;
   description?: string;
   itemType?: IqUnlockItemType;
+  /** Public origin from the incoming request. Avoids localhost:3000. */
+  publicOrigin?: string | null;
 }): Promise<InfinitePayPixCreateResult> {
   if (!canCreateRealCheckout()) {
     throw new Error(
@@ -173,8 +176,9 @@ export async function createInfinitePayPixPayment(input: {
     input.sessionId,
     order_nsu,
     itemType,
+    input.publicOrigin,
   );
-  const webhookUrl = iqPaymentWebhookUrl();
+  const webhookUrl = iqPaymentWebhookUrl(input.publicOrigin);
 
   const items = iqCheckoutItemsForItemType(itemType);
   if (input.description && items.length === 1) {
@@ -235,7 +239,11 @@ export async function createInfinitePayPixPayment(input: {
     throw err;
   }
 
-  const emvResult = await resolveInfinitePayPixEmv(data, checkoutUrl);
+  const emvResult = await resolveInfinitePayPixEmv(
+    data,
+    checkoutUrl,
+    input.publicOrigin,
+  );
   const emv =
     emvResult.emv && isValidPixEmv(emvResult.emv) ? emvResult.emv : null;
   // Never fall back to checkout URL as "Pix" — bank apps cannot pay that.

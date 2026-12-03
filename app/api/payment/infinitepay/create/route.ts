@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import {
   IQ_UNLOCK_DESCRIPTION,
-  appPublicUrl,
   canCreateRealCheckout,
   infinitepayApiKey,
   infinitepayHandle,
   iqPaymentRedirectUrl,
   iqPaymentSimulateLocal,
   iqPaymentWebhookUrl,
+  iqRequestPublicOrigin,
   iqUnlockAmountCentavos,
   iqUnlockAmountLabel,
   isRealApiKey,
@@ -93,8 +93,9 @@ export async function POST(req: Request) {
     const amountLabel = iqUnlockAmountLabel(amountCentavos);
     const order_nsu = `iq__${sessionId}__${Date.now()}`;
     const handle = infinitepayHandle();
-    const redirectUrl = iqPaymentRedirectUrl(sessionId);
-    const webhookUrl = iqPaymentWebhookUrl();
+    const origin = iqRequestPublicOrigin(req);
+    const redirectUrl = iqPaymentRedirectUrl(sessionId, null, null, origin);
+    const webhookUrl = iqPaymentWebhookUrl(origin);
     const reqUrl = req.url;
 
     const now = Date.now();
@@ -109,8 +110,7 @@ export async function POST(req: Request) {
     });
 
     if (iqPaymentSimulateLocal(reqUrl)) {
-      const appUrl = appPublicUrl();
-      const url = `${appUrl}/teste-qi?payment_return=1&session_id=${encodeURIComponent(sessionId)}&order_nsu=${encodeURIComponent(order_nsu)}&transaction_nsu=SIM_${Date.now()}&slug=sim-iq-local&capture_method=pix&simulated=1`;
+      const url = `${redirectUrl}&order_nsu=${encodeURIComponent(order_nsu)}&transaction_nsu=SIM_${Date.now()}&slug=sim-iq-local&capture_method=pix&simulated=1`;
       await putIqUnlockSession({
         sessionId,
         unlocked: false,

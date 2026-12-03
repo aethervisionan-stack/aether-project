@@ -16,6 +16,7 @@ export type PixEmvResolve = {
 export async function resolveInfinitePayPixEmv(
   linkResponse: Record<string, unknown>,
   checkoutUrl: string,
+  referrer?: string | null,
 ): Promise<PixEmvResolve> {
   const fieldsUsed: string[] = [];
   const fromLink = extractPixEmv(linkResponse);
@@ -37,7 +38,10 @@ export async function resolveInfinitePayPixEmv(
       },
       body: JSON.stringify({
         url: checkoutUrl,
-        referrer: "https://aether-project-eight.vercel.app",
+        referrer:
+          referrer && /^https:\/\//i.test(referrer)
+            ? referrer
+            : "https://linetestqi.company",
       }),
       cache: "no-store",
     });

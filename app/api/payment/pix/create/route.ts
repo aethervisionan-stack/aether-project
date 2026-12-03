@@ -3,6 +3,7 @@ import {
   canCreateRealPix,
   iqAmountCentavosForItemType,
   iqPaymentSimulateLocal,
+  iqRequestPublicOrigin,
   iqUnlockAmountLabel,
   parseIqUnlockItemType,
   type IqUnlockItemType,
@@ -125,6 +126,7 @@ export async function POST(req: Request) {
     const amountCentavos = iqAmountCentavosForItemType(itemType);
     const amountLabel = iqUnlockAmountLabel(amountCentavos);
     const reqUrl = req.url;
+    const publicOrigin = iqRequestPublicOrigin(req);
 
     const useSim = iqPaymentSimulateLocal(reqUrl);
     const hasRealCreds = canCreateRealPix();
@@ -146,11 +148,13 @@ export async function POST(req: Request) {
           amountCentavos,
           itemType,
           reason: hasRealCreds ? "forced_simulate" : "missing_credentials",
+          publicOrigin,
         })
       : await createInfinitePayPixPayment({
           sessionId,
           amountCentavos,
           itemType,
+          publicOrigin,
         });
 
     const rec = await beginIqUnlockCheckout({
