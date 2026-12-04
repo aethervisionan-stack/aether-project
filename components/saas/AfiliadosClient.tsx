@@ -3,26 +3,35 @@
 import {
   Check,
   Copy,
+  Crown,
   ExternalLink,
+  Gift,
   Loader2,
   MessageCircle,
   RefreshCw,
   Store,
+  Trophy,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import {
-  COMISSAO_AFILIADO_CENTAVOS,
   formatBRLFromCentavos,
   MIN_SAQUE_CENTAVOS,
   persistAfiliadoRefClient,
+  PODIO_PREMIOS,
   SCRIPTS_VENDA,
+  VIP_NIVEIS,
   type AfiliadoClienteRow,
   type AfiliadoRecord,
   type AfiliadoSaqueRecord,
   type PixTipo,
+  type RankingAfiliadoRow,
+  type VipNivel,
+  type VipNivelId,
+  type VipProgresso,
+  type VipResgateRecord,
 } from "@/lib/saas/afiliados";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 
@@ -38,11 +47,32 @@ type Stats = {
   comissaoPorVendaLabel: string;
 };
 
+type VipPayload = VipProgresso & {
+  niveis: VipNivel[];
+  resgates: VipResgateRecord[];
+  resgatesPersisted: boolean;
+};
+
+type RankingPayload = {
+  mesLabel: string;
+  source: "real" | "demo";
+  rows: RankingAfiliadoRow[];
+  podio: {
+    posicao: 1 | 2 | 3;
+    emoji: string;
+    label: string;
+    premioCentavos: number;
+    premioLabel: string;
+  }[];
+};
+
 type MePayload = {
   afiliado: AfiliadoRecord;
   tableReady: boolean;
   warning?: string | null;
   stats: Stats;
+  vip?: VipPayload;
+  ranking?: RankingPayload;
   clientes: AfiliadoClienteRow[];
   saques: AfiliadoSaqueRecord[];
   error?: string;
@@ -55,7 +85,47 @@ const PIX_OPTIONS: { value: PixTipo; label: string }[] = [
   { value: "aleatoria", label: "Aleatória" },
 ];
 
-function statusClienteLabel(row: AfiliadoClienteRow): string {
+const VIP_LS_KEY = "afiliado_vip_resgates";
+
+function readLocalVipResgates(codigo: string): VipResgateRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(`${VIP_LS_KEY}:${codigo}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as VipResgateRecord[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalVipResgates(codigo: string, resgates: VipResgateRecord[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      `${VIP_LS_KEY}:${codigo}`,
+      JSON.stringify(resgates),
+    );
+  } catch {
+    /* private mode */
+  }
+}
+
+function mergeResgates(
+  a: VipResgateRecord[],
+  b: VipResgateRecord[],
+): VipResgateRecord[] {
+  const map = new Map<VipNivelId, VipResgateRecord>();
+  for (const r of [...a, ...b]) {
+    if (!map.has(r.nivel)) map.set(r.nivel, r);
+  }
+  return [...map.values()].sort((x, y) => x.nivel - y.nivel);
+}
+
+function statusClienteLabel(
+  row: AfiliadoClienteRow,
+  comissaoLabel: string,
+): string {
   if (row.status_pagamento === "ativo") {
     if (row.comissao_status === "solicitado") {
       return "Ativo • Saque solicitado";
@@ -63,7 +133,7 @@ function statusClienteLabel(row: AfiliadoClienteRow): string {
     if (row.comissao_status === "pago") {
       return "Ativo • Comissão paga";
     }
-    return "Ativo • R$ 150,00 Liberados";
+    return `Ativo • ${comissaoLabel} Liberados`;
   }
   return "Em Negociação (Prévia criada)";
 }
@@ -79,6 +149,8 @@ type TimelineItem = {
 function buildTimeline(
   clientes: AfiliadoClienteRow[],
   saques: AfiliadoSaqueRecord[],
+  comissaoFallback: number,
+  comissaoLabel: string,
 ): TimelineItem[] {
   const items: TimelineItem[] = [];
 
@@ -93,11 +165,14 @@ function buildTimeline(
       });
       continue;
     }
+    const valor = formatBRLFromCentavos(
+      row.comissao_centavos || comissaoFallback,
+    );
     if (row.comissao_status === "pago") {
       items.push({
         id: `pago-${row.id}`,
         title: "Pago",
-        subtitle: `${row.nome_empresa} · ${formatBRLFromCentavos(row.comissao_centavos || COMISSAO_AFILIADO_CENTAVOS)}`,
+        subtitle: `${row.nome_empresa} · ${valor}`,
         tone: "slate",
         when: row.created_label,
       });
@@ -105,14 +180,14 @@ function buildTimeline(
       items.push({
         id: `sol-${row.id}`,
         title: "Saque Solicitado",
-        subtitle: `${row.nome_empresa} · ${formatBRLFromCentavos(row.comissao_centavos || COMISSAO_AFILIADO_CENTAVOS)}`,
+        subtitle: `${row.nome_empresa} · ${valor}`,
         tone: "blue",
         when: row.created_label,
       });
     } else {
       items.push({
         id: `disp-${row.id}`,
-        title: "Disponível para Saque (R$ 150,00)",
+        title: `Disponível para Saque (${comissaoLabel})`,
         subtitle: row.nome_empresa,
         tone: "emerald",
         when: row.created_label,
@@ -153,9 +228,11 @@ export function AfiliadosClient() {
   const [loading, setLoading] = useState(false);
   const [savingPix, setSavingPix] = useState(false);
   const [saqueLoading, setSaqueLoading] = useState(false);
+  const [vipLoading, setVipLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [payload, setPayload] = useState<MePayload | null>(null);
+  const [localResgates, setLocalResgates] = useState<VipResgateRecord[]>([]);
   const [pixTipo, setPixTipo] = useState<PixTipo | "">("");
   const [pixChave, setPixChave] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -180,14 +257,20 @@ export function AfiliadosClient() {
     return `https://wa.me/?text=${encodeURIComponent(whatsappProspectMsg)}`;
   }, [whatsappProspectMsg]);
 
+  const comissaoAtual =
+    payload?.stats?.comissaoPorVendaCentavos ||
+    payload?.vip?.nivel.comissaoCentavos ||
+    15_000;
+
   const ganhosMes = useMemo(() => {
     const sitesMes = sitesSemana * 4;
-    const centavos = sitesMes * COMISSAO_AFILIADO_CENTAVOS;
+    const centavos = sitesMes * comissaoAtual;
     return {
       sitesMes,
       label: formatBRLFromCentavos(centavos),
+      comissaoLabel: formatBRLFromCentavos(comissaoAtual),
     };
-  }, [sitesSemana]);
+  }, [sitesSemana, comissaoAtual]);
 
   const loadMe = useCallback(async () => {
     setLoading(true);
@@ -203,6 +286,11 @@ export function AfiliadosClient() {
       setPixChave(data.afiliado.pix_chave || "");
       if (data.afiliado.codigo) {
         persistAfiliadoRefClient(data.afiliado.codigo);
+        const local = readLocalVipResgates(data.afiliado.codigo);
+        const server = data.vip?.resgates || [];
+        const merged = mergeResgates(server, local);
+        setLocalResgates(merged);
+        writeLocalVipResgates(data.afiliado.codigo, merged);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao carregar.");
@@ -304,6 +392,45 @@ export function AfiliadosClient() {
     }
   }
 
+  async function resgatarVip(nivel: VipNivelId) {
+    setVipLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/vip-resgatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nivel }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        message?: string;
+        resgates?: VipResgateRecord[];
+        warning?: string;
+      };
+      if (!res.ok) throw new Error(data.error || "Falha ao resgatar VIP.");
+
+      const codigo = payload?.afiliado?.codigo || "";
+      const next = mergeResgates(
+        data.resgates || [{ nivel, resgatado_em: new Date().toISOString(), status: "solicitado" }],
+        localResgates,
+      );
+      setLocalResgates(next);
+      if (codigo) writeLocalVipResgates(codigo, next);
+
+      setNotice(
+        data.warning
+          ? `${data.message || "Resgate solicitado."} ${data.warning}`
+          : data.message || "🎁 Resgate VIP solicitado via Pix.",
+      );
+      await loadMe();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha no resgate VIP.");
+    } finally {
+      setVipLoading(false);
+    }
+  }
+
   function criarSiteParaCliente() {
     if (!payload?.afiliado?.codigo) return;
     persistAfiliadoRefClient(payload.afiliado.codigo);
@@ -323,8 +450,8 @@ export function AfiliadosClient() {
       <div className="mx-auto max-w-md">
         <ClientAuthPanel
           nextPath="/afiliados"
-          title="Área do Parceiro"
-          subtitle="Entre com Google ou e-mail para gerar seu código, acompanhar vendas e solicitar saque Pix."
+          title="Área do Parceiro Black Premium"
+          subtitle="Entre com Google ou e-mail para acessar a trilha VIP 1–7, o pódio mensal e solicitar saque Pix."
           onAuthenticated={() => {
             setLoggedIn(true);
             void loadMe();
@@ -341,10 +468,43 @@ export function AfiliadosClient() {
   );
   const saldoOk = (stats?.saldoCentavos ?? 0) >= MIN_SAQUE_CENTAVOS;
   const podeSacar = Boolean(stats && saldoOk && pixSalva);
+  const comissaoLabel =
+    stats?.comissaoPorVendaLabel || formatBRLFromCentavos(comissaoAtual);
   const timeline = buildTimeline(
     payload?.clientes || [],
     payload?.saques || [],
+    comissaoAtual,
+    comissaoLabel,
   );
+
+  const vipNiveis = payload?.vip?.niveis || [...VIP_NIVEIS];
+  const vendasAtivadas = stats?.vendasAtivadas ?? 0;
+  const serverResgates = payload?.vip?.resgates || [];
+  const allResgates = mergeResgates(serverResgates, localResgates);
+  const resgatados = new Set(allResgates.map((r) => r.nivel));
+  const nivelAtual = payload?.vip?.nivel || vipNiveis[0];
+  const proximo = payload?.vip?.proximo ?? null;
+  const progressoPct = payload?.vip?.progressoPct ?? 0;
+  const vendasParaProximo = payload?.vip?.vendasParaProximo;
+  const pendentesResgate = (payload?.vip?.niveisPendentesResgate || []).filter(
+    (id) => !resgatados.has(id),
+  );
+  // Also recompute from merged local+server
+  const desbloqueados = vipNiveis
+    .filter((v) => vendasAtivadas >= v.minVendas)
+    .map((v) => v.id);
+  const claimable = desbloqueados.filter((id) => !resgatados.has(id));
+  const showResgateBtn = claimable.length > 0 || pendentesResgate.length > 0;
+  const nextClaimNivel = (claimable[claimable.length - 1] ||
+    pendentesResgate[pendentesResgate.length - 1]) as VipNivelId | undefined;
+
+  const ranking = payload?.ranking;
+  const rankingRows = ranking?.rows || [];
+  const podioMeta = ranking?.podio || PODIO_PREMIOS.map((p) => ({
+    ...p,
+    premioLabel: formatBRLFromCentavos(p.premioCentavos),
+  }));
+  const top3 = rankingRows.slice(0, 3);
 
   let saqueHint = "";
   if (!pixSalva) {
@@ -358,19 +518,16 @@ export function AfiliadosClient() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold tracking-wide text-emerald-700">
-            Vitrine · Parceiros
+          <p className="text-sm font-semibold tracking-[0.16em] text-amber-700">
+            VITRINE · BLACK PREMIUM
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
             Painel do Afiliado
           </h1>
           <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-slate-500">
-            Ganhe{" "}
-            <strong className="font-semibold text-slate-800">
-              R$ 150 por venda ativada
-            </strong>{" "}
-            via Pix. Seu cliente paga R$ 200 na ativação; R$ 50/mês fica 100%
-            com a plataforma.
+            Comissão dinâmica até{" "}
+            <strong className="font-semibold text-slate-800">R$ 180</strong> por
+            venda ativada · Trilha VIP 1–7 · Pódio mensal Top 1–3.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -418,6 +575,261 @@ export function AfiliadosClient() {
         </div>
       ) : (
         <>
+          {/* VIP Black Premium trail */}
+          <section className="overflow-hidden rounded-2xl border border-[#1a1a1a]/20 bg-gradient-to-br from-[#0c0c0c] via-[#1a1408] to-[#0f0f0f] p-5 text-white shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-amber-300/90">
+                  <Crown className="size-3.5" aria-hidden />
+                  Trilha VIP Black Premium
+                </p>
+                <h2 className="mt-2 text-xl font-semibold tracking-tight">
+                  {nivelAtual.nome}
+                </h2>
+                <p className="mt-1 text-sm text-white/65">
+                  Comissão atual{" "}
+                  <span className="font-semibold text-amber-200">
+                    {formatBRLFromCentavos(nivelAtual.comissaoCentavos)}
+                  </span>{" "}
+                  · {vendasAtivadas} venda{vendasAtivadas === 1 ? "" : "s"}{" "}
+                  ativada{vendasAtivadas === 1 ? "" : "s"}
+                </p>
+              </div>
+              <div
+                className="rounded-full border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200"
+                style={{ boxShadow: `0 0 0 1px ${nivelAtual.accent}33` }}
+              >
+                {nivelAtual.metal}
+              </div>
+            </div>
+
+            {proximo ? (
+              <div className="mt-5">
+                <div className="flex items-center justify-between gap-2 text-xs text-white/70">
+                  <span>
+                    Próximo: <strong className="text-amber-200">{proximo.nome}</strong>
+                  </span>
+                  <span>
+                    {vendasParaProximo != null
+                      ? `${vendasParaProximo} venda${vendasParaProximo === 1 ? "" : "s"}`
+                      : "—"}
+                  </span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-amber-600 via-amber-400 to-yellow-200 transition-[width] duration-700 ease-out"
+                    style={{ width: `${progressoPct}%` }}
+                  />
+                </div>
+                <p className="mt-2 text-xs text-white/55">
+                  Meta {proximo.minVendas}+ vendas · {proximo.recompensa}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-amber-200/90">
+                Você alcançou o topo: Black Diamond. Continue no pódio mensal.
+              </p>
+            )}
+
+            <ol className="mt-6 grid gap-2 sm:grid-cols-2">
+              {vipNiveis.map((nivel) => {
+                const unlocked = vendasAtivadas >= nivel.minVendas;
+                const current = nivel.id === nivelAtual.id;
+                const claimed = resgatados.has(nivel.id);
+                const faixa =
+                  nivel.maxVendas == null
+                    ? `${nivel.minVendas}+`
+                    : nivel.id === 1
+                      ? "0–4"
+                      : `${nivel.minVendas}–${nivel.maxVendas - 1}`;
+                return (
+                  <li
+                    key={nivel.id}
+                    className={`rounded-xl border px-3 py-3 transition ${
+                      current
+                        ? "border-amber-400/50 bg-amber-500/15"
+                        : unlocked
+                          ? "border-white/15 bg-white/5"
+                          : "border-white/5 bg-black/20 opacity-60"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-white">
+                        {nivel.nome}
+                      </p>
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-200/80">
+                        {faixa} vendas
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-amber-100/90">
+                      {formatBRLFromCentavos(nivel.comissaoCentavos)} / venda
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-white/60">
+                      {nivel.recompensa}
+                    </p>
+                    {claimed ? (
+                      <p className="mt-2 text-[11px] font-semibold text-emerald-300">
+                        Prêmio resgatado
+                      </p>
+                    ) : unlocked ? (
+                      <p className="mt-2 text-[11px] font-semibold text-amber-300">
+                        Nível desbloqueado
+                      </p>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ol>
+
+            {showResgateBtn && nextClaimNivel ? (
+              <button
+                type="button"
+                disabled={vipLoading}
+                onClick={() => void resgatarVip(nextClaimNivel)}
+                className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 px-4 py-3 text-sm font-bold text-[#1a1000] shadow-[0_8px_24px_rgba(212,175,55,0.35)] transition hover:brightness-105 disabled:opacity-60 sm:w-auto"
+              >
+                {vipLoading ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <Gift className="size-4" aria-hidden />
+                )}
+                🎁 Resgatar Prêmio VIP via Pix
+              </button>
+            ) : null}
+          </section>
+
+          {/* Pódio mensal Black & Gold */}
+          <section className="overflow-hidden rounded-2xl border border-amber-200/60 bg-gradient-to-b from-[#fff9ef] via-white to-[#f7f3ea] p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-amber-800">
+                  <Trophy className="size-3.5" aria-hidden />
+                  Pódio mensal Black &amp; Gold
+                </p>
+                <h2 className="mt-2 text-lg font-semibold text-slate-900">
+                  Top 1–3 · {ranking?.mesLabel || "este mês"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {ranking?.source === "real"
+                    ? "Ranking com vendas ativadas reais deste mês."
+                    : "Demo honesta (poucos dados reais ainda) — estrutura pronta para o ranking ao vivo."}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              {podioMeta.map((premio, idx) => {
+                const row = top3[idx];
+                return (
+                  <div
+                    key={premio.posicao}
+                    className={`rounded-2xl border px-4 py-4 text-center ${
+                      premio.posicao === 1
+                        ? "border-amber-400 bg-gradient-to-b from-amber-100 to-white"
+                        : premio.posicao === 2
+                          ? "border-slate-300 bg-gradient-to-b from-slate-100 to-white"
+                          : "border-orange-300/70 bg-gradient-to-b from-orange-50 to-white"
+                    } ${row?.isYou ? "ring-2 ring-emerald-500 ring-offset-2" : ""}`}
+                  >
+                    <p className="text-2xl" aria-hidden>
+                      {premio.emoji}
+                    </p>
+                    <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      {premio.label}
+                    </p>
+                    <p className="mt-2 text-lg font-semibold text-slate-900">
+                      {premio.premioLabel}
+                    </p>
+                    {row ? (
+                      <div className="mt-3 text-sm text-slate-700">
+                        <p className="font-semibold">
+                          {row.nome}
+                          {row.isYou ? " (você)" : ""}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {row.cidade} · {row.vipLabel}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-600">
+                          {row.sitesVendidos} sites · {row.faturamentoLabel}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-xs text-slate-400">Aguardando</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white">
+              <table className="min-w-full text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-3 py-3 font-semibold">#</th>
+                    <th className="px-3 py-3 font-semibold">Nome / cidade</th>
+                    <th className="px-3 py-3 font-semibold">VIP</th>
+                    <th className="px-3 py-3 font-semibold">Sites</th>
+                    <th className="px-3 py-3 font-semibold">Faturamento</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rankingRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-3 py-6 text-center text-slate-500"
+                      >
+                        Ranking ainda vazio neste mês.
+                      </td>
+                    </tr>
+                  ) : (
+                    rankingRows.map((row) => (
+                      <tr
+                        key={`${row.posicao}-${row.codigo}`}
+                        className={`border-t border-slate-100 ${
+                          row.isYou
+                            ? "bg-emerald-50/80 font-medium text-emerald-950"
+                            : "text-slate-800"
+                        }`}
+                      >
+                        <td className="px-3 py-2.5 tabular-nums">
+                          {row.posicao <= 3
+                            ? ["🥇", "🥈", "🥉"][row.posicao - 1]
+                            : row.posicao}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span className="block">
+                            {row.nome}
+                            {row.isYou ? " · você" : ""}
+                            {row.isDemo ? (
+                              <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                demo
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="text-xs text-slate-500">
+                            {row.cidade}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                            {row.vipLabel}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 tabular-nums">
+                          {row.sitesVendidos}
+                        </td>
+                        <td className="px-3 py-2.5 tabular-nums">
+                          {row.faturamentoLabel}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">
               Seu link de indicação
@@ -517,7 +929,8 @@ export function AfiliadosClient() {
               Simulador de ganhos
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Quantos sites você quer fechar por semana?
+              Quantos sites você quer fechar por semana? (comissão do seu VIP
+              atual)
             </p>
             <div className="mt-4">
               <div className="flex items-end justify-between gap-3">
@@ -533,17 +946,18 @@ export function AfiliadosClient() {
                 step={1}
                 value={sitesSemana}
                 onChange={(e) => setSitesSemana(Number(e.target.value))}
-                className="mt-3 w-full accent-emerald-600"
+                className="mt-3 w-full accent-amber-600"
                 aria-label="Quantos sites você quer fechar por semana?"
               />
-              <p className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-950">
+              <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-950">
                 <strong>
                   {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
                   {ganhosMes.label}
                 </strong>{" "}
                 livres no Pix
-                <span className="mt-1 block text-xs text-emerald-800/80">
-                  Cálculo: sites/semana × 4 × R$ 150
+                <span className="mt-1 block text-xs text-amber-800/80">
+                  Cálculo: sites/semana × 4 × {ganhosMes.comissaoLabel} (
+                  {nivelAtual.nome})
                 </span>
               </p>
             </div>
@@ -558,7 +972,7 @@ export function AfiliadosClient() {
             <StatCard
               label="Vendas Ativadas"
               value={String(stats?.vendasAtivadas ?? 0)}
-              hint={stats?.comissaoPorVendaLabel || "R$ 150 / venda"}
+              hint={comissaoLabel + " / venda"}
             />
             <StatCard
               label="Saldo Pix disponível"
@@ -566,7 +980,7 @@ export function AfiliadosClient() {
               hint={
                 stats && stats.solicitadoCentavos > 0
                   ? `${stats.solicitadoLabel} em saque`
-                  : "R$ 150 por venda ativa"
+                  : `${comissaoLabel} por venda ativa`
               }
             />
           </section>
@@ -746,7 +1160,7 @@ export function AfiliadosClient() {
                                 : "bg-amber-50 text-amber-900"
                             }`}
                           >
-                            {statusClienteLabel(row)}
+                            {statusClienteLabel(row, comissaoLabel)}
                           </span>
                         </td>
                         <td className="px-4 py-3">

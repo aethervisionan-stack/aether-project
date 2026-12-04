@@ -1,14 +1,24 @@
 import {
   COMISSAO_AFILIADO_CENTAVOS,
   MIN_SAQUE_CENTAVOS,
+  buildVipProgresso,
+  comissaoCentavosParaVendas,
+  formatBRLFromCentavos,
   gerarCodigoAfiliado,
+  mockRankingDemo,
   normalizeAfiliadoCodigo,
   parseComissaoStatus,
   parsePixTipo,
+  parseVipResgates,
+  resolveVipNivel,
   type AfiliadoClienteRow,
   type AfiliadoRecord,
   type AfiliadoSaqueRecord,
   type PixTipo,
+  type RankingAfiliadoRow,
+  type VipNivelId,
+  type VipProgresso,
+  type VipResgateRecord,
 } from "@/lib/saas/afiliados";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
@@ -405,4 +415,305 @@ export async function solicitarSaqueAfiliado(opts: {
     valor_centavos: valor,
     sites_marcados,
   };
+}
+
+/** Count activated sales for an affiliate code (for dynamic VIP commission). */
+export async function countVendasAtivadasDoCodigo(
+  codigo: string,
+): Promise<number> {
+  const clientes = await listClientesDoAfiliado(codigo);
+  return clientes.filter((c) => c.status_pagamento === "ativo").length;
+}
+
+export async function loadVipResgates(
+  userId: string,
+): Promise<{ resgates: VipResgateRecord[]; persisted: boolean }> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("afiliados")
+    .select("vip_resgates")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingRelation(error) || isMissingColumn(error, "vip_resgates")) {
+      return { resgates: [], persisted: false };
+    }
+    throw new Error(error.message || "Falha ao ler resgates VIP.");
+  }
+
+  return {
+    resgates: parseVipResgates(data?.vip_resgates),
+    persisted: true,
+  };
+}
+
+function isMissingColumn(
+  err: { message?: string; code?: string } | null,
+  column: string,
+) {
+  if (!err) return false;
+  const msg = String(err.message || "").toLowerCase();
+  const col = column.toLowerCase();
+  return (
+    err.code === "42703" ||
+    err.code === "PGRST204" ||
+    (msg.includes(col) &&
+      (msg.includes("does not exist") ||
+        msg.includes("could not find") ||
+        msg.includes("schema cache")))
+  );
+}
+
+export async function resgatarPremioVip(opts: {
+  userId: string;
+  nivel: VipNivelId;
+}): Promise<{
+  resgates: VipResgateRecord[];
+  progresso: VipProgresso;
+  persisted: boolean;
+  warning?: string;
+}> {
+  const { afiliado, tableReady } = await ensureAfiliadoForUser({
+    userId: opts.userId,
+  });
+  const clientes = await listClientesDoAfiliado(afiliado.codigo);
+  const vendasAtivadas = clientes.filter(
+    (c) => c.status_pagamento === "ativo",
+  ).length;
+  const { resgates: atuais, persisted: canPersist } = tableReady
+    ? await loadVipResgates(opts.userId)
+    : { resgates: [], persisted: false };
+
+  const progressoAntes = buildVipProgresso(vendasAtivadas, atuais);
+  if (!progressoAntes.niveisDesbloqueados.includes(opts.nivel)) {
+    throw new Error(
+      `VIP${opts.nivel} ainda não foi desbloqueado. Feche mais vendas ativadas.`,
+    );
+  }
+  if (atuais.some((r) => r.nivel === opts.nivel)) {
+    throw new Error(`Prêmio VIP${opts.nivel} já foi resgatado.`);
+  }
+
+  const novo: VipResgateRecord = {
+    nivel: opts.nivel,
+    resgatado_em: new Date().toISOString(),
+    status: "solicitado",
+  };
+  const next = [...atuais, novo].sort((a, b) => a.nivel - b.nivel);
+
+  if (!tableReady || !canPersist) {
+    return {
+      resgates: next,
+      progresso: buildVipProgresso(vendasAtivadas, next),
+      persisted: false,
+      warning:
+        "Resgate registrado nesta sessão. Aplique supabase/migrations/20260323_afiliados_vip_resgates.sql para persistir no banco.",
+    };
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase
+    .from("afiliados")
+    .update({
+      vip_resgates: next,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("user_id", opts.userId);
+
+  if (error) {
+    if (isMissingColumn(error, "vip_resgates")) {
+      return {
+        resgates: next,
+        progresso: buildVipProgresso(vendasAtivadas, next),
+        persisted: false,
+        warning:
+          "Coluna vip_resgates ausente. Aplique supabase/migrations/20260323_afiliados_vip_resgates.sql. Resgate ficou só nesta resposta.",
+      };
+    }
+    throw new Error(error.message || "Falha ao salvar resgate VIP.");
+  }
+
+  return {
+    resgates: next,
+    progresso: buildVipProgresso(vendasAtivadas, next),
+    persisted: true,
+  };
+}
+
+type RankingAgg = {
+  codigo: string;
+  sitesVendidos: number;
+  faturamentoCentavos: number;
+  nome: string;
+  cidade: string;
+};
+
+/** Monthly ranking Top 10 — real data when available, else honest demo. */
+export async function buildRankingMensal(opts: {
+  youCodigo?: string;
+  youVendas?: number;
+  youNome?: string;
+}): Promise<{
+  rows: RankingAfiliadoRow[];
+  source: "real" | "demo";
+  mesLabel: string;
+}> {
+  const mesLabel = new Date().toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+  const youCodigo = normalizeAfiliadoCodigo(opts.youCodigo || "");
+
+  try {
+    const supabase = getSupabaseAdmin();
+    const start = new Date();
+    start.setDate(1);
+    start.setHours(0, 0, 0, 0);
+
+    const { data, error } = await supabase
+      .from("sites")
+      .select("conteudo_json, status_pagamento, created_at, cidade")
+      .eq("status_pagamento", "ativo")
+      .gte("created_at", start.toISOString())
+      .limit(1000);
+
+    if (error || !Array.isArray(data) || data.length === 0) {
+      return {
+        rows: mockRankingDemo({
+          youCodigo,
+          youVendas: opts.youVendas,
+          youNome: opts.youNome,
+        }),
+        source: "demo",
+        mesLabel,
+      };
+    }
+
+    const map = new Map<string, RankingAgg>();
+    for (const row of data) {
+      const c = withContentDefaults(
+        row.conteudo_json as Partial<ConteudoSite>,
+        { cidade: String((row as { cidade?: string }).cidade || "") },
+      );
+      const codigo = normalizeAfiliadoCodigo(c.afiliado_ref);
+      if (!codigo) continue;
+      const prev = map.get(codigo) || {
+        codigo,
+        sitesVendidos: 0,
+        faturamentoCentavos: 0,
+        nome: codigo,
+        cidade: String((row as { cidade?: string }).cidade || c.enderecoSugestao || "—"),
+      };
+      prev.sitesVendidos += 1;
+      prev.faturamentoCentavos +=
+        c.comissao_afiliado_centavos || COMISSAO_AFILIADO_CENTAVOS;
+      if ((row as { cidade?: string }).cidade) {
+        prev.cidade = String((row as { cidade?: string }).cidade);
+      }
+      map.set(codigo, prev);
+    }
+
+    // Enrich names from afiliados table when present.
+    const codigos = [...map.keys()];
+    if (codigos.length > 0) {
+      const { data: afiliados } = await supabase
+        .from("afiliados")
+        .select("codigo, email")
+        .in("codigo", codigos);
+      for (const a of afiliados || []) {
+        const codigo = normalizeAfiliadoCodigo(a.codigo);
+        const entry = map.get(codigo);
+        if (!entry) continue;
+        const email = String(a.email || "").trim();
+        entry.nome = email
+          ? email.split("@")[0].replace(/[._]/g, " ")
+          : codigo;
+      }
+    }
+
+    const sorted = [...map.values()].sort(
+      (a, b) => b.sitesVendidos - a.sitesVendidos,
+    );
+
+    if (sorted.length < 3) {
+      // Too thin — merge you into honest demo structure.
+      return {
+        rows: mockRankingDemo({
+          youCodigo,
+          youVendas: opts.youVendas ?? map.get(youCodigo)?.sitesVendidos,
+          youNome: opts.youNome,
+        }),
+        source: "demo",
+        mesLabel,
+      };
+    }
+
+    const rows: RankingAfiliadoRow[] = sorted.slice(0, 10).map((r, i) => {
+      const vip = resolveVipNivel(r.sitesVendidos);
+      return {
+        posicao: i + 1,
+        codigo: r.codigo,
+        nome: r.nome,
+        cidade: r.cidade || "—",
+        vipNivel: vip.id,
+        vipLabel: vip.nome,
+        sitesVendidos: r.sitesVendidos,
+        faturamentoCentavos: r.faturamentoCentavos,
+        faturamentoLabel: formatBRLFromCentavos(r.faturamentoCentavos),
+        isYou: Boolean(youCodigo) && r.codigo === youCodigo,
+        isDemo: false,
+      };
+    });
+
+    // Ensure logged-in affiliate appears if outside Top 10.
+    if (
+      youCodigo &&
+      !rows.some((r) => r.codigo === youCodigo) &&
+      map.has(youCodigo)
+    ) {
+      const yours = map.get(youCodigo)!;
+      const vip = resolveVipNivel(yours.sitesVendidos);
+      const pos =
+        sorted.findIndex((r) => r.codigo === youCodigo) + 1 || rows.length + 1;
+      rows.push({
+        posicao: pos,
+        codigo: yours.codigo,
+        nome: opts.youNome || yours.nome,
+        cidade: yours.cidade || "—",
+        vipNivel: vip.id,
+        vipLabel: vip.nome,
+        sitesVendidos: yours.sitesVendidos,
+        faturamentoCentavos: yours.faturamentoCentavos,
+        faturamentoLabel: formatBRLFromCentavos(yours.faturamentoCentavos),
+        isYou: true,
+        isDemo: false,
+      });
+    }
+
+    return { rows, source: "real", mesLabel };
+  } catch {
+    return {
+      rows: mockRankingDemo({
+        youCodigo,
+        youVendas: opts.youVendas,
+        youNome: opts.youNome,
+      }),
+      source: "demo",
+      mesLabel,
+    };
+  }
+}
+
+export async function resolveComissaoDinamicaParaRef(
+  ref: string,
+): Promise<number> {
+  const codigo = normalizeAfiliadoCodigo(ref);
+  if (!codigo) return 0;
+  try {
+    const vendas = await countVendasAtivadasDoCodigo(codigo);
+    return comissaoCentavosParaVendas(vendas);
+  } catch {
+    return COMISSAO_AFILIADO_CENTAVOS;
+  }
 }

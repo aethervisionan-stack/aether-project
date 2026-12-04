@@ -9,7 +9,7 @@ export const PRECO_ATIVACAO_DIRETO_CENTAVOS = 15_000;
 /** Affiliate sale activation: R$ 200,00 (R$ 50 platform + R$ 150 partner Pix) */
 export const PRECO_ATIVACAO_AFILIADO_CENTAVOS = 20_000;
 
-/** Partner commission credited per activated sale: R$ 150,00 */
+/** Base partner commission (VIP1–VIP2): R$ 150,00 */
 export const COMISSAO_AFILIADO_CENTAVOS = 15_000;
 
 /** Minimum Pix balance required to request a withdrawal: R$ 150,00 */
@@ -17,6 +17,263 @@ export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
 
 /** Monthly maintenance after 30-day trial (same for both paths) */
 export const PRECO_MENSAL_CENTAVOS = 5_000;
+
+/** VIP Black Premium levels (1–7) — vendas ativadas + comissão dinâmica + recompensas */
+export type VipNivelId = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export type VipNivel = {
+  id: VipNivelId;
+  nome: string;
+  metal: string;
+  /** Inclusive minimum activated sales to unlock this level */
+  minVendas: number;
+  /** Exclusive upper bound; null = open-ended (VIP7) */
+  maxVendas: number | null;
+  comissaoCentavos: number;
+  recompensa: string;
+  accent: string;
+};
+
+export const VIP_NIVEIS: readonly VipNivel[] = [
+  {
+    id: 1,
+    nome: "VIP1 Bronze",
+    metal: "Bronze",
+    minVendas: 0,
+    maxVendas: 5,
+    comissaoCentavos: 15_000,
+    recompensa: "Kit Pro + Gerador IA",
+    accent: "#CD7F32",
+  },
+  {
+    id: 2,
+    nome: "VIP2 Silver",
+    metal: "Silver",
+    minVendas: 5,
+    maxVendas: 15,
+    comissaoCentavos: 15_000,
+    recompensa: "R$ 250 extras Pix + Saque Prioritário",
+    accent: "#C0C0C0",
+  },
+  {
+    id: 3,
+    nome: "VIP3 Gold",
+    metal: "Gold",
+    minVendas: 15,
+    maxVendas: 30,
+    comissaoCentavos: 15_500,
+    recompensa: "R$ 600 extras + 1 Site/Loja Grátis Vitalício",
+    accent: "#D4AF37",
+  },
+  {
+    id: 4,
+    nome: "VIP4 Platinum",
+    metal: "Platinum",
+    minVendas: 30,
+    maxVendas: 60,
+    comissaoCentavos: 16_000,
+    recompensa: "R$ 1.500 extras + Placa Platinum",
+    accent: "#E5E4E2",
+  },
+  {
+    id: 5,
+    nome: "VIP5 Emerald",
+    metal: "Emerald",
+    minVendas: 60,
+    maxVendas: 120,
+    comissaoCentavos: 16_500,
+    recompensa: "R$ 3.500 extras (ou iPhone/Notebook)",
+    accent: "#50C878",
+  },
+  {
+    id: 6,
+    nome: "VIP6 Ruby",
+    metal: "Ruby",
+    minVendas: 120,
+    maxVendas: 250,
+    comissaoCentavos: 17_000,
+    recompensa: "R$ 8.000 extras + Viagem All-Inclusive",
+    accent: "#E0115F",
+  },
+  {
+    id: 7,
+    nome: "VIP7 Black Diamond",
+    metal: "Black Diamond",
+    minVendas: 250,
+    maxVendas: null,
+    comissaoCentavos: 18_000,
+    recompensa: "R$ 20.000 extras (ou Moto 0km) + Troféu Black Diamond",
+    accent: "#111111",
+  },
+] as const;
+
+/** Monthly Black & Gold podium prizes (Top 1–3) */
+export const PODIO_PREMIOS = [
+  { posicao: 1 as const, emoji: "🥇", label: "1º lugar", premioCentavos: 300_000 },
+  { posicao: 2 as const, emoji: "🥈", label: "2º lugar", premioCentavos: 150_000 },
+  { posicao: 3 as const, emoji: "🥉", label: "3º lugar", premioCentavos: 75_000 },
+] as const;
+
+export type VipProgresso = {
+  nivel: VipNivel;
+  vendasAtivadas: number;
+  proximo: VipNivel | null;
+  vendasParaProximo: number | null;
+  progressoPct: number;
+  niveisDesbloqueados: VipNivelId[];
+  niveisPendentesResgate: VipNivelId[];
+};
+
+export type VipResgateRecord = {
+  nivel: VipNivelId;
+  resgatado_em: string;
+  status: "solicitado" | "pago";
+};
+
+export type RankingAfiliadoRow = {
+  posicao: number;
+  codigo: string;
+  nome: string;
+  cidade: string;
+  vipNivel: VipNivelId;
+  vipLabel: string;
+  sitesVendidos: number;
+  faturamentoCentavos: number;
+  faturamentoLabel: string;
+  isYou: boolean;
+  isDemo: boolean;
+};
+
+export function resolveVipNivel(vendasAtivadas: number): VipNivel {
+  const n = Math.max(0, Math.floor(Number(vendasAtivadas) || 0));
+  let current = VIP_NIVEIS[0];
+  for (const nivel of VIP_NIVEIS) {
+    if (n >= nivel.minVendas) current = nivel;
+  }
+  return current;
+}
+
+export function comissaoCentavosParaVendas(vendasAtivadas: number): number {
+  return resolveVipNivel(vendasAtivadas).comissaoCentavos;
+}
+
+export function vipNiveisDesbloqueados(vendasAtivadas: number): VipNivelId[] {
+  const n = Math.max(0, Math.floor(Number(vendasAtivadas) || 0));
+  return VIP_NIVEIS.filter((v) => n >= v.minVendas).map((v) => v.id);
+}
+
+export function buildVipProgresso(
+  vendasAtivadas: number,
+  resgates: VipResgateRecord[] = [],
+): VipProgresso {
+  const nivel = resolveVipNivel(vendasAtivadas);
+  const idx = VIP_NIVEIS.findIndex((v) => v.id === nivel.id);
+  const proximo = idx >= 0 && idx < VIP_NIVEIS.length - 1 ? VIP_NIVEIS[idx + 1] : null;
+  const desbloqueados = vipNiveisDesbloqueados(vendasAtivadas);
+  const resgatados = new Set(resgates.map((r) => r.nivel));
+  // VIP1 Kit Pro unlocks at start — treat as claimable once, then persist.
+  const niveisPendentesResgate = desbloqueados.filter((id) => !resgatados.has(id));
+
+  let vendasParaProximo: number | null = null;
+  let progressoPct = 100;
+  if (proximo) {
+    const span = Math.max(1, proximo.minVendas - nivel.minVendas);
+    const done = Math.max(0, vendasAtivadas - nivel.minVendas);
+    progressoPct = Math.min(100, Math.round((done / span) * 100));
+    vendasParaProximo = Math.max(0, proximo.minVendas - vendasAtivadas);
+  }
+
+  return {
+    nivel,
+    vendasAtivadas: Math.max(0, Math.floor(Number(vendasAtivadas) || 0)),
+    proximo,
+    vendasParaProximo,
+    progressoPct,
+    niveisDesbloqueados: desbloqueados,
+    niveisPendentesResgate,
+  };
+}
+
+export function parseVipResgates(raw: unknown): VipResgateRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: VipResgateRecord[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const nivel = Number(row.nivel);
+    if (!Number.isInteger(nivel) || nivel < 1 || nivel > 7) continue;
+    const status =
+      String(row.status || "solicitado").toLowerCase() === "pago"
+        ? "pago"
+        : "solicitado";
+    const resgatado_em = String(row.resgatado_em || new Date().toISOString());
+    out.push({
+      nivel: nivel as VipNivelId,
+      resgatado_em,
+      status,
+    });
+  }
+  return out;
+}
+
+/** Honest demo Top 10 when real ranking is thin — labeled isDemo: true */
+export function mockRankingDemo(opts?: {
+  youCodigo?: string;
+  youVendas?: number;
+  youNome?: string;
+}): RankingAfiliadoRow[] {
+  const seed: Omit<RankingAfiliadoRow, "posicao" | "isYou" | "vipNivel" | "vipLabel" | "faturamentoLabel">[] = [
+    { codigo: "PARCEIRO-GOLD", nome: "Ana Souza", cidade: "São Paulo", sitesVendidos: 42, faturamentoCentavos: 42 * 16_000, isDemo: true },
+    { codigo: "PARCEIRO-PLAT", nome: "Bruno Lima", cidade: "Rio de Janeiro", sitesVendidos: 31, faturamentoCentavos: 31 * 16_000, isDemo: true },
+    { codigo: "PARCEIRO-EMRD", nome: "Carla Dias", cidade: "Belo Horizonte", sitesVendidos: 28, faturamentoCentavos: 28 * 15_500, isDemo: true },
+    { codigo: "PARCEIRO-RUBY", nome: "Diego Alves", cidade: "Curitiba", sitesVendidos: 22, faturamentoCentavos: 22 * 15_500, isDemo: true },
+    { codigo: "PARCEIRO-SLVR", nome: "Elena Costa", cidade: "Porto Alegre", sitesVendidos: 18, faturamentoCentavos: 18 * 15_000, isDemo: true },
+    { codigo: "PARCEIRO-BRNZ", nome: "Fábio Nunes", cidade: "Salvador", sitesVendidos: 14, faturamentoCentavos: 14 * 15_000, isDemo: true },
+    { codigo: "PARCEIRO-A7K2", nome: "Giulia Rocha", cidade: "Brasília", sitesVendidos: 11, faturamentoCentavos: 11 * 15_000, isDemo: true },
+    { codigo: "PARCEIRO-M3N9", nome: "Hugo Martins", cidade: "Recife", sitesVendidos: 9, faturamentoCentavos: 9 * 15_000, isDemo: true },
+    { codigo: "PARCEIRO-QX41", nome: "Iris Mendes", cidade: "Fortaleza", sitesVendidos: 7, faturamentoCentavos: 7 * 15_000, isDemo: true },
+    { codigo: "PARCEIRO-ZT88", nome: "João Pereira", cidade: "Campinas", sitesVendidos: 5, faturamentoCentavos: 5 * 15_000, isDemo: true },
+  ];
+
+  const youCodigo = normalizeAfiliadoCodigo(opts?.youCodigo || "");
+  const youVendas = Math.max(0, Math.floor(Number(opts?.youVendas) || 0));
+  let rows = [...seed];
+
+  if (isAfiliadoCodigoAtivo(youCodigo)) {
+    const vip = resolveVipNivel(youVendas);
+    const youRow = {
+      codigo: youCodigo,
+      nome: opts?.youNome || "Você",
+      cidade: "Sua cidade",
+      sitesVendidos: youVendas,
+      faturamentoCentavos: youVendas * vip.comissaoCentavos,
+      isDemo: false,
+    };
+    const withoutDup = rows.filter((r) => r.codigo !== youCodigo);
+    withoutDup.push(youRow);
+    rows = withoutDup.sort((a, b) => b.sitesVendidos - a.sitesVendidos).slice(0, 10);
+  }
+
+  return rows
+    .sort((a, b) => b.sitesVendidos - a.sitesVendidos)
+    .slice(0, 10)
+    .map((r, i) => {
+      const vip = resolveVipNivel(r.sitesVendidos);
+      return {
+        posicao: i + 1,
+        codigo: r.codigo,
+        nome: r.nome,
+        cidade: r.cidade,
+        vipNivel: vip.id,
+        vipLabel: vip.nome,
+        sitesVendidos: r.sitesVendidos,
+        faturamentoCentavos: r.faturamentoCentavos,
+        faturamentoLabel: formatBRLFromCentavos(r.faturamentoCentavos),
+        isYou: isAfiliadoCodigoAtivo(youCodigo) && r.codigo === youCodigo,
+        isDemo: r.isDemo,
+      };
+    });
+}
 
 export type PixTipo = "cpf" | "email" | "telefone" | "aleatoria";
 
@@ -82,11 +339,15 @@ export function gerarCodigoAfiliado(): string {
   return `PARCEIRO-${suffix}`;
 }
 
-export function pricingForAfiliadoRef(ref: string | null | undefined): {
+export function pricingForAfiliadoRef(
+  ref: string | null | undefined,
+  vendasAtivadasDoParceiro = 0,
+): {
   afiliadoAtivo: boolean;
   ativacaoCentavos: number;
   mensalCentavos: number;
   comissaoCentavos: number;
+  vipNivel: VipNivel | null;
   ativacaoLabel: string;
   ativacaoDescricao: string;
   checkoutSubmitMessage: string;
@@ -96,14 +357,16 @@ export function pricingForAfiliadoRef(ref: string | null | undefined): {
   const afiliadoAtivo = isAfiliadoCodigoAtivo(codigo);
 
   if (afiliadoAtivo) {
+    const vip = resolveVipNivel(vendasAtivadasDoParceiro);
+    const comissaoLabel = formatBRLFromCentavos(vip.comissaoCentavos);
     return {
       afiliadoAtivo: true,
       ativacaoCentavos: PRECO_ATIVACAO_AFILIADO_CENTAVOS,
       mensalCentavos: PRECO_MENSAL_CENTAVOS,
-      comissaoCentavos: COMISSAO_AFILIADO_CENTAVOS,
+      comissaoCentavos: vip.comissaoCentavos,
+      vipNivel: vip,
       ativacaoLabel: "Ativação + Domínio .com.br (1º Ano Incluso) + Suporte Especializado",
-      ativacaoDescricao:
-        "Via parceiro: ativação R$ 200 (domínio + taxas + comissão) e R$ 50/mês após 30 dias.",
+      ativacaoDescricao: `Via parceiro (${vip.nome}): ativação R$ 200 (domínio + taxas + comissão ${comissaoLabel}) e R$ 50/mês após 30 dias.`,
       checkoutSubmitMessage:
         "Hoje você paga R$ 200 (Ativação + Domínio .com.br 1º ano incluso + Suporte Especializado). A mensalidade de R$ 50 começa em 30 dias no cartão.",
       bannerHtmlParts: {
@@ -119,6 +382,7 @@ export function pricingForAfiliadoRef(ref: string | null | undefined): {
     ativacaoCentavos: PRECO_ATIVACAO_DIRETO_CENTAVOS,
     mensalCentavos: PRECO_MENSAL_CENTAVOS,
     comissaoCentavos: 0,
+    vipNivel: null,
     ativacaoLabel: "Ativação + registro do domínio",
     ativacaoDescricao: "Ativação R$ 150 (domínio incluso) e R$ 50/mês após 30 dias.",
     checkoutSubmitMessage:

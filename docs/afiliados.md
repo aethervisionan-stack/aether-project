@@ -7,7 +7,25 @@
 | Direto (sem `afiliado_ref`) | R$ 150 (`unit_amount: 15000`) | R$ 50 (`5000`) |
 | Via afiliado (`afiliado_ref` ativo) | R$ 200 (`unit_amount: 20000`) | R$ 50 (`5000`) — 100% plataforma |
 
-Na venda via afiliado, da ativação de R$ 200: **R$ 50** domínio/taxas plataforma + **R$ 150** saldo Pix do parceiro.
+Na venda via afiliado, da ativação de R$ 200: domínio/taxas plataforma + **comissão VIP dinâmica** (R$ 150–R$ 180) no saldo Pix do parceiro.
+
+## VIP Black Premium (1–7)
+
+| Nível | Vendas | Comissão | Recompensa |
+| --- | --- | --- | --- |
+| VIP1 Bronze | 0–4 | R$ 150 | Kit Pro + Gerador IA |
+| VIP2 Silver | 5+ | R$ 150 | R$ 250 extras Pix + Saque Prioritário |
+| VIP3 Gold | 15+ | R$ 155 | R$ 600 extras + 1 Site/Loja Grátis Vitalício |
+| VIP4 Platinum | 30+ | R$ 160 | R$ 1.500 extras + Placa Platinum |
+| VIP5 Emerald | 60+ | R$ 165 | R$ 3.500 extras (ou iPhone/Notebook) |
+| VIP6 Ruby | 120+ | R$ 170 | R$ 8.000 extras + Viagem All-Inclusive |
+| VIP7 Black Diamond | 250+ | R$ 180 | R$ 20.000 extras (ou Moto 0km) + Troféu |
+
+Resgates VIP: botão dourado no painel → `/api/afiliados/vip-resgatar` (persiste em `afiliados.vip_resgates` se migration `20260323_afiliados_vip_resgates.sql` aplicada; senão localStorage + aviso).
+
+## Pódio mensal Top 1–3
+
+🥇 R$ 3.000 · 🥈 R$ 1.500 · 🥉 R$ 750 — ranking Top 10 no painel (dados reais do mês quando houver; caso contrário demo honesta).
 
 ## Tracking
 

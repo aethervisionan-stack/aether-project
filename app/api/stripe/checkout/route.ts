@@ -3,6 +3,7 @@ import {
   normalizeAfiliadoCodigo,
   pricingForAfiliadoRef,
 } from "@/lib/saas/afiliados";
+import { resolveComissaoDinamicaParaRef } from "@/lib/saas/afiliados-server";
 import { toComBrDomain } from "@/lib/saas/domain";
 import { appBaseUrl, getStripe } from "@/lib/saas/stripe";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
@@ -49,7 +50,17 @@ export async function POST(request: Request) {
     const afiliadoRef = normalizeAfiliadoCodigo(
       body.afiliado_ref || conteudo.afiliado_ref || "",
     );
-    const pricing = pricingForAfiliadoRef(afiliadoRef);
+    const comissaoDinamica = afiliadoRef
+      ? await resolveComissaoDinamicaParaRef(afiliadoRef)
+      : 0;
+    // vendas proxy: resolveVip uses count; pass enough so pricing matches commission
+    const pricingBase = pricingForAfiliadoRef(afiliadoRef);
+    const pricing = pricingBase.afiliadoAtivo
+      ? {
+          ...pricingBase,
+          comissaoCentavos: comissaoDinamica || pricingBase.comissaoCentavos,
+        }
+      : pricingBase;
 
     const dominio =
       toComBrDomain(body.dominio || "") ||
@@ -92,7 +103,7 @@ export async function POST(request: Request) {
     if (pricing.afiliadoAtivo) {
       metadata.afiliado_ref = afiliadoRef;
       metadata.comissao_afiliado = String(pricing.comissaoCentavos);
-      metadata.comissao = "150";
+      metadata.comissao = String(Math.round(pricing.comissaoCentavos / 100));
     }
 
     const session = await stripe.checkout.sessions.create({

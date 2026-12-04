@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import {
-  COMISSAO_AFILIADO_CENTAVOS,
+  buildVipProgresso,
   formatBRLFromCentavos,
+  PODIO_PREMIOS,
+  VIP_NIVEIS,
 } from "@/lib/saas/afiliados";
 import {
+  buildRankingMensal,
   ensureAfiliadoForUser,
   listClientesDoAfiliado,
   listSaquesDoAfiliado,
+  loadVipResgates,
 } from "@/lib/saas/afiliados-server";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
@@ -25,9 +29,7 @@ export async function GET() {
     });
 
     const clientes = await listClientesDoAfiliado(afiliado.codigo);
-    const saques = tableReady
-      ? await listSaquesDoAfiliado(user.id)
-      : [];
+    const saques = tableReady ? await listSaquesDoAfiliado(user.id) : [];
 
     const emNegociacao = clientes.filter(
       (c) => c.status_pagamento !== "ativo",
@@ -35,21 +37,30 @@ export async function GET() {
     const vendasAtivadas = clientes.filter(
       (c) => c.status_pagamento === "ativo",
     );
+
+    const { resgates: vipResgates, persisted: vipResgatesPersisted } =
+      tableReady
+        ? await loadVipResgates(user.id)
+        : { resgates: [], persisted: false };
+
+    const vip = buildVipProgresso(vendasAtivadas.length, vipResgates);
+    const comissaoAtual = vip.nivel.comissaoCentavos;
+
     const saldoCentavos = vendasAtivadas
       .filter(
         (c) =>
           c.comissao_status === "liberado" || c.comissao_status === "pendente",
       )
-      .reduce(
-        (sum, c) => sum + (c.comissao_centavos || COMISSAO_AFILIADO_CENTAVOS),
-        0,
-      );
+      .reduce((sum, c) => sum + (c.comissao_centavos || comissaoAtual), 0);
     const solicitadoCentavos = vendasAtivadas
       .filter((c) => c.comissao_status === "solicitado")
-      .reduce(
-        (sum, c) => sum + (c.comissao_centavos || COMISSAO_AFILIADO_CENTAVOS),
-        0,
-      );
+      .reduce((sum, c) => sum + (c.comissao_centavos || comissaoAtual), 0);
+
+    const ranking = await buildRankingMensal({
+      youCodigo: afiliado.codigo,
+      youVendas: vendasAtivadas.length,
+      youNome: (user.email || "").split("@")[0] || "Você",
+    });
 
     return NextResponse.json({
       afiliado,
@@ -63,15 +74,32 @@ export async function GET() {
         saldoLabel: formatBRLFromCentavos(saldoCentavos),
         solicitadoCentavos,
         solicitadoLabel: formatBRLFromCentavos(solicitadoCentavos),
-        comissaoPorVendaCentavos: COMISSAO_AFILIADO_CENTAVOS,
-        comissaoPorVendaLabel: formatBRLFromCentavos(COMISSAO_AFILIADO_CENTAVOS),
+        comissaoPorVendaCentavos: comissaoAtual,
+        comissaoPorVendaLabel: formatBRLFromCentavos(comissaoAtual),
+      },
+      vip: {
+        ...vip,
+        niveis: VIP_NIVEIS,
+        resgates: vipResgates,
+        resgatesPersisted: vipResgatesPersisted,
+      },
+      ranking: {
+        mesLabel: ranking.mesLabel,
+        source: ranking.source,
+        rows: ranking.rows,
+        podio: PODIO_PREMIOS.map((p) => ({
+          ...p,
+          premioLabel: formatBRLFromCentavos(p.premioCentavos),
+        })),
       },
       clientes,
       saques,
     });
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Falha ao carregar painel de afiliado.";
+      err instanceof Error
+        ? err.message
+        : "Falha ao carregar painel de afiliado.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

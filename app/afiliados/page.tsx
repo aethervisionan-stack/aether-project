@@ -17,9 +17,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Seja um Parceiro — Vitrine",
+  title: "Parceiro Black Premium — Vitrine",
   description:
-    "Indique clientes, monte a prévia e ganhe R$ 150 por venda ativada via Pix.",
+    "Trilha VIP 1–7, comissão dinâmica até R$ 180 e pódio mensal Top 1–3 com prêmios Pix.",
   alternates: { canonical: "/afiliados" },
 };
 
@@ -29,7 +29,7 @@ export default function AfiliadosPage() {
       lang="pt-BR"
       className={`${sans.variable} vitrine-shell min-h-screen font-[family-name:var(--font-afiliado-sans)] antialiased`}
     >
-      <main className="relative mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-12 pt-8 sm:px-6">
+      <main className="relative mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-12 pt-8 sm:max-w-4xl sm:px-6">
         <header className="mb-6 flex items-center justify-between gap-3">
           <Link
             href="/"
