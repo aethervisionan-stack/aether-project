@@ -12,7 +12,9 @@ import {
   Store,
   Trophy,
   User,
+  Utensils,
   Wallet,
+  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -488,6 +490,12 @@ export function AfiliadosClient() {
     if (!payload?.afiliado?.codigo) return;
     persistAfiliadoRefClient(payload.afiliado.codigo);
     window.location.href = `/?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
+  }
+
+  function criarLojaExpressParaCliente() {
+    if (!payload?.afiliado?.codigo) return;
+    persistAfiliadoRefClient(payload.afiliado.codigo);
+    window.location.href = `/?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=express`;
   }
 
   const header = (
@@ -1151,6 +1159,16 @@ export function AfiliadosClient() {
                 >
                   <Store className="size-4" strokeWidth={1.5} aria-hidden />
                   Criar site/loja para cliente
+                  <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={criarLojaExpressParaCliente}
+                  className={`mt-2 ${btnGhost}`}
+                >
+                  <Zap className="size-4" strokeWidth={1.5} aria-hidden />
+                  <Utensils className="size-3.5 opacity-70" strokeWidth={1.5} aria-hidden />
+                  Criar Loja Express para Cliente (Estilo iFood)
                   <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
                 </button>
               </div>

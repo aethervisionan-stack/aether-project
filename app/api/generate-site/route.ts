@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   draftsToCatalog,
+  IFOOD_EXPRESS_COLORS,
+  parseLayoutTipo,
   parseModoPrincipal,
   parseRecursos,
   tipoSiteFromModo,
@@ -99,6 +101,9 @@ export async function POST(request: Request) {
     ).trim();
     const modoPrincipal = parseModoPrincipal(
       String(form.get("modoPrincipal") || form.get("tipoSite") || "site"),
+    );
+    const layoutTipo = parseLayoutTipo(
+      form.get("layoutTipo") || form.get("layout_tipo") || "",
     );
     const templateLoja = estiloToTemplateLoja(estiloVisual);
     const tipoSite = tipoSiteFromModo(modoPrincipal);
@@ -209,14 +214,20 @@ export async function POST(request: Request) {
       paletaPreset,
       normalizeHex(corCustom, "#059669"),
     );
-    const corPrimaria = normalizeHex(
-      paletaPreset === "custom" ? corCustom : preset.primary,
-      preset.primary,
-    );
-    const corSecundaria = normalizeHex(
-      corSecundariaRaw || preset.secondary,
-      preset.secondary,
-    );
+    const corPrimaria =
+      layoutTipo === "ifood-express"
+        ? IFOOD_EXPRESS_COLORS.primary
+        : normalizeHex(
+            paletaPreset === "custom" ? corCustom : preset.primary,
+            preset.primary,
+          );
+    const corSecundaria =
+      layoutTipo === "ifood-express"
+        ? IFOOD_EXPRESS_COLORS.secondary
+        : normalizeHex(
+            corSecundariaRaw || preset.secondary,
+            preset.secondary,
+          );
 
     const images = form
       .getAll("imagens")
@@ -367,8 +378,9 @@ export async function POST(request: Request) {
       modoPrincipal,
       templateLoja,
       estiloVisual,
+      layout_tipo: layoutTipo,
       categoriasOrdem: orderFromCatalog,
-      useLogoPalette,
+      useLogoPalette: layoutTipo === "ifood-express" ? false : useLogoPalette,
       corPrimaria,
       corSecundaria,
       tipoSite,

@@ -25,7 +25,7 @@ import {
 import {
   cityToMerchantCity,
   formatBRL,
-  themeForTemplateLoja,
+  themeForStorefront,
   type CatalogoProduto,
   type LojaTemplateTheme,
 } from "@/lib/saas/commerce";
@@ -60,7 +60,12 @@ export function TransactionPanel({
   const scheduleOn =
     content.modoPrincipal !== "loja" &&
     content.recursosVendas.includes("agendamento_online");
-  const theme = themeProp || themeForTemplateLoja(content.templateLoja);
+  const theme =
+    themeProp ||
+    themeForStorefront({
+      layout_tipo: content.layout_tipo,
+      templateLoja: content.templateLoja,
+    });
   const primary = content.corPrimaria || theme.accentFallback;
   const onPrimary = inkOnBackground(primary);
   const secondary = content.corSecundaria || theme.accentFallback;

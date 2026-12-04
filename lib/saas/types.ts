@@ -1,10 +1,12 @@
 import {
   normalizeCatalogo,
+  parseLayoutTipo,
   parseModoPrincipal,
   parseRecursos,
   parseTemplateLoja,
   tipoSiteFromModo,
   type CatalogoProduto,
+  type LayoutTipo,
   type ModoPrincipal,
   type RecursoVenda,
   type TemplateLoja,
@@ -31,6 +33,7 @@ import {
 
 export type {
   CatalogoProduto,
+  LayoutTipo,
   ModoPrincipal,
   RecursoVenda,
   TemplateLoja,
@@ -130,6 +133,8 @@ export type ConteudoSite = {
   templateLoja: TemplateLoja;
   /** Unified visual style pick (Site + Loja) */
   estiloVisual: EstiloVisual;
+  /** Express / preset storefront layout (e.g. ifood-express) */
+  layout_tipo: LayoutTipo;
   /** Owner-ordered active catalog categories */
   categoriasOrdem: string[];
   /** Prefer colors extracted from logo */
@@ -480,6 +485,11 @@ export function withContentDefaults(
             : "delivery_comercial",
       );
     })(),
+    layout_tipo: parseLayoutTipo(
+      (raw as { layout_tipo?: unknown; layoutTipo?: unknown } | null | undefined)
+        ?.layout_tipo ??
+        (raw as { layoutTipo?: unknown } | null | undefined)?.layoutTipo,
+    ),
     categoriasOrdem: (() => {
       const explicit = parseCategoriasOrdem(raw?.categoriasOrdem);
       if (explicit.length) return explicit;

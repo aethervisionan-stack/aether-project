@@ -118,6 +118,38 @@ export type LojaTemplateTheme = {
   eyebrow: string;
 };
 
+/** Neutral delivery layout (Express · estilo iFood). */
+export type LayoutTipo = "ifood-express" | "";
+
+export const IFOOD_EXPRESS_COLORS = {
+  primary: "#18181B",
+  secondary: "#F4F4F5",
+  shell: "#F9FAFB",
+  surface: "#FFFFFF",
+} as const;
+
+export function parseLayoutTipo(raw: unknown): LayoutTipo {
+  const v = String(raw || "")
+    .trim()
+    .toLowerCase();
+  return v === "ifood-express" ? "ifood-express" : "";
+}
+
+export function themeForIfoodExpress(): LojaTemplateTheme {
+  return {
+    shellBg: IFOOD_EXPRESS_COLORS.shell,
+    headerBg: "rgba(255,255,255,0.96)",
+    headerBorder: "rgba(24,24,27,0.08)",
+    text: IFOOD_EXPRESS_COLORS.primary,
+    muted: "#71717A",
+    cardBg: IFOOD_EXPRESS_COLORS.surface,
+    cardBorder: "rgba(24,24,27,0.08)",
+    accentFallback: IFOOD_EXPRESS_COLORS.primary,
+    dark: false,
+    eyebrow: "Delivery",
+  };
+}
+
 export function themeForTemplateLoja(id: TemplateLoja): LojaTemplateTheme {
   if (id === "vitrine_moderna") {
     return {
@@ -160,6 +192,16 @@ export function themeForTemplateLoja(id: TemplateLoja): LojaTemplateTheme {
     dark: false,
     eyebrow: "Delivery rápido",
   };
+}
+
+export function themeForStorefront(input: {
+  layout_tipo?: string | null;
+  templateLoja: TemplateLoja;
+}): LojaTemplateTheme {
+  if (parseLayoutTipo(input.layout_tipo) === "ifood-express") {
+    return themeForIfoodExpress();
+  }
+  return themeForTemplateLoja(input.templateLoja);
 }
 
 export type RecursoVenda =

@@ -6,7 +6,7 @@ import { EditorialLuxoLayout } from "@/components/saas/layouts/EditorialLuxo";
 import { ImpactoLocalLayout } from "@/components/saas/layouts/ImpactoLocal";
 import { TechConversaoLayout } from "@/components/saas/layouts/TechConversao";
 import { TransactionPanel } from "@/components/saas/TransactionPanel";
-import { themeForTemplateLoja } from "@/lib/saas/commerce";
+import { themeForStorefront } from "@/lib/saas/commerce";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -82,7 +82,10 @@ export function GeneratedSite({
   };
 
   if (isLoja) {
-    const theme = themeForTemplateLoja(content.templateLoja);
+    const theme = themeForStorefront({
+      layout_tipo: content.layout_tipo,
+      templateLoja: content.templateLoja,
+    });
     return (
       <div
         className={`${fontVars} min-h-screen`}

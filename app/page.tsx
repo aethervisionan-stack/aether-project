@@ -67,7 +67,15 @@ export default function Page() {
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
-          <SiteGeneratorForm />
+          <Suspense
+            fallback={
+              <div className="flex min-h-[22rem] items-center justify-center text-sm text-slate-400">
+                Carregando…
+              </div>
+            }
+          >
+            <SiteGeneratorForm />
+          </Suspense>
         </div>
       </main>
     </div>

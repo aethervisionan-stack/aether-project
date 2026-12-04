@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   useEffect,
   useId,
@@ -14,13 +14,19 @@ import {
   ArrowRight,
   ImagePlus,
   Loader2,
+  Plus,
   Sparkles,
+  Trash2,
+  Utensils,
+  Wand2,
   X,
+  Zap,
 } from "lucide-react";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import { extractLogoPalette } from "@/lib/saas/logo-palette";
 import {
+  IFOOD_EXPRESS_COLORS,
   MODOS_PRINCIPAIS,
   tipoSiteFromModo,
   type ManualCatalogDraft,
@@ -44,6 +50,8 @@ import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
 import { readAfiliadoRefClient } from "@/lib/saas/afiliados";
+
+type CreationMode = "express" | "personalizada";
 
 type PreviewImage = {
   id: string;
@@ -81,9 +89,15 @@ const LOADING_STEPS = [
 
 export function SiteGeneratorForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const logoInputId = useId();
   const logoRef = useRef<HTMLInputElement>(null);
+  const expressItemPhotoRef = useRef<HTMLInputElement>(null);
+  const [expressPhotoTarget, setExpressPhotoTarget] = useState<number | null>(
+    null,
+  );
 
+  const [creationMode, setCreationMode] = useState<CreationMode | null>(null);
   const [step, setStep] = useState(1);
   const [nomeEmpresa, setNomeEmpresa] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -124,6 +138,20 @@ export function SiteGeneratorForm() {
   const [extracting, setExtracting] = useState(false);
 
   useEffect(() => {
+    const modo = String(searchParams.get("modo") || "")
+      .trim()
+      .toLowerCase();
+    if (modo === "express") {
+      setCreationMode("express");
+      setModoPrincipal("loja");
+      setObjetivo("catalogo");
+      setEstiloVisual("delivery_comercial");
+      setCategories(["Destaques"]);
+      setUseLogoPalette(false);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     if (!loading) {
       setLoadingStep(0);
       setProgress(8);
@@ -140,6 +168,19 @@ export function SiteGeneratorForm() {
       window.clearInterval(progressTimer);
     };
   }, [loading]);
+
+  function pickCreationMode(mode: CreationMode) {
+    setError(null);
+    setCreationMode(mode);
+    if (mode === "express") {
+      setModoPrincipal("loja");
+      setObjetivo("catalogo");
+      setEstiloVisual("delivery_comercial");
+      setCategories(["Destaques"]);
+      setUseLogoPalette(false);
+      setStep(1);
+    }
+  }
 
   function applyNiche(chip: string) {
     setDescricao((prev) => {
@@ -246,6 +287,157 @@ export function SiteGeneratorForm() {
     }
     if (step < 4) setStep((s) => s + 1);
     else void submit();
+  }
+
+  async function finishGenerate(form: FormData, asLoja: boolean) {
+    const res = await fetch("/api/generate-site", {
+      method: "POST",
+      body: form,
+    });
+    const data = (await res.json()) as {
+      id?: string;
+      error?: string;
+      linked?: boolean;
+    };
+    if (!res.ok || !data.id) {
+      throw new Error(
+        data.error ||
+          "Não foi possível gerar o site agora. Tente de novo em instantes.",
+      );
+    }
+    if (!data.linked) {
+      try {
+        await fetch("/api/painel/claim-site", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ siteId: data.id }),
+        });
+      } catch {
+        /* unauthenticated — ignore */
+      }
+    }
+    if (asLoja) {
+      const cpf = lojistaCpfCnpj.replace(/\D+/g, "");
+      const razao = lojistaRazaoSocial.trim();
+      const email = lojistaEmail.trim().toLowerCase();
+      if (cpf.length >= 11 && razao && email.includes("@")) {
+        try {
+          await fetch("/api/lojista/criar-carteira-split", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              siteId: data.id,
+              cpfCnpj: cpf,
+              nomeRazaoSocial: razao,
+              email,
+              mobilePhone: whatsapp.trim(),
+            }),
+          });
+        } catch {
+          /* wallet can be created later in /painel */
+        }
+      }
+    }
+    setProgress(100);
+    router.push(`/preview/${data.id}`);
+  }
+
+  function canSubmitExpress(): boolean {
+    return Boolean(
+      nomeEmpresa.trim() &&
+        whatsapp.trim() &&
+        cidade.trim() &&
+        dominio.trim() &&
+        domainOk &&
+        logo &&
+        chavePix.trim(),
+    );
+  }
+
+  async function submitExpress() {
+    if (!logo) return;
+    if (!canSubmitExpress()) {
+      if (!logo) setError("Envie a logo da empresa.");
+      else if (checkingDomain)
+        setError("Aguarde a verificação do domínio no Registro.br.");
+      else if (!domainOk)
+        setError(
+          "Escolha um domínio .com.br disponível (ou clique numa sugestão livre).",
+        );
+      else if (!chavePix.trim())
+        setError("Informe a chave Pix para receber pagamentos.");
+      else setError("Preencha nome, WhatsApp, cidade e domínio.");
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      const autoDesc =
+        descricao.trim() ||
+        `Delivery de ${nomeEmpresa.trim()} em ${cidade.trim()} — pedidos rápidos pelo cardápio digital.`;
+      const cats = categories.length ? categories : ["Destaques"];
+      const form = new FormData();
+      form.set("nomeEmpresa", nomeEmpresa.trim());
+      form.set("whatsapp", whatsapp.trim());
+      form.set("cidade", cidade.trim());
+      form.set("dominio", sanitizeDomainSlug(dominio));
+      form.set("descricao", autoDesc);
+      form.set("objetivo", "catalogo");
+      form.set("arquitetura", "impacto_local");
+      form.set("estiloVisual", "delivery_comercial");
+      form.set("templateLoja", "delivery_rapido");
+      form.set("layoutTipo", "ifood-express");
+      form.set("layout_tipo", "ifood-express");
+      form.set("paletaPreset", "custom");
+      form.set("corPrimaria", IFOOD_EXPRESS_COLORS.primary);
+      form.set("corSecundaria", IFOOD_EXPRESS_COLORS.secondary);
+      form.set("useLogoPalette", "0");
+      form.set("categoriasOrdem", JSON.stringify(cats));
+      form.set("modulos", JSON.stringify(["localizacao"]));
+      form.set("modoPrincipal", "loja");
+      form.set("tipoSite", "completo");
+      form.set("chavePix", chavePix.trim());
+      form.set("lojistaCpfCnpj", lojistaCpfCnpj.replace(/\D+/g, ""));
+      form.set("lojistaRazaoSocial", lojistaRazaoSocial.trim());
+      form.set("lojistaEmail", lojistaEmail.trim().toLowerCase());
+      form.set("tokenGateway", "");
+      form.set("tokenWhatsappApi", "");
+      const afiliadoRef = readAfiliadoRefClient();
+      if (afiliadoRef) form.set("afiliado_ref", afiliadoRef);
+      form.set("recursosVendas", JSON.stringify(["loja", "galeria_faq"]));
+      form.set(
+        "catalogoManual",
+        JSON.stringify(
+          catalogDrafts
+            .filter((d) => d.nome.trim())
+            .map(({ nome, preco, categoria, descricao: d }) => ({
+              nome,
+              preco,
+              categoria: categoria.trim() || "Destaques",
+              descricao: d,
+            })),
+        ),
+      );
+      form.append("imagens", logo.file);
+      const named = catalogDrafts.filter((d) => d.nome.trim());
+      for (let index = 0; index < named.length; index++) {
+        const draft = named[index];
+        if (draft.imagemFile) {
+          form.append(
+            `catalogoImagem_${index}`,
+            await compressImageFile(draft.imagemFile),
+          );
+        }
+      }
+      await finishGenerate(form, true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Algo deu errado ao gerar. Tente novamente.",
+      );
+      setLoading(false);
+    }
   }
 
   async function submit() {
@@ -355,52 +547,7 @@ export function SiteGeneratorForm() {
         }
       }
 
-      const res = await fetch("/api/generate-site", {
-        method: "POST",
-        body: form,
-      });
-      const data = (await res.json()) as {
-        id?: string;
-        error?: string;
-        linked?: boolean;
-      };
-      if (!res.ok || !data.id) {
-        throw new Error(
-          data.error ||
-            "Não foi possível gerar o site agora. Tente de novo em instantes.",
-        );
-      }
-      // Belt-and-suspenders: claim if the user is logged in but server didn't link.
-      if (!data.linked) {
-        try {
-          await fetch("/api/painel/claim-site", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ siteId: data.id }),
-          });
-        } catch {
-          /* unauthenticated — ignore */
-        }
-      }
-      if (modoPrincipal === "loja") {
-        try {
-          await fetch("/api/lojista/criar-carteira-split", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              siteId: data.id,
-              cpfCnpj: lojistaCpfCnpj.replace(/\D+/g, ""),
-              nomeRazaoSocial: lojistaRazaoSocial.trim(),
-              email: lojistaEmail.trim().toLowerCase(),
-              mobilePhone: whatsapp.trim(),
-            }),
-          });
-        } catch {
-          /* wallet can be created later in /painel */
-        }
-      }
-      setProgress(100);
-      router.push(`/preview/${data.id}`);
+      await finishGenerate(form, modoPrincipal === "loja");
     } catch (err) {
       setError(
         err instanceof Error
@@ -412,6 +559,504 @@ export function SiteGeneratorForm() {
   }
 
   const progressPct = (step / 4) * 100;
+
+  const loadingBlock = loading ? (
+    <div
+      className="mb-5 rounded-2xl border border-slate-200/80 bg-slate-50 p-4"
+      role="status"
+    >
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-slate-800">
+          {LOADING_STEPS[loadingStep]}
+        </p>
+        <span className="text-xs tabular-nums text-slate-500">
+          {Math.round(progress)}%
+        </span>
+      </div>
+      <div className="h-1 overflow-hidden rounded-full bg-slate-200">
+        <div
+          className="h-full rounded-full bg-slate-900 transition-[width] duration-500"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+    </div>
+  ) : null;
+
+  const logoUploader = (
+    <div>
+      <p className="mb-2 text-sm font-medium text-slate-700">
+        Logo <span className="text-red-500">*</span>
+      </p>
+      <input
+        ref={logoRef}
+        id={logoInputId}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        disabled={loading}
+        onChange={(e) => {
+          const file = e.target.files?.[0] || null;
+          e.target.value = "";
+          void setLogoFile(file);
+        }}
+      />
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => logoRef.current?.click()}
+        className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-8 text-sm text-slate-600"
+      >
+        {logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={logo.url}
+            alt="Logo"
+            className="size-24 rounded-2xl object-cover shadow-sm"
+          />
+        ) : (
+          <ImagePlus className="size-8 text-slate-400" />
+        )}
+        <span className="font-semibold text-slate-900">
+          {logo ? "Trocar logo" : "Enviar logo"}
+        </span>
+        {extracting && creationMode !== "express" && (
+          <span className="text-xs text-slate-400">
+            Lendo as cores da logo…
+          </span>
+        )}
+      </button>
+      {logo && (
+        <button
+          type="button"
+          className="mt-2 text-xs font-semibold text-red-600"
+          onClick={() => void setLogoFile(null)}
+          disabled={loading}
+        >
+          Remover logo
+        </button>
+      )}
+    </div>
+  );
+
+  if (!creationMode) {
+    return (
+      <div className="flex min-h-[22rem] flex-col gap-5">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-slate-900">
+            Como deseja criar?
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Escolha o caminho em 1 clique — Express ou personalização completa.
+          </p>
+        </div>
+        <div className="grid gap-3">
+          <button
+            type="button"
+            onClick={() => pickCreationMode("express")}
+            className="rounded-2xl border border-zinc-900 bg-zinc-900 px-5 py-5 text-left text-white shadow-sm transition hover:bg-zinc-800"
+          >
+            <span className="mb-2 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-300">
+              <Zap className="size-3.5" aria-hidden />
+              1 minuto
+            </span>
+            <span className="block text-lg font-semibold tracking-tight">
+              Criação Express — Estilo iFood
+            </span>
+            <span className="mt-1 block text-sm text-zinc-300">
+              Layout delivery neutro (#FFF / #F9FAFB / #18181B). Sem paleta nem
+              estilo — só o essencial para publicar.
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => pickCreationMode("personalizada")}
+            className="rounded-2xl border border-slate-200/80 bg-slate-50/80 px-5 py-5 text-left transition hover:border-slate-300 hover:bg-white"
+          >
+            <span className="mb-2 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <Wand2 className="size-3.5" aria-hidden />
+              Completo
+            </span>
+            <span className="block text-lg font-semibold tracking-tight text-slate-900">
+              Criação Personalizada
+            </span>
+            <span className="mt-1 block text-sm text-slate-500">
+              Fluxo atual com modelo, identidade, paleta, estilo e cardápio
+              organizado.
+            </span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (creationMode === "express") {
+    return (
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void submitExpress();
+        }}
+        className="flex min-h-[28rem] flex-col"
+      >
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+              <Utensils className="size-3.5" aria-hidden />
+              Modo Express · Estilo iFood
+            </p>
+            <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">
+              Loja delivery em 1 minuto
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Sem personalização de cores — visual neutro pronto para pedidos.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              setError(null);
+              setCreationMode(null);
+            }}
+            className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50"
+          >
+            Trocar modo
+          </button>
+        </div>
+
+        {loadingBlock}
+
+        <div className="flex-1 space-y-5">
+          {logoUploader}
+          <Field label="Nome da empresa">
+            <input
+              required
+              value={nomeEmpresa}
+              onChange={(e) => setNomeEmpresa(e.target.value)}
+              placeholder="Ex.: Burger do Zé"
+              className="wiz-input"
+              disabled={loading}
+            />
+          </Field>
+          <Field label="WhatsApp">
+            <input
+              required
+              inputMode="tel"
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+              placeholder="11 99999-8888"
+              className="wiz-input"
+              disabled={loading}
+            />
+          </Field>
+          <Field label="Cidade / Endereço">
+            <input
+              required
+              value={cidade}
+              onChange={(e) => setCidade(e.target.value)}
+              placeholder="Campinas, SP — Rua das Flores, 120"
+              className="wiz-input"
+              disabled={loading}
+            />
+          </Field>
+          <DomainAvailabilityField
+            value={dominio}
+            disabled={loading}
+            label={
+              <AjudaLabel texto={AJUDA.dominioComBr} light>
+                Domínio .com.br
+              </AjudaLabel>
+            }
+            onChange={(slug) => {
+              setDominio(slug);
+              setDomainOk(false);
+            }}
+            onStatusChange={(status) => {
+              setCheckingDomain(status.checking);
+              setDomainOk(status.disponivel === true);
+            }}
+          />
+          <Field
+            label={
+              <AjudaLabel texto={AJUDA.chavePixCarteira} light>
+                Chave Pix
+              </AjudaLabel>
+            }
+          >
+            <input
+              required
+              value={chavePix}
+              onChange={(e) => setChavePix(e.target.value)}
+              placeholder="CPF, CNPJ, e-mail ou telefone"
+              className="wiz-input"
+              disabled={loading}
+            />
+          </Field>
+
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
+            <p className="text-sm font-semibold text-slate-900">
+              Dados Asaas (opcional agora)
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              CPF/CNPJ, razão social e e-mail para a carteira split — pode
+              completar depois no painel.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <Field label="CPF ou CNPJ">
+                <input
+                  value={lojistaCpfCnpj}
+                  onChange={(e) => setLojistaCpfCnpj(e.target.value)}
+                  placeholder="Somente números"
+                  className="wiz-input"
+                  disabled={loading}
+                  inputMode="numeric"
+                />
+              </Field>
+              <Field label="E-mail do lojista">
+                <input
+                  type="email"
+                  value={lojistaEmail}
+                  onChange={(e) => setLojistaEmail(e.target.value)}
+                  placeholder="financeiro@suaempresa.com"
+                  className="wiz-input"
+                  disabled={loading}
+                />
+              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Nome / Razão Social">
+                  <input
+                    value={lojistaRazaoSocial}
+                    onChange={(e) => setLojistaRazaoSocial(e.target.value)}
+                    placeholder="Como no documento"
+                    className="wiz-input"
+                    disabled={loading}
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Cardápio rápido
+                </p>
+                <p className="text-xs text-slate-500">
+                  Nome, descrição e valor. Foto e categoria opcionais (padrão:
+                  Destaques).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() =>
+                  setCatalogDrafts((prev) => [
+                    ...prev,
+                    {
+                      nome: "",
+                      preco: "",
+                      categoria: "Destaques",
+                      descricao: "",
+                      imagemFile: null,
+                      imagemPreviewUrl: undefined,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm"
+              >
+                <Plus className="size-3.5" aria-hidden />
+                Item
+              </button>
+            </div>
+            <input
+              ref={expressItemPhotoRef}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              disabled={loading}
+              onChange={(e) => {
+                const file = e.target.files?.[0] || null;
+                e.target.value = "";
+                const idx = expressPhotoTarget;
+                setExpressPhotoTarget(null);
+                if (file == null || idx == null) return;
+                void (async () => {
+                  try {
+                    const compressed = await compressImageFile(file);
+                    const url = URL.createObjectURL(compressed);
+                    setCatalogDrafts((prev) =>
+                      prev.map((d, i) => {
+                        if (i !== idx) return d;
+                        if (d.imagemPreviewUrl)
+                          URL.revokeObjectURL(d.imagemPreviewUrl);
+                        return {
+                          ...d,
+                          imagemFile: compressed,
+                          imagemPreviewUrl: url,
+                        };
+                      }),
+                    );
+                  } catch {
+                    setError("Não foi possível usar esta foto do item.");
+                  }
+                })();
+              }}
+            />
+            <div className="space-y-3">
+              {catalogDrafts.length === 0 && (
+                <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-sm text-slate-500">
+                  Nenhum item ainda — adicione pelo menos um se quiser cardápio
+                  na prévia (opcional).
+                </p>
+              )}
+              {catalogDrafts.map((draft, index) => (
+                <div
+                  key={`express-item-${index}`}
+                  className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex items-start gap-3">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setExpressPhotoTarget(index);
+                        expressItemPhotoRef.current?.click();
+                      }}
+                      className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50"
+                    >
+                      {draft.imagemPreviewUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={draft.imagemPreviewUrl}
+                          alt=""
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <ImagePlus className="size-5 text-slate-400" />
+                      )}
+                    </button>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <input
+                        value={draft.nome}
+                        onChange={(e) =>
+                          setCatalogDrafts((prev) =>
+                            prev.map((d, i) =>
+                              i === index
+                                ? { ...d, nome: e.target.value }
+                                : d,
+                            ),
+                          )
+                        }
+                        placeholder="Nome do item"
+                        className="wiz-input"
+                        disabled={loading}
+                      />
+                      <textarea
+                        rows={2}
+                        value={draft.descricao}
+                        onChange={(e) =>
+                          setCatalogDrafts((prev) =>
+                            prev.map((d, i) =>
+                              i === index
+                                ? { ...d, descricao: e.target.value }
+                                : d,
+                            ),
+                          )
+                        }
+                        placeholder="Descrição (opcional)"
+                        className="wiz-input resize-none"
+                        disabled={loading}
+                      />
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <input
+                          value={draft.preco}
+                          onChange={(e) =>
+                            setCatalogDrafts((prev) =>
+                              prev.map((d, i) =>
+                                i === index
+                                  ? { ...d, preco: e.target.value }
+                                  : d,
+                              ),
+                            )
+                          }
+                          placeholder="Valor (ex.: 29,90)"
+                          className="wiz-input"
+                          disabled={loading}
+                          inputMode="decimal"
+                        />
+                        <input
+                          value={draft.categoria}
+                          onChange={(e) =>
+                            setCatalogDrafts((prev) =>
+                              prev.map((d, i) =>
+                                i === index
+                                  ? { ...d, categoria: e.target.value }
+                                  : d,
+                              ),
+                            )
+                          }
+                          placeholder="Categoria (Destaques)"
+                          className="wiz-input"
+                          disabled={loading}
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setCatalogDrafts((prev) => {
+                          const next = [...prev];
+                          const [removed] = next.splice(index, 1);
+                          if (removed?.imagemPreviewUrl)
+                            URL.revokeObjectURL(removed.imagemPreviewUrl);
+                          return next;
+                        });
+                      }}
+                      className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      aria-label="Remover item"
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {error}
+          </p>
+        )}
+
+        <div className="sticky bottom-0 -mx-1 mt-8 border-t border-slate-100 bg-white/95 pt-4 backdrop-blur">
+          <button
+            type="submit"
+            disabled={loading || !canSubmitExpress()}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-zinc-900 px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 disabled:opacity-40"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+                Gerando loja express…
+              </>
+            ) : (
+              <>
+                <Zap className="size-4" aria-hidden />
+                Gerar Loja Express Agora
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <form
@@ -426,9 +1071,23 @@ export function SiteGeneratorForm() {
           <p className="text-xs font-medium text-slate-500">
             Passo {step} de 4 · {STEPS[step - 1].label}
           </p>
-          <p className="text-xs tabular-nums text-slate-400">
-            {Math.round(progressPct)}%
-          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                setError(null);
+                setCreationMode(null);
+                setStep(1);
+              }}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+              Trocar modo
+            </button>
+            <p className="text-xs tabular-nums text-slate-400">
+              {Math.round(progressPct)}%
+            </p>
+          </div>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
           <div
@@ -438,27 +1097,7 @@ export function SiteGeneratorForm() {
         </div>
       </div>
 
-      {loading && (
-        <div
-          className="mb-5 rounded-2xl border border-slate-200/80 bg-slate-50 p-4"
-          role="status"
-        >
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <p className="text-sm font-medium text-slate-800">
-              {LOADING_STEPS[loadingStep]}
-            </p>
-            <span className="text-xs tabular-nums text-slate-500">
-              {Math.round(progress)}%
-            </span>
-          </div>
-          <div className="h-1 overflow-hidden rounded-full bg-slate-200">
-            <div
-              className="h-full rounded-full bg-slate-900 transition-[width] duration-500"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
-      )}
+      {loadingBlock}
 
       <div className="wizard-step flex-1 space-y-5" data-step={step}>
         {step === 1 && (
@@ -559,59 +1198,7 @@ export function SiteGeneratorForm() {
               </p>
             </div>
 
-            <div>
-              <p className="mb-2 text-sm font-medium text-slate-700">
-                Logo <span className="text-red-500">*</span>
-              </p>
-              <input
-                ref={logoRef}
-                id={logoInputId}
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                disabled={loading}
-                onChange={(e) => {
-                  const file = e.target.files?.[0] || null;
-                  e.target.value = "";
-                  void setLogoFile(file);
-                }}
-              />
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => logoRef.current?.click()}
-                className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-8 text-sm text-slate-600"
-              >
-                {logo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={logo.url}
-                    alt="Logo"
-                    className="size-24 rounded-2xl object-cover shadow-sm"
-                  />
-                ) : (
-                  <ImagePlus className="size-8 text-slate-400" />
-                )}
-                <span className="font-semibold text-slate-900">
-                  {logo ? "Trocar logo" : "Enviar logo"}
-                </span>
-                {extracting && (
-                  <span className="text-xs text-slate-400">
-                    Lendo as cores da logo…
-                  </span>
-                )}
-              </button>
-              {logo && (
-                <button
-                  type="button"
-                  className="mt-2 text-xs font-semibold text-red-600"
-                  onClick={() => void setLogoFile(null)}
-                  disabled={loading}
-                >
-                  Remover logo
-                </button>
-              )}
-            </div>
+            {logoUploader}
 
             <Field label="Nome da empresa">
               <input
