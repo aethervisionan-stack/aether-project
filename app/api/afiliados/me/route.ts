@@ -12,6 +12,7 @@ import {
   listSaquesDoAfiliado,
   loadVipResgates,
 } from "@/lib/saas/afiliados-server";
+import { listPreviasDoAfiliado } from "@/lib/saas/previas-server";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -35,6 +36,7 @@ export async function GET() {
     });
 
     const clientes = await listClientesDoAfiliado(afiliado.codigo);
+    const previas = await listPreviasDoAfiliado(afiliado.codigo, afiliado.id);
     const saques = tableReady ? await listSaquesDoAfiliado(user.id) : [];
 
     const emNegociacao = clientes.filter(
@@ -102,6 +104,7 @@ export async function GET() {
         })),
       },
       clientes,
+      previas,
       saques,
     });
   } catch (err) {

@@ -163,6 +163,11 @@ export type ConteudoSite = {
   comissao_afiliado_centavos: number;
   /** Commission lifecycle for partner Pix payout */
   comissao_status: "pendente" | "liberado" | "solicitado" | "pago";
+  /** Quick affiliate preview metadata (conteudo_json) */
+  is_previa: boolean;
+  previa_slug: string;
+  afiliado_id: string;
+  nicho: string;
 };
 
 export type SiteRecord = {
@@ -564,5 +569,25 @@ export function withContentDefaults(
       }
       return "pendente";
     })(),
+    is_previa: Boolean(
+      raw?.is_previa === true ||
+        String((raw as { previa_slug?: unknown } | null | undefined)?.previa_slug || "").trim(),
+    ),
+    previa_slug: String(
+      (raw as { previa_slug?: unknown } | null | undefined)?.previa_slug || "",
+    )
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, "")
+      .slice(0, 64),
+    afiliado_id: String(
+      (raw as { afiliado_id?: unknown } | null | undefined)?.afiliado_id || "",
+    ).trim(),
+    nicho: String(
+      (raw as { nicho?: unknown } | null | undefined)?.nicho || "",
+    )
+      .trim()
+      .toLowerCase()
+      .slice(0, 32),
   };
 }

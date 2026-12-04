@@ -4,16 +4,20 @@ import {
   ArrowUpRight,
   Check,
   Copy,
+  Eye,
   ExternalLink,
   Loader2,
   LogOut,
   MessageCircle,
+  Plus,
   RefreshCw,
   Store,
   Trophy,
   User,
   Utensils,
   Wallet,
+  Wand2,
+  X,
   Zap,
 } from "lucide-react";
 import Link from "next/link";
@@ -38,7 +42,34 @@ import {
   type VipProgresso,
   type VipResgateRecord,
 } from "@/lib/saas/afiliados";
+import {
+  NICHOS_PREVIA,
+  type NichoPreviaId,
+} from "@/lib/saas/previas";
+import {
+  PALETAS_ALTA_CONVERSAO,
+  type PaletaPreset,
+} from "@/lib/saas/personalization";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
+
+type PreviaListItem = {
+  id: string;
+  slug: string;
+  nome_empresa: string;
+  nicho: string;
+  nichoLabel: string;
+  cidade: string;
+  whatsapp: string;
+  corPrimaria: string;
+  status_pagamento: string;
+  afiliado_ref: string;
+  afiliado_id: string;
+  comissao_centavos: number;
+  created_label: string;
+  link_previa: string;
+  link_ativar: string;
+  link_wizard: string;
+};
 
 type Stats = {
   sitesCriados: number;
@@ -78,6 +109,7 @@ type MePayload = {
   vip?: VipPayload;
   ranking?: RankingPayload;
   clientes: AfiliadoClienteRow[];
+  previas?: PreviaListItem[];
   saques: AfiliadoSaqueRecord[];
   error?: string;
 };
@@ -270,6 +302,15 @@ export function AfiliadosClient() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [lojaNome, setLojaNome] = useState("");
   const [sitesSemana, setSitesSemana] = useState(3);
+  const [previaModalOpen, setPreviaModalOpen] = useState(false);
+  const [previaCreating, setPreviaCreating] = useState(false);
+  const [previaNome, setPreviaNome] = useState("");
+  const [previaNicho, setPreviaNicho] = useState<NichoPreviaId>("restaurante");
+  const [previaPaleta, setPreviaPaleta] =
+    useState<PaletaPreset>("vermelho_apetite");
+  const [previaWhatsapp, setPreviaWhatsapp] = useState("");
+  const [previaCidade, setPreviaCidade] = useState("");
+  const [lastPrevia, setLastPrevia] = useState<PreviaListItem | null>(null);
 
   const referralLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
@@ -494,6 +535,60 @@ export function AfiliadosClient() {
     if (!payload?.afiliado?.codigo) return;
     persistAfiliadoRefClient(payload.afiliado.codigo);
     window.location.href = `/?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=express`;
+  }
+
+  const previas = payload?.previas || [];
+  const previaPalette =
+    PALETAS_ALTA_CONVERSAO.find((p) => p.id === previaPaleta) ||
+    PALETAS_ALTA_CONVERSAO[0];
+
+  function absoluteLink(path: string) {
+    if (typeof window === "undefined") return path;
+    if (path.startsWith("http")) return path;
+    return `${window.location.origin}${path}`;
+  }
+
+  function whatsappMsgForPrevia(p: PreviaListItem) {
+    const link = absoluteLink(p.link_previa);
+    return `Oi! Montei uma prévia digital pra ${p.nome_empresa} na Vitrine. Dá uma olhada e me fala o que achou: ${link}`;
+  }
+
+  async function criarPreviaRapida() {
+    setPreviaCreating(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/previas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nomeEmpresa: previaNome.trim(),
+          nichoId: previaNicho,
+          paletaPreset: previaPaleta,
+          corPrimaria: previaPalette.primary,
+          corSecundaria: previaPalette.secondary,
+          whatsapp: previaWhatsapp.trim() || undefined,
+          cidade: previaCidade.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        previa?: PreviaListItem;
+      };
+      if (!res.ok || !data.previa) {
+        throw new Error(data.error || "Falha ao criar prévia.");
+      }
+      setLastPrevia(data.previa);
+      setNotice(`Prévia de ${data.previa.nome_empresa} criada.`);
+      setPreviaNome("");
+      setPreviaWhatsapp("");
+      setPreviaCidade("");
+      await loadMe();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao criar prévia.");
+    } finally {
+      setPreviaCreating(false);
+    }
   }
 
   const trailing = loggedIn ? (
@@ -904,8 +999,19 @@ export function AfiliadosClient() {
                   <div className="flex flex-col gap-2">
                     <button
                       type="button"
-                      onClick={criarLojaExpressParaCliente}
+                      onClick={() => {
+                        setLastPrevia(null);
+                        setPreviaModalOpen(true);
+                      }}
                       className={btnDark}
+                    >
+                      <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
+                      Criar Prévia Rápida
+                    </button>
+                    <button
+                      type="button"
+                      onClick={criarLojaExpressParaCliente}
+                      className={btnGhost}
                     >
                       <Utensils className="size-4" strokeWidth={1.5} aria-hidden />
                       Criar Loja Express
@@ -922,6 +1028,129 @@ export function AfiliadosClient() {
                     </button>
                   </div>
                 </div>
+              </div>
+
+              {/* Minhas Prévias */}
+              <div className={`${card} overflow-hidden`}>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
+                  <div>
+                    <p className={`text-[17px] font-semibold ${titleTight}`}>
+                      Minhas Prévias
+                    </p>
+                    <p className="mt-0.5 text-[13px] text-zinc-500">
+                      Status PREVIEW · comissão e ref preservados
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLastPrevia(null);
+                      setPreviaModalOpen(true);
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[13px] font-medium text-white"
+                  >
+                    <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
+                    Nova prévia
+                  </button>
+                </div>
+                {previas.length === 0 ? (
+                  <p className="px-6 py-8 text-center text-[14px] text-zinc-500">
+                    Nenhuma prévia ainda. Monte em segundos e envie no WhatsApp.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-black/[0.04]">
+                    {previas.map((p) => (
+                      <li
+                        key={p.id}
+                        className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="size-2.5 shrink-0 rounded-full"
+                              style={{ background: p.corPrimaria || "#18181B" }}
+                              aria-hidden
+                            />
+                            <p className="truncate font-medium text-zinc-900">
+                              {p.nome_empresa}
+                            </p>
+                          </div>
+                          <p className="mt-1 text-[13px] text-zinc-500">
+                            {p.nichoLabel}
+                            {p.cidade ? ` · ${p.cidade}` : ""} · {p.created_label}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyText(
+                                `previa-${p.id}`,
+                                absoluteLink(p.link_previa),
+                              )
+                            }
+                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                          >
+                            {copiedKey === `previa-${p.id}` ? (
+                              <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                            ) : (
+                              <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
+                            )}
+                            Copiar link
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyText(
+                                `wa-${p.id}`,
+                                whatsappMsgForPrevia(p),
+                              )
+                            }
+                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                          >
+                            {copiedKey === `wa-${p.id}` ? (
+                              <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                            ) : (
+                              <MessageCircle className="size-3.5" strokeWidth={1.5} aria-hidden />
+                            )}
+                            Copiar WhatsApp
+                          </button>
+                          <Link
+                            href={p.link_previa}
+                            target="_blank"
+                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                          >
+                            <Eye className="size-3.5" strokeWidth={1.5} aria-hidden />
+                            Visualizar
+                          </Link>
+                          <Link
+                            href={p.link_wizard}
+                            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-zinc-900 px-3 text-[12px] font-medium text-white"
+                          >
+                            Preencher passo a passo
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyText(
+                                `ativar-${p.id}`,
+                                absoluteLink(p.link_ativar),
+                              )
+                            }
+                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                          >
+                            {copiedKey === `ativar-${p.id}` ? (
+                              <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                            ) : (
+                              <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden />
+                            )}
+                            Enviar link cliente finalizar
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -1344,6 +1573,205 @@ export function AfiliadosClient() {
           </>
         )}
       </main>
+
+      {previaModalOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Criar Prévia Rápida"
+          onClick={() => !previaCreating && setPreviaModalOpen(false)}
+        >
+          <div
+            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className={labelMuted}>Partners</p>
+                <h2 className={`mt-1 text-[20px] font-semibold ${titleTight}`}>
+                  Criar Prévia Rápida
+                </h2>
+                <p className="mt-1 text-[13px] text-zinc-500">
+                  Site fictício por nicho · status PREVIEW · seu ref no link
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={previaCreating}
+                onClick={() => setPreviaModalOpen(false)}
+                className="inline-flex size-9 items-center justify-center rounded-full bg-zinc-100 text-zinc-600"
+                aria-label="Fechar"
+              >
+                <X className="size-4" strokeWidth={1.5} aria-hidden />
+              </button>
+            </div>
+
+            {lastPrevia ? (
+              <div className="mt-5 space-y-3">
+                <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[14px] text-zinc-700">
+                  Prévia pronta:{" "}
+                  <span className="font-semibold text-zinc-900">
+                    {lastPrevia.nome_empresa}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyText(
+                        "modal-link",
+                        absoluteLink(lastPrevia.link_previa),
+                      )
+                    }
+                    className={btnGhost}
+                  >
+                    {copiedKey === "modal-link" ? (
+                      <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                    ) : (
+                      <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                    )}
+                    Copiar link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyText(
+                        "modal-wa",
+                        whatsappMsgForPrevia(lastPrevia),
+                      )
+                    }
+                    className={btnGhost}
+                  >
+                    {copiedKey === "modal-wa" ? (
+                      <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                    ) : (
+                      <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
+                    )}
+                    Copiar WhatsApp
+                  </button>
+                  <Link
+                    href={lastPrevia.link_previa}
+                    target="_blank"
+                    className={btnDark}
+                  >
+                    <Eye className="size-4" strokeWidth={1.5} aria-hidden />
+                    Visualizar
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLastPrevia(null);
+                      setPreviaNome("");
+                    }}
+                    className="text-[13px] font-medium text-zinc-500"
+                  >
+                    Criar outra
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form
+                className="mt-5 space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void criarPreviaRapida();
+                }}
+              >
+                <label className="block space-y-1.5">
+                  <span className={labelMuted}>Nome *</span>
+                  <input
+                    required
+                    value={previaNome}
+                    onChange={(e) => setPreviaNome(e.target.value)}
+                    className={inputApple}
+                    placeholder="Nome do negócio"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className={labelMuted}>Nicho</span>
+                  <select
+                    value={previaNicho}
+                    onChange={(e) =>
+                      setPreviaNicho(e.target.value as NichoPreviaId)
+                    }
+                    className={inputApple}
+                  >
+                    {NICHOS_PREVIA.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="block text-[12px] text-zinc-400">
+                    {
+                      NICHOS_PREVIA.find((n) => n.id === previaNicho)?.blurb
+                    }
+                  </span>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className={labelMuted}>Cor / tema</span>
+                  <select
+                    value={previaPaleta}
+                    onChange={(e) =>
+                      setPreviaPaleta(e.target.value as PaletaPreset)
+                    }
+                    className={inputApple}
+                  >
+                    {PALETAS_ALTA_CONVERSAO.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="mt-2 flex items-center gap-2 text-[12px] text-zinc-500">
+                    <span
+                      className="size-4 rounded-full ring-1 ring-black/10"
+                      style={{ background: previaPalette.primary }}
+                    />
+                    <span
+                      className="size-4 rounded-full ring-1 ring-black/10"
+                      style={{ background: previaPalette.secondary }}
+                    />
+                    {previaPalette.primary} · {previaPalette.secondary}
+                  </span>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className={labelMuted}>WhatsApp (opcional)</span>
+                  <input
+                    value={previaWhatsapp}
+                    onChange={(e) => setPreviaWhatsapp(e.target.value)}
+                    className={inputApple}
+                    placeholder="11999999999"
+                    inputMode="tel"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className={labelMuted}>Cidade (opcional)</span>
+                  <input
+                    value={previaCidade}
+                    onChange={(e) => setPreviaCidade(e.target.value)}
+                    className={inputApple}
+                    placeholder="São Paulo"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={previaCreating || previaNome.trim().length < 2}
+                  className={`w-full ${btnDark}`}
+                >
+                  {previaCreating ? (
+                    <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                  ) : (
+                    <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
+                  )}
+                  Gerar prévia
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

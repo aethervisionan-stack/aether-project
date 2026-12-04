@@ -21,6 +21,7 @@ import {
   type VipResgateRecord,
 } from "@/lib/saas/afiliados";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { isStatusPrevia } from "@/lib/saas/previas";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 type SiteRow = {
@@ -273,27 +274,29 @@ export async function listClientesDoAfiliado(
     });
   }
 
-  return rows.map((row) => {
-    const c = withContentDefaults(row.conteudo_json, {});
-    const status = String(row.status_pagamento || "pendente");
-    const comissao_status = parseComissaoStatus(
-      status === "ativo" && c.comissao_status === "pendente"
-        ? "liberado"
-        : c.comissao_status,
-    );
-    return {
-      id: String(row.id),
-      nome_empresa: String(row.nome_empresa || "Cliente"),
-      dominio: String(row.dominio || ""),
-      status_pagamento: status,
-      comissao_status,
-      comissao_centavos:
-        c.comissao_afiliado_centavos || COMISSAO_AFILIADO_CENTAVOS,
-      created_label: row.created_at
-        ? new Date(row.created_at).toLocaleDateString("pt-BR")
-        : "—",
-    };
-  });
+  return rows
+    .filter((row) => !isStatusPrevia(row.status_pagamento))
+    .map((row) => {
+      const c = withContentDefaults(row.conteudo_json, {});
+      const status = String(row.status_pagamento || "pendente");
+      const comissao_status = parseComissaoStatus(
+        status === "ativo" && c.comissao_status === "pendente"
+          ? "liberado"
+          : c.comissao_status,
+      );
+      return {
+        id: String(row.id),
+        nome_empresa: String(row.nome_empresa || "Cliente"),
+        dominio: String(row.dominio || ""),
+        status_pagamento: status,
+        comissao_status,
+        comissao_centavos:
+          c.comissao_afiliado_centavos || COMISSAO_AFILIADO_CENTAVOS,
+        created_label: row.created_at
+          ? new Date(row.created_at).toLocaleDateString("pt-BR")
+          : "—",
+      };
+    });
 }
 
 export async function listSaquesDoAfiliado(

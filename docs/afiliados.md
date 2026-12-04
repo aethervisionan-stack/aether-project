@@ -43,6 +43,11 @@ Resgates: **Resgatar Prêmio** → `/api/afiliados/vip-resgatar` (persiste em `a
 - Bento VIP 1–7 com progresso iOS, comissões e bônus; Resgatar Prêmio.
 - Ranking Top 10 (1º R$ 3.000 · 2º R$ 1.500 · 3º R$ 750).
 - Prospecção: `?ref=`, WhatsApp por nome da loja, carteira de indicados.
+- **Prévia Rápida:** modal Nome* · Nicho · Cor/tema · WhatsApp/Cidade opc. → `sites` com `status_pagamento=preview` + `conteudo_json` (`previa_slug`, `afiliado_id`, `afiliado_ref`, `nicho`). Link `/previa/[slug]?ref=CODIGO`. Lista Minhas Prévias: Copiar link / WhatsApp / Visualizar · Preencher passo a passo (wizard 3 etapas) · Enviar link cliente finalizar (`&ativar=1` → Stripe com ref).
+
+## Migration prévias
+
+Arquivo: `supabase/migrations/20260324_previas_afiliado.sql` (índice em `conteudo_json->>'previa_slug'`).
 
 ## Migration Supabase
 

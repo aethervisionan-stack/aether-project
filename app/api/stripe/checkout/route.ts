@@ -7,6 +7,7 @@ import { resolveComissaoDinamicaParaRef } from "@/lib/saas/afiliados-server";
 import { toComBrDomain } from "@/lib/saas/domain";
 import { appBaseUrl, getStripe } from "@/lib/saas/stripe";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { isStatusPrevia } from "@/lib/saas/previas";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
@@ -70,26 +71,33 @@ export async function POST(request: Request) {
       String(body.nomeEmpresa || site.nome_empresa || "Sua empresa").trim();
     const emailCliente = String(body.emailCliente || "").trim().toLowerCase();
 
-    // Persist afiliado_ref on the site before checkout when present.
-    if (pricing.afiliadoAtivo && conteudo.afiliado_ref !== afiliadoRef) {
+    // Persist afiliado_ref; promote quick-preview → pendente before Stripe.
+    const needsRefPersist =
+      pricing.afiliadoAtivo && conteudo.afiliado_ref !== afiliadoRef;
+    const needsPromote = isStatusPrevia(String(site.status_pagamento || ""));
+    if (needsRefPersist || needsPromote) {
       const nextConteudo = withContentDefaults(
         {
           ...conteudo,
-          afiliado_ref: afiliadoRef,
-          comissao_afiliado_centavos: pricing.comissaoCentavos,
-          comissao_status:
-            conteudo.comissao_status === "pago" ||
-            conteudo.comissao_status === "solicitado" ||
-            conteudo.comissao_status === "liberado"
-              ? conteudo.comissao_status
-              : "pendente",
+          ...(pricing.afiliadoAtivo
+            ? {
+                afiliado_ref: afiliadoRef,
+                comissao_afiliado_centavos: pricing.comissaoCentavos,
+                comissao_status:
+                  conteudo.comissao_status === "pago" ||
+                  conteudo.comissao_status === "solicitado" ||
+                  conteudo.comissao_status === "liberado"
+                    ? conteudo.comissao_status
+                    : "pendente",
+              }
+            : {}),
+          ...(needsPromote ? { is_previa: false } : {}),
         },
         {},
       );
-      await supabase
-        .from("sites")
-        .update({ conteudo_json: nextConteudo })
-        .eq("id", siteId);
+      const patch: Record<string, unknown> = { conteudo_json: nextConteudo };
+      if (needsPromote) patch.status_pagamento = "pendente";
+      await supabase.from("sites").update(patch).eq("id", siteId);
     }
 
     const stripe = getStripe();
