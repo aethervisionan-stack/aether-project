@@ -1,5 +1,6 @@
 import {
   COMISSAO_AFILIADO_CENTAVOS,
+  MIN_SAQUE_CENTAVOS,
   gerarCodigoAfiliado,
   normalizeAfiliadoCodigo,
   parseComissaoStatus,
@@ -319,7 +320,9 @@ export async function solicitarSaqueAfiliado(opts: {
     );
   }
   if (!afiliado.pix_chave || !afiliado.pix_tipo) {
-    throw new Error("Cadastre e salve sua chave Pix antes de solicitar o saque.");
+    throw new Error(
+      "Cadastre e salve sua chave Pix antes de solicitar o saque.",
+    );
   }
 
   const clientes = await listClientesDoAfiliado(afiliado.codigo);
@@ -336,6 +339,12 @@ export async function solicitarSaqueAfiliado(opts: {
     (sum, c) => sum + (c.comissao_centavos || COMISSAO_AFILIADO_CENTAVOS),
     0,
   );
+
+  if (valor < MIN_SAQUE_CENTAVOS) {
+    throw new Error(
+      `Saldo mínimo para saque é R$ 150,00. Você tem ${(valor / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} disponível.`,
+    );
+  }
 
   const supabase = getSupabaseAdmin();
   const { data: saque, error } = await supabase

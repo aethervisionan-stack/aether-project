@@ -3,19 +3,17 @@
 import {
   CalendarClock,
   Check,
+  Clock3,
   Copy,
   ExternalLink,
   ImageIcon,
   Loader2,
   LogOut,
-  MessageSquareQuote,
+  MapPin,
+  MessageCircle,
   Palette,
   ShoppingBag,
-  Sparkles,
-  TextCursorInput,
-  Truck,
   WalletCards,
-  Wrench,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -49,98 +47,57 @@ type Shortcut = {
   ajuda?: string;
 };
 
-const LOJA_SHORTCUTS: Shortcut[] = [
+const EDIT_SHORTCUTS: Shortcut[] = [
   {
-    id: "cats",
-    title: "Categorias",
-    desc: "Organize o cardápio",
+    id: "cardapio",
+    title: "Cardápio / Produtos",
+    desc: "Itens, preços e categorias",
     tab: "catalogo",
     icon: ShoppingBag,
   },
   {
-    id: "produtos",
-    title: "Produtos",
-    desc: "Itens e descrições",
-    tab: "catalogo",
-    icon: Sparkles,
+    id: "fotos",
+    title: "Fotos",
+    desc: "Galeria do site",
+    tab: "fotos",
+    icon: ImageIcon,
   },
   {
-    id: "precos",
-    title: "Preços",
-    desc: "Valores em R$",
-    tab: "catalogo",
-    icon: WalletCards,
+    id: "logo",
+    title: "Logo",
+    desc: "Marca visual",
+    tab: "fotos",
+    icon: ImageIcon,
+  },
+  {
+    id: "cores",
+    title: "Cores",
+    desc: "Paleta de conversão",
+    tab: "visual",
+    icon: Palette,
+    ajuda: AJUDA.paletaConversao,
   },
   {
     id: "pix",
-    title: "Pix / Carteira",
-    desc: "Recebimento direto",
+    title: "Chave Pix",
+    desc: "Recebimento da loja",
     tab: "textos",
     icon: WalletCards,
     ajuda: AJUDA.chavePixCarteira,
   },
   {
-    id: "entregas",
-    title: "99Entrega",
-    desc: "Frete automático",
+    id: "endereco",
+    title: "Endereço",
+    desc: "Localização no site",
     tab: "textos",
-    icon: Truck,
-    ajuda: AJUDA.entrega99,
+    icon: MapPin,
   },
   {
-    id: "cores",
-    title: "Paleta",
-    desc: "Cores de conversão",
-    tab: "visual",
-    icon: Palette,
-    ajuda: AJUDA.paletaConversao,
-  },
-];
-
-const SITE_SHORTCUTS: Shortcut[] = [
-  {
-    id: "textos",
-    title: "Textos",
-    desc: "Headline e sobre nós",
+    id: "horarios",
+    title: "Horários",
+    desc: "Funcionamento",
     tab: "textos",
-    icon: TextCursorInput,
-  },
-  {
-    id: "servicos",
-    title: "Serviços",
-    desc: "Ofertas principais",
-    tab: "textos",
-    icon: Wrench,
-  },
-  {
-    id: "galeria",
-    title: "Galeria",
-    desc: "Fotos e logo",
-    tab: "fotos",
-    icon: ImageIcon,
-  },
-  {
-    id: "depoimentos",
-    title: "Depoimentos",
-    desc: "Prova social",
-    tab: "textos",
-    icon: MessageSquareQuote,
-  },
-  {
-    id: "cores",
-    title: "Paleta",
-    desc: "Cores de conversão",
-    tab: "visual",
-    icon: Palette,
-    ajuda: AJUDA.paletaConversao,
-  },
-  {
-    id: "dominio",
-    title: "Domínio",
-    desc: ".com.br incluso",
-    tab: "textos",
-    icon: ExternalLink,
-    ajuda: AJUDA.dominioComBr,
+    icon: Clock3,
   },
 ];
 
@@ -169,6 +126,9 @@ export function PainelGerenciarClient() {
   const [studioTab, setStudioTab] = useState<EditStudioTab>("visual");
   const [portalMsg, setPortalMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [saveFlash, setSaveFlash] = useState(false);
+  const [stripeLoading, setStripeLoading] = useState(false);
+  const [stripeError, setStripeError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -230,11 +190,15 @@ export function PainelGerenciarClient() {
   }, [site]);
 
   const isLoja = content?.modoPrincipal === "loja";
-  const shortcuts = isLoja ? LOJA_SHORTCUTS : SITE_SHORTCUTS;
 
   function openStudio(tab: EditStudioTab) {
     setStudioTab(tab);
     setDrawerOpen(true);
+  }
+
+  function flashSaved() {
+    setSaveFlash(true);
+    window.setTimeout(() => setSaveFlash(false), 2800);
   }
 
   async function logout() {
@@ -258,6 +222,43 @@ export function PainelGerenciarClient() {
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       /* ignore */
+    }
+  }
+
+  async function startStripeCheckout() {
+    if (!site) return;
+    setStripeLoading(true);
+    setStripeError(null);
+    try {
+      const email =
+        site.owner_email ||
+        site.conteudo_json?.owner_email ||
+        "";
+      const res = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId: site.id,
+          dominio: site.dominio,
+          nomeEmpresa: site.nome_empresa,
+          emailCliente: email,
+          afiliado_ref:
+            site.conteudo_json?.afiliado_ref || undefined,
+        }),
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        throw new Error(
+          data.error ||
+            "Não foi possível abrir o checkout Stripe. Tente de novo.",
+        );
+      }
+      window.location.href = data.url;
+    } catch (err) {
+      setStripeError(
+        err instanceof Error ? err.message : "Falha ao iniciar o Stripe.",
+      );
+      setStripeLoading(false);
     }
   }
 
@@ -285,13 +286,13 @@ export function PainelGerenciarClient() {
           </p>
           <Link
             href="/"
-            className="mt-6 inline-flex w-full items-center justify-center rounded-2xl bg-blue-500 px-4 py-3.5 text-sm font-bold text-white transition hover:bg-blue-400"
+            className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-blue-500 px-4 py-3.5 text-sm font-bold text-white transition hover:bg-blue-400"
           >
             Criar Meu Primeiro Site ou Loja Agora
           </Link>
           <Link
             href="/"
-            className="mt-3 inline-flex w-full items-center justify-center rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10"
+            className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10"
           >
             Voltar para a Página Inicial
           </Link>
@@ -319,15 +320,39 @@ export function PainelGerenciarClient() {
     );
   }
 
-  const isActive = site.status_pagamento === "ativo";
+  const current = site;
+  const isActive = current.status_pagamento === "ativo";
   const planLabel = isActive ? "Ativo • R$ 50/mês" : "Prévia Pendente";
   const siteUrl = isActive
-    ? `https://${site.dominio}`
-    : `/preview/${site.id}`;
-  const publicLabel = isActive ? site.dominio : `preview/${site.id.slice(0, 8)}`;
+    ? `https://${current.dominio}`
+    : `/preview/${current.id}`;
+  const publicLabel = isActive
+    ? current.dominio
+    : `preview/${current.id.slice(0, 8)}`;
+
+  function shareWhatsApp() {
+    const absolute = isActive
+      ? `https://${current.dominio}`
+      : `${window.location.origin}/preview/${current.id}`;
+    const msg = `Olá! Conheça ${current.nome_empresa}: ${absolute}`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(msg)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  }
 
   return (
     <>
+      {saveFlash && (
+        <div
+          role="status"
+          className="fixed left-1/2 top-4 z-[100] w-[min(92vw,24rem)] -translate-x-1/2 rounded-2xl border border-emerald-400/40 bg-emerald-500/95 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg"
+        >
+          ✅ Alterações salvas no ar!
+        </div>
+      )}
+
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
@@ -340,7 +365,7 @@ export function PainelGerenciarClient() {
         <button
           type="button"
           onClick={() => void logout()}
-          className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-white/20 hover:bg-white/10"
+          className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-white/20 hover:bg-white/10"
         >
           <LogOut className="size-4" aria-hidden />
           Sair
@@ -354,7 +379,7 @@ export function PainelGerenciarClient() {
               key={s.id}
               type="button"
               onClick={() => setSite(s)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`min-h-10 rounded-full px-3 py-2 text-xs font-semibold transition ${
                 s.id === site.id
                   ? "bg-blue-500 text-white shadow-[0_0_24px_-8px_rgba(37,99,235,0.9)]"
                   : "border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
@@ -365,6 +390,71 @@ export function PainelGerenciarClient() {
           ))}
         </div>
       )}
+
+      {!isActive && (
+        <section className="mb-5 overflow-hidden rounded-3xl border border-emerald-400/30 bg-gradient-to-br from-emerald-500/20 via-blue-500/10 to-transparent p-5 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-200">
+            Domínio oficial
+          </p>
+          <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            Sua prévia está pronta — ative o domínio .com.br
+          </h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-200/90">
+            Com a ativação você libera o endereço oficial, SSL e o plano
+            mensal com 30 dias de trial.
+          </p>
+          <button
+            type="button"
+            disabled={stripeLoading}
+            onClick={() => void startStripeCheckout()}
+            className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3.5 text-sm font-bold text-white shadow-[0_0_32px_-10px_rgba(16,185,129,0.9)] transition hover:bg-emerald-400 disabled:opacity-60 sm:w-auto"
+          >
+            {stripeLoading ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : null}
+            Ativar Meu Domínio Oficial Agora
+          </button>
+          {stripeError && (
+            <p className="mt-3 rounded-xl border border-red-300/30 bg-red-500/15 px-3 py-2 text-sm text-red-100">
+              {stripeError}
+            </p>
+          )}
+        </section>
+      )}
+
+      <section className={`${glass} relative mb-5 p-5 sm:p-6`}>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-200/90">
+          Divulgue sua Loja Agora
+        </p>
+        <h2 className="mt-2 text-lg font-semibold text-white">
+          Compartilhe o link e receba pedidos
+        </h2>
+        <p className="mt-1 break-all font-mono text-sm text-slate-300">
+          {publicLabel}
+        </p>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => void copyLink(siteUrl)}
+            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-100 transition hover:border-white/25 hover:bg-white/10"
+          >
+            {copied ? (
+              <Check className="size-4 text-emerald-300" aria-hidden />
+            ) : (
+              <Copy className="size-4" aria-hidden />
+            )}
+            {copied ? "Link copiado" : "Copiar Link da Minha Loja"}
+          </button>
+          <button
+            type="button"
+            onClick={shareWhatsApp}
+            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#128C7E] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#0f7a6e]"
+          >
+            <MessageCircle className="size-4" aria-hidden />
+            Mandar Link no WhatsApp
+          </button>
+        </div>
+      </section>
 
       {/* Live status header */}
       <section className={`${glass} relative p-5 sm:p-6`}>
@@ -417,54 +507,40 @@ export function PainelGerenciarClient() {
               </span>
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <a
-              href={siteUrl}
-              target={isActive ? "_blank" : undefined}
-              rel={isActive ? "noreferrer" : undefined}
-              className="inline-flex items-center gap-2 rounded-2xl bg-blue-500 px-4 py-2.5 text-sm font-bold text-white shadow-[0_0_28px_-10px_rgba(37,99,235,0.95)] transition hover:bg-blue-400"
-            >
-              <ExternalLink className="size-4" aria-hidden />
-              Abrir
-            </a>
-            <button
-              type="button"
-              onClick={() => void copyLink(siteUrl)}
-              className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:border-white/25 hover:bg-white/10"
-            >
-              {copied ? (
-                <Check className="size-4 text-emerald-300" aria-hidden />
-              ) : (
-                <Copy className="size-4" aria-hidden />
-              )}
-              {copied ? "Copiado" : "Copiar link"}
-            </button>
-          </div>
+          <a
+            href={siteUrl}
+            target={isActive ? "_blank" : undefined}
+            rel={isActive ? "noreferrer" : undefined}
+            className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-blue-500 px-4 py-2.5 text-sm font-bold text-white shadow-[0_0_28px_-10px_rgba(37,99,235,0.95)] transition hover:bg-blue-400"
+          >
+            <ExternalLink className="size-4" aria-hidden />
+            Abrir
+          </a>
         </div>
       </section>
 
-      {/* Quick actions */}
+      {/* Quick actions — mobile-first touch targets */}
       <section className="mt-8">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-white">Ações rápidas</h2>
+            <h2 className="text-lg font-semibold text-white">Editar minha loja</h2>
             <p className="mt-1 text-sm text-slate-400">
-              Toque para editar — salva ao vivo no Supabase.
+              Toque para editar — salva ao vivo no ar.
             </p>
           </div>
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {shortcuts.map((item, i) => {
+        <div className="mt-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+          {EDIT_SHORTCUTS.map((item, i) => {
             const Icon = item.icon;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => openStudio(item.tab)}
-                className={`${glass} ${glassHover} flex items-start gap-3 p-4 text-left`}
+                className={`${glass} ${glassHover} flex min-h-[4.5rem] items-center gap-3 p-4 text-left active:scale-[0.99]`}
                 style={{ animationDelay: `${i * 40}ms` }}
               >
-                <span className="rounded-2xl border border-blue-400/20 bg-blue-500/10 p-2.5 text-blue-200">
+                <span className="rounded-2xl border border-blue-400/20 bg-blue-500/10 p-3 text-blue-200">
                   <Icon className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -550,7 +626,7 @@ export function PainelGerenciarClient() {
           <button
             type="button"
             onClick={() => openStudio("textos")}
-            className="mt-4 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+            className="mt-4 min-h-11 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
           >
             Editar / criar carteira no studio
           </button>
@@ -587,7 +663,7 @@ export function PainelGerenciarClient() {
                 "Portal Stripe/Asaas em breve. Por enquanto este botão é um stub.",
               )
             }
-            className="rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+            className="min-h-11 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
           >
             Gerenciar / Cancelar
           </button>
@@ -634,9 +710,9 @@ export function PainelGerenciarClient() {
         onSaved={(next) => {
           setSite(next);
           setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
+          flashSaved();
         }}
       />
-
     </>
   );
 }

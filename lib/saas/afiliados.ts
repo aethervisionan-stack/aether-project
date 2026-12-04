@@ -12,6 +12,9 @@ export const PRECO_ATIVACAO_AFILIADO_CENTAVOS = 20_000;
 /** Partner commission credited per activated sale: R$ 150,00 */
 export const COMISSAO_AFILIADO_CENTAVOS = 15_000;
 
+/** Minimum Pix balance required to request a withdrawal: R$ 150,00 */
+export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
+
 /** Monthly maintenance after 30-day trial (same for both paths) */
 export const PRECO_MENSAL_CENTAVOS = 5_000;
 

@@ -27,20 +27,26 @@ type TipPos = {
   placement: "bottom" | "top";
 };
 
-const TIP_W = 288; // ~w-72
+const TIP_W_DESKTOP = 288; // ~w-72
 const GAP = 10;
 const PAD = 12;
+
+function tipWidth(): number {
+  if (typeof window === "undefined") return TIP_W_DESKTOP;
+  return Math.min(TIP_W_DESKTOP, Math.max(200, window.innerWidth - PAD * 2));
+}
 
 function computePos(anchor: DOMRect): TipPos {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const width = tipWidth();
   const spaceBelow = vh - anchor.bottom;
   const spaceAbove = anchor.top;
   const placement: TipPos["placement"] =
     spaceBelow < 140 && spaceAbove > spaceBelow ? "top" : "bottom";
 
-  let left = anchor.left + anchor.width / 2 - TIP_W / 2;
-  left = Math.max(PAD, Math.min(left, vw - TIP_W - PAD));
+  let left = anchor.left + anchor.width / 2 - width / 2;
+  left = Math.max(PAD, Math.min(left, vw - width - PAD));
 
   const top =
     placement === "bottom"
@@ -85,18 +91,19 @@ export function AjudaTooltip({
     const anchor = btn.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const width = tipWidth();
     const tipH = tipEl?.offsetHeight || 140;
     const spaceBelow = vh - anchor.bottom;
     const spaceAbove = anchor.top;
     const placement: TipPos["placement"] =
       spaceBelow < tipH + GAP && spaceAbove > spaceBelow ? "top" : "bottom";
 
-    let left = anchor.left + anchor.width / 2 - TIP_W / 2;
-    left = Math.max(PAD, Math.min(left, vw - TIP_W - PAD));
+    let left = anchor.left + anchor.width / 2 - width / 2;
+    left = Math.max(PAD, Math.min(left, vw - width - PAD));
 
     const top =
       placement === "bottom"
-        ? anchor.bottom + GAP
+        ? Math.min(anchor.bottom + GAP, vh - tipH - PAD)
         : Math.max(PAD, anchor.top - GAP - tipH);
 
     setPos({ top, left, placement });
@@ -158,24 +165,24 @@ export function AjudaTooltip({
           position: "fixed",
           top: pos.top,
           left: pos.left,
-          width: TIP_W,
+          width: tipWidth(),
           maxWidth: `calc(100vw - ${PAD * 2}px)`,
-          zIndex: 9999,
+          zIndex: 99999,
         }}
-        className="rounded-2xl border border-slate-700 bg-slate-900 px-3.5 py-3 text-left text-[12px] font-medium leading-relaxed whitespace-normal text-white shadow-2xl"
+        className="rounded-2xl border border-slate-700 bg-slate-900 px-3.5 py-3 text-left text-[12px] font-medium leading-relaxed break-words whitespace-normal text-white shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       >
         <span
           aria-hidden
-          className={`absolute left-1/2 size-2.5 -translate-x-1/2 rotate-45 border-slate-700 bg-slate-900 ${
+          className={`absolute size-2.5 -translate-x-1/2 rotate-45 border-slate-700 bg-slate-900 ${
             pos.placement === "bottom"
               ? "-top-1 border-l border-t"
               : "-bottom-1 border-r border-b"
           }`}
           style={{
             left: Math.min(
-              TIP_W / 2,
+              tipWidth() / 2,
               Math.max(
                 16,
                 (btnRef.current?.getBoundingClientRect().left ?? 0) +
@@ -212,7 +219,7 @@ export function AjudaTooltip({
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
+        className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 sm:size-5 ${
           light
             ? "border-slate-300 bg-white text-slate-600 hover:border-blue-500 hover:bg-blue-50 hover:text-blue-700"
             : "border-slate-500/60 bg-slate-800/80 text-slate-200 hover:border-blue-400 hover:bg-blue-500/20 hover:text-blue-100"

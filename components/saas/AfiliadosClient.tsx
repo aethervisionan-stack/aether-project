@@ -5,6 +5,7 @@ import {
   Copy,
   ExternalLink,
   Loader2,
+  MessageCircle,
   RefreshCw,
   Store,
   Wallet,
@@ -13,6 +14,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import {
+  COMISSAO_AFILIADO_CENTAVOS,
+  formatBRLFromCentavos,
+  MIN_SAQUE_CENTAVOS,
   persistAfiliadoRefClient,
   SCRIPTS_VENDA,
   type AfiliadoClienteRow,
@@ -61,8 +65,87 @@ function statusClienteLabel(row: AfiliadoClienteRow): string {
     }
     return "Ativo • R$ 150,00 Liberados";
   }
-  return "Aguardando Pagamento";
+  return "Em Negociação (Prévia criada)";
 }
+
+type TimelineItem = {
+  id: string;
+  title: string;
+  subtitle: string;
+  tone: "amber" | "emerald" | "blue" | "slate";
+  when?: string;
+};
+
+function buildTimeline(
+  clientes: AfiliadoClienteRow[],
+  saques: AfiliadoSaqueRecord[],
+): TimelineItem[] {
+  const items: TimelineItem[] = [];
+
+  for (const row of clientes) {
+    if (row.status_pagamento !== "ativo") {
+      items.push({
+        id: `neg-${row.id}`,
+        title: "Em Negociação (Prévia criada)",
+        subtitle: row.nome_empresa,
+        tone: "amber",
+        when: row.created_label,
+      });
+      continue;
+    }
+    if (row.comissao_status === "pago") {
+      items.push({
+        id: `pago-${row.id}`,
+        title: "Pago",
+        subtitle: `${row.nome_empresa} · ${formatBRLFromCentavos(row.comissao_centavos || COMISSAO_AFILIADO_CENTAVOS)}`,
+        tone: "slate",
+        when: row.created_label,
+      });
+    } else if (row.comissao_status === "solicitado") {
+      items.push({
+        id: `sol-${row.id}`,
+        title: "Saque Solicitado",
+        subtitle: `${row.nome_empresa} · ${formatBRLFromCentavos(row.comissao_centavos || COMISSAO_AFILIADO_CENTAVOS)}`,
+        tone: "blue",
+        when: row.created_label,
+      });
+    } else {
+      items.push({
+        id: `disp-${row.id}`,
+        title: "Disponível para Saque (R$ 150,00)",
+        subtitle: row.nome_empresa,
+        tone: "emerald",
+        when: row.created_label,
+      });
+    }
+  }
+
+  for (const s of saques) {
+    items.push({
+      id: `saque-${s.id}`,
+      title:
+        s.status === "pago"
+          ? "Pago"
+          : s.status === "cancelado"
+            ? "Saque cancelado"
+            : "Saque Solicitado",
+      subtitle: formatBRLFromCentavos(s.valor_centavos),
+      tone: s.status === "pago" ? "slate" : "blue",
+      when: s.created_at
+        ? new Date(s.created_at).toLocaleDateString("pt-BR")
+        : undefined,
+    });
+  }
+
+  return items.slice(0, 24);
+}
+
+const toneClass: Record<TimelineItem["tone"], string> = {
+  amber: "border-amber-200 bg-amber-50 text-amber-950",
+  emerald: "border-emerald-200 bg-emerald-50 text-emerald-950",
+  blue: "border-blue-200 bg-blue-50 text-blue-950",
+  slate: "border-slate-200 bg-slate-50 text-slate-800",
+};
 
 export function AfiliadosClient() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -76,6 +159,8 @@ export function AfiliadosClient() {
   const [pixTipo, setPixTipo] = useState<PixTipo | "">("");
   const [pixChave, setPixChave] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [lojaNome, setLojaNome] = useState("");
+  const [sitesSemana, setSitesSemana] = useState(3);
 
   const referralLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
@@ -83,6 +168,26 @@ export function AfiliadosClient() {
       typeof window !== "undefined" ? window.location.origin : "";
     return `${origin}/?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
   }, [payload?.afiliado?.codigo]);
+
+  const lojaNomeTrim = lojaNome.trim();
+  const whatsappProspectMsg = useMemo(() => {
+    const nome = lojaNomeTrim || "sua loja";
+    const link = referralLink || "https://vitrine.app/?ref=CODIGO";
+    return `Oi! Montei uma prévia digital pra ${nome} na Vitrine — site/loja com domínio .com.br. Dá uma olhada e me fala o que achou: ${link}`;
+  }, [lojaNomeTrim, referralLink]);
+
+  const whatsappProspectUrl = useMemo(() => {
+    return `https://wa.me/?text=${encodeURIComponent(whatsappProspectMsg)}`;
+  }, [whatsappProspectMsg]);
+
+  const ganhosMes = useMemo(() => {
+    const sitesMes = sitesSemana * 4;
+    const centavos = sitesMes * COMISSAO_AFILIADO_CENTAVOS;
+    return {
+      sitesMes,
+      label: formatBRLFromCentavos(centavos),
+    };
+  }, [sitesSemana]);
 
   const loadMe = useCallback(async () => {
     setLoading(true);
@@ -231,6 +336,23 @@ export function AfiliadosClient() {
 
   const stats = payload?.stats;
   const codigo = payload?.afiliado?.codigo || "…";
+  const pixSalva = Boolean(
+    payload?.afiliado?.pix_chave && payload?.afiliado?.pix_tipo,
+  );
+  const saldoOk = (stats?.saldoCentavos ?? 0) >= MIN_SAQUE_CENTAVOS;
+  const podeSacar = Boolean(stats && saldoOk && pixSalva);
+  const timeline = buildTimeline(
+    payload?.clientes || [],
+    payload?.saques || [],
+  );
+
+  let saqueHint = "";
+  if (!pixSalva) {
+    saqueHint =
+      "Salve sua chave Pix abaixo para liberar o botão de saque.";
+  } else if (!saldoOk) {
+    saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível agora: ${stats?.saldoLabel || "R$ 0,00"}.`;
+  }
 
   return (
     <div className="space-y-6">
@@ -256,7 +378,7 @@ export function AfiliadosClient() {
             type="button"
             onClick={() => void loadMe()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:border-slate-300 disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:border-slate-300 disabled:opacity-60"
           >
             <RefreshCw
               className={`size-3.5 ${loading ? "animate-spin" : ""}`}
@@ -266,7 +388,7 @@ export function AfiliadosClient() {
           </button>
           <Link
             href="/painel/gerenciar"
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:border-slate-300"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:border-slate-300"
           >
             Meu Painel
           </Link>
@@ -313,7 +435,7 @@ export function AfiliadosClient() {
               <button
                 type="button"
                 onClick={() => void copyText("link", referralLink)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white"
               >
                 {copiedKey === "link" ? (
                   <Check className="size-4" aria-hidden />
@@ -326,7 +448,7 @@ export function AfiliadosClient() {
             <button
               type="button"
               onClick={criarSiteParaCliente}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3 text-sm font-semibold text-emerald-950 transition hover:from-emerald-100 hover:to-teal-100 sm:w-auto"
+              className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3 text-sm font-semibold text-emerald-950 transition hover:from-emerald-100 hover:to-teal-100 sm:w-auto"
             >
               <Store className="size-4" aria-hidden />
               Criar Site/Loja para um Cliente Agora
@@ -336,6 +458,95 @@ export function AfiliadosClient() {
               Abre a home já marcada com o seu código. Monte a prévia e envie o
               link do preview no WhatsApp do cliente.
             </p>
+          </section>
+
+          <section className="rounded-2xl border border-emerald-200/70 bg-gradient-to-br from-white via-emerald-50/40 to-blue-50/30 p-5 shadow-sm sm:p-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-800">
+              Prospectar Comércios na Rua / WhatsApp
+            </p>
+            <h2 className="mt-2 text-lg font-semibold text-slate-900">
+              Gerador de Link Personalizado com Nome da Loja
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Digite o nome do comércio (ex. Burger do Zé) e envie a mensagem
+              pronta com seu{" "}
+              <code className="rounded bg-white/80 px-1 py-0.5 text-xs">
+                ?ref={codigo}
+              </code>
+              .
+            </p>
+            <label className="mt-4 block text-sm font-medium text-slate-700">
+              Nome da loja
+              <input
+                value={lojaNome}
+                onChange={(e) => setLojaNome(e.target.value)}
+                placeholder="Ex.: Burger do Zé"
+                className="wiz-input mt-1.5 w-full"
+              />
+            </label>
+            <div className="mt-3 rounded-2xl border border-slate-200/80 bg-white/90 p-3 text-sm leading-relaxed text-slate-700">
+              {whatsappProspectMsg}
+            </div>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => void copyText("wa-msg", whatsappProspectMsg)}
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800"
+              >
+                {copiedKey === "wa-msg" ? (
+                  <Check className="size-4 text-emerald-600" aria-hidden />
+                ) : (
+                  <Copy className="size-4" aria-hidden />
+                )}
+                {copiedKey === "wa-msg" ? "Mensagem copiada" : "Copiar mensagem"}
+              </button>
+              <a
+                href={whatsappProspectUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#128C7E] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f7a6e]"
+              >
+                <MessageCircle className="size-4" aria-hidden />
+                📲 Enviar direto no WhatsApp
+              </a>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <h2 className="text-base font-semibold text-slate-900">
+              Simulador de ganhos
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Quantos sites você quer fechar por semana?
+            </p>
+            <div className="mt-4">
+              <div className="flex items-end justify-between gap-3">
+                <span className="text-3xl font-semibold tracking-tight text-[#0B1F3A]">
+                  {sitesSemana}
+                </span>
+                <span className="text-sm text-slate-500">sites / semana</span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={20}
+                step={1}
+                value={sitesSemana}
+                onChange={(e) => setSitesSemana(Number(e.target.value))}
+                className="mt-3 w-full accent-emerald-600"
+                aria-label="Quantos sites você quer fechar por semana?"
+              />
+              <p className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-950">
+                <strong>
+                  {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
+                  {ganhosMes.label}
+                </strong>{" "}
+                livres no Pix
+                <span className="mt-1 block text-xs text-emerald-800/80">
+                  Cálculo: sites/semana × 4 × R$ 150
+                </span>
+              </p>
+            </div>
           </section>
 
           <section className="grid gap-3 sm:grid-cols-3">
@@ -361,6 +572,44 @@ export function AfiliadosClient() {
           </section>
 
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Histórico / timeline
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Em Negociação → Disponível para Saque → Saque Solicitado /
+                  Pago
+                </p>
+              </div>
+            </div>
+            {timeline.length === 0 ? (
+              <p className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                Ainda sem movimentação. Prospeite um comércio e monte a prévia.
+              </p>
+            ) : (
+              <ol className="mt-4 space-y-2">
+                {timeline.map((item) => (
+                  <li
+                    key={item.id}
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-sm ${toneClass[item.tone]}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold">{item.title}</p>
+                      <p className="mt-0.5 text-xs opacity-80">{item.subtitle}</p>
+                    </div>
+                    {item.when ? (
+                      <span className="shrink-0 text-xs opacity-70">
+                        {item.when}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
@@ -372,11 +621,9 @@ export function AfiliadosClient() {
               </div>
               <button
                 type="button"
-                disabled={
-                  saqueLoading || !stats || stats.saldoCentavos <= 0
-                }
+                disabled={saqueLoading || !podeSacar}
                 onClick={() => void solicitarSaque()}
-                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50"
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saqueLoading ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -386,11 +633,20 @@ export function AfiliadosClient() {
                 Solicitar Saque via Pix
               </button>
             </div>
+            {saqueHint ? (
+              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                {saqueHint}
+              </p>
+            ) : (
+              <p className="mt-3 text-sm text-emerald-800">
+                Pronto para saque · saldo {stats?.saldoLabel} · chave Pix salva.
+              </p>
+            )}
             <div className="mt-4 grid gap-3 sm:grid-cols-[10rem_1fr_auto]">
               <select
                 value={pixTipo}
                 onChange={(e) => setPixTipo(e.target.value as PixTipo | "")}
-                className="wiz-input"
+                className="wiz-input min-h-11"
               >
                 <option value="">Tipo da chave</option>
                 {PIX_OPTIONS.map((opt) => (
@@ -403,13 +659,13 @@ export function AfiliadosClient() {
                 value={pixChave}
                 onChange={(e) => setPixChave(e.target.value)}
                 placeholder="Sua chave Pix"
-                className="wiz-input"
+                className="wiz-input min-h-11"
               />
               <button
                 type="button"
                 disabled={savingPix}
                 onClick={() => void savePix()}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {savingPix ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -433,7 +689,9 @@ export function AfiliadosClient() {
                     <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
                       {s.status === "solicitado"
                         ? "Solicitado — Pagamento em até 24h"
-                        : s.status}
+                        : s.status === "pago"
+                          ? "Pago"
+                          : s.status}
                     </span>
                   </li>
                 ))}
@@ -464,8 +722,8 @@ export function AfiliadosClient() {
                         colSpan={4}
                         className="px-4 py-8 text-center text-slate-500"
                       >
-                        Nenhum cliente ainda. Use seu link ou “Criar Site/Loja
-                        para um Cliente Agora”.
+                        Nenhum cliente ainda. Use o gerador de WhatsApp ou
+                        “Criar Site/Loja para um Cliente Agora”.
                       </td>
                     </tr>
                   ) : (
@@ -523,7 +781,7 @@ export function AfiliadosClient() {
                   <button
                     type="button"
                     onClick={() => void copyText(script.id, script.texto)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
                   >
                     {copiedKey === script.id ? (
                       <Check className="size-3.5" aria-hidden />
