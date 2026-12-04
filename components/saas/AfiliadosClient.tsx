@@ -123,6 +123,8 @@ const PIX_OPTIONS: { value: PixTipo; label: string }[] = [
   { value: "aleatoria", label: "Aleatória" },
 ];
 
+type DashTab = "criar" | "previas" | "vip" | "guia";
+
 const VIP_LS_KEY = "afiliado_vip_resgates";
 
 const card = vt.cardFlush;
@@ -133,6 +135,13 @@ const btnBlue = `${btnPill} bg-[#18181B] text-white hover:bg-black`;
 const btnDark = vt.btnDark;
 const btnGhost = vt.btnGhost;
 const inputApple = vt.input;
+
+const DASH_TABS: { id: DashTab; label: string }[] = [
+  { id: "criar", label: "Criar & Prospectar" },
+  { id: "previas", label: "Minhas Prévias & Clientes" },
+  { id: "vip", label: "VIP & Ranking" },
+  { id: "guia", label: "Guia & Pix" },
+];
 
 function vipDisplayName(nivel: Pick<VipNivel, "id" | "nome">): string {
   if (/^VIP\s*\d$/i.test(nivel.nome)) return nivel.nome;
@@ -313,6 +322,7 @@ export function AfiliadosClient() {
   const [previaWhatsapp, setPreviaWhatsapp] = useState("");
   const [previaCidade, setPreviaCidade] = useState("");
   const [lastPrevia, setLastPrevia] = useState<PreviaListItem | null>(null);
+  const [dashTab, setDashTab] = useState<DashTab>("criar");
 
   const referralLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
@@ -742,53 +752,63 @@ Qual prefere ver primeiro?`;
 
   let saqueHint = "";
   if (!pixSalva) {
-    saqueHint = "Cadastre sua chave Pix abaixo para liberar transferências.";
+    saqueHint = "Cadastre sua chave Pix em Guia & Pix para liberar transferências.";
   } else if (!saldoOk) {
     saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível: ${stats?.saldoLabel || "R$ 0,00"}.`;
   }
 
+
+  const nextBonusCentavos = proximo
+    ? VIP_BONUS_CENTAVOS[proximo.id as VipNivelId]
+    : null;
+  const nextBonusLabel =
+    nextBonusCentavos == null
+      ? proximo
+        ? "Kit Pro"
+        : "Topo VIP 7"
+      : formatBRLFromCentavos(nextBonusCentavos);
+
   return (
     <>
       {header}
-      <main className={vt.main}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className={vt.title}>Parceiros</h1>
-            <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
-              Comissão dinâmica até{" "}
-              <span className="tabular-nums text-zinc-900">R$ 180</span> por
-              conta · VIP 1–7 · Ranking Top 10.
+      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
+        {/* Compact executive top */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-[26px]">
+              Vitrine Partners
+            </h1>
+            <p className="mt-0.5 text-[13px] text-zinc-500">
+              Dashboard executivo · VIP 1–7 · Top 10
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void loadMe()}
-              disabled={loading}
-              className={btnGhost}
-            >
-              <RefreshCw
-                className={`size-4 ${loading ? "animate-spin" : ""}`}
-                strokeWidth={1.5}
-                aria-hidden
-              />
-              Atualizar
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => void loadMe()}
+            disabled={loading}
+            className={btnGhost}
+          >
+            <RefreshCw
+              className={`size-4 ${loading ? "animate-spin" : ""}`}
+              strokeWidth={1.5}
+              aria-hidden
+            />
+            Atualizar
+          </button>
         </div>
 
         {payload?.warning && (
-          <p className={`${card} p-6 text-[15px] text-zinc-500 sm:p-8`}>
+          <p className={`${card} p-4 text-[14px] text-zinc-500 sm:p-5`}>
             {payload.warning}
           </p>
         )}
         {error && (
-          <p className="rounded-3xl border border-red-200 bg-red-50 px-5 py-4 text-[15px] text-red-700">
+          <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[14px] text-red-700">
             {error}
           </p>
         )}
         {notice && (
-          <p className="rounded-3xl border border-zinc-200 bg-white px-5 py-4 text-[15px] text-zinc-700 shadow-[0_2px_20px_rgba(0,0,0,0.03)]">
+          <p className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-[14px] text-zinc-700 shadow-[0_2px_20px_rgba(0,0,0,0.03)]">
             {notice}
           </p>
         )}
@@ -800,253 +820,351 @@ Qual prefere ver primeiro?`;
           </div>
         ) : (
           <>
-            {/* Top hero: código / VIP / vendas / saldo */}
-            <section className="space-y-4">
-              <div className={vt.hero}>
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <p className="text-[13px] font-medium text-white/50">
-                      Código do parceiro
-                    </p>
-                    <p className="mt-2 font-mono text-[26px] font-semibold tracking-wide tabular-nums sm:text-[32px]">
-                      {codigo}
-                    </p>
-                    <p className="mt-3 text-[15px] font-medium text-white/90">
-                      {vipDisplayName(nivelAtual)}
-                      <span className="ml-2 text-white/45">
-                        · {nivelAtual.metal}
-                      </span>
-                    </p>
-                    <p className="mt-1 text-[13px] text-white/45">
-                      Comissão{" "}
-                      <span className="tabular-nums text-white/70">
-                        {formatBRLFromCentavos(nivelAtual.comissaoCentavos)}
-                      </span>{" "}
-                      / conta
-                    </p>
-                  </div>
+            {/* Code + VIP + 3 KPIs */}
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1.5 pl-3.5 pr-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+                  <span className="font-mono text-[13px] font-semibold tabular-nums tracking-wide text-zinc-900 sm:text-[14px]">
+                    {codigo}
+                  </span>
                   <button
                     type="button"
-                    disabled={saqueLoading || !podeSacar}
-                    onClick={() => void solicitarSaque()}
-                    className={vt.btnLight}
+                    onClick={() => void copyText("codigo", codigo)}
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-[#18181B] px-3 text-[12px] font-medium text-white"
                   >
-                    {saqueLoading ? (
-                      <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                    {copiedKey === "codigo" ? (
+                      <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
                     ) : (
-                      <Wallet className="size-4" strokeWidth={1.5} aria-hidden />
+                      <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
                     )}
-                    Transferir via Pix
+                    {copiedKey === "codigo" ? "Copiado" : "Copiar"}
                   </button>
                 </div>
-
-                <div className="mt-8 grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-2xl bg-white/[0.06] px-5 py-5 ring-1 ring-white/[0.08]">
-                    <p className="text-[13px] font-medium text-white/45">
-                      Contas Ativadas
-                    </p>
-                    <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular-nums">
-                      {stats?.vendasAtivadas ?? 0}
-                    </p>
-                    <p className="mt-2 text-[13px] text-white/40">
-                      {stats?.emNegociacao ?? 0} em negociação ·{" "}
-                      {stats?.sitesCriados ?? 0} no total
-                    </p>
-                  </div>
-                  <div className="rounded-2xl bg-white/[0.06] px-5 py-5 ring-1 ring-white/[0.08]">
-                    <p className="text-[13px] font-medium text-white/45">
-                      Saldo Pix
-                    </p>
-                    <p className="mt-2 text-[36px] font-semibold leading-none tracking-tight tabular-nums sm:text-[40px]">
-                      {stats?.saldoLabel || "R$ 0,00"}
-                    </p>
-                    <p className="mt-2 text-[13px] text-white/40">
-                      {stats && stats.solicitadoCentavos > 0
-                        ? `${stats.solicitadoLabel} em transferência`
-                        : `${comissaoLabel} por conta ativada`}
-                    </p>
-                  </div>
-                </div>
-
-                {saqueHint ? (
-                  <p className="mt-5 text-[13px] text-white/40">
-                    {saqueHint}
-                  </p>
-                ) : (
-                  <p className="mt-5 text-[13px] text-white/55">
-                    Pronto para transferência · chave Pix cadastrada.
-                  </p>
-                )}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-[12px] font-semibold text-white">
+                  {vipDisplayName(nivelAtual)}
+                  <span className="font-normal text-white/55">
+                    · {nivelAtual.metal}
+                  </span>
+                </span>
+                <span className="text-[12px] text-zinc-500">
+                  Comissão{" "}
+                  <span className="tabular-nums text-zinc-900">
+                    {formatBRLFromCentavos(nivelAtual.comissaoCentavos)}
+                  </span>
+                </span>
               </div>
 
-              <div className={`${card} space-y-5 p-6 sm:p-8`}>
-                <div>
-                  <h2 className={`text-[17px] font-semibold ${titleTight}`}>
-                    Chave Pix
-                  </h2>
-                  <p className={`mt-1 ${labelMuted}`}>
-                    Necessária para transferências e resgates.
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className={`${card} p-4 sm:p-5`}>
+                  <p className={labelMuted}>Vendas</p>
+                  <p className={`mt-1 text-[28px] font-semibold tabular-nums leading-none ${titleTight}`}>
+                    {stats?.vendasAtivadas ?? 0}
                   </p>
-                  <div className="mt-4 grid gap-2 sm:grid-cols-[9rem_1fr_auto]">
-                    <select
-                      value={pixTipo}
-                      onChange={(e) => setPixTipo(e.target.value as PixTipo | "")}
-                      className={inputApple}
-                    >
-                      <option value="">Tipo</option>
-                      {PIX_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      value={pixChave}
-                      onChange={(e) => setPixChave(e.target.value)}
-                      placeholder="Sua chave Pix"
-                      className={inputApple}
-                    />
+                  <p className="mt-2 text-[12px] text-zinc-500">
+                    {stats?.emNegociacao ?? 0} em negociação ·{" "}
+                    {stats?.sitesCriados ?? 0} total
+                  </p>
+                </div>
+
+                <div className={`${card} flex flex-col gap-3 p-4 sm:p-5`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className={labelMuted}>Saldo</p>
+                      <p className={`mt-1 text-[24px] font-semibold tabular-nums leading-none ${titleTight}`}>
+                        {stats?.saldoLabel || "R$ 0,00"}
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      disabled={savingPix}
-                      onClick={() => void savePix()}
-                      className={btnDark}
+                      disabled={saqueLoading || !podeSacar}
+                      onClick={() => void solicitarSaque()}
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white disabled:opacity-40"
                     >
-                      {savingPix ? (
-                        <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                      {saqueLoading ? (
+                        <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} aria-hidden />
                       ) : (
-                        "Salvar"
+                        <Wallet className="size-3.5" strokeWidth={1.5} aria-hidden />
                       )}
+                      Sacar
                     </button>
                   </div>
+                  <p className="text-[12px] text-zinc-500">
+                    {saqueHint ||
+                      (stats && stats.solicitadoCentavos > 0
+                        ? `${stats.solicitadoLabel} em transferência`
+                        : `${comissaoLabel} / conta`)}
+                  </p>
                 </div>
 
-                {payload?.saques && payload.saques.length > 0 && (
-                  <ul className="space-y-2 border-t border-black/[0.06] pt-4 text-[15px]">
-                    {payload.saques.slice(0, 5).map((s) => (
-                      <li
-                        key={s.id}
-                        className="flex flex-wrap items-center justify-between gap-2"
-                      >
-                        <span className="tabular-nums text-zinc-900">
-                          {formatBRLFromCentavos(s.valor_centavos)}
-                        </span>
-                        <span className="text-[13px] text-zinc-500">
-                          {s.status === "solicitado"
-                            ? "Solicitado — até 24h"
-                            : s.status === "pago"
-                              ? "Pago"
-                              : s.status}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {timeline.length > 0 && (
-                  <div className="border-t border-black/[0.06] pt-4">
-                    <p className={labelMuted}>Movimentação recente</p>
-                    <ol className="mt-3 space-y-2">
-                      {timeline.slice(0, 8).map((item) => (
-                        <li
-                          key={item.id}
-                          className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[14px] ${toneClass[item.tone]}`}
-                        >
-                          <div className="min-w-0">
-                            <p className="font-medium">{item.title}</p>
-                            <p className="mt-0.5 text-[13px] opacity-70">
-                              {item.subtitle}
-                            </p>
-                          </div>
-                          {item.when ? (
-                            <span className="shrink-0 text-[12px] opacity-60">
-                              {item.when}
-                            </span>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* Middle: VIP + Express */}
-            <section className="space-y-4">
-              <div>
-                <h2 className={vt.sectionTitle}>VIP &amp; Express</h2>
-                <p className={`mt-1 ${vt.subtitle}`}>
-                  Trilha VIP 1–7 e criação rápida estilo iFood para seus clientes.
-                </p>
-              </div>
-
-              <div className="grid gap-4 lg:grid-cols-2">
-                <div className={`${card} p-6 sm:p-8`}>
-                  <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className={`${card} p-4 sm:p-5`}>
+                  <div className="flex items-end justify-between gap-2">
                     <div>
-                      <p className={`text-[17px] font-semibold ${titleTight}`}>
-                        {vipDisplayName(nivelAtual)}
-                      </p>
-                      <p className="mt-1 text-[13px] text-zinc-500">
-                        {vendasAtivadas} conta
-                        {vendasAtivadas === 1 ? "" : "s"} ativada
-                        {vendasAtivadas === 1 ? "" : "s"}
+                      <p className={labelMuted}>Próximo Bônus</p>
+                      <p className={`mt-1 text-[22px] font-semibold tabular-nums leading-none ${titleTight}`}>
+                        {nextBonusLabel}
                       </p>
                     </div>
                     {proximo ? (
-                      <p className="text-[13px] text-zinc-500">
-                        Próximo:{" "}
-                        <span className="text-zinc-900">
-                          {vipDisplayName(proximo)}
-                        </span>
+                      <p className="text-[12px] text-zinc-500">
+                        {vipDisplayName(proximo)}
                         {vendasParaProximo != null
-                          ? ` · ${vendasParaProximo} conta${vendasParaProximo === 1 ? "" : "s"}`
+                          ? ` · ${vendasParaProximo}`
                           : ""}
                       </p>
-                    ) : (
-                      <p className="text-[13px] font-medium text-zinc-900">
-                        Topo · VIP 7
-                      </p>
-                    )}
+                    ) : null}
                   </div>
-
-                  <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
                     <div
                       className="h-full rounded-full bg-[#18181B] transition-[width] duration-700 ease-out"
                       style={{ width: `${proximo ? progressoPct : 100}%` }}
                     />
                   </div>
-                  <p className="mt-4 text-[13px] text-zinc-500">
-                    Comissões R$ 150–180 · bônus até R$ 20.000
-                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Apple segmented tabs */}
+            <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:overflow-visible sm:px-0">
+              <div
+                role="tablist"
+                aria-label="Seções do dashboard"
+                className="inline-flex min-w-max gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1"
+              >
+                {DASH_TABS.map((t) => {
+                  const active = dashTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setDashTab(t.id)}
+                      className={`whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-semibold transition sm:px-4 sm:text-[13px] ${
+                        active
+                          ? "bg-[#18181B] text-white shadow-sm"
+                          : "text-zinc-600 hover:text-zinc-900"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* TAB: Criar & Prospectar */}
+            {dashTab === "criar" ? (
+              <section className="grid gap-4 lg:grid-cols-2">
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className={`${card} flex flex-col justify-between gap-4 p-5`}>
+                      <div>
+                        <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                          <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
+                          Segundos
+                        </p>
+                        <h3 className={`mt-1.5 text-[16px] font-semibold ${titleTight}`}>
+                          Prévia Rápida
+                        </h3>
+                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                          Nome, nicho e paleta. Link pronto para WhatsApp.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLastPrevia(null);
+                          setPreviaModalOpen(true);
+                        }}
+                        className={btnDark}
+                      >
+                        <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
+                        Abrir Prévia Rápida
+                      </button>
+                    </div>
+
+                    <div className={`${card} flex flex-col justify-between gap-4 p-5`}>
+                      <div>
+                        <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                          <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
+                          Logo → paleta
+                        </p>
+                        <h3 className={`mt-1.5 text-[16px] font-semibold ${titleTight}`}>
+                          Prévia Detalhada
+                        </h3>
+                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                          Upload de logo, cores automáticas e hero do nicho.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={abrirPreviaDetalhada}
+                        className={btnDark}
+                      >
+                        <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
+                        Abrir Prévia Detalhada
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className={`${card} p-5 sm:p-6`}>
+                    <p className={labelMuted}>Script WhatsApp · 2 modos</p>
+                    <h3 className={`mt-1 text-[16px] font-semibold ${titleTight}`}>
+                      Explique Rápida vs Detalhada
+                    </h3>
+                    <div className="mt-3 max-h-36 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-600">
+                      {whatsappModosScript}
+                    </div>
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyText("wa-modos", whatsappModosScript)
+                        }
+                        className={`flex-1 ${btnGhost}`}
+                      >
+                        {copiedKey === "wa-modos" ? (
+                          <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                        ) : (
+                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                        )}
+                        {copiedKey === "wa-modos" ? "Copiado" : "Copiar script"}
+                      </button>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(whatsappModosScript)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`flex-1 ${btnBlue}`}
+                      >
+                        <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
+                        Abrir WhatsApp
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <p className={labelMuted}>Scripts comerciais</p>
+                    {SCRIPTS_VENDA.map((script) => (
+                      <div key={script.id} className={`${card} p-5`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className={`text-[14px] font-semibold ${titleTight}`}>
+                            {script.titulo}
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => void copyText(script.id, script.texto)}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-zinc-500 transition hover:bg-black/[0.04] hover:text-zinc-900"
+                          >
+                            {copiedKey === script.id ? (
+                              <Check className="size-3.5 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                            ) : (
+                              <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
+                            )}
+                            {copiedKey === script.id ? "Copiado" : "Copiar"}
+                          </button>
+                        </div>
+                        <pre className="mt-2 whitespace-pre-wrap font-[family-name:var(--font-afiliado-sans)] text-[13px] leading-relaxed text-zinc-500">
+                          {script.texto}
+                        </pre>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                <div className={`${card} flex flex-col justify-between gap-5 p-6 sm:p-8`}>
-                  <div>
-                    <p className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-500">
-                      <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
-                      Modo Express
-                    </p>
-                    <h3 className={`mt-2 text-[17px] font-semibold ${titleTight}`}>
-                      Loja Express para Cliente
-                    </h3>
-                    <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                      Cardápio digital estilo iFood — sem personalização, com seu
-                      link de indicação.
-                    </p>
+                <div className="space-y-4">
+                  <div className={`${card} p-5 sm:p-6`}>
+                    <p className={labelMuted}>Link de indicação</p>
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input
+                        readOnly
+                        value={referralLink}
+                        className={`${inputApple} font-mono text-[13px]`}
+                        aria-label="Link de indicação"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void copyText("link", referralLink)}
+                        className={btnGhost}
+                      >
+                        {copiedKey === "link" ? (
+                          <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                        ) : (
+                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                        )}
+                        {copiedKey === "link" ? "Copiado" : "Copiar"}
+                      </button>
+                    </div>
+                    {detalhadaLink ? (
+                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <input
+                          readOnly
+                          value={detalhadaLink}
+                          className={`${inputApple} font-mono text-[13px]`}
+                          aria-label="Link prévia detalhada"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void copyText("link-det", detalhadaLink)}
+                          className={btnGhost}
+                        >
+                          {copiedKey === "link-det" ? (
+                            <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                          ) : (
+                            <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                          )}
+                          {copiedKey === "link-det" ? "Copiado" : "Copiar detalhada"}
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
-                  <div className="flex flex-col gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLastPrevia(null);
-                        setPreviaModalOpen(true);
-                      }}
-                      className={btnDark}
-                    >
-                      <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
-                      Criar Prévia Rápida
-                    </button>
+
+                  <div className={`${card} p-5 sm:p-6`}>
+                    <p className={labelMuted}>WhatsApp por nome da loja</p>
+                    <h3 className={`mt-1 text-[16px] font-semibold ${titleTight}`}>
+                      Mensagem personalizada
+                    </h3>
+                    <label className="mt-3 block text-[13px] text-zinc-500">
+                      Nome da loja
+                      <input
+                        value={lojaNome}
+                        onChange={(e) => setLojaNome(e.target.value)}
+                        placeholder="Ex.: Burger do Zé"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+                    <div className="mt-3 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-500">
+                      {whatsappProspectMsg}
+                    </div>
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={() => void copyText("wa-msg", whatsappProspectMsg)}
+                        className={`flex-1 ${btnGhost}`}
+                      >
+                        {copiedKey === "wa-msg" ? (
+                          <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                        ) : (
+                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                        )}
+                        {copiedKey === "wa-msg" ? "Copiado" : "Copiar mensagem"}
+                      </button>
+                      <a
+                        href={whatsappProspectUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`flex-1 ${btnBlue}`}
+                      >
+                        <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
+                        Abrir WhatsApp
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className={`${card} flex flex-col gap-3 p-5 sm:p-6`}>
+                    <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                      <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
+                      Atalhos de criação
+                    </p>
                     <button
                       type="button"
                       onClick={criarLojaExpressParaCliente}
@@ -1066,726 +1184,627 @@ Qual prefere ver primeiro?`;
                       <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
                     </button>
                   </div>
-                </div>
-              </div>
 
-              {/* Minhas Prévias */}
-              <div className={`${card} overflow-hidden`}>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
-                  <div>
-                    <p className={`text-[17px] font-semibold ${titleTight}`}>
-                      Minhas Prévias
-                    </p>
-                    <p className="mt-0.5 text-[13px] text-zinc-500">
-                      Status PREVIEW · comissão e ref preservados
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLastPrevia(null);
-                      setPreviaModalOpen(true);
-                    }}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[13px] font-medium text-white"
-                  >
-                    <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
-                    Nova prévia
-                  </button>
-                </div>
-                {previas.length === 0 ? (
-                  <p className="px-6 py-8 text-center text-[14px] text-zinc-500">
-                    Nenhuma prévia ainda. Monte em segundos e envie no WhatsApp.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-black/[0.04]">
-                    {previas.map((p) => (
-                      <li
-                        key={p.id}
-                        className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="size-2.5 shrink-0 rounded-full"
-                              style={{ background: p.corPrimaria || "#18181B" }}
-                              aria-hidden
-                            />
-                            <p className="truncate font-medium text-zinc-900">
-                              {p.nome_empresa}
-                            </p>
-                          </div>
-                          <p className="mt-1 text-[13px] text-zinc-500">
-                            {p.nichoLabel}
-                            {p.cidade ? ` · ${p.cidade}` : ""} · {p.created_label}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void copyText(
-                                `previa-${p.id}`,
-                                absoluteLink(p.link_previa),
-                              )
-                            }
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
-                          >
-                            {copiedKey === `previa-${p.id}` ? (
-                              <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
-                            ) : (
-                              <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
-                            )}
-                            Copiar link
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void copyText(
-                                `wa-${p.id}`,
-                                whatsappMsgForPrevia(p),
-                              )
-                            }
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
-                          >
-                            {copiedKey === `wa-${p.id}` ? (
-                              <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
-                            ) : (
-                              <MessageCircle className="size-3.5" strokeWidth={1.5} aria-hidden />
-                            )}
-                            Copiar WhatsApp
-                          </button>
-                          <Link
-                            href={p.link_previa}
-                            target="_blank"
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
-                          >
-                            <Eye className="size-3.5" strokeWidth={1.5} aria-hidden />
-                            Visualizar
-                          </Link>
-                          <Link
-                            href={p.link_wizard}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-zinc-900 px-3 text-[12px] font-medium text-white"
-                          >
-                            Preencher passo a passo
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void copyText(
-                                `ativar-${p.id}`,
-                                absoluteLink(p.link_ativar),
-                              )
-                            }
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
-                          >
-                            {copiedKey === `ativar-${p.id}` ? (
-                              <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
-                            ) : (
-                              <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden />
-                            )}
-                            Enviar link cliente finalizar
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {vipNiveis.map((nivel) => {
-                  const unlocked = vendasAtivadas >= nivel.minVendas;
-                  const current = nivel.id === nivelAtual.id;
-                  const claimed = resgatados.has(nivel.id);
-                  const faixa =
-                    nivel.maxVendas == null
-                      ? `${nivel.minVendas}+`
-                      : nivel.id === 1
-                        ? "0–4"
-                        : `${nivel.minVendas}–${nivel.maxVendas - 1}`;
-                  const bonus = VIP_BONUS_CENTAVOS[nivel.id as VipNivelId];
-                  const pct = nivelProgressPct(
-                    nivel,
-                    vendasAtivadas,
-                    nivelAtual.id,
-                  );
-                  return (
-                    <div
-                      key={nivel.id}
-                      className={`${card} flex flex-col p-5 ${
-                        current ? "ring-2 ring-zinc-900/20" : ""
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className={`text-[17px] font-semibold ${titleTight}`}>
-                            {vipDisplayName(nivel)}
-                          </p>
-                          <p className="mt-0.5 text-[12px] text-zinc-500">
-                            {nivel.metal}
-                          </p>
-                        </div>
-                        {claimed ? (
-                          <span className="rounded-full bg-zinc-900/5 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
-                            Resgatado
-                          </span>
-                        ) : unlocked ? (
-                          <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-zinc-500">
-                            Ativo
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
-                        <div
-                          className="h-full rounded-full bg-[#18181B] transition-[width] duration-500"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-
-                      <dl className="mt-4 space-y-2 text-[13px]">
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-zinc-500">Contas</dt>
-                          <dd className="tabular-nums text-zinc-900">{faixa}</dd>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-zinc-500">Comissão</dt>
-                          <dd className="tabular-nums font-medium text-zinc-900">
-                            {formatBRLFromCentavos(nivel.comissaoCentavos)}
-                          </dd>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-zinc-500">Bônus</dt>
-                          <dd className="text-right tabular-nums text-zinc-900">
-                            {bonus == null
-                              ? "Kit Pro"
-                              : formatBRLFromCentavos(bonus)}
-                          </dd>
-                        </div>
-                      </dl>
-
-                      <p className="mt-3 flex-1 text-[12px] leading-relaxed text-zinc-500">
-                        {nivel.recompensa}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {showResgateBtn && nextClaimNivel ? (
-                <button
-                  type="button"
-                  disabled={vipLoading}
-                  onClick={() => void resgatarVip(nextClaimNivel)}
-                  className={btnBlue}
-                >
-                  {vipLoading ? (
-                    <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
-                  ) : (
-                    <ArrowUpRight className="size-4" strokeWidth={1.5} aria-hidden />
-                  )}
-                  Resgatar Prêmio
-                  <span className="tabular-nums opacity-80">
-                    · VIP {nextClaimNivel}
-                  </span>
-                </button>
-              ) : null}
-            </section>
-
-            {/* Ranking Top 10 */}
-            <section className="space-y-4">
-              <div>
-                <h2
-                  className={`flex items-center gap-2 text-[22px] font-semibold ${titleTight}`}
-                >
-                  <Trophy className="size-5 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                  Ranking Top 10
-                </h2>
-                <p className={`mt-1 ${labelMuted}`}>
-                  {ranking?.mesLabel || "Este mês"} ·{" "}
-                  {podioMeta
-                    .map(
-                      (p) =>
-                        `${p.posicao}º ${p.premioLabel || formatBRLFromCentavos(p.premioCentavos)}`,
-                    )
-                    .join(" · ")}
-                  {ranking?.source === "demo" ? " · amostra" : ""}
-                </p>
-              </div>
-
-              <div className={`${card} overflow-hidden`}>
-                <div className="grid grid-cols-3 gap-px border-b border-black/[0.06] bg-black/[0.04]">
-                  {podioMeta.map((p) => (
-                    <div key={p.posicao} className="bg-white px-4 py-4 text-center">
-                      <p className="text-[12px] font-medium text-zinc-500">
-                        {p.posicao}º
-                      </p>
-                      <p className="mt-1 text-[17px] font-semibold tabular-nums tracking-tight text-zinc-900">
-                        {p.premioLabel ||
-                          formatBRLFromCentavos(p.premioCentavos)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full text-left text-[14px]">
-                    <thead>
-                      <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
-                        <th className="px-5 py-3.5">#</th>
-                        <th className="px-5 py-3.5">Parceiro</th>
-                        <th className="px-5 py-3.5">VIP</th>
-                        <th className="px-5 py-3.5">Contas</th>
-                        <th className="px-5 py-3.5">Volume</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rankingRows.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={5}
-                            className="px-5 py-10 text-center text-zinc-500"
-                          >
-                            Ranking ainda sem dados neste mês.
-                          </td>
-                        </tr>
-                      ) : (
-                        rankingRows.map((row) => (
-                          <tr
-                            key={`${row.posicao}-${row.codigo}`}
-                            className={`border-b border-black/[0.04] ${
-                              row.isYou ? "bg-zinc-900/5" : ""
-                            }`}
-                          >
-                            <td
-                              className={`px-5 py-3.5 tabular-nums ${
-                                row.posicao <= 3
-                                  ? "font-semibold text-zinc-900"
-                                  : "text-zinc-500"
-                              }`}
-                            >
-                              {row.posicao}
-                            </td>
-                            <td className="px-5 py-3.5 text-zinc-900">
-                              {row.nome}
-                              {row.isYou ? (
-                                <span className="ml-1.5 text-[12px] text-zinc-900">
-                                  você
-                                </span>
-                              ) : null}
-                              {row.isDemo ? (
-                                <span className="ml-1.5 text-[11px] uppercase tracking-wide text-zinc-500">
-                                  demo
-                                </span>
-                              ) : null}
-                              <span className="mt-0.5 block text-[12px] text-zinc-500">
-                                {row.cidade}
-                              </span>
-                            </td>
-                            <td className="px-5 py-3.5 text-[13px] text-zinc-900">
-                              {/^VIP/i.test(row.vipLabel)
-                                ? row.vipLabel
-                                : `VIP ${row.vipNivel}`}
-                            </td>
-                            <td className="px-5 py-3.5 tabular-nums text-zinc-900">
-                              {row.sitesVendidos}
-                            </td>
-                            <td className="px-5 py-3.5 tabular-nums text-zinc-900">
-                              {row.faturamentoLabel}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </section>
-
-            {/* Guia Rápido / Playbook */}
-            <section className="space-y-4">
-              <div>
-                <h2 className={`text-[22px] font-semibold ${titleTight}`}>
-                  Guia Rápido para Maximizar Suas Vendas
-                </h2>
-                <p className={`mt-1 ${labelMuted}`}>
-                  Playbook em 4 passos — da rua à bola de neve VIP
-                </p>
-              </div>
-              <ol className="grid gap-3 sm:grid-cols-2">
-                {[
-                  {
-                    n: "1",
-                    icon: MapPin,
-                    title: "Prospecte no iFood e no Maps",
-                    body: "Liste restaurantes e comércios locais no iFood e Google Maps. Aborde com o script pronto e seu ?ref=.",
-                  },
-                  {
-                    n: "2",
-                    icon: Zap,
-                    title: "Mostre a Prévia Rápida",
-                    body: "Em segundos monte um site fictício do nicho e envie no WhatsApp — o dono vê o valor na hora.",
-                  },
-                  {
-                    n: "3",
-                    icon: Wand2,
-                    title: "Feche com a Prévia Detalhada",
-                    body: "Peça a logo, abra /?ref=CODIGO&modo=detalhada e mostre a paleta automática + hero do negócio.",
-                  },
-                  {
-                    n: "4",
-                    icon: Snowflake,
-                    title: "Bola de neve VIP",
-                    body: "Cada ativação sobe seu VIP (1–7). Reinvista comissões em mais abordagens e multiplique o ranking.",
-                  },
-                ].map((step) => {
-                  const Icon = step.icon;
-                  return (
-                    <li
-                      key={step.n}
-                      className={`${card} flex gap-4 p-5 sm:p-6`}
-                    >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[13px] font-semibold text-white">
-                        {step.n}
+                  <div className={`${card} p-5 sm:p-6`}>
+                    <p className={labelMuted}>Simulador de volume</p>
+                    <div className="mt-3 flex items-end justify-between gap-3">
+                      <span className={`text-[32px] font-semibold tabular-nums ${titleTight}`}>
+                        {sitesSemana}
                       </span>
-                      <div className="min-w-0">
-                        <p className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-zinc-900">
-                          <Icon
-                            className="size-3.5 text-zinc-500"
-                            strokeWidth={1.5}
-                            aria-hidden
-                          />
-                          {step.title}
-                        </p>
-                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                          {step.body}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
-
-            {/* Prospecção */}
-            <section className="space-y-4">
-              <div>
-                <h2 className={`text-[22px] font-semibold ${titleTight}`}>
-                  Prospecção
-                </h2>
-                <p className={`mt-1 ${labelMuted}`}>
-                  Duas prévias · link ?ref= · WhatsApp
-                </p>
-              </div>
-
-              <div className="grid gap-4 lg:grid-cols-2">
-                <div className={`${card} flex flex-col justify-between gap-5 p-6 sm:p-8`}>
-                  <div>
-                    <p className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-500">
-                      <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
-                      Segundos
-                    </p>
-                    <h3 className={`mt-2 text-[17px] font-semibold ${titleTight}`}>
-                      Prévia Rápida
-                    </h3>
-                    <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                      Modal atual: nome, nicho e paleta. Link `/previa/[slug]`
-                      pronto para WhatsApp.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLastPrevia(null);
-                      setPreviaModalOpen(true);
-                    }}
-                    className={btnDark}
-                  >
-                    <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
-                    Abrir Prévia Rápida
-                  </button>
-                </div>
-
-                <div className={`${card} flex flex-col justify-between gap-5 p-6 sm:p-8`}>
-                  <div>
-                    <p className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-500">
-                      <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
-                      Logo → paleta
-                    </p>
-                    <h3 className={`mt-2 text-[17px] font-semibold ${titleTight}`}>
-                      Prévia Detalhada
-                    </h3>
-                    <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                      Wizard completo com upload de logo, cores automática e
-                      hero do nicho.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={abrirPreviaDetalhada}
-                    className={btnDark}
-                  >
-                    <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
-                    Abrir Prévia Detalhada
-                  </button>
-                </div>
-              </div>
-
-              <div className={`${card} p-6 sm:p-8`}>
-                <p className={labelMuted}>Script WhatsApp · 2 modos</p>
-                <h3 className={`mt-1 text-[17px] font-semibold ${titleTight}`}>
-                  Explique Prévia Rápida vs Detalhada
-                </h3>
-                <div className="mt-3 max-h-40 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-600">
-                  {whatsappModosScript}
-                </div>
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void copyText("wa-modos", whatsappModosScript)
-                    }
-                    className={`flex-1 ${btnGhost}`}
-                  >
-                    {copiedKey === "wa-modos" ? (
-                      <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                    ) : (
-                      <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                    )}
-                    {copiedKey === "wa-modos"
-                      ? "Copiado"
-                      : "Copiar script WhatsApp"}
-                  </button>
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(whatsappModosScript)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={`flex-1 ${btnBlue}`}
-                  >
-                    <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                    Abrir WhatsApp
-                  </a>
-                </div>
-              </div>
-
-              <div className={`${card} p-6 sm:p-8`}>
-                <p className={labelMuted}>Link de indicação</p>
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <input
-                    readOnly
-                    value={referralLink}
-                    className={`${inputApple} font-mono text-[13px]`}
-                    aria-label="Link de indicação"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void copyText("link", referralLink)}
-                    className={btnGhost}
-                  >
-                    {copiedKey === "link" ? (
-                      <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                    ) : (
-                      <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                    )}
-                    {copiedKey === "link" ? "Copiado" : "Copiar"}
-                  </button>
-                </div>
-                {detalhadaLink ? (
-                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <span className="text-[13px] text-zinc-500">contas / semana</span>
+                    </div>
                     <input
-                      readOnly
-                      value={detalhadaLink}
-                      className={`${inputApple} font-mono text-[13px]`}
-                      aria-label="Link prévia detalhada"
+                      type="range"
+                      min={1}
+                      max={20}
+                      step={1}
+                      value={sitesSemana}
+                      onChange={(e) => setSitesSemana(Number(e.target.value))}
+                      className="mt-3 w-full accent-[#18181B]"
+                      aria-label="Contas por semana"
                     />
+                    <p className="mt-3 text-[14px] text-zinc-500">
+                      <span className="font-medium tabular-nums text-zinc-900">
+                        {sitesSemana}/sem = {ganhosMes.sitesMes}/mês = {ganhosMes.label}
+                      </span>
+                      <span className="mt-1 block text-[12px]">
+                        × {ganhosMes.comissaoLabel} ({vipDisplayName(nivelAtual)})
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
+            {/* TAB: Minhas Prévias & Clientes */}
+            {dashTab === "previas" ? (
+              <section className="space-y-4">
+                <div className={`${card} overflow-hidden`}>
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-3.5">
+                    <div>
+                      <p className={`text-[16px] font-semibold ${titleTight}`}>
+                        Minhas Prévias
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-zinc-500">
+                        Status PREVIEW · comissão e ref preservados
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => void copyText("link-det", detalhadaLink)}
-                      className={btnGhost}
+                      onClick={() => {
+                        setLastPrevia(null);
+                        setPreviaModalOpen(true);
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[13px] font-medium text-white"
                     >
-                      {copiedKey === "link-det" ? (
-                        <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                      ) : (
-                        <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                      )}
-                      {copiedKey === "link-det" ? "Copiado" : "Copiar detalhada"}
+                      <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
+                      Nova prévia
                     </button>
                   </div>
-                ) : null}
-              </div>
-
-              <div className={`${card} p-6 sm:p-8`}>
-                <p className={labelMuted}>WhatsApp por nome da loja</p>
-                <h3 className={`mt-1 text-[17px] font-semibold ${titleTight}`}>
-                  Mensagem personalizada
-                </h3>
-                <label className="mt-4 block text-[13px] text-zinc-500">
-                  Nome da loja
-                  <input
-                    value={lojaNome}
-                    onChange={(e) => setLojaNome(e.target.value)}
-                    placeholder="Ex.: Burger do Zé"
-                    className={`mt-1.5 ${inputApple}`}
-                  />
-                </label>
-                <div className="mt-3 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[14px] leading-relaxed text-zinc-500">
-                  {whatsappProspectMsg}
+                  {previas.length === 0 ? (
+                    <p className="px-5 py-8 text-center text-[14px] text-zinc-500">
+                      Nenhuma prévia ainda. Monte em segundos e envie no WhatsApp.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-black/[0.04]">
+                      {previas.map((p) => (
+                        <li
+                          key={p.id}
+                          className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="size-2.5 shrink-0 rounded-full"
+                                style={{ background: p.corPrimaria || "#18181B" }}
+                                aria-hidden
+                              />
+                              <p className="truncate font-medium text-zinc-900">
+                                {p.nome_empresa}
+                              </p>
+                            </div>
+                            <p className="mt-1 text-[12px] text-zinc-500">
+                              {p.nichoLabel}
+                              {p.cidade ? ` · ${p.cidade}` : ""} · {p.created_label}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyText(
+                                  `previa-${p.id}`,
+                                  absoluteLink(p.link_previa),
+                                )
+                              }
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                            >
+                              {copiedKey === `previa-${p.id}` ? (
+                                <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              ) : (
+                                <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              )}
+                              Copiar link
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyText(
+                                  `wa-${p.id}`,
+                                  whatsappMsgForPrevia(p),
+                                )
+                              }
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                            >
+                              {copiedKey === `wa-${p.id}` ? (
+                                <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              ) : (
+                                <MessageCircle className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              )}
+                              Copiar WhatsApp
+                            </button>
+                            <Link
+                              href={p.link_previa}
+                              target="_blank"
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                            >
+                              <Eye className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              Visualizar
+                            </Link>
+                            <Link
+                              href={p.link_wizard}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-zinc-900 px-3 text-[12px] font-medium text-white"
+                            >
+                              Preencher passo a passo
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyText(
+                                  `ativar-${p.id}`,
+                                  absoluteLink(p.link_ativar),
+                                )
+                              }
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                            >
+                              {copiedKey === `ativar-${p.id}` ? (
+                                <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              ) : (
+                                <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              )}
+                              Enviar link cliente finalizar
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+
+                <div className={`${card} overflow-hidden`}>
+                  <div className="border-b border-black/[0.06] px-5 py-3.5">
+                    <p className={`text-[16px] font-semibold ${titleTight}`}>
+                      Carteira de indicados
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-left text-[14px]">
+                      <thead>
+                        <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
+                          <th className="px-5 py-3">Empresa</th>
+                          <th className="px-5 py-3">Domínio</th>
+                          <th className="px-5 py-3">Status</th>
+                          <th className="px-5 py-3">Preview</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(payload?.clientes || []).length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={4}
+                              className="px-5 py-8 text-center text-zinc-500"
+                            >
+                              Nenhum indicado ainda. Use o WhatsApp ou crie a prévia.
+                            </td>
+                          </tr>
+                        ) : (
+                          payload!.clientes.map((row) => (
+                            <tr
+                              key={row.id}
+                              className="border-b border-black/[0.04] text-zinc-900"
+                            >
+                              <td className="px-5 py-3.5 font-medium">
+                                {row.nome_empresa}
+                              </td>
+                              <td className="px-5 py-3.5 text-zinc-500">
+                                {row.dominio}
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <span
+                                  className={`text-[13px] ${
+                                    row.status_pagamento === "ativo"
+                                      ? "text-zinc-900"
+                                      : "text-zinc-500"
+                                  }`}
+                                >
+                                  {statusClienteLabel(row, comissaoLabel)}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <Link
+                                  href={`/preview/${row.id}`}
+                                  className="text-zinc-900 underline-offset-2 hover:underline"
+                                >
+                                  Abrir
+                                </Link>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
+            {/* TAB: VIP & Ranking — 7 VIP + ranking 5 cols */}
+            {dashTab === "vip" ? (
+              <section className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
+                  {vipNiveis.map((nivel) => {
+                    const unlocked = vendasAtivadas >= nivel.minVendas;
+                    const current = nivel.id === nivelAtual.id;
+                    const claimed = resgatados.has(nivel.id);
+                    const faixa =
+                      nivel.maxVendas == null
+                        ? `${nivel.minVendas}+`
+                        : nivel.id === 1
+                          ? "0–4"
+                          : `${nivel.minVendas}–${nivel.maxVendas - 1}`;
+                    const bonus = VIP_BONUS_CENTAVOS[nivel.id as VipNivelId];
+                    const pct = nivelProgressPct(
+                      nivel,
+                      vendasAtivadas,
+                      nivelAtual.id,
+                    );
+                    return (
+                      <div
+                        key={nivel.id}
+                        className={`${card} flex flex-col p-4 ${
+                          current ? "ring-2 ring-zinc-900/20" : ""
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-1">
+                          <div>
+                            <p className={`text-[15px] font-semibold ${titleTight}`}>
+                              {vipDisplayName(nivel)}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">
+                              {nivel.metal}
+                            </p>
+                          </div>
+                          {claimed ? (
+                            <span className="rounded-full bg-zinc-900/5 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
+                              Resgatado
+                            </span>
+                          ) : unlocked ? (
+                            <span className="rounded-full bg-black/[0.04] px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
+                              Ativo
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
+                          <div
+                            className="h-full rounded-full bg-[#18181B] transition-[width] duration-500"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <dl className="mt-3 space-y-1.5 text-[12px]">
+                          <div className="flex justify-between gap-1">
+                            <dt className="text-zinc-500">Contas</dt>
+                            <dd className="tabular-nums text-zinc-900">{faixa}</dd>
+                          </div>
+                          <div className="flex justify-between gap-1">
+                            <dt className="text-zinc-500">Comissão</dt>
+                            <dd className="tabular-nums font-medium text-zinc-900">
+                              {formatBRLFromCentavos(nivel.comissaoCentavos)}
+                            </dd>
+                          </div>
+                          <div className="flex justify-between gap-1">
+                            <dt className="text-zinc-500">Bônus</dt>
+                            <dd className="text-right tabular-nums text-zinc-900">
+                              {bonus == null
+                                ? "Kit Pro"
+                                : formatBRLFromCentavos(bonus)}
+                            </dd>
+                          </div>
+                        </dl>
+                        <p className="mt-2 flex-1 text-[11px] leading-relaxed text-zinc-500">
+                          {nivel.recompensa}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {showResgateBtn && nextClaimNivel ? (
                   <button
                     type="button"
-                    onClick={() => void copyText("wa-msg", whatsappProspectMsg)}
-                    className={`flex-1 ${btnGhost}`}
+                    disabled={vipLoading}
+                    onClick={() => void resgatarVip(nextClaimNivel)}
+                    className={btnBlue}
                   >
-                    {copiedKey === "wa-msg" ? (
-                      <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                    {vipLoading ? (
+                      <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
                     ) : (
-                      <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                      <ArrowUpRight className="size-4" strokeWidth={1.5} aria-hidden />
                     )}
-                    {copiedKey === "wa-msg" ? "Copiado" : "Copiar mensagem"}
+                    Resgatar Prêmio
+                    <span className="tabular-nums opacity-80">
+                      · VIP {nextClaimNivel}
+                    </span>
                   </button>
-                  <a
-                    href={whatsappProspectUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={`flex-1 ${btnBlue}`}
-                  >
-                    <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                    Abrir WhatsApp
-                  </a>
-                </div>
-              </div>
+                ) : null}
 
-              <div className={`${card} p-6 sm:p-8`}>
-                <p className={labelMuted}>Simulador de volume</p>
-                <div className="mt-3 flex items-end justify-between gap-3">
-                  <span
-                    className={`text-[36px] font-semibold tabular-nums ${titleTight}`}
+                <div>
+                  <h2
+                    className={`flex items-center gap-2 text-[18px] font-semibold ${titleTight}`}
                   >
-                    {sitesSemana}
-                  </span>
-                  <span className="text-[13px] text-zinc-500">
-                    contas / semana
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={20}
-                  step={1}
-                  value={sitesSemana}
-                  onChange={(e) => setSitesSemana(Number(e.target.value))}
-                  className="mt-3 w-full accent-[#18181B]"
-                  aria-label="Contas por semana"
-                />
-                <p className="mt-4 text-[15px] text-zinc-500">
-                  <span className="font-medium tabular-nums text-zinc-900">
-                    {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
-                    {ganhosMes.label}
-                  </span>
-                  <span className="mt-1 block text-[13px]">
-                    × {ganhosMes.comissaoLabel} ({vipDisplayName(nivelAtual)})
-                  </span>
-                </p>
-              </div>
-
-              <div className={`${card} overflow-hidden`}>
-                <div className="border-b border-black/[0.06] px-6 py-4">
-                  <p className={`text-[17px] font-semibold ${titleTight}`}>
-                    Carteira de indicados
+                    <Trophy className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                    Ranking Top 10
+                  </h2>
+                  <p className={`mt-1 ${labelMuted}`}>
+                    {ranking?.mesLabel || "Este mês"} ·{" "}
+                    {podioMeta
+                      .map(
+                        (p) =>
+                          `${p.posicao}º ${p.premioLabel || formatBRLFromCentavos(p.premioCentavos)}`,
+                      )
+                      .join(" · ")}
+                    {ranking?.source === "demo" ? " · amostra" : ""}
                   </p>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full text-left text-[14px]">
-                    <thead>
-                      <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
-                        <th className="px-5 py-3">Empresa</th>
-                        <th className="px-5 py-3">Domínio</th>
-                        <th className="px-5 py-3">Status</th>
-                        <th className="px-5 py-3">Preview</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(payload?.clientes || []).length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={4}
-                            className="px-5 py-8 text-center text-zinc-500"
-                          >
-                            Nenhum indicado ainda. Use o WhatsApp ou crie a
-                            prévia.
-                          </td>
+
+                <div className={`${card} overflow-hidden`}>
+                  <div className="grid grid-cols-3 gap-px border-b border-black/[0.06] bg-black/[0.04]">
+                    {podioMeta.map((p) => (
+                      <div key={p.posicao} className="bg-white px-3 py-3 text-center">
+                        <p className="text-[11px] font-medium text-zinc-500">
+                          {p.posicao}º
+                        </p>
+                        <p className="mt-1 text-[15px] font-semibold tabular-nums tracking-tight text-zinc-900">
+                          {p.premioLabel ||
+                            formatBRLFromCentavos(p.premioCentavos)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-left text-[14px]">
+                      <thead>
+                        <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
+                          <th className="px-4 py-3">#</th>
+                          <th className="px-4 py-3">Parceiro</th>
+                          <th className="px-4 py-3">VIP</th>
+                          <th className="px-4 py-3">Contas</th>
+                          <th className="px-4 py-3">Volume</th>
                         </tr>
-                      ) : (
-                        payload!.clientes.map((row) => (
-                          <tr
-                            key={row.id}
-                            className="border-b border-black/[0.04] text-zinc-900"
-                          >
-                            <td className="px-5 py-3.5 font-medium">
-                              {row.nome_empresa}
+                      </thead>
+                      <tbody>
+                        {rankingRows.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={5}
+                              className="px-4 py-10 text-center text-zinc-500"
+                            >
+                              Ranking ainda sem dados neste mês.
                             </td>
-                            <td className="px-5 py-3.5 text-zinc-500">
-                              {row.dominio}
-                            </td>
-                            <td className="px-5 py-3.5">
-                              <span
-                                className={`text-[13px] ${
-                                  row.status_pagamento === "ativo"
-                                    ? "text-zinc-900"
+                          </tr>
+                        ) : (
+                          rankingRows.map((row) => (
+                            <tr
+                              key={`${row.posicao}-${row.codigo}`}
+                              className={`border-b border-black/[0.04] ${
+                                row.isYou ? "bg-zinc-900/5" : ""
+                              }`}
+                            >
+                              <td
+                                className={`px-4 py-3 tabular-nums ${
+                                  row.posicao <= 3
+                                    ? "font-semibold text-zinc-900"
                                     : "text-zinc-500"
                                 }`}
                               >
-                                {statusClienteLabel(row, comissaoLabel)}
-                              </span>
-                            </td>
-                            <td className="px-5 py-3.5">
-                              <Link
-                                href={`/preview/${row.id}`}
-                                className="text-zinc-900 underline-offset-2 hover:underline"
-                              >
-                                Abrir
-                              </Link>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                                {row.posicao}
+                              </td>
+                              <td className="px-4 py-3 text-zinc-900">
+                                {row.nome}
+                                {row.isYou ? (
+                                  <span className="ml-1.5 text-[12px] text-zinc-900">
+                                    você
+                                  </span>
+                                ) : null}
+                                {row.isDemo ? (
+                                  <span className="ml-1.5 text-[11px] uppercase tracking-wide text-zinc-500">
+                                    demo
+                                  </span>
+                                ) : null}
+                                <span className="mt-0.5 block text-[12px] text-zinc-500">
+                                  {row.cidade}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-[13px] text-zinc-900">
+                                {/^VIP/i.test(row.vipLabel)
+                                  ? row.vipLabel
+                                  : `VIP ${row.vipNivel}`}
+                              </td>
+                              <td className="px-4 py-3 tabular-nums text-zinc-900">
+                                {row.sitesVendidos}
+                              </td>
+                              <td className="px-4 py-3 tabular-nums text-zinc-900">
+                                {row.faturamentoLabel}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+              </section>
+            ) : null}
 
-              <div className="space-y-3">
-                <p className={labelMuted}>Scripts comerciais</p>
-                {SCRIPTS_VENDA.map((script) => (
-                  <div key={script.id} className={`${card} p-6 sm:p-8`}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className={`text-[15px] font-semibold ${titleTight}`}>
-                        {script.titulo}
-                      </h3>
+            {/* TAB: Guia & Pix */}
+            {dashTab === "guia" ? (
+              <section className="grid gap-4 lg:grid-cols-2">
+                <div className="space-y-3">
+                  <div>
+                    <h2 className={`text-[18px] font-semibold ${titleTight}`}>
+                      Guia Rápido para Maximizar Suas Vendas
+                    </h2>
+                    <p className={`mt-1 ${labelMuted}`}>
+                      Playbook em 4 passos — da rua à bola de neve VIP
+                    </p>
+                  </div>
+                  <ol className="space-y-3">
+                    {[
+                      {
+                        n: "1",
+                        icon: MapPin,
+                        title: "Prospecte no iFood e no Maps",
+                        body: "Liste restaurantes e comércios locais no iFood e Google Maps. Aborde com o script pronto e seu ?ref=.",
+                      },
+                      {
+                        n: "2",
+                        icon: Zap,
+                        title: "Mostre a Prévia Rápida",
+                        body: "Em segundos monte um site fictício do nicho e envie no WhatsApp — o dono vê o valor na hora.",
+                      },
+                      {
+                        n: "3",
+                        icon: Wand2,
+                        title: "Feche com a Prévia Detalhada",
+                        body: "Peça a logo, abra /?ref=CODIGO&modo=detalhada e mostre a paleta automática + hero do negócio.",
+                      },
+                      {
+                        n: "4",
+                        icon: Snowflake,
+                        title: "Bola de neve VIP",
+                        body: "Cada ativação sobe seu VIP (1–7). Reinvista comissões em mais abordagens e multiplique o ranking.",
+                      },
+                    ].map((step) => {
+                      const Icon = step.icon;
+                      return (
+                        <li
+                          key={step.n}
+                          className={`${card} flex gap-3 p-4 sm:p-5`}
+                        >
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[12px] font-semibold text-white">
+                            {step.n}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-zinc-900">
+                              <Icon
+                                className="size-3.5 text-zinc-500"
+                                strokeWidth={1.5}
+                                aria-hidden
+                              />
+                              {step.title}
+                            </p>
+                            <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                              {step.body}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+
+                <div className={`${card} space-y-5 p-5 sm:p-6`}>
+                  <div>
+                    <h2 className={`text-[16px] font-semibold ${titleTight}`}>
+                      Chave Pix
+                    </h2>
+                    <p className={`mt-1 ${labelMuted}`}>
+                      Necessária para transferências e resgates.
+                    </p>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-[9rem_1fr_auto]">
+                      <select
+                        value={pixTipo}
+                        onChange={(e) => setPixTipo(e.target.value as PixTipo | "")}
+                        className={inputApple}
+                      >
+                        <option value="">Tipo</option>
+                        {PIX_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        value={pixChave}
+                        onChange={(e) => setPixChave(e.target.value)}
+                        placeholder="Sua chave Pix"
+                        className={inputApple}
+                      />
                       <button
                         type="button"
-                        onClick={() => void copyText(script.id, script.texto)}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-zinc-500 transition hover:bg-black/[0.04] hover:text-zinc-900"
+                        disabled={savingPix}
+                        onClick={() => void savePix()}
+                        className={btnDark}
                       >
-                        {copiedKey === script.id ? (
-                          <Check
-                            className="size-3.5 text-zinc-900"
-                            strokeWidth={1.5}
-                            aria-hidden
-                          />
+                        {savingPix ? (
+                          <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
                         ) : (
-                          <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
+                          "Salvar"
                         )}
-                        {copiedKey === script.id ? "Copiado" : "Copiar"}
                       </button>
                     </div>
-                    <pre className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-afiliado-sans)] text-[14px] leading-relaxed text-zinc-500">
-                      {script.texto}
-                    </pre>
                   </div>
-                ))}
-              </div>
-            </section>
+
+                  <div className="border-t border-black/[0.06] pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className={labelMuted}>Saque</p>
+                        <p className={`mt-1 text-[22px] font-semibold tabular-nums ${titleTight}`}>
+                          {stats?.saldoLabel || "R$ 0,00"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={saqueLoading || !podeSacar}
+                        onClick={() => void solicitarSaque()}
+                        className={btnDark}
+                      >
+                        {saqueLoading ? (
+                          <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                        ) : (
+                          <Wallet className="size-4" strokeWidth={1.5} aria-hidden />
+                        )}
+                        Transferir via Pix
+                      </button>
+                    </div>
+                    {saqueHint ? (
+                      <p className="mt-2 text-[12px] text-zinc-500">{saqueHint}</p>
+                    ) : (
+                      <p className="mt-2 text-[12px] text-zinc-500">
+                        Pronto para transferência · chave Pix cadastrada.
+                      </p>
+                    )}
+                  </div>
+
+                  {payload?.saques && payload.saques.length > 0 && (
+                    <ul className="space-y-2 border-t border-black/[0.06] pt-4 text-[14px]">
+                      {payload.saques.slice(0, 5).map((s) => (
+                        <li
+                          key={s.id}
+                          className="flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <span className="tabular-nums text-zinc-900">
+                            {formatBRLFromCentavos(s.valor_centavos)}
+                          </span>
+                          <span className="text-[12px] text-zinc-500">
+                            {s.status === "solicitado"
+                              ? "Solicitado — até 24h"
+                              : s.status === "pago"
+                                ? "Pago"
+                                : s.status}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {timeline.length > 0 && (
+                    <div className="border-t border-black/[0.06] pt-4">
+                      <p className={labelMuted}>Movimentação recente</p>
+                      <ol className="mt-3 space-y-2">
+                        {timeline.slice(0, 8).map((item) => (
+                          <li
+                            key={item.id}
+                            className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[13px] ${toneClass[item.tone]}`}
+                          >
+                            <div className="min-w-0">
+                              <p className="font-medium">{item.title}</p>
+                              <p className="mt-0.5 text-[12px] opacity-70">
+                                {item.subtitle}
+                              </p>
+                            </div>
+                            {item.when ? (
+                              <span className="shrink-0 text-[11px] opacity-60">
+                                {item.when}
+                              </span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </div>
+              </section>
+            ) : null}
           </>
         )}
       </main>
