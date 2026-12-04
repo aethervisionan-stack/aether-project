@@ -439,11 +439,10 @@ export function pricingForAfiliadoRef(
         ativacaoLabel:
           "Ativação + Endereço Gratuito Incluso (sualoja.vitrineapp.com.br) + SSL",
         ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} no subdomínio grátis (plataforma retém R$ 15; você ${lucro}) e R$ 50/mês após 30 dias.`,
-        checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço grátis incluso + SSL). A mensalidade de R$ 50 começa em 30 dias no cartão.`,
+        checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço grátis incluso + SSL). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
         bannerHtmlParts: {
           preco,
-          detalhe:
-            "Endereço Gratuito Incluso (*.vitrineapp.com.br) + SSL — depois R$ 50/mês",
+          detalhe: `Endereço Gratuito Incluso (*.vitrineapp.com.br) + SSL · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
         },
       };
     }
@@ -471,11 +470,10 @@ export function pricingForAfiliadoRef(
       ativacaoLabel:
         "Ativação + Domínio Oficial Exclusivo .com.br (1º Ano) + Suporte",
       ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} (domínio .com.br + taxas + comissão ${comissaoLabel}) e R$ 50/mês após 30 dias. Piso R$ 120.`,
-      checkoutSubmitMessage: `Hoje você paga ${preco} (Ativação + Domínio .com.br 1º ano + Suporte). A mensalidade de R$ 50 começa em 30 dias no cartão.`,
+      checkoutSubmitMessage: `Hoje você paga ${preco} (Ativação + Domínio .com.br 1º ano + Suporte). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
       bannerHtmlParts: {
         preco,
-        detalhe:
-          "Domínio Oficial Exclusivo .com.br (1º Ano) + Suporte — depois R$ 50/mês",
+        detalhe: `Domínio Oficial Exclusivo .com.br (1º Ano) + Suporte · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
       },
     };
   }
@@ -492,11 +490,11 @@ export function pricingForAfiliadoRef(
       retencaoPlataformaCentavos: RETENCAO_SUBDOMINIO_CENTAVOS,
       vipNivel: null,
       ativacaoLabel: "Ativação + endereço grátis incluso",
-      ativacaoDescricao: `Ativação ${preco} no subdomínio grátis (SSL incluso) e R$ 50/mês após 30 dias.`,
-      checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço grátis). A mensalidade de R$ 50 começa em 30 dias no cartão.`,
+      ativacaoDescricao: `Ativação ${preco} no subdomínio grátis (SSL incluso) e + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias.`,
+      checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço grátis). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
       bannerHtmlParts: {
         preco,
-        detalhe: "Endereço grátis *.vitrineapp.com.br + SSL — depois R$ 50/mês",
+        detalhe: `Endereço grátis *.vitrineapp.com.br + SSL · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
       },
     };
   }
@@ -510,12 +508,11 @@ export function pricingForAfiliadoRef(
     retencaoPlataformaCentavos: RETENCAO_DOMINIO_PROPRIO_CENTAVOS,
     vipNivel: null,
     ativacaoLabel: "Ativação + registro do domínio",
-    ativacaoDescricao: "Ativação R$ 150 (domínio incluso) e R$ 50/mês após 30 dias.",
-    checkoutSubmitMessage:
-      "Hoje você paga R$ 150 (ativação + domínio). A mensalidade de R$ 50 começa em 30 dias no cartão.",
+    ativacaoDescricao: `Ativação R$ 150 (domínio incluso) e + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias.`,
+    checkoutSubmitMessage: `Hoje você paga R$ 150 (ativação + domínio). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
     bannerHtmlParts: {
       preco: "R$ 150",
-      detalhe: "1º mês + registro do domínio — depois R$ 50/mês",
+      detalhe: `Registro do domínio · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
     },
   };
 }

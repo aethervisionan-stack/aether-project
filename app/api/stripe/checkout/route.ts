@@ -163,10 +163,12 @@ export async function POST(request: Request) {
       client_reference_id: siteId,
       metadata,
       subscription_data: {
+        // Same 30-day trial + R$50/mês for BOTH tipo_dominio options.
         trial_period_days: 30,
         metadata: {
           siteId,
           dominio,
+          tipo_dominio: tipoDominio,
           ...(pricing.afiliadoAtivo
             ? {
                 afiliado_ref: afiliadoRef,
@@ -184,10 +186,12 @@ export async function POST(request: Request) {
             product_data: {
               name: pricing.afiliadoAtivo
                 ? `${pricing.ativacaoLabel} — ${dominio}`
-                : `Ativação + registro do domínio ${dominio}`,
+                : tipoDominio === "subdominio_gratis"
+                  ? `Ativação + endereço grátis ${dominio}`
+                  : `Ativação + registro do domínio ${dominio}`,
               description: pricing.afiliadoAtivo
-                ? `Via parceiro ${afiliadoRef} · ${nomeEmpresa}`
-                : `Setup e 1º mês para ${nomeEmpresa}`,
+                ? `Via parceiro ${afiliadoRef} · ${nomeEmpresa} · retenção R$ ${(pricing.retencaoPlataformaCentavos / 100).toFixed(0)}`
+                : `Setup para ${nomeEmpresa} (${tipoDominio})`,
             },
           },
         },
@@ -195,11 +199,16 @@ export async function POST(request: Request) {
           quantity: 1,
           price_data: {
             currency: "brl",
+            // PRECO_MENSAL_CENTAVOS (R$50) — applies to subdominio_gratis AND dominio_proprio
             unit_amount: pricing.mensalCentavos,
             recurring: { interval: "month" },
             product_data: {
-              name: "Manutenção mensal do site",
-              description: `Hospedagem e painel — ${nomeEmpresa}`,
+              name: "Manutenção mensal do site (R$ 50,00/mês após 30 dias)",
+              description: `Hospedagem e painel — ${nomeEmpresa} · trial 30 dias · válido para ${
+                tipoDominio === "subdominio_gratis"
+                  ? "endereço grátis"
+                  : "domínio .com.br"
+              }`,
             },
           },
         },

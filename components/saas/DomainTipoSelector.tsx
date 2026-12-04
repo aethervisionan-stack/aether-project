@@ -6,10 +6,14 @@ import {
   COMISSAO_SUBDOMINIO_PISO_CENTAVOS,
   PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,
   PISO_ATIVACAO_SUBDOMINIO_CENTAVOS,
+  PRECO_MENSAL_CENTAVOS,
   RETENCAO_DOMINIO_PROPRIO_CENTAVOS,
   RETENCAO_SUBDOMINIO_CENTAVOS,
   formatBRLFromCentavos,
 } from "@/lib/saas/afiliados";
+
+const MENSAL_APOS_30 =
+  `+ ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`;
 
 type Props = {
   value: TipoDominio;
@@ -31,9 +35,9 @@ const OPTIONS: {
     title: "Endereço Gratuito Incluso",
     example: "sualoja.vitrineapp.com.br",
     bullets: [
-      `${formatBRLFromCentavos(0)} de registro`,
-      "SSL incluso",
-      `Afiliado vende a partir de ${formatBRLFromCentavos(PISO_ATIVACAO_SUBDOMINIO_CENTAVOS)}`,
+      `Ativação desde ${formatBRLFromCentavos(PISO_ATIVACAO_SUBDOMINIO_CENTAVOS)}`,
+      `Retenção plataforma ${formatBRLFromCentavos(RETENCAO_SUBDOMINIO_CENTAVOS)} · SSL incluso · ${formatBRLFromCentavos(0)} registro`,
+      MENSAL_APOS_30,
     ],
   },
   {
@@ -41,9 +45,9 @@ const OPTIONS: {
     title: "Domínio Oficial Exclusivo",
     example: "sualoja.com.br",
     bullets: [
-      "Registro .com.br (1 ano)",
-      `Retenção plataforma ${formatBRLFromCentavos(RETENCAO_DOMINIO_PROPRIO_CENTAVOS)} (Registro.br + taxas)`,
-      `Piso afiliado ${formatBRLFromCentavos(PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS)}`,
+      `Ativação piso ${formatBRLFromCentavos(PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS)}`,
+      `Retenção ${formatBRLFromCentavos(RETENCAO_DOMINIO_PROPRIO_CENTAVOS)} + registro .com.br 1 ano`,
+      MENSAL_APOS_30,
     ],
   },
 ];
@@ -103,16 +107,15 @@ export function DomainTipoSelector({
                   <li key={b}>· {b}</li>
                 ))}
               </ul>
-              {showAfiliadoEconomics && opt.id === "subdominio_gratis" ? (
+              {showAfiliadoEconomics ? (
                 <p
                   className={`mt-2 text-[11px] leading-relaxed ${
                     selected ? "text-emerald-200" : "text-emerald-700"
                   }`}
                 >
-                  Plataforma retém{" "}
-                  {formatBRLFromCentavos(RETENCAO_SUBDOMINIO_CENTAVOS)}; resto
-                  ao afiliado (desde{" "}
-                  {formatBRLFromCentavos(COMISSAO_SUBDOMINIO_PISO_CENTAVOS)}).
+                  {opt.id === "subdominio_gratis"
+                    ? `Lucro afiliado desde ${formatBRLFromCentavos(COMISSAO_SUBDOMINIO_PISO_CENTAVOS)} · ${MENSAL_APOS_30} (igual nos dois planos).`
+                    : `Lucro afiliado = ativação − retenção ${formatBRLFromCentavos(RETENCAO_DOMINIO_PROPRIO_CENTAVOS)} · ${MENSAL_APOS_30} (igual nos dois planos).`}
                 </p>
               ) : null}
             </button>

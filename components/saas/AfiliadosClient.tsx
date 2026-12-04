@@ -44,6 +44,7 @@ import {
   PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,
   PISO_ATIVACAO_SUBDOMINIO_CENTAVOS,
   PODIO_PREMIOS,
+  PRECO_MENSAL_CENTAVOS,
   pricingForAfiliadoRef,
   readConviteParceiroClient,
   RETENCAO_DOMINIO_PROPRIO_CENTAVOS,
@@ -1614,7 +1615,8 @@ Qual prefere ver primeiro?`;
                           Opção A · Subdomínio grátis
                         </p>
                         <p className="mt-1 text-[14px] font-semibold text-zinc-900">
-                          Piso {formatBRLFromCentavos(PISO_ATIVACAO_SUBDOMINIO_CENTAVOS)}
+                          Ativação piso{" "}
+                          {formatBRLFromCentavos(PISO_ATIVACAO_SUBDOMINIO_CENTAVOS)}
                           <span className="font-normal text-zinc-500">
                             {" "}
                             · retenção{" "}
@@ -1623,11 +1625,16 @@ Qual prefere ver primeiro?`;
                             {formatBRLFromCentavos(COMISSAO_SUBDOMINIO_PISO_CENTAVOS)}
                           </span>
                         </p>
+                        <p className="mt-1 text-[12px] font-medium text-zinc-700">
+                          + {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30
+                          dias (Stripe subscription · trial 30d)
+                        </p>
                         <p className="mt-1 text-[12px] text-zinc-500">
                           {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
                           <span className="font-medium text-zinc-800">
                             {ganhosMes.label}
-                          </span>
+                          </span>{" "}
+                          em comissões de ativação
                         </p>
                       </div>
                       <div className="rounded-2xl border border-black/[0.06] bg-[#F5F5F7]/80 px-3.5 py-3">
@@ -1635,13 +1642,18 @@ Qual prefere ver primeiro?`;
                           Opção B · Domínio .com.br
                         </p>
                         <p className="mt-1 text-[14px] font-semibold text-zinc-900">
-                          Piso {formatBRLFromCentavos(PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS)}
+                          Ativação piso{" "}
+                          {formatBRLFromCentavos(PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS)}
                           <span className="font-normal text-zinc-500">
                             {" "}
                             · retenção{" "}
                             {formatBRLFromCentavos(RETENCAO_DOMINIO_PROPRIO_CENTAVOS)} ·
                             seu VIP {ganhosMes.comissaoLabelDom}/venda
                           </span>
+                        </p>
+                        <p className="mt-1 text-[12px] font-medium text-zinc-700">
+                          + {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30
+                          dias (Stripe subscription · trial 30d)
                         </p>
                         <p className="mt-1 text-[12px] text-zinc-500">
                           {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
