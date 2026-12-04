@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const nivel = Number(body.nivel);
     if (!Number.isInteger(nivel) || nivel < 1 || nivel > 7) {
       return NextResponse.json(
-        { error: "Informe um patamar válido (Tier I–VII)." },
+        { error: "Informe um patamar válido (VIP 1–7)." },
         { status: 400 },
       );
     }
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       nivel,
       recompensa: meta?.recompensa || "",
       status: "solicitado",
-      message: `Resgate ${meta?.nome || `Tier ${nivel}`} solicitado via Pix — ${meta?.recompensa || "bonificação"}. Pagamento/envio em até 48h úteis.`,
+      message: `Resgate ${meta?.nome || `VIP ${nivel}`} solicitado via Pix — ${meta?.recompensa || "prêmio"}. Pagamento/envio em até 48h úteis.`,
       ...result,
     });
   } catch (err) {

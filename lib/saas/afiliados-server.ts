@@ -488,11 +488,11 @@ export async function resgatarPremioVip(opts: {
   const progressoAntes = buildVipProgresso(vendasAtivadas, atuais);
   if (!progressoAntes.niveisDesbloqueados.includes(opts.nivel)) {
     throw new Error(
-      `Tier ${opts.nivel} ainda não foi desbloqueado. Ative mais contas.`,
+      `VIP ${opts.nivel} ainda não foi desbloqueado. Ative mais contas.`,
     );
   }
   if (atuais.some((r) => r.nivel === opts.nivel)) {
-    throw new Error(`Bonificação Tier ${opts.nivel} já foi resgatada.`);
+    throw new Error(`Prêmio VIP ${opts.nivel} já foi resgatado.`);
   }
 
   const novo: VipResgateRecord = {

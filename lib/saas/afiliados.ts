@@ -18,7 +18,7 @@ export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
 /** Monthly maintenance after 30-day trial (same for both paths) */
 export const PRECO_MENSAL_CENTAVOS = 5_000;
 
-/** Private Partners career tiers (I–VII) — activated sales + dynamic commission + bonuses */
+/** Partners career VIP 1–7 — activated sales + dynamic commission + bonuses */
 export type VipNivelId = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type VipNivel = {
@@ -37,75 +37,86 @@ export type VipNivel = {
 export const VIP_NIVEIS: readonly VipNivel[] = [
   {
     id: 1,
-    nome: "Tier I Associate",
+    nome: "VIP 1",
     metal: "Associate",
     minVendas: 0,
     maxVendas: 5,
     comissaoCentavos: 15_000,
-    recompensa: "Comissão R$ 150 · Kit Pro + Gerador IA",
-    accent: "#D4AF37",
+    recompensa: "Kit Pro + Gerador IA",
+    accent: "#0071E3",
   },
   {
     id: 2,
-    nome: "Tier II Senior Associate",
+    nome: "VIP 2",
     metal: "Senior Associate",
     minVendas: 5,
     maxVendas: 15,
     comissaoCentavos: 15_000,
-    recompensa: "Comissão R$ 150 · Bonificação +R$ 250",
-    accent: "#D4AF37",
+    recompensa: "Bonificação +R$ 250",
+    accent: "#0071E3",
   },
   {
     id: 3,
-    nome: "Tier III Executive",
+    nome: "VIP 3",
     metal: "Executive",
     minVendas: 15,
     maxVendas: 30,
     comissaoCentavos: 15_500,
-    recompensa: "Comissão R$ 155 · +R$ 600 + 1 licença vitalícia",
-    accent: "#D4AF37",
+    recompensa: "+R$ 600 + 1 licença vitalícia",
+    accent: "#0071E3",
   },
   {
     id: 4,
-    nome: "Tier IV Director",
+    nome: "VIP 4",
     metal: "Director",
     minVendas: 30,
     maxVendas: 60,
     comissaoCentavos: 16_000,
-    recompensa: "Comissão R$ 160 · Bonificação +R$ 1.500",
-    accent: "#D4AF37",
+    recompensa: "Bonificação +R$ 1.500",
+    accent: "#0071E3",
   },
   {
     id: 5,
-    nome: "Tier V Managing Director",
+    nome: "VIP 5",
     metal: "Managing Director",
     minVendas: 60,
     maxVendas: 120,
     comissaoCentavos: 16_500,
-    recompensa: "Comissão R$ 165 · Bonificação +R$ 3.500",
-    accent: "#D4AF37",
+    recompensa: "Bonificação +R$ 3.500",
+    accent: "#0071E3",
   },
   {
     id: 6,
-    nome: "Tier VI Senior Partner",
+    nome: "VIP 6",
     metal: "Senior Partner",
     minVendas: 120,
     maxVendas: 250,
     comissaoCentavos: 17_000,
-    recompensa: "Comissão R$ 170 · Bonificação +R$ 8.000",
-    accent: "#D4AF37",
+    recompensa: "Bonificação +R$ 8.000",
+    accent: "#0071E3",
   },
   {
     id: 7,
-    nome: "Tier VII Black Chairman",
+    nome: "VIP 7",
     metal: "Black Chairman",
     minVendas: 250,
     maxVendas: null,
     comissaoCentavos: 18_000,
-    recompensa: "Comissão R$ 180 · Bonificação +R$ 20.000",
-    accent: "#D4AF37",
+    recompensa: "Bonificação +R$ 20.000",
+    accent: "#0071E3",
   },
 ] as const;
+
+/** Bonus amounts in centavos for VIP 2–7 (VIP 1 is Kit Pro). */
+export const VIP_BONUS_CENTAVOS: Record<VipNivelId, number | null> = {
+  1: null,
+  2: 25_000,
+  3: 60_000,
+  4: 150_000,
+  5: 350_000,
+  6: 800_000,
+  7: 2_000_000,
+};
 
 /** Monthly ranking prizes (Top 1–3) — executive table, no medal emojis */
 export const PODIO_PREMIOS = [
