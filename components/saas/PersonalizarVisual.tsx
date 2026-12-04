@@ -354,7 +354,7 @@ export function PersonalizarVisual({
                   {saving
                     ? "Salvando…"
                     : savedAt
-                      ? "✅ Alterações salvas no ar!"
+                      ? "Alterações salvas no ar"
                       : dirty
                         ? "Alterações ainda não salvas"
                         : "Mudanças aparecem na prévia"}

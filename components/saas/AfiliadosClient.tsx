@@ -1,11 +1,11 @@
 "use client";
 
 import {
+  ArrowUpRight,
+  Briefcase,
   Check,
   Copy,
-  Crown,
   ExternalLink,
-  Gift,
   Loader2,
   MessageCircle,
   RefreshCw,
@@ -59,7 +59,6 @@ type RankingPayload = {
   rows: RankingAfiliadoRow[];
   podio: {
     posicao: 1 | 2 | 3;
-    emoji: string;
     label: string;
     premioCentavos: number;
     premioLabel: string;
@@ -86,6 +85,13 @@ const PIX_OPTIONS: { value: PixTipo; label: string }[] = [
 ];
 
 const VIP_LS_KEY = "afiliado_vip_resgates";
+
+const card =
+  "rounded-xl border border-zinc-800/80 bg-[#0F1015]";
+const sectionLabel =
+  "text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-500";
+const gold = "text-[#D4AF37]";
+const emerald = "text-[#10B981]";
 
 function readLocalVipResgates(codigo: string): VipResgateRecord[] {
   if (typeof window === "undefined") return [];
@@ -128,14 +134,14 @@ function statusClienteLabel(
 ): string {
   if (row.status_pagamento === "ativo") {
     if (row.comissao_status === "solicitado") {
-      return "Ativo • Saque solicitado";
+      return "Ativo · Saque solicitado";
     }
     if (row.comissao_status === "pago") {
-      return "Ativo • Comissão paga";
+      return "Ativo · Comissão paga";
     }
-    return `Ativo • ${comissaoLabel} Liberados`;
+    return `Ativo · ${comissaoLabel} liberados`;
   }
-  return "Em Negociação (Prévia criada)";
+  return "Em negociação (prévia)";
 }
 
 type TimelineItem = {
@@ -158,7 +164,7 @@ function buildTimeline(
     if (row.status_pagamento !== "ativo") {
       items.push({
         id: `neg-${row.id}`,
-        title: "Em Negociação (Prévia criada)",
+        title: "Em negociação",
         subtitle: row.nome_empresa,
         tone: "amber",
         when: row.created_label,
@@ -179,7 +185,7 @@ function buildTimeline(
     } else if (row.comissao_status === "solicitado") {
       items.push({
         id: `sol-${row.id}`,
-        title: "Saque Solicitado",
+        title: "Transferência solicitada",
         subtitle: `${row.nome_empresa} · ${valor}`,
         tone: "blue",
         when: row.created_label,
@@ -187,7 +193,7 @@ function buildTimeline(
     } else {
       items.push({
         id: `disp-${row.id}`,
-        title: `Disponível para Saque (${comissaoLabel})`,
+        title: `Disponível (${comissaoLabel})`,
         subtitle: row.nome_empresa,
         tone: "emerald",
         when: row.created_label,
@@ -202,8 +208,8 @@ function buildTimeline(
         s.status === "pago"
           ? "Pago"
           : s.status === "cancelado"
-            ? "Saque cancelado"
-            : "Saque Solicitado",
+            ? "Cancelado"
+            : "Transferência solicitada",
       subtitle: formatBRLFromCentavos(s.valor_centavos),
       tone: s.status === "pago" ? "slate" : "blue",
       when: s.created_at
@@ -216,10 +222,10 @@ function buildTimeline(
 }
 
 const toneClass: Record<TimelineItem["tone"], string> = {
-  amber: "border-amber-200 bg-amber-50 text-amber-950",
-  emerald: "border-emerald-200 bg-emerald-50 text-emerald-950",
-  blue: "border-blue-200 bg-blue-50 text-blue-950",
-  slate: "border-slate-200 bg-slate-50 text-slate-800",
+  amber: "border-zinc-700/80 bg-zinc-900/60 text-zinc-200",
+  emerald: "border-[#10B981]/25 bg-[#10B981]/5 text-[#10B981]",
+  blue: "border-zinc-700/80 bg-zinc-900/40 text-zinc-300",
+  slate: "border-zinc-800 bg-transparent text-zinc-400",
 };
 
 export function AfiliadosClient() {
@@ -358,7 +364,7 @@ export function AfiliadosClient() {
         afiliado?: AfiliadoRecord;
       };
       if (!res.ok) throw new Error(data.error || "Falha ao salvar Pix.");
-      setNotice("Chave Pix salva com sucesso.");
+      setNotice("Chave Pix salva.");
       await loadMe();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao salvar Pix.");
@@ -378,15 +384,15 @@ export function AfiliadosClient() {
         status?: string;
         valor_label?: string;
       };
-      if (!res.ok) throw new Error(data.error || "Falha ao solicitar saque.");
+      if (!res.ok) throw new Error(data.error || "Falha ao solicitar transferência.");
       setNotice(
-        `${data.status || "Solicitado — Pagamento em até 24h"}${
+        `${data.status || "Solicitado — pagamento em até 24h"}${
           data.valor_label ? ` · ${data.valor_label}` : ""
         }`,
       );
       await loadMe();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha no saque.");
+      setError(err instanceof Error ? err.message : "Falha na transferência.");
     } finally {
       setSaqueLoading(false);
     }
@@ -408,7 +414,7 @@ export function AfiliadosClient() {
         resgates?: VipResgateRecord[];
         warning?: string;
       };
-      if (!res.ok) throw new Error(data.error || "Falha ao resgatar VIP.");
+      if (!res.ok) throw new Error(data.error || "Falha ao resgatar bonificação.");
 
       const codigo = payload?.afiliado?.codigo || "";
       const next = mergeResgates(
@@ -421,11 +427,11 @@ export function AfiliadosClient() {
       setNotice(
         data.warning
           ? `${data.message || "Resgate solicitado."} ${data.warning}`
-          : data.message || "🎁 Resgate VIP solicitado via Pix.",
+          : data.message || "Resgate de bonificação solicitado via Pix.",
       );
       await loadMe();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha no resgate VIP.");
+      setError(err instanceof Error ? err.message : "Falha no resgate.");
     } finally {
       setVipLoading(false);
     }
@@ -439,8 +445,8 @@ export function AfiliadosClient() {
 
   if (!authChecked) {
     return (
-      <div className="flex items-center justify-center py-20 text-slate-500">
-        <Loader2 className="size-5 animate-spin" aria-hidden />
+      <div className="flex items-center justify-center py-20 text-zinc-500">
+        <Loader2 className="size-5 animate-spin" strokeWidth={1.5} aria-hidden />
       </div>
     );
   }
@@ -450,8 +456,8 @@ export function AfiliadosClient() {
       <div className="mx-auto max-w-md">
         <ClientAuthPanel
           nextPath="/afiliados"
-          title="Área do Parceiro Black Premium"
-          subtitle="Entre com Google ou e-mail para acessar a trilha VIP 1–7, o pódio mensal e solicitar saque Pix."
+          title="Vitrine Private Partners"
+          subtitle="Acesse o Programa Oficial de Expansão Comercial — patrimônio, patamares e ranking."
           onAuthenticated={() => {
             setLoggedIn(true);
             void loadMe();
@@ -489,7 +495,6 @@ export function AfiliadosClient() {
   const pendentesResgate = (payload?.vip?.niveisPendentesResgate || []).filter(
     (id) => !resgatados.has(id),
   );
-  // Also recompute from merged local+server
   const desbloqueados = vipNiveis
     .filter((v) => vendasAtivadas >= v.minVendas)
     .map((v) => v.id);
@@ -500,34 +505,32 @@ export function AfiliadosClient() {
 
   const ranking = payload?.ranking;
   const rankingRows = ranking?.rows || [];
-  const podioMeta = ranking?.podio || PODIO_PREMIOS.map((p) => ({
-    ...p,
-    premioLabel: formatBRLFromCentavos(p.premioCentavos),
-  }));
-  const top3 = rankingRows.slice(0, 3);
+  const podioMeta =
+    ranking?.podio ||
+    PODIO_PREMIOS.map((p) => ({
+      ...p,
+      premioLabel: formatBRLFromCentavos(p.premioCentavos),
+    }));
 
   let saqueHint = "";
   if (!pixSalva) {
-    saqueHint =
-      "Salve sua chave Pix abaixo para liberar o botão de saque.";
+    saqueHint = "Cadastre sua chave Pix abaixo para liberar transferências.";
   } else if (!saldoOk) {
-    saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível agora: ${stats?.saldoLabel || "R$ 0,00"}.`;
+    saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível: ${stats?.saldoLabel || "R$ 0,00"}.`;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-10">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold tracking-[0.16em] text-amber-700">
-            VITRINE · BLACK PREMIUM
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-            Painel do Afiliado
+          <p className={sectionLabel}>Vitrine Private Partners</p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
+            Programa Oficial de Expansão Comercial
           </h1>
-          <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-slate-500">
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-500">
             Comissão dinâmica até{" "}
-            <strong className="font-semibold text-slate-800">R$ 180</strong> por
-            venda ativada · Trilha VIP 1–7 · Pódio mensal Top 1–3.
+            <span className={`font-medium tabular-nums ${gold}`}>R$ 180</span>{" "}
+            por conta ativada · Tier I–VII · Ranking mensal Top 10.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -535,409 +538,495 @@ export function AfiliadosClient() {
             type="button"
             onClick={() => void loadMe()}
             disabled={loading}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:border-slate-300 disabled:opacity-60"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-zinc-800/80 bg-[#0F1015] px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 disabled:opacity-60"
           >
             <RefreshCw
               className={`size-3.5 ${loading ? "animate-spin" : ""}`}
+              strokeWidth={1.5}
               aria-hidden
             />
             Atualizar
           </button>
           <Link
             href="/painel/gerenciar"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:border-slate-300"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-zinc-800/80 bg-[#0F1015] px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-zinc-700"
           >
-            Meu Painel
+            Painel do Cliente
           </Link>
         </div>
       </div>
 
       {payload?.warning && (
-        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+        <p className="rounded-xl border border-zinc-700/80 bg-zinc-900/50 px-4 py-3 text-sm text-zinc-300">
           {payload.warning}
         </p>
       )}
       {error && (
-        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <p className="rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-200">
           {error}
         </p>
       )}
       {notice && (
-        <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <p className="rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-3 text-sm text-[#10B981]">
           {notice}
         </p>
       )}
 
       {loading && !payload ? (
-        <div className="flex items-center gap-2 py-12 text-slate-500">
-          <Loader2 className="size-5 animate-spin" aria-hidden />
-          Carregando seu código e métricas…
+        <div className="flex items-center gap-2 py-16 text-zinc-500">
+          <Loader2 className="size-5 animate-spin" strokeWidth={1.5} aria-hidden />
+          Carregando patrimônio e métricas…
         </div>
       ) : (
         <>
-          {/* VIP Black Premium trail */}
-          <section className="overflow-hidden rounded-2xl border border-[#1a1a1a]/20 bg-gradient-to-br from-[#0c0c0c] via-[#1a1408] to-[#0f0f0f] p-5 text-white shadow-sm sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-amber-300/90">
-                  <Crown className="size-3.5" aria-hidden />
-                  Trilha VIP Black Premium
-                </p>
-                <h2 className="mt-2 text-xl font-semibold tracking-tight">
-                  {nivelAtual.nome}
-                </h2>
-                <p className="mt-1 text-sm text-white/65">
-                  Comissão atual{" "}
-                  <span className="font-semibold text-amber-200">
-                    {formatBRLFromCentavos(nivelAtual.comissaoCentavos)}
-                  </span>{" "}
-                  · {vendasAtivadas} venda{vendasAtivadas === 1 ? "" : "s"}{" "}
-                  ativada{vendasAtivadas === 1 ? "" : "s"}
-                </p>
-              </div>
-              <div
-                className="rounded-full border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200"
-                style={{ boxShadow: `0 0 0 1px ${nivelAtual.accent}33` }}
-              >
-                {nivelAtual.metal}
-              </div>
+          {/* 1 — Resumo Executivo & Patrimônio */}
+          <section className="space-y-4">
+            <div>
+              <p className={sectionLabel}>Seção 1</p>
+              <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-100">
+                Resumo Executivo &amp; Patrimônio
+              </h2>
             </div>
 
-            {proximo ? (
-              <div className="mt-5">
-                <div className="flex items-center justify-between gap-2 text-xs text-white/70">
-                  <span>
-                    Próximo: <strong className="text-amber-200">{proximo.nome}</strong>
-                  </span>
-                  <span>
-                    {vendasParaProximo != null
-                      ? `${vendasParaProximo} venda${vendasParaProximo === 1 ? "" : "s"}`
-                      : "—"}
-                  </span>
-                </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-600 via-amber-400 to-yellow-200 transition-[width] duration-700 ease-out"
-                    style={{ width: `${progressoPct}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-xs text-white/55">
-                  Meta {proximo.minVendas}+ vendas · {proximo.recompensa}
-                </p>
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-amber-200/90">
-                Você alcançou o topo: Black Diamond. Continue no pódio mensal.
-              </p>
-            )}
-
-            <ol className="mt-6 grid gap-2 sm:grid-cols-2">
-              {vipNiveis.map((nivel) => {
-                const unlocked = vendasAtivadas >= nivel.minVendas;
-                const current = nivel.id === nivelAtual.id;
-                const claimed = resgatados.has(nivel.id);
-                const faixa =
-                  nivel.maxVendas == null
-                    ? `${nivel.minVendas}+`
-                    : nivel.id === 1
-                      ? "0–4"
-                      : `${nivel.minVendas}–${nivel.maxVendas - 1}`;
-                return (
-                  <li
-                    key={nivel.id}
-                    className={`rounded-xl border px-3 py-3 transition ${
-                      current
-                        ? "border-amber-400/50 bg-amber-500/15"
-                        : unlocked
-                          ? "border-white/15 bg-white/5"
-                          : "border-white/5 bg-black/20 opacity-60"
-                    }`}
+            <div className={`${card} overflow-hidden`}>
+              <div className="border-b border-zinc-800/80 bg-black px-5 py-5 sm:px-6 sm:py-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className={sectionLabel}>Código do parceiro</p>
+                    <p className="mt-2 font-mono text-xl font-semibold tracking-wide text-zinc-50 sm:text-2xl">
+                      {codigo}
+                    </p>
+                    <p className={`mt-3 inline-flex items-center gap-2 text-sm font-medium ${gold}`}>
+                      <Briefcase className="size-3.5" strokeWidth={1.5} aria-hidden />
+                      {nivelAtual.nome}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      Comissão {formatBRLFromCentavos(nivelAtual.comissaoCentavos)} / conta
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={saqueLoading || !podeSacar}
+                    onClick={() => void solicitarSaque()}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#10B981] px-4 py-2.5 text-sm font-semibold text-[#04140e] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-white">
-                        {nivel.nome}
-                      </p>
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-200/80">
-                        {faixa} vendas
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-amber-100/90">
-                      {formatBRLFromCentavos(nivel.comissaoCentavos)} / venda
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-white/60">
-                      {nivel.recompensa}
-                    </p>
-                    {claimed ? (
-                      <p className="mt-2 text-[11px] font-semibold text-emerald-300">
-                        Prêmio resgatado
-                      </p>
-                    ) : unlocked ? (
-                      <p className="mt-2 text-[11px] font-semibold text-amber-300">
-                        Nível desbloqueado
-                      </p>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
+                    {saqueLoading ? (
+                      <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                    ) : (
+                      <Wallet className="size-4" strokeWidth={1.5} aria-hidden />
+                    )}
+                    Solicitar Transferência Pix
+                  </button>
+                </div>
 
-            {showResgateBtn && nextClaimNivel ? (
-              <button
-                type="button"
-                disabled={vipLoading}
-                onClick={() => void resgatarVip(nextClaimNivel)}
-                className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 px-4 py-3 text-sm font-bold text-[#1a1000] shadow-[0_8px_24px_rgba(212,175,55,0.35)] transition hover:brightness-105 disabled:opacity-60 sm:w-auto"
-              >
-                {vipLoading ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  <div className="rounded-lg border border-zinc-800/80 bg-[#0F1015] px-4 py-4">
+                    <p className={sectionLabel}>Total Contas Ativadas</p>
+                    <p className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums ${gold}`}>
+                      {stats?.vendasAtivadas ?? 0}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      {stats?.emNegociacao ?? 0} em negociação · {stats?.sitesCriados ?? 0} no total
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-zinc-800/80 bg-[#0F1015] px-4 py-4">
+                    <p className={sectionLabel}>Saldo Disponível Pix</p>
+                    <p className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums ${emerald}`}>
+                      {stats?.saldoLabel || "R$ 0,00"}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      {stats && stats.solicitadoCentavos > 0
+                        ? `${stats.solicitadoLabel} em transferência`
+                        : `${comissaoLabel} por conta ativada`}
+                    </p>
+                  </div>
+                </div>
+
+                {saqueHint ? (
+                  <p className="mt-4 text-sm text-zinc-500">{saqueHint}</p>
                 ) : (
-                  <Gift className="size-4" aria-hidden />
+                  <p className={`mt-4 text-sm ${emerald}`}>
+                    Pronto para transferência · chave Pix cadastrada.
+                  </p>
                 )}
-                🎁 Resgatar Prêmio VIP via Pix
-              </button>
-            ) : null}
+              </div>
+
+              <div className="space-y-4 px-5 py-5 sm:px-6">
+                <div>
+                  <h3 className="text-sm font-medium text-zinc-200">Chave Pix</h3>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-[9rem_1fr_auto]">
+                    <select
+                      value={pixTipo}
+                      onChange={(e) => setPixTipo(e.target.value as PixTipo | "")}
+                      className="min-h-11 rounded-lg border border-zinc-800 bg-black px-3 text-sm text-zinc-200 outline-none focus:border-zinc-600"
+                    >
+                      <option value="">Tipo</option>
+                      {PIX_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      value={pixChave}
+                      onChange={(e) => setPixChave(e.target.value)}
+                      placeholder="Sua chave Pix"
+                      className="min-h-11 rounded-lg border border-zinc-800 bg-black px-3 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-zinc-600"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingPix}
+                      onClick={() => void savePix()}
+                      className="inline-flex min-h-11 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 px-4 text-sm font-medium text-zinc-100 disabled:opacity-60"
+                    >
+                      {savingPix ? (
+                        <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                      ) : (
+                        "Salvar"
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {payload?.saques && payload.saques.length > 0 && (
+                  <ul className="space-y-2 border-t border-zinc-800/80 pt-4 text-sm text-zinc-400">
+                    {payload.saques.slice(0, 5).map((s) => (
+                      <li
+                        key={s.id}
+                        className="flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <span className="tabular-nums text-zinc-200">
+                          {formatBRLFromCentavos(s.valor_centavos)}
+                        </span>
+                        <span className="text-xs text-zinc-500">
+                          {s.status === "solicitado"
+                            ? "Solicitado — até 24h"
+                            : s.status === "pago"
+                              ? "Pago"
+                              : s.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {timeline.length > 0 && (
+                  <div className="border-t border-zinc-800/80 pt-4">
+                    <p className={sectionLabel}>Movimentação recente</p>
+                    <ol className="mt-3 space-y-2">
+                      {timeline.slice(0, 8).map((item) => (
+                        <li
+                          key={item.id}
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm ${toneClass[item.tone]}`}
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium">{item.title}</p>
+                            <p className="mt-0.5 text-xs opacity-70">{item.subtitle}</p>
+                          </div>
+                          {item.when ? (
+                            <span className="shrink-0 text-xs opacity-60">{item.when}</span>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </div>
+            </div>
           </section>
 
-          {/* Pódio mensal Black & Gold */}
-          <section className="overflow-hidden rounded-2xl border border-amber-200/60 bg-gradient-to-b from-[#fff9ef] via-white to-[#f7f3ea] p-5 shadow-sm sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-amber-800">
-                  <Trophy className="size-3.5" aria-hidden />
-                  Pódio mensal Black &amp; Gold
-                </p>
-                <h2 className="mt-2 text-lg font-semibold text-slate-900">
-                  Top 1–3 · {ranking?.mesLabel || "este mês"}
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {ranking?.source === "real"
-                    ? "Ranking com vendas ativadas reais deste mês."
-                    : "Demo honesta (poucos dados reais ainda) — estrutura pronta para o ranking ao vivo."}
-                </p>
+          {/* 2 — Plano de Carreira & Bonificações */}
+          <section className="space-y-4">
+            <div>
+              <p className={sectionLabel}>Seção 2</p>
+              <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-100">
+                Plano de Carreira &amp; Bonificações
+              </h2>
+            </div>
+
+            <div className={`${card} p-5 sm:p-6`}>
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className={`text-sm font-medium ${gold}`}>{nivelAtual.nome}</p>
+                  <p className="mt-1 text-sm text-zinc-500">
+                    {vendasAtivadas} conta{vendasAtivadas === 1 ? "" : "s"} ativada
+                    {vendasAtivadas === 1 ? "" : "s"}
+                  </p>
+                </div>
+                {proximo ? (
+                  <p className="text-xs text-zinc-500">
+                    Próximo: <span className={gold}>{proximo.metal}</span>
+                    {vendasParaProximo != null
+                      ? ` · ${vendasParaProximo} conta${vendasParaProximo === 1 ? "" : "s"}`
+                      : ""}
+                  </p>
+                ) : (
+                  <p className={`text-xs font-medium ${gold}`}>
+                    Topo da trilha · Black Chairman
+                  </p>
+                )}
               </div>
-            </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              {podioMeta.map((premio, idx) => {
-                const row = top3[idx];
-                return (
-                  <div
-                    key={premio.posicao}
-                    className={`rounded-2xl border px-4 py-4 text-center ${
-                      premio.posicao === 1
-                        ? "border-amber-400 bg-gradient-to-b from-amber-100 to-white"
-                        : premio.posicao === 2
-                          ? "border-slate-300 bg-gradient-to-b from-slate-100 to-white"
-                          : "border-orange-300/70 bg-gradient-to-b from-orange-50 to-white"
-                    } ${row?.isYou ? "ring-2 ring-emerald-500 ring-offset-2" : ""}`}
-                  >
-                    <p className="text-2xl" aria-hidden>
-                      {premio.emoji}
-                    </p>
-                    <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      {premio.label}
-                    </p>
-                    <p className="mt-2 text-lg font-semibold text-slate-900">
-                      {premio.premioLabel}
-                    </p>
-                    {row ? (
-                      <div className="mt-3 text-sm text-slate-700">
-                        <p className="font-semibold">
-                          {row.nome}
-                          {row.isYou ? " (você)" : ""}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {row.cidade} · {row.vipLabel}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-600">
-                          {row.sitesVendidos} sites · {row.faturamentoLabel}
-                        </p>
-                      </div>
-                    ) : (
-                      <p className="mt-3 text-xs text-slate-400">Aguardando</p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+              <div className="mt-4 h-[2px] w-full overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className="h-full bg-[#D4AF37] transition-[width] duration-700 ease-out"
+                  style={{ width: `${proximo ? progressoPct : 100}%` }}
+                />
+              </div>
 
-            <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white">
-              <table className="min-w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-3 py-3 font-semibold">#</th>
-                    <th className="px-3 py-3 font-semibold">Nome / cidade</th>
-                    <th className="px-3 py-3 font-semibold">VIP</th>
-                    <th className="px-3 py-3 font-semibold">Sites</th>
-                    <th className="px-3 py-3 font-semibold">Faturamento</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rankingRows.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-3 py-6 text-center text-slate-500"
-                      >
-                        Ranking ainda vazio neste mês.
-                      </td>
+              <div className="mt-6 overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-zinc-800/80 text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                      <th className="pb-3 pr-4 font-medium">Patamar</th>
+                      <th className="pb-3 pr-4 font-medium">Contas</th>
+                      <th className="pb-3 pr-4 font-medium">Comissão</th>
+                      <th className="pb-3 font-medium">Bonificação</th>
                     </tr>
+                  </thead>
+                  <tbody>
+                    {vipNiveis.map((nivel) => {
+                      const unlocked = vendasAtivadas >= nivel.minVendas;
+                      const current = nivel.id === nivelAtual.id;
+                      const claimed = resgatados.has(nivel.id);
+                      const faixa =
+                        nivel.maxVendas == null
+                          ? `${nivel.minVendas}+`
+                          : nivel.id === 1
+                            ? "0–4"
+                            : `${nivel.minVendas}–${nivel.maxVendas - 1}`;
+                      return (
+                        <tr
+                          key={nivel.id}
+                          className={`border-b border-zinc-800/50 ${
+                            current ? "bg-[#D4AF37]/5" : ""
+                          }`}
+                        >
+                          <td className="py-3.5 pr-4">
+                            <span
+                              className={`font-medium ${
+                                current || unlocked ? gold : "text-zinc-500"
+                              }`}
+                            >
+                              {nivel.nome}
+                            </span>
+                            {claimed ? (
+                              <span className={`ml-2 text-[10px] uppercase tracking-wide ${emerald}`}>
+                                resgatado
+                              </span>
+                            ) : unlocked ? (
+                              <span className="ml-2 text-[10px] uppercase tracking-wide text-zinc-500">
+                                ativo
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="py-3.5 pr-4 tabular-nums text-zinc-400">{faixa}</td>
+                          <td className={`py-3.5 pr-4 tabular-nums ${unlocked ? gold : "text-zinc-500"}`}>
+                            {formatBRLFromCentavos(nivel.comissaoCentavos)}
+                          </td>
+                          <td className="max-w-[16rem] py-3.5 text-xs leading-relaxed text-zinc-500">
+                            {nivel.recompensa}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {showResgateBtn && nextClaimNivel ? (
+                <button
+                  type="button"
+                  disabled={vipLoading}
+                  onClick={() => void resgatarVip(nextClaimNivel)}
+                  className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#D4AF37]/50 bg-[#D4AF37]/10 px-4 py-2.5 text-sm font-semibold text-[#D4AF37] transition hover:bg-[#D4AF37]/15 disabled:opacity-60 sm:w-auto"
+                >
+                  {vipLoading ? (
+                    <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
                   ) : (
-                    rankingRows.map((row) => (
-                      <tr
-                        key={`${row.posicao}-${row.codigo}`}
-                        className={`border-t border-slate-100 ${
-                          row.isYou
-                            ? "bg-emerald-50/80 font-medium text-emerald-950"
-                            : "text-slate-800"
-                        }`}
-                      >
-                        <td className="px-3 py-2.5 tabular-nums">
-                          {row.posicao <= 3
-                            ? ["🥇", "🥈", "🥉"][row.posicao - 1]
-                            : row.posicao}
+                    <ArrowUpRight className="size-4" strokeWidth={1.5} aria-hidden />
+                  )}
+                  Resgatar Bonificação
+                </button>
+              ) : null}
+            </div>
+          </section>
+
+          {/* 3 — Performance Mensal & Ranking */}
+          <section className="space-y-4">
+            <div>
+              <p className={sectionLabel}>Seção 3</p>
+              <h2 className="mt-1 flex items-center gap-2 text-lg font-semibold tracking-tight text-zinc-100">
+                <Trophy className="size-4 text-[#D4AF37]" strokeWidth={1.5} aria-hidden />
+                Performance Mensal &amp; Ranking Oficial Top 10
+              </h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                {ranking?.mesLabel || "Este mês"} · Premiação{" "}
+                {podioMeta
+                  .map((p) => `${p.label} ${p.premioLabel || formatBRLFromCentavos(p.premioCentavos)}`)
+                  .join(" · ")}
+                {ranking?.source === "demo" ? " · amostra ilustrativa" : ""}
+              </p>
+            </div>
+
+            <div className={`${card} overflow-hidden`}>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-zinc-800/80 bg-black/40 text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                      <th className="px-4 py-3.5 font-medium">Posição</th>
+                      <th className="px-4 py-3.5 font-medium">Parceiro</th>
+                      <th className="px-4 py-3.5 font-medium">Patamar</th>
+                      <th className="px-4 py-3.5 font-medium">Contas</th>
+                      <th className="px-4 py-3.5 font-medium">Volume</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rankingRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-10 text-center text-zinc-500">
+                          Ranking ainda sem dados neste mês.
                         </td>
-                        <td className="px-3 py-2.5">
-                          <span className="block">
+                      </tr>
+                    ) : (
+                      rankingRows.map((row) => (
+                        <tr
+                          key={`${row.posicao}-${row.codigo}`}
+                          className={`border-b border-zinc-800/50 ${
+                            row.isYou ? "bg-[#10B981]/5" : ""
+                          }`}
+                        >
+                          <td className={`px-4 py-3 tabular-nums ${row.posicao <= 3 ? gold : "text-zinc-400"}`}>
+                            {row.posicao}º
+                            {row.posicao <= 3 ? (
+                              <span className="ml-2 text-[10px] font-medium uppercase tracking-wide text-zinc-500">
+                                {formatBRLFromCentavos(
+                                  PODIO_PREMIOS[row.posicao - 1].premioCentavos,
+                                )}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="px-4 py-3 text-zinc-200">
                             {row.nome}
-                            {row.isYou ? " · você" : ""}
+                            {row.isYou ? (
+                              <span className={`ml-1.5 text-xs ${emerald}`}>você</span>
+                            ) : null}
                             {row.isDemo ? (
-                              <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                              <span className="ml-1.5 text-[10px] uppercase tracking-wide text-zinc-600">
                                 demo
                               </span>
                             ) : null}
-                          </span>
-                          <span className="text-xs text-slate-500">
-                            {row.cidade}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                            {row.vipLabel}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 tabular-nums">
-                          {row.sitesVendidos}
-                        </td>
-                        <td className="px-3 py-2.5 tabular-nums">
-                          {row.faturamentoLabel}
-                        </td>
-                      </tr>
-                    ))
+                            <span className="mt-0.5 block text-xs text-zinc-600">
+                              {row.cidade}
+                            </span>
+                          </td>
+                          <td className={`px-4 py-3 text-xs ${gold}`}>{row.vipLabel}</td>
+                          <td className="px-4 py-3 tabular-nums text-zinc-300">
+                            {row.sitesVendidos}
+                          </td>
+                          <td className={`px-4 py-3 tabular-nums ${emerald}`}>
+                            {row.faturamentoLabel}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          {/* 4 — Ferramentas Comerciais & Prospecção */}
+          <section className="space-y-4">
+            <div>
+              <p className={sectionLabel}>Seção 4</p>
+              <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-100">
+                Ferramentas Comerciais &amp; Prospecção
+              </h2>
+            </div>
+
+            <div className={`${card} p-5 sm:p-6`}>
+              <p className={sectionLabel}>Link de indicação</p>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  readOnly
+                  value={referralLink}
+                  className="min-h-11 flex-1 rounded-lg border border-zinc-800 bg-black px-3 font-mono text-sm text-zinc-300 outline-none"
+                  aria-label="Link de indicação"
+                />
+                <button
+                  type="button"
+                  onClick={() => void copyText("link", referralLink)}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 text-sm font-medium text-zinc-100"
+                >
+                  {copiedKey === "link" ? (
+                    <Check className="size-4 text-[#10B981]" strokeWidth={1.5} aria-hidden />
+                  ) : (
+                    <Copy className="size-4" strokeWidth={1.5} aria-hidden />
                   )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">
-              Seu link de indicação
-            </h2>
-            <p className="mt-3 font-mono text-lg font-semibold tracking-wide text-slate-900">
-              {codigo}
-            </p>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <input
-                readOnly
-                value={referralLink}
-                className="wiz-input flex-1 text-sm"
-                aria-label="Link de indicação"
-              />
+                  {copiedKey === "link" ? "Copiado" : "Copiar"}
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={() => void copyText("link", referralLink)}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white"
+                onClick={criarSiteParaCliente}
+                className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 text-sm font-medium text-zinc-100 transition hover:border-zinc-600 sm:w-auto"
               >
-                {copiedKey === "link" ? (
-                  <Check className="size-4" aria-hidden />
-                ) : (
-                  <Copy className="size-4" aria-hidden />
-                )}
-                {copiedKey === "link" ? "Copiado" : "Copiar"}
+                <Store className="size-4" strokeWidth={1.5} aria-hidden />
+                Criar site/loja para cliente
+                <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
               </button>
             </div>
-            <button
-              type="button"
-              onClick={criarSiteParaCliente}
-              className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3 text-sm font-semibold text-emerald-950 transition hover:from-emerald-100 hover:to-teal-100 sm:w-auto"
-            >
-              <Store className="size-4" aria-hidden />
-              Criar Site/Loja para um Cliente Agora
-              <ExternalLink className="size-3.5 opacity-70" aria-hidden />
-            </button>
-            <p className="mt-2 text-xs leading-relaxed text-slate-500">
-              Abre a home já marcada com o seu código. Monte a prévia e envie o
-              link do preview no WhatsApp do cliente.
-            </p>
-          </section>
 
-          <section className="rounded-2xl border border-emerald-200/70 bg-gradient-to-br from-white via-emerald-50/40 to-blue-50/30 p-5 shadow-sm sm:p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-800">
-              Prospectar Comércios na Rua / WhatsApp
-            </p>
-            <h2 className="mt-2 text-lg font-semibold text-slate-900">
-              Gerador de Link Personalizado com Nome da Loja
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Digite o nome do comércio (ex. Burger do Zé) e envie a mensagem
-              pronta com seu{" "}
-              <code className="rounded bg-white/80 px-1 py-0.5 text-xs">
-                ?ref={codigo}
-              </code>
-              .
-            </p>
-            <label className="mt-4 block text-sm font-medium text-slate-700">
-              Nome da loja
-              <input
-                value={lojaNome}
-                onChange={(e) => setLojaNome(e.target.value)}
-                placeholder="Ex.: Burger do Zé"
-                className="wiz-input mt-1.5 w-full"
-              />
-            </label>
-            <div className="mt-3 rounded-2xl border border-slate-200/80 bg-white/90 p-3 text-sm leading-relaxed text-slate-700">
-              {whatsappProspectMsg}
+            <div className={`${card} p-5 sm:p-6`}>
+              <p className={sectionLabel}>Gerador WhatsApp</p>
+              <h3 className="mt-2 text-base font-medium text-zinc-100">
+                Mensagem com nome da loja
+              </h3>
+              <label className="mt-4 block text-sm text-zinc-400">
+                Nome da loja
+                <input
+                  value={lojaNome}
+                  onChange={(e) => setLojaNome(e.target.value)}
+                  placeholder="Ex.: Burger do Zé"
+                  className="mt-1.5 min-h-11 w-full rounded-lg border border-zinc-800 bg-black px-3 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-zinc-600"
+                />
+              </label>
+              <div className="mt-3 rounded-lg border border-zinc-800 bg-black/50 px-3 py-3 text-sm leading-relaxed text-zinc-400">
+                {whatsappProspectMsg}
+              </div>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => void copyText("wa-msg", whatsappProspectMsg)}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 text-sm font-medium text-zinc-100"
+                >
+                  {copiedKey === "wa-msg" ? (
+                    <Check className="size-4 text-[#10B981]" strokeWidth={1.5} aria-hidden />
+                  ) : (
+                    <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                  )}
+                  {copiedKey === "wa-msg" ? "Copiado" : "Copiar mensagem"}
+                </button>
+                <a
+                  href={whatsappProspectUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-[#10B981]/40 bg-[#10B981]/10 px-4 text-sm font-semibold text-[#10B981] transition hover:bg-[#10B981]/15"
+                >
+                  <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
+                  Abrir WhatsApp
+                </a>
+              </div>
             </div>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => void copyText("wa-msg", whatsappProspectMsg)}
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800"
-              >
-                {copiedKey === "wa-msg" ? (
-                  <Check className="size-4 text-emerald-600" aria-hidden />
-                ) : (
-                  <Copy className="size-4" aria-hidden />
-                )}
-                {copiedKey === "wa-msg" ? "Mensagem copiada" : "Copiar mensagem"}
-              </button>
-              <a
-                href={whatsappProspectUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#128C7E] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f7a6e]"
-              >
-                <MessageCircle className="size-4" aria-hidden />
-                📲 Enviar direto no WhatsApp
-              </a>
-            </div>
-          </section>
 
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-base font-semibold text-slate-900">
-              Simulador de ganhos
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Quantos sites você quer fechar por semana? (comissão do seu VIP
-              atual)
-            </p>
-            <div className="mt-4">
-              <div className="flex items-end justify-between gap-3">
-                <span className="text-3xl font-semibold tracking-tight text-[#0B1F3A]">
+            <div className={`${card} p-5 sm:p-6`}>
+              <p className={sectionLabel}>Simulador de volume</p>
+              <div className="mt-3 flex items-end justify-between gap-3">
+                <span className={`text-3xl font-semibold tracking-tight tabular-nums ${gold}`}>
                   {sitesSemana}
                 </span>
-                <span className="text-sm text-slate-500">sites / semana</span>
+                <span className="text-sm text-zinc-500">contas / semana</span>
               </div>
               <input
                 type="range"
@@ -946,295 +1035,103 @@ export function AfiliadosClient() {
                 step={1}
                 value={sitesSemana}
                 onChange={(e) => setSitesSemana(Number(e.target.value))}
-                className="mt-3 w-full accent-amber-600"
-                aria-label="Quantos sites você quer fechar por semana?"
+                className="mt-3 w-full accent-[#D4AF37]"
+                aria-label="Contas por semana"
               />
-              <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-950">
-                <strong>
-                  {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
-                  {ganhosMes.label}
-                </strong>{" "}
-                livres no Pix
-                <span className="mt-1 block text-xs text-amber-800/80">
-                  Cálculo: sites/semana × 4 × {ganhosMes.comissaoLabel} (
-                  {nivelAtual.nome})
+              <p className="mt-4 text-sm text-zinc-400">
+                <span className={`font-medium tabular-nums ${emerald}`}>
+                  {sitesSemana}/sem = {ganhosMes.sitesMes}/mês = {ganhosMes.label}
+                </span>
+                <span className="mt-1 block text-xs text-zinc-600">
+                  × {ganhosMes.comissaoLabel} ({nivelAtual.nome})
                 </span>
               </p>
             </div>
-          </section>
 
-          <section className="grid gap-3 sm:grid-cols-3">
-            <StatCard
-              label="Sites Criados / Em Negociação"
-              value={String(stats?.emNegociacao ?? 0)}
-              hint={`${stats?.sitesCriados ?? 0} no total`}
-            />
-            <StatCard
-              label="Vendas Ativadas"
-              value={String(stats?.vendasAtivadas ?? 0)}
-              hint={comissaoLabel + " / venda"}
-            />
-            <StatCard
-              label="Saldo Pix disponível"
-              value={stats?.saldoLabel || "R$ 0,00"}
-              hint={
-                stats && stats.solicitadoCentavos > 0
-                  ? `${stats.solicitadoLabel} em saque`
-                  : `${comissaoLabel} por venda ativa`
-              }
-            />
-          </section>
-
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Histórico / timeline
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Em Negociação → Disponível para Saque → Saque Solicitado /
-                  Pago
-                </p>
+            <div className={`${card} overflow-hidden`}>
+              <div className="border-b border-zinc-800/80 px-5 py-4">
+                <p className={sectionLabel}>Carteira de indicados</p>
               </div>
-            </div>
-            {timeline.length === 0 ? (
-              <p className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-                Ainda sem movimentação. Prospeite um comércio e monte a prévia.
-              </p>
-            ) : (
-              <ol className="mt-4 space-y-2">
-                {timeline.map((item) => (
-                  <li
-                    key={item.id}
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-sm ${toneClass[item.tone]}`}
-                  >
-                    <div className="min-w-0">
-                      <p className="font-semibold">{item.title}</p>
-                      <p className="mt-0.5 text-xs opacity-80">{item.subtitle}</p>
-                    </div>
-                    {item.when ? (
-                      <span className="shrink-0 text-xs opacity-70">
-                        {item.when}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Chave Pix para comissões
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  CPF, e-mail, telefone ou chave aleatória.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={saqueLoading || !podeSacar}
-                onClick={() => void solicitarSaque()}
-                className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {saqueLoading ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden />
-                ) : (
-                  <Wallet className="size-4" aria-hidden />
-                )}
-                Solicitar Saque via Pix
-              </button>
-            </div>
-            {saqueHint ? (
-              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-                {saqueHint}
-              </p>
-            ) : (
-              <p className="mt-3 text-sm text-emerald-800">
-                Pronto para saque · saldo {stats?.saldoLabel} · chave Pix salva.
-              </p>
-            )}
-            <div className="mt-4 grid gap-3 sm:grid-cols-[10rem_1fr_auto]">
-              <select
-                value={pixTipo}
-                onChange={(e) => setPixTipo(e.target.value as PixTipo | "")}
-                className="wiz-input min-h-11"
-              >
-                <option value="">Tipo da chave</option>
-                {PIX_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <input
-                value={pixChave}
-                onChange={(e) => setPixChave(e.target.value)}
-                placeholder="Sua chave Pix"
-                className="wiz-input min-h-11"
-              />
-              <button
-                type="button"
-                disabled={savingPix}
-                onClick={() => void savePix()}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-              >
-                {savingPix ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden />
-                ) : null}
-                Salvar
-              </button>
-            </div>
-            {payload?.saques && payload.saques.length > 0 && (
-              <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm text-slate-600">
-                {payload.saques.slice(0, 5).map((s) => (
-                  <li
-                    key={s.id}
-                    className="flex flex-wrap items-center justify-between gap-2"
-                  >
-                    <span>
-                      {(s.valor_centavos / 100).toLocaleString("pt-BR", {
-                        style: "currency",
-                        currency: "BRL",
-                      })}
-                    </span>
-                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                      {s.status === "solicitado"
-                        ? "Solicitado — Pagamento em até 24h"
-                        : s.status === "pago"
-                          ? "Pago"
-                          : s.status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-            <div className="border-b border-slate-100 px-5 py-4">
-              <h2 className="text-base font-semibold text-slate-900">
-                Clientes indicados
-              </h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">Empresa</th>
-                    <th className="px-4 py-3 font-semibold">Domínio</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 font-semibold">Preview</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(payload?.clientes || []).length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={4}
-                        className="px-4 py-8 text-center text-slate-500"
-                      >
-                        Nenhum cliente ainda. Use o gerador de WhatsApp ou
-                        “Criar Site/Loja para um Cliente Agora”.
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-zinc-800/80 text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                      <th className="px-4 py-3 font-medium">Empresa</th>
+                      <th className="px-4 py-3 font-medium">Domínio</th>
+                      <th className="px-4 py-3 font-medium">Status</th>
+                      <th className="px-4 py-3 font-medium">Preview</th>
                     </tr>
-                  ) : (
-                    payload!.clientes.map((row) => (
-                      <tr
-                        key={row.id}
-                        className="border-t border-slate-100 text-slate-800"
-                      >
-                        <td className="px-4 py-3 font-medium">
-                          {row.nome_empresa}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {row.dominio}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              row.status_pagamento === "ativo"
-                                ? "bg-emerald-50 text-emerald-800"
-                                : "bg-amber-50 text-amber-900"
-                            }`}
-                          >
-                            {statusClienteLabel(row, comissaoLabel)}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Link
-                            href={`/preview/${row.id}`}
-                            className="font-semibold text-slate-900 underline-offset-2 hover:underline"
-                          >
-                            Abrir
-                          </Link>
+                  </thead>
+                  <tbody>
+                    {(payload?.clientes || []).length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-8 text-center text-zinc-500">
+                          Nenhum indicado ainda. Use o gerador WhatsApp ou crie a prévia.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="text-base font-semibold text-slate-900">
-              Scripts de venda
-            </h2>
-            {SCRIPTS_VENDA.map((script) => (
-              <div
-                key={script.id}
-                className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    {script.titulo}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => void copyText(script.id, script.texto)}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
-                  >
-                    {copiedKey === script.id ? (
-                      <Check className="size-3.5" aria-hidden />
                     ) : (
-                      <Copy className="size-3.5" aria-hidden />
+                      payload!.clientes.map((row) => (
+                        <tr
+                          key={row.id}
+                          className="border-b border-zinc-800/50 text-zinc-300"
+                        >
+                          <td className="px-4 py-3 font-medium text-zinc-100">
+                            {row.nome_empresa}
+                          </td>
+                          <td className="px-4 py-3 text-zinc-500">{row.dominio}</td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`text-xs ${
+                                row.status_pagamento === "ativo" ? emerald : "text-zinc-500"
+                              }`}
+                            >
+                              {statusClienteLabel(row, comissaoLabel)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <Link
+                              href={`/preview/${row.id}`}
+                              className="text-zinc-200 underline-offset-2 hover:underline"
+                            >
+                              Abrir
+                            </Link>
+                          </td>
+                        </tr>
+                      ))
                     )}
-                    {copiedKey === script.id ? "Copiado" : "Copiar"}
-                  </button>
-                </div>
-                <pre className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-afiliado-sans)] text-sm leading-relaxed text-slate-600">
-                  {script.texto}
-                </pre>
+                  </tbody>
+                </table>
               </div>
-            ))}
+            </div>
+
+            <div className="space-y-3">
+              <p className={sectionLabel}>Scripts comerciais</p>
+              {SCRIPTS_VENDA.map((script) => (
+                <div key={script.id} className={`${card} p-4 sm:p-5`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium text-zinc-100">{script.titulo}</h3>
+                    <button
+                      type="button"
+                      onClick={() => void copyText(script.id, script.texto)}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-400"
+                    >
+                      {copiedKey === script.id ? (
+                        <Check className="size-3.5 text-[#10B981]" strokeWidth={1.5} aria-hidden />
+                      ) : (
+                        <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
+                      )}
+                      {copiedKey === script.id ? "Copiado" : "Copiar"}
+                    </button>
+                  </div>
+                  <pre className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-afiliado-sans)] text-sm leading-relaxed text-zinc-500">
+                    {script.texto}
+                  </pre>
+                </div>
+              ))}
+            </div>
           </section>
         </>
       )}
-    </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">
-        {label}
-      </p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-        {value}
-      </p>
-      <p className="mt-1 text-xs text-slate-500">{hint}</p>
     </div>
   );
 }

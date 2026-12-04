@@ -14,7 +14,7 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#090D16",
+  themeColor: "#070709",
   width: "device-width",
   initialScale: 1,
   colorScheme: "dark",
@@ -22,7 +22,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "Gerenciar site — Painel Vitrine",
-  description: "Edite cardápio, visual, Pix e assinatura do seu site.",
+  description: "Visão geral, catálogo, identidade visual, pagamentos e assinatura.",
 };
 
 export default async function PainelGerenciarPage() {
@@ -33,11 +33,7 @@ export default async function PainelGerenciarPage() {
   return (
     <div
       lang="pt-BR"
-      className={`${sans.variable} min-h-screen font-[family-name:var(--font-painel-sans)] antialiased`}
-      style={{
-        background:
-          "radial-gradient(900px 480px at 10% -10%, rgba(37,99,235,0.28), transparent 55%), radial-gradient(700px 420px at 95% 5%, rgba(16,185,129,0.16), transparent 50%), radial-gradient(600px 400px at 50% 100%, rgba(37,99,235,0.12), transparent 55%), linear-gradient(165deg, #090D16 0%, #0B1220 48%, #0A1628 100%)",
-      }}
+      className={`${sans.variable} min-h-screen bg-[#070709] font-[family-name:var(--font-painel-sans)] text-zinc-100 antialiased`}
     >
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-6">
@@ -45,7 +41,7 @@ export default async function PainelGerenciarPage() {
         </div>
         <Suspense
           fallback={
-            <div className="flex min-h-[40vh] items-center justify-center text-blue-200/80">
+            <div className="flex min-h-[40vh] items-center justify-center text-zinc-500">
               Carregando painel…
             </div>
           }

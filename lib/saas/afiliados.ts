@@ -18,7 +18,7 @@ export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
 /** Monthly maintenance after 30-day trial (same for both paths) */
 export const PRECO_MENSAL_CENTAVOS = 5_000;
 
-/** VIP Black Premium levels (1–7) — vendas ativadas + comissão dinâmica + recompensas */
+/** Private Partners career tiers (I–VII) — activated sales + dynamic commission + bonuses */
 export type VipNivelId = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type VipNivel = {
@@ -27,7 +27,7 @@ export type VipNivel = {
   metal: string;
   /** Inclusive minimum activated sales to unlock this level */
   minVendas: number;
-  /** Exclusive upper bound; null = open-ended (VIP7) */
+  /** Exclusive upper bound; null = open-ended (Tier VII) */
   maxVendas: number | null;
   comissaoCentavos: number;
   recompensa: string;
@@ -37,81 +37,81 @@ export type VipNivel = {
 export const VIP_NIVEIS: readonly VipNivel[] = [
   {
     id: 1,
-    nome: "VIP1 Bronze",
-    metal: "Bronze",
+    nome: "Tier I Associate",
+    metal: "Associate",
     minVendas: 0,
     maxVendas: 5,
     comissaoCentavos: 15_000,
-    recompensa: "Kit Pro + Gerador IA",
-    accent: "#CD7F32",
+    recompensa: "Comissão R$ 150 · Kit Pro + Gerador IA",
+    accent: "#D4AF37",
   },
   {
     id: 2,
-    nome: "VIP2 Silver",
-    metal: "Silver",
+    nome: "Tier II Senior Associate",
+    metal: "Senior Associate",
     minVendas: 5,
     maxVendas: 15,
     comissaoCentavos: 15_000,
-    recompensa: "R$ 250 extras Pix + Saque Prioritário",
-    accent: "#C0C0C0",
+    recompensa: "Comissão R$ 150 · Bonificação +R$ 250",
+    accent: "#D4AF37",
   },
   {
     id: 3,
-    nome: "VIP3 Gold",
-    metal: "Gold",
+    nome: "Tier III Executive",
+    metal: "Executive",
     minVendas: 15,
     maxVendas: 30,
     comissaoCentavos: 15_500,
-    recompensa: "R$ 600 extras + 1 Site/Loja Grátis Vitalício",
+    recompensa: "Comissão R$ 155 · +R$ 600 + 1 licença vitalícia",
     accent: "#D4AF37",
   },
   {
     id: 4,
-    nome: "VIP4 Platinum",
-    metal: "Platinum",
+    nome: "Tier IV Director",
+    metal: "Director",
     minVendas: 30,
     maxVendas: 60,
     comissaoCentavos: 16_000,
-    recompensa: "R$ 1.500 extras + Placa Platinum",
-    accent: "#E5E4E2",
+    recompensa: "Comissão R$ 160 · Bonificação +R$ 1.500",
+    accent: "#D4AF37",
   },
   {
     id: 5,
-    nome: "VIP5 Emerald",
-    metal: "Emerald",
+    nome: "Tier V Managing Director",
+    metal: "Managing Director",
     minVendas: 60,
     maxVendas: 120,
     comissaoCentavos: 16_500,
-    recompensa: "R$ 3.500 extras (ou iPhone/Notebook)",
-    accent: "#50C878",
+    recompensa: "Comissão R$ 165 · Bonificação +R$ 3.500",
+    accent: "#D4AF37",
   },
   {
     id: 6,
-    nome: "VIP6 Ruby",
-    metal: "Ruby",
+    nome: "Tier VI Senior Partner",
+    metal: "Senior Partner",
     minVendas: 120,
     maxVendas: 250,
     comissaoCentavos: 17_000,
-    recompensa: "R$ 8.000 extras + Viagem All-Inclusive",
-    accent: "#E0115F",
+    recompensa: "Comissão R$ 170 · Bonificação +R$ 8.000",
+    accent: "#D4AF37",
   },
   {
     id: 7,
-    nome: "VIP7 Black Diamond",
-    metal: "Black Diamond",
+    nome: "Tier VII Black Chairman",
+    metal: "Black Chairman",
     minVendas: 250,
     maxVendas: null,
     comissaoCentavos: 18_000,
-    recompensa: "R$ 20.000 extras (ou Moto 0km) + Troféu Black Diamond",
-    accent: "#111111",
+    recompensa: "Comissão R$ 180 · Bonificação +R$ 20.000",
+    accent: "#D4AF37",
   },
 ] as const;
 
-/** Monthly Black & Gold podium prizes (Top 1–3) */
+/** Monthly ranking prizes (Top 1–3) — executive table, no medal emojis */
 export const PODIO_PREMIOS = [
-  { posicao: 1 as const, emoji: "🥇", label: "1º lugar", premioCentavos: 300_000 },
-  { posicao: 2 as const, emoji: "🥈", label: "2º lugar", premioCentavos: 150_000 },
-  { posicao: 3 as const, emoji: "🥉", label: "3º lugar", premioCentavos: 75_000 },
+  { posicao: 1 as const, label: "1º lugar", premioCentavos: 300_000 },
+  { posicao: 2 as const, label: "2º lugar", premioCentavos: 150_000 },
+  { posicao: 3 as const, label: "3º lugar", premioCentavos: 75_000 },
 ] as const;
 
 export type VipProgresso = {

@@ -439,7 +439,7 @@ export async function loadVipResgates(
     if (isMissingRelation(error) || isMissingColumn(error, "vip_resgates")) {
       return { resgates: [], persisted: false };
     }
-    throw new Error(error.message || "Falha ao ler resgates VIP.");
+    throw new Error(error.message || "Falha ao ler resgates de bonificação.");
   }
 
   return {
@@ -488,11 +488,11 @@ export async function resgatarPremioVip(opts: {
   const progressoAntes = buildVipProgresso(vendasAtivadas, atuais);
   if (!progressoAntes.niveisDesbloqueados.includes(opts.nivel)) {
     throw new Error(
-      `VIP${opts.nivel} ainda não foi desbloqueado. Feche mais vendas ativadas.`,
+      `Tier ${opts.nivel} ainda não foi desbloqueado. Ative mais contas.`,
     );
   }
   if (atuais.some((r) => r.nivel === opts.nivel)) {
-    throw new Error(`Prêmio VIP${opts.nivel} já foi resgatado.`);
+    throw new Error(`Bonificação Tier ${opts.nivel} já foi resgatada.`);
   }
 
   const novo: VipResgateRecord = {
@@ -531,7 +531,7 @@ export async function resgatarPremioVip(opts: {
           "Coluna vip_resgates ausente. Aplique supabase/migrations/20260323_afiliados_vip_resgates.sql. Resgate ficou só nesta resposta.",
       };
     }
-    throw new Error(error.message || "Falha ao salvar resgate VIP.");
+    throw new Error(error.message || "Falha ao salvar resgate de bonificação.");
   }
 
   return {

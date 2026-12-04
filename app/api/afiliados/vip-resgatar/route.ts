@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const nivel = Number(body.nivel);
     if (!Number.isInteger(nivel) || nivel < 1 || nivel > 7) {
       return NextResponse.json(
-        { error: "Informe um nível VIP válido (1–7)." },
+        { error: "Informe um patamar válido (Tier I–VII)." },
         { status: 400 },
       );
     }
@@ -34,12 +34,12 @@ export async function POST(request: Request) {
       nivel,
       recompensa: meta?.recompensa || "",
       status: "solicitado",
-      message: `🎁 Resgate VIP${nivel} solicitado via Pix — ${meta?.recompensa || "prêmio"}. Pagamento/envio em até 48h úteis.`,
+      message: `Resgate ${meta?.nome || `Tier ${nivel}`} solicitado via Pix — ${meta?.recompensa || "bonificação"}. Pagamento/envio em até 48h úteis.`,
       ...result,
     });
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Falha ao resgatar prêmio VIP.";
+      err instanceof Error ? err.message : "Falha ao resgatar bonificação.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
