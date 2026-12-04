@@ -28,10 +28,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  AfiliadosComunidadeChat,
-  AfiliadosComunidadePreview,
-} from "@/components/saas/AfiliadosComunidadeChat";
+import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
@@ -165,8 +162,7 @@ type DashTab =
   | "previas"
   | "convidar"
   | "vip"
-  | "guia"
-  | "comunidade";
+  | "guia";
 
 const VIP_LS_KEY = "afiliado_vip_resgates";
 
@@ -179,13 +175,12 @@ const btnDark = vt.btnDark;
 const btnGhost = vt.btnGhost;
 const inputApple = vt.input;
 
-const DASH_TABS: { id: DashTab; label: string; live?: boolean }[] = [
+const DASH_TABS: { id: DashTab; label: string }[] = [
   { id: "criar", label: "Criar & Prospectar" },
   { id: "previas", label: "Minhas Prévias & Clientes" },
   { id: "convidar", label: "Convidar Parceiros (10%)" },
   { id: "vip", label: "VIP & Ranking" },
   { id: "guia", label: "Guia & Pix" },
-  { id: "comunidade", label: "Comunidade", live: true },
 ];
 
 function vipDisplayName(nivel: Pick<VipNivel, "id" | "nome">): string {
@@ -1178,21 +1173,6 @@ Qual prefere ver primeiro?`;
                       }`}
                     >
                       {t.label}
-                      {t.live ? (
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-medium ${
-                            active ? "text-emerald-300" : "text-emerald-600"
-                          }`}
-                        >
-                          <span
-                            className={`size-1.5 rounded-full ${
-                              active ? "bg-emerald-300" : "bg-emerald-500"
-                            }`}
-                            aria-hidden
-                          />
-                          Ao vivo
-                        </span>
-                      ) : null}
                     </button>
                   );
                 })}
@@ -1203,9 +1183,6 @@ Qual prefere ver primeiro?`;
             {dashTab === "criar" ? (
               <section className="grid gap-4 lg:grid-cols-2">
                 <div className="space-y-4">
-                  <AfiliadosComunidadePreview
-                    onOpenFull={() => setDashTab("comunidade")}
-                  />
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className={`${card} flex flex-col justify-between gap-4 p-5`}>
                       <div>
@@ -2450,22 +2427,22 @@ Qual prefere ver primeiro?`;
               </section>
             ) : null}
 
-            {/* TAB: Comunidade & Networking ao Vivo */}
-            {dashTab === "comunidade" ? (
-              <AfiliadosComunidadeChat
-                afiliadoCodigo={codigo}
-                autorNome={
-                  userDisplayName ||
-                  (userEmail || payload?.afiliado?.email || "")
-                    .split("@")[0]
-                    ?.trim() ||
-                  "Parceiro"
-                }
-              />
-            ) : null}
           </>
         )}
       </main>
+
+      {loggedIn && payload?.afiliado?.codigo ? (
+        <AfiliadosLiveChatWidget
+          afiliadoCodigo={payload.afiliado.codigo}
+          autorNome={
+            userDisplayName ||
+            (userEmail || payload?.afiliado?.email || "")
+              .split("@")[0]
+              ?.trim() ||
+            "Parceiro"
+          }
+        />
+      ) : null}
 
       {previaModalOpen ? (
         <div
