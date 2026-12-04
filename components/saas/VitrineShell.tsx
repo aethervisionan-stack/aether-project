@@ -7,21 +7,22 @@ import type { ReactNode } from "react";
 /** Shared Apple / Vitrine Pro design tokens */
 export const vt = {
   page: "vitrine-shell min-h-screen bg-[#F5F5F7] text-zinc-900 antialiased",
-  /** Horizontal rhythm shared by header + page mains */
-  container: "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8",
-  main: "mx-auto w-full max-w-6xl space-y-8 px-4 py-8 pb-24 sm:px-6 lg:px-8",
+  /** Horizontal rhythm shared by header + main + footer */
+  container: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full",
+  main: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full space-y-8 py-8 pb-24",
+  footer: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full",
   card:
-    "rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-6",
+    "rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8",
   cardFlush:
     "rounded-3xl border border-zinc-200/80 bg-white shadow-[0_2px_20px_rgba(0,0,0,0.03)]",
   cardSub:
-    "rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-6",
-  hero: "rounded-3xl bg-[#18181B] p-5 text-white sm:p-6",
+    "rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8",
+  hero: "rounded-3xl bg-[#18181B] p-6 text-white sm:p-8",
   tableWrap: "overflow-x-auto rounded-2xl border border-zinc-200/80",
   title: "text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl",
   subtitle: "text-sm leading-relaxed text-zinc-500 sm:text-base",
   sectionTitle: "text-lg font-semibold tracking-tight text-zinc-900",
-  label: "text-[13px] font-medium text-zinc-500",
+  label: "text-[13px] font-medium leading-relaxed text-zinc-500",
   input:
     "h-11 w-full rounded-xl border border-zinc-200 bg-white px-4 text-[15px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5",
   btn:

@@ -153,7 +153,7 @@ export function AdminSaquesClient() {
 
   if (!authed) {
     return (
-      <main className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-4 py-12">
+      <main className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-6 py-12 sm:px-10 lg:px-16">
         <div className={vt.card}>
           <p className={vt.label}>Admin</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900">

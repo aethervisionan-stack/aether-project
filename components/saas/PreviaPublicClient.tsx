@@ -294,7 +294,7 @@ export function PreviaPublicClient({
             }}
           />
 
-          <div className="absolute inset-0 flex flex-col justify-end px-4 pb-8 pt-16 sm:px-6 sm:pb-10 md:px-10">
+          <div className="absolute inset-0 flex flex-col justify-end px-6 pb-8 pt-16 sm:px-10 sm:pb-10 lg:px-16">
             <div className="mx-auto w-full max-w-3xl">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/95 px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm ring-1 ring-emerald-400/40">
@@ -333,14 +333,14 @@ export function PreviaPublicClient({
       </header>
 
       {/* Catalog */}
-      <main className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-40 pt-8 sm:px-6 lg:px-8">
+      <main className="max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full space-y-8 pb-40 pt-8">
         <div className="mx-auto w-full max-w-3xl">
         <div className="mb-5 flex items-end justify-between gap-3">
           <div>
             <h2 className="font-[family-name:var(--font-vt-display)] text-[1.35rem] font-semibold tracking-tight text-[#18181B]">
               Destaques
             </h2>
-            <p className="mt-0.5 text-[13px] text-zinc-500">
+            <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-500">
               Toque em Adicionar e monte o pedido — esta é a prévia do seu site.
             </p>
           </div>
@@ -386,7 +386,7 @@ export function PreviaPublicClient({
                     </span>
                   ) : null}
                 </div>
-                <div className="flex flex-col gap-3 p-4">
+                <div className="flex flex-col gap-3 p-6 sm:p-8">
                   <div>
                     {item.categoria ? (
                       <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
@@ -433,7 +433,7 @@ export function PreviaPublicClient({
           })}
         </ul>
 
-        <section className="mt-10 rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-6">
+        <section className="mt-10 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm sm:p-8">
           <h2 className="font-[family-name:var(--font-vt-display)] text-[1.2rem] font-semibold text-[#18181B]">
             Por que este site converte
           </h2>
@@ -470,7 +470,7 @@ export function PreviaPublicClient({
             onClick={() => setCartOpen(false)}
           />
           <aside className="relative flex h-full w-full max-w-md flex-col bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-zinc-200/80 px-4 py-3">
+            <div className="flex items-center justify-between border-b border-zinc-200/80 px-6 py-3">
               <h2 className="text-[15px] font-semibold text-[#18181B]">
                 Seu pedido ({cartCount})
               </h2>
@@ -482,9 +482,9 @@ export function PreviaPublicClient({
                 <X className="size-4" aria-hidden />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-4 py-3">
+            <div className="flex-1 overflow-y-auto px-6 py-3">
               {cart.length === 0 ? (
-                <p className="py-10 text-center text-[14px] text-zinc-500">
+                <p className="py-10 text-center text-[14px] leading-relaxed text-zinc-500">
                   Carrinho vazio — adicione itens do cardápio.
                 </p>
               ) : (
@@ -526,7 +526,7 @@ export function PreviaPublicClient({
                 </ul>
               )}
             </div>
-            <div className="border-t border-zinc-200/80 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="border-t border-zinc-200/80 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8">
               <div className="mb-3 flex items-center justify-between text-[14px]">
                 <span className="text-zinc-500">Total demonstrativo</span>
                 <span className="font-semibold tabular-nums text-[#18181B]">
@@ -544,7 +544,7 @@ export function PreviaPublicClient({
               >
                 Quero este site no meu domínio
               </button>
-              <p className="mt-2 text-center text-[11px] text-zinc-400">
+              <p className="mt-2 text-center text-[11px] leading-relaxed text-zinc-400">
                 Carrinho ilustrativo · ative para receber pedidos de verdade
               </p>
             </div>
@@ -553,13 +553,13 @@ export function PreviaPublicClient({
       ) : null}
 
       {/* Floating conversion bar */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 px-4 sm:px-6 lg:px-8">
-        <div className="pointer-events-auto mx-auto flex w-full max-w-6xl flex-col gap-2 rounded-2xl border border-zinc-200/80 bg-white/95 p-3 shadow-lg shadow-black/10 backdrop-blur-md sm:flex-row sm:items-center sm:gap-3 sm:p-3.5">
+      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 px-6 sm:px-10 lg:px-16">
+        <div className="pointer-events-auto mx-auto flex w-full max-w-6xl flex-col gap-2 rounded-2xl border border-zinc-200/80 bg-white/95 p-3.5 shadow-lg shadow-black/10 backdrop-blur-md sm:flex-row sm:items-center sm:gap-3 sm:p-4">
           <div className="min-w-0 flex-1 px-1">
             <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-zinc-400">
               Prévia · {pricing.bannerHtmlParts.preco} p/ ativar
             </p>
-            <p className="truncate text-[13px] text-zinc-600">
+            <p className="truncate text-[13px] leading-relaxed text-zinc-600">
               Domínio oficial + pedidos reais
               {afiliadoRef ? ` · ref ${afiliadoRef}` : ""}
             </p>
@@ -601,8 +601,8 @@ export function PreviaPublicClient({
       </div>
 
       {error ? (
-        <div className="fixed inset-x-0 bottom-28 z-40 px-4">
-          <div className="mx-auto max-w-3xl rounded-2xl bg-red-600 px-4 py-3 text-[13px] text-white shadow-lg">
+        <div className="fixed inset-x-0 bottom-28 z-40 px-6 sm:px-10 lg:px-16">
+          <div className="mx-auto max-w-3xl rounded-2xl bg-red-600 px-6 py-3 text-[13px] leading-relaxed text-white shadow-lg">
             {error}{" "}
             <Link
               href={`/preview/${site.id}${

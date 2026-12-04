@@ -100,7 +100,7 @@ export function CheckoutModal({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/55 p-4 sm:items-center"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/55 p-6 sm:items-center sm:p-8"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -123,7 +123,7 @@ export function CheckoutModal({
           <X className="size-4" />
         </button>
 
-        <div className="relative space-y-5 p-6 pt-8">
+        <div className="relative space-y-5 p-6 pt-8 sm:p-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-200">
             <ShieldCheck className="size-3.5" aria-hidden />
             Checkout seguro

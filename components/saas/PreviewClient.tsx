@@ -439,7 +439,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
       {editingDomain && isPending && (
         <div className={`${vt.container} py-4`}>
-          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
             <DomainTipoSelector
               value={tipoDominio}
               disabled={savingDomain}

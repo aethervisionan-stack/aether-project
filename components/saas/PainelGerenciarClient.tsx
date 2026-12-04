@@ -562,7 +562,7 @@ export function PainelGerenciarClient() {
                       openStudio(item.tab);
                     }
                   }}
-                  className={`${vt.card} flex h-full min-h-[5.5rem] cursor-pointer items-center justify-between gap-4 p-5 text-left transition hover:border-zinc-300 active:scale-[0.99] sm:p-6`}
+                  className={`${vt.card} flex h-full min-h-[5.5rem] cursor-pointer items-center justify-between gap-4 text-left transition hover:border-zinc-300 active:scale-[0.99]`}
                 >
                   <span className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] p-3 text-zinc-700">
                     <Icon className="size-5" strokeWidth={1.5} aria-hidden />

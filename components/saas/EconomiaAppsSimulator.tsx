@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { vt } from "@/components/saas/VitrineShell";
 
 const FAT_MIN = 3_000;
 const FAT_MAX = 50_000;
@@ -34,8 +35,8 @@ export function EconomiaAppsSimulator() {
       aria-label="Simulador de economia versus aplicativos"
       className="border-b border-zinc-200/70 bg-[#F5F5F7]"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-        <div className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-[0_2px_24px_rgba(0,0,0,0.04)] sm:p-6">
+      <div className={`${vt.footer} py-5 sm:py-6`}>
+        <div className="rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_24px_rgba(0,0,0,0.04)] sm:p-8">
           <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400">
             Comparativo
           </p>

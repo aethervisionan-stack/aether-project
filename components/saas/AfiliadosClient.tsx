@@ -1127,7 +1127,7 @@ Qual prefere ver primeiro?`;
             <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-[26px]">
               Vitrine Partners
             </h1>
-            <p className="mt-0.5 text-[13px] text-zinc-500">
+            <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-500">
               Dashboard executivo · VIP 1–7 · Top 10
             </p>
           </div>
@@ -1147,7 +1147,7 @@ Qual prefere ver primeiro?`;
         </div>
 
         {payload?.warning && (
-          <p className={`${card} p-4 text-[14px] text-zinc-500 sm:p-5`}>
+          <p className={`${card} p-6 text-[14px] leading-relaxed text-zinc-500 sm:p-8`}>
             {payload.warning}
           </p>
         )}
@@ -1204,7 +1204,7 @@ Qual prefere ver primeiro?`;
               </div>
 
               <div className="grid items-stretch gap-3 sm:grid-cols-3">
-                <div className={`${card} flex h-full flex-col justify-between p-5 sm:p-6`}>
+                <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
                   <div>
                     <p className={labelMuted}>Vendas</p>
                     <p className={`mt-1 text-[28px] font-semibold tabular-nums leading-none ${titleTight}`}>
@@ -1217,7 +1217,7 @@ Qual prefere ver primeiro?`;
                   </p>
                 </div>
 
-                <div className={`${card} flex h-full flex-col justify-between gap-3 p-5 sm:p-6`}>
+                <div className={`${card} flex h-full flex-col justify-between gap-3 p-6 sm:p-8`}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className={labelMuted}>Saldo</p>
@@ -1247,7 +1247,7 @@ Qual prefere ver primeiro?`;
                   </p>
                 </div>
 
-                <div className={`${card} flex h-full flex-col justify-between p-5 sm:p-6`}>
+                <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
                   <div className="flex items-end justify-between gap-2">
                     <div>
                       <p className={labelMuted}>Próximo Bônus</p>
@@ -1275,7 +1275,7 @@ Qual prefere ver primeiro?`;
             </section>
 
             {/* Apple segmented tabs */}
-            <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:overflow-visible sm:px-0">
+            <div className="-mx-6 overflow-x-auto px-6 sm:mx-0 sm:overflow-visible sm:px-0">
               <div
                 role="tablist"
                 aria-label="Seções do dashboard"
@@ -1308,7 +1308,7 @@ Qual prefere ver primeiro?`;
               <section className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className="space-y-4">
                   <div className="grid items-stretch gap-3 sm:grid-cols-2">
-                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-5 sm:p-6`}>
+                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
                       <div>
                         <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
                           <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
@@ -1334,7 +1334,7 @@ Qual prefere ver primeiro?`;
                       </button>
                     </div>
 
-                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-5 sm:p-6`}>
+                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
                       <div>
                         <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
                           <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
@@ -1358,7 +1358,7 @@ Qual prefere ver primeiro?`;
                     </div>
                   </div>
 
-                  <div className={`${card} p-5 sm:p-6`}>
+                  <div className={`${card} p-6 sm:p-8`}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
@@ -1514,7 +1514,7 @@ Qual prefere ver primeiro?`;
                     ) : null}
                   </div>
 
-                  <div className={`${card} p-5 sm:p-6`}>
+                  <div className={`${card} p-6 sm:p-8`}>
                     <p className={labelMuted}>Script WhatsApp · 2 modos</p>
                     <h3 className={`mt-1 text-[16px] font-semibold ${titleTight}`}>
                       Explique Rápida vs Detalhada
@@ -1552,7 +1552,7 @@ Qual prefere ver primeiro?`;
                   <div className="space-y-3">
                     <p className={labelMuted}>Scripts comerciais</p>
                     {SCRIPTS_VENDA.map((script) => (
-                      <div key={script.id} className={`${card} p-5`}>
+                      <div key={script.id} className={`${card} p-6 sm:p-8`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className={`text-[14px] font-semibold ${titleTight}`}>
                             {script.titulo}
@@ -1579,7 +1579,7 @@ Qual prefere ver primeiro?`;
                 </div>
 
                 <div className="space-y-4">
-                  <div className={`${card} p-5 sm:p-6`}>
+                  <div className={`${card} p-6 sm:p-8`}>
                     <p className={labelMuted}>Link de indicação</p>
                     <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                       <input
@@ -1625,7 +1625,7 @@ Qual prefere ver primeiro?`;
                     ) : null}
                   </div>
 
-                  <div className={`${card} p-5 sm:p-6`}>
+                  <div className={`${card} p-6 sm:p-8`}>
                     <p className={labelMuted}>WhatsApp por nome da loja</p>
                     <h3 className={`mt-1 text-[16px] font-semibold ${titleTight}`}>
                       Mensagem personalizada
@@ -1667,7 +1667,7 @@ Qual prefere ver primeiro?`;
                     </div>
                   </div>
 
-                  <div className={`${card} flex flex-col gap-3 p-5 sm:p-6`}>
+                  <div className={`${card} flex flex-col gap-3 p-6 sm:p-8`}>
                     <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
                       <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
                       Atalhos de criação
@@ -1692,7 +1692,7 @@ Qual prefere ver primeiro?`;
                     </button>
                   </div>
 
-                  <div className={`${card} p-5 sm:p-6`}>
+                  <div className={`${card} p-6 sm:p-8`}>
                     <p className={labelMuted}>Simulador de volume</p>
                     <div className="mt-3 flex items-end justify-between gap-3">
                       <span className={`text-[32px] font-semibold tabular-nums ${titleTight}`}>
@@ -1965,7 +1965,7 @@ Qual prefere ver primeiro?`;
             {/* TAB: Convidar Parceiros (10%) */}
             {dashTab === "convidar" ? (
               <section className="space-y-4">
-                <div className={`${card} p-5 sm:p-6`}>
+                <div className={`${card} p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
@@ -2176,7 +2176,7 @@ Qual prefere ver primeiro?`;
                     return (
                       <div
                         key={nivel.id}
-                        className={`${card} flex h-full flex-col justify-between p-5 ${
+                        className={`${card} flex h-full flex-col justify-between p-6 sm:p-8 ${
                           current ? "ring-2 ring-zinc-900/20" : ""
                         }`}
                       >
@@ -2363,7 +2363,7 @@ Qual prefere ver primeiro?`;
             {/* TAB: Guia & Pix */}
             {dashTab === "perfil" ? (
               <section className="grid items-stretch gap-4 lg:grid-cols-2">
-                <div className={`${card} flex h-full flex-col justify-between space-y-5 p-5 sm:p-6`}>
+                <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-center gap-4">
                     <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[22px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80">
                       {headerAvatar ? (
@@ -2436,7 +2436,7 @@ Qual prefere ver primeiro?`;
                   </div>
                 </div>
 
-                <div className={`${card} flex h-full flex-col justify-between space-y-4 p-5 sm:p-6`}>
+                <div className={`${card} flex h-full flex-col justify-between space-y-4 p-6 sm:p-8`}>
                   <div>
                     <h2 className={`text-[16px] font-semibold ${titleTight}`}>
                       Editar Perfil
@@ -2605,7 +2605,7 @@ Qual prefere ver primeiro?`;
                       return (
                         <li
                           key={step.n}
-                          className={`${card} flex gap-3 p-4 sm:p-5`}
+                          className={`${card} flex gap-3 p-6 sm:p-8`}
                         >
                           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[12px] font-semibold text-white">
                             {step.n}
@@ -2629,7 +2629,7 @@ Qual prefere ver primeiro?`;
                   </ol>
                 </div>
 
-                <div className={`${card} flex h-full flex-col justify-between space-y-5 p-5 sm:p-6`}>
+                <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
                   <div>
                     <h2 className={`text-[16px] font-semibold ${titleTight}`}>
                       Chave Pix
@@ -2782,7 +2782,7 @@ Qual prefere ver primeiro?`;
           onClick={() => !previaCreating && setPreviaModalOpen(false)}
         >
           <div
-            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl sm:p-8"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -2791,7 +2791,7 @@ Qual prefere ver primeiro?`;
                 <h2 className={`mt-1 text-[20px] font-semibold ${titleTight}`}>
                   Criar Prévia Rápida
                 </h2>
-                <p className="mt-1 text-[13px] text-zinc-500">
+                <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
                   Site fictício por nicho · status PREVIEW · seu ref no link
                 </p>
               </div>
