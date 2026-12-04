@@ -27,7 +27,8 @@ import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
 import { compressImageFile } from "@/lib/saas/compress-image";
-import { extractLogoPalette } from "@/lib/saas/logo-palette";
+import { extractLogoPalette, type LogoPalette } from "@/lib/saas/logo-palette";
+import { buildHeroBanner } from "@/lib/saas/hero-banner";
 import {
   IFOOD_EXPRESS_COLORS,
   MODOS_PRINCIPAIS,
@@ -115,10 +116,8 @@ export function SiteGeneratorForm() {
   const [corCustom, setCorCustom] = useState("#EA1D2C");
   const [corSecundaria, setCorSecundaria] = useState("#F59E0B");
   const [useLogoPalette, setUseLogoPalette] = useState(false);
-  const [logoPalette, setLogoPalette] = useState<{
-    primary: string;
-    secondary: string;
-  } | null>(null);
+  const [logoPalette, setLogoPalette] = useState<LogoPalette | null>(null);
+  const [modoDetalhada, setModoDetalhada] = useState(false);
   const [secondaryColorsOpen, setSecondaryColorsOpen] = useState(false);
   const [chavePix, setChavePix] = useState("");
   const [lojistaCpfCnpj, setLojistaCpfCnpj] = useState("");
@@ -147,12 +146,18 @@ export function SiteGeneratorForm() {
       .trim()
       .toLowerCase();
     if (modo === "express") {
+      setModoDetalhada(false);
       setCreationMode("express");
       setModoPrincipal("loja");
       setObjetivo("catalogo");
       setEstiloVisual("delivery_comercial");
       setCategories(["Destaques"]);
       setUseLogoPalette(false);
+    } else if (modo === "detalhada" || modo === "detalhado") {
+      setModoDetalhada(true);
+      setCreationMode("personalizada");
+      setUseLogoPalette(true);
+      setStep(1);
     }
   }, [searchParams]);
 
@@ -247,11 +252,17 @@ export function SiteGeneratorForm() {
       setExtracting(true);
       const palette = await extractLogoPalette(compressed);
       setExtracting(false);
-      const resolved = palette || {
+      const resolved: LogoPalette = palette || {
         primary: "#ea580c",
         secondary: "#9a3412",
+        fundo: "#F8EDE6",
       };
       setLogoPalette(resolved);
+      // Prévia detalhada / upload de logo → aplica paleta automaticamente
+      setUseLogoPalette(true);
+      setPaletaPreset("custom");
+      setCorCustom(resolved.primary);
+      setCorSecundaria(resolved.secondary);
     } catch (err) {
       setExtracting(false);
       setError(
@@ -486,6 +497,10 @@ export function SiteGeneratorForm() {
         useLogoPalette && logoPalette
           ? logoPalette.secondary
           : corSecundaria || paletteFromPreset(paletaPreset).secondary;
+      const fundo =
+        useLogoPalette && logoPalette
+          ? logoPalette.fundo
+          : logoPalette?.fundo || "#F5F5F7";
 
       const form = new FormData();
       form.set("nomeEmpresa", nomeEmpresa.trim());
@@ -505,6 +520,7 @@ export function SiteGeneratorForm() {
       );
       form.set("corPrimaria", primary);
       form.set("corSecundaria", secondary);
+      form.set("corFundo", fundo);
       form.set("useLogoPalette", useLogoPalette ? "1" : "0");
       form.set("categoriasOrdem", JSON.stringify(categories));
       form.set(
@@ -1143,6 +1159,12 @@ export function SiteGeneratorForm() {
       className="flex min-h-[28rem] flex-col"
     >
       <div className="mb-6">
+        {modoDetalhada ? (
+          <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
+            <Wand2 className="size-3.5" aria-hidden />
+            Prévia Detalhada · logo → paleta automática
+          </p>
+        ) : null}
         <div className="mb-3 flex items-center justify-between gap-2">
           <p className="text-xs font-medium text-slate-500">
             Passo {step} de 4 · {STEPS[step - 1].label}
@@ -1154,6 +1176,7 @@ export function SiteGeneratorForm() {
               onClick={() => {
                 setError(null);
                 setCreationMode(null);
+                setModoDetalhada(false);
                 setStep(1);
               }}
               className="text-xs font-semibold text-slate-500 hover:text-slate-800"
@@ -1364,10 +1387,94 @@ export function SiteGeneratorForm() {
                 Cores e fotos
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Comece por uma paleta de alta conversão. Logo e cores manuais
-                ficam em opções secundárias.
+                {modoDetalhada || useLogoPalette
+                  ? "Paleta extraída da logo (primária, secundária e fundo). Hero harmonizado com o nicho."
+                  : "Comece por uma paleta de alta conversão. Logo e cores manuais ficam em opções secundárias."}
               </p>
             </div>
+
+            {(logoPalette || useLogoPalette) && (
+              <div className="overflow-hidden rounded-2xl border border-slate-200/80">
+                {(() => {
+                  const primary =
+                    useLogoPalette && logoPalette
+                      ? logoPalette.primary
+                      : corCustom;
+                  const secondary =
+                    useLogoPalette && logoPalette
+                      ? logoPalette.secondary
+                      : corSecundaria;
+                  const fundo =
+                    logoPalette?.fundo ||
+                    buildHeroBanner(primary, secondary, descricao).gradient;
+                  const banner = buildHeroBanner(
+                    primary,
+                    secondary,
+                    descricao || nomeEmpresa,
+                    typeof fundo === "string" && fundo.startsWith("#")
+                      ? fundo
+                      : logoPalette?.fundo,
+                  );
+                  const photo =
+                    extraImages[0]?.url || null;
+                  return (
+                    <div className="relative aspect-[16/7] w-full overflow-hidden">
+                      {photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={photo}
+                          alt=""
+                          className="absolute inset-0 size-full object-cover"
+                        />
+                      ) : (
+                        <div
+                          className="absolute inset-0"
+                          style={{ background: banner.gradient }}
+                        />
+                      )}
+                      <div
+                        className="absolute inset-0"
+                        style={{
+                          background: photo
+                            ? `linear-gradient(135deg, ${primary}99 0%, ${secondary}66 45%, transparent 75%), ${banner.overlay}`
+                            : banner.overlay,
+                        }}
+                      />
+                      <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3 p-4">
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-white/80">
+                            Hero · {banner.label}
+                          </p>
+                          <p className="text-sm font-semibold text-white">
+                            {nomeEmpresa.trim() || "Sua marca"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="size-6 rounded-full border border-white/40 shadow"
+                            style={{ background: primary }}
+                            title="Primária"
+                          />
+                          <span
+                            className="size-6 rounded-full border border-white/40 shadow"
+                            style={{ background: secondary }}
+                            title="Secundária"
+                          />
+                          <span
+                            className="size-6 rounded-full border border-white/40 shadow"
+                            style={{
+                              background:
+                                logoPalette?.fundo || "#F5F5F7",
+                            }}
+                            title="Fundo"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
 
             <ConversionPalettes
               selected={useLogoPalette ? "custom" : paletaPreset}
@@ -1439,8 +1546,13 @@ export function SiteGeneratorForm() {
                             className="size-7 rounded-full border border-white shadow-sm"
                             style={{ background: logoPalette.secondary }}
                           />
+                          <span
+                            className="size-7 rounded-full border border-white shadow-sm"
+                            style={{ background: logoPalette.fundo }}
+                          />
                           <span className="text-xs text-slate-500">
-                            {logoPalette.primary} · {logoPalette.secondary}
+                            {logoPalette.primary} · {logoPalette.secondary} ·{" "}
+                            {logoPalette.fundo}
                           </span>
                         </span>
                       </span>

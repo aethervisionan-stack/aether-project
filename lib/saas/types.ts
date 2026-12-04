@@ -103,6 +103,8 @@ export type ConteudoSite = {
   faq: FaqItem[];
   corPrimaria: string;
   corSecundaria: string;
+  /** Soft page / hero wash (often derived from logo) */
+  corFundo: string;
   /** Anti-generic personalization (persisted in conteudo_json only) */
   objetivo: ObjetivoSite;
   arquitetura: ArquiteturaSite;
@@ -357,6 +359,26 @@ export function withContentDefaults(
     corSecundaria: normalizeHex(
       raw?.corSecundaria,
       presetColors.secondary || fallbackPalette.corSecundaria,
+    ),
+    corFundo: normalizeHex(
+      (raw as { corFundo?: unknown } | null | undefined)?.corFundo as
+        | string
+        | undefined,
+      (() => {
+        const primary = normalizeHex(
+          raw?.corPrimaria,
+          presetColors.primary || fallbackPalette.corPrimaria,
+        );
+        const rgb = primary.replace("#", "");
+        if (!/^[0-9a-fA-F]{6}$/.test(rgb)) return "#F5F5F7";
+        const r = Number.parseInt(rgb.slice(0, 2), 16);
+        const g = Number.parseInt(rgb.slice(2, 4), 16);
+        const b = Number.parseInt(rgb.slice(4, 6), 16);
+        const mix = 0.12;
+        const toHex = (n: number) =>
+          Math.round(n).toString(16).padStart(2, "0");
+        return `#${toHex(r * mix + 245 * (1 - mix))}${toHex(g * mix + 245 * (1 - mix))}${toHex(b * mix + 247 * (1 - mix))}`;
+      })(),
     ),
     objetivo,
     arquitetura,

@@ -2,6 +2,7 @@
 
 import { MessageCircle } from "lucide-react";
 import { inkOnBackground } from "@/lib/saas/personalization";
+import { HeroBanner } from "./HeroBanner";
 import {
   FloatingWhatsApp,
   GalleryLightbox,
@@ -16,17 +17,20 @@ import {
 export function EditorialLuxoLayout({ site, content }: LayoutProps) {
   const primary = content.corPrimaria;
   const secondary = content.corSecundaria;
+  const fundo = content.corFundo || "#faf8f5";
   const onPrimary = inkOnBackground(primary);
   const logo = site.imagens_urls?.[0];
   const gallery = site.imagens_urls?.slice(1) || [];
-  const hero = gallery[0] || logo;
+  const hero = gallery[0] || null;
   const city = site.cidade.split(",")[0]?.trim() || site.cidade;
+  const nichoHint = content.nicho || content.headline || site.nome_empresa;
 
   return (
     <div
-      className="min-h-screen bg-[#faf8f5] text-[#1c1917]"
+      className="min-h-screen text-[#1c1917]"
       style={
         {
+          background: fundo,
           ["--site-primary" as string]: primary,
           ["--font-site-display" as string]: "var(--font-editorial-display)",
         } as React.CSSProperties
@@ -34,7 +38,10 @@ export function EditorialLuxoLayout({ site, content }: LayoutProps) {
     >
       <UrgencyBar content={content} primary={primary} />
 
-      <header className="border-b border-stone-200/80 bg-[#faf8f5]/80 backdrop-blur-md">
+      <header
+        className="border-b border-stone-200/80 backdrop-blur-md"
+        style={{ background: `${fundo}cc` }}
+      >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
           <div className="flex items-center gap-3">
             {logo ? (
@@ -94,16 +101,19 @@ export function EditorialLuxoLayout({ site, content }: LayoutProps) {
         </div>
       </section>
 
-      {hero && (
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={hero}
-            alt=""
-            className="aspect-[16/9] w-full rounded-[2rem] object-cover shadow-[0_40px_80px_rgba(28,25,23,0.12)]"
-          />
-        </div>
-      )}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <HeroBanner
+          primary={primary}
+          secondary={secondary}
+          fundo={fundo}
+          nichoOrDescricao={nichoHint}
+          photoUrl={hero}
+          title={site.nome_empresa}
+          subtitle={site.cidade}
+          aspectClassName="aspect-[16/9]"
+          className="rounded-[2rem] shadow-[0_40px_80px_rgba(28,25,23,0.12)]"
+        />
+      </div>
 
       <section className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6">
         <h2 className="font-[family-name:var(--font-editorial-display)] text-3xl font-medium">

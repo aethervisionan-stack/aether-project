@@ -8,9 +8,11 @@ import {
   ExternalLink,
   Loader2,
   LogOut,
+  MapPin,
   MessageCircle,
   Plus,
   RefreshCw,
+  Snowflake,
   Store,
   Trophy,
   User,
@@ -536,6 +538,43 @@ export function AfiliadosClient() {
     persistAfiliadoRefClient(payload.afiliado.codigo);
     window.location.href = `/?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=express`;
   }
+
+  function abrirPreviaDetalhada() {
+    if (!payload?.afiliado?.codigo) return;
+    persistAfiliadoRefClient(payload.afiliado.codigo);
+    window.location.href = `/?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=detalhada`;
+  }
+
+  const detalhadaLink = useMemo(() => {
+    if (!payload?.afiliado?.codigo) return "";
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+    return `${origin}/?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=detalhada`;
+  }, [payload?.afiliado?.codigo]);
+
+  const whatsappModosScript = useMemo(() => {
+    const codigo = payload?.afiliado?.codigo || "CODIGO";
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+    const linkRapida = referralLink || `${origin}/?ref=${codigo}`;
+    const linkDetalhada =
+      detalhadaLink || `${origin}/?ref=${codigo}&modo=detalhada`;
+    const nome = lojaNomeTrim || "sua loja";
+    return `Oi! Montei 2 formas de te mostrar o site da ${nome} na Vitrine:
+
+1) Prévia Rápida — em segundos, com nicho e cores prontas (eu monto e te mando o link)
+2) Prévia Detalhada — você sobe a logo e a gente extrai a paleta automática (cores + hero)
+
+Prévia detalhada: ${linkDetalhada}
+Indicação geral: ${linkRapida}
+
+Qual prefere ver primeiro?`;
+  }, [
+    payload?.afiliado?.codigo,
+    referralLink,
+    detalhadaLink,
+    lojaNomeTrim,
+  ]);
 
   const previas = payload?.previas || [];
   const previaPalette =
@@ -1362,6 +1401,71 @@ export function AfiliadosClient() {
               </div>
             </section>
 
+            {/* Guia Rápido / Playbook */}
+            <section className="space-y-4">
+              <div>
+                <h2 className={`text-[22px] font-semibold ${titleTight}`}>
+                  Guia Rápido para Maximizar Suas Vendas
+                </h2>
+                <p className={`mt-1 ${labelMuted}`}>
+                  Playbook em 4 passos — da rua à bola de neve VIP
+                </p>
+              </div>
+              <ol className="grid gap-3 sm:grid-cols-2">
+                {[
+                  {
+                    n: "1",
+                    icon: MapPin,
+                    title: "Prospecte no iFood e no Maps",
+                    body: "Liste restaurantes e comércios locais no iFood e Google Maps. Aborde com o script pronto e seu ?ref=.",
+                  },
+                  {
+                    n: "2",
+                    icon: Zap,
+                    title: "Mostre a Prévia Rápida",
+                    body: "Em segundos monte um site fictício do nicho e envie no WhatsApp — o dono vê o valor na hora.",
+                  },
+                  {
+                    n: "3",
+                    icon: Wand2,
+                    title: "Feche com a Prévia Detalhada",
+                    body: "Peça a logo, abra /?ref=CODIGO&modo=detalhada e mostre a paleta automática + hero do negócio.",
+                  },
+                  {
+                    n: "4",
+                    icon: Snowflake,
+                    title: "Bola de neve VIP",
+                    body: "Cada ativação sobe seu VIP (1–7). Reinvista comissões em mais abordagens e multiplique o ranking.",
+                  },
+                ].map((step) => {
+                  const Icon = step.icon;
+                  return (
+                    <li
+                      key={step.n}
+                      className={`${card} flex gap-4 p-5 sm:p-6`}
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[13px] font-semibold text-white">
+                        {step.n}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-zinc-900">
+                          <Icon
+                            className="size-3.5 text-zinc-500"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                          {step.title}
+                        </p>
+                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                          {step.body}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+
             {/* Prospecção */}
             <section className="space-y-4">
               <div>
@@ -1369,8 +1473,98 @@ export function AfiliadosClient() {
                   Prospecção
                 </h2>
                 <p className={`mt-1 ${labelMuted}`}>
-                  Link ?ref=, WhatsApp e carteira de indicados
+                  Duas prévias · link ?ref= · WhatsApp
                 </p>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className={`${card} flex flex-col justify-between gap-5 p-6 sm:p-8`}>
+                  <div>
+                    <p className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-500">
+                      <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
+                      Segundos
+                    </p>
+                    <h3 className={`mt-2 text-[17px] font-semibold ${titleTight}`}>
+                      Prévia Rápida
+                    </h3>
+                    <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                      Modal atual: nome, nicho e paleta. Link `/previa/[slug]`
+                      pronto para WhatsApp.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLastPrevia(null);
+                      setPreviaModalOpen(true);
+                    }}
+                    className={btnDark}
+                  >
+                    <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
+                    Abrir Prévia Rápida
+                  </button>
+                </div>
+
+                <div className={`${card} flex flex-col justify-between gap-5 p-6 sm:p-8`}>
+                  <div>
+                    <p className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-500">
+                      <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
+                      Logo → paleta
+                    </p>
+                    <h3 className={`mt-2 text-[17px] font-semibold ${titleTight}`}>
+                      Prévia Detalhada
+                    </h3>
+                    <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                      Wizard completo com upload de logo, cores automática e
+                      hero do nicho.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={abrirPreviaDetalhada}
+                    className={btnDark}
+                  >
+                    <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
+                    Abrir Prévia Detalhada
+                  </button>
+                </div>
+              </div>
+
+              <div className={`${card} p-6 sm:p-8`}>
+                <p className={labelMuted}>Script WhatsApp · 2 modos</p>
+                <h3 className={`mt-1 text-[17px] font-semibold ${titleTight}`}>
+                  Explique Prévia Rápida vs Detalhada
+                </h3>
+                <div className="mt-3 max-h-40 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-600">
+                  {whatsappModosScript}
+                </div>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyText("wa-modos", whatsappModosScript)
+                    }
+                    className={`flex-1 ${btnGhost}`}
+                  >
+                    {copiedKey === "wa-modos" ? (
+                      <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                    ) : (
+                      <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                    )}
+                    {copiedKey === "wa-modos"
+                      ? "Copiado"
+                      : "Copiar script WhatsApp"}
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(whatsappModosScript)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`flex-1 ${btnBlue}`}
+                  >
+                    <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
+                    Abrir WhatsApp
+                  </a>
+                </div>
               </div>
 
               <div className={`${card} p-6 sm:p-8`}>
@@ -1395,6 +1589,28 @@ export function AfiliadosClient() {
                     {copiedKey === "link" ? "Copiado" : "Copiar"}
                   </button>
                 </div>
+                {detalhadaLink ? (
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                      readOnly
+                      value={detalhadaLink}
+                      className={`${inputApple} font-mono text-[13px]`}
+                      aria-label="Link prévia detalhada"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void copyText("link-det", detalhadaLink)}
+                      className={btnGhost}
+                    >
+                      {copiedKey === "link-det" ? (
+                        <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                      ) : (
+                        <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                      )}
+                      {copiedKey === "link-det" ? "Copiado" : "Copiar detalhada"}
+                    </button>
+                  </div>
+                ) : null}
               </div>
 
               <div className={`${card} p-6 sm:p-8`}>

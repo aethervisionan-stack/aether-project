@@ -2,6 +2,7 @@
 
 import { MessageCircle, ShieldCheck, Zap } from "lucide-react";
 import { inkOnBackground } from "@/lib/saas/personalization";
+import { HeroBanner } from "./HeroBanner";
 import {
   FloatingWhatsApp,
   GalleryLightbox,
@@ -16,12 +17,15 @@ import {
 export function TechConversaoLayout({ site, content }: LayoutProps) {
   const primary = content.corPrimaria;
   const secondary = content.corSecundaria;
+  /** Tech shell stays dark; logo wash feeds the hero, not the page canvas. */
+  const fundoHero = content.corFundo || secondary;
   const onPrimary = inkOnBackground(primary);
   const onSecondary = inkOnBackground(secondary);
   const logo = site.imagens_urls?.[0];
   const gallery = site.imagens_urls?.slice(1) || [];
-  const hero = gallery[0] || logo;
+  const hero = gallery[0] || null;
   const city = site.cidade.split(",")[0]?.trim() || site.cidade;
+  const nichoHint = content.nicho || content.headline || site.nome_empresa;
 
   return (
     <div
@@ -116,23 +120,16 @@ export function TechConversaoLayout({ site, content }: LayoutProps) {
             </div>
           </div>
           <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/5 p-2">
-            {hero ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={hero}
-                alt=""
-                className="aspect-[4/3] w-full rounded-2xl object-cover"
-              />
-            ) : (
-              <div
-                className="flex aspect-[4/3] items-end rounded-2xl p-6"
-                style={{
-                  background: `linear-gradient(145deg, ${primary}, ${secondary})`,
-                }}
-              >
-                <p className="text-sm font-medium">{site.nome_empresa}</p>
-              </div>
-            )}
+            <HeroBanner
+              primary={primary}
+              secondary={secondary}
+              fundo={fundoHero}
+              nichoOrDescricao={nichoHint}
+              photoUrl={hero}
+              title={site.nome_empresa}
+              aspectClassName="aspect-[4/3]"
+              className="rounded-2xl"
+            />
           </div>
         </div>
       </section>

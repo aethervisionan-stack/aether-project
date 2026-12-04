@@ -3,6 +3,8 @@
 export type LogoPalette = {
   primary: string;
   secondary: string;
+  /** Soft page / hero wash derived from primary */
+  fundo: string;
 };
 
 function rgbToHex(r: number, g: number, b: number): string {
@@ -61,6 +63,17 @@ function harmonicSecondary(primaryHex: string): string {
   );
 }
 
+/** Soft tinted wash for page background / hero — keeps brand without shouting. */
+export function harmonicFundo(primaryHex: string): string {
+  const rgb = hexToRgb(primaryHex);
+  if (!rgb) return "#F5F5F7";
+  const mix = 0.12;
+  const r = Math.round(rgb.r * mix + 245 * (1 - mix));
+  const g = Math.round(rgb.g * mix + 245 * (1 - mix));
+  const b = Math.round(rgb.b * mix + 247 * (1 - mix));
+  return rgbToHex(r, g, b);
+}
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -115,6 +128,7 @@ export async function extractLogoPalette(
     const FALLBACK: LogoPalette = {
       primary: "#ea580c",
       secondary: "#9a3412",
+      fundo: harmonicFundo("#ea580c"),
     };
 
     if (counts.size === 0) return FALLBACK;
@@ -132,8 +146,13 @@ export async function extractLogoPalette(
     return {
       primary: bestKey,
       secondary: harmonicSecondary(bestKey),
+      fundo: harmonicFundo(bestKey),
     };
   } catch {
-    return { primary: "#ea580c", secondary: "#9a3412" };
+    return {
+      primary: "#ea580c",
+      secondary: "#9a3412",
+      fundo: harmonicFundo("#ea580c"),
+    };
   }
 }

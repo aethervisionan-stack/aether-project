@@ -2,6 +2,7 @@
 
 import { Clock3, MapPin, MessageCircle, Phone } from "lucide-react";
 import { inkOnBackground } from "@/lib/saas/personalization";
+import { HeroBanner } from "./HeroBanner";
 import {
   FloatingWhatsApp,
   GalleryLightbox,
@@ -16,17 +17,20 @@ import {
 export function ImpactoLocalLayout({ site, content }: LayoutProps) {
   const primary = content.corPrimaria;
   const secondary = content.corSecundaria;
+  const fundo = content.corFundo || "#f1f5f9";
   const onPrimary = inkOnBackground(primary);
   const logo = site.imagens_urls?.[0];
   const gallery = site.imagens_urls?.slice(1) || [];
-  const hero = gallery[0] || logo;
+  const hero = gallery[0] || null;
   const city = site.cidade.split(",")[0]?.trim() || site.cidade;
+  const nichoHint = content.nicho || content.headline || site.nome_empresa;
 
   return (
     <div
-      className="min-h-screen bg-[#f1f5f9] text-[#0f172a]"
+      className="min-h-screen text-[#0f172a]"
       style={
         {
+          background: fundo,
           ["--site-primary" as string]: primary,
           ["--font-site-display" as string]: "var(--font-local-display)",
         } as React.CSSProperties
@@ -127,21 +131,16 @@ export function ImpactoLocalLayout({ site, content }: LayoutProps) {
           </div>
         </div>
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg">
-          {hero ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={hero} alt="" className="aspect-[4/3] w-full object-cover" />
-          ) : (
-            <div
-              className="flex aspect-[4/3] items-end p-6 text-white"
-              style={{
-                background: `linear-gradient(145deg, ${primary}, ${secondary})`,
-              }}
-            >
-              <p className="text-sm font-semibold">
-                {site.nome_empresa} · {site.cidade}
-              </p>
-            </div>
-          )}
+          <HeroBanner
+            primary={primary}
+            secondary={secondary}
+            fundo={fundo}
+            nichoOrDescricao={nichoHint}
+            photoUrl={hero}
+            title={`${site.nome_empresa} · ${site.cidade}`}
+            aspectClassName="aspect-[4/3]"
+            className="rounded-none"
+          />
         </div>
       </section>
 

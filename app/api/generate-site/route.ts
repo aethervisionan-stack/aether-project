@@ -73,6 +73,9 @@ export async function POST(request: Request) {
     const paletaRaw = String(form.get("paletaPreset") || "vermelho_apetite").trim();
     const corCustom = String(form.get("corPrimaria") || "").trim();
     const corSecundariaRaw = String(form.get("corSecundaria") || "").trim();
+    const corFundoRaw = String(
+      form.get("corFundo") || form.get("cor_fundo") || "",
+    ).trim();
     const useLogoPalette =
       String(form.get("useLogoPalette") || "0").trim() === "1";
     const estiloVisual = parseEstiloVisual(
@@ -228,6 +231,20 @@ export async function POST(request: Request) {
             corSecundariaRaw || preset.secondary,
             preset.secondary,
           );
+    const corFundo =
+      layoutTipo === "ifood-express"
+        ? "#F9FAFB"
+        : normalizeHex(corFundoRaw, (() => {
+            const rgb = corPrimaria.replace("#", "");
+            if (!/^[0-9a-fA-F]{6}$/i.test(rgb)) return "#F5F5F7";
+            const r = Number.parseInt(rgb.slice(0, 2), 16);
+            const g = Number.parseInt(rgb.slice(2, 4), 16);
+            const b = Number.parseInt(rgb.slice(4, 6), 16);
+            const mix = 0.12;
+            const toHex = (n: number) =>
+              Math.round(n).toString(16).padStart(2, "0");
+            return `#${toHex(r * mix + 245 * (1 - mix))}${toHex(g * mix + 245 * (1 - mix))}${toHex(b * mix + 247 * (1 - mix))}`;
+          })());
 
     const images = form
       .getAll("imagens")
@@ -346,6 +363,7 @@ export async function POST(request: Request) {
           tokenWhatsappApi,
           corPrimaria,
           corSecundaria,
+          corFundo,
           catalogo:
             manualForAi.length > 0
               ? manualForAi
@@ -383,6 +401,7 @@ export async function POST(request: Request) {
       useLogoPalette: layoutTipo === "ifood-express" ? false : useLogoPalette,
       corPrimaria,
       corSecundaria,
+      corFundo,
       tipoSite,
       chavePix: modoPrincipal === "loja" ? chavePix : conteudo.chavePix || "",
       lojista_cpf_cnpj:
