@@ -28,6 +28,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AfiliadosComunidadeChat,
+  AfiliadosComunidadePreview,
+} from "@/components/saas/AfiliadosComunidadeChat";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
@@ -149,7 +153,13 @@ const PIX_OPTIONS: { value: PixTipo; label: string }[] = [
   { value: "aleatoria", label: "Aleatória" },
 ];
 
-type DashTab = "criar" | "previas" | "convidar" | "vip" | "guia";
+type DashTab =
+  | "criar"
+  | "previas"
+  | "convidar"
+  | "vip"
+  | "guia"
+  | "comunidade";
 
 const VIP_LS_KEY = "afiliado_vip_resgates";
 
@@ -162,12 +172,13 @@ const btnDark = vt.btnDark;
 const btnGhost = vt.btnGhost;
 const inputApple = vt.input;
 
-const DASH_TABS: { id: DashTab; label: string }[] = [
+const DASH_TABS: { id: DashTab; label: string; live?: boolean }[] = [
   { id: "criar", label: "Criar & Prospectar" },
   { id: "previas", label: "Minhas Prévias & Clientes" },
   { id: "convidar", label: "Convidar Parceiros (10%)" },
   { id: "vip", label: "VIP & Ranking" },
   { id: "guia", label: "Guia & Pix" },
+  { id: "comunidade", label: "Comunidade", live: true },
 ];
 
 function vipDisplayName(nivel: Pick<VipNivel, "id" | "nome">): string {
@@ -327,6 +338,7 @@ export function AfiliadosClient() {
   const [authChecked, setAuthChecked] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userDisplayName, setUserDisplayName] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [savingPix, setSavingPix] = useState(false);
   const [saqueLoading, setSaqueLoading] = useState(false);
@@ -448,6 +460,13 @@ export function AfiliadosClient() {
         setLoggedIn(ok);
         setAuthChecked(true);
         setUserEmail(data.session?.user?.email || null);
+        const meta = (data.session?.user?.user_metadata || {}) as Record<
+          string,
+          unknown
+        >;
+        setUserDisplayName(
+          String(meta.nome || meta.full_name || meta.name || "").trim(),
+        );
         if (ok) void loadMe();
       });
       const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
@@ -456,6 +475,15 @@ export function AfiliadosClient() {
         setLoggedIn(ok);
         setAuthChecked(true);
         setUserEmail(session?.user?.email || null);
+        const meta = (session?.user?.user_metadata || {}) as Record<
+          string,
+          unknown
+        >;
+        setUserDisplayName(
+          ok
+            ? String(meta.nome || meta.full_name || meta.name || "").trim()
+            : "",
+        );
         if (ok) void loadMe();
         else setPayload(null);
       });
@@ -1116,13 +1144,28 @@ Qual prefere ver primeiro?`;
                       role="tab"
                       aria-selected={active}
                       onClick={() => setDashTab(t.id)}
-                      className={`whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-semibold transition sm:px-4 sm:text-[13px] ${
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-semibold transition sm:px-4 sm:text-[13px] ${
                         active
                           ? "bg-[#18181B] text-white shadow-sm"
                           : "text-zinc-600 hover:text-zinc-900"
                       }`}
                     >
                       {t.label}
+                      {t.live ? (
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-medium ${
+                            active ? "text-emerald-300" : "text-emerald-600"
+                          }`}
+                        >
+                          <span
+                            className={`size-1.5 rounded-full ${
+                              active ? "bg-emerald-300" : "bg-emerald-500"
+                            }`}
+                            aria-hidden
+                          />
+                          Ao vivo
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -1133,6 +1176,9 @@ Qual prefere ver primeiro?`;
             {dashTab === "criar" ? (
               <section className="grid gap-4 lg:grid-cols-2">
                 <div className="space-y-4">
+                  <AfiliadosComunidadePreview
+                    onOpenFull={() => setDashTab("comunidade")}
+                  />
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className={`${card} flex flex-col justify-between gap-4 p-5`}>
                       <div>
@@ -2328,6 +2374,20 @@ Qual prefere ver primeiro?`;
                   )}
                 </div>
               </section>
+            ) : null}
+
+            {/* TAB: Comunidade & Networking ao Vivo */}
+            {dashTab === "comunidade" ? (
+              <AfiliadosComunidadeChat
+                afiliadoCodigo={codigo}
+                autorNome={
+                  userDisplayName ||
+                  (userEmail || payload?.afiliado?.email || "")
+                    .split("@")[0]
+                    ?.trim() ||
+                  "Parceiro"
+                }
+              />
             ) : null}
           </>
         )}
