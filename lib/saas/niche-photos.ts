@@ -1,0 +1,637 @@
+/**
+ * Curated Unsplash photo bank for Prévia Rápida.
+ * URLs use images.unsplash.com with auto=format&fit=crop&w=1200&q=85.
+ */
+
+export type NicheAccentKind = "food" | "servicos" | "barbearia";
+
+export type NichePhotoItem = {
+  key: string;
+  label: string;
+  descricao: string;
+  preco: number;
+  categoria: string;
+  photoUrl: string;
+};
+
+export type NichePhotoPack = {
+  id: string;
+  label: string;
+  accent: NicheAccentKind;
+  accentHex: string;
+  heroUrl: string;
+  heroAlt: string;
+  items: NichePhotoItem[];
+};
+
+const U = (id: string) =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1200&q=85`;
+
+/** Soft SVG placeholder when Unsplash fails (elegant, no neon). */
+export const NICHE_PHOTO_PLACEHOLDER =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#F4F4F5"/>
+          <stop offset="100%" stop-color="#E4E4E7"/>
+        </linearGradient>
+      </defs>
+      <rect width="800" height="500" fill="url(#g)"/>
+      <rect x="320" y="200" width="160" height="100" rx="12" fill="#D4D4D8" opacity="0.7"/>
+      <circle cx="360" cy="235" r="18" fill="#A1A1AA" opacity="0.55"/>
+      <path d="M340 280 L390 250 L440 280 Z" fill="#A1A1AA" opacity="0.45"/>
+    </svg>`,
+  );
+
+export const NICHE_ACCENT: Record<NicheAccentKind, string> = {
+  food: "#DC2626",
+  servicos: "#1E3A8A",
+  barbearia: "#B45309",
+};
+
+export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
+  hamburgueria: {
+    id: "hamburgueria",
+    label: "Hamburgueria / Lanchonete",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: U("photo-1568901346375-23c9450c58cd"),
+    heroAlt: "Hambúrguer artesanal em destaque",
+    items: [
+      {
+        key: "combo-smash",
+        label: "Combo Smash",
+        descricao: "Smash duplo, queijo derretido, batata e refrigerante.",
+        preco: 42.9,
+        categoria: "Combos",
+        photoUrl: U("photo-1553979459-d2229ba7433b"),
+      },
+      {
+        key: "x-bacon",
+        label: "X-Bacon",
+        descricao: "Burger suculento com bacon crocante e molho da casa.",
+        preco: 34.9,
+        categoria: "Burgers",
+        photoUrl: U("photo-1551782450-a2132b4ba21d"),
+      },
+      {
+        key: "batata-rustica",
+        label: "Batata Rústica",
+        descricao: "Porção generosa com tempero especial e molho.",
+        preco: 22.9,
+        categoria: "Acompanhamentos",
+        photoUrl: U("photo-1573080496219-bb080dd4f77a"),
+      },
+      {
+        key: "milkshake",
+        label: "Milkshake",
+        descricao: "Cremoso, no ponto — chocolate, ovomaltine ou morango.",
+        preco: 19.9,
+        categoria: "Bebidas",
+        photoUrl: U("photo-1572490122747-3968b75cc699"),
+      },
+      {
+        key: "sobremesa",
+        label: "Sobremesa",
+        descricao: "Doce do dia para fechar o pedido com chave de ouro.",
+        preco: 16.9,
+        categoria: "Sobremesas",
+        photoUrl: U("photo-1551024506-0bccd828d307"),
+      },
+    ],
+  },
+
+  pizzaria: {
+    id: "pizzaria",
+    label: "Pizzaria",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: U("photo-1513104890138-7c749659a591"),
+    heroAlt: "Pizza saindo do forno",
+    items: [
+      {
+        key: "calabresa",
+        label: "Calabresa",
+        descricao: "Calabresa fatiada, cebola e orégano no ponto.",
+        preco: 54.9,
+        categoria: "Pizzas",
+        photoUrl: U("photo-1574071318508-1cdbab80d264"),
+      },
+      {
+        key: "margherita",
+        label: "Margherita",
+        descricao: "Molho, mussarela de búfala, manjericão fresco.",
+        preco: 49.9,
+        categoria: "Pizzas",
+        photoUrl: U("photo-1604382354936-07c5d9983bd3"),
+      },
+      {
+        key: "quatro-queijos",
+        label: "Quatro Queijos",
+        descricao: "Mussarela, gorgonzola, parmesão e provolone.",
+        preco: 59.9,
+        categoria: "Pizzas",
+        photoUrl: U("photo-1628840042765-356cda07504e"),
+      },
+      {
+        key: "pizza-doce",
+        label: "Pizza Doce",
+        descricao: "Chocolate belga com morango ou banana com canela.",
+        preco: 47.9,
+        categoria: "Doces",
+        photoUrl: U("photo-1565299624946-b28f40a0ae38"),
+      },
+      {
+        key: "refrigerante",
+        label: "Refrigerante",
+        descricao: "Lata gelada 350ml — escolha o sabor no pedido.",
+        preco: 7.9,
+        categoria: "Bebidas",
+        photoUrl: U("photo-1629203851122-3726ecdf080e"),
+      },
+    ],
+  },
+
+  restaurante: {
+    id: "restaurante",
+    label: "Restaurante / Marmitaria",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: U("photo-1414235077428-338989a2e8c0"),
+    heroAlt: "Prato executivo completo",
+    items: [
+      {
+        key: "picanha-executivo",
+        label: "Picanha / Executivo",
+        descricao: "Picanha grelhada com arroz, feijão, salada e farofa.",
+        preco: 48.9,
+        categoria: "Executivos",
+        photoUrl: U("photo-1544025162-d76694265947"),
+      },
+      {
+        key: "strogonoff",
+        label: "Strogonoff",
+        descricao: "Cremoso de frango com batata palha e arroz.",
+        preco: 36.9,
+        categoria: "Pratos",
+        photoUrl: U("photo-1604908176997-125f25cc7f36"),
+      },
+      {
+        key: "parmegiana",
+        label: "Parmegiana",
+        descricao: "Filé empanado, molho e queijo gratinado.",
+        preco: 42.9,
+        categoria: "Pratos",
+        photoUrl: U("photo-1632778149955-e80f8ceca2e8"),
+      },
+      {
+        key: "salada-fitness",
+        label: "Salada Fitness",
+        descricao: "Folhas, grãos, proteína magra e molho leve.",
+        preco: 29.9,
+        categoria: "Leves",
+        photoUrl: U("photo-1512621776951-a57141f2eefd"),
+      },
+      {
+        key: "suco-natural",
+        label: "Suco Natural",
+        descricao: "Feito na hora — laranja, limão, abacaxi ou seasonal.",
+        preco: 12.9,
+        categoria: "Bebidas",
+        photoUrl: U("photo-1622597467836-f3285f2131b8"),
+      },
+    ],
+  },
+
+  acai: {
+    id: "acai",
+    label: "Açaí / Sorveteria / Doceria",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: U("photo-1590301157890-4810ed352733"),
+    heroAlt: "Tigela de açaí completa",
+    items: [
+      {
+        key: "acai-completo",
+        label: "Açaí Completo",
+        descricao: "500ml com banana, granola, leite condensado e mel.",
+        preco: 24.9,
+        categoria: "Açaí",
+        photoUrl: U("photo-1488477181946-6428a0291777"),
+      },
+      {
+        key: "tigela-ninho-nutella",
+        label: "Tigela Ninho Nutella",
+        descricao: "Açaí cremoso com Ninho, Nutella e toppings.",
+        preco: 28.9,
+        categoria: "Açaí",
+        photoUrl: U("photo-1563805042-7684c019e1cb"),
+      },
+      {
+        key: "brownie",
+        label: "Brownie",
+        descricao: "Brownie quentinho com calda de chocolate.",
+        preco: 14.9,
+        categoria: "Doces",
+        photoUrl: U("photo-1606313564200-e75d5e30476c"),
+      },
+      {
+        key: "bolo-de-pote",
+        label: "Bolo de Pote",
+        descricao: "Camadas cremosas — sabores rotativos da casa.",
+        preco: 12.9,
+        categoria: "Doces",
+        photoUrl: U("photo-1578985545062-69928b1d9587"),
+      },
+      {
+        key: "milkshake-doce",
+        label: "Milkshake",
+        descricao: "Cremoso e gelado — escolha o sabor favorito.",
+        preco: 18.9,
+        categoria: "Bebidas",
+        photoUrl: U("photo-1572490122747-3968b75cc699"),
+      },
+    ],
+  },
+
+  sushi: {
+    id: "sushi",
+    label: "Sushi / Japonesa",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: U("photo-1579871494447-9811cf80d66c"),
+    heroAlt: "Combinado de sushi e sashimi",
+    items: [
+      {
+        key: "combinado-salmao",
+        label: "Combinado Salmão",
+        descricao: "20 peças: sashimi, niguiri e uramaki de salmão.",
+        preco: 79.9,
+        categoria: "Combinados",
+        photoUrl: U("photo-1617196034796-73dfa7b1fd56"),
+      },
+      {
+        key: "temaki",
+        label: "Temaki",
+        descricao: "Cone crocante recheado — salmão, atum ou hot.",
+        preco: 24.9,
+        categoria: "Temakis",
+        photoUrl: U("photo-1611143669185-af224c5e3252"),
+      },
+      {
+        key: "hot-roll",
+        label: "Hot Roll",
+        descricao: "Enrolado empanado, cream cheese e tarê.",
+        preco: 32.9,
+        categoria: "Hot",
+        photoUrl: U("photo-1553621042-f6e147245754"),
+      },
+      {
+        key: "yakisoba",
+        label: "Yakisoba",
+        descricao: "Macarrão salteado com legumes e proteína.",
+        preco: 36.9,
+        categoria: "Pratos",
+        photoUrl: U("photo-1569718212165-3a8278d5f624"),
+      },
+      {
+        key: "guioza",
+        label: "Guioza",
+        descricao: "6 unidades grelhadas com molho shoyu-gengibre.",
+        preco: 22.9,
+        categoria: "Entradas",
+        photoUrl: U("photo-1496116212417-1a4f9af0b053"),
+      },
+    ],
+  },
+
+  barbearia: {
+    id: "barbearia",
+    label: "Barbearia / Salão / Estética",
+    accent: "barbearia",
+    accentHex: NICHE_ACCENT.barbearia,
+    heroUrl: U("photo-1585747860715-2ba37e788b70"),
+    heroAlt: "Ambiente de barbearia premium",
+    items: [
+      {
+        key: "corte-degrade",
+        label: "Corte Degradê",
+        descricao: "Fade preciso, finalização e consultoria de estilo.",
+        preco: 55,
+        categoria: "Cabelo",
+        photoUrl: U("photo-1621605815971-fbc98d665033"),
+      },
+      {
+        key: "barba-terapia",
+        label: "Barba Terapia",
+        descricao: "Toalha quente, óleo, navalha e hidratação.",
+        preco: 45,
+        categoria: "Barba",
+        photoUrl: U("photo-1503951914875-452162b0f3f1"),
+      },
+      {
+        key: "sobrancelha",
+        label: "Sobrancelha",
+        descricao: "Design alinhado ao formato do rosto.",
+        preco: 25,
+        categoria: "Estética",
+        photoUrl: U("photo-1599351431202-1e0f0137899a"),
+      },
+      {
+        key: "limpeza-pele",
+        label: "Limpeza de Pele",
+        descricao: "Limpeza profunda com máscara e finalização.",
+        preco: 89,
+        categoria: "Estética",
+        photoUrl: U("photo-1516975080664-ed2fc6a32937"),
+      },
+      {
+        key: "pacote-vip",
+        label: "Pacote VIP",
+        descricao: "Corte + barba + sobrancelha + bebida cortesia.",
+        preco: 110,
+        categoria: "Pacotes",
+        photoUrl: U("photo-1560066984-138dadb4c035"),
+      },
+    ],
+  },
+
+  pet: {
+    id: "pet",
+    label: "Pet Shop / Vet / Serviços",
+    accent: "servicos",
+    accentHex: NICHE_ACCENT.servicos,
+    heroUrl: U("photo-1548199973-03cce0bbc87b"),
+    heroAlt: "Ambiente acolhedor para pets",
+    items: [
+      {
+        key: "banho-completo",
+        label: "Banho Completo",
+        descricao: "Higiene, secagem e perfume pet.",
+        preco: 69.9,
+        categoria: "Serviços",
+        photoUrl: U("photo-1516734212186-a967f81ad0d7"),
+      },
+      {
+        key: "tosa-higienica",
+        label: "Tosa Higiênica",
+        descricao: "Acabamento limpo e confortável para o pet.",
+        preco: 49.9,
+        categoria: "Serviços",
+        photoUrl: U("photo-1587300003388-59208cc962cb"),
+      },
+      {
+        key: "consulta-vet",
+        label: "Consulta Veterinária",
+        descricao: "Avaliação clínica com orientação personalizada.",
+        preco: 120,
+        categoria: "Saúde",
+        photoUrl: U("photo-1628009368231-7bb7cfcb0def"),
+      },
+      {
+        key: "racao-premium",
+        label: "Ração Premium",
+        descricao: "Linha selecionada — consulte portes e sabores.",
+        preco: 89.9,
+        categoria: "Produtos",
+        photoUrl: U("photo-1601758228041-f3b2795255f1"),
+      },
+      {
+        key: "combo-pet",
+        label: "Combo Banho + Tosa",
+        descricao: "Pacote completo com desconto da casa.",
+        preco: 99.9,
+        categoria: "Combos",
+        photoUrl: U("photo-1450778869180-41d0601e046e"),
+      },
+    ],
+  },
+
+  comercio: {
+    id: "comercio",
+    label: "Comércio Local / Serviços Gerais",
+    accent: "servicos",
+    accentHex: NICHE_ACCENT.servicos,
+    heroUrl: U("photo-1441986300917-64674bd600d8"),
+    heroAlt: "Vitrine acolhedora de comércio local",
+    items: [
+      {
+        key: "produto-destaque",
+        label: "Produto Destaque",
+        descricao: "O mais pedido da semana — estoque local.",
+        preco: 79.9,
+        categoria: "Destaques",
+        photoUrl: U("photo-1472851294608-062f824d29cc"),
+      },
+      {
+        key: "kit-promocao",
+        label: "Kit Promoção",
+        descricao: "Combo com economia para levar mais.",
+        preco: 129.9,
+        categoria: "Kits",
+        photoUrl: U("photo-1607083206869-4c7672e72a8a"),
+      },
+      {
+        key: "servico-express",
+        label: "Serviço Express",
+        descricao: "Atendimento ágil com orçamento no WhatsApp.",
+        preco: 59.9,
+        categoria: "Serviços",
+        photoUrl: U("photo-1521791136064-7986c2920216"),
+      },
+      {
+        key: "encomenda",
+        label: "Encomenda Sob Medida",
+        descricao: "Reserve, personalize e retire na loja.",
+        preco: 99.9,
+        categoria: "Encomendas",
+        photoUrl: U("photo-1556742049-0cfed4f6a45d"),
+      },
+      {
+        key: "lancamento",
+        label: "Lançamento",
+        descricao: "Novidade da semana com preço de lançamento.",
+        preco: 89.9,
+        categoria: "Novidades",
+        photoUrl: U("photo-1556740738-b6a63e27c4df"),
+      },
+    ],
+  },
+};
+
+/** Aliases: free-text / legacy previa ids → pack id */
+const NICHE_ALIASES: Record<string, string> = {
+  hamburgueria: "hamburgueria",
+  hamburger: "hamburgueria",
+  burger: "hamburgueria",
+  lanchonete: "hamburgueria",
+  lanches: "hamburgueria",
+  delivery: "hamburgueria",
+  pizzaria: "pizzaria",
+  pizza: "pizzaria",
+  restaurante: "restaurante",
+  marmitaria: "restaurante",
+  marmita: "restaurante",
+  comida: "restaurante",
+  brasileira: "restaurante",
+  churrascaria: "restaurante",
+  padaria: "acai",
+  cafe: "acai",
+  cafeteria: "acai",
+  acai: "acai",
+  acaí: "acai",
+  sorveteria: "acai",
+  doceria: "acai",
+  confeitaria: "acai",
+  sushi: "sushi",
+  japonesa: "sushi",
+  japones: "sushi",
+  bar: "hamburgueria",
+  barbearia: "barbearia",
+  barbeiro: "barbearia",
+  salao: "barbearia",
+  "salao de beleza": "barbearia",
+  beleza: "barbearia",
+  clinica: "barbearia",
+  "clinica estetica": "barbearia",
+  estetica: "barbearia",
+  pet: "pet",
+  "pet shop": "pet",
+  petshop: "pet",
+  vet: "pet",
+  veterinaria: "pet",
+  veterinário: "pet",
+  oficina: "comercio",
+  loja: "comercio",
+  comercio: "comercio",
+  "comercio local": "comercio",
+  servicos: "comercio",
+  "servicos gerais": "comercio",
+};
+
+function normalizeNichoKey(raw: string): string {
+  return String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s/-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+export function resolveNichePhotoPackId(nicho: string | null | undefined): string {
+  const v = normalizeNichoKey(nicho || "");
+  if (!v) return "restaurante";
+
+  if (NICHE_ALIASES[v]) return NICHE_ALIASES[v];
+
+  if (v.includes("hambur") || v.includes("lanche") || v.includes("burger"))
+    return "hamburgueria";
+  if (v.includes("pizz")) return "pizzaria";
+  if (v.includes("sushi") || v.includes("japon") || v.includes("temaki"))
+    return "sushi";
+  if (
+    v.includes("acai") ||
+    v.includes("sorvete") ||
+    v.includes("doce") ||
+    v.includes("padar") ||
+    v.includes("cafe")
+  )
+    return "acai";
+  if (
+    v.includes("barbe") ||
+    v.includes("salao") ||
+    v.includes("estetic") ||
+    v.includes("beleza") ||
+    v.includes("clinic")
+  )
+    return "barbearia";
+  if (v.includes("pet") || v.includes("vet")) return "pet";
+  if (
+    v.includes("marmit") ||
+    v.includes("restaur") ||
+    v.includes("comida") ||
+    v.includes("churras")
+  )
+    return "restaurante";
+  if (
+    v.includes("loja") ||
+    v.includes("comerc") ||
+    v.includes("oficin") ||
+    v.includes("servic") ||
+    v.includes("deliver")
+  )
+    return v.includes("deliver") ? "hamburgueria" : "comercio";
+
+  return "restaurante";
+}
+
+export function getNichePhotoPack(
+  nicho: string | null | undefined,
+): NichePhotoPack {
+  const id = resolveNichePhotoPackId(nicho);
+  return NICHE_PHOTO_PACKS[id] || NICHE_PHOTO_PACKS.restaurante;
+}
+
+/**
+ * Map nicho → hero + unique item photos (no repeats in the same set).
+ * Extra slots beyond pack items cycle unused pack photos first, then
+ * fall back to hero (never duplicate within the returned slice when possible).
+ */
+export function photosForPreviaNicho(nicho: string | null | undefined): {
+  pack: NichePhotoPack;
+  heroUrl: string;
+  accentHex: string;
+  items: NichePhotoItem[];
+} {
+  const pack = getNichePhotoPack(nicho);
+  const seen = new Set<string>();
+  const uniqueItems: NichePhotoItem[] = [];
+  for (const item of pack.items) {
+    if (seen.has(item.photoUrl)) continue;
+    seen.add(item.photoUrl);
+    uniqueItems.push(item);
+  }
+  return {
+    pack,
+    heroUrl: pack.heroUrl,
+    accentHex: pack.accentHex,
+    items: uniqueItems,
+  };
+}
+
+export function assignUniquePhotosToLabels(
+  nicho: string | null | undefined,
+  labels: string[],
+): string[] {
+  const { items, heroUrl } = photosForPreviaNicho(nicho);
+  const used = new Set<string>();
+  return labels.map((label, index) => {
+    const needle = normalizeNichoKey(label);
+    const byLabel = items.find(
+      (it) =>
+        !used.has(it.photoUrl) &&
+        (normalizeNichoKey(it.label) === needle ||
+          normalizeNichoKey(it.label).includes(needle) ||
+          needle.includes(normalizeNichoKey(it.label))),
+    );
+    if (byLabel) {
+      used.add(byLabel.photoUrl);
+      return byLabel.photoUrl;
+    }
+    const next = items.find((it) => !used.has(it.photoUrl));
+    if (next) {
+      used.add(next.photoUrl);
+      return next.photoUrl;
+    }
+    // Exhausted unique item photos — use hero only if not already used.
+    if (!used.has(heroUrl)) {
+      used.add(heroUrl);
+      return heroUrl;
+    }
+    // Last resort: pack item by index (may repeat across huge catalogs).
+    return items[index % Math.max(items.length, 1)]?.photoUrl || heroUrl;
+  });
+}

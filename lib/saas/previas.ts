@@ -7,6 +7,10 @@ import {
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import {
+  photosForPreviaNicho,
+  resolveNichePhotoPackId,
+} from "@/lib/saas/niche-photos";
+import {
   withContentDefaults,
   type ConteudoSite,
   type EstiloSite,
@@ -15,7 +19,11 @@ import {
 export const STATUS_PREVIA = "preview" as const;
 
 export type NichoPreviaId =
+  | "hamburgueria"
+  | "pizzaria"
   | "restaurante"
+  | "acai"
+  | "sushi"
   | "barbearia"
   | "salao"
   | "clinica"
@@ -50,8 +58,132 @@ export type NichoPrevia = {
 
 export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   {
+    id: "hamburgueria",
+    label: "Hamburgueria / Lanchonete",
+    blurb: "Burgers, combos e delivery sem taxa de app.",
+    objetivo: "catalogo",
+    arquitetura: "impacto_local",
+    paletaPreset: "vermelho_apetite",
+    modoPrincipal: "loja",
+    headline: (n, c) => `${n} — smash e sabor em ${c}`,
+    subheadline: () =>
+      "Combos, batata rústica e milkshake — peça direto, sem taxas abusivas.",
+    sobre: (n, c) =>
+      `A ${n} serve burgers no ponto em ${c}: carne suculenta, combos generosos e entrega rápida pelo WhatsApp.`,
+    servicos: [
+      {
+        titulo: "Delivery próprio",
+        descricao: "Pedido direto sem comissão de aplicativo.",
+      },
+      {
+        titulo: "Combos do dia",
+        descricao: "Smash, X-Bacon e acompanhamentos.",
+      },
+      {
+        titulo: "Retirada rápida",
+        descricao: "Peça e retire quentinho.",
+      },
+    ],
+    diferenciais: ["Sem taxa de app", "Entrega rápida", "Combos generosos"],
+    catalogo: [
+      {
+        nome: "Combo Smash",
+        preco: 42.9,
+        categoria: "Combos",
+        descricao: "Smash duplo, queijo derretido, batata e refrigerante.",
+      },
+      {
+        nome: "X-Bacon",
+        preco: 34.9,
+        categoria: "Burgers",
+        descricao: "Burger suculento com bacon crocante e molho da casa.",
+      },
+      {
+        nome: "Batata Rústica",
+        preco: 22.9,
+        categoria: "Acompanhamentos",
+        descricao: "Porção generosa com tempero especial e molho.",
+      },
+      {
+        nome: "Milkshake",
+        preco: 19.9,
+        categoria: "Bebidas",
+        descricao: "Cremoso, no ponto — chocolate, ovomaltine ou morango.",
+      },
+      {
+        nome: "Sobremesa",
+        preco: 16.9,
+        categoria: "Sobremesas",
+        descricao: "Doce do dia para fechar o pedido com chave de ouro.",
+      },
+    ],
+    cta: "Pedir no WhatsApp",
+  },
+  {
+    id: "pizzaria",
+    label: "Pizzaria",
+    blurb: "Forno quente, sabores clássicos e delivery.",
+    objetivo: "catalogo",
+    arquitetura: "impacto_local",
+    paletaPreset: "vermelho_apetite",
+    modoPrincipal: "loja",
+    headline: (n, c) => `${n} — pizza de verdade em ${c}`,
+    subheadline: () =>
+      "Massa artesanal, forno quente e pedido direto pelo site.",
+    sobre: (n, c) =>
+      `A ${n} assa pizzas no ponto em ${c}: bordas crocantes, ingredientes frescos e entrega rápida.`,
+    servicos: [
+      {
+        titulo: "Delivery de pizza",
+        descricao: "Quentinha na sua porta.",
+      },
+      {
+        titulo: "Meio a meio",
+        descricao: "Combine sabores no mesmo pedido.",
+      },
+      {
+        titulo: "Promoções da casa",
+        descricao: "Combos com refrigerante.",
+      },
+    ],
+    diferenciais: ["Forno quente", "Sabores clássicos", "Entrega rápida"],
+    catalogo: [
+      {
+        nome: "Calabresa",
+        preco: 54.9,
+        categoria: "Pizzas",
+        descricao: "Calabresa fatiada, cebola e orégano no ponto.",
+      },
+      {
+        nome: "Margherita",
+        preco: 49.9,
+        categoria: "Pizzas",
+        descricao: "Molho, mussarela de búfala, manjericão fresco.",
+      },
+      {
+        nome: "Quatro Queijos",
+        preco: 59.9,
+        categoria: "Pizzas",
+        descricao: "Mussarela, gorgonzola, parmesão e provolone.",
+      },
+      {
+        nome: "Pizza Doce",
+        preco: 47.9,
+        categoria: "Doces",
+        descricao: "Chocolate belga com morango ou banana com canela.",
+      },
+      {
+        nome: "Refrigerante",
+        preco: 7.9,
+        categoria: "Bebidas",
+        descricao: "Lata gelada 350ml — escolha o sabor no pedido.",
+      },
+    ],
+    cta: "Pedir pizza",
+  },
+  {
     id: "restaurante",
-    label: "Restaurante",
+    label: "Restaurante / Marmitaria",
     blurb: "Cardápio, delivery e reservas pelo WhatsApp.",
     objetivo: "catalogo",
     arquitetura: "impacto_local",
@@ -83,26 +215,158 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     ],
     catalogo: [
       {
-        nome: "Prato do dia",
-        preco: 32.9,
+        nome: "Picanha / Executivo",
+        preco: 48.9,
+        categoria: "Executivos",
+        descricao: "Picanha grelhada com arroz, feijão, salada e farofa.",
+      },
+      {
+        nome: "Strogonoff",
+        preco: 36.9,
         categoria: "Pratos",
-        descricao: "Executivo completo com bebida.",
+        descricao: "Cremoso de frango com batata palha e arroz.",
       },
       {
-        nome: "Combo família",
-        preco: 89.9,
-        categoria: "Combos",
-        descricao: "Serve até 4 pessoas.",
+        nome: "Parmegiana",
+        preco: 42.9,
+        categoria: "Pratos",
+        descricao: "Filé empanado, molho e queijo gratinado.",
       },
       {
-        nome: "Sobremesa da casa",
-        preco: 18.9,
-        categoria: "Sobremesas",
+        nome: "Salada Fitness",
+        preco: 29.9,
+        categoria: "Leves",
+        descricao: "Folhas, grãos, proteína magra e molho leve.",
       },
       {
-        nome: "Suco natural",
+        nome: "Suco Natural",
         preco: 12.9,
         categoria: "Bebidas",
+        descricao: "Feito na hora — laranja, limão, abacaxi ou seasonal.",
+      },
+    ],
+    cta: "Pedir no WhatsApp",
+  },
+  {
+    id: "acai",
+    label: "Açaí / Sorveteria / Doceria",
+    blurb: "Tigelas, bolos de pote e milkshakes.",
+    objetivo: "catalogo",
+    arquitetura: "impacto_local",
+    paletaPreset: "vermelho_apetite",
+    modoPrincipal: "loja",
+    headline: (n, c) => `${n} — açaí e doces em ${c}`,
+    subheadline: () =>
+      "Tigelas generosas, sobremesas da casa e entrega geladinha.",
+    sobre: (n, c) =>
+      `No ${n}, cada tigela é montada na hora em ${c}: açaí cremoso, toppings e doces artesanais.`,
+    servicos: [
+      {
+        titulo: "Delivery gelado",
+        descricao: "Chega no ponto, sem derreter a experiência.",
+      },
+      {
+        titulo: "Tigelas personalizadas",
+        descricao: "Monte do seu jeito.",
+      },
+      {
+        titulo: "Encomendas doces",
+        descricao: "Bolos de pote e brownies sob consulta.",
+      },
+    ],
+    diferenciais: ["Cremoso de verdade", "Toppings premium", "Entrega rápida"],
+    catalogo: [
+      {
+        nome: "Açaí Completo",
+        preco: 24.9,
+        categoria: "Açaí",
+        descricao: "500ml com banana, granola, leite condensado e mel.",
+      },
+      {
+        nome: "Tigela Ninho Nutella",
+        preco: 28.9,
+        categoria: "Açaí",
+        descricao: "Açaí cremoso com Ninho, Nutella e toppings.",
+      },
+      {
+        nome: "Brownie",
+        preco: 14.9,
+        categoria: "Doces",
+        descricao: "Brownie quentinho com calda de chocolate.",
+      },
+      {
+        nome: "Bolo de Pote",
+        preco: 12.9,
+        categoria: "Doces",
+        descricao: "Camadas cremosas — sabores rotativos da casa.",
+      },
+      {
+        nome: "Milkshake",
+        preco: 18.9,
+        categoria: "Bebidas",
+        descricao: "Cremoso e gelado — escolha o sabor favorito.",
+      },
+    ],
+    cta: "Pedir no WhatsApp",
+  },
+  {
+    id: "sushi",
+    label: "Sushi / Japonesa",
+    blurb: "Combinados, temaki e hot roll.",
+    objetivo: "catalogo",
+    arquitetura: "impacto_local",
+    paletaPreset: "vermelho_apetite",
+    modoPrincipal: "loja",
+    headline: (n, c) => `${n} — combinados frescos em ${c}`,
+    subheadline: () =>
+      "Salmão, temaki, hot roll e yakisoba — peça direto.",
+    sobre: (n, c) =>
+      `O ${n} prepara combinados frescos em ${c}: peixe selecionado, hot crocante e delivery cuidadoso.`,
+    servicos: [
+      {
+        titulo: "Combinados",
+        descricao: "Montagens prontas para dividir.",
+      },
+      {
+        titulo: "Delivery japonês",
+        descricao: "Embalagem que preserva o frescor.",
+      },
+      {
+        titulo: "Hot & temaki",
+        descricao: "Os mais pedidos da casa.",
+      },
+    ],
+    diferenciais: ["Peixe fresco", "Montagem cuidadosa", "Entrega rápida"],
+    catalogo: [
+      {
+        nome: "Combinado Salmão",
+        preco: 79.9,
+        categoria: "Combinados",
+        descricao: "20 peças: sashimi, niguiri e uramaki de salmão.",
+      },
+      {
+        nome: "Temaki",
+        preco: 24.9,
+        categoria: "Temakis",
+        descricao: "Cone crocante recheado — salmão, atum ou hot.",
+      },
+      {
+        nome: "Hot Roll",
+        preco: 32.9,
+        categoria: "Hot",
+        descricao: "Enrolado empanado, cream cheese e tarê.",
+      },
+      {
+        nome: "Yakisoba",
+        preco: 36.9,
+        categoria: "Pratos",
+        descricao: "Macarrão salteado com legumes e proteína.",
+      },
+      {
+        nome: "Guioza",
+        preco: 22.9,
+        categoria: "Entradas",
+        descricao: "6 unidades grelhadas com molho shoyu-gengibre.",
       },
     ],
     cta: "Pedir no WhatsApp",
@@ -114,7 +378,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     objetivo: "agendamento",
     arquitetura: "tech_conversao",
     paletaPreset: "preto_gourmet",
-    modoPrincipal: "site",
+    modoPrincipal: "loja",
     headline: (n) => `${n} — corte preciso, estilo seu`,
     subheadline: (n, c) =>
       `Barbearia em ${c} com horário marcado e atendimento sem fila.`,
@@ -122,19 +386,51 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
       `Na ${n}, cada cliente sai com o visual alinhado. Ambiente moderno em ${c}, produtos de qualidade e profissionais experientes.`,
     servicos: [
       {
-        titulo: "Corte masculino",
-        descricao: "Acabamento na navalha e consulta de estilo.",
+        titulo: "Corte Degradê",
+        descricao: "Fade preciso e finalização.",
       },
       {
-        titulo: "Barba completa",
+        titulo: "Barba Terapia",
         descricao: "Toalha quente, óleo e alinhamento.",
       },
       {
-        titulo: "Combo corte + barba",
-        descricao: "Pacote completo com desconto.",
+        titulo: "Pacote VIP",
+        descricao: "Corte + barba + sobrancelha.",
       },
     ],
     diferenciais: ["Horário marcado", "Ambiente premium", "Produtos top"],
+    catalogo: [
+      {
+        nome: "Corte Degradê",
+        preco: 55,
+        categoria: "Cabelo",
+        descricao: "Fade preciso, finalização e consultoria de estilo.",
+      },
+      {
+        nome: "Barba Terapia",
+        preco: 45,
+        categoria: "Barba",
+        descricao: "Toalha quente, óleo, navalha e hidratação.",
+      },
+      {
+        nome: "Sobrancelha",
+        preco: 25,
+        categoria: "Estética",
+        descricao: "Design alinhado ao formato do rosto.",
+      },
+      {
+        nome: "Limpeza de Pele",
+        preco: 89,
+        categoria: "Estética",
+        descricao: "Limpeza profunda com máscara e finalização.",
+      },
+      {
+        nome: "Pacote VIP",
+        preco: 110,
+        categoria: "Pacotes",
+        descricao: "Corte + barba + sobrancelha + bebida cortesia.",
+      },
+    ],
     cta: "Agendar no WhatsApp",
   },
   {
@@ -144,7 +440,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     objetivo: "agendamento",
     arquitetura: "editorial_luxo",
     paletaPreset: "azul_confianca",
-    modoPrincipal: "site",
+    modoPrincipal: "loja",
     headline: (n) => `${n} — beleza com hora marcada`,
     subheadline: () =>
       "Cabelo, unhas e estética com atendimento personalizado.",
@@ -165,6 +461,38 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
       },
     ],
     diferenciais: ["Agenda online", "Produtos premium", "Ambiente acolhedor"],
+    catalogo: [
+      {
+        nome: "Corte Degradê",
+        preco: 55,
+        categoria: "Cabelo",
+        descricao: "Fade preciso, finalização e consultoria de estilo.",
+      },
+      {
+        nome: "Barba Terapia",
+        preco: 45,
+        categoria: "Barba",
+        descricao: "Toalha quente, óleo, navalha e hidratação.",
+      },
+      {
+        nome: "Sobrancelha",
+        preco: 25,
+        categoria: "Estética",
+        descricao: "Design alinhado ao formato do rosto.",
+      },
+      {
+        nome: "Limpeza de Pele",
+        preco: 89,
+        categoria: "Estética",
+        descricao: "Limpeza profunda com máscara e finalização.",
+      },
+      {
+        nome: "Pacote VIP",
+        preco: 110,
+        categoria: "Pacotes",
+        descricao: "Corte + barba + sobrancelha + bebida cortesia.",
+      },
+    ],
     cta: "Agendar horário",
   },
   {
@@ -174,7 +502,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     objetivo: "agendamento",
     arquitetura: "editorial_luxo",
     paletaPreset: "azul_confianca",
-    modoPrincipal: "site",
+    modoPrincipal: "loja",
     headline: (n, c) => `${n} — cuidado de verdade em ${c}`,
     subheadline: () =>
       "Atendimento humanizado, profissionais qualificados e agenda fácil.",
@@ -195,6 +523,38 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
       },
     ],
     diferenciais: ["Profissionais qualificados", "Horários flexíveis", "Local acessível"],
+    catalogo: [
+      {
+        nome: "Corte Degradê",
+        preco: 55,
+        categoria: "Cabelo",
+        descricao: "Fade preciso, finalização e consultoria de estilo.",
+      },
+      {
+        nome: "Barba Terapia",
+        preco: 45,
+        categoria: "Barba",
+        descricao: "Toalha quente, óleo, navalha e hidratação.",
+      },
+      {
+        nome: "Sobrancelha",
+        preco: 25,
+        categoria: "Estética",
+        descricao: "Design alinhado ao formato do rosto.",
+      },
+      {
+        nome: "Limpeza de Pele",
+        preco: 89,
+        categoria: "Estética",
+        descricao: "Limpeza profunda com máscara e finalização.",
+      },
+      {
+        nome: "Pacote VIP",
+        preco: 110,
+        categoria: "Pacotes",
+        descricao: "Corte + barba + sobrancelha + bebida cortesia.",
+      },
+    ],
     cta: "Agendar avaliação",
   },
   {
@@ -203,7 +563,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     blurb: "Banho, tosa e produtos com carinho.",
     objetivo: "catalogo",
     arquitetura: "impacto_local",
-    paletaPreset: "laranja_energia",
+    paletaPreset: "azul_confianca",
     modoPrincipal: "loja",
     headline: (n) => `${n} — seu pet bem cuidado`,
     subheadline: (n, c) =>
@@ -227,25 +587,34 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     diferenciais: ["Equipe carinhosa", "Horário marcado", "Produtos top"],
     catalogo: [
       {
-        nome: "Banho completo",
+        nome: "Banho Completo",
         preco: 69.9,
         categoria: "Serviços",
-        descricao: "Higiene + secagem.",
+        descricao: "Higiene, secagem e perfume pet.",
       },
       {
-        nome: "Tosa higiênica",
+        nome: "Tosa Higiênica",
         preco: 49.9,
         categoria: "Serviços",
+        descricao: "Acabamento limpo e confortável para o pet.",
       },
       {
-        nome: "Combo banho + tosa",
+        nome: "Consulta Veterinária",
+        preco: 120,
+        categoria: "Saúde",
+        descricao: "Avaliação clínica com orientação personalizada.",
+      },
+      {
+        nome: "Ração Premium",
+        preco: 89.9,
+        categoria: "Produtos",
+        descricao: "Linha selecionada — consulte portes e sabores.",
+      },
+      {
+        nome: "Combo Banho + Tosa",
         preco: 99.9,
         categoria: "Combos",
-      },
-      {
-        nome: "Ração premium 1kg",
-        preco: 39.9,
-        categoria: "Produtos",
+        descricao: "Pacote completo com desconto da casa.",
       },
     ],
     cta: "Falar no WhatsApp",
@@ -279,10 +648,36 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     ],
     diferenciais: ["Produção diária", "Encomendas", "Preço justo"],
     catalogo: [
-      { nome: "Pão francês (kg)", preco: 18.9, categoria: "Pães" },
-      { nome: "Croissant", preco: 9.9, categoria: "Salgados" },
-      { nome: "Bolo caseiro", preco: 45.0, categoria: "Doces" },
-      { nome: "Café com leite", preco: 7.5, categoria: "Bebidas" },
+      {
+        nome: "Açaí Completo",
+        preco: 24.9,
+        categoria: "Açaí",
+        descricao: "500ml com banana, granola, leite condensado e mel.",
+      },
+      {
+        nome: "Tigela Ninho Nutella",
+        preco: 28.9,
+        categoria: "Açaí",
+        descricao: "Açaí cremoso com Ninho, Nutella e toppings.",
+      },
+      {
+        nome: "Brownie",
+        preco: 14.9,
+        categoria: "Doces",
+        descricao: "Brownie quentinho com calda de chocolate.",
+      },
+      {
+        nome: "Bolo de Pote",
+        preco: 12.9,
+        categoria: "Doces",
+        descricao: "Camadas cremosas — sabores rotativos da casa.",
+      },
+      {
+        nome: "Milkshake",
+        preco: 18.9,
+        categoria: "Bebidas",
+        descricao: "Cremoso e gelado — escolha o sabor favorito.",
+      },
     ],
     cta: "Encomendar no WhatsApp",
   },
@@ -315,10 +710,36 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     ],
     diferenciais: ["Ambiente aconchegante", "Grãos selecionados", "Wi‑Fi"],
     catalogo: [
-      { nome: "Cappuccino", preco: 14.9, categoria: "Bebidas" },
-      { nome: "Pão na chapa", preco: 12.9, categoria: "Lanches" },
-      { nome: "Brownie", preco: 16.9, categoria: "Doces" },
-      { nome: "Combo café + bolo", preco: 24.9, categoria: "Combos" },
+      {
+        nome: "Açaí Completo",
+        preco: 24.9,
+        categoria: "Açaí",
+        descricao: "500ml com banana, granola, leite condensado e mel.",
+      },
+      {
+        nome: "Tigela Ninho Nutella",
+        preco: 28.9,
+        categoria: "Açaí",
+        descricao: "Açaí cremoso com Ninho, Nutella e toppings.",
+      },
+      {
+        nome: "Brownie",
+        preco: 14.9,
+        categoria: "Doces",
+        descricao: "Brownie quentinho com calda de chocolate.",
+      },
+      {
+        nome: "Bolo de Pote",
+        preco: 12.9,
+        categoria: "Doces",
+        descricao: "Camadas cremosas — sabores rotativos da casa.",
+      },
+      {
+        nome: "Milkshake",
+        preco: 18.9,
+        categoria: "Bebidas",
+        descricao: "Cremoso e gelado — escolha o sabor favorito.",
+      },
     ],
     cta: "Pedir no WhatsApp",
   },
@@ -328,8 +749,8 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     blurb: "Orçamentos rápidos e confiança local.",
     objetivo: "orcamentos",
     arquitetura: "impacto_local",
-    paletaPreset: "laranja_energia",
-    modoPrincipal: "site",
+    paletaPreset: "azul_confianca",
+    modoPrincipal: "loja",
     headline: (n, c) => `${n} — solução rápida em ${c}`,
     subheadline: () =>
       "Diagnóstico claro, orçamento no WhatsApp e serviço com garantia.",
@@ -350,6 +771,38 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
       },
     ],
     diferenciais: ["Orçamento claro", "Garantia", "Atendimento local"],
+    catalogo: [
+      {
+        nome: "Produto Destaque",
+        preco: 79.9,
+        categoria: "Destaques",
+        descricao: "O mais pedido da semana — estoque local.",
+      },
+      {
+        nome: "Kit Promoção",
+        preco: 129.9,
+        categoria: "Kits",
+        descricao: "Combo com economia para levar mais.",
+      },
+      {
+        nome: "Serviço Express",
+        preco: 59.9,
+        categoria: "Serviços",
+        descricao: "Atendimento ágil com orçamento no WhatsApp.",
+      },
+      {
+        nome: "Encomenda Sob Medida",
+        preco: 99.9,
+        categoria: "Encomendas",
+        descricao: "Reserve, personalize e retire na loja.",
+      },
+      {
+        nome: "Lançamento",
+        preco: 89.9,
+        categoria: "Novidades",
+        descricao: "Novidade da semana com preço de lançamento.",
+      },
+    ],
     cta: "Pedir orçamento",
   },
   {
@@ -382,14 +835,35 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     diferenciais: ["Preços claros", "Estoque local", "Atendimento ágil"],
     catalogo: [
       {
-        nome: "Produto destaque",
+        nome: "Produto Destaque",
         preco: 79.9,
         categoria: "Destaques",
-        descricao: "Mais pedido da semana.",
+        descricao: "O mais pedido da semana — estoque local.",
       },
-      { nome: "Kit promoção", preco: 129.9, categoria: "Kits" },
-      { nome: "Acessório", preco: 39.9, categoria: "Acessórios" },
-      { nome: "Lançamento", preco: 99.9, categoria: "Novidades" },
+      {
+        nome: "Kit Promoção",
+        preco: 129.9,
+        categoria: "Kits",
+        descricao: "Combo com economia para levar mais.",
+      },
+      {
+        nome: "Serviço Express",
+        preco: 59.9,
+        categoria: "Serviços",
+        descricao: "Atendimento ágil com orçamento no WhatsApp.",
+      },
+      {
+        nome: "Encomenda Sob Medida",
+        preco: 99.9,
+        categoria: "Encomendas",
+        descricao: "Reserve, personalize e retire na loja.",
+      },
+      {
+        nome: "Lançamento",
+        preco: 89.9,
+        categoria: "Novidades",
+        descricao: "Novidade da semana com preço de lançamento.",
+      },
     ],
     cta: "Comprar no WhatsApp",
   },
@@ -422,10 +896,36 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     ],
     diferenciais: ["Entrega rápida", "Cardápio claro", "Preço justo"],
     catalogo: [
-      { nome: "Combo individual", preco: 29.9, categoria: "Combos" },
-      { nome: "Combo casal", preco: 54.9, categoria: "Combos" },
-      { nome: "Acompanhamento", preco: 12.9, categoria: "Extras" },
-      { nome: "Bebida 350ml", preco: 8.9, categoria: "Bebidas" },
+      {
+        nome: "Combo Smash",
+        preco: 42.9,
+        categoria: "Combos",
+        descricao: "Smash duplo, queijo derretido, batata e refrigerante.",
+      },
+      {
+        nome: "X-Bacon",
+        preco: 34.9,
+        categoria: "Burgers",
+        descricao: "Burger suculento com bacon crocante e molho da casa.",
+      },
+      {
+        nome: "Batata Rústica",
+        preco: 22.9,
+        categoria: "Acompanhamentos",
+        descricao: "Porção generosa com tempero especial e molho.",
+      },
+      {
+        nome: "Milkshake",
+        preco: 19.9,
+        categoria: "Bebidas",
+        descricao: "Cremoso, no ponto — chocolate, ovomaltine ou morango.",
+      },
+      {
+        nome: "Sobremesa",
+        preco: 16.9,
+        categoria: "Sobremesas",
+        descricao: "Doce do dia para fechar o pedido com chave de ouro.",
+      },
     ],
     cta: "Pedir agora",
   },
@@ -441,7 +941,15 @@ export function parseNichoPreviaId(raw: unknown): NichoPreviaId {
     .trim()
     .toLowerCase();
   const hit = NICHOS_PREVIA.find((n) => n.id === v);
-  return hit ? hit.id : "restaurante";
+  if (hit) return hit.id;
+
+  // Free-text / alias → closest curated previa id via photo pack map.
+  const packId = resolveNichePhotoPackId(v);
+  const fromPack = NICHOS_PREVIA.find((n) => n.id === packId);
+  if (fromPack) return fromPack.id;
+
+  if (packId === "comercio") return "loja";
+  return "restaurante";
 }
 
 export function slugifyPrevia(value: string): string {
@@ -484,6 +992,8 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
   cidade: string;
   whatsapp: string;
   dominio: string;
+  heroUrl: string;
+  itemPhotoUrls: string[];
 } {
   const nicho = getNichoPrevia(input.nichoId);
   const cidade = String(input.cidade || "").trim() || "sua cidade";
@@ -494,19 +1004,45 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
   const nome = String(input.nomeEmpresa || "").trim() || "Seu negócio";
   const estilo = estiloFromArquitetura(nicho.arquitetura);
   const paleta = input.paletaPreset || nicho.paletaPreset;
+  const photoBank = photosForPreviaNicho(nicho.id);
+  const accentHex = input.corPrimaria || photoBank.accentHex;
 
-  const catalogo =
-    nicho.modoPrincipal === "loja" && nicho.catalogo
-      ? nicho.catalogo.map((item, i) => ({
-          id: `previa-${nicho.id}-${i + 1}`,
-          nome: item.nome,
+  // Prefer curated photo-bank items (unique photoUrl per slot); fall back to nicho.catalogo.
+  const bankItems = photoBank.items;
+  const sourceCatalog =
+    bankItems.length > 0
+      ? bankItems.map((item) => ({
+          nome: item.label,
           preco: item.preco,
           categoria: item.categoria,
-          descricao: item.descricao || "",
-          imagemUrl: "",
-          destaque: i === 0,
+          descricao: item.descricao,
+          photoUrl: item.photoUrl,
         }))
-      : [];
+      : (nicho.catalogo || []).map((item) => ({
+          ...item,
+          descricao: item.descricao || "",
+          photoUrl: "",
+        }));
+
+  const usedPhotos = new Set<string>();
+  const catalogo = sourceCatalog.map((item, i) => {
+    let photoUrl = String(item.photoUrl || "").trim();
+    if (!photoUrl || usedPhotos.has(photoUrl)) {
+      const next = bankItems.find((b) => !usedPhotos.has(b.photoUrl));
+      photoUrl = next?.photoUrl || "";
+    }
+    if (photoUrl) usedPhotos.add(photoUrl);
+    return {
+      id: `previa-${nicho.id}-${i + 1}`,
+      nome: item.nome,
+      preco: item.preco,
+      categoria: item.categoria,
+      descricao: item.descricao || "",
+      imagemUrl: photoUrl,
+      photoUrl,
+      destaque: i === 0,
+    };
+  });
 
   const conteudo = withContentDefaults(
     {
@@ -519,10 +1055,11 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       objetivo: nicho.objetivo,
       arquitetura: nicho.arquitetura,
       paletaPreset: paleta,
-      corPrimaria: input.corPrimaria,
-      corSecundaria: input.corSecundaria,
-      modoPrincipal: nicho.modoPrincipal,
-      tipoSite: nicho.modoPrincipal === "loja" ? "completo" : "vitrine",
+      corPrimaria: accentHex,
+      corSecundaria: input.corSecundaria || "#18181B",
+      corFundo: "#FAFAFA",
+      modoPrincipal: "loja",
+      tipoSite: "completo",
       catalogo,
       layout_tipo:
         nicho.id === "delivery" ? "ifood-express" : undefined,
@@ -533,6 +1070,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       is_previa: true,
       previa_slug: input.previaSlug,
       nicho: nicho.id,
+      hero_photo_url: photoBank.heroUrl,
       enderecoSugestao: cidade !== "sua cidade" ? cidade : "",
       horarioFuncionamento: "Seg–Sáb · 09h–19h",
       urgenciaTexto: "Prévia demonstrativa — ative para publicar de verdade.",
@@ -557,7 +1095,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
         {
           pergunta: "Como ativo?",
           resposta:
-            "Toque em “Gostei! Quero ativar” para concluir domínio e pagamento. A comissão do parceiro já está vinculada.",
+            "Toque em “Gostei! Quero Ativar Meu Domínio Oficial” para concluir domínio e pagamento. A comissão do parceiro já está vinculada.",
         },
       ],
     } as Partial<ConteudoSite> & {
@@ -565,6 +1103,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       is_previa?: boolean;
       previa_slug?: string;
       nicho?: string;
+      hero_photo_url?: string;
     },
     { cidade, estilo },
   );
@@ -572,15 +1111,40 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
   // Preserve previa metadata even if withContentDefaults strips unknown keys.
   const enriched = {
     ...conteudo,
+    catalogo: catalogo.map((item) => ({
+      id: item.id,
+      nome: item.nome,
+      preco: item.preco,
+      categoria: item.categoria,
+      descricao: item.descricao,
+      imagemUrl: item.imagemUrl || item.photoUrl,
+      destaque: item.destaque,
+      // Persist photoUrl alongside imagemUrl for affiliate API consumers.
+      photoUrl: item.photoUrl || item.imagemUrl,
+    })),
     afiliado_id: input.afiliadoId,
     is_previa: true,
     previa_slug: input.previaSlug,
     nicho: nicho.id,
+    hero_photo_url: photoBank.heroUrl,
+    corPrimaria: accentHex,
+    corFundo: "#FAFAFA",
   } as ConteudoSite & {
     afiliado_id: string;
     is_previa: boolean;
     previa_slug: string;
     nicho: string;
+    hero_photo_url: string;
+    catalogo: Array<{
+      id: string;
+      nome: string;
+      preco: number;
+      categoria: string;
+      descricao: string;
+      imagemUrl?: string;
+      photoUrl?: string;
+      destaque: boolean;
+    }>;
   };
 
   const dominioBase = slugifyPrevia(nome) || "loja";
@@ -590,6 +1154,8 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
     cidade: cidade === "sua cidade" ? "" : cidade,
     whatsapp: whatsapp === "5500000000000" ? "" : whatsapp,
     dominio: `${dominioBase}.com.br`,
+    heroUrl: photoBank.heroUrl,
+    itemPhotoUrls: catalogo.map((c) => c.photoUrl || c.imagemUrl || ""),
   };
 }
 

@@ -52,7 +52,7 @@ export default async function PreviaSlugPage({ params }: PageProps) {
   return (
     <div
       lang="pt-BR"
-      className={`${display.variable} ${sans.variable} font-[family-name:var(--font-vt-sans)] antialiased`}
+      className={`${display.variable} ${sans.variable} min-h-dvh bg-[#FAFAFA] font-[family-name:var(--font-vt-sans)] text-[#18181B] antialiased`}
     >
       <Suspense fallback={null}>
         <AfiliadoRefCapture />

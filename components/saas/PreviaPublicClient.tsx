@@ -1,10 +1,16 @@
 "use client";
 
-import { Loader2, Sparkles } from "lucide-react";
+import {
+  Loader2,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Star,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { GeneratedSite } from "@/components/saas/GeneratedSite";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
@@ -12,18 +18,74 @@ import {
   pricingForAfiliadoRef,
   readAfiliadoRefClient,
 } from "@/lib/saas/afiliados";
+import { formatBRL } from "@/lib/saas/commerce";
+import {
+  getNichePhotoPack,
+  NICHE_PHOTO_PLACEHOLDER,
+  photosForPreviaNicho,
+} from "@/lib/saas/niche-photos";
 import { isStatusPrevia } from "@/lib/saas/previas";
 import {
   withContentDefaults,
   type SiteRecord,
 } from "@/lib/saas/types";
 
-export function PreviaPublicClient({ initialSite }: { initialSite: SiteRecord }) {
+type CartLine = {
+  id: string;
+  nome: string;
+  preco: number;
+  qty: number;
+};
+
+type CatalogItem = {
+  id: string;
+  nome: string;
+  descricao: string;
+  preco: number;
+  categoria: string;
+  photoUrl: string;
+  destaque: boolean;
+};
+
+function SafePhoto({
+  src,
+  alt,
+  className,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  const [url, setUrl] = useState(src || NICHE_PHOTO_PLACEHOLDER);
+  useEffect(() => {
+    setUrl(src || NICHE_PHOTO_PLACEHOLDER);
+  }, [src]);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- Unsplash + SVG placeholder with onError
+    <img
+      src={url}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      decoding="async"
+      onError={() => setUrl(NICHE_PHOTO_PLACEHOLDER)}
+    />
+  );
+}
+
+export function PreviaPublicClient({
+  initialSite,
+}: {
+  initialSite: SiteRecord;
+}) {
   const router = useRouter();
   const search = useSearchParams();
   const [site] = useState(initialSite);
   const [activating, setActivating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [addedId, setAddedId] = useState<string | null>(null);
 
   const content = useMemo(
     () =>
@@ -33,6 +95,55 @@ export function PreviaPublicClient({ initialSite }: { initialSite: SiteRecord })
       }),
     [site],
   );
+
+  const nichoKey = String(content.nicho || "restaurante");
+  const photoPack = getNichePhotoPack(nichoKey);
+  const accent = photoPack.accentHex;
+  const heroFromBank = photosForPreviaNicho(nichoKey).heroUrl;
+  const heroUrl =
+    String(content.hero_photo_url || "").trim() ||
+    (Array.isArray(site.imagens_urls) && site.imagens_urls[0]) ||
+    heroFromBank;
+
+  const catalog: CatalogItem[] = useMemo(() => {
+    const fromContent = Array.isArray(content.catalogo) ? content.catalogo : [];
+    const bank = photosForPreviaNicho(nichoKey).items;
+    const used = new Set<string>();
+
+    if (fromContent.length > 0) {
+      return fromContent.map((item, i) => {
+        const row = item as CatalogItem & {
+          imagemUrl?: string;
+          photoUrl?: string;
+        };
+        let photoUrl = String(row.photoUrl || row.imagemUrl || "").trim();
+        if (!photoUrl || used.has(photoUrl)) {
+          const next = bank.find((b) => !used.has(b.photoUrl));
+          photoUrl = next?.photoUrl || heroUrl;
+        }
+        if (photoUrl) used.add(photoUrl);
+        return {
+          id: String(row.id || `item-${i + 1}`),
+          nome: String(row.nome || "Item"),
+          descricao: String(row.descricao || ""),
+          preco: Number(row.preco) || 0,
+          categoria: String(row.categoria || ""),
+          photoUrl,
+          destaque: Boolean(row.destaque) || i === 0,
+        };
+      });
+    }
+
+    return bank.map((item, i) => ({
+      id: `bank-${item.key}`,
+      nome: item.label,
+      descricao: item.descricao,
+      preco: item.preco,
+      categoria: item.categoria,
+      photoUrl: item.photoUrl,
+      destaque: i === 0,
+    }));
+  }, [content.catalogo, heroUrl, nichoKey]);
 
   const refFromSite = normalizeAfiliadoCodigo(content.afiliado_ref);
   const refFromQuery = normalizeAfiliadoCodigo(
@@ -61,14 +172,40 @@ export function PreviaPublicClient({ initialSite }: { initialSite: SiteRecord })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot on mount query
   }, []);
 
+  const cartCount = cart.reduce((n, l) => n + l.qty, 0);
+  const cartTotal = cart.reduce((n, l) => n + l.preco * l.qty, 0);
+
+  function addToCart(item: CatalogItem) {
+    setCart((prev) => {
+      const hit = prev.find((l) => l.id === item.id);
+      if (hit) {
+        return prev.map((l) =>
+          l.id === item.id ? { ...l, qty: l.qty + 1 } : l,
+        );
+      }
+      return [
+        ...prev,
+        { id: item.id, nome: item.nome, preco: item.preco, qty: 1 },
+      ];
+    });
+    setAddedId(item.id);
+    window.setTimeout(() => setAddedId(null), 900);
+  }
+
+  function changeQty(id: string, delta: number) {
+    setCart((prev) =>
+      prev
+        .map((l) => (l.id === id ? { ...l, qty: l.qty + delta } : l))
+        .filter((l) => l.qty > 0),
+    );
+  }
+
   async function handleAtivar() {
     setActivating(true);
     setError(null);
     try {
       if (afiliadoRef) persistAfiliadoRefClient(afiliadoRef);
 
-      // Promote path: if still preview, send client to real preview/checkout
-      // with affiliate ref preserved. Affiliate can also complete wizard first.
       if (stillPrevia) {
         const res = await fetch("/api/stripe/checkout", {
           method: "POST",
@@ -85,7 +222,6 @@ export function PreviaPublicClient({ initialSite }: { initialSite: SiteRecord })
           window.location.href = data.url;
           return;
         }
-        // Checkout may reject preview status — fall back to /preview for domain/edit.
         router.push(
           `/preview/${site.id}${
             afiliadoRef ? `?ref=${encodeURIComponent(afiliadoRef)}` : ""
@@ -109,45 +245,363 @@ export function PreviaPublicClient({ initialSite }: { initialSite: SiteRecord })
     }
   }
 
+  const cidadeLabel =
+    String(site.cidade || content.enderecoSugestao || "").trim() ||
+    "sua cidade";
+
   return (
-    <div className="relative min-h-dvh bg-[#F5F5F7]">
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="pointer-events-auto flex w-full max-w-lg items-center gap-2 rounded-2xl bg-zinc-900/95 px-3 py-2.5 text-white shadow-lg shadow-black/20 ring-1 ring-white/10 backdrop-blur-md sm:gap-3 sm:px-4">
-          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10">
-            <Sparkles className="size-4" strokeWidth={1.5} aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-white/55">
-              Prévia
-            </p>
-            <p className="truncate text-[13px] text-white/85">
-              Site demonstrativo · {pricing.bannerHtmlParts.preco} p/ ativar
+    <div
+      className="relative min-h-dvh bg-[#FAFAFA] text-[#18181B]"
+      style={
+        {
+          "--previa-accent": accent,
+        } as CSSProperties
+      }
+    >
+      {/* Soft atmospheric wash — not flat white */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{
+          background: `
+            radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in srgb, ${accent} 8%, transparent), transparent 60%),
+            linear-gradient(180deg, #FFFFFF 0%, #FAFAFA 40%, #F4F4F5 100%)
+          `,
+        }}
+      />
+
+      {/* Hero */}
+      <header className="relative isolate overflow-hidden">
+        <div className="relative aspect-[16/10] min-h-[280px] w-full sm:min-h-[340px] md:aspect-[21/9] md:min-h-[380px]">
+          <SafePhoto
+            src={heroUrl}
+            alt={`${site.nome_empresa} — capa`}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/40 to-black/25"
+          />
+          <div
+            aria-hidden
+            className="absolute inset-0 opacity-40"
+            style={{
+              background: `radial-gradient(ellipse at 70% 20%, color-mix(in srgb, ${accent} 35%, transparent), transparent 55%)`,
+            }}
+          />
+
+          <div className="absolute inset-0 flex flex-col justify-end px-4 pb-8 pt-16 sm:px-6 sm:pb-10 md:px-10">
+            <div className="mx-auto w-full max-w-3xl">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/95 px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm ring-1 ring-emerald-400/40">
+                  <span className="relative flex size-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-white" />
+                  </span>
+                  Aberto agora · Entrega Rápida
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[12px] font-semibold text-[#18181B] shadow-sm">
+                  <Star
+                    className="size-3.5 fill-amber-400 text-amber-400"
+                    aria-hidden
+                  />
+                  4.9 · Pedido Direto Sem Taxas
+                </span>
+                <span className="inline-flex items-center rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm ring-1 ring-white/15">
+                  25–40 min
+                </span>
+              </div>
+
+              <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-white/70">
+                {photoPack.label}
+                {cidadeLabel !== "sua cidade" ? ` · ${cidadeLabel}` : ""}
+              </p>
+              <h1 className="mt-1 font-[family-name:var(--font-vt-display)] text-[2rem] font-semibold leading-tight tracking-tight text-white sm:text-[2.75rem]">
+                {site.nome_empresa}
+              </h1>
+              <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-white/85 sm:text-[16px]">
+                {content.subheadline ||
+                  "Cardápio digital pronto — peça direto, sem intermediário."}
+              </p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Catalog */}
+      <main className="mx-auto w-full max-w-3xl px-4 pb-40 pt-8 sm:px-6 md:px-8">
+        <div className="mb-5 flex items-end justify-between gap-3">
+          <div>
+            <h2 className="font-[family-name:var(--font-vt-display)] text-[1.35rem] font-semibold tracking-tight text-[#18181B]">
+              Destaques
+            </h2>
+            <p className="mt-0.5 text-[13px] text-zinc-500">
+              Toque em Adicionar e monte o pedido — esta é a prévia do seu site.
             </p>
           </div>
           <button
             type="button"
-            disabled={activating}
-            onClick={() => void handleAtivar()}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-zinc-900 transition hover:bg-zinc-100 disabled:opacity-60 sm:px-4"
+            onClick={() => setCartOpen(true)}
+            className="relative inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/80 bg-white px-3 text-[13px] font-semibold text-[#18181B] shadow-sm transition hover:bg-zinc-50"
           >
-            {activating ? (
-              <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+            <ShoppingBag className="size-4" strokeWidth={1.75} aria-hidden />
+            Carrinho
+            {cartCount > 0 ? (
+              <span
+                className="absolute -right-1.5 -top-1.5 inline-flex size-5 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                style={{ background: accent }}
+              >
+                {cartCount}
+              </span>
             ) : null}
-            Gostei! Quero ativar
           </button>
+        </div>
+
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {catalog.map((item) => {
+            const inCart = cart.find((l) => l.id === item.id);
+            const justAdded = addedId === item.id;
+            return (
+              <li
+                key={item.id}
+                className="group overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
+                  <SafePhoto
+                    src={item.photoUrl}
+                    alt={item.nome}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                  />
+                  {item.destaque ? (
+                    <span
+                      className="absolute left-2.5 top-2.5 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm"
+                      style={{ background: accent }}
+                    >
+                      Popular
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-col gap-3 p-4">
+                  <div>
+                    {item.categoria ? (
+                      <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                        {item.categoria}
+                      </p>
+                    ) : null}
+                    <h3 className="mt-0.5 text-[16px] font-semibold leading-snug text-[#18181B]">
+                      {item.nome}
+                    </h3>
+                    {item.descricao ? (
+                      <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-zinc-500">
+                        {item.descricao}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="mt-auto flex items-center justify-between gap-3">
+                    <p className="text-[17px] font-semibold tabular-nums text-[#18181B]">
+                      {formatBRL(item.preco)}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => addToCart(item)}
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
+                      style={{ background: accent }}
+                    >
+                      {justAdded ? (
+                        "Adicionado"
+                      ) : (
+                        <>
+                          <Plus className="size-4" strokeWidth={2} aria-hidden />
+                          Adicionar
+                          {inCart ? (
+                            <span className="ml-0.5 rounded-md bg-white/20 px-1.5 py-0.5 text-[11px]">
+                              {inCart.qty}
+                            </span>
+                          ) : null}
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        <section className="mt-10 rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-6">
+          <h2 className="font-[family-name:var(--font-vt-display)] text-[1.2rem] font-semibold text-[#18181B]">
+            Por que este site converte
+          </h2>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+            {(content.diferenciais?.length
+              ? content.diferenciais
+              : ["Sem taxa de app", "Pedido direto", "Visual profissional"]
+            )
+              .slice(0, 3)
+              .map((d) => (
+                <li
+                  key={d}
+                  className="rounded-xl bg-[#FAFAFA] px-3 py-2.5 text-[13px] font-medium text-zinc-700 ring-1 ring-zinc-200/60"
+                >
+                  {d}
+                </li>
+              ))}
+          </ul>
+          <p className="mt-4 text-[13px] leading-relaxed text-zinc-500">
+            {content.sobreNos ||
+              `Prévia demonstrativa de ${site.nome_empresa}. Ative o domínio oficial e publique de verdade.`}
+          </p>
+        </section>
+      </main>
+
+      {/* Cart drawer */}
+      {cartOpen ? (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <button
+            type="button"
+            aria-label="Fechar carrinho"
+            className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
+            onClick={() => setCartOpen(false)}
+          />
+          <aside className="relative flex h-full w-full max-w-md flex-col bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-zinc-200/80 px-4 py-3">
+              <h2 className="text-[15px] font-semibold text-[#18181B]">
+                Seu pedido ({cartCount})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCartOpen(false)}
+                className="inline-flex size-9 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 py-3">
+              {cart.length === 0 ? (
+                <p className="py-10 text-center text-[14px] text-zinc-500">
+                  Carrinho vazio — adicione itens do cardápio.
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {cart.map((line) => (
+                    <li
+                      key={line.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-[#FAFAFA] px-3 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-medium text-[#18181B]">
+                          {line.nome}
+                        </p>
+                        <p className="text-[13px] tabular-nums text-zinc-500">
+                          {formatBRL(line.preco)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => changeQty(line.id, -1)}
+                          className="inline-flex size-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-[#18181B]"
+                        >
+                          <Minus className="size-3.5" aria-hidden />
+                        </button>
+                        <span className="w-6 text-center text-[13px] font-semibold tabular-nums">
+                          {line.qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => changeQty(line.id, 1)}
+                          className="inline-flex size-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-[#18181B]"
+                        >
+                          <Plus className="size-3.5" aria-hidden />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="border-t border-zinc-200/80 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <div className="mb-3 flex items-center justify-between text-[14px]">
+                <span className="text-zinc-500">Total demonstrativo</span>
+                <span className="font-semibold tabular-nums text-[#18181B]">
+                  {formatBRL(cartTotal)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCartOpen(false);
+                  void handleAtivar();
+                }}
+                className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white shadow-sm transition hover:brightness-110"
+                style={{ background: accent }}
+              >
+                Quero este site no meu domínio
+              </button>
+              <p className="mt-2 text-center text-[11px] text-zinc-400">
+                Carrinho ilustrativo · ative para receber pedidos de verdade
+              </p>
+            </div>
+          </aside>
+        </div>
+      ) : null}
+
+      {/* Floating conversion bar */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col gap-2 rounded-2xl border border-zinc-200/80 bg-white/95 p-3 shadow-lg shadow-black/10 backdrop-blur-md sm:flex-row sm:items-center sm:gap-3 sm:p-3.5">
+          <div className="min-w-0 flex-1 px-1">
+            <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+              Prévia · {pricing.bannerHtmlParts.preco} p/ ativar
+            </p>
+            <p className="truncate text-[13px] text-zinc-600">
+              Domínio oficial + pedidos reais
+              {afiliadoRef ? ` · ref ${afiliadoRef}` : ""}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {cartCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="relative inline-flex h-12 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-[#FAFAFA] px-3 text-[#18181B] sm:px-3.5"
+              >
+                <ShoppingBag className="size-5" strokeWidth={1.75} aria-hidden />
+                <span
+                  className="absolute -right-1 -top-1 inline-flex size-5 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                  style={{ background: accent }}
+                >
+                  {cartCount}
+                </span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              disabled={activating}
+              onClick={() => void handleAtivar()}
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60 sm:flex-none sm:px-5 sm:text-[14px]"
+              style={{ background: accent }}
+            >
+              {activating ? (
+                <Loader2
+                  className="size-4 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+              ) : null}
+              Gostei! Quero Ativar Meu Domínio Oficial
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="pt-20 sm:pt-24">
-        <GeneratedSite site={site} device="mobile" contentOverride={content} />
-      </div>
-
       {error ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="mx-auto max-w-lg rounded-2xl bg-red-600 px-4 py-3 text-[13px] text-white shadow-lg">
+        <div className="fixed inset-x-0 bottom-28 z-40 px-4">
+          <div className="mx-auto max-w-3xl rounded-2xl bg-red-600 px-4 py-3 text-[13px] text-white shadow-lg">
             {error}{" "}
             <Link
-              href={`/preview/${site.id}`}
+              href={`/preview/${site.id}${
+                afiliadoRef ? `?ref=${encodeURIComponent(afiliadoRef)}` : ""
+              }`}
               className="underline underline-offset-2"
             >
               Abrir prévia completa

@@ -86,10 +86,10 @@ export async function createPreviaRapida(opts: {
     nomeEmpresa,
     nichoId,
     corPrimaria: opts.corPrimaria
-      ? normalizeHex(opts.corPrimaria, "#EA1D2C")
+      ? normalizeHex(opts.corPrimaria, "#DC2626")
       : undefined,
     corSecundaria: opts.corSecundaria
-      ? normalizeHex(opts.corSecundaria, "#F59E0B")
+      ? normalizeHex(opts.corSecundaria, "#18181B")
       : undefined,
     paletaPreset,
     whatsapp: opts.whatsapp,
@@ -101,6 +101,11 @@ export async function createPreviaRapida(opts: {
   });
 
   const supabase = getSupabaseAdmin();
+  const imagensUrls = [
+    built.heroUrl,
+    ...built.itemPhotoUrls.filter(Boolean),
+  ].filter((url, index, arr) => url && arr.indexOf(url) === index);
+
   const baseInsert: Record<string, unknown> = {
     nome_empresa: nomeEmpresa,
     dominio: built.dominio,
@@ -108,7 +113,7 @@ export async function createPreviaRapida(opts: {
     cidade: built.cidade || "A definir",
     estilo: built.estilo,
     conteudo_json: built.conteudo,
-    imagens_urls: [],
+    imagens_urls: imagensUrls,
     status_pagamento: STATUS_PREVIA,
   };
 

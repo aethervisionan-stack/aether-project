@@ -220,6 +220,8 @@ export type CatalogoProduto = {
   destaque: boolean;
   /** Optional product photo (storage URL or data URL) */
   imagemUrl?: string;
+  /** Alias used by Prévia Rápida / affiliate photo bank */
+  photoUrl?: string;
 };
 
 export const RECURSOS_VENDAS: {
@@ -368,7 +370,9 @@ export function normalizeCatalogo(
   return raw.slice(0, 12).map((item, index) => {
     const row = (item || {}) as Record<string, unknown>;
     const nome = String(row.nome || `Item ${index + 1}`);
-    const imagemUrl = String(row.imagemUrl || row.imagem || "").trim();
+    const photoUrl = String(
+      row.photoUrl || row.imagemUrl || row.imagem || "",
+    ).trim();
     return {
       id: String(row.id || slugId("item", nome, index)),
       nome,
@@ -376,7 +380,7 @@ export function normalizeCatalogo(
       preco: parsePriceInput(row.preco),
       categoria: String(row.categoria || "Geral"),
       destaque: Boolean(row.destaque),
-      ...(imagemUrl ? { imagemUrl } : {}),
+      ...(photoUrl ? { imagemUrl: photoUrl, photoUrl } : {}),
     };
   });
 }

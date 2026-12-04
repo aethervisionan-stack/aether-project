@@ -177,6 +177,8 @@ export type ConteudoSite = {
   previa_slug: string;
   afiliado_id: string;
   nicho: string;
+  /** Curated Unsplash hero for Prévia Rápida */
+  hero_photo_url: string;
 };
 
 export type SiteRecord = {
@@ -628,5 +630,9 @@ export function withContentDefaults(
       .trim()
       .toLowerCase()
       .slice(0, 32),
+    hero_photo_url: String(
+      (raw as { hero_photo_url?: unknown } | null | undefined)
+        ?.hero_photo_url || "",
+    ).trim(),
   };
 }
