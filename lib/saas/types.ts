@@ -152,6 +152,12 @@ export type ConteudoSite = {
   owner_id: string;
   owner_email: string;
   owner_phone: string;
+  /** Affiliate referral code active at site creation / checkout */
+  afiliado_ref: string;
+  /** Commission amount in centavos (R$ 150 = 15000 when affiliate path) */
+  comissao_afiliado_centavos: number;
+  /** Commission lifecycle for partner Pix payout */
+  comissao_status: "pendente" | "liberado" | "solicitado" | "pago";
 };
 
 export type SiteRecord = {
@@ -525,5 +531,28 @@ export function withContentDefaults(
     owner_id: String(raw?.owner_id || "").trim(),
     owner_email: String(raw?.owner_email || "").trim().toLowerCase(),
     owner_phone: String(raw?.owner_phone || "").trim(),
+    afiliado_ref: String(raw?.afiliado_ref || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, "")
+      .slice(0, 32),
+    comissao_afiliado_centavos: (() => {
+      const n = Number(raw?.comissao_afiliado_centavos);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    })(),
+    comissao_status: (() => {
+      const v = String(raw?.comissao_status || "pendente")
+        .trim()
+        .toLowerCase();
+      if (
+        v === "liberado" ||
+        v === "solicitado" ||
+        v === "pago" ||
+        v === "pendente"
+      ) {
+        return v;
+      }
+      return "pendente";
+    })(),
   };
 }

@@ -29,6 +29,11 @@ import {
   ensureSiteImagesBucket,
   resolveImageUrl,
 } from "@/lib/saas/site-images";
+import {
+  COMISSAO_AFILIADO_CENTAVOS,
+  isAfiliadoCodigoAtivo,
+  normalizeAfiliadoCodigo,
+} from "@/lib/saas/afiliados";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 import { normalizeHex, withContentDefaults } from "@/lib/saas/types";
@@ -97,6 +102,9 @@ export async function POST(request: Request) {
     );
     const templateLoja = estiloToTemplateLoja(estiloVisual);
     const tipoSite = tipoSiteFromModo(modoPrincipal);
+    const afiliadoRef = normalizeAfiliadoCodigo(
+      form.get("afiliado_ref") || form.get("afiliadoRef") || "",
+    );
     const tokenGateway = String(form.get("tokenGateway") || "").trim();
     const tokenWhatsappApi = String(form.get("tokenWhatsappApi") || "").trim();
 
@@ -443,11 +451,19 @@ export async function POST(request: Request) {
       .trim()
       .toLowerCase();
     const owner_phone = String(authUser?.phone || "").trim();
+    const afiliadoAtivo = isAfiliadoCodigoAtivo(afiliadoRef);
     const conteudoOwned = withContentDefaults(
       {
         ...conteudo,
         ...(owner_id
           ? { owner_id, owner_email, owner_phone }
+          : {}),
+        ...(afiliadoAtivo
+          ? {
+              afiliado_ref: afiliadoRef,
+              comissao_afiliado_centavos: COMISSAO_AFILIADO_CENTAVOS,
+              comissao_status: "pendente" as const,
+            }
           : {}),
       },
       { cidade, estilo },

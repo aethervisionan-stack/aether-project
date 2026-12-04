@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { Suspense } from "react";
+import { AfiliadoRefCapture } from "@/components/saas/AfiliadoRefCapture";
 import { ClienteAreaHeaderLink } from "@/components/saas/ClienteAreaHeaderLink";
+import { ParceiroHeaderLink } from "@/components/saas/ParceiroHeaderLink";
 import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
 
 const sans = Plus_Jakarta_Sans({
@@ -39,11 +42,17 @@ export default function Page() {
       lang="pt-BR"
       className={`${sans.variable} vitrine-shell min-h-screen font-[family-name:var(--font-vt-sans)] antialiased`}
     >
+      <Suspense fallback={null}>
+        <AfiliadoRefCapture />
+      </Suspense>
       <main className="relative mx-auto flex min-h-screen max-w-xl flex-col px-4 pb-10 pt-8 sm:px-6">
-        <header className="mb-8 flex items-center justify-between gap-3">
-          <p className="text-lg font-semibold tracking-tight text-slate-900">
-            Vitrine
-          </p>
+        <header className="mb-8 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <p className="text-lg font-semibold tracking-tight text-slate-900">
+              Vitrine
+            </p>
+            <ParceiroHeaderLink />
+          </div>
           <ClienteAreaHeaderLink />
         </header>
 

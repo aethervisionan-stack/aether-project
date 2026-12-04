@@ -3,6 +3,11 @@ import {
   generateAccessCode,
   nextChargeDateISO,
 } from "@/lib/saas/access-code";
+import {
+  COMISSAO_AFILIADO_CENTAVOS,
+  isAfiliadoCodigoAtivo,
+  normalizeAfiliadoCodigo,
+} from "@/lib/saas/afiliados";
 import { toComBrDomain } from "@/lib/saas/domain";
 import { provisionarDominioEApontarDNS } from "@/lib/saas/provision-domain";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
@@ -65,6 +70,9 @@ export async function POST(request: Request) {
 
     const codigo_acesso =
       prevContent.codigo_acesso || generateAccessCode();
+    const afiliadoRef = normalizeAfiliadoCodigo(prevContent.afiliado_ref);
+    const afiliadoAtivo = isAfiliadoCodigoAtivo(afiliadoRef);
+    const priorComissao = prevContent.comissao_status;
     const conteudo = withContentDefaults(
       {
         ...prevContent,
@@ -73,6 +81,20 @@ export async function POST(request: Request) {
         assinatura_status: "ativa",
         assinatura_proxima_cobranca:
           prevContent.assinatura_proxima_cobranca || nextChargeDateISO(),
+        ...(afiliadoAtivo
+          ? {
+              afiliado_ref: afiliadoRef,
+              comissao_afiliado_centavos:
+                prevContent.comissao_afiliado_centavos ||
+                COMISSAO_AFILIADO_CENTAVOS,
+              comissao_status:
+                priorComissao === "pago" ||
+                priorComissao === "solicitado" ||
+                priorComissao === "liberado"
+                  ? priorComissao
+                  : ("liberado" as const),
+            }
+          : {}),
       },
       { cidade: existing.cidade, estilo: existing.estilo },
     );

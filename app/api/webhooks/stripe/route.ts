@@ -58,9 +58,22 @@ export async function POST(request: Request) {
         const session = event.data.object as Stripe.Checkout.Session;
         const siteId = metaSiteId(session);
         if (!siteId) break;
+        const afiliado_ref = String(
+          session.metadata?.afiliado_ref || "",
+        ).trim();
+        const comissao_centavos = Number(
+          session.metadata?.comissao_afiliado ||
+            (session.metadata?.comissao
+              ? Number(session.metadata.comissao) * 100
+              : 0),
+        );
         const result = await activateSiteAfterPayment({
           siteId,
           dominio: metaDominio(session),
+          afiliado_ref,
+          comissao_centavos: Number.isFinite(comissao_centavos)
+            ? comissao_centavos
+            : undefined,
         });
         return NextResponse.json({
           received: true,
@@ -68,6 +81,7 @@ export async function POST(request: Request) {
           siteId,
           status_pagamento: result.site.status_pagamento,
           codigo_acesso: result.codigo_acesso,
+          afiliado_ref: afiliado_ref || undefined,
         });
       }
       case "invoice.paid": {

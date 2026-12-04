@@ -2,6 +2,11 @@ import {
   generateAccessCode,
   nextChargeDateISO,
 } from "@/lib/saas/access-code";
+import {
+  COMISSAO_AFILIADO_CENTAVOS,
+  isAfiliadoCodigoAtivo,
+  normalizeAfiliadoCodigo,
+} from "@/lib/saas/afiliados";
 import { toComBrDomain } from "@/lib/saas/domain";
 import { provisionarDominioEApontarDNS } from "@/lib/saas/provision-domain";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
@@ -11,6 +16,8 @@ import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 export async function activateSiteAfterPayment(opts: {
   siteId: string;
   dominio?: string;
+  afiliado_ref?: string;
+  comissao_centavos?: number;
 }) {
   const siteId = opts.siteId.trim();
   if (!siteId) throw new Error("siteId ausente.");
@@ -38,6 +45,24 @@ export async function activateSiteAfterPayment(opts: {
     { cidade: existing.cidade, estilo: existing.estilo },
   );
   const codigo_acesso = prev.codigo_acesso || generateAccessCode();
+  const afiliadoRef = normalizeAfiliadoCodigo(
+    opts.afiliado_ref || prev.afiliado_ref || "",
+  );
+  const afiliadoAtivo = isAfiliadoCodigoAtivo(afiliadoRef);
+  const comissaoCentavos = afiliadoAtivo
+    ? Number(opts.comissao_centavos) > 0
+      ? Math.round(Number(opts.comissao_centavos))
+      : prev.comissao_afiliado_centavos || COMISSAO_AFILIADO_CENTAVOS
+    : 0;
+  const priorComissao = prev.comissao_status;
+  const comissao_status = afiliadoAtivo
+    ? priorComissao === "pago" ||
+      priorComissao === "solicitado" ||
+      priorComissao === "liberado"
+      ? priorComissao
+      : ("liberado" as const)
+    : prev.comissao_status;
+
   const conteudo = withContentDefaults(
     {
       ...prev,
@@ -46,6 +71,13 @@ export async function activateSiteAfterPayment(opts: {
       assinatura_status: "ativa",
       assinatura_proxima_cobranca:
         prev.assinatura_proxima_cobranca || nextChargeDateISO(),
+      ...(afiliadoAtivo
+        ? {
+            afiliado_ref: afiliadoRef,
+            comissao_afiliado_centavos: comissaoCentavos,
+            comissao_status,
+          }
+        : {}),
     },
     { cidade: existing.cidade, estilo: existing.estilo },
   );

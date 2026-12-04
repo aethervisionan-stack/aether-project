@@ -43,6 +43,7 @@ import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
+import { readAfiliadoRefClient } from "@/lib/saas/afiliados";
 
 type PreviewImage = {
   id: string;
@@ -308,6 +309,10 @@ export function SiteGeneratorForm() {
       );
       form.set("tokenGateway", "");
       form.set("tokenWhatsappApi", "");
+      const afiliadoRef = readAfiliadoRefClient();
+      if (afiliadoRef) {
+        form.set("afiliado_ref", afiliadoRef);
+      }
       const recursos: RecursoVenda[] =
         modoPrincipal === "loja"
           ? ["loja", "galeria_faq"]

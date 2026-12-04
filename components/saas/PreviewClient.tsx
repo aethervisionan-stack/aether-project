@@ -9,6 +9,10 @@ import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityFie
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
 import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
 import { publishStorefrontSupportVisibility } from "@/components/saas/SupportChatWidget";
+import {
+  pricingForAfiliadoRef,
+  readAfiliadoRefClient,
+} from "@/lib/saas/afiliados";
 import { sanitizeDomainSlug, toComBrDomain } from "@/lib/saas/domain";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
@@ -158,6 +162,10 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     };
   }, [search, authUser, router, site.dominio]);
 
+  const afiliadoRefAtivo =
+    site.conteudo_json?.afiliado_ref || readAfiliadoRefClient();
+  const pricing = pricingForAfiliadoRef(afiliadoRefAtivo);
+
   async function startStripeCheckout() {
     setStripeLoading(true);
     setStripeError(null);
@@ -176,6 +184,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           dominio: site.dominio,
           nomeEmpresa: site.nome_empresa,
           emailCliente: email,
+          afiliado_ref: afiliadoRefAtivo || undefined,
         }),
       });
       const data = (await res.json()) as { url?: string; error?: string };
@@ -348,10 +357,10 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
         {isPending && (
           <div className="border-t border-emerald-100 bg-emerald-50/95 px-4 py-2.5 text-center text-sm text-emerald-950 sm:px-6">
-            Domínio oficial{" "}
-            <strong>{site.dominio}</strong> INCLUSO no plano — Ative agora por{" "}
-            <strong>R$ 150</strong> (1º mês + registro do domínio) e{" "}
-            <strong>R$ 50/mês</strong> nos próximos meses no cartão de crédito.
+            Domínio oficial <strong>{site.dominio}</strong> INCLUSO no plano —
+            Ative agora por{" "}
+            <strong>{pricing.bannerHtmlParts.preco}</strong> (
+            {pricing.bannerHtmlParts.detalhe}) no cartão de crédito.
           </div>
         )}
       </div>
@@ -492,6 +501,8 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         open={checkoutOpen}
         siteId={site.id}
         dominio={site.dominio}
+        ativacaoLabel={pricing.bannerHtmlParts.preco}
+        ativacaoDetalhe={pricing.bannerHtmlParts.detalhe}
         onClose={() => setCheckoutOpen(false)}
         onPublished={(payload) => {
           const code = payload?.codigo_acesso;

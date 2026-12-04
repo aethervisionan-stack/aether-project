@@ -8,6 +8,8 @@ type Props = {
   open: boolean;
   siteId: string;
   dominio: string;
+  ativacaoLabel?: string;
+  ativacaoDetalhe?: string;
   onClose: () => void;
   onPublished: (payload?: {
     dominio?: string;
@@ -21,6 +23,8 @@ export function CheckoutModal({
   open,
   siteId,
   dominio,
+  ativacaoLabel = "R$ 150",
+  ativacaoDetalhe = "1º mês + registro do domínio — depois R$ 50/mês",
   onClose,
   onPublished,
 }: Props) {
@@ -135,19 +139,17 @@ export function CheckoutModal({
             <p className="mt-2 text-sm leading-relaxed text-white/70">
               Domínio oficial <strong className="text-white">{dominio}</strong>{" "}
               INCLUSO no plano — Ative agora por{" "}
-              <strong className="text-white">R$ 150</strong> (1º mês + registro
-              do domínio) e <strong className="text-white">R$ 50/mês</strong> nos
-              próximos meses no cartão de crédito.
+              <strong className="text-white">{ativacaoLabel}</strong> (
+              {ativacaoDetalhe}) no cartão de crédito.
             </p>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm text-white/65">
-                Ativação (1º mês + domínio)
-              </span>
-              <span className="text-lg font-semibold">R$ 150</span>
+              <span className="text-sm text-white/65">Ativação</span>
+              <span className="text-lg font-semibold">{ativacaoLabel}</span>
             </div>
+            <p className="mt-1 text-xs text-white/55">{ativacaoDetalhe}</p>
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-white/10 pt-2">
               <span className="text-sm text-white/65">Próximos meses</span>
               <span className="text-lg font-semibold">R$ 50/mês</span>

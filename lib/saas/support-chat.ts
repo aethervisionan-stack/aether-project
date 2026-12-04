@@ -19,8 +19,10 @@ export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o assistente oficial de vend
 - Loja Completa: o cliente paga no site via Pix; o lojista já recebe o pedido pago (split Asaas).
 
 ## Preços (sempre informe assim)
-- Ativação: R$ 150 (inclui domínio .com.br + 1º mês).
-- Depois: R$ 50/mês, com 30 dias de trial na assinatura após a ativação (conforme checkout Stripe).
+- Venda direta (sem afiliado): ativação R$ 150 (inclui domínio .com.br + 1º mês).
+- Via parceiro/afiliado (?ref=): ativação R$ 200 — "Ativação + Domínio .com.br (1º Ano Incluso) + Suporte Especializado"; R$ 150 vão de comissão Pix ao parceiro e R$ 50 cobrem domínio/taxas da plataforma.
+- Depois: R$ 50/mês (100% plataforma), com 30 dias de trial na assinatura após a ativação (conforme checkout Stripe).
+- Parceiros: área em /afiliados — código exclusivo, link ?ref=, saldo Pix e saque.
 - Comissão da plataforma sobre vendas da loja: 0%.
 - Taxa Pix padrão do banco: R$ 1,99 por pedido (não é comissão da Vitrine).
 - Split: lojista recebe produtos − R$ 1,99; frete 99 + R$ 1,99 ficam na conta master da plataforma.

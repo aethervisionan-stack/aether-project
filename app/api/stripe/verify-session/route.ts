@@ -56,7 +56,22 @@ export async function POST(request: Request) {
       });
     }
 
-    const result = await activateSiteAfterPayment({ siteId, dominio });
+    const afiliado_ref = String(session.metadata?.afiliado_ref || "").trim();
+    const comissao_centavos = Number(
+      session.metadata?.comissao_afiliado ||
+        (session.metadata?.comissao
+          ? Number(session.metadata.comissao) * 100
+          : 0),
+    );
+
+    const result = await activateSiteAfterPayment({
+      siteId,
+      dominio,
+      afiliado_ref,
+      comissao_centavos: Number.isFinite(comissao_centavos)
+        ? comissao_centavos
+        : undefined,
+    });
 
     return NextResponse.json({
       ok: true,
@@ -67,6 +82,7 @@ export async function POST(request: Request) {
       status_pagamento: result.site.status_pagamento,
       codigo_acesso: result.codigo_acesso,
       mensagem: result.mensagem,
+      afiliado_ref: afiliado_ref || undefined,
     });
   } catch (err) {
     const message =

@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
+import {
+  normalizeAfiliadoCodigo,
+  pricingForAfiliadoRef,
+} from "@/lib/saas/afiliados";
 import { toComBrDomain } from "@/lib/saas/domain";
 import { appBaseUrl, getStripe } from "@/lib/saas/stripe";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
 
@@ -12,6 +17,7 @@ export async function POST(request: Request) {
       dominio?: string;
       nomeEmpresa?: string;
       emailCliente?: string;
+      afiliado_ref?: string;
     };
 
     const siteId = String(body.siteId || "").trim();
@@ -36,6 +42,15 @@ export async function POST(request: Request) {
       );
     }
 
+    const conteudo = withContentDefaults(
+      site.conteudo_json as Partial<ConteudoSite>,
+      {},
+    );
+    const afiliadoRef = normalizeAfiliadoCodigo(
+      body.afiliado_ref || conteudo.afiliado_ref || "",
+    );
+    const pricing = pricingForAfiliadoRef(afiliadoRef);
+
     const dominio =
       toComBrDomain(body.dominio || "") ||
       toComBrDomain(site.dominio) ||
@@ -44,8 +59,41 @@ export async function POST(request: Request) {
       String(body.nomeEmpresa || site.nome_empresa || "Sua empresa").trim();
     const emailCliente = String(body.emailCliente || "").trim().toLowerCase();
 
+    // Persist afiliado_ref on the site before checkout when present.
+    if (pricing.afiliadoAtivo && conteudo.afiliado_ref !== afiliadoRef) {
+      const nextConteudo = withContentDefaults(
+        {
+          ...conteudo,
+          afiliado_ref: afiliadoRef,
+          comissao_afiliado_centavos: pricing.comissaoCentavos,
+          comissao_status:
+            conteudo.comissao_status === "pago" ||
+            conteudo.comissao_status === "solicitado" ||
+            conteudo.comissao_status === "liberado"
+              ? conteudo.comissao_status
+              : "pendente",
+        },
+        {},
+      );
+      await supabase
+        .from("sites")
+        .update({ conteudo_json: nextConteudo })
+        .eq("id", siteId);
+    }
+
     const stripe = getStripe();
     const base = appBaseUrl(request);
+
+    const metadata: Record<string, string> = {
+      siteId,
+      dominio,
+      nomeEmpresa,
+    };
+    if (pricing.afiliadoAtivo) {
+      metadata.afiliado_ref = afiliadoRef;
+      metadata.comissao_afiliado = String(pricing.comissaoCentavos);
+      metadata.comissao = "150";
+    }
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
@@ -54,16 +102,18 @@ export async function POST(request: Request) {
       allowed_payment_method_types: ["card"],
       ...(emailCliente ? { customer_email: emailCliente } : {}),
       client_reference_id: siteId,
-      metadata: {
-        siteId,
-        dominio,
-        nomeEmpresa,
-      },
+      metadata,
       subscription_data: {
         trial_period_days: 30,
         metadata: {
           siteId,
           dominio,
+          ...(pricing.afiliadoAtivo
+            ? {
+                afiliado_ref: afiliadoRef,
+                comissao_afiliado: String(pricing.comissaoCentavos),
+              }
+            : {}),
         },
       },
       line_items: [
@@ -71,10 +121,14 @@ export async function POST(request: Request) {
           quantity: 1,
           price_data: {
             currency: "brl",
-            unit_amount: 15000, // R$ 150 ativação + domínio
+            unit_amount: pricing.ativacaoCentavos,
             product_data: {
-              name: `Ativação + registro do domínio ${dominio}`,
-              description: `Setup e 1º mês para ${nomeEmpresa}`,
+              name: pricing.afiliadoAtivo
+                ? `${pricing.ativacaoLabel} — ${dominio}`
+                : `Ativação + registro do domínio ${dominio}`,
+              description: pricing.afiliadoAtivo
+                ? `Via parceiro ${afiliadoRef} · ${nomeEmpresa}`
+                : `Setup e 1º mês para ${nomeEmpresa}`,
             },
           },
         },
@@ -82,7 +136,7 @@ export async function POST(request: Request) {
           quantity: 1,
           price_data: {
             currency: "brl",
-            unit_amount: 5000, // R$ 50/mês manutenção
+            unit_amount: pricing.mensalCentavos,
             recurring: { interval: "month" },
             product_data: {
               name: "Manutenção mensal do site",
@@ -93,8 +147,7 @@ export async function POST(request: Request) {
       ],
       custom_text: {
         submit: {
-          message:
-            "Hoje você paga R$ 150 (ativação + domínio). A mensalidade de R$ 50 começa em 30 dias no cartão.",
+          message: pricing.checkoutSubmitMessage,
         },
       },
       success_url: `${base}/preview/${encodeURIComponent(siteId)}?pagamento=sucesso&session_id={CHECKOUT_SESSION_ID}`,
@@ -111,6 +164,9 @@ export async function POST(request: Request) {
     return NextResponse.json({
       url: session.url,
       sessionId: session.id,
+      afiliado_ref: pricing.afiliadoAtivo ? afiliadoRef : "",
+      ativacaoCentavos: pricing.ativacaoCentavos,
+      comissaoCentavos: pricing.comissaoCentavos,
     });
   } catch (err) {
     const message =
