@@ -165,6 +165,8 @@ export type ConteudoSite = {
   comissao_afiliado_centavos: number;
   /** Commission lifecycle for partner Pix payout */
   comissao_status: "pendente" | "liberado" | "solicitado" | "pago";
+  /** Idempotency: R$15 network referral bonus already credited to indicator */
+  bonus_indicacao_creditado: boolean;
   /** Quick affiliate preview metadata (conteudo_json) */
   is_previa: boolean;
   previa_slug: string;
@@ -590,6 +592,10 @@ export function withContentDefaults(
         return v;
       }
       return "pendente";
+    })(),
+    bonus_indicacao_creditado: (() => {
+      const v = raw?.bonus_indicacao_creditado as unknown;
+      return v === true || v === "true" || v === 1;
     })(),
     is_previa: Boolean(
       raw?.is_previa === true ||

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { vt } from "@/components/saas/VitrineShell";
+import { readConviteParceiroClient } from "@/lib/saas/afiliados";
 import {
   authRedirectTo,
   createSupabaseBrowserClient,
@@ -96,7 +97,11 @@ export function ClientAuthPanel({
 
     if (isParceiro) {
       try {
-        await fetch("/api/afiliados/me");
+        const convite = readConviteParceiroClient();
+        const qs = convite
+          ? `?convite=${encodeURIComponent(convite)}`
+          : "";
+        await fetch(`/api/afiliados/me${qs}`);
       } catch {
         /* me creates PARCEIRO-XXXX when tables exist */
       }

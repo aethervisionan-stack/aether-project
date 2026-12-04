@@ -1,6 +1,7 @@
 /** Affiliate / partner pricing & tracking helpers (pt-BR). */
 
 export const AFILIADO_REF_KEY = "afiliado_ref";
+export const CONVITE_PARCEIRO_KEY = "convite_parceiro";
 export const AFILIADO_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 /** Direct sale activation (no affiliate): R$ 150,00 */
@@ -11,6 +12,10 @@ export const PRECO_ATIVACAO_AFILIADO_CENTAVOS = 20_000;
 
 /** Base partner commission (VIP1–VIP2): R$ 150,00 */
 export const COMISSAO_AFILIADO_CENTAVOS = 15_000;
+
+/** 1-level partner referral bonus: 10% of base commission = R$ 15,00 */
+export const BONUS_INDICACAO_PCT = 10;
+export const BONUS_INDICACAO_CENTAVOS = 1_500;
 
 /** Minimum Pix balance required to request a withdrawal: R$ 150,00 */
 export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
@@ -294,6 +299,23 @@ export type ComissaoStatus =
   | "solicitado"
   | "pago";
 
+export type ExtratoRedeEntry = {
+  tipo: "bonus_indicacao" | "saque_rede" | string;
+  descricao: string;
+  valor_centavos: number;
+  site_id?: string;
+  indicado_codigo?: string;
+  indicado_user_id?: string;
+  created_at: string;
+};
+
+export type AfiliadoConvidadoRow = {
+  codigo: string;
+  label: string;
+  created_label: string;
+  vendas_ativadas: number;
+};
+
 export type AfiliadoRecord = {
   id: string;
   user_id: string;
@@ -301,6 +323,10 @@ export type AfiliadoRecord = {
   email: string;
   pix_tipo: PixTipo | "";
   pix_chave: string;
+  indicado_por_codigo?: string;
+  indicado_por_user_id?: string;
+  ganhos_rede?: number;
+  extrato_rede?: ExtratoRedeEntry[];
   created_at?: string;
   updated_at?: string;
 };
@@ -486,6 +512,96 @@ export function persistAfiliadoRefClient(raw: string): string {
     /* ignore */
   }
   return codigo;
+}
+
+/** Browser: read partner-invite code from localStorage, then cookie. */
+export function readConviteParceiroClient(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const fromLs = normalizeAfiliadoCodigo(
+      window.localStorage.getItem(CONVITE_PARCEIRO_KEY),
+    );
+    if (isAfiliadoCodigoAtivo(fromLs)) return fromLs;
+  } catch {
+    /* private mode */
+  }
+  try {
+    const match = document.cookie
+      .split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(`${CONVITE_PARCEIRO_KEY}=`));
+    if (match) {
+      const value = normalizeAfiliadoCodigo(
+        decodeURIComponent(match.split("=").slice(1).join("=")),
+      );
+      if (isAfiliadoCodigoAtivo(value)) return value;
+    }
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
+
+/** Browser: persist partner-invite code for 30 days (localStorage + cookie). */
+export function persistConviteParceiroClient(raw: string): string {
+  const codigo = normalizeAfiliadoCodigo(raw);
+  if (!isAfiliadoCodigoAtivo(codigo) || typeof window === "undefined") {
+    return "";
+  }
+  try {
+    window.localStorage.setItem(CONVITE_PARCEIRO_KEY, codigo);
+  } catch {
+    /* ignore */
+  }
+  try {
+    const secure =
+      typeof window !== "undefined" && window.location.protocol === "https:"
+        ? "; Secure"
+        : "";
+    document.cookie = `${CONVITE_PARCEIRO_KEY}=${encodeURIComponent(codigo)}; Path=/; Max-Age=${AFILIADO_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+  } catch {
+    /* ignore */
+  }
+  return codigo;
+}
+
+/** Mask email or name for the invited-partners list. */
+export function mascararParceiroLabel(raw: unknown): string {
+  const s = String(raw || "").trim();
+  if (!s) return "Parceiro •••";
+  if (s.includes("@")) {
+    const [user, domain] = s.split("@");
+    const u = user || "?";
+    const visible = u.slice(0, Math.min(2, u.length));
+    return `${visible}***@${domain || "•••"}`;
+  }
+  if (s.length <= 2) return `${s[0] || "•"}***`;
+  return `${s.slice(0, 2)}***`;
+}
+
+export function parseExtratoRede(raw: unknown): ExtratoRedeEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ExtratoRedeEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const valor = Number(row.valor_centavos);
+    if (!Number.isFinite(valor)) continue;
+    out.push({
+      tipo: String(row.tipo || "bonus_indicacao"),
+      descricao: String(row.descricao || "Bônus de Indicação"),
+      valor_centavos: Math.round(valor),
+      site_id: row.site_id ? String(row.site_id) : undefined,
+      indicado_codigo: row.indicado_codigo
+        ? normalizeAfiliadoCodigo(row.indicado_codigo)
+        : undefined,
+      indicado_user_id: row.indicado_user_id
+        ? String(row.indicado_user_id)
+        : undefined,
+      created_at: String(row.created_at || new Date().toISOString()),
+    });
+  }
+  return out;
 }
 
 export const SCRIPTS_VENDA = [

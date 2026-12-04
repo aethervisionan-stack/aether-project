@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { Suspense } from "react";
+import { AfiliadoRefCapture } from "@/components/saas/AfiliadoRefCapture";
 import { AfiliadosClient } from "@/components/saas/AfiliadosClient";
 import { VitrinePageShell } from "@/components/saas/VitrineShell";
 
@@ -30,6 +32,9 @@ export default function AfiliadosPage() {
       active="afiliados"
       withHeader={false}
     >
+      <Suspense fallback={null}>
+        <AfiliadoRefCapture />
+      </Suspense>
       <AfiliadosClient />
     </VitrinePageShell>
   );

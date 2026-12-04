@@ -7,6 +7,7 @@ import {
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
 } from "@/lib/saas/afiliados";
+import { creditBonusIndicacaoParceiro } from "@/lib/saas/afiliados-server";
 import { toComBrDomain } from "@/lib/saas/domain";
 import { provisionarDominioEApontarDNS } from "@/lib/saas/provision-domain";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
@@ -82,12 +83,42 @@ export async function activateSiteAfterPayment(opts: {
     { cidade: existing.cidade, estilo: existing.estilo },
   );
 
+  const alreadyCredited = Boolean(prev.bonus_indicacao_creditado);
+
+  let bonusRede: {
+    credited: boolean;
+    valor_centavos?: number;
+    indicador_codigo?: string;
+    reason?: string;
+  } | null = null;
+
+  if (afiliadoAtivo && !alreadyCredited) {
+    try {
+      bonusRede = await creditBonusIndicacaoParceiro({
+        siteId,
+        vendedorCodigo: afiliadoRef,
+      });
+    } catch {
+      bonusRede = { credited: false, reason: "erro_credito_rede" };
+    }
+  }
+
+  const conteudoFinal = withContentDefaults(
+    {
+      ...conteudo,
+      ...(bonusRede?.credited || alreadyCredited
+        ? { bonus_indicacao_creditado: true }
+        : {}),
+    },
+    { cidade: existing.cidade, estilo: existing.estilo },
+  );
+
   const { data, error } = await supabase
     .from("sites")
     .update({
       status_pagamento: "ativo",
       dominio: provision.dominio,
-      conteudo_json: conteudo,
+      conteudo_json: conteudoFinal,
     })
     .eq("id", siteId)
     .select("id, status_pagamento, dominio, conteudo_json")
@@ -102,6 +133,7 @@ export async function activateSiteAfterPayment(opts: {
     codigo_acesso,
     dominio: provision.dominio,
     mensagem: provision.mensagem,
+    bonus_rede: bonusRede || undefined,
   };
 }
 

@@ -1,19 +1,25 @@
 import {
+  BONUS_INDICACAO_CENTAVOS,
+  BONUS_INDICACAO_PCT,
   COMISSAO_AFILIADO_CENTAVOS,
   MIN_SAQUE_CENTAVOS,
   buildVipProgresso,
   comissaoCentavosParaVendas,
   formatBRLFromCentavos,
   gerarCodigoAfiliado,
+  mascararParceiroLabel,
   mockRankingDemo,
   normalizeAfiliadoCodigo,
   parseComissaoStatus,
+  parseExtratoRede,
   parsePixTipo,
   parseVipResgates,
   resolveVipNivel,
   type AfiliadoClienteRow,
+  type AfiliadoConvidadoRow,
   type AfiliadoRecord,
   type AfiliadoSaqueRecord,
+  type ExtratoRedeEntry,
   type PixTipo,
   type RankingAfiliadoRow,
   type VipNivelId,
@@ -23,6 +29,10 @@ import {
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { isStatusPrevia } from "@/lib/saas/previas";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
+
+const AFILIADO_SELECT_BASE =
+  "id, user_id, codigo, email, pix_tipo, pix_chave, created_at, updated_at";
+const AFILIADO_SELECT_REDE = `${AFILIADO_SELECT_BASE}, indicado_por_codigo, indicado_por_user_id, ganhos_rede, extrato_rede`;
 
 type SiteRow = {
   id: string;
@@ -45,6 +55,98 @@ function isMissingRelation(err: { message?: string; code?: string } | null) {
   );
 }
 
+function isMissingColumn(
+  err: { message?: string; code?: string } | null,
+  column: string,
+) {
+  if (!err) return false;
+  const msg = String(err.message || "").toLowerCase();
+  const col = column.toLowerCase();
+  return (
+    err.code === "42703" ||
+    err.code === "PGRST204" ||
+    (msg.includes(col) &&
+      (msg.includes("does not exist") ||
+        msg.includes("could not find") ||
+        msg.includes("schema cache")))
+  );
+}
+
+function mapAfiliadoRow(
+  row: Record<string, unknown>,
+  emailFallback = "",
+): AfiliadoRecord {
+  return {
+    id: String(row.id),
+    user_id: String(row.user_id),
+    codigo: normalizeAfiliadoCodigo(row.codigo),
+    email: String(row.email || emailFallback),
+    pix_tipo: parsePixTipo(row.pix_tipo),
+    pix_chave: String(row.pix_chave || "").trim(),
+    indicado_por_codigo: row.indicado_por_codigo
+      ? normalizeAfiliadoCodigo(row.indicado_por_codigo)
+      : undefined,
+    indicado_por_user_id: row.indicado_por_user_id
+      ? String(row.indicado_por_user_id)
+      : undefined,
+    ganhos_rede: Math.max(0, Math.round(Number(row.ganhos_rede) || 0)),
+    extrato_rede: parseExtratoRede(row.extrato_rede),
+    created_at: row.created_at ? String(row.created_at) : undefined,
+    updated_at: row.updated_at ? String(row.updated_at) : undefined,
+  };
+}
+
+async function selectAfiliadoByUserId(userId: string) {
+  const supabase = getSupabaseAdmin();
+  const withRede = await supabase
+    .from("afiliados")
+    .select(AFILIADO_SELECT_REDE)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (
+    withRede.error &&
+    (isMissingColumn(withRede.error, "indicado_por_codigo") ||
+      isMissingColumn(withRede.error, "ganhos_rede") ||
+      isMissingColumn(withRede.error, "extrato_rede"))
+  ) {
+    const base = await supabase
+      .from("afiliados")
+      .select(AFILIADO_SELECT_BASE)
+      .eq("user_id", userId)
+      .maybeSingle();
+    return base;
+  }
+  return withRede;
+}
+
+async function selectAfiliadoByCodigo(codigo: string) {
+  const ref = normalizeAfiliadoCodigo(codigo);
+  if (!ref) {
+    return { data: null, error: null as { message?: string; code?: string } | null };
+  }
+  const supabase = getSupabaseAdmin();
+  const withRede = await supabase
+    .from("afiliados")
+    .select(AFILIADO_SELECT_REDE)
+    .eq("codigo", ref)
+    .maybeSingle();
+
+  if (
+    withRede.error &&
+    (isMissingColumn(withRede.error, "indicado_por_codigo") ||
+      isMissingColumn(withRede.error, "ganhos_rede") ||
+      isMissingColumn(withRede.error, "extrato_rede"))
+  ) {
+    return supabase
+      .from("afiliados")
+      .select(AFILIADO_SELECT_BASE)
+      .eq("codigo", ref)
+      .maybeSingle();
+  }
+  return withRede;
+}
+
 /** Fallback profile key when migration not applied yet. */
 const PROFILE_STORE_PREFIX = "__afiliado_profile__:";
 
@@ -64,15 +166,104 @@ function softCodigoFromUserId(userId: string): string {
   return `PARCEIRO-${suffix}`;
 }
 
+export async function resolveIndicadorPorCodigo(codigo: string): Promise<{
+  user_id: string;
+  codigo: string;
+  id: string;
+} | null> {
+  const ref = normalizeAfiliadoCodigo(codigo);
+  if (!ref) return null;
+  const { data, error } = await selectAfiliadoByCodigo(ref);
+  if (error || !data) return null;
+  return {
+    id: String(data.id),
+    user_id: String(data.user_id),
+    codigo: normalizeAfiliadoCodigo(data.codigo),
+  };
+}
+
+/**
+ * Link indicado_por_* once (never overwrite). Blocks self-referral.
+ * Safe when migration columns are missing (no-op + warning).
+ */
+export async function vincularIndicacaoParceiro(opts: {
+  userId: string;
+  codigoProprio: string;
+  conviteCodigo: string;
+}): Promise<{ linked: boolean; warning?: string }> {
+  const convite = normalizeAfiliadoCodigo(opts.conviteCodigo);
+  const proprio = normalizeAfiliadoCodigo(opts.codigoProprio);
+  if (!convite) return { linked: false };
+  if (convite === proprio) {
+    return { linked: false, warning: "Auto-indicação bloqueada." };
+  }
+
+  const indicador = await resolveIndicadorPorCodigo(convite);
+  if (!indicador) {
+    return { linked: false, warning: "Código de convite inválido." };
+  }
+  if (indicador.user_id === opts.userId) {
+    return { linked: false, warning: "Auto-indicação bloqueada." };
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data: current, error: readErr } = await selectAfiliadoByUserId(
+    opts.userId,
+  );
+  if (readErr || !current) {
+    if (readErr && isMissingRelation(readErr)) {
+      return {
+        linked: false,
+        warning:
+          "Aplique supabase/migrations/20260322_afiliados.sql e 20260325_indicacao_parceiros.sql.",
+      };
+    }
+    return { linked: false };
+  }
+
+  const jaTem =
+    normalizeAfiliadoCodigo(
+      (current as { indicado_por_codigo?: string }).indicado_por_codigo,
+    ) || String((current as { indicado_por_user_id?: string }).indicado_por_user_id || "");
+  if (jaTem) return { linked: false };
+
+  const { error: upErr } = await supabase
+    .from("afiliados")
+    .update({
+      indicado_por_codigo: indicador.codigo,
+      indicado_por_user_id: indicador.user_id,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("user_id", opts.userId);
+
+  if (upErr) {
+    if (
+      isMissingColumn(upErr, "indicado_por_codigo") ||
+      isMissingColumn(upErr, "indicado_por_user_id")
+    ) {
+      return {
+        linked: false,
+        warning:
+          "Aplique supabase/migrations/20260325_indicacao_parceiros.sql para vincular convites.",
+      };
+    }
+    return { linked: false, warning: upErr.message };
+  }
+  return { linked: true };
+}
+
 export async function ensureAfiliadoForUser(opts: {
   userId: string;
   email?: string;
   nome?: string;
   whatsapp?: string;
+  /** Partner invite code from cookie/localStorage convite_parceiro */
+  conviteCodigo?: string;
 }): Promise<{
   afiliado: AfiliadoRecord;
   tableReady: boolean;
   warning?: string;
+  indicacaoLinked?: boolean;
 }> {
   const supabase = getSupabaseAdmin();
   const email = String(opts.email || "")
@@ -80,14 +271,9 @@ export async function ensureAfiliadoForUser(opts: {
     .toLowerCase();
   const nome = String(opts.nome || "").trim();
   const whatsapp = String(opts.whatsapp || "").trim();
+  const conviteCodigo = normalizeAfiliadoCodigo(opts.conviteCodigo || "");
 
-  const { data: existing, error } = await supabase
-    .from("afiliados")
-    .select(
-      "id, user_id, codigo, email, pix_tipo, pix_chave, created_at, updated_at",
-    )
-    .eq("user_id", opts.userId)
-    .maybeSingle();
+  const { data: existing, error } = await selectAfiliadoByUserId(opts.userId);
 
   if (!error && existing) {
     // Best-effort: keep email fresh; nome/whatsapp live in auth user_metadata.
@@ -97,22 +283,38 @@ export async function ensureAfiliadoForUser(opts: {
         .update({ email, updated_at: new Date().toISOString() })
         .eq("user_id", opts.userId);
     }
+
+    let afiliado = mapAfiliadoRow(
+      existing as Record<string, unknown>,
+      email,
+    );
+    let warning: string | undefined;
+    let indicacaoLinked = false;
+
+    if (conviteCodigo && !afiliado.indicado_por_codigo) {
+      const link = await vincularIndicacaoParceiro({
+        userId: opts.userId,
+        codigoProprio: afiliado.codigo,
+        conviteCodigo,
+      });
+      indicacaoLinked = link.linked;
+      warning = link.warning;
+      if (link.linked) {
+        const refreshed = await selectAfiliadoByUserId(opts.userId);
+        if (refreshed.data) {
+          afiliado = mapAfiliadoRow(
+            refreshed.data as Record<string, unknown>,
+            email,
+          );
+        }
+      }
+    }
+
     return {
-      afiliado: {
-        id: String(existing.id),
-        user_id: String(existing.user_id),
-        codigo: normalizeAfiliadoCodigo(existing.codigo),
-        email: String(existing.email || email),
-        pix_tipo: parsePixTipo(existing.pix_tipo),
-        pix_chave: String(existing.pix_chave || "").trim(),
-        created_at: existing.created_at
-          ? String(existing.created_at)
-          : undefined,
-        updated_at: existing.updated_at
-          ? String(existing.updated_at)
-          : undefined,
-      },
+      afiliado,
       tableReady: true,
+      warning,
+      indicacaoLinked,
     };
   }
 
@@ -139,40 +341,75 @@ export async function ensureAfiliadoForUser(opts: {
     throw new Error(error.message || "Falha ao ler afiliado.");
   }
 
+  let indicador: { user_id: string; codigo: string } | null = null;
+  if (conviteCodigo) {
+    const found = await resolveIndicadorPorCodigo(conviteCodigo);
+    if (found && found.user_id !== opts.userId) {
+      indicador = found;
+    }
+  }
+
   // Create with unique code (retry on collision).
   for (let attempt = 0; attempt < 6; attempt++) {
     const codigo = gerarCodigoAfiliado();
-    const { data: created, error: insertErr } = await supabase
-      .from("afiliados")
-      .insert({
+    if (indicador && indicador.codigo === codigo) continue;
+
+    const insertPayload: Record<string, unknown> = {
+      user_id: opts.userId,
+      codigo,
+      email,
+      pix_tipo: "",
+      pix_chave: "",
+    };
+    if (indicador) {
+      insertPayload.indicado_por_codigo = indicador.codigo;
+      insertPayload.indicado_por_user_id = indicador.user_id;
+    }
+
+    let created: Record<string, unknown> | null = null;
+    let insertErr: { message?: string; code?: string } | null = null;
+
+    {
+      const res = await supabase
+        .from("afiliados")
+        .insert(insertPayload)
+        .select(AFILIADO_SELECT_REDE)
+        .single();
+      created = (res.data as Record<string, unknown> | null) || null;
+      insertErr = res.error;
+    }
+
+    if (
+      insertErr &&
+      (isMissingColumn(insertErr, "indicado_por_codigo") ||
+        isMissingColumn(insertErr, "ganhos_rede") ||
+        isMissingColumn(insertErr, "extrato_rede"))
+    ) {
+      const basePayload = {
         user_id: opts.userId,
         codigo,
         email,
         pix_tipo: "",
         pix_chave: "",
-      })
-      .select(
-        "id, user_id, codigo, email, pix_tipo, pix_chave, created_at, updated_at",
-      )
-      .single();
+      };
+      const res = await supabase
+        .from("afiliados")
+        .insert(basePayload)
+        .select(AFILIADO_SELECT_BASE)
+        .single();
+      created = (res.data as Record<string, unknown> | null) || null;
+      insertErr = res.error;
+    }
 
     if (!insertErr && created) {
       return {
-        afiliado: {
-          id: String(created.id),
-          user_id: String(created.user_id),
-          codigo: normalizeAfiliadoCodigo(created.codigo),
-          email: String(created.email || email),
-          pix_tipo: parsePixTipo(created.pix_tipo),
-          pix_chave: String(created.pix_chave || "").trim(),
-          created_at: created.created_at
-            ? String(created.created_at)
-            : undefined,
-          updated_at: created.updated_at
-            ? String(created.updated_at)
-            : undefined,
-        },
+        afiliado: mapAfiliadoRow(created, email),
         tableReady: true,
+        indicacaoLinked: Boolean(indicador),
+        warning:
+          conviteCodigo && !indicador
+            ? "Convite ignorado (código inválido ou auto-indicação)."
+            : undefined,
       };
     }
 
@@ -214,9 +451,7 @@ export async function updateAfiliadoPix(opts: {
       updated_at: new Date().toISOString(),
     })
     .eq("user_id", opts.userId)
-    .select(
-      "id, user_id, codigo, email, pix_tipo, pix_chave, created_at, updated_at",
-    )
+    .select(AFILIADO_SELECT_BASE)
     .single();
 
   if (error || !data) {
@@ -228,16 +463,219 @@ export async function updateAfiliadoPix(opts: {
     throw new Error(error?.message || "Falha ao salvar chave Pix.");
   }
 
-  return {
-    id: String(data.id),
-    user_id: String(data.user_id),
-    codigo: normalizeAfiliadoCodigo(data.codigo),
-    email: String(data.email || ""),
-    pix_tipo: parsePixTipo(data.pix_tipo),
-    pix_chave: String(data.pix_chave || "").trim(),
-    created_at: data.created_at ? String(data.created_at) : undefined,
-    updated_at: data.updated_at ? String(data.updated_at) : undefined,
+  return mapAfiliadoRow(data as Record<string, unknown>);
+}
+
+/** Credit R$15 network bonus to the seller's indicator (1 level). Idempotent per site. */
+export async function creditBonusIndicacaoParceiro(opts: {
+  siteId: string;
+  vendedorCodigo: string;
+}): Promise<{
+  credited: boolean;
+  valor_centavos?: number;
+  indicador_codigo?: string;
+  reason?: string;
+}> {
+  const siteId = String(opts.siteId || "").trim();
+  const vendedorCodigo = normalizeAfiliadoCodigo(opts.vendedorCodigo);
+  if (!siteId || !vendedorCodigo) {
+    return { credited: false, reason: "site_ou_vendedor_ausente" };
+  }
+
+  const { data: vendedor, error: vendErr } = await selectAfiliadoByCodigo(
+    vendedorCodigo,
+  );
+  if (vendErr || !vendedor) {
+    return { credited: false, reason: "vendedor_nao_encontrado" };
+  }
+
+  const vendedorMapped = mapAfiliadoRow(vendedor as Record<string, unknown>);
+  const indicadorCodigo = normalizeAfiliadoCodigo(
+    vendedorMapped.indicado_por_codigo || "",
+  );
+  const indicadorUserId = String(vendedorMapped.indicado_por_user_id || "");
+  if (!indicadorCodigo && !indicadorUserId) {
+    return { credited: false, reason: "vendedor_sem_indicador" };
+  }
+
+  // Self-referral guard (should never happen if signup blocked it).
+  if (
+    indicadorUserId === vendedorMapped.user_id ||
+    indicadorCodigo === vendedorMapped.codigo
+  ) {
+    return { credited: false, reason: "auto_indicacao" };
+  }
+
+  let indicadorRow: Record<string, unknown> | null = null;
+  if (indicadorUserId) {
+    const byUser = await selectAfiliadoByUserId(indicadorUserId);
+    indicadorRow = (byUser.data as Record<string, unknown> | null) || null;
+  }
+  if (!indicadorRow && indicadorCodigo) {
+    const byCodigo = await selectAfiliadoByCodigo(indicadorCodigo);
+    indicadorRow = (byCodigo.data as Record<string, unknown> | null) || null;
+  }
+  if (!indicadorRow) {
+    return { credited: false, reason: "indicador_nao_encontrado" };
+  }
+
+  const indicador = mapAfiliadoRow(indicadorRow);
+  const extrato = [...(indicador.extrato_rede || [])];
+  if (extrato.some((e) => e.site_id === siteId && e.tipo === "bonus_indicacao")) {
+    return {
+      credited: false,
+      reason: "ja_creditado",
+      indicador_codigo: indicador.codigo,
+      valor_centavos: BONUS_INDICACAO_CENTAVOS,
+    };
+  }
+
+  const valor = BONUS_INDICACAO_CENTAVOS;
+  const entry: ExtratoRedeEntry = {
+    tipo: "bonus_indicacao",
+    descricao: `Bônus de Indicação (${BONUS_INDICACAO_PCT}%) — venda de ${vendedorMapped.codigo}`,
+    valor_centavos: valor,
+    site_id: siteId,
+    indicado_codigo: vendedorMapped.codigo,
+    indicado_user_id: vendedorMapped.user_id,
+    created_at: new Date().toISOString(),
   };
+  const nextExtrato = [entry, ...extrato].slice(0, 200);
+  const nextGanhos = (indicador.ganhos_rede || 0) + valor;
+
+  const supabase = getSupabaseAdmin();
+  const { error: upErr } = await supabase
+    .from("afiliados")
+    .update({
+      ganhos_rede: nextGanhos,
+      extrato_rede: nextExtrato,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", indicador.id);
+
+  if (upErr) {
+    if (
+      isMissingColumn(upErr, "ganhos_rede") ||
+      isMissingColumn(upErr, "extrato_rede")
+    ) {
+      return {
+        credited: false,
+        reason: "migration_pendente",
+        indicador_codigo: indicador.codigo,
+      };
+    }
+    return {
+      credited: false,
+      reason: upErr.message || "falha_update",
+      indicador_codigo: indicador.codigo,
+    };
+  }
+
+  return {
+    credited: true,
+    valor_centavos: valor,
+    indicador_codigo: indicador.codigo,
+  };
+}
+
+export async function listConvidadosDoAfiliado(opts: {
+  userId: string;
+  codigo: string;
+}): Promise<{
+  convidados: AfiliadoConvidadoRow[];
+  ganhosRedeCentavos: number;
+  vendasRede: number;
+  extrato: ExtratoRedeEntry[];
+}> {
+  const supabase = getSupabaseAdmin();
+  const codigo = normalizeAfiliadoCodigo(opts.codigo);
+  const empty = {
+    convidados: [] as AfiliadoConvidadoRow[],
+    ganhosRedeCentavos: 0,
+    vendasRede: 0,
+    extrato: [] as ExtratoRedeEntry[],
+  };
+
+  const self = await selectAfiliadoByUserId(opts.userId);
+  if (self.error || !self.data) {
+    if (self.error && isMissingRelation(self.error)) return empty;
+    if (
+      self.error &&
+      (isMissingColumn(self.error, "indicado_por_codigo") ||
+        isMissingColumn(self.error, "ganhos_rede"))
+    ) {
+      return empty;
+    }
+    return empty;
+  }
+
+  const selfMapped = mapAfiliadoRow(self.data as Record<string, unknown>);
+  const ganhosRedeCentavos = selfMapped.ganhos_rede || 0;
+  const extrato = selfMapped.extrato_rede || [];
+
+  let rows: Record<string, unknown>[] = [];
+  const byUser = await supabase
+    .from("afiliados")
+    .select(
+      "id, user_id, codigo, email, indicado_por_codigo, indicado_por_user_id, created_at",
+    )
+    .eq("indicado_por_user_id", opts.userId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (
+    byUser.error &&
+    (isMissingColumn(byUser.error, "indicado_por_user_id") ||
+      isMissingRelation(byUser.error))
+  ) {
+    return { convidados: [], ganhosRedeCentavos, vendasRede: 0, extrato };
+  }
+
+  if (!byUser.error && Array.isArray(byUser.data)) {
+    rows = byUser.data as Record<string, unknown>[];
+  }
+
+  if (codigo) {
+    const byCodigo = await supabase
+      .from("afiliados")
+      .select(
+        "id, user_id, codigo, email, indicado_por_codigo, indicado_por_user_id, created_at",
+      )
+      .eq("indicado_por_codigo", codigo)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (!byCodigo.error && Array.isArray(byCodigo.data)) {
+      const seen = new Set(rows.map((r) => String(r.user_id)));
+      for (const row of byCodigo.data as Record<string, unknown>[]) {
+        const uid = String(row.user_id);
+        if (!seen.has(uid)) {
+          seen.add(uid);
+          rows.push(row);
+        }
+      }
+    }
+  }
+
+  const convidados: AfiliadoConvidadoRow[] = [];
+  let vendasRede = 0;
+  for (const row of rows) {
+    const cod = normalizeAfiliadoCodigo(row.codigo);
+    const clientes = await listClientesDoAfiliado(cod);
+    const vendas = clientes.filter((c) => c.status_pagamento === "ativo").length;
+    vendasRede += vendas;
+    convidados.push({
+      codigo: cod,
+      label: mascararParceiroLabel(row.email || cod),
+      created_label: row.created_at
+        ? new Date(String(row.created_at)).toLocaleDateString("pt-BR")
+        : "—",
+      vendas_ativadas: vendas,
+    });
+  }
+
+  convidados.sort((a, b) => b.vendas_ativadas - a.vendas_ativadas);
+
+  return { convidados, ganhosRedeCentavos, vendasRede, extrato };
 }
 
 export async function listClientesDoAfiliado(
@@ -357,14 +795,16 @@ export async function solicitarSaqueAfiliado(opts: {
       c.status_pagamento === "ativo" &&
       (c.comissao_status === "liberado" || c.comissao_status === "pendente"),
   );
-  if (liberados.length === 0) {
+  const ganhosRede = Math.max(0, Math.round(Number(afiliado.ganhos_rede) || 0));
+  if (liberados.length === 0 && ganhosRede <= 0) {
     throw new Error("Não há saldo Pix disponível para saque no momento.");
   }
 
-  const valor = liberados.reduce(
+  const valorComissoes = liberados.reduce(
     (sum, c) => sum + (c.comissao_centavos || COMISSAO_AFILIADO_CENTAVOS),
     0,
   );
+  const valor = valorComissoes + ganhosRede;
 
   if (valor < MIN_SAQUE_CENTAVOS) {
     throw new Error(
@@ -416,6 +856,24 @@ export async function solicitarSaqueAfiliado(opts: {
     if (!upErr) sites_marcados += 1;
   }
 
+  if (ganhosRede > 0) {
+    const extrato = [...(afiliado.extrato_rede || [])];
+    extrato.unshift({
+      tipo: "saque_rede",
+      descricao: `Saque Pix incluindo rede (${formatBRLFromCentavos(ganhosRede)})`,
+      valor_centavos: -ganhosRede,
+      created_at: new Date().toISOString(),
+    });
+    void supabase
+      .from("afiliados")
+      .update({
+        ganhos_rede: 0,
+        extrato_rede: extrato.slice(0, 200),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", opts.userId);
+  }
+
   return {
     saque: {
       id: String(saque.id),
@@ -462,23 +920,6 @@ export async function loadVipResgates(
     resgates: parseVipResgates(data?.vip_resgates),
     persisted: true,
   };
-}
-
-function isMissingColumn(
-  err: { message?: string; code?: string } | null,
-  column: string,
-) {
-  if (!err) return false;
-  const msg = String(err.message || "").toLowerCase();
-  const col = column.toLowerCase();
-  return (
-    err.code === "42703" ||
-    err.code === "PGRST204" ||
-    (msg.includes(col) &&
-      (msg.includes("does not exist") ||
-        msg.includes("could not find") ||
-        msg.includes("schema cache")))
-  );
 }
 
 export async function resgatarPremioVip(opts: {
