@@ -1,6 +1,7 @@
 -- ============================================================================
 -- Vitrine — VIP Black Premium: persistência de resgates de prêmio
--- Coluna opcional em public.afiliados (app faz fallback se ausente).
+-- Coluna em public.afiliados (também incluída em 20260322_afiliados.sql).
+-- App faz fallback se ausente. Idempotente.
 -- ============================================================================
 
 ALTER TABLE public.afiliados
