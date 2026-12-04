@@ -121,9 +121,14 @@ export type ConteudoSite = {
   enderecoSugestao: string;
   /** Brazilian Pix key for instant checkout EMV */
   chavePix: string;
-  /** Asaas split wallet (Plano B Modo Loja) */
+  /** Stripe Connect Express account id (Destination Charges) */
+  stripe_account_id: string;
+  /**
+   * @deprecated Legacy Asaas wallet — replaced by stripe_account_id.
+   * Kept for reading old conteudo_json only; new writes clear it.
+   */
   asaas_wallet_id: string;
-  /** Lojista KYC for Asaas subaccount */
+  /** Lojista KYC for Stripe Connect onboarding */
   lojista_cpf_cnpj: string;
   lojista_razao_social: string;
   lojista_email: string;
@@ -486,6 +491,12 @@ export function withContentDefaults(
         `Atendimento em ${fallbacks?.cidade || "sua cidade"} e região`,
     ),
     chavePix: String(raw?.chavePix || "").trim(),
+    stripe_account_id: String(
+      raw?.stripe_account_id ||
+        (raw as { stripeAccountId?: string } | null | undefined)
+          ?.stripeAccountId ||
+        "",
+    ).trim(),
     asaas_wallet_id: String(raw?.asaas_wallet_id || "").trim(),
     lojista_cpf_cnpj: String(raw?.lojista_cpf_cnpj || "").replace(/\D+/g, ""),
     lojista_razao_social: String(raw?.lojista_razao_social || "").trim(),

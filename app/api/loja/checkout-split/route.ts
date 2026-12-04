@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { createSplitPixPayment, FRETE_99_PADRAO } from "@/lib/saas/asaas";
+import {
+  appBaseUrl,
+  createDestinationCheckoutSession,
+  FRETE_99_PADRAO,
+} from "@/lib/saas/stripe";
 import {
   createSiteOrder,
   patchSiteOrder,
@@ -11,10 +15,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/loja/checkout-split
- * Creates a pending order + Asaas Pix with split:
- * - lojista net = valorProdutos - R$1.99 (standard Pix bank fee)
- * - master retains valorFrete99 + R$1.99 (never negative)
- * - 0% platform commission
+ * Creates a pending order + Stripe Checkout with Destination Charges:
+ * - transfer_data.destination → lojista (produtos)
+ * - application_fee_amount → plataforma (frete 99)
  */
 export async function POST(request: Request) {
   try {
@@ -23,8 +26,12 @@ export async function POST(request: Request) {
     const siteId = String(body.siteId || "").trim();
     const empresa = String(body.empresa || "").trim();
     const whatsapp = String(body.whatsapp || "").trim();
-    const lojistaWalletId = String(
-      body.lojistaWalletId || body.asaas_wallet_id || "",
+    const stripeAccountId = String(
+      body.stripeAccountId ||
+        body.stripe_account_id ||
+        body.lojistaWalletId ||
+        body.asaas_wallet_id ||
+        "",
     ).trim();
 
     if (!siteId || !empresa) {
@@ -33,9 +40,12 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (!lojistaWalletId) {
+    if (!stripeAccountId) {
       return NextResponse.json(
-        { error: "lojistaWalletId required — crie a carteira split do lojista" },
+        {
+          error:
+            "stripe_account_id required — use Conectar Conta Bancária (Stripe Connect)",
+        },
         { status: 400 },
       );
     }
@@ -83,9 +93,8 @@ export async function POST(request: Request) {
     );
     const valorFrete99 =
       fulfillment === "delivery"
-        ? Number(
-            body.valorFrete99 ?? body.frete99 ?? FRETE_99_PADRAO,
-          ) || FRETE_99_PADRAO
+        ? Number(body.valorFrete99 ?? body.frete99 ?? FRETE_99_PADRAO) ||
+          FRETE_99_PADRAO
         : 0;
     const total = Number((valorProdutos + valorFrete99).toFixed(2));
 
@@ -97,66 +106,78 @@ export async function POST(request: Request) {
       buyer.name || body.customerName || "",
     ).trim();
     const buyerEmail = String(buyer.email || body.buyerEmail || "").trim();
-    const buyerCpf = String(buyer.cpfCnpj || body.buyerCpfCnpj || "").trim();
-    const buyerPhone = String(
-      buyer.phone || body.buyerPhone || whatsapp || "",
-    ).trim();
 
     const orderInput: CreateSiteOrderInput = {
       siteId,
       empresa,
       whatsapp,
-      payMethod: "pix",
+      payMethod: "card",
       fulfillment,
       customerName,
       address: String(body.address || "").trim(),
       notes: String(body.notes || "").trim(),
       lines,
       total,
-      lojistaWalletId,
+      lojistaWalletId: stripeAccountId,
       valorProdutos: Number(valorProdutos.toFixed(2)),
       valorFrete99: Number(valorFrete99.toFixed(2)),
       buyerEmail,
     };
 
     const order = createSiteOrder(orderInput);
+    const base = appBaseUrl(request);
+    const successUrl = String(
+      body.successUrl ||
+        `${base}/preview/${siteId}?pedido=sucesso&order_id=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
+    ).trim();
+    const cancelUrl = String(
+      body.cancelUrl ||
+        `${base}/preview/${siteId}?pedido=cancelado&order_id=${order.id}`,
+    ).trim();
 
-    const pix = await createSplitPixPayment({
+    const checkout = await createDestinationCheckoutSession({
       orderId: order.id,
+      siteId,
+      empresa,
+      stripeAccountId,
       valorProdutos: orderInput.valorProdutos!,
       valorFrete99: orderInput.valorFrete99!,
-      lojistaWalletId,
-      buyer: {
-        name: customerName || "Cliente",
-        email: buyerEmail,
-        cpfCnpj: buyerCpf,
-        phone: buyerPhone,
-      },
-      description: `Loja ${empresa} · pedido ${order.id.slice(0, 8)}`,
+      successUrl,
+      cancelUrl,
+      customerEmail: buyerEmail || undefined,
+      lineItems: lines.map((l) => ({
+        nome: l.product.nome,
+        qty: l.qty,
+        unitAmountCents: Math.round(l.product.preco * 100),
+      })),
     });
 
     const patched = patchSiteOrder(order.id, {
-      asaasPaymentId: pix.paymentId,
-      pixPayload: pix.pixCopiaCola,
+      stripeSessionId: checkout.sessionId,
+      lojistaWalletId: stripeAccountId,
+      // Clear legacy Asaas payment id
+      asaasPaymentId: undefined,
     });
 
     return NextResponse.json({
       ok: true,
       orderId: order.id,
       order: patched || order,
-      paymentId: pix.paymentId,
-      pixCopiaCola: pix.pixCopiaCola,
-      qrCodeImage: pix.qrCodeImage,
-      valorProdutos: pix.valorProdutos,
-      valorFrete99: pix.valorFrete99,
-      taxaPixPadrao: pix.taxaPixPadrao,
-      lojistaNet: pix.lojistaNet,
-      masterRetain: pix.masterRetain,
+      sessionId: checkout.sessionId,
+      url: checkout.url,
+      checkoutUrl: checkout.url,
+      valorProdutos: checkout.valorProdutos,
+      valorFrete99: checkout.valorFrete99,
+      lojistaNet: checkout.lojistaNet,
+      applicationFee: checkout.applicationFee,
+      applicationFeeAmount: checkout.applicationFeeAmount,
+      transfer_data: { destination: stripeAccountId },
+      application_fee_amount: checkout.applicationFeeAmount,
       plataformaComissaoPct: 0,
-      total: pix.total,
-      simulated: pix.simulated,
-      split: pix.split,
+      total: checkout.total,
+      simulated: checkout.simulated,
       status: "pending",
+      provider: "stripe_connect",
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "checkout_split_failed";

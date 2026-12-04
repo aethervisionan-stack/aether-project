@@ -320,7 +320,7 @@ export function SiteGeneratorForm() {
         } else if (!lojistaRazaoSocial.trim()) {
           setError("Informe o nome / razão social do lojista.");
         } else if (!lojistaEmail.trim() || !lojistaEmail.includes("@")) {
-          setError("Informe o e-mail do lojista para a carteira Asaas.");
+          setError("Informe o e-mail do lojista para o Stripe Connect.");
         }
       } else {
         setError("Preencha os campos marcados para continuar.");
@@ -362,21 +362,34 @@ export function SiteGeneratorForm() {
       const cpf = lojistaCpfCnpj.replace(/\D+/g, "");
       const razao = lojistaRazaoSocial.trim();
       const email = lojistaEmail.trim().toLowerCase();
-      if (cpf.length >= 11 && razao && email.includes("@")) {
+      if (email.includes("@")) {
         try {
-          await fetch("/api/lojista/criar-carteira-split", {
+          const connectRes = await fetch("/api/lojista/connect-stripe", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               siteId: data.id,
               cpfCnpj: cpf,
-              nomeRazaoSocial: razao,
+              nomeRazaoSocial: razao || nomeEmpresa.trim(),
               email,
-              mobilePhone: whatsapp.trim(),
+              returnUrl: `${window.location.origin}/preview/${data.id}?stripe_connect=return`,
+              refreshUrl: `${window.location.origin}/preview/${data.id}?stripe_connect=refresh`,
             }),
           });
+          const connectData = (await connectRes.json()) as {
+            url?: string | null;
+            onboardingUrl?: string | null;
+            simulated?: boolean;
+          };
+          const onboarding =
+            connectData.url || connectData.onboardingUrl || null;
+          if (onboarding && !connectData.simulated) {
+            setProgress(100);
+            window.location.href = onboarding;
+            return;
+          }
         } catch {
-          /* wallet can be created later in /painel */
+          /* Connect can be completed later in /painel */
         }
       }
     }
@@ -885,10 +898,10 @@ export function SiteGeneratorForm() {
 
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
             <p className="text-sm font-semibold text-slate-900">
-              Dados Asaas (opcional agora)
+              Stripe Connect (opcional agora)
             </p>
             <p className="mt-0.5 text-xs text-slate-500">
-              CPF/CNPJ, razão social e e-mail para a carteira split — pode
+              E-mail e dados do lojista para Destination Charges — pode
               completar depois no painel.
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -924,6 +937,23 @@ export function SiteGeneratorForm() {
                 </Field>
               </div>
             </div>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                if (!lojistaEmail.trim().includes("@")) {
+                  setError(
+                    "Informe o e-mail do lojista para o Stripe Connect.",
+                  );
+                  return;
+                }
+                setError(null);
+                void submit();
+              }}
+              className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 disabled:opacity-50"
+            >
+              Conectar Conta Bancária (Stripe Connect)
+            </button>
           </div>
 
           <div>
@@ -1712,13 +1742,12 @@ export function SiteGeneratorForm() {
                 <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
                   <p className="text-sm font-semibold text-slate-900">
                     <AjudaLabel texto={AJUDA.chavePixCarteira} light>
-                      Carteira split (Asaas)
+                      Stripe Connect
                     </AjudaLabel>
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    CPF/CNPJ, razão social e e-mail para a carteira split.
-                    Comissão da plataforma: 0%. Só a taxa Pix padrão (R$ 1,99);
-                    frete 99 + taxa ficam na master.
+                    Produtos vão para sua conta Stripe; frete 99 fica retido na
+                    plataforma (application_fee). Comissão: 0%.
                   </p>
                   <p className="mt-2 text-xs font-medium text-slate-600">
                     <AjudaLabel texto={AJUDA.entrega99} light>
@@ -1763,6 +1792,14 @@ export function SiteGeneratorForm() {
                       </Field>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void goNext()}
+                    className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 disabled:opacity-50"
+                  >
+                    Conectar Conta Bancária (Stripe Connect)
+                  </button>
                 </div>
                 <CategoryOrganizer
                   categories={categories}

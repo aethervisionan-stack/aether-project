@@ -99,8 +99,12 @@ export async function POST(request: Request) {
     )
       .trim()
       .toLowerCase();
-    const asaasWalletIdForm = String(
-      form.get("asaasWalletId") || form.get("asaas_wallet_id") || "",
+    const stripeAccountIdForm = String(
+      form.get("stripeAccountId") ||
+        form.get("stripe_account_id") ||
+        form.get("asaasWalletId") ||
+        form.get("asaas_wallet_id") ||
+        "",
     ).trim();
     const modoPrincipal = parseModoPrincipal(
       String(form.get("modoPrincipal") || form.get("tipoSite") || "site"),
@@ -409,8 +413,9 @@ export async function POST(request: Request) {
       lojista_razao_social:
         modoPrincipal === "loja" ? lojistaRazaoSocial : "",
       lojista_email: modoPrincipal === "loja" ? lojistaEmail : "",
-      asaas_wallet_id:
-        modoPrincipal === "loja" ? asaasWalletIdForm : "",
+      stripe_account_id:
+        modoPrincipal === "loja" ? stripeAccountIdForm : "",
+      asaas_wallet_id: "",
       tokenGateway: modoPrincipal === "loja" ? tokenGateway : "",
       tokenWhatsappApi: modoPrincipal === "loja" ? tokenWhatsappApi : "",
       recursosVendas,

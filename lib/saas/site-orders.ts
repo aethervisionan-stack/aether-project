@@ -27,6 +27,8 @@ export type SiteOrder = {
   createdAt: string;
   paidAt?: string;
   /** Split checkout extras */
+  stripeSessionId?: string;
+  /** @deprecated Legacy Asaas payment id */
   asaasPaymentId?: string;
   lojistaWalletId?: string;
   valorProdutos?: number;
@@ -48,6 +50,7 @@ export type CreateSiteOrderInput = {
   lines: { product: CatalogoProduto; qty: number; subtotal: number }[];
   total: number;
   pixPayload?: string;
+  stripeSessionId?: string;
   asaasPaymentId?: string;
   lojistaWalletId?: string;
   valorProdutos?: number;
@@ -134,6 +137,7 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     items,
     total: input.total,
     pixPayload: input.pixPayload,
+    stripeSessionId: input.stripeSessionId,
     asaasPaymentId: input.asaasPaymentId,
     lojistaWalletId: input.lojistaWalletId,
     valorProdutos: input.valorProdutos,
@@ -160,6 +164,17 @@ export function findSiteOrderByAsaasPaymentId(
   if (!id) return null;
   for (const order of store().values()) {
     if (order.asaasPaymentId === id) return order;
+  }
+  return null;
+}
+
+export function findSiteOrderByStripeSessionId(
+  sessionId: string,
+): SiteOrder | null {
+  const id = String(sessionId || "").trim();
+  if (!id) return null;
+  for (const order of store().values()) {
+    if (order.stripeSessionId === id) return order;
   }
   return null;
 }

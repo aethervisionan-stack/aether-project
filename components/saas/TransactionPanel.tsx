@@ -103,8 +103,10 @@ export function TransactionPanel({
   const [splitBusy, setSplitBusy] = useState(false);
   const [splitCheckout, setSplitCheckout] = useState<{
     orderId: string;
-    pixCopiaCola: string;
-    qrCodeImage: string;
+    sessionId?: string;
+    checkoutUrl?: string | null;
+    pixCopiaCola?: string;
+    qrCodeImage?: string;
     valorProdutos: number;
     valorFrete99: number;
     total: number;
@@ -209,7 +211,10 @@ export function TransactionPanel({
     (sum, l) => sum + (Number.isFinite(l.qty) ? l.qty : 0),
     0,
   );
-  const hasSplitWallet = Boolean(content.asaas_wallet_id?.trim());
+  const stripeAccountId = String(
+    content.stripe_account_id || "",
+  ).trim();
+  const hasStripeConnect = Boolean(stripeAccountId);
 
   const legacyPixPayload =
     content.chavePix && total > 0
@@ -290,7 +295,7 @@ export function TransactionPanel({
   }
 
   async function startSplitCheckout() {
-    if (lines.length === 0 || splitBusy || !hasSplitWallet) return;
+    if (lines.length === 0 || splitBusy || !hasStripeConnect) return;
     setSplitBusy(true);
     setPaidBanner(null);
     try {
@@ -301,7 +306,7 @@ export function TransactionPanel({
           siteId: site.id,
           empresa: site.nome_empresa,
           whatsapp: site.whatsapp,
-          lojistaWalletId: content.asaas_wallet_id,
+          stripeAccountId,
           fulfillment,
           customerName,
           address,
@@ -322,21 +327,27 @@ export function TransactionPanel({
       });
       const data = (await res.json()) as {
         orderId?: string;
-        pixCopiaCola?: string;
-        qrCodeImage?: string;
+        sessionId?: string;
+        url?: string | null;
+        checkoutUrl?: string | null;
         valorProdutos?: number;
         valorFrete99?: number;
         total?: number;
         simulated?: boolean;
         error?: string;
       };
-      if (!res.ok || !data.orderId || !data.pixCopiaCola) {
-        throw new Error(data.error || "Falha no checkout split");
+      if (!res.ok || !data.orderId) {
+        throw new Error(data.error || "Falha no checkout Stripe Connect");
+      }
+      const checkoutUrl = data.url || data.checkoutUrl || null;
+      if (checkoutUrl && !data.simulated) {
+        window.location.href = checkoutUrl;
+        return;
       }
       setSplitCheckout({
         orderId: data.orderId,
-        pixCopiaCola: data.pixCopiaCola,
-        qrCodeImage: data.qrCodeImage || data.pixCopiaCola,
+        sessionId: data.sessionId,
+        checkoutUrl,
         valorProdutos: data.valorProdutos ?? valorProdutos,
         valorFrete99: data.valorFrete99 ?? valorFrete99,
         total: data.total ?? total,
@@ -348,7 +359,7 @@ export function TransactionPanel({
       window.alert(
         err instanceof Error
           ? err.message
-          : "Não foi possível gerar o Pix split.",
+          : "Não foi possível iniciar o checkout Stripe Connect.",
       );
     } finally {
       setSplitBusy(false);
@@ -394,8 +405,8 @@ export function TransactionPanel({
 
   async function confirmOrder() {
     if (lines.length === 0 || confirming) return;
-    // Pix + wallet → split checkout first (QR), then simulate/webhook
-    if (payMethod === "pix" && hasSplitWallet) {
+    // Stripe Connect Destination Charges → checkout session, then simulate/webhook
+    if ((payMethod === "pix" || payMethod === "card") && hasStripeConnect) {
       if (!splitCheckout) {
         await startSplitCheckout();
         return;
@@ -1199,57 +1210,35 @@ export function TransactionPanel({
 
                 {payMethod === "pix" && (
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                    {hasSplitWallet ? (
+                    {hasStripeConnect ? (
                       !splitCheckout ? (
                         <p className="text-xs text-slate-600">
-                          Checkout split Asaas: lojista recebe produtos − R$
-                          1,99 (taxa Pix); master retém frete
+                          Stripe Connect Destination Charges: lojista recebe os
+                          produtos; plataforma retém frete
                           {valorFrete99 > 0 ? ` ${formatBRL(valorFrete99)}` : ""}{" "}
-                          + R$ 1,99. Comissão da plataforma: 0%.
+                          (application_fee_amount). Comissão: 0%.
                         </p>
                       ) : (
                         <>
                           {splitCheckout.simulated && (
                             <p className="mb-2 text-[11px] font-semibold text-amber-700">
-                              Pix simulado (ASAAS_API_KEY ausente ou fallback)
+                              Checkout simulado (STRIPE_SECRET_KEY ausente ou
+                              conta acct_sim_)
                             </p>
                           )}
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={
-                              splitCheckout.qrCodeImage.startsWith("data:")
-                                ? splitCheckout.qrCodeImage
-                                : `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(splitCheckout.pixCopiaCola)}`
-                            }
-                            alt="QR Code Pix"
-                            className="mx-auto size-44 rounded-xl bg-white p-2"
-                          />
-                          <p className="mt-2 break-all rounded-lg bg-white p-2 font-mono text-[10px] leading-relaxed text-slate-600">
-                            {splitCheckout.pixCopiaCola}
+                          <p className="text-xs text-slate-600">
+                            Pedido {splitCheckout.orderId.slice(0, 8)} pronto.
+                            {splitCheckout.sessionId
+                              ? ` Session: ${splitCheckout.sessionId}`
+                              : ""}
                           </p>
-                          <button
-                            type="button"
-                            onClick={copyPix}
-                            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
-                          >
-                            {copied ? (
-                              <>
-                                <Check className="size-3.5 text-emerald-600" />
-                                Copiado
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="size-3.5" />
-                                Copiar código Pix
-                              </>
-                            )}
-                          </button>
                         </>
                       )
                     ) : !content.chavePix ? (
                       <p className="text-xs text-amber-700">
-                        Defina a chave Pix ou crie a carteira split Asaas na
-                        edição do dono / painel.
+                        Conecte a conta bancária com &quot;Conectar Conta
+                        Bancária (Stripe Connect)&quot; no painel, ou defina a
+                        chave Pix.
                       </p>
                     ) : total <= 0 ? (
                       <p className="text-xs text-slate-500">
@@ -1305,7 +1294,7 @@ export function TransactionPanel({
                 <span className="text-slate-600">Total</span>
                 <span className="text-lg font-bold">{formatBRL(total)}</span>
               </div>
-              {payMethod === "pix" && hasSplitWallet && !splitCheckout ? (
+              {payMethod === "pix" && hasStripeConnect && !splitCheckout ? (
                 <button
                   type="button"
                   disabled={lines.length === 0 || splitBusy}
@@ -1313,9 +1302,11 @@ export function TransactionPanel({
                   className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
                   style={{ background: primary, color: onPrimary }}
                 >
-                  {splitBusy ? "Gerando Pix split…" : "Gerar Pix (split Asaas)"}
+                  {splitBusy
+                    ? "Abrindo Stripe…"
+                    : "Pagar com Stripe Connect"}
                 </button>
-              ) : payMethod === "pix" && hasSplitWallet && splitCheckout ? (
+              ) : payMethod === "pix" && hasStripeConnect && splitCheckout ? (
                 <button
                   type="button"
                   disabled={confirming}

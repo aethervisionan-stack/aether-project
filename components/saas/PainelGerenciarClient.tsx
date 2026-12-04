@@ -87,6 +87,89 @@ function formatDateBR(iso: string | undefined): string {
   return `${d}/${m}/${y}`;
 }
 
+function ConnectStripeButton({
+  siteId,
+  email,
+  businessName,
+  cpfCnpj,
+  alreadyConnected,
+  onConnected,
+}: {
+  siteId: string;
+  email: string;
+  businessName: string;
+  cpfCnpj: string;
+  alreadyConnected?: boolean;
+  onConnected?: (accountId: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function connect() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/lojista/connect-stripe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId,
+          email,
+          nomeRazaoSocial: businessName,
+          cpfCnpj,
+        }),
+      });
+      const data = (await res.json()) as {
+        stripeAccountId?: string;
+        url?: string | null;
+        onboardingUrl?: string | null;
+        simulated?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.stripeAccountId) {
+        throw new Error(data.error || "Falha ao conectar Stripe");
+      }
+      onConnected?.(data.stripeAccountId);
+      const url = data.url || data.onboardingUrl;
+      if (url && !data.simulated) {
+        window.location.href = url;
+        return;
+      }
+      setMsg(
+        data.simulated
+          ? `Conta simulada: ${data.stripeAccountId}`
+          : `Conta conectada: ${data.stripeAccountId}`,
+      );
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Erro no Stripe Connect");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 space-y-2">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void connect()}
+        className={vt.btnDark}
+      >
+        {busy ? (
+          <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+        ) : null}
+        Conectar Conta Bancária (Stripe Connect)
+      </button>
+      {alreadyConnected && !msg ? (
+        <p className="text-[12px] text-emerald-700">
+          Conta Stripe já vinculada — clique para reabrir o onboarding.
+        </p>
+      ) : null}
+      {msg ? <p className="text-[12px] text-zinc-500">{msg}</p> : null}
+    </div>
+  );
+}
+
 export function PainelGerenciarClient() {
   const router = useRouter();
   const search = useSearchParams();
@@ -502,12 +585,12 @@ export function PainelGerenciarClient() {
             <div className={vt.card}>
               <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
                 <WalletCards className="size-4" strokeWidth={1.5} aria-hidden />
-                Carteira de recebimento
+                Conta bancária (Stripe Connect)
                 <AjudaTooltip texto={AJUDA.chavePixCarteira} />
               </h3>
               <p className={`mt-1 ${vt.subtitle}`}>
-                CPF/CNPJ, razão social e e-mail geram o{" "}
-                <code className="text-zinc-700">asaas_wallet_id</code>.
+                Destination Charges: produtos vão para sua conta Stripe; o frete
+                99 fica retido na plataforma.
               </p>
               <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
                 <div>
@@ -529,9 +612,9 @@ export function PainelGerenciarClient() {
                   </dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className={vt.label}>asaas_wallet_id</dt>
+                  <dt className={vt.label}>stripe_account_id</dt>
                   <dd className="mt-1 break-all font-mono text-sm text-zinc-900">
-                    {content.asaas_wallet_id || "ainda não criado"}
+                    {content.stripe_account_id || "ainda não conectado"}
                   </dd>
                 </div>
                 <div>
@@ -539,33 +622,55 @@ export function PainelGerenciarClient() {
                   <dd className="mt-1 font-medium tabular-nums text-zinc-900">0%</dd>
                 </div>
                 <div>
-                  <dt className={vt.label}>Taxa Pix (banco)</dt>
+                  <dt className={vt.label}>Retenção (frete 99)</dt>
                   <dd className="mt-1 tabular-nums text-zinc-900">
-                    R$ 1,99 por pedido
+                    application_fee_amount
                   </dd>
                 </div>
               </dl>
               <p className="mt-4 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-500">
-                Você recebe{" "}
-                <strong className="font-medium text-zinc-800">
-                  produtos − R$ 1,99
-                </strong>
-                . A master retém o{" "}
-                <strong className="font-medium text-zinc-800">
-                  frete 99 + R$ 1,99
-                </strong>{" "}
-                (taxa Pix padrão).{" "}
+                Você recebe os{" "}
+                <strong className="font-medium text-zinc-800">produtos</strong>.
+                A plataforma retém o{" "}
+                <strong className="font-medium text-zinc-800">frete 99</strong>.{" "}
                 <span className="inline-flex items-center gap-1">
                   99Entrega
                   <AjudaTooltip texto={AJUDA.entrega99} />
                 </span>
               </p>
+              <ConnectStripeButton
+                siteId={site.id}
+                email={content.lojista_email}
+                businessName={
+                  content.lojista_razao_social || site.nome_empresa
+                }
+                cpfCnpj={content.lojista_cpf_cnpj}
+                alreadyConnected={Boolean(content.stripe_account_id)}
+                onConnected={(accountId) => {
+                  setSite((prev) => {
+                    if (!prev) return prev;
+                    const nextContent = withContentDefaults(
+                      {
+                        ...prev.conteudo_json,
+                        stripe_account_id: accountId,
+                        asaas_wallet_id: "",
+                      },
+                      { cidade: prev.cidade, estilo: prev.estilo },
+                    );
+                    const next = { ...prev, conteudo_json: nextContent };
+                    setSites((list) =>
+                      list.map((s) => (s.id === next.id ? next : s)),
+                    );
+                    return next;
+                  });
+                }}
+              />
               <button
                 type="button"
                 onClick={() => openStudio("textos")}
-                className={`mt-4 ${vt.btnGhost}`}
+                className={`mt-2 ${vt.btnGhost}`}
               >
-                Editar carteira no studio
+                Editar dados no studio
               </button>
             </div>
           )}
@@ -617,7 +722,7 @@ export function PainelGerenciarClient() {
               type="button"
               onClick={() =>
                 setPortalMsg(
-                  "Portal Stripe/Asaas em breve. Por enquanto este botão é um stub.",
+                  "Portal de assinatura Stripe em breve. Por enquanto este botão é um stub.",
                 )
               }
               className={vt.btnGhost}

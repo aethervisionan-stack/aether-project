@@ -5,6 +5,11 @@ import {
   cancelSiteSubscription,
 } from "@/lib/saas/activate-site";
 import { getStripe } from "@/lib/saas/stripe";
+import {
+  findSiteOrderByStripeSessionId,
+  getSiteOrder,
+  markSiteOrderPaid,
+} from "@/lib/saas/site-orders";
 
 export const runtime = "nodejs";
 
@@ -22,6 +27,60 @@ function metaSiteId(obj: {
 
 function metaDominio(obj: { metadata?: Stripe.Metadata | null }): string {
   return String(obj.metadata?.dominio || "").trim();
+}
+
+async function dispatch99(origin: string, orderId: string): Promise<unknown> {
+  try {
+    const res = await fetch(`${origin}/api/delivery/99-dispatch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId }),
+    });
+    return await res.json();
+  } catch (err) {
+    console.warn("[stripe webhook] 99-dispatch failed", err);
+    return { error: "dispatch_call_failed" };
+  }
+}
+
+async function handlePedidoLojaPaid(
+  request: Request,
+  session: Stripe.Checkout.Session,
+): Promise<NextResponse> {
+  const orderId = String(session.metadata?.orderId || "").trim();
+  const sessionId = session.id;
+
+  let order =
+    (orderId ? getSiteOrder(orderId) : null) ||
+    (sessionId ? findSiteOrderByStripeSessionId(sessionId) : null);
+
+  if (!order) {
+    return NextResponse.json(
+      {
+        received: true,
+        tipo: "pedido_loja",
+        error: "order_not_found",
+        orderId,
+        sessionId,
+      },
+      { status: 404 },
+    );
+  }
+
+  if (order.status !== "paid") {
+    order = markSiteOrderPaid(order.id) || order;
+  }
+
+  const origin = new URL(request.url).origin;
+  const dispatch = await dispatch99(origin, order.id);
+
+  return NextResponse.json({
+    received: true,
+    tipo: "pedido_loja",
+    orderId: order.id,
+    status: order.status,
+    dispatch,
+  });
 }
 
 export async function POST(request: Request) {
@@ -56,6 +115,25 @@ export async function POST(request: Request) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
+        const tipo = String(session.metadata?.tipo || "").trim();
+
+        // Loja Destination Charges → mark paid + 99-dispatch
+        if (tipo === "pedido_loja") {
+          if (
+            session.payment_status === "paid" ||
+            session.payment_status === "no_payment_required" ||
+            session.status === "complete"
+          ) {
+            return handlePedidoLojaPaid(request, session);
+          }
+          return NextResponse.json({
+            received: true,
+            tipo: "pedido_loja",
+            ignored: "not_paid_yet",
+            payment_status: session.payment_status,
+          });
+        }
+
         const siteId = metaSiteId(session);
         if (!siteId) break;
         const afiliado_ref = String(
@@ -83,6 +161,13 @@ export async function POST(request: Request) {
           codigo_acesso: result.codigo_acesso,
           afiliado_ref: afiliado_ref || undefined,
         });
+      }
+      case "checkout.session.async_payment_succeeded": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        if (String(session.metadata?.tipo || "").trim() === "pedido_loja") {
+          return handlePedidoLojaPaid(request, session);
+        }
+        return NextResponse.json({ received: true, ignored: event.type });
       }
       case "invoice.paid": {
         const invoice = event.data.object as Stripe.Invoice;

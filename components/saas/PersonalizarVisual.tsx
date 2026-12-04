@@ -655,7 +655,7 @@ export function PersonalizarVisual({
                       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                           <AjudaLabel texto={AJUDA.chavePixCarteira} light>
-                            Carteira split Asaas
+                            Stripe Connect
                           </AjudaLabel>
                         </p>
                         <p className="mt-1 text-[11px] font-medium text-slate-600">
@@ -704,21 +704,22 @@ export function PersonalizarVisual({
                               className="wiz-input"
                             />
                           </Field>
-                          <Field label="asaas_wallet_id">
+                          <Field label="stripe_account_id">
                             <input
-                              value={content.asaas_wallet_id}
+                              value={content.stripe_account_id}
                               readOnly
-                              placeholder="Gerado ao criar carteira"
+                              placeholder="Gerado ao conectar Stripe"
                               className="wiz-input bg-slate-100 text-slate-600"
                             />
                           </Field>
-                          <WalletSplitButton
+                          <StripeConnectButton
                             siteId={site.id}
                             content={content}
                             disabled={saving}
-                            onWallet={(walletId, meta) => {
+                            onConnected={(accountId, meta) => {
                               markDirty({
-                                asaas_wallet_id: walletId,
+                                stripe_account_id: accountId,
+                                asaas_wallet_id: "",
                                 lojista_cpf_cnpj: meta.cpf_cnpj,
                                 lojista_razao_social: meta.razao_social,
                                 lojista_email: meta.email,
@@ -840,28 +841,28 @@ export function PersonalizarVisual({
   );
 }
 
-function WalletSplitButton({
+function StripeConnectButton({
   siteId,
   content,
   disabled,
-  onWallet,
+  onConnected,
 }: {
   siteId: string;
   content: ConteudoSite;
   disabled?: boolean;
-  onWallet: (
-    walletId: string,
+  onConnected: (
+    accountId: string,
     meta: { cpf_cnpj: string; razao_social: string; email: string },
   ) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function createWallet() {
+  async function connect() {
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch("/api/lojista/criar-carteira-split", {
+      const res = await fetch("/api/lojista/connect-stripe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -873,7 +874,9 @@ function WalletSplitButton({
         }),
       });
       const data = (await res.json()) as {
-        walletId?: string;
+        stripeAccountId?: string;
+        url?: string | null;
+        onboardingUrl?: string | null;
         simulated?: boolean;
         error?: string;
         lojista?: {
@@ -882,22 +885,27 @@ function WalletSplitButton({
           email: string;
         };
       };
-      if (!res.ok || !data.walletId) {
-        throw new Error(data.error || "Falha ao criar carteira");
+      if (!res.ok || !data.stripeAccountId) {
+        throw new Error(data.error || "Falha ao conectar Stripe");
       }
-      onWallet(data.walletId, {
+      onConnected(data.stripeAccountId, {
         cpf_cnpj: data.lojista?.cpf_cnpj || content.lojista_cpf_cnpj,
         razao_social:
           data.lojista?.razao_social || content.lojista_razao_social,
         email: data.lojista?.email || content.lojista_email,
       });
+      const url = data.url || data.onboardingUrl;
+      if (url && !data.simulated) {
+        window.location.href = url;
+        return;
+      }
       setMsg(
         data.simulated
-          ? `Carteira simulada: ${data.walletId}`
-          : `Carteira Asaas: ${data.walletId}`,
+          ? `Conta simulada: ${data.stripeAccountId}`
+          : `Conta conectada: ${data.stripeAccountId}`,
       );
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Erro na carteira");
+      setMsg(err instanceof Error ? err.message : "Erro no Stripe Connect");
     } finally {
       setBusy(false);
     }
@@ -908,14 +916,12 @@ function WalletSplitButton({
       <button
         type="button"
         disabled={disabled || busy}
-        onClick={() => void createWallet()}
+        onClick={() => void connect()}
         className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"
       >
         {busy
-          ? "Criando carteira…"
-          : content.asaas_wallet_id
-            ? "Recriar / atualizar carteira split"
-            : "Criar carteira split Asaas"}
+          ? "Conectando…"
+          : "Conectar Conta Bancária (Stripe Connect)"}
       </button>
       {msg && <p className="text-[11px] text-slate-500">{msg}</p>}
     </div>
