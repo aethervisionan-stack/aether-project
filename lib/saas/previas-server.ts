@@ -1,8 +1,17 @@
-import { normalizeAfiliadoCodigo } from "@/lib/saas/afiliados";
+import {
+  normalizeAfiliadoCodigo,
+  pricingForAfiliadoRef,
+} from "@/lib/saas/afiliados";
 import {
   ensureAfiliadoForUser,
   resolveComissaoDinamicaParaRef,
 } from "@/lib/saas/afiliados-server";
+import {
+  parseTipoDominio,
+  resolveDominioFqdn,
+  sanitizeDomainSlug,
+  type TipoDominio,
+} from "@/lib/saas/domain";
 import {
   buildPreviaConteudo,
   getNichoPrevia,
@@ -334,6 +343,7 @@ export async function completarPreviaWizard(opts: {
   whatsapp?: string;
   cidade?: string;
   dominio?: string;
+  tipo_dominio?: TipoDominio;
   descricao?: string;
   corPrimaria?: string;
   corSecundaria?: string;
@@ -378,24 +388,32 @@ export async function completarPreviaWizard(opts: {
       .trim() || site.whatsapp;
   const cidade =
     String(opts.cidade || site.cidade || "").trim() || site.cidade;
-  const dominioRaw = String(opts.dominio || site.dominio || "")
-    .trim()
-    .toLowerCase()
-    .replace(/\.com\.br$/i, "");
-  const dominio = dominioRaw ? `${dominioRaw}.com.br` : site.dominio;
+  const tipoDominio = parseTipoDominio(
+    opts.tipo_dominio || c.tipo_dominio || "dominio_proprio",
+  );
+  const dominioRaw = sanitizeDomainSlug(
+    String(opts.dominio || site.dominio || ""),
+  );
+  const dominio = dominioRaw
+    ? resolveDominioFqdn(dominioRaw, tipoDominio)
+    : site.dominio;
   const descricao = String(opts.descricao || "").trim();
 
   const paletaPreset = isPaletaPreset(opts.paletaPreset)
     ? (opts.paletaPreset as PaletaPreset)
     : c.paletaPreset;
 
+  const pricing = pricingForAfiliadoRef(ref, 0, tipoDominio);
+
   const nextContent = withContentDefaults(
     {
       ...c,
       ...((site.conteudo_json || {}) as object),
+      tipo_dominio: tipoDominio,
       afiliado_ref: ref,
       afiliado_id: afiliado.id,
       comissao_afiliado_centavos:
+        pricing.comissaoCentavos ||
         c.comissao_afiliado_centavos ||
         (await resolveComissaoDinamicaParaRef(ref)) ||
         15_000,

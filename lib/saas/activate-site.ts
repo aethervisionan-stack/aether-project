@@ -4,11 +4,18 @@ import {
 } from "@/lib/saas/access-code";
 import {
   COMISSAO_AFILIADO_CENTAVOS,
+  COMISSAO_SUBDOMINIO_PISO_CENTAVOS,
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
 } from "@/lib/saas/afiliados";
 import { creditBonusIndicacaoParceiro } from "@/lib/saas/afiliados-server";
-import { toComBrDomain } from "@/lib/saas/domain";
+import {
+  inferTipoDominioFromFqdn,
+  parseTipoDominio,
+  resolveDominioFqdn,
+  sanitizeDomainSlug,
+  type TipoDominio,
+} from "@/lib/saas/domain";
 import { provisionarDominioEApontarDNS } from "@/lib/saas/provision-domain";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
@@ -19,6 +26,7 @@ export async function activateSiteAfterPayment(opts: {
   dominio?: string;
   afiliado_ref?: string;
   comissao_centavos?: number;
+  tipo_dominio?: TipoDominio;
 }) {
   const siteId = opts.siteId.trim();
   if (!siteId) throw new Error("siteId ausente.");
@@ -34,12 +42,32 @@ export async function activateSiteAfterPayment(opts: {
     throw new Error(fetchError?.message || "Site não encontrado.");
   }
 
+  const prevSeed = withContentDefaults(
+    existing.conteudo_json as Partial<ConteudoSite>,
+    { cidade: existing.cidade, estilo: existing.estilo },
+  );
+  const tipoDominio: TipoDominio = parseTipoDominio(
+    opts.tipo_dominio ||
+      prevSeed.tipo_dominio ||
+      inferTipoDominioFromFqdn(String(opts.dominio || existing.dominio || "")),
+  );
   const dominio =
-    toComBrDomain(opts.dominio || "") ||
-    toComBrDomain(existing.dominio) ||
-    existing.dominio;
+    resolveDominioFqdn(
+      sanitizeDomainSlug(opts.dominio || existing.dominio || "") ||
+        String(opts.dominio || existing.dominio || ""),
+      tipoDominio,
+    ) || String(existing.dominio || "");
 
-  const provision = await provisionarDominioEApontarDNS(siteId, dominio);
+  const provision =
+    tipoDominio === "subdominio_gratis"
+      ? {
+          ok: true,
+          dominio,
+          dominio_status: "ativo" as const,
+          mensagem: `Endereço grátis ${dominio} ativo com SSL da plataforma.`,
+          site: null as null,
+        }
+      : await provisionarDominioEApontarDNS(siteId, dominio);
   const prev = withContentDefaults(
     (provision.site?.conteudo_json ||
       existing.conteudo_json) as Partial<ConteudoSite>,
@@ -50,10 +78,14 @@ export async function activateSiteAfterPayment(opts: {
     opts.afiliado_ref || prev.afiliado_ref || "",
   );
   const afiliadoAtivo = isAfiliadoCodigoAtivo(afiliadoRef);
+  const comissaoFallback =
+    tipoDominio === "subdominio_gratis"
+      ? COMISSAO_SUBDOMINIO_PISO_CENTAVOS
+      : COMISSAO_AFILIADO_CENTAVOS;
   const comissaoCentavos = afiliadoAtivo
     ? Number(opts.comissao_centavos) > 0
       ? Math.round(Number(opts.comissao_centavos))
-      : prev.comissao_afiliado_centavos || COMISSAO_AFILIADO_CENTAVOS
+      : prev.comissao_afiliado_centavos || comissaoFallback
     : 0;
   const priorComissao = prev.comissao_status;
   const comissao_status = afiliadoAtivo
@@ -67,6 +99,7 @@ export async function activateSiteAfterPayment(opts: {
   const conteudo = withContentDefaults(
     {
       ...prev,
+      tipo_dominio: tipoDominio,
       dominio_status: provision.dominio_status,
       codigo_acesso,
       assinatura_status: "ativa",

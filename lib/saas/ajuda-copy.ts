@@ -1,7 +1,11 @@
 /** Exact PT-BR help copy for (?) AjudaTooltip — do not paraphrase. */
 export const AJUDA = {
   dominioComBr:
-    "É o endereço oficial da sua loja na internet (ex: sualoja.com.br). Já está incluso gratuitamente na sua ativação.",
+    "É o endereço oficial da sua loja na internet (ex: sualoja.com.br). Registro de 1 ano incluso na ativação do Domínio Oficial Exclusivo.",
+  subdominioGratis:
+    "Endereço gratuito incluso na plataforma (ex: sualoja.vitrineapp.com.br), com SSL. Sem custo de registro .com.br.",
+  tipoDominio:
+    "Escolha o endereço grátis incluso (subdomínio) ou o domínio oficial .com.br exclusivo com registro de 1 ano.",
   siteVitrineVsLoja:
     "No Site Vitrine o cliente escolhe e finaliza o pedido conversando com você no WhatsApp. Na Loja Completa ele paga direto no site via Pix e você já recebe o pedido pago.",
   chavePixCarteira:

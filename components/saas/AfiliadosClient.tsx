@@ -37,11 +37,17 @@ import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
+  COMISSAO_SUBDOMINIO_PISO_CENTAVOS,
   formatBRLFromCentavos,
   MIN_SAQUE_CENTAVOS,
   persistAfiliadoRefClient,
+  PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,
+  PISO_ATIVACAO_SUBDOMINIO_CENTAVOS,
   PODIO_PREMIOS,
+  pricingForAfiliadoRef,
   readConviteParceiroClient,
+  RETENCAO_DOMINIO_PROPRIO_CENTAVOS,
+  RETENCAO_SUBDOMINIO_CENTAVOS,
   SCRIPTS_VENDA,
   VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
@@ -411,15 +417,35 @@ export function AfiliadosClient() {
     payload?.vip?.nivel.comissaoCentavos ||
     15_000;
 
+  const pricingSub = useMemo(
+    () =>
+      pricingForAfiliadoRef(
+        payload?.afiliado?.codigo || "PARCEIRO-DEMO",
+        0,
+        "subdominio_gratis",
+      ),
+    [payload?.afiliado?.codigo],
+  );
+  const pricingDom = useMemo(
+    () =>
+      pricingForAfiliadoRef(
+        payload?.afiliado?.codigo || "PARCEIRO-DEMO",
+        payload?.vip?.nivel?.minVendas || 0,
+        "dominio_proprio",
+      ),
+    [payload?.afiliado?.codigo, payload?.vip?.nivel?.minVendas],
+  );
+
   const ganhosMes = useMemo(() => {
     const sitesMes = sitesSemana * 4;
-    const centavos = sitesMes * comissaoAtual;
     return {
       sitesMes,
-      label: formatBRLFromCentavos(centavos),
-      comissaoLabel: formatBRLFromCentavos(comissaoAtual),
+      label: formatBRLFromCentavos(sitesMes * pricingSub.comissaoCentavos),
+      labelDom: formatBRLFromCentavos(sitesMes * pricingDom.comissaoCentavos),
+      comissaoLabel: formatBRLFromCentavos(pricingSub.comissaoCentavos),
+      comissaoLabelDom: formatBRLFromCentavos(pricingDom.comissaoCentavos),
     };
-  }, [sitesSemana, comissaoAtual]);
+  }, [sitesSemana, pricingSub.comissaoCentavos, pricingDom.comissaoCentavos]);
 
   const loadMe = useCallback(async () => {
     setLoading(true);
@@ -1582,14 +1608,50 @@ Qual prefere ver primeiro?`;
                       className="mt-3 w-full accent-[#18181B]"
                       aria-label="Contas por semana"
                     />
-                    <p className="mt-3 text-[14px] text-zinc-500">
-                      <span className="font-medium tabular-nums text-zinc-900">
-                        {sitesSemana}/sem = {ganhosMes.sitesMes}/mês = {ganhosMes.label}
-                      </span>
-                      <span className="mt-1 block text-[12px]">
-                        × {ganhosMes.comissaoLabel} ({vipDisplayName(nivelAtual)})
-                      </span>
-                    </p>
+                    <div className="mt-4 space-y-3">
+                      <div className="rounded-2xl border border-black/[0.06] bg-[#F5F5F7]/80 px-3.5 py-3">
+                        <p className="text-[12px] font-medium text-zinc-500">
+                          Opção A · Subdomínio grátis
+                        </p>
+                        <p className="mt-1 text-[14px] font-semibold text-zinc-900">
+                          Piso {formatBRLFromCentavos(PISO_ATIVACAO_SUBDOMINIO_CENTAVOS)}
+                          <span className="font-normal text-zinc-500">
+                            {" "}
+                            · retenção{" "}
+                            {formatBRLFromCentavos(RETENCAO_SUBDOMINIO_CENTAVOS)} →
+                            lucro{" "}
+                            {formatBRLFromCentavos(COMISSAO_SUBDOMINIO_PISO_CENTAVOS)}
+                          </span>
+                        </p>
+                        <p className="mt-1 text-[12px] text-zinc-500">
+                          {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
+                          <span className="font-medium text-zinc-800">
+                            {ganhosMes.label}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="rounded-2xl border border-black/[0.06] bg-[#F5F5F7]/80 px-3.5 py-3">
+                        <p className="text-[12px] font-medium text-zinc-500">
+                          Opção B · Domínio .com.br
+                        </p>
+                        <p className="mt-1 text-[14px] font-semibold text-zinc-900">
+                          Piso {formatBRLFromCentavos(PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS)}
+                          <span className="font-normal text-zinc-500">
+                            {" "}
+                            · retenção{" "}
+                            {formatBRLFromCentavos(RETENCAO_DOMINIO_PROPRIO_CENTAVOS)} ·
+                            seu VIP {ganhosMes.comissaoLabelDom}/venda
+                          </span>
+                        </p>
+                        <p className="mt-1 text-[12px] text-zinc-500">
+                          {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
+                          <span className="font-medium text-zinc-800">
+                            {ganhosMes.labelDom}
+                          </span>{" "}
+                          ({vipDisplayName(nivelAtual)})
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </section>

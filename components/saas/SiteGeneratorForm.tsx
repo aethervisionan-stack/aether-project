@@ -25,7 +25,11 @@ import {
 } from "lucide-react";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
-import { sanitizeDomainSlug } from "@/lib/saas/domain";
+import {
+  sanitizeDomainSlug,
+  type TipoDominio,
+} from "@/lib/saas/domain";
+import { DomainTipoSelector } from "@/components/saas/DomainTipoSelector";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import { extractLogoPalette, type LogoPalette } from "@/lib/saas/logo-palette";
 import { buildHeroBanner } from "@/lib/saas/hero-banner";
@@ -107,6 +111,8 @@ export function SiteGeneratorForm() {
   const [whatsapp, setWhatsapp] = useState("");
   const [cidade, setCidade] = useState("");
   const [dominio, setDominio] = useState("");
+  const [tipoDominio, setTipoDominio] =
+    useState<TipoDominio>("subdominio_gratis");
   const [descricao, setDescricao] = useState("");
   const [objetivo, setObjetivo] = useState<ObjetivoSite>("catalogo");
   const [modoPrincipal, setModoPrincipal] = useState<ModoPrincipal>("loja");
@@ -276,12 +282,14 @@ export function SiteGeneratorForm() {
   function canContinue(): boolean {
     if (step === 1) return Boolean(modoPrincipal && estiloVisual);
     if (step === 2) {
+      const slugOk =
+        sanitizeDomainSlug(dominio).length >= 2 &&
+        (tipoDominio === "subdominio_gratis" || domainOk);
       return Boolean(
         nomeEmpresa.trim() &&
           whatsapp.trim() &&
           cidade.trim() &&
-          dominio.trim() &&
-          domainOk &&
+          slugOk &&
           descricao.trim() &&
           logo,
       );
@@ -398,12 +406,14 @@ export function SiteGeneratorForm() {
   }
 
   function canSubmitExpress(): boolean {
+    const slugOk =
+      sanitizeDomainSlug(dominio).length >= 2 &&
+      (tipoDominio === "subdominio_gratis" || domainOk);
     return Boolean(
       nomeEmpresa.trim() &&
         whatsapp.trim() &&
         cidade.trim() &&
-        dominio.trim() &&
-        domainOk &&
+        slugOk &&
         logo &&
         chavePix.trim(),
     );
@@ -413,12 +423,14 @@ export function SiteGeneratorForm() {
     if (!logo) return;
     if (!canSubmitExpress()) {
       if (!logo) setError("Envie a logo da empresa.");
-      else if (checkingDomain)
+      else if (tipoDominio === "dominio_proprio" && checkingDomain)
         setError("Aguarde a verificação do domínio no Registro.br.");
-      else if (!domainOk)
+      else if (tipoDominio === "dominio_proprio" && !domainOk)
         setError(
           "Escolha um domínio .com.br disponível (ou clique numa sugestão livre).",
         );
+      else if (!sanitizeDomainSlug(dominio))
+        setError("Informe o endereço da loja (slug).");
       else if (!chavePix.trim())
         setError("Informe a chave Pix para receber pagamentos.");
       else setError("Preencha nome, WhatsApp, cidade e domínio.");
@@ -436,6 +448,7 @@ export function SiteGeneratorForm() {
       form.set("whatsapp", whatsapp.trim());
       form.set("cidade", cidade.trim());
       form.set("dominio", sanitizeDomainSlug(dominio));
+      form.set("tipo_dominio", tipoDominio);
       form.set("descricao", autoDesc);
       form.set("objetivo", "catalogo");
       form.set("arquitetura", "impacto_local");
@@ -520,6 +533,7 @@ export function SiteGeneratorForm() {
       form.set("whatsapp", whatsapp.trim());
       form.set("cidade", cidade.trim());
       form.set("dominio", sanitizeDomainSlug(dominio));
+      form.set("tipo_dominio", tipoDominio);
       form.set("descricao", descricao.trim());
       const resolvedObjetivo: ObjetivoSite =
         modoPrincipal === "loja" ? "catalogo" : objetivo;
@@ -862,21 +876,44 @@ export function SiteGeneratorForm() {
               disabled={loading}
             />
           </Field>
+          <DomainTipoSelector
+            value={tipoDominio}
+            disabled={loading}
+            showAfiliadoEconomics
+            onChange={(tipo) => {
+              setTipoDominio(tipo);
+              setDomainOk(tipo === "subdominio_gratis");
+            }}
+          />
           <DomainAvailabilityField
             value={dominio}
             disabled={loading}
+            tipoDominio={tipoDominio}
             label={
-              <AjudaLabel texto={AJUDA.dominioComBr} light>
-                Domínio .com.br
+              <AjudaLabel
+                texto={
+                  tipoDominio === "subdominio_gratis"
+                    ? AJUDA.subdominioGratis
+                    : AJUDA.dominioComBr
+                }
+                light
+              >
+                {tipoDominio === "subdominio_gratis"
+                  ? "Endereço da loja"
+                  : "Domínio .com.br"}
               </AjudaLabel>
             }
             onChange={(slug) => {
               setDominio(slug);
-              setDomainOk(false);
+              setDomainOk(tipoDominio === "subdominio_gratis");
             }}
             onStatusChange={(status) => {
               setCheckingDomain(status.checking);
-              setDomainOk(status.disponivel === true);
+              setDomainOk(
+                tipoDominio === "subdominio_gratis"
+                  ? Boolean(sanitizeDomainSlug(dominio))
+                  : status.disponivel === true,
+              );
             }}
           />
           <Field
@@ -1360,21 +1397,44 @@ export function SiteGeneratorForm() {
                 disabled={loading}
               />
             </Field>
+            <DomainTipoSelector
+              value={tipoDominio}
+              disabled={loading}
+              showAfiliadoEconomics
+              onChange={(tipo) => {
+                setTipoDominio(tipo);
+                setDomainOk(tipo === "subdominio_gratis");
+              }}
+            />
             <DomainAvailabilityField
               value={dominio}
               disabled={loading}
+              tipoDominio={tipoDominio}
               label={
-                <AjudaLabel texto={AJUDA.dominioComBr} light>
-                  Domínio .com.br
+                <AjudaLabel
+                  texto={
+                    tipoDominio === "subdominio_gratis"
+                      ? AJUDA.subdominioGratis
+                      : AJUDA.dominioComBr
+                  }
+                  light
+                >
+                  {tipoDominio === "subdominio_gratis"
+                    ? "Endereço da loja"
+                    : "Domínio .com.br"}
                 </AjudaLabel>
               }
               onChange={(slug) => {
                 setDominio(slug);
-                setDomainOk(false);
+                setDomainOk(tipoDominio === "subdominio_gratis");
               }}
               onStatusChange={(status) => {
                 setCheckingDomain(status.checking);
-                setDomainOk(status.disponivel === true);
+                setDomainOk(
+                  tipoDominio === "subdominio_gratis"
+                    ? Boolean(sanitizeDomainSlug(dominio))
+                    : status.disponivel === true,
+                );
               }}
             />
             <p className="flex items-center gap-1.5 text-xs text-slate-500">

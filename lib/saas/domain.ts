@@ -1,9 +1,40 @@
+/** Platform free-subdomain apex (stores: slug.vitrineapp.com.br). */
+export const VITRINEAPP_ROOT_DOMAIN = "vitrineapp.com.br";
+
+export type TipoDominio = "subdominio_gratis" | "dominio_proprio";
+
+export function parseTipoDominio(raw: unknown): TipoDominio {
+  const v = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (v === "subdominio_gratis" || v === "subdominio" || v === "gratis") {
+    return "subdominio_gratis";
+  }
+  return "dominio_proprio";
+}
+
+/** Infer tipo from a stored FQDN when conteudo_json.tipo_dominio is missing. */
+export function inferTipoDominioFromFqdn(fqdn: string): TipoDominio {
+  const host = String(fqdn || "")
+    .trim()
+    .toLowerCase();
+  if (host.endsWith(`.${VITRINEAPP_ROOT_DOMAIN}`)) return "subdominio_gratis";
+  return "dominio_proprio";
+}
+
+export function isTipoDominio(value: unknown): value is TipoDominio {
+  return (
+    value === "subdominio_gratis" || value === "dominio_proprio"
+  );
+}
+
 /** Sanitize domain slug: strip accents/spaces/invalid chars. */
 export function sanitizeDomainSlug(value: string): string {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
+    .replace(new RegExp(`\\.${VITRINEAPP_ROOT_DOMAIN.replace(/\./g, "\\.")}$`, "i"), "")
     .replace(/\.com\.br$/i, "")
     .replace(/[^a-z0-9-]+/g, "")
     .replace(/-+/g, "-")
@@ -16,6 +47,46 @@ export function toComBrDomain(value: string): string {
   const slug = sanitizeDomainSlug(value);
   if (!slug) return "";
   return `${slug}.com.br`;
+}
+
+/** Free platform subdomain FQDN: slug.vitrineapp.com.br */
+export function toVitrineappSubdomain(value: string): string {
+  const slug = sanitizeDomainSlug(value);
+  if (!slug) return "";
+  return `${slug}.${VITRINEAPP_ROOT_DOMAIN}`;
+}
+
+/** Resolve persisted FQDN from slug + tipo. */
+export function resolveDominioFqdn(
+  value: string,
+  tipo: TipoDominio = "dominio_proprio",
+): string {
+  if (tipo === "subdominio_gratis") return toVitrineappSubdomain(value);
+  return toComBrDomain(value);
+}
+
+/**
+ * Extract store slug from a Host header when it is *.vitrineapp.com.br
+ * (never www / apex / bare vercel.app).
+ */
+export function extractVitrineappSubdomainSlug(hostRaw: string): string | null {
+  const host = String(hostRaw || "")
+    .split(":")[0]
+    .trim()
+    .toLowerCase();
+  if (!host) return null;
+  if (host === VITRINEAPP_ROOT_DOMAIN || host === `www.${VITRINEAPP_ROOT_DOMAIN}`) {
+    return null;
+  }
+  if (host.endsWith(".vercel.app") && !host.endsWith(`.${VITRINEAPP_ROOT_DOMAIN}`)) {
+    return null;
+  }
+  const suffix = `.${VITRINEAPP_ROOT_DOMAIN}`;
+  if (!host.endsWith(suffix)) return null;
+  const slug = host.slice(0, -suffix.length);
+  if (!slug || slug.includes(".") || slug === "www") return null;
+  const clean = sanitizeDomainSlug(slug);
+  return clean || null;
 }
 
 const GENERIC_TOKENS = new Set([

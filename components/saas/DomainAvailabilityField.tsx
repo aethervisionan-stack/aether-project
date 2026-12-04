@@ -2,7 +2,11 @@
 
 import { CheckCircle2, Loader2, Search } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { sanitizeDomainSlug } from "@/lib/saas/domain";
+import {
+  resolveDominioFqdn,
+  sanitizeDomainSlug,
+  type TipoDominio,
+} from "@/lib/saas/domain";
 
 type CheckResponse = {
   disponivel?: boolean;
@@ -24,6 +28,8 @@ type Props = {
   disabled?: boolean;
   /** When false, skip auto-debounce (button-only). Default true. */
   autoCheck?: boolean;
+  /** Free subdomain skips Registro.br; always available when slug is valid. */
+  tipoDominio?: TipoDominio;
   label?: ReactNode;
   className?: string;
   onStatusChange?: (status: DomainStatus) => void;
@@ -34,10 +40,13 @@ export function DomainAvailabilityField({
   onChange,
   disabled,
   autoCheck = true,
+  tipoDominio = "dominio_proprio",
   label = "Domínio desejado",
   className,
   onStatusChange,
 }: Props) {
+  const isSub = tipoDominio === "subdominio_gratis";
+  const suffix = isSub ? ".vitrineapp.com.br" : ".com.br";
   const [checking, setChecking] = useState(false);
   const [disponivel, setDisponivel] = useState<boolean | null>(null);
   const [fqdn, setFqdn] = useState("");
@@ -59,6 +68,17 @@ export function DomainAvailabilityField({
       setFqdn("");
       setAlternativas([]);
       setMensagem(null);
+      setError(null);
+      setChecking(false);
+      return;
+    }
+
+    if (isSub) {
+      const resolved = resolveDominioFqdn(clean, "subdominio_gratis");
+      setFqdn(resolved);
+      setDisponivel(true);
+      setAlternativas([]);
+      setMensagem(`${resolved} incluso gratuitamente na plataforma.`);
       setError(null);
       setChecking(false);
       return;
@@ -101,7 +121,7 @@ export function DomainAvailabilityField({
   }
 
   useEffect(() => {
-    if (!autoCheck) return;
+    if (!autoCheck && !isSub) return;
     if (!value.trim()) {
       setDisponivel(null);
       setFqdn("");
@@ -114,10 +134,10 @@ export function DomainAvailabilityField({
     setDisponivel(null);
     const t = window.setTimeout(() => {
       void runCheck(value);
-    }, 600);
+    }, isSub ? 0 : 600);
     return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- debounce only on value
-  }, [value, autoCheck]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- debounce on value/tipo
+  }, [value, autoCheck, tipoDominio]);
 
   function pickAlternative(alt: string) {
     const slug = sanitizeDomainSlug(alt);
@@ -141,30 +161,32 @@ export function DomainAvailabilityField({
           spellCheck={false}
         />
         <span className="flex shrink-0 items-center border-l border-slate-200/80 px-3 text-sm text-slate-400">
-          .com.br
+          {suffix}
         </span>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={disabled || checking || !value.trim()}
-          onClick={() => void runCheck(value)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 disabled:opacity-60"
-        >
-          {checking ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          ) : (
-            <Search className="size-3.5" aria-hidden />
+      {!isSub ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={disabled || checking || !value.trim()}
+            onClick={() => void runCheck(value)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 disabled:opacity-60"
+          >
+            {checking ? (
+              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            ) : (
+              <Search className="size-3.5" aria-hidden />
+            )}
+            Verificar disponibilidade
+          </button>
+          {checking && (
+            <span className="text-sm text-slate-400">
+              Consultando Registro.br…
+            </span>
           )}
-          Verificar disponibilidade
-        </button>
-        {checking && (
-          <span className="text-sm text-slate-400">
-            Consultando Registro.br…
-          </span>
-        )}
-      </div>
+        </div>
+      ) : null}
 
       {!checking && disponivel === true && fqdn && (
         <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 shadow-sm">
@@ -174,14 +196,23 @@ export function DomainAvailabilityField({
               aria-hidden
             />
             <span>
-              🎉 Parabéns! <strong>{fqdn}</strong> está disponível e já está{" "}
-              <strong>INCLUSO gratuitamente</strong> no seu plano de ativação!
+              {isSub ? (
+                <>
+                  Pronto! <strong>{fqdn}</strong> é o endereço gratuito incluso
+                  (SSL) — sem custo de registro .com.br.
+                </>
+              ) : (
+                <>
+                  🎉 Parabéns! <strong>{fqdn}</strong> está disponível e o
+                  registro de 1 ano entra na ativação do Domínio Oficial!
+                </>
+              )}
             </span>
           </p>
         </div>
       )}
 
-      {!checking && disponivel === false && fqdn && !error && (
+      {!isSub && !checking && disponivel === false && fqdn && !error && (
         <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-sm">
           <p className="font-medium leading-relaxed">
             Ops — <strong>{fqdn}</strong> já está registrado. Escolha uma das

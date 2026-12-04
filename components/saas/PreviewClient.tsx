@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckoutModal } from "@/components/saas/CheckoutModal";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
+import { DomainTipoSelector } from "@/components/saas/DomainTipoSelector";
 import { EconomiaAppsSimulator } from "@/components/saas/EconomiaAppsSimulator";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
 import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
@@ -14,7 +15,13 @@ import {
   pricingForAfiliadoRef,
   readAfiliadoRefClient,
 } from "@/lib/saas/afiliados";
-import { sanitizeDomainSlug, toComBrDomain } from "@/lib/saas/domain";
+import {
+  inferTipoDominioFromFqdn,
+  parseTipoDominio,
+  resolveDominioFqdn,
+  sanitizeDomainSlug,
+  type TipoDominio,
+} from "@/lib/saas/domain";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
   withContentDefaults,
@@ -36,6 +43,13 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [domainDraft, setDomainDraft] = useState(
     sanitizeDomainSlug(initialSite.dominio),
   );
+  const [tipoDominio, setTipoDominio] = useState<TipoDominio>(() => {
+    const fromContent = parseTipoDominio(
+      initialSite.conteudo_json?.tipo_dominio,
+    );
+    if (initialSite.conteudo_json?.tipo_dominio) return fromContent;
+    return inferTipoDominioFromFqdn(initialSite.dominio);
+  });
   const [domainOk, setDomainOk] = useState(true);
   const [savingDomain, setSavingDomain] = useState(false);
   const [domainError, setDomainError] = useState<string | null>(null);
@@ -169,7 +183,15 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
   const afiliadoRefAtivo =
     site.conteudo_json?.afiliado_ref || readAfiliadoRefClient();
-  const pricing = pricingForAfiliadoRef(afiliadoRefAtivo);
+  const tipoDominioAtivo: TipoDominio =
+    liveContent.tipo_dominio ||
+    tipoDominio ||
+    inferTipoDominioFromFqdn(site.dominio);
+  const pricing = pricingForAfiliadoRef(
+    afiliadoRefAtivo,
+    0,
+    tipoDominioAtivo,
+  );
 
   async function startStripeCheckout() {
     setStripeLoading(true);
@@ -238,18 +260,27 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   }
 
   async function saveDomain() {
-    if (!domainOk) {
-      setDomainError("Escolha um domínio disponível antes de salvar.");
+    const slugOk = sanitizeDomainSlug(domainDraft).length >= 2;
+    if (!slugOk || (tipoDominio === "dominio_proprio" && !domainOk)) {
+      setDomainError(
+        tipoDominio === "subdominio_gratis"
+          ? "Informe um slug válido para o endereço grátis."
+          : "Escolha um domínio disponível antes de salvar.",
+      );
       return;
     }
     setSavingDomain(true);
     setDomainError(null);
     try {
-      const fqdn = toComBrDomain(domainDraft);
+      const fqdn = resolveDominioFqdn(domainDraft, tipoDominio);
       const res = await fetch("/api/update-site", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: site.id, dominio: fqdn }),
+        body: JSON.stringify({
+          id: site.id,
+          dominio: fqdn,
+          conteudo_json: { tipo_dominio: tipoDominio },
+        }),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -332,7 +363,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                   }}
                   className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm"
                 >
-                  {editingDomain ? "Fechar domínio" : "Trocar domínio"}
+                  {editingDomain ? "Fechar endereço" : "Trocar endereço"}
                 </button>
                 <button
                   type="button"
@@ -345,8 +376,10 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                       <Loader2 className="size-4 animate-spin" aria-hidden />
                       Abrindo Stripe…
                     </>
+                  ) : tipoDominioAtivo === "subdominio_gratis" ? (
+                    "Ativar Endereço Grátis"
                   ) : (
-                    "Ativar Meu Domínio Oficial"
+                    "Ativar Domínio Oficial"
                   )}
                 </button>
                 <button
@@ -364,10 +397,19 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
         {isPending && (
           <div className="border-t border-emerald-100 bg-emerald-50/95 px-4 py-2.5 text-center text-sm text-emerald-950 sm:px-6">
-            Domínio oficial <strong>{site.dominio}</strong> INCLUSO no plano —
-            Ative agora por{" "}
-            <strong>{pricing.bannerHtmlParts.preco}</strong> (
-            {pricing.bannerHtmlParts.detalhe}) no cartão de crédito.
+            {tipoDominioAtivo === "subdominio_gratis" ? (
+              <>
+                Endereço grátis <strong>{site.dominio}</strong> incluso — ative
+                agora por <strong>{pricing.bannerHtmlParts.preco}</strong> (
+                {pricing.bannerHtmlParts.detalhe}) no cartão.
+              </>
+            ) : (
+              <>
+                Domínio oficial <strong>{site.dominio}</strong> no plano — ative
+                agora por <strong>{pricing.bannerHtmlParts.preco}</strong> (
+                {pricing.bannerHtmlParts.detalhe}) no cartão.
+              </>
+            )}
           </div>
         )}
       </div>
@@ -376,8 +418,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
           <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
             Pagamento cancelado — tudo bem. Seu site continua em prévia. Quando
-            quiser, clique em <strong>Ativar Meu Domínio Oficial</strong> de
-            novo.
+            quiser, clique em ativar de novo.
           </p>
         </div>
       )}
@@ -393,24 +434,45 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       {editingDomain && isPending && (
         <div className="mx-auto max-w-xl px-4 py-4 sm:px-6">
           <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-            <DomainAvailabilityField
-              label="Alterar domínio antes do pagamento"
-              value={domainDraft}
+            <DomainTipoSelector
+              value={tipoDominio}
               disabled={savingDomain}
-              onChange={(slug) => {
-                setDomainDraft(slug);
-                setDomainOk(false);
-              }}
-              onStatusChange={(status) => {
-                setDomainOk(status.disponivel === true);
+              showAfiliadoEconomics={Boolean(afiliadoRefAtivo)}
+              onChange={(tipo) => {
+                setTipoDominio(tipo);
+                setDomainOk(tipo === "subdominio_gratis");
+                patchContent({ tipo_dominio: tipo });
               }}
             />
+            <div className="mt-4">
+              <DomainAvailabilityField
+                label="Alterar endereço antes do pagamento"
+                value={domainDraft}
+                disabled={savingDomain}
+                tipoDominio={tipoDominio}
+                onChange={(slug) => {
+                  setDomainDraft(slug);
+                  setDomainOk(tipoDominio === "subdominio_gratis");
+                }}
+                onStatusChange={(status) => {
+                  setDomainOk(
+                    tipoDominio === "subdominio_gratis"
+                      ? Boolean(sanitizeDomainSlug(domainDraft))
+                      : status.disponivel === true,
+                  );
+                }}
+              />
+            </div>
             {domainError && (
               <p className="mt-2 text-sm text-red-600">{domainError}</p>
             )}
             <button
               type="button"
-              disabled={savingDomain || !domainOk}
+              disabled={
+                savingDomain ||
+                !sanitizeDomainSlug(domainDraft) ||
+                (tipoDominio === "dominio_proprio" && !domainOk)
+              }
               onClick={() => void saveDomain()}
               className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
             >
@@ -420,7 +482,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                   Salvando…
                 </>
               ) : (
-                "Salvar domínio"
+                "Salvar endereço"
               )}
             </button>
           </div>

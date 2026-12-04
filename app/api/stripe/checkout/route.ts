@@ -4,7 +4,13 @@ import {
   pricingForAfiliadoRef,
 } from "@/lib/saas/afiliados";
 import { resolveComissaoDinamicaParaRef } from "@/lib/saas/afiliados-server";
-import { toComBrDomain } from "@/lib/saas/domain";
+import {
+  inferTipoDominioFromFqdn,
+  parseTipoDominio,
+  resolveDominioFqdn,
+  sanitizeDomainSlug,
+  type TipoDominio,
+} from "@/lib/saas/domain";
 import { appBaseUrl, getStripe } from "@/lib/saas/stripe";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { isStatusPrevia } from "@/lib/saas/previas";
@@ -20,6 +26,7 @@ export async function POST(request: Request) {
       nomeEmpresa?: string;
       emailCliente?: string;
       afiliado_ref?: string;
+      tipo_dominio?: TipoDominio;
     };
 
     const siteId = String(body.siteId || "").trim();
@@ -51,22 +58,39 @@ export async function POST(request: Request) {
     const afiliadoRef = normalizeAfiliadoCodigo(
       body.afiliado_ref || conteudo.afiliado_ref || "",
     );
+    const tipoDominio: TipoDominio = parseTipoDominio(
+      body.tipo_dominio ||
+        conteudo.tipo_dominio ||
+        inferTipoDominioFromFqdn(String(site.dominio || "")),
+    );
     const comissaoDinamica = afiliadoRef
       ? await resolveComissaoDinamicaParaRef(afiliadoRef)
       : 0;
     // vendas proxy: resolveVip uses count; pass enough so pricing matches commission
-    const pricingBase = pricingForAfiliadoRef(afiliadoRef);
-    const pricing = pricingBase.afiliadoAtivo
-      ? {
-          ...pricingBase,
-          comissaoCentavos: comissaoDinamica || pricingBase.comissaoCentavos,
-        }
-      : pricingBase;
+    const pricingBase = pricingForAfiliadoRef(afiliadoRef, 0, tipoDominio);
+    const pricing =
+      pricingBase.afiliadoAtivo && tipoDominio === "dominio_proprio"
+        ? {
+            ...pricingBase,
+            // VIP dynamic commission only applies to paid .com.br path.
+            comissaoCentavos: Math.max(
+              pricingBase.comissaoCentavos,
+              comissaoDinamica || 0,
+            ),
+            ativacaoCentavos: Math.max(
+              pricingBase.ativacaoCentavos,
+              (Math.max(pricingBase.comissaoCentavos, comissaoDinamica || 0) ||
+                0) + pricingBase.retencaoPlataformaCentavos,
+            ),
+          }
+        : pricingBase;
 
     const dominio =
-      toComBrDomain(body.dominio || "") ||
-      toComBrDomain(site.dominio) ||
-      site.dominio;
+      resolveDominioFqdn(
+        sanitizeDomainSlug(body.dominio || site.dominio || "") ||
+          String(body.dominio || site.dominio || ""),
+        tipoDominio,
+      ) || String(site.dominio || "");
     const nomeEmpresa =
       String(body.nomeEmpresa || site.nome_empresa || "Sua empresa").trim();
     const emailCliente = String(body.emailCliente || "").trim().toLowerCase();
@@ -79,6 +103,7 @@ export async function POST(request: Request) {
       const nextConteudo = withContentDefaults(
         {
           ...conteudo,
+          tipo_dominio: tipoDominio,
           ...(pricing.afiliadoAtivo
             ? {
                 afiliado_ref: afiliadoRef,
@@ -95,9 +120,23 @@ export async function POST(request: Request) {
         },
         {},
       );
-      const patch: Record<string, unknown> = { conteudo_json: nextConteudo };
+      const patch: Record<string, unknown> = {
+        conteudo_json: nextConteudo,
+        ...(dominio ? { dominio } : {}),
+      };
       if (needsPromote) patch.status_pagamento = "pendente";
       await supabase.from("sites").update(patch).eq("id", siteId);
+    } else if (conteudo.tipo_dominio !== tipoDominio || (dominio && dominio !== site.dominio)) {
+      await supabase
+        .from("sites")
+        .update({
+          dominio,
+          conteudo_json: withContentDefaults(
+            { ...conteudo, tipo_dominio: tipoDominio },
+            {},
+          ),
+        })
+        .eq("id", siteId);
     }
 
     const stripe = getStripe();
@@ -107,6 +146,7 @@ export async function POST(request: Request) {
       siteId,
       dominio,
       nomeEmpresa,
+      tipo_dominio: tipoDominio,
     };
     if (pricing.afiliadoAtivo) {
       metadata.afiliado_ref = afiliadoRef;

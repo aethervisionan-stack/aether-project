@@ -162,7 +162,11 @@ export function PreviaPublicClient({
     (isAfiliadoCodigoAtivo(refFromQuery) && refFromQuery) ||
     (isAfiliadoCodigoAtivo(refFromSite) && refFromSite) ||
     readAfiliadoRefClient();
-  const pricing = pricingForAfiliadoRef(afiliadoRef);
+  const pricing = pricingForAfiliadoRef(
+    afiliadoRef,
+    0,
+    content.tipo_dominio || "dominio_proprio",
+  );
   const stillPrevia = isStatusPrevia(site.status_pagamento);
 
   useEffect(() => {

@@ -145,6 +145,7 @@ export async function POST(request: Request) {
               ? Number(session.metadata.comissao) * 100
               : 0),
         );
+        const tipoRaw = String(session.metadata?.tipo_dominio || "").trim();
         const result = await activateSiteAfterPayment({
           siteId,
           dominio: metaDominio(session),
@@ -152,6 +153,9 @@ export async function POST(request: Request) {
           comissao_centavos: Number.isFinite(comissao_centavos)
             ? comissao_centavos
             : undefined,
+          ...(tipoRaw === "subdominio_gratis" || tipoRaw === "dominio_proprio"
+            ? { tipo_dominio: tipoRaw }
+            : {}),
         });
         return NextResponse.json({
           received: true,

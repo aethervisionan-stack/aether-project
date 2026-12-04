@@ -7,7 +7,12 @@ import {
   tipoSiteFromModo,
   type CatalogoProduto,
 } from "@/lib/saas/commerce";
-import { toComBrDomain } from "@/lib/saas/domain";
+import {
+  inferTipoDominioFromFqdn,
+  parseTipoDominio,
+  resolveDominioFqdn,
+  sanitizeDomainSlug,
+} from "@/lib/saas/domain";
 import {
   estiloToTemplateLoja,
   parseCategoriasOrdem,
@@ -254,8 +259,22 @@ export async function POST(request: Request) {
     if (whatsapp) patch.whatsapp = whatsapp;
     if (cidade) patch.cidade = cidade;
     if (dominio) {
-      const fqdn = toComBrDomain(dominio);
+      const existingTipo = (
+        existing.conteudo_json as { tipo_dominio?: unknown } | null
+      )?.tipo_dominio;
+      const tipo = conteudoPartial.tipo_dominio
+        ? parseTipoDominio(conteudoPartial.tipo_dominio)
+        : existingTipo
+          ? parseTipoDominio(existingTipo)
+          : inferTipoDominioFromFqdn(dominio);
+      const fqdn =
+        resolveDominioFqdn(sanitizeDomainSlug(dominio) || dominio, tipo) ||
+        dominio;
       if (fqdn) patch.dominio = fqdn;
+      patch.conteudo_json = {
+        ...(patch.conteudo_json as object),
+        tipo_dominio: tipo,
+      };
     }
 
     const { data, error } = await supabase

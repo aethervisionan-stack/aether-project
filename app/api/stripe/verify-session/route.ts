@@ -57,6 +57,10 @@ export async function POST(request: Request) {
     }
 
     const afiliado_ref = String(session.metadata?.afiliado_ref || "").trim();
+    const tipo_dominio = String(session.metadata?.tipo_dominio || "").trim() as
+      | "subdominio_gratis"
+      | "dominio_proprio"
+      | "";
     const comissao_centavos = Number(
       session.metadata?.comissao_afiliado ||
         (session.metadata?.comissao
@@ -71,6 +75,10 @@ export async function POST(request: Request) {
       comissao_centavos: Number.isFinite(comissao_centavos)
         ? comissao_centavos
         : undefined,
+      ...(tipo_dominio === "subdominio_gratis" ||
+      tipo_dominio === "dominio_proprio"
+        ? { tipo_dominio }
+        : {}),
     });
 
     return NextResponse.json({

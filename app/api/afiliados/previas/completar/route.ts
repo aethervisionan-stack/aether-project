@@ -18,6 +18,7 @@ export async function POST(request: Request) {
       whatsapp?: string;
       cidade?: string;
       dominio?: string;
+      tipo_dominio?: "subdominio_gratis" | "dominio_proprio";
       descricao?: string;
       corPrimaria?: string;
       corSecundaria?: string;
@@ -39,6 +40,7 @@ export async function POST(request: Request) {
       whatsapp: body.whatsapp,
       cidade: body.cidade,
       dominio: body.dominio,
+      tipo_dominio: body.tipo_dominio,
       descricao: body.descricao,
       corPrimaria: body.corPrimaria,
       corSecundaria: body.corSecundaria,

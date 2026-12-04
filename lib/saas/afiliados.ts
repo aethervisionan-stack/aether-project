@@ -1,17 +1,38 @@
 /** Affiliate / partner pricing & tracking helpers (pt-BR). */
 
+import type { TipoDominio } from "@/lib/saas/domain";
+
 export const AFILIADO_REF_KEY = "afiliado_ref";
 export const CONVITE_PARCEIRO_KEY = "convite_parceiro";
 export const AFILIADO_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
-/** Direct sale activation (no affiliate): R$ 150,00 */
+/** Direct sale activation with paid .com.br (no affiliate): R$ 150,00 */
 export const PRECO_ATIVACAO_DIRETO_CENTAVOS = 15_000;
 
-/** Affiliate sale activation: R$ 200,00 (R$ 50 platform + R$ 150 partner Pix) */
+/**
+ * Affiliate sale with paid .com.br (legacy / VIP path):
+ * R$ 200,00 (R$ 50 platform + R$ 150 partner Pix).
+ */
 export const PRECO_ATIVACAO_AFILIADO_CENTAVOS = 20_000;
 
-/** Base partner commission (VIP1–VIP2): R$ 150,00 */
+/** Base partner commission on paid .com.br (VIP1–VIP2): R$ 150,00 */
 export const COMISSAO_AFILIADO_CENTAVOS = 15_000;
+
+/** Free subdomain floor (affiliate): R$ 69,90 */
+export const PISO_ATIVACAO_SUBDOMINIO_CENTAVOS = 6_990;
+/** Platform retention on free subdomain */
+export const RETENCAO_SUBDOMINIO_CENTAVOS = 1_500;
+/** Affiliate profit at subdomain floor: R$ 54,90 */
+export const COMISSAO_SUBDOMINIO_PISO_CENTAVOS =
+  PISO_ATIVACAO_SUBDOMINIO_CENTAVOS - RETENCAO_SUBDOMINIO_CENTAVOS;
+
+/** Paid .com.br floor (affiliate): R$ 120,00 */
+export const PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS = 12_000;
+/** Platform retention on paid .com.br (Registro.br ~R$40 + fees) */
+export const RETENCAO_DOMINIO_PROPRIO_CENTAVOS = 5_000;
+/** Affiliate profit at .com.br floor: R$ 70,00 */
+export const COMISSAO_DOMINIO_PROPRIO_PISO_CENTAVOS =
+  PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS - RETENCAO_DOMINIO_PROPRIO_CENTAVOS;
 
 /** 1-level partner referral bonus: 10% of base commission = R$ 15,00 */
 export const BONUS_INDICACAO_PCT = 10;
@@ -379,11 +400,14 @@ export function gerarCodigoAfiliado(): string {
 export function pricingForAfiliadoRef(
   ref: string | null | undefined,
   vendasAtivadasDoParceiro = 0,
+  tipoDominio: TipoDominio = "dominio_proprio",
 ): {
   afiliadoAtivo: boolean;
+  tipoDominio: TipoDominio;
   ativacaoCentavos: number;
   mensalCentavos: number;
   comissaoCentavos: number;
+  retencaoPlataformaCentavos: number;
   vipNivel: VipNivel | null;
   ativacaoLabel: string;
   ativacaoDescricao: string;
@@ -392,33 +416,98 @@ export function pricingForAfiliadoRef(
 } {
   const codigo = normalizeAfiliadoCodigo(ref);
   const afiliadoAtivo = isAfiliadoCodigoAtivo(codigo);
+  const tipo: TipoDominio =
+    tipoDominio === "subdominio_gratis" ? "subdominio_gratis" : "dominio_proprio";
 
   if (afiliadoAtivo) {
     const vip = resolveVipNivel(vendasAtivadasDoParceiro);
-    const comissaoLabel = formatBRLFromCentavos(vip.comissaoCentavos);
+
+    if (tipo === "subdominio_gratis") {
+      const ativacaoCentavos = PISO_ATIVACAO_SUBDOMINIO_CENTAVOS;
+      const retencaoPlataformaCentavos = RETENCAO_SUBDOMINIO_CENTAVOS;
+      const comissaoCentavos = COMISSAO_SUBDOMINIO_PISO_CENTAVOS;
+      const preco = formatBRLFromCentavos(ativacaoCentavos);
+      const lucro = formatBRLFromCentavos(comissaoCentavos);
+      return {
+        afiliadoAtivo: true,
+        tipoDominio: tipo,
+        ativacaoCentavos,
+        mensalCentavos: PRECO_MENSAL_CENTAVOS,
+        comissaoCentavos,
+        retencaoPlataformaCentavos,
+        vipNivel: vip,
+        ativacaoLabel:
+          "Ativação + Endereço Gratuito Incluso (sualoja.vitrineapp.com.br) + SSL",
+        ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} no subdomínio grátis (plataforma retém R$ 15; você ${lucro}) e R$ 50/mês após 30 dias.`,
+        checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço grátis incluso + SSL). A mensalidade de R$ 50 começa em 30 dias no cartão.`,
+        bannerHtmlParts: {
+          preco,
+          detalhe:
+            "Endereço Gratuito Incluso (*.vitrineapp.com.br) + SSL — depois R$ 50/mês",
+        },
+      };
+    }
+
+    // Domínio .com.br: VIP commission + R$50 retention, never below floor R$120.
+    const retencaoPlataformaCentavos = RETENCAO_DOMINIO_PROPRIO_CENTAVOS;
+    const comissaoCentavos = Math.max(
+      COMISSAO_DOMINIO_PROPRIO_PISO_CENTAVOS,
+      vip.comissaoCentavos,
+    );
+    const ativacaoCentavos = Math.max(
+      PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,
+      comissaoCentavos + retencaoPlataformaCentavos,
+    );
+    const preco = formatBRLFromCentavos(ativacaoCentavos);
+    const comissaoLabel = formatBRLFromCentavos(comissaoCentavos);
     return {
       afiliadoAtivo: true,
-      ativacaoCentavos: PRECO_ATIVACAO_AFILIADO_CENTAVOS,
+      tipoDominio: tipo,
+      ativacaoCentavos,
       mensalCentavos: PRECO_MENSAL_CENTAVOS,
-      comissaoCentavos: vip.comissaoCentavos,
+      comissaoCentavos,
+      retencaoPlataformaCentavos,
       vipNivel: vip,
-      ativacaoLabel: "Ativação + Domínio .com.br (1º Ano Incluso) + Suporte Especializado",
-      ativacaoDescricao: `Via parceiro (${vip.nome}): ativação R$ 200 (domínio + taxas + comissão ${comissaoLabel}) e R$ 50/mês após 30 dias.`,
-      checkoutSubmitMessage:
-        "Hoje você paga R$ 200 (Ativação + Domínio .com.br 1º ano incluso + Suporte Especializado). A mensalidade de R$ 50 começa em 30 dias no cartão.",
+      ativacaoLabel:
+        "Ativação + Domínio Oficial Exclusivo .com.br (1º Ano) + Suporte",
+      ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} (domínio .com.br + taxas + comissão ${comissaoLabel}) e R$ 50/mês após 30 dias. Piso R$ 120.`,
+      checkoutSubmitMessage: `Hoje você paga ${preco} (Ativação + Domínio .com.br 1º ano + Suporte). A mensalidade de R$ 50 começa em 30 dias no cartão.`,
       bannerHtmlParts: {
-        preco: "R$ 200",
+        preco,
         detalhe:
-          "Ativação + Domínio .com.br (1º Ano Incluso) + Suporte Especializado — depois R$ 50/mês",
+          "Domínio Oficial Exclusivo .com.br (1º Ano) + Suporte — depois R$ 50/mês",
+      },
+    };
+  }
+
+  if (tipo === "subdominio_gratis") {
+    const ativacaoCentavos = PISO_ATIVACAO_SUBDOMINIO_CENTAVOS;
+    const preco = formatBRLFromCentavos(ativacaoCentavos);
+    return {
+      afiliadoAtivo: false,
+      tipoDominio: tipo,
+      ativacaoCentavos,
+      mensalCentavos: PRECO_MENSAL_CENTAVOS,
+      comissaoCentavos: 0,
+      retencaoPlataformaCentavos: RETENCAO_SUBDOMINIO_CENTAVOS,
+      vipNivel: null,
+      ativacaoLabel: "Ativação + endereço grátis incluso",
+      ativacaoDescricao: `Ativação ${preco} no subdomínio grátis (SSL incluso) e R$ 50/mês após 30 dias.`,
+      checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço grátis). A mensalidade de R$ 50 começa em 30 dias no cartão.`,
+      bannerHtmlParts: {
+        preco,
+        detalhe: "Endereço grátis *.vitrineapp.com.br + SSL — depois R$ 50/mês",
       },
     };
   }
 
   return {
     afiliadoAtivo: false,
+    tipoDominio: tipo,
     ativacaoCentavos: PRECO_ATIVACAO_DIRETO_CENTAVOS,
     mensalCentavos: PRECO_MENSAL_CENTAVOS,
     comissaoCentavos: 0,
+    retencaoPlataformaCentavos: RETENCAO_DOMINIO_PROPRIO_CENTAVOS,
     vipNivel: null,
     ativacaoLabel: "Ativação + registro do domínio",
     ativacaoDescricao: "Ativação R$ 150 (domínio incluso) e R$ 50/mês após 30 dias.",

@@ -11,8 +11,15 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
+import { DomainTipoSelector } from "@/components/saas/DomainTipoSelector";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
-import { sanitizeDomainSlug, toComBrDomain } from "@/lib/saas/domain";
+import {
+  inferTipoDominioFromFqdn,
+  parseTipoDominio,
+  resolveDominioFqdn,
+  sanitizeDomainSlug,
+  type TipoDominio,
+} from "@/lib/saas/domain";
 import {
   isPaletaPreset,
   paletteFromPreset,
@@ -50,6 +57,10 @@ export function PreviaCompletarWizard({
   const [dominio, setDominio] = useState(
     sanitizeDomainSlug(initialSite.dominio),
   );
+  const [tipoDominio, setTipoDominio] = useState<TipoDominio>(() => {
+    if (c.tipo_dominio) return parseTipoDominio(c.tipo_dominio);
+    return inferTipoDominioFromFqdn(initialSite.dominio);
+  });
   const [domainOk, setDomainOk] = useState(true);
   const [paletaPreset, setPaletaPreset] = useState<PaletaPreset>(
     isPaletaPreset(c.paletaPreset) ? c.paletaPreset : nicho.paletaPreset,
@@ -66,15 +77,17 @@ export function PreviaCompletarWizard({
   const canNext = useMemo(() => {
     if (step === 1) return nomeEmpresa.trim().length >= 2;
     if (step === 2) {
+      const slugOk =
+        sanitizeDomainSlug(dominio).length >= 2 &&
+        (tipoDominio === "subdominio_gratis" || domainOk);
       return (
         whatsapp.replace(/\D+/g, "").length >= 10 &&
         cidade.trim().length >= 2 &&
-        dominio.trim().length >= 2 &&
-        domainOk
+        slugOk
       );
     }
     return true;
-  }, [step, nomeEmpresa, whatsapp, cidade, dominio, domainOk]);
+  }, [step, nomeEmpresa, whatsapp, cidade, dominio, domainOk, tipoDominio]);
 
   async function finish() {
     setSaving(true);
@@ -89,7 +102,8 @@ export function PreviaCompletarWizard({
           descricao: descricao.trim(),
           whatsapp,
           cidade: cidade.trim(),
-          dominio: toComBrDomain(dominio),
+          dominio: resolveDominioFqdn(dominio, tipoDominio),
+          tipo_dominio: tipoDominio,
           corPrimaria,
           corSecundaria,
           paletaPreset,
@@ -200,15 +214,32 @@ export function PreviaCompletarWizard({
                   placeholder="São Paulo"
                 />
               </label>
+              <DomainTipoSelector
+                value={tipoDominio}
+                showAfiliadoEconomics
+                onChange={(tipo) => {
+                  setTipoDominio(tipo);
+                  setDomainOk(tipo === "subdominio_gratis");
+                }}
+              />
               <DomainAvailabilityField
                 value={dominio}
-                label="Domínio .com.br"
+                tipoDominio={tipoDominio}
+                label={
+                  tipoDominio === "subdominio_gratis"
+                    ? "Endereço da loja"
+                    : "Domínio .com.br"
+                }
                 onChange={(slug) => {
                   setDominio(slug);
-                  setDomainOk(false);
+                  setDomainOk(tipoDominio === "subdominio_gratis");
                 }}
                 onStatusChange={(status) => {
-                  setDomainOk(status.disponivel === true);
+                  setDomainOk(
+                    tipoDominio === "subdominio_gratis"
+                      ? Boolean(sanitizeDomainSlug(dominio))
+                      : status.disponivel === true,
+                  );
                 }}
               />
             </>

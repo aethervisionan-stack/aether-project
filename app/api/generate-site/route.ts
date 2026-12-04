@@ -32,10 +32,15 @@ import {
   resolveImageUrl,
 } from "@/lib/saas/site-images";
 import {
-  COMISSAO_AFILIADO_CENTAVOS,
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
+  pricingForAfiliadoRef,
 } from "@/lib/saas/afiliados";
+import {
+  parseTipoDominio,
+  resolveDominioFqdn,
+  sanitizeDomainSlug,
+} from "@/lib/saas/domain";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 import { normalizeHex, withContentDefaults } from "@/lib/saas/types";
@@ -60,10 +65,10 @@ export async function POST(request: Request) {
     const nomeEmpresa = String(form.get("nomeEmpresa") || "").trim();
     const whatsapp = String(form.get("whatsapp") || "").trim();
     const cidade = String(form.get("cidade") || "").trim();
-    const dominioBase = String(form.get("dominio") || "")
-      .trim()
-      .toLowerCase()
-      .replace(/\.com\.br$/i, "");
+    const dominioBase = sanitizeDomainSlug(String(form.get("dominio") || ""));
+    const tipoDominio = parseTipoDominio(
+      form.get("tipo_dominio") || form.get("tipoDominio") || "dominio_proprio",
+    );
     const descricao = String(form.get("descricao") || "").trim();
 
     const objetivoRaw = String(form.get("objetivo") || "orcamentos").trim();
@@ -478,7 +483,8 @@ export async function POST(request: Request) {
       conteudo = { ...conteudo, catalogo };
     }
 
-    const dominio = `${dominioBase}.com.br`;
+    const dominio = resolveDominioFqdn(dominioBase, tipoDominio);
+    const pricing = pricingForAfiliadoRef(afiliadoRef, 0, tipoDominio);
 
     // Auto-link to Supabase Auth user when already logged in (no “Salvar acesso” needed).
     const authUser = await getSupabaseAuthUser();
@@ -491,13 +497,14 @@ export async function POST(request: Request) {
     const conteudoOwned = withContentDefaults(
       {
         ...conteudo,
+        tipo_dominio: tipoDominio,
         ...(owner_id
           ? { owner_id, owner_email, owner_phone }
           : {}),
         ...(afiliadoAtivo
           ? {
               afiliado_ref: afiliadoRef,
-              comissao_afiliado_centavos: COMISSAO_AFILIADO_CENTAVOS,
+              comissao_afiliado_centavos: pricing.comissaoCentavos,
               comissao_status: "pendente" as const,
             }
           : {}),

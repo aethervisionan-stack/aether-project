@@ -154,6 +154,8 @@ export type ConteudoSite = {
   tokenWhatsappApi: string;
   /** Domain activation lifecycle after payment */
   dominio_status: "pendente" | "registrando" | "ativo" | "erro";
+  /** Free platform subdomain vs paid exclusive .com.br */
+  tipo_dominio: "subdominio_gratis" | "dominio_proprio";
   /** 6-digit client area access code (set on payment) */
   codigo_acesso: string;
   /** Next recurring charge date (YYYY-MM-DD) */
@@ -567,6 +569,21 @@ export function withContentDefaults(
         return v;
       }
       return "pendente";
+    })(),
+    tipo_dominio: (() => {
+      const rawTipo = String(
+        (raw as { tipo_dominio?: unknown } | null | undefined)?.tipo_dominio ||
+          "",
+      )
+        .trim()
+        .toLowerCase();
+      if (rawTipo === "subdominio_gratis" || rawTipo === "subdominio") {
+        return "subdominio_gratis" as const;
+      }
+      if (rawTipo === "dominio_proprio" || rawTipo === "com_br") {
+        return "dominio_proprio" as const;
+      }
+      return "dominio_proprio" as const;
     })(),
     codigo_acesso: (() => {
       const digits = String(raw?.codigo_acesso || "").replace(/\D+/g, "");
