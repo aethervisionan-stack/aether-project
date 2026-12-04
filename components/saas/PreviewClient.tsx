@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckoutModal } from "@/components/saas/CheckoutModal";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
+import { EconomiaAppsSimulator } from "@/components/saas/EconomiaAppsSimulator";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
 import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
 import { publishStorefrontSupportVisibility } from "@/components/saas/SupportChatWidget";
@@ -54,6 +55,10 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const isPending =
     site.status_pagamento === "pendente" ||
     site.status_pagamento === "cancelado";
+  const showEconomiaSimulator =
+    site.status_pagamento !== "ativo" &&
+    (liveContent.modoPrincipal === "loja" ||
+      liveContent.tipoSite === "completo");
 
   useEffect(() => {
     publishStorefrontSupportVisibility(site.status_pagamento === "ativo");
@@ -266,6 +271,8 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
   return (
     <>
+      {showEconomiaSimulator && <EconomiaAppsSimulator />}
+
       <div className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 text-slate-900 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <p className="text-sm text-slate-500">
