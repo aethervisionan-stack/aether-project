@@ -10,7 +10,9 @@ import {
   LogOut,
   MapPin,
   MessageCircle,
+  Phone,
   Plus,
+  Radar,
   RefreshCw,
   Snowflake,
   Store,
@@ -46,12 +48,14 @@ import {
 } from "@/lib/saas/afiliados";
 import {
   NICHOS_PREVIA,
+  parseNichoPreviaId,
   type NichoPreviaId,
 } from "@/lib/saas/previas";
 import {
   PALETAS_ALTA_CONVERSAO,
   type PaletaPreset,
 } from "@/lib/saas/personalization";
+import type { RadarCliente } from "@/lib/saas/radar-clientes";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 
 type PreviaListItem = {
@@ -323,6 +327,14 @@ export function AfiliadosClient() {
   const [previaCidade, setPreviaCidade] = useState("");
   const [lastPrevia, setLastPrevia] = useState<PreviaListItem | null>(null);
   const [dashTab, setDashTab] = useState<DashTab>("criar");
+  const [radarCidade, setRadarCidade] = useState("");
+  const [radarNichoSelect, setRadarNichoSelect] =
+    useState<NichoPreviaId>("restaurante");
+  const [radarNichoLivre, setRadarNichoLivre] = useState("");
+  const [radarLoading, setRadarLoading] = useState(false);
+  const [radarClientes, setRadarClientes] = useState<RadarCliente[]>([]);
+  const [radarSource, setRadarSource] = useState<string | null>(null);
+  const [radarActionKey, setRadarActionKey] = useState<string | null>(null);
 
   const referralLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
@@ -637,6 +649,129 @@ Qual prefere ver primeiro?`;
       setError(err instanceof Error ? err.message : "Falha ao criar prévia.");
     } finally {
       setPreviaCreating(false);
+    }
+  }
+
+  const radarNichoEfetivo = useMemo(() => {
+    const livre = radarNichoLivre.trim();
+    return livre || radarNichoSelect;
+  }, [radarNichoLivre, radarNichoSelect]);
+
+  async function buscarRadarClientes() {
+    setRadarLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/radar-clientes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cidade: radarCidade.trim(),
+          nicho: radarNichoEfetivo,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        source?: string;
+        clientes?: RadarCliente[];
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Falha no radar de clientes.");
+      }
+      setRadarClientes(data.clientes || []);
+      setRadarSource(data.source || null);
+      setNotice(
+        `${(data.clientes || []).length} cliente(s) encontrados em ${radarCidade.trim()}.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha no radar de clientes.",
+      );
+    } finally {
+      setRadarLoading(false);
+    }
+  }
+
+  function waDigits(phone: string): string {
+    const d = phone.replace(/\D/g, "");
+    if (!d) return "";
+    return d.startsWith("55") ? d : `55${d}`;
+  }
+
+  async function criarPreviaDeRadar(
+    cliente: RadarCliente,
+  ): Promise<PreviaListItem> {
+    const nichoId = parseNichoPreviaId(radarNichoSelect);
+    const palette =
+      PALETAS_ALTA_CONVERSAO.find(
+        (p) =>
+          p.id ===
+          (NICHOS_PREVIA.find((n) => n.id === nichoId)?.paletaPreset ||
+            "vermelho_apetite"),
+      ) || PALETAS_ALTA_CONVERSAO[0];
+
+    const res = await fetch("/api/afiliados/previas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nomeEmpresa: cliente.nome,
+        nichoId,
+        paletaPreset: palette.id,
+        corPrimaria: palette.primary,
+        corSecundaria: palette.secondary,
+        whatsapp: cliente.telefone || undefined,
+        cidade: radarCidade.trim() || undefined,
+      }),
+    });
+    const data = (await res.json()) as {
+      error?: string;
+      previa?: PreviaListItem;
+    };
+    if (!res.ok || !data.previa) {
+      throw new Error(data.error || "Falha ao criar prévia.");
+    }
+    return data.previa;
+  }
+
+  async function gerarPreviaRadar(cliente: RadarCliente, key: string) {
+    setRadarActionKey(key);
+    setError(null);
+    setNotice(null);
+    try {
+      const previa = await criarPreviaDeRadar(cliente);
+      setLastPrevia(previa);
+      setNotice(`Prévia de ${previa.nome_empresa} criada.`);
+      await loadMe();
+      setDashTab("previas");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao criar prévia.");
+    } finally {
+      setRadarActionKey(null);
+    }
+  }
+
+  async function chamarWhatsappRadar(cliente: RadarCliente, key: string) {
+    setRadarActionKey(key);
+    setError(null);
+    setNotice(null);
+    try {
+      const previa = await criarPreviaDeRadar(cliente);
+      setLastPrevia(previa);
+      const msg = whatsappMsgForPrevia(previa);
+      await copyText(`radar-wa-${key}`, msg);
+      const phone = waDigits(cliente.telefone);
+      const url = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+      setNotice(`Prévia criada · mensagem copiada · WhatsApp aberto.`);
+      await loadMe();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha ao chamar no WhatsApp.",
+      );
+    } finally {
+      setRadarActionKey(null);
     }
   }
 
@@ -1005,6 +1140,162 @@ Qual prefere ver primeiro?`;
                         Abrir Prévia Detalhada
                       </button>
                     </div>
+                  </div>
+
+                  <div className={`${card} p-5 sm:p-6`}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                          <Radar className="size-3.5" strokeWidth={1.5} aria-hidden />
+                          Locais sem site
+                        </p>
+                        <h3 className={`mt-1.5 text-[16px] font-semibold ${titleTight}`}>
+                          Radar de Clientes Locais
+                        </h3>
+                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                          Busque negócios na cidade e priorize quem ainda não tem site próprio.
+                        </p>
+                      </div>
+                      {radarSource ? (
+                        <span className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-zinc-500">
+                          {radarSource === "google_places"
+                            ? "Google Places"
+                            : radarSource === "overpass_gemini"
+                              ? "OSM + Gemini"
+                              : "Gemini"}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <label className="block text-[13px] text-zinc-500">
+                        Cidade
+                        <input
+                          value={radarCidade}
+                          onChange={(e) => setRadarCidade(e.target.value)}
+                          placeholder="Ex.: Campinas"
+                          className={`mt-1.5 ${inputApple}`}
+                          autoComplete="address-level2"
+                        />
+                      </label>
+                      <label className="block text-[13px] text-zinc-500">
+                        Nicho
+                        <select
+                          value={radarNichoSelect}
+                          onChange={(e) =>
+                            setRadarNichoSelect(e.target.value as NichoPreviaId)
+                          }
+                          className={`mt-1.5 ${inputApple}`}
+                        >
+                          {NICHOS_PREVIA.map((n) => (
+                            <option key={n.id} value={n.id}>
+                              {n.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <label className="mt-3 block text-[13px] text-zinc-500">
+                      Ou digite um nicho livre
+                      <input
+                        value={radarNichoLivre}
+                        onChange={(e) => setRadarNichoLivre(e.target.value)}
+                        placeholder="Ex.: academia, dentista, lava-rápido…"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={
+                        radarLoading ||
+                        radarCidade.trim().length < 2 ||
+                        !radarNichoEfetivo
+                      }
+                      onClick={() => void buscarRadarClientes()}
+                      className={`mt-4 w-full ${btnDark} disabled:opacity-50`}
+                    >
+                      {radarLoading ? (
+                        <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                      ) : (
+                        <Radar className="size-4" strokeWidth={1.5} aria-hidden />
+                      )}
+                      {radarLoading ? "Buscando…" : "Buscar"}
+                    </button>
+
+                    {radarClientes.length > 0 ? (
+                      <ul className="mt-4 space-y-3">
+                        {radarClientes.map((c, idx) => {
+                          const key = `${c.nome}-${idx}`;
+                          const busy = radarActionKey === key;
+                          return (
+                            <li
+                              key={key}
+                              className="rounded-2xl bg-[#F5F5F7] px-4 py-3"
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <p className={`text-[14px] font-semibold ${titleTight}`}>
+                                      {c.nome}
+                                    </p>
+                                    {c.semSiteProprio ? (
+                                      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                        Alta Chance
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  {c.endereco ? (
+                                    <p className="mt-1 flex items-start gap-1 text-[12px] text-zinc-500">
+                                      <MapPin className="mt-0.5 size-3 shrink-0" strokeWidth={1.5} aria-hidden />
+                                      <span>{c.endereco}</span>
+                                    </p>
+                                  ) : null}
+                                  {c.telefone ? (
+                                    <p className="mt-0.5 text-[12px] tabular-nums text-zinc-500">
+                                      {c.telefone}
+                                    </p>
+                                  ) : null}
+                                  {c.websiteAtual && !c.semSiteProprio ? (
+                                    <p className="mt-0.5 truncate text-[11px] text-zinc-400">
+                                      {c.websiteAtual}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              </div>
+                              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                                <button
+                                  type="button"
+                                  disabled={busy || Boolean(radarActionKey)}
+                                  onClick={() => void gerarPreviaRadar(c, key)}
+                                  className={`flex-1 ${btnGhost} disabled:opacity-50`}
+                                >
+                                  {busy ? (
+                                    <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} aria-hidden />
+                                  ) : (
+                                    <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
+                                  )}
+                                  Gerar Prévia
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy || Boolean(radarActionKey)}
+                                  onClick={() => void chamarWhatsappRadar(c, key)}
+                                  className={`flex-1 ${btnBlue} disabled:opacity-50`}
+                                >
+                                  {busy ? (
+                                    <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} aria-hidden />
+                                  ) : (
+                                    <Phone className="size-3.5" strokeWidth={1.5} aria-hidden />
+                                  )}
+                                  Chamar WhatsApp
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
                   </div>
 
                   <div className={`${card} p-5 sm:p-6`}>
