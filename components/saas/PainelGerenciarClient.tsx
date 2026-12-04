@@ -23,6 +23,7 @@ import {
   PersonalizarVisual,
   type EditStudioTab,
 } from "@/components/saas/PersonalizarVisual";
+import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
@@ -37,74 +38,45 @@ type MeResponse = {
   error?: string;
 };
 
-type Shortcut = {
+type ActionTile = {
   id: string;
   title: string;
   desc: string;
   tab: EditStudioTab;
   icon: typeof ShoppingBag;
   ajuda?: string;
-  section: "catalogo" | "identidade" | "pagamentos";
 };
 
-const EDIT_SHORTCUTS: Shortcut[] = [
+const ACTION_TILES: ActionTile[] = [
   {
-    id: "cardapio",
+    id: "catalogo",
     title: "Cardápio / Produtos",
     desc: "Itens, preços e categorias",
     tab: "catalogo",
     icon: ShoppingBag,
-    section: "catalogo",
   },
   {
-    id: "fotos",
-    title: "Fotos",
-    desc: "Galeria do site",
-    tab: "fotos",
-    icon: ImageIcon,
-    section: "identidade",
-  },
-  {
-    id: "logo",
-    title: "Logo",
-    desc: "Marca visual",
-    tab: "fotos",
-    icon: ImageIcon,
-    section: "identidade",
-  },
-  {
-    id: "cores",
-    title: "Cores",
-    desc: "Paleta de conversão",
+    id: "identidade",
+    title: "Identidade Visual",
+    desc: "Logo, fotos e paleta",
     tab: "visual",
     icon: Palette,
     ajuda: AJUDA.paletaConversao,
-    section: "identidade",
   },
   {
     id: "pix",
-    title: "Chave Pix",
-    desc: "Recebimento da loja",
+    title: "Pagamentos",
+    desc: "Chave Pix e carteira",
     tab: "textos",
     icon: WalletCards,
     ajuda: AJUDA.chavePixCarteira,
-    section: "pagamentos",
   },
   {
-    id: "endereco",
-    title: "Endereço",
-    desc: "Localização no site",
+    id: "local",
+    title: "Local & Horários",
+    desc: "Endereço e funcionamento",
     tab: "textos",
     icon: MapPin,
-    section: "pagamentos",
-  },
-  {
-    id: "horarios",
-    title: "Horários",
-    desc: "Funcionamento",
-    tab: "textos",
-    icon: Clock3,
-    section: "pagamentos",
   },
 ];
 
@@ -113,47 +85,6 @@ function formatDateBR(iso: string | undefined): string {
   const [y, m, d] = iso.split("-");
   if (!y || !m || !d) return iso;
   return `${d}/${m}/${y}`;
-}
-
-const card = "rounded-xl border border-zinc-800/80 bg-[#0F1015]";
-const sectionLabel =
-  "text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-500";
-const emerald = "text-[#10B981]";
-const gold = "text-[#D4AF37]";
-
-function ShortcutGrid({
-  items,
-  onOpen,
-}: {
-  items: Shortcut[];
-  onOpen: (tab: EditStudioTab) => void;
-}) {
-  return (
-    <div className="mt-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-      {items.map((item) => {
-        const Icon = item.icon;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onOpen(item.tab)}
-            className={`${card} flex min-h-[4.5rem] items-center gap-3 p-4 text-left transition hover:border-zinc-700 active:scale-[0.99]`}
-          >
-            <span className="rounded-lg border border-zinc-800 bg-black/40 p-3 text-zinc-300">
-              <Icon className="size-5" strokeWidth={1.5} aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-sm font-medium text-zinc-100">
-                {item.title}
-                {item.ajuda ? <AjudaTooltip texto={item.ajuda} /> : null}
-              </span>
-              <span className="mt-0.5 block text-xs text-zinc-500">{item.desc}</span>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 export function PainelGerenciarClient() {
@@ -305,59 +236,66 @@ export function PainelGerenciarClient() {
     }
   }
 
+  const logoutBtn = (
+    <button
+      type="button"
+      onClick={() => void logout()}
+      className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+    >
+      <LogOut className="size-3.5" strokeWidth={1.5} aria-hidden />
+      <span className="hidden sm:inline">Sair</span>
+    </button>
+  );
+
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-zinc-500">
-        <Loader2 className="size-6 animate-spin text-zinc-400" strokeWidth={1.5} />
-      </div>
+      <>
+        <VitrineShellHeader active="painel" trailing={logoutBtn} />
+        <div className="flex min-h-[50vh] items-center justify-center text-zinc-500">
+          <Loader2 className="size-6 animate-spin text-zinc-400" strokeWidth={1.5} />
+        </div>
+      </>
     );
   }
 
   if (emptySites) {
     return (
-      <div className="mx-auto max-w-md space-y-5">
-        <div className={`${card} p-6 text-center sm:p-8`}>
-          <p className={sectionLabel}>Painel operacional</p>
-          <h2 className="mt-3 text-xl font-semibold tracking-tight text-zinc-50">
-            Nenhum site vinculado a esta conta
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-zinc-500">
-            Crie seu primeiro site institucional ou loja na Vitrine — com você
-            logado, o projeto entra automaticamente no painel.
-          </p>
-          <Link
-            href="/"
-            className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-900 transition hover:bg-white"
-          >
-            Criar primeiro site ou loja
-          </Link>
-          <Link
-            href="/"
-            className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-zinc-800 bg-transparent px-4 py-3 text-sm font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
-          >
-            Voltar ao início
-          </Link>
-        </div>
-      </div>
+      <>
+        <VitrineShellHeader active="painel" trailing={logoutBtn} />
+        <main className={vt.main}>
+          <div className={`${vt.card} mx-auto max-w-md text-center`}>
+            <h2 className={vt.title}>Nenhum site vinculado</h2>
+            <p className={`mt-2 ${vt.subtitle}`}>
+              Crie seu primeiro site institucional ou loja na Vitrine — com você
+              logado, o projeto entra automaticamente no painel.
+            </p>
+            <Link href="/" className={`mt-6 w-full ${vt.btnDark}`}>
+              Criar primeiro site ou loja
+            </Link>
+          </div>
+        </main>
+      </>
     );
   }
 
   if (error || !site || !content) {
     return (
-      <div className={`${card} mx-auto max-w-md p-6 text-center`}>
-        <p className="text-sm text-red-300">{error || "Não autenticado."}</p>
-        <div className="mt-4 flex flex-col gap-2">
-          <Link
-            href="/painel"
-            className="text-sm font-medium text-zinc-200 underline underline-offset-2"
-          >
-            Ir para o login
-          </Link>
-          <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-300">
-            Voltar ao início
-          </Link>
-        </div>
-      </div>
+      <>
+        <VitrineShellHeader active="painel" trailing={logoutBtn} />
+        <main className={vt.main}>
+          <div className={`${vt.card} mx-auto max-w-md text-center`}>
+            <p className="text-sm text-red-600">{error || "Não autenticado."}</p>
+            <div className="mt-4 flex flex-col gap-2">
+              <Link href="/painel" className="text-sm font-medium text-zinc-900 underline underline-offset-2">
+                Ir para o login
+              </Link>
+              <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-800">
+                Voltar ao início
+              </Link>
+            </div>
+          </div>
+        </main>
+      </>
     );
   }
 
@@ -383,78 +321,62 @@ export function PainelGerenciarClient() {
     );
   }
 
-  const catalogoItems = EDIT_SHORTCUTS.filter((s) => s.section === "catalogo");
-  const identidadeItems = EDIT_SHORTCUTS.filter((s) => s.section === "identidade");
-  const pagamentoItems = EDIT_SHORTCUTS.filter((s) => s.section === "pagamentos");
-
   return (
     <>
       {saveFlash && (
         <div
           role="status"
-          className="fixed left-1/2 top-4 z-[100] w-[min(92vw,24rem)] -translate-x-1/2 rounded-xl border border-[#10B981]/40 bg-[#0F1015] px-4 py-3 text-center text-sm font-medium text-[#10B981] shadow-lg"
+          className="fixed left-1/2 top-4 z-[100] w-[min(92vw,24rem)] -translate-x-1/2 rounded-full border border-emerald-200 bg-white px-4 py-3 text-center text-sm font-medium text-emerald-700 shadow-[0_2px_20px_rgba(0,0,0,0.08)]"
         >
           Alterações salvas no ar
         </div>
       )}
 
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className={sectionLabel}>
-            Vitrine · {authMode === "demo" ? "Demo" : "Painel"}
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
-            {site.nome_empresa}
-          </h1>
-        </div>
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-zinc-800/80 bg-[#0F1015] px-3 py-2 text-sm font-medium text-zinc-300 transition hover:border-zinc-700"
-        >
-          <LogOut className="size-4" strokeWidth={1.5} aria-hidden />
-          Sair
-        </button>
-      </header>
+      <VitrineShellHeader active="painel" trailing={logoutBtn} />
 
-      {sites.length > 1 && (
-        <div className="mb-6 flex flex-wrap gap-2">
-          {sites.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setSite(s)}
-              className={`min-h-9 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                s.id === site.id
-                  ? "border border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#D4AF37]"
-                  : "border border-zinc-800/80 bg-[#0F1015] text-zinc-400 hover:border-zinc-700"
-              }`}
-            >
-              {s.nome_empresa}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="space-y-10">
-        {/* Visão Geral */}
-        <section className="space-y-4">
-          <div>
-            <p className={sectionLabel}>Seção</p>
-            <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-100">
-              Visão Geral
-            </h2>
+      <main className={vt.main}>
+        {/* Top: title + hero */}
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className={vt.label}>
+                {authMode === "demo" ? "Demo" : "Painel"} · Vitrine
+              </p>
+              <h1 className={`mt-1 ${vt.title}`}>{site.nome_empresa}</h1>
+              <p className={`mt-1 ${vt.subtitle}`}>
+                Modo {isLoja ? "Loja Completa" : "Site Vitrine"}
+                <AjudaTooltip texto={AJUDA.siteVitrineVsLoja} className="ml-1" />
+              </p>
+            </div>
+            {sites.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {sites.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSite(s)}
+                    className={`h-9 rounded-full px-3 text-xs font-semibold transition ${
+                      s.id === site.id
+                        ? "bg-[#18181B] text-white"
+                        : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
+                    }`}
+                  >
+                    {s.nome_empresa}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {!isActive && (
-            <div className={`${card} border-[#D4AF37]/25 p-5 sm:p-6`}>
-              <p className={`text-xs font-medium uppercase tracking-[0.16em] ${gold}`}>
+            <div className={`${vt.card} border-amber-200/80`}>
+              <p className="text-[13px] font-medium text-amber-700">
                 Domínio oficial
               </p>
-              <h3 className="mt-2 text-lg font-semibold tracking-tight text-zinc-50">
+              <h3 className="mt-1 text-lg font-semibold tracking-tight text-zinc-900">
                 Prévia pronta — ative o domínio .com.br
               </h3>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-500">
+              <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
                 A ativação libera o endereço oficial, SSL e o plano mensal com 30
                 dias de trial.
               </p>
@@ -462,7 +384,7 @@ export function PainelGerenciarClient() {
                 type="button"
                 disabled={stripeLoading}
                 onClick={() => void startStripeCheckout()}
-                className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#10B981] px-4 py-2.5 text-sm font-semibold text-[#04140e] transition hover:brightness-110 disabled:opacity-60 sm:w-auto"
+                className={`mt-4 ${vt.btnDark}`}
               >
                 {stripeLoading ? (
                   <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
@@ -470,230 +392,211 @@ export function PainelGerenciarClient() {
                 Ativar domínio oficial
               </button>
               {stripeError && (
-                <p className="mt-3 rounded-lg border border-red-900/50 bg-red-950/40 px-3 py-2 text-sm text-red-200">
+                <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                   {stripeError}
                 </p>
               )}
             </div>
           )}
 
-          <div className={`${card} p-5 sm:p-6`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className={`inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] ${emerald}`}>
-                <span className="size-1.5 rounded-full bg-[#10B981]" aria-hidden />
-                Online e seguro
-                <AjudaTooltip texto={AJUDA.sslSeguranca} />
-              </div>
-              <span
-                className={`text-[11px] font-medium uppercase tracking-wide ${
-                  isActive ? emerald : "text-zinc-500"
-                }`}
-              >
-                {planLabel}
-              </span>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+          <section className={vt.hero}>
+            <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-sm text-zinc-500">
-                  Modo {isLoja ? "Loja Completa" : "Site Vitrine"}{" "}
-                  <AjudaTooltip texto={AJUDA.siteVitrineVsLoja} className="ml-1" />
-                </p>
-                <p className="mt-1 font-mono text-lg text-zinc-100 sm:text-xl">
+                <div className="inline-flex items-center gap-2 text-[13px] font-medium text-white/60">
+                  <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
+                  Online e seguro
+                  <AjudaTooltip texto={AJUDA.sslSeguranca} />
+                </div>
+                <p className="mt-3 font-mono text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
                   {publicLabel}
                 </p>
-                <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-                  <span className="inline-flex items-center gap-1">
-                    Domínio .com.br
-                    <AjudaTooltip texto={AJUDA.dominioComBr} />
-                  </span>
-                  <span>·</span>
-                  <span>
-                    {content.dominio_status || (isActive ? "ativo" : "pendente")}
-                  </span>
+                <p className="mt-2 text-[13px] text-white/45">
+                  Domínio .com.br
+                  <AjudaTooltip texto={AJUDA.dominioComBr} className="ml-1" />
+                  {" · "}
+                  {content.dominio_status || (isActive ? "ativo" : "pendente")}
+                  {" · "}
+                  <span className="tabular-nums">{planLabel}</span>
                 </p>
               </div>
-              <a
-                href={siteUrl}
-                target={isActive ? "_blank" : undefined}
-                rel={isActive ? "noreferrer" : undefined}
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-100 transition hover:border-zinc-600"
-              >
-                <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
-                Abrir
-              </a>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={siteUrl}
+                  target={isActive ? "_blank" : undefined}
+                  rel={isActive ? "noreferrer" : undefined}
+                  className={vt.btnLight}
+                >
+                  <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
+                  Abrir Site
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void copyLink(siteUrl)}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-[15px] font-medium text-white transition hover:bg-white/15"
+                >
+                  {copied ? (
+                    <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                  ) : (
+                    <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                  )}
+                  {copied ? "Copiado" : "Copiar"}
+                </button>
+                <button
+                  type="button"
+                  onClick={shareWhatsApp}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-[15px] font-medium text-white transition hover:bg-white/15"
+                >
+                  <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
+                  WhatsApp
+                </button>
+              </div>
             </div>
-          </div>
+          </section>
+        </div>
 
-          <div className={`${card} p-5 sm:p-6`}>
-            <p className={sectionLabel}>Divulgação</p>
-            <h3 className="mt-2 text-base font-medium text-zinc-100">
-              Compartilhe o link e receba pedidos
-            </h3>
-            <p className="mt-1 break-all font-mono text-sm text-zinc-500">
-              {publicLabel}
+        {/* Middle: 2×2 actions */}
+        <section className="space-y-4">
+          <div>
+            <h2 className={vt.sectionTitle}>Ações rápidas</h2>
+            <p className={`mt-1 ${vt.subtitle}`}>
+              Edite catálogo, visual, pagamentos e local — alterações salvam ao vivo.
             </p>
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => void copyLink(siteUrl)}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 text-sm font-medium text-zinc-100"
-              >
-                {copied ? (
-                  <Check className="size-4 text-[#10B981]" strokeWidth={1.5} aria-hidden />
-                ) : (
-                  <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                )}
-                {copied ? "Link copiado" : "Copiar link"}
-              </button>
-              <button
-                type="button"
-                onClick={shareWhatsApp}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-[#10B981]/40 bg-[#10B981]/10 px-4 text-sm font-semibold text-[#10B981]"
-              >
-                <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                WhatsApp
-              </button>
-            </div>
           </div>
-        </section>
-
-        {/* Catálogo & Operação */}
-        <section>
-          <p className={sectionLabel}>Seção</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-100">
-            Catálogo &amp; Operação
-          </h2>
-          <p className="mt-1 text-sm text-zinc-500">
-            Produtos e cardápio — alterações salvam ao vivo.
-          </p>
-          <ShortcutGrid items={catalogoItems} onOpen={openStudio} />
-        </section>
-
-        {/* Identidade Visual */}
-        <section>
-          <p className={sectionLabel}>Seção</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-100">
-            Identidade Visual
-          </h2>
-          <p className="mt-1 text-sm text-zinc-500">
-            Logo, fotos e paleta de conversão.
-          </p>
-          <ShortcutGrid items={identidadeItems} onOpen={openStudio} />
-        </section>
-
-        {/* Pagamentos & Logística */}
-        <section>
-          <p className={sectionLabel}>Seção</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-100">
-            Pagamentos &amp; Logística
-          </h2>
-          <p className="mt-1 text-sm text-zinc-500">
-            Pix, endereço e horários de atendimento.
-          </p>
-          <ShortcutGrid items={pagamentoItems} onOpen={openStudio} />
+          <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
+            {ACTION_TILES.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => openStudio(item.tab)}
+                  className={`${vt.card} flex min-h-[5.5rem] items-center gap-4 p-5 text-left transition hover:border-zinc-300 active:scale-[0.99] sm:p-6`}
+                >
+                  <span className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] p-3 text-zinc-700">
+                    <Icon className="size-5" strokeWidth={1.5} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 text-[15px] font-semibold text-zinc-900">
+                      {item.title}
+                      {item.ajuda ? <AjudaTooltip texto={item.ajuda} /> : null}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] text-zinc-500">
+                      {item.desc}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
           {isLoja && (
-            <div className={`${card} mt-4 p-5 sm:p-6`}>
-              <h3 className="flex items-center gap-2 text-base font-medium text-zinc-100">
+            <div className={vt.card}>
+              <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
+                <WalletCards className="size-4" strokeWidth={1.5} aria-hidden />
                 Carteira de recebimento
                 <AjudaTooltip texto={AJUDA.chavePixCarteira} />
               </h3>
-              <p className="mt-1 text-sm text-zinc-500">
+              <p className={`mt-1 ${vt.subtitle}`}>
                 CPF/CNPJ, razão social e e-mail geram o{" "}
-                <code className="text-zinc-300">asaas_wallet_id</code>.
+                <code className="text-zinc-700">asaas_wallet_id</code>.
               </p>
-              <dl className="mt-4 grid gap-3 text-sm text-zinc-400 sm:grid-cols-2">
+              <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wide text-zinc-600">
-                    Documento
-                  </dt>
-                  <dd className="mt-0.5 font-mono text-zinc-100">
+                  <dt className={vt.label}>Documento</dt>
+                  <dd className="mt-1 font-mono tabular-nums text-zinc-900">
                     {content.lojista_cpf_cnpj || "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wide text-zinc-600">
-                    E-mail
-                  </dt>
-                  <dd className="mt-0.5 text-zinc-100">
+                  <dt className={vt.label}>E-mail</dt>
+                  <dd className="mt-1 text-zinc-900">
                     {content.lojista_email || "—"}
                   </dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-[11px] uppercase tracking-wide text-zinc-600">
-                    Razão social
-                  </dt>
-                  <dd className="mt-0.5 text-zinc-100">
+                  <dt className={vt.label}>Razão social</dt>
+                  <dd className="mt-1 text-zinc-900">
                     {content.lojista_razao_social || "—"}
                   </dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-[11px] uppercase tracking-wide text-zinc-600">
-                    asaas_wallet_id
-                  </dt>
-                  <dd className={`mt-0.5 break-all font-mono ${emerald}`}>
+                  <dt className={vt.label}>asaas_wallet_id</dt>
+                  <dd className="mt-1 break-all font-mono text-sm text-zinc-900">
                     {content.asaas_wallet_id || "ainda não criado"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wide text-zinc-600">
-                    Comissão da plataforma
-                  </dt>
-                  <dd className={`mt-0.5 font-medium ${emerald}`}>0%</dd>
+                  <dt className={vt.label}>Comissão da plataforma</dt>
+                  <dd className="mt-1 font-medium tabular-nums text-zinc-900">0%</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wide text-zinc-600">
-                    Taxa Pix (banco)
-                  </dt>
-                  <dd className="mt-0.5 tabular-nums text-zinc-100">
+                  <dt className={vt.label}>Taxa Pix (banco)</dt>
+                  <dd className="mt-1 tabular-nums text-zinc-900">
                     R$ 1,99 por pedido
                   </dd>
                 </div>
-                <div className="sm:col-span-2 rounded-lg border border-zinc-800 bg-black/30 px-3 py-2 text-xs leading-relaxed text-zinc-500">
-                  Você recebe{" "}
-                  <strong className="font-medium text-zinc-200">
-                    produtos − R$ 1,99
-                  </strong>
-                  . A master retém o{" "}
-                  <strong className="font-medium text-zinc-200">
-                    frete 99 + R$ 1,99
-                  </strong>{" "}
-                  (taxa Pix padrão).{" "}
-                  <span className="inline-flex items-center gap-1">
-                    99Entrega
-                    <AjudaTooltip texto={AJUDA.entrega99} />
-                  </span>
-                </div>
               </dl>
+              <p className="mt-4 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-500">
+                Você recebe{" "}
+                <strong className="font-medium text-zinc-800">
+                  produtos − R$ 1,99
+                </strong>
+                . A master retém o{" "}
+                <strong className="font-medium text-zinc-800">
+                  frete 99 + R$ 1,99
+                </strong>{" "}
+                (taxa Pix padrão).{" "}
+                <span className="inline-flex items-center gap-1">
+                  99Entrega
+                  <AjudaTooltip texto={AJUDA.entrega99} />
+                </span>
+              </p>
               <button
                 type="button"
                 onClick={() => openStudio("textos")}
-                className="mt-4 min-h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-100 transition hover:border-zinc-600"
+                className={`mt-4 ${vt.btnGhost}`}
               >
                 Editar carteira no studio
               </button>
             </div>
           )}
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => openStudio("fotos")}
+              className={vt.btnGhost}
+            >
+              <ImageIcon className="size-4" strokeWidth={1.5} aria-hidden />
+              Fotos &amp; logo
+            </button>
+            <button
+              type="button"
+              onClick={() => openStudio("textos")}
+              className={vt.btnGhost}
+            >
+              <Clock3 className="size-4" strokeWidth={1.5} aria-hidden />
+              Horários
+            </button>
+          </div>
         </section>
 
-        {/* Assinatura & Domínio */}
-        <section className={`${card} p-5 sm:p-6`}>
-          <p className={sectionLabel}>Seção</p>
-          <div className="mt-1 flex flex-wrap items-start justify-between gap-4">
+        {/* Base: assinatura / domínio */}
+        <section className={vt.card}>
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-zinc-100">
+              <h2 className={`flex items-center gap-2 ${vt.sectionTitle}`}>
                 Assinatura &amp; Domínio
                 <AjudaTooltip texto={AJUDA.dominioComBr} />
               </h2>
-              <p className="mt-3 flex items-center gap-2 text-sm text-zinc-400">
-                <CalendarClock className="size-4 text-zinc-500" strokeWidth={1.5} aria-hidden />
+              <p className="mt-3 flex items-center gap-2 text-sm text-zinc-600">
+                <CalendarClock className="size-4 text-zinc-400" strokeWidth={1.5} aria-hidden />
                 Próxima cobrança de R$ 50:{" "}
-                <strong className="font-medium tabular-nums text-zinc-100">
+                <strong className="font-medium tabular-nums text-zinc-900">
                   {formatDateBR(content.assinatura_proxima_cobranca)}
                 </strong>
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-[13px] text-zinc-500">
                 Status:{" "}
                 {content.assinatura_status || (isActive ? "ativa" : "pendente")} ·
                 Domínio{" "}
@@ -708,18 +611,48 @@ export function PainelGerenciarClient() {
                   "Portal Stripe/Asaas em breve. Por enquanto este botão é um stub.",
                 )
               }
-              className="min-h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-100 transition hover:border-zinc-600"
+              className={vt.btnGhost}
             >
               Gerenciar / Cancelar
             </button>
           </div>
           {portalMsg && (
-            <p className="mt-3 rounded-lg border border-zinc-700 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-400">
+            <p className="mt-4 rounded-xl bg-[#F5F5F7] px-3 py-2 text-sm text-zinc-500">
               {portalMsg}
             </p>
           )}
+          <div className="mt-6 overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-zinc-200 text-[12px] font-medium text-zinc-500">
+                  <th className="pb-3 pr-4">Item</th>
+                  <th className="pb-3 pr-4">Valor</th>
+                  <th className="pb-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="text-zinc-900">
+                <tr className="border-b border-zinc-100">
+                  <td className="py-3.5 pr-4">Plano mensal</td>
+                  <td className="py-3.5 pr-4 tabular-nums">R$ 50,00</td>
+                  <td className="py-3.5">{planLabel}</td>
+                </tr>
+                <tr className="border-b border-zinc-100">
+                  <td className="py-3.5 pr-4">Domínio .com.br</td>
+                  <td className="py-3.5 pr-4 font-mono text-[13px]">{publicLabel}</td>
+                  <td className="py-3.5">
+                    {content.dominio_status || (isActive ? "ativo" : "pendente")}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-3.5 pr-4">SSL</td>
+                  <td className="py-3.5 pr-4">Incluso</td>
+                  <td className="py-3.5">{isActive ? "ativo" : "na prévia"}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
-      </div>
+      </main>
 
       <PersonalizarVisual
         site={site}

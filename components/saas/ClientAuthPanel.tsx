@@ -2,6 +2,7 @@
 
 import { Loader2, Mail, Phone, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
+import { vt } from "@/components/saas/VitrineShell";
 import {
   authRedirectTo,
   createSupabaseBrowserClient,
@@ -133,7 +134,9 @@ export function ClientAuthPanel({
       });
       if (err) throw err;
       setStep("phone_code");
-      setMessage("Enviamos um SMS com o código (configure Phone Auth no Supabase).");
+      setMessage(
+        "Enviamos um SMS com o código (configure Phone Auth no Supabase).",
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -183,23 +186,17 @@ export function ClientAuthPanel({
   }
 
   return (
-    <div
-      className={
-        compact
-          ? "space-y-3"
-          : "space-y-4 rounded-3xl border border-white/10 bg-[#0c2744]/80 p-5 sm:p-6"
-      }
-    >
+    <div className={compact ? "space-y-3" : `${vt.card} space-y-4`}>
       {!compact && (
         <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-200">
-            <Sparkles className="size-3.5" aria-hidden />
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-[#F5F5F7] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
+            <Sparkles className="size-3.5" strokeWidth={1.5} aria-hidden />
             Acesso seguro
           </div>
-          <h2 className="text-xl font-semibold tracking-tight text-white">
+          <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
             {title}
           </h2>
-          <p className="mt-1 text-sm text-slate-300">{subtitle}</p>
+          <p className={`mt-1 ${vt.subtitle}`}>{subtitle}</p>
         </div>
       )}
 
@@ -209,10 +206,10 @@ export function ClientAuthPanel({
             type="button"
             disabled={loading}
             onClick={() => void google()}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-bold text-slate-900 transition hover:bg-slate-100 disabled:opacity-70"
+            className={`w-full ${vt.btnDark}`}
           >
             {loading ? (
-              <Loader2 className="size-4 animate-spin" />
+              <Loader2 className="size-4 animate-spin" strokeWidth={1.5} />
             ) : (
               <span className="text-base" aria-hidden>
                 G
@@ -221,7 +218,7 @@ export function ClientAuthPanel({
             Continuar com Google
           </button>
 
-          <div className="relative py-1 text-center text-[11px] uppercase tracking-wider text-slate-500">
+          <div className="relative py-1 text-center text-[11px] uppercase tracking-wider text-zinc-400">
             <span className="bg-transparent px-2">ou e-mail</span>
           </div>
 
@@ -231,21 +228,21 @@ export function ClientAuthPanel({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="voce@email.com"
-              className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-[#081a2e] px-3 py-3 text-sm text-white outline-none placeholder:text-slate-500"
+              className={`min-w-0 flex-1 ${vt.input}`}
               disabled={loading}
             />
             <button
               type="button"
               disabled={loading || !email.includes("@")}
               onClick={() => void sendEmailOtp()}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-400 px-3 py-3 text-sm font-bold text-[#062018] disabled:opacity-60"
+              className={vt.btnGhost}
             >
-              <Mail className="size-4" aria-hidden />
+              <Mail className="size-4" strokeWidth={1.5} aria-hidden />
               Enviar
             </button>
           </div>
 
-          <div className="relative py-1 text-center text-[11px] uppercase tracking-wider text-slate-500">
+          <div className="relative py-1 text-center text-[11px] uppercase tracking-wider text-zinc-400">
             <span className="bg-transparent px-2">ou SMS / WhatsApp</span>
           </div>
 
@@ -254,16 +251,16 @@ export function ClientAuthPanel({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+55 11 99999-8888"
-              className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-[#081a2e] px-3 py-3 text-sm text-white outline-none placeholder:text-slate-500"
+              className={`min-w-0 flex-1 ${vt.input}`}
               disabled={loading}
             />
             <button
               type="button"
               disabled={loading || phone.replace(/\D/g, "").length < 10}
               onClick={() => void sendPhoneOtp()}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-emerald-300/30 bg-emerald-400/15 px-3 py-3 text-sm font-bold text-emerald-100 disabled:opacity-60"
+              className={vt.btnGhost}
             >
-              <Phone className="size-4" aria-hidden />
+              <Phone className="size-4" strokeWidth={1.5} aria-hidden />
               SMS
             </button>
           </div>
@@ -272,7 +269,7 @@ export function ClientAuthPanel({
 
       {(step === "email_code" || step === "phone_code") && (
         <div className="space-y-3">
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-zinc-500">
             Digite o código de 6 dígitos enviado.
           </p>
           <input
@@ -282,7 +279,7 @@ export function ClientAuthPanel({
             }
             inputMode="numeric"
             placeholder="••••••"
-            className="w-full rounded-2xl border border-white/10 bg-[#081a2e] px-3 py-3 font-mono text-lg tracking-[0.35em] text-white outline-none"
+            className={`${vt.input} font-mono text-lg tracking-[0.35em]`}
             disabled={loading}
           />
           <div className="flex gap-2">
@@ -294,7 +291,7 @@ export function ClientAuthPanel({
                 setOtp("");
                 setMessage(null);
               }}
-              className="rounded-2xl border border-white/10 px-4 py-3 text-sm font-semibold text-slate-200"
+              className={vt.btnGhost}
             >
               Voltar
             </button>
@@ -304,10 +301,10 @@ export function ClientAuthPanel({
               onClick={() =>
                 void (step === "email_code" ? verifyEmail() : verifyPhone())
               }
-              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-400 px-4 py-3 text-sm font-bold text-[#062018] disabled:opacity-60"
+              className={`flex-1 ${vt.btnDark}`}
             >
               {loading ? (
-                <Loader2 className="size-4 animate-spin" />
+                <Loader2 className="size-4 animate-spin" strokeWidth={1.5} />
               ) : (
                 "Confirmar código"
               )}
@@ -317,12 +314,12 @@ export function ClientAuthPanel({
       )}
 
       {message && (
-        <p className="rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-sm text-emerald-100">
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           {message}
         </p>
       )}
       {error && (
-        <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
         </p>
       )}

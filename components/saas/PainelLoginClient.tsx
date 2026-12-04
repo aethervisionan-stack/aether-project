@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
+import { vt } from "@/components/saas/VitrineShell";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 
 export function PainelLoginClient() {
@@ -50,8 +51,8 @@ export function PainelLoginClient() {
     <div className="mx-auto w-full max-w-md space-y-4">
       <ClientAuthPanel
         nextPath="/painel/gerenciar"
-        title="Área do Cliente"
-        subtitle="Entre com Google, e-mail (OTP) ou SMS. Seu painel carrega os sites vinculados à sua conta."
+        title="Entrar no painel"
+        subtitle="Google, e-mail (OTP) ou SMS. Seu painel carrega os sites vinculados à sua conta."
         onAuthenticated={() => {
           router.replace("/painel/gerenciar");
           router.refresh();
@@ -59,7 +60,7 @@ export function PainelLoginClient() {
       />
 
       {error && (
-        <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </p>
       )}
@@ -68,18 +69,17 @@ export function PainelLoginClient() {
         type="button"
         disabled={demoLoading}
         onClick={() => void demoLogin()}
-        className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-xs font-medium text-slate-400 transition hover:bg-white/10 hover:text-slate-200 disabled:opacity-70"
+        className={`w-full ${vt.btnGhost} text-zinc-500`}
       >
         {demoLoading ? (
           <span className="inline-flex items-center gap-2">
-            <Loader2 className="size-3.5 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} />
             Entrando em demonstração…
           </span>
         ) : (
           "Entrar em modo demonstração (Testes)"
         )}
       </button>
-
     </div>
   );
 }

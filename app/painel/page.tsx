@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { PainelBackHome } from "@/components/saas/PainelBackHome";
 import { PainelLoginClient } from "@/components/saas/PainelLoginClient";
+import { VitrinePageShell, vt } from "@/components/saas/VitrineShell";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
@@ -14,10 +14,10 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#070709",
+  themeColor: "#F5F5F7",
   width: "device-width",
   initialScale: 1,
-  colorScheme: "dark",
+  colorScheme: "light",
 };
 
 export const metadata: Metadata = {
@@ -32,21 +32,22 @@ export default async function PainelLoginPage() {
   if (session?.siteId) redirect("/painel/gerenciar");
 
   return (
-    <div
-      lang="pt-BR"
-      className={`${sans.variable} min-h-screen bg-[#070709] font-[family-name:var(--font-painel-sans)] text-zinc-100 antialiased`}
+    <VitrinePageShell
+      fontClassName={`${sans.variable} font-[family-name:var(--font-painel-sans)]`}
+      active="painel"
     >
-      <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10 sm:px-6">
-        <div className="mb-6 flex flex-col items-center gap-3">
-          <PainelBackHome />
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-500">
-            Vitrine · Painel
+      <main className={vt.main}>
+        <div>
+          <h1 className={vt.title}>Área do Cliente</h1>
+          <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
+            Entre para gerenciar domínio, catálogo, identidade visual e
+            assinatura.
           </p>
         </div>
         <Suspense fallback={null}>
           <PainelLoginClient />
         </Suspense>
       </main>
-    </div>
+    </VitrinePageShell>
   );
 }

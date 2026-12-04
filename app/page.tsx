@@ -2,8 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { AfiliadoRefCapture } from "@/components/saas/AfiliadoRefCapture";
-import { ClienteAreaHeaderLink } from "@/components/saas/ClienteAreaHeaderLink";
-import { ParceiroHeaderLink } from "@/components/saas/ParceiroHeaderLink";
+import { VitrinePageShell, vt } from "@/components/saas/VitrineShell";
 import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
 
 const sans = Plus_Jakarta_Sans({
@@ -13,7 +12,7 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#f8fafc",
+  themeColor: "#F5F5F7",
   width: "device-width",
   initialScale: 1,
   // Override root dark color-scheme so the SaaS landing does not flash
@@ -38,38 +37,28 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <div
-      lang="pt-BR"
-      className={`${sans.variable} vitrine-shell min-h-screen font-[family-name:var(--font-vt-sans)] antialiased`}
+    <VitrinePageShell
+      fontClassName={`${sans.variable} font-[family-name:var(--font-vt-sans)]`}
+      active="criar"
     >
       <Suspense fallback={null}>
         <AfiliadoRefCapture />
       </Suspense>
-      <main className="relative mx-auto flex min-h-screen max-w-xl flex-col px-4 pb-10 pt-8 sm:px-6">
-        <header className="mb-8 flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-2.5">
-            <p className="text-lg font-semibold tracking-tight text-slate-900">
-              Vitrine
-            </p>
-            <ParceiroHeaderLink />
-          </div>
-          <ClienteAreaHeaderLink />
-        </header>
-
-        <div className="mb-8">
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+      <main className={vt.main}>
+        <div>
+          <h1 className={vt.title}>
             Seu site ou loja profissional para vendas automáticas em minutos
           </h1>
-          <p className="mt-3 max-w-md text-base leading-relaxed text-slate-500">
+          <p className={`mt-3 max-w-2xl ${vt.subtitle}`}>
             Site institucional ou cardápio digital com Pix e pedidos no
             WhatsApp — sem comissão.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+        <div className={vt.card}>
           <Suspense
             fallback={
-              <div className="flex min-h-[22rem] items-center justify-center text-sm text-slate-400">
+              <div className="flex min-h-[22rem] items-center justify-center text-sm text-zinc-400">
                 Carregando…
               </div>
             }
@@ -78,6 +67,6 @@ export default function Page() {
           </Suspense>
         </div>
       </main>
-    </div>
+    </VitrinePageShell>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { AfiliadosClient } from "@/components/saas/AfiliadosClient";
+import { VitrinePageShell } from "@/components/saas/VitrineShell";
 
 const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -24,11 +25,12 @@ export const metadata: Metadata = {
 
 export default function AfiliadosPage() {
   return (
-    <div
-      lang="pt-BR"
-      className={`${sans.variable} min-h-screen bg-[#F5F5F7] font-[family-name:var(--font-afiliado-sans)] text-[#1D1D1F] antialiased`}
+    <VitrinePageShell
+      fontClassName={`${sans.variable} font-[family-name:var(--font-afiliado-sans)]`}
+      active="afiliados"
+      withHeader={false}
     >
       <AfiliadosClient />
-    </div>
+    </VitrinePageShell>
   );
 }

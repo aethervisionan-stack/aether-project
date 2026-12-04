@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
+import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
   formatBRLFromCentavos,
   MIN_SAQUE_CENTAVOS,
@@ -90,17 +91,14 @@ const PIX_OPTIONS: { value: PixTipo; label: string }[] = [
 
 const VIP_LS_KEY = "afiliado_vip_resgates";
 
-const card =
-  "rounded-3xl border border-black/[0.06] bg-white shadow-[0_4px_24px_rgba(0,0,0,0.04)]";
-const labelMuted = "text-[13px] font-medium text-[#86868B]";
-const titleTight = "tracking-tight text-[#1D1D1F]";
-const btnPill =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40";
-const btnBlue = `${btnPill} bg-[#0071E3] text-white hover:bg-[#0077ED]`;
-const btnDark = `${btnPill} bg-[#1D1D1F] text-white hover:bg-black`;
-const btnGhost = `${btnPill} border border-black/[0.08] bg-white text-[#1D1D1F] hover:bg-black/[0.03]`;
-const inputApple =
-  "min-h-11 w-full rounded-2xl border border-black/[0.08] bg-[#F5F5F7] px-4 text-[15px] text-[#1D1D1F] outline-none placeholder:text-[#86868B] focus:border-[#0071E3]/40 focus:ring-2 focus:ring-[#0071E3]/15";
+const card = vt.cardFlush;
+const labelMuted = vt.label;
+const titleTight = "tracking-tight text-zinc-900";
+const btnPill = vt.btn;
+const btnBlue = `${btnPill} bg-[#18181B] text-white hover:bg-black`;
+const btnDark = vt.btnDark;
+const btnGhost = vt.btnGhost;
+const inputApple = vt.input;
 
 function vipDisplayName(nivel: Pick<VipNivel, "id" | "nome">): string {
   if (/^VIP\s*\d$/i.test(nivel.nome)) return nivel.nome;
@@ -249,10 +247,10 @@ function buildTimeline(
 }
 
 const toneClass: Record<TimelineItem["tone"], string> = {
-  amber: "bg-[#F5F5F7] text-[#1D1D1F]",
-  emerald: "bg-[#0071E3]/8 text-[#0071E3]",
-  blue: "bg-[#F5F5F7] text-[#1D1D1F]",
-  slate: "bg-transparent text-[#86868B]",
+  amber: "bg-[#F5F5F7] text-zinc-900",
+  emerald: "bg-zinc-900/5 text-zinc-900",
+  blue: "bg-[#F5F5F7] text-zinc-900",
+  slate: "bg-transparent text-zinc-500",
 };
 
 export function AfiliadosClient() {
@@ -498,48 +496,34 @@ export function AfiliadosClient() {
     window.location.href = `/?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=express`;
   }
 
+  const trailing = loggedIn ? (
+    <div className="flex items-center gap-1.5">
+      <span className="hidden max-w-[8rem] truncate text-[12px] text-zinc-500 lg:inline">
+        {userEmail || payload?.afiliado?.email || "Parceiro"}
+      </span>
+      <span className="inline-flex size-8 items-center justify-center rounded-full bg-[#F5F5F7] text-zinc-900">
+        <User className="size-4" strokeWidth={1.5} aria-hidden />
+      </span>
+      <button
+        type="button"
+        onClick={() => void logout()}
+        className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 sm:px-3"
+      >
+        <LogOut className="size-3.5" strokeWidth={1.5} aria-hidden />
+        <span className="hidden sm:inline">Sair</span>
+      </button>
+    </div>
+  ) : null;
+
   const header = (
-    <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-white/80 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className={`text-[17px] font-semibold ${titleTight}`}>
-          Vitrine Partners
-        </Link>
-        <div className="flex items-center gap-2">
-          {loggedIn ? (
-            <>
-              <span className="hidden max-w-[10rem] truncate text-[13px] text-[#86868B] sm:inline">
-                {userEmail || payload?.afiliado?.email || "Parceiro"}
-              </span>
-              <span className="inline-flex size-8 items-center justify-center rounded-full bg-[#F5F5F7] text-[#1D1D1F]">
-                <User className="size-4" strokeWidth={1.5} aria-hidden />
-              </span>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-[#86868B] transition hover:bg-black/[0.04] hover:text-[#1D1D1F]"
-              >
-                <LogOut className="size-3.5" strokeWidth={1.5} aria-hidden />
-                Sair
-              </button>
-            </>
-          ) : (
-            <Link
-              href="/painel"
-              className="rounded-full px-3 py-1.5 text-[13px] font-medium text-[#86868B] transition hover:text-[#1D1D1F]"
-            >
-              Área do Cliente
-            </Link>
-          )}
-        </div>
-      </div>
-    </header>
+    <VitrineShellHeader active="afiliados" trailing={trailing} />
   );
 
   if (!authChecked) {
     return (
       <>
         {header}
-        <div className="flex items-center justify-center py-20 text-[#86868B]">
+        <div className="flex items-center justify-center py-20 text-zinc-500">
           <Loader2 className="size-5 animate-spin" strokeWidth={1.5} aria-hidden />
         </div>
       </>
@@ -550,16 +534,24 @@ export function AfiliadosClient() {
     return (
       <>
         {header}
-        <main className="mx-auto max-w-md px-4 py-10 sm:px-6">
-          <ClientAuthPanel
-            nextPath="/afiliados"
-            title="Vitrine Partners"
-            subtitle="Acesse VIP 1–7, saldo Pix e ranking Top 10."
-            onAuthenticated={() => {
-              setLoggedIn(true);
-              void loadMe();
-            }}
-          />
+        <main className={vt.main}>
+          <div>
+            <h1 className={vt.title}>Parceiros</h1>
+            <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
+              VIP 1–7, saldo Pix e ranking Top 10 — entre para continuar.
+            </p>
+          </div>
+          <div className="mx-auto w-full max-w-md">
+            <ClientAuthPanel
+              nextPath="/afiliados"
+              title="Vitrine Partners"
+              subtitle="Acesse VIP 1–7, saldo Pix e ranking Top 10."
+              onAuthenticated={() => {
+                setLoggedIn(true);
+                void loadMe();
+              }}
+            />
+          </div>
         </main>
       </>
     );
@@ -620,15 +612,13 @@ export function AfiliadosClient() {
   return (
     <>
       {header}
-      <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-10 sm:px-6">
+      <main className={vt.main}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className={`text-[28px] font-semibold sm:text-[34px] ${titleTight}`}>
-              Partners
-            </h1>
-            <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-[#86868B]">
+            <h1 className={vt.title}>Parceiros</h1>
+            <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
               Comissão dinâmica até{" "}
-              <span className="tabular-nums text-[#1D1D1F]">R$ 180</span> por
+              <span className="tabular-nums text-zinc-900">R$ 180</span> por
               conta · VIP 1–7 · Ranking Top 10.
             </p>
           </div>
@@ -646,14 +636,11 @@ export function AfiliadosClient() {
               />
               Atualizar
             </button>
-            <Link href="/painel/gerenciar" className={btnGhost}>
-              Painel do Cliente
-            </Link>
           </div>
         </div>
 
         {payload?.warning && (
-          <p className={`${card} px-5 py-4 text-[15px] text-[#86868B]`}>
+          <p className={`${card} p-6 text-[15px] text-zinc-500 sm:p-8`}>
             {payload.warning}
           </p>
         )}
@@ -663,38 +650,22 @@ export function AfiliadosClient() {
           </p>
         )}
         {notice && (
-          <p className="rounded-3xl border border-[#0071E3]/20 bg-[#0071E3]/8 px-5 py-4 text-[15px] text-[#0071E3]">
+          <p className="rounded-3xl border border-zinc-200 bg-white px-5 py-4 text-[15px] text-zinc-700 shadow-[0_2px_20px_rgba(0,0,0,0.03)]">
             {notice}
           </p>
         )}
 
         {loading && !payload ? (
-          <div className="flex items-center gap-2 py-16 text-[#86868B]">
+          <div className="flex items-center gap-2 py-16 text-zinc-500">
             <Loader2 className="size-5 animate-spin" strokeWidth={1.5} aria-hidden />
             Carregando…
           </div>
         ) : (
           <>
-            {/* Apple Partner Card */}
+            {/* Top hero: código / VIP / vendas / saldo */}
             <section className="space-y-4">
-              <div
-                className="relative overflow-hidden rounded-3xl px-6 py-7 text-white sm:px-8 sm:py-8"
-                style={{
-                  background:
-                    "linear-gradient(145deg, #2C2C2E 0%, #1D1D1F 42%, #0A0A0A 100%)",
-                  boxShadow:
-                    "0 8px 32px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.08)",
-                }}
-              >
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 opacity-40"
-                  style={{
-                    background:
-                      "linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.08) 48%, transparent 62%)",
-                  }}
-                />
-                <div className="relative flex flex-wrap items-start justify-between gap-4">
+              <div className={vt.hero}>
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-[13px] font-medium text-white/50">
                       Código do parceiro
@@ -720,7 +691,7 @@ export function AfiliadosClient() {
                     type="button"
                     disabled={saqueLoading || !podeSacar}
                     onClick={() => void solicitarSaque()}
-                    className={`${btnPill} bg-white text-[#1D1D1F] hover:bg-white/90`}
+                    className={vt.btnLight}
                   >
                     {saqueLoading ? (
                       <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
@@ -731,7 +702,7 @@ export function AfiliadosClient() {
                   </button>
                 </div>
 
-                <div className="relative mt-8 grid gap-4 sm:grid-cols-2">
+                <div className="mt-8 grid gap-4 sm:grid-cols-2">
                   <div className="rounded-2xl bg-white/[0.06] px-5 py-5 ring-1 ring-white/[0.08]">
                     <p className="text-[13px] font-medium text-white/45">
                       Contas Ativadas
@@ -760,17 +731,17 @@ export function AfiliadosClient() {
                 </div>
 
                 {saqueHint ? (
-                  <p className="relative mt-5 text-[13px] text-white/40">
+                  <p className="mt-5 text-[13px] text-white/40">
                     {saqueHint}
                   </p>
                 ) : (
-                  <p className="relative mt-5 text-[13px] text-white/55">
+                  <p className="mt-5 text-[13px] text-white/55">
                     Pronto para transferência · chave Pix cadastrada.
                   </p>
                 )}
               </div>
 
-              <div className={`${card} space-y-5 p-6 sm:p-7`}>
+              <div className={`${card} space-y-5 p-6 sm:p-8`}>
                 <div>
                   <h2 className={`text-[17px] font-semibold ${titleTight}`}>
                     Chave Pix
@@ -819,10 +790,10 @@ export function AfiliadosClient() {
                         key={s.id}
                         className="flex flex-wrap items-center justify-between gap-2"
                       >
-                        <span className="tabular-nums text-[#1D1D1F]">
+                        <span className="tabular-nums text-zinc-900">
                           {formatBRLFromCentavos(s.valor_centavos)}
                         </span>
-                        <span className="text-[13px] text-[#86868B]">
+                        <span className="text-[13px] text-zinc-500">
                           {s.status === "solicitado"
                             ? "Solicitado — até 24h"
                             : s.status === "pago"
@@ -862,51 +833,90 @@ export function AfiliadosClient() {
               </div>
             </section>
 
-            {/* Bento VIP 1–7 */}
+            {/* Middle: VIP + Express */}
             <section className="space-y-4">
               <div>
-                <h2 className={`text-[22px] font-semibold ${titleTight}`}>
-                  VIP 1–7
-                </h2>
-                <p className={`mt-1 ${labelMuted}`}>
-                  Comissões R$ 150–180 · bônus até R$ 20.000
+                <h2 className={vt.sectionTitle}>VIP &amp; Express</h2>
+                <p className={`mt-1 ${vt.subtitle}`}>
+                  Trilha VIP 1–7 e criação rápida estilo iFood para seus clientes.
                 </p>
               </div>
 
-              <div className={`${card} p-6 sm:p-7`}>
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <p className={`text-[17px] font-semibold ${titleTight}`}>
-                      {vipDisplayName(nivelAtual)}
-                    </p>
-                    <p className="mt-1 text-[13px] text-[#86868B]">
-                      {vendasAtivadas} conta
-                      {vendasAtivadas === 1 ? "" : "s"} ativada
-                      {vendasAtivadas === 1 ? "" : "s"}
-                    </p>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className={`${card} p-6 sm:p-8`}>
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <p className={`text-[17px] font-semibold ${titleTight}`}>
+                        {vipDisplayName(nivelAtual)}
+                      </p>
+                      <p className="mt-1 text-[13px] text-zinc-500">
+                        {vendasAtivadas} conta
+                        {vendasAtivadas === 1 ? "" : "s"} ativada
+                        {vendasAtivadas === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                    {proximo ? (
+                      <p className="text-[13px] text-zinc-500">
+                        Próximo:{" "}
+                        <span className="text-zinc-900">
+                          {vipDisplayName(proximo)}
+                        </span>
+                        {vendasParaProximo != null
+                          ? ` · ${vendasParaProximo} conta${vendasParaProximo === 1 ? "" : "s"}`
+                          : ""}
+                      </p>
+                    ) : (
+                      <p className="text-[13px] font-medium text-zinc-900">
+                        Topo · VIP 7
+                      </p>
+                    )}
                   </div>
-                  {proximo ? (
-                    <p className="text-[13px] text-[#86868B]">
-                      Próximo:{" "}
-                      <span className="text-[#1D1D1F]">
-                        {vipDisplayName(proximo)}
-                      </span>
-                      {vendasParaProximo != null
-                        ? ` · ${vendasParaProximo} conta${vendasParaProximo === 1 ? "" : "s"}`
-                        : ""}
-                    </p>
-                  ) : (
-                    <p className="text-[13px] font-medium text-[#1D1D1F]">
-                      Topo · VIP 7
-                    </p>
-                  )}
+
+                  <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                    <div
+                      className="h-full rounded-full bg-[#18181B] transition-[width] duration-700 ease-out"
+                      style={{ width: `${proximo ? progressoPct : 100}%` }}
+                    />
+                  </div>
+                  <p className="mt-4 text-[13px] text-zinc-500">
+                    Comissões R$ 150–180 · bônus até R$ 20.000
+                  </p>
                 </div>
 
-                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
-                  <div
-                    className="h-full rounded-full bg-[#0071E3] transition-[width] duration-700 ease-out"
-                    style={{ width: `${proximo ? progressoPct : 100}%` }}
-                  />
+                <div className={`${card} flex flex-col justify-between gap-5 p-6 sm:p-8`}>
+                  <div>
+                    <p className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-500">
+                      <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
+                      Modo Express
+                    </p>
+                    <h3 className={`mt-2 text-[17px] font-semibold ${titleTight}`}>
+                      Loja Express para Cliente
+                    </h3>
+                    <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                      Cardápio digital estilo iFood — sem personalização, com seu
+                      link de indicação.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={criarLojaExpressParaCliente}
+                      className={btnDark}
+                    >
+                      <Utensils className="size-4" strokeWidth={1.5} aria-hidden />
+                      Criar Loja Express
+                      <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={criarSiteParaCliente}
+                      className={btnGhost}
+                    >
+                      <Store className="size-4" strokeWidth={1.5} aria-hidden />
+                      Criar site/loja completo
+                      <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -931,7 +941,7 @@ export function AfiliadosClient() {
                     <div
                       key={nivel.id}
                       className={`${card} flex flex-col p-5 ${
-                        current ? "ring-2 ring-[#0071E3]/25" : ""
+                        current ? "ring-2 ring-zinc-900/20" : ""
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -939,16 +949,16 @@ export function AfiliadosClient() {
                           <p className={`text-[17px] font-semibold ${titleTight}`}>
                             {vipDisplayName(nivel)}
                           </p>
-                          <p className="mt-0.5 text-[12px] text-[#86868B]">
+                          <p className="mt-0.5 text-[12px] text-zinc-500">
                             {nivel.metal}
                           </p>
                         </div>
                         {claimed ? (
-                          <span className="rounded-full bg-[#0071E3]/10 px-2 py-0.5 text-[11px] font-medium text-[#0071E3]">
+                          <span className="rounded-full bg-zinc-900/5 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
                             Resgatado
                           </span>
                         ) : unlocked ? (
-                          <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#86868B]">
+                          <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-zinc-500">
                             Ativo
                           </span>
                         ) : null}
@@ -956,25 +966,25 @@ export function AfiliadosClient() {
 
                       <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
                         <div
-                          className="h-full rounded-full bg-[#0071E3] transition-[width] duration-500"
+                          className="h-full rounded-full bg-[#18181B] transition-[width] duration-500"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
 
                       <dl className="mt-4 space-y-2 text-[13px]">
                         <div className="flex justify-between gap-2">
-                          <dt className="text-[#86868B]">Contas</dt>
-                          <dd className="tabular-nums text-[#1D1D1F]">{faixa}</dd>
+                          <dt className="text-zinc-500">Contas</dt>
+                          <dd className="tabular-nums text-zinc-900">{faixa}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
-                          <dt className="text-[#86868B]">Comissão</dt>
-                          <dd className="tabular-nums font-medium text-[#1D1D1F]">
+                          <dt className="text-zinc-500">Comissão</dt>
+                          <dd className="tabular-nums font-medium text-zinc-900">
                             {formatBRLFromCentavos(nivel.comissaoCentavos)}
                           </dd>
                         </div>
                         <div className="flex justify-between gap-2">
-                          <dt className="text-[#86868B]">Bônus</dt>
-                          <dd className="text-right tabular-nums text-[#1D1D1F]">
+                          <dt className="text-zinc-500">Bônus</dt>
+                          <dd className="text-right tabular-nums text-zinc-900">
                             {bonus == null
                               ? "Kit Pro"
                               : formatBRLFromCentavos(bonus)}
@@ -982,7 +992,7 @@ export function AfiliadosClient() {
                         </div>
                       </dl>
 
-                      <p className="mt-3 flex-1 text-[12px] leading-relaxed text-[#86868B]">
+                      <p className="mt-3 flex-1 text-[12px] leading-relaxed text-zinc-500">
                         {nivel.recompensa}
                       </p>
                     </div>
@@ -1016,7 +1026,7 @@ export function AfiliadosClient() {
                 <h2
                   className={`flex items-center gap-2 text-[22px] font-semibold ${titleTight}`}
                 >
-                  <Trophy className="size-5 text-[#1D1D1F]" strokeWidth={1.5} aria-hidden />
+                  <Trophy className="size-5 text-zinc-900" strokeWidth={1.5} aria-hidden />
                   Ranking Top 10
                 </h2>
                 <p className={`mt-1 ${labelMuted}`}>
@@ -1035,10 +1045,10 @@ export function AfiliadosClient() {
                 <div className="grid grid-cols-3 gap-px border-b border-black/[0.06] bg-black/[0.04]">
                   {podioMeta.map((p) => (
                     <div key={p.posicao} className="bg-white px-4 py-4 text-center">
-                      <p className="text-[12px] font-medium text-[#86868B]">
+                      <p className="text-[12px] font-medium text-zinc-500">
                         {p.posicao}º
                       </p>
-                      <p className="mt-1 text-[17px] font-semibold tabular-nums tracking-tight text-[#1D1D1F]">
+                      <p className="mt-1 text-[17px] font-semibold tabular-nums tracking-tight text-zinc-900">
                         {p.premioLabel ||
                           formatBRLFromCentavos(p.premioCentavos)}
                       </p>
@@ -1048,7 +1058,7 @@ export function AfiliadosClient() {
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-left text-[14px]">
                     <thead>
-                      <tr className="border-b border-black/[0.06] text-[12px] font-medium text-[#86868B]">
+                      <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
                         <th className="px-5 py-3.5">#</th>
                         <th className="px-5 py-3.5">Parceiro</th>
                         <th className="px-5 py-3.5">VIP</th>
@@ -1061,7 +1071,7 @@ export function AfiliadosClient() {
                         <tr>
                           <td
                             colSpan={5}
-                            className="px-5 py-10 text-center text-[#86868B]"
+                            className="px-5 py-10 text-center text-zinc-500"
                           >
                             Ranking ainda sem dados neste mês.
                           </td>
@@ -1071,43 +1081,43 @@ export function AfiliadosClient() {
                           <tr
                             key={`${row.posicao}-${row.codigo}`}
                             className={`border-b border-black/[0.04] ${
-                              row.isYou ? "bg-[#0071E3]/5" : ""
+                              row.isYou ? "bg-zinc-900/5" : ""
                             }`}
                           >
                             <td
                               className={`px-5 py-3.5 tabular-nums ${
                                 row.posicao <= 3
-                                  ? "font-semibold text-[#1D1D1F]"
-                                  : "text-[#86868B]"
+                                  ? "font-semibold text-zinc-900"
+                                  : "text-zinc-500"
                               }`}
                             >
                               {row.posicao}
                             </td>
-                            <td className="px-5 py-3.5 text-[#1D1D1F]">
+                            <td className="px-5 py-3.5 text-zinc-900">
                               {row.nome}
                               {row.isYou ? (
-                                <span className="ml-1.5 text-[12px] text-[#0071E3]">
+                                <span className="ml-1.5 text-[12px] text-zinc-900">
                                   você
                                 </span>
                               ) : null}
                               {row.isDemo ? (
-                                <span className="ml-1.5 text-[11px] uppercase tracking-wide text-[#86868B]">
+                                <span className="ml-1.5 text-[11px] uppercase tracking-wide text-zinc-500">
                                   demo
                                 </span>
                               ) : null}
-                              <span className="mt-0.5 block text-[12px] text-[#86868B]">
+                              <span className="mt-0.5 block text-[12px] text-zinc-500">
                                 {row.cidade}
                               </span>
                             </td>
-                            <td className="px-5 py-3.5 text-[13px] text-[#1D1D1F]">
+                            <td className="px-5 py-3.5 text-[13px] text-zinc-900">
                               {/^VIP/i.test(row.vipLabel)
                                 ? row.vipLabel
                                 : `VIP ${row.vipNivel}`}
                             </td>
-                            <td className="px-5 py-3.5 tabular-nums text-[#1D1D1F]">
+                            <td className="px-5 py-3.5 tabular-nums text-zinc-900">
                               {row.sitesVendidos}
                             </td>
-                            <td className="px-5 py-3.5 tabular-nums text-[#1D1D1F]">
+                            <td className="px-5 py-3.5 tabular-nums text-zinc-900">
                               {row.faturamentoLabel}
                             </td>
                           </tr>
@@ -1130,7 +1140,7 @@ export function AfiliadosClient() {
                 </p>
               </div>
 
-              <div className={`${card} p-6 sm:p-7`}>
+              <div className={`${card} p-6 sm:p-8`}>
                 <p className={labelMuted}>Link de indicação</p>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <input
@@ -1145,40 +1155,21 @@ export function AfiliadosClient() {
                     className={btnGhost}
                   >
                     {copiedKey === "link" ? (
-                      <Check className="size-4 text-[#0071E3]" strokeWidth={1.5} aria-hidden />
+                      <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
                     ) : (
                       <Copy className="size-4" strokeWidth={1.5} aria-hidden />
                     )}
                     {copiedKey === "link" ? "Copiado" : "Copiar"}
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={criarSiteParaCliente}
-                  className={`mt-4 ${btnDark}`}
-                >
-                  <Store className="size-4" strokeWidth={1.5} aria-hidden />
-                  Criar site/loja para cliente
-                  <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  onClick={criarLojaExpressParaCliente}
-                  className={`mt-2 ${btnGhost}`}
-                >
-                  <Zap className="size-4" strokeWidth={1.5} aria-hidden />
-                  <Utensils className="size-3.5 opacity-70" strokeWidth={1.5} aria-hidden />
-                  Criar Loja Express para Cliente (Estilo iFood)
-                  <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
-                </button>
               </div>
 
-              <div className={`${card} p-6 sm:p-7`}>
+              <div className={`${card} p-6 sm:p-8`}>
                 <p className={labelMuted}>WhatsApp por nome da loja</p>
                 <h3 className={`mt-1 text-[17px] font-semibold ${titleTight}`}>
                   Mensagem personalizada
                 </h3>
-                <label className="mt-4 block text-[13px] text-[#86868B]">
+                <label className="mt-4 block text-[13px] text-zinc-500">
                   Nome da loja
                   <input
                     value={lojaNome}
@@ -1187,7 +1178,7 @@ export function AfiliadosClient() {
                     className={`mt-1.5 ${inputApple}`}
                   />
                 </label>
-                <div className="mt-3 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[14px] leading-relaxed text-[#86868B]">
+                <div className="mt-3 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[14px] leading-relaxed text-zinc-500">
                   {whatsappProspectMsg}
                 </div>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -1197,7 +1188,7 @@ export function AfiliadosClient() {
                     className={`flex-1 ${btnGhost}`}
                   >
                     {copiedKey === "wa-msg" ? (
-                      <Check className="size-4 text-[#0071E3]" strokeWidth={1.5} aria-hidden />
+                      <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
                     ) : (
                       <Copy className="size-4" strokeWidth={1.5} aria-hidden />
                     )}
@@ -1215,7 +1206,7 @@ export function AfiliadosClient() {
                 </div>
               </div>
 
-              <div className={`${card} p-6 sm:p-7`}>
+              <div className={`${card} p-6 sm:p-8`}>
                 <p className={labelMuted}>Simulador de volume</p>
                 <div className="mt-3 flex items-end justify-between gap-3">
                   <span
@@ -1223,7 +1214,7 @@ export function AfiliadosClient() {
                   >
                     {sitesSemana}
                   </span>
-                  <span className="text-[13px] text-[#86868B]">
+                  <span className="text-[13px] text-zinc-500">
                     contas / semana
                   </span>
                 </div>
@@ -1234,11 +1225,11 @@ export function AfiliadosClient() {
                   step={1}
                   value={sitesSemana}
                   onChange={(e) => setSitesSemana(Number(e.target.value))}
-                  className="mt-3 w-full accent-[#0071E3]"
+                  className="mt-3 w-full accent-[#18181B]"
                   aria-label="Contas por semana"
                 />
-                <p className="mt-4 text-[15px] text-[#86868B]">
-                  <span className="font-medium tabular-nums text-[#1D1D1F]">
+                <p className="mt-4 text-[15px] text-zinc-500">
+                  <span className="font-medium tabular-nums text-zinc-900">
                     {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
                     {ganhosMes.label}
                   </span>
@@ -1257,7 +1248,7 @@ export function AfiliadosClient() {
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-left text-[14px]">
                     <thead>
-                      <tr className="border-b border-black/[0.06] text-[12px] font-medium text-[#86868B]">
+                      <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
                         <th className="px-5 py-3">Empresa</th>
                         <th className="px-5 py-3">Domínio</th>
                         <th className="px-5 py-3">Status</th>
@@ -1269,7 +1260,7 @@ export function AfiliadosClient() {
                         <tr>
                           <td
                             colSpan={4}
-                            className="px-5 py-8 text-center text-[#86868B]"
+                            className="px-5 py-8 text-center text-zinc-500"
                           >
                             Nenhum indicado ainda. Use o WhatsApp ou crie a
                             prévia.
@@ -1279,20 +1270,20 @@ export function AfiliadosClient() {
                         payload!.clientes.map((row) => (
                           <tr
                             key={row.id}
-                            className="border-b border-black/[0.04] text-[#1D1D1F]"
+                            className="border-b border-black/[0.04] text-zinc-900"
                           >
                             <td className="px-5 py-3.5 font-medium">
                               {row.nome_empresa}
                             </td>
-                            <td className="px-5 py-3.5 text-[#86868B]">
+                            <td className="px-5 py-3.5 text-zinc-500">
                               {row.dominio}
                             </td>
                             <td className="px-5 py-3.5">
                               <span
                                 className={`text-[13px] ${
                                   row.status_pagamento === "ativo"
-                                    ? "text-[#0071E3]"
-                                    : "text-[#86868B]"
+                                    ? "text-zinc-900"
+                                    : "text-zinc-500"
                                 }`}
                               >
                                 {statusClienteLabel(row, comissaoLabel)}
@@ -1301,7 +1292,7 @@ export function AfiliadosClient() {
                             <td className="px-5 py-3.5">
                               <Link
                                 href={`/preview/${row.id}`}
-                                className="text-[#0071E3] underline-offset-2 hover:underline"
+                                className="text-zinc-900 underline-offset-2 hover:underline"
                               >
                                 Abrir
                               </Link>
@@ -1317,7 +1308,7 @@ export function AfiliadosClient() {
               <div className="space-y-3">
                 <p className={labelMuted}>Scripts comerciais</p>
                 {SCRIPTS_VENDA.map((script) => (
-                  <div key={script.id} className={`${card} p-5 sm:p-6`}>
+                  <div key={script.id} className={`${card} p-6 sm:p-8`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className={`text-[15px] font-semibold ${titleTight}`}>
                         {script.titulo}
@@ -1325,11 +1316,11 @@ export function AfiliadosClient() {
                       <button
                         type="button"
                         onClick={() => void copyText(script.id, script.texto)}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-[#86868B] transition hover:bg-black/[0.04] hover:text-[#1D1D1F]"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-zinc-500 transition hover:bg-black/[0.04] hover:text-zinc-900"
                       >
                         {copiedKey === script.id ? (
                           <Check
-                            className="size-3.5 text-[#0071E3]"
+                            className="size-3.5 text-zinc-900"
                             strokeWidth={1.5}
                             aria-hidden
                           />
@@ -1339,7 +1330,7 @@ export function AfiliadosClient() {
                         {copiedKey === script.id ? "Copiado" : "Copiar"}
                       </button>
                     </div>
-                    <pre className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-afiliado-sans)] text-[14px] leading-relaxed text-[#86868B]">
+                    <pre className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-afiliado-sans)] text-[14px] leading-relaxed text-zinc-500">
                       {script.texto}
                     </pre>
                   </div>

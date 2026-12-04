@@ -140,49 +140,49 @@ input[type="range"].sol-slider::-moz-range-thumb {
    stable light canvas so remounts/HMR do not flash onyx → slate. */
 html:has(.vitrine-shell),
 html:has(.vitrine-shell) body {
-  background: #f8fafc !important;
-  color: #0f172a;
+  background: #f5f5f7 !important;
+  color: #18181b;
   color-scheme: light;
 }
 
 .vitrine-shell {
-  --vt-ink: #0f172a;
-  --vt-muted: #64748b;
-  --vt-line: rgba(15, 23, 42, 0.1);
+  --vt-ink: #18181b;
+  --vt-muted: #71717a;
+  --vt-line: rgba(24, 24, 27, 0.1);
   --vt-field: #ffffff;
   --vt-panel: #ffffff;
-  --vt-accent: #0f172a;
-  --vt-accent-soft: rgba(15, 23, 42, 0.06);
-  --vt-accent-strong: #020617;
+  --vt-accent: #18181b;
+  --vt-accent-soft: rgba(24, 24, 27, 0.06);
+  --vt-accent-strong: #09090b;
   position: relative;
   isolation: isolate;
   min-height: 100vh;
   color: var(--vt-ink);
-  background: #f8fafc;
+  background: #f5f5f7;
 }
 
 .wiz-input {
   width: 100%;
-  border-radius: 1rem;
-  border: 1px solid rgba(15, 23, 42, 0.1);
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(24, 24, 27, 0.12);
   background: #ffffff;
-  padding: 0.75rem 0.95rem;
-  color: #0f172a;
+  padding: 0 1rem;
+  color: #18181b;
   font-size: 0.9375rem;
   outline: none;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
 
 .wiz-input::placeholder {
-  color: #94a3b8;
+  color: #a1a1aa;
 }
 
 .wiz-input:focus {
-  border-color: #0f172a;
-  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+  border-color: #18181b;
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08);
 }
 
 .wizard-step {

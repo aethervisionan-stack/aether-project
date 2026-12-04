@@ -1,0 +1,149 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+
+/** Shared Apple / Vitrine Pro design tokens */
+export const vt = {
+  page: "vitrine-shell min-h-screen bg-[#F5F5F7] text-zinc-900 antialiased",
+  main: "mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6",
+  card:
+    "rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8",
+  cardFlush:
+    "rounded-3xl border border-zinc-200/80 bg-white shadow-[0_2px_20px_rgba(0,0,0,0.03)]",
+  hero: "rounded-3xl bg-[#18181B] p-6 text-white sm:p-8",
+  title: "text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl",
+  subtitle: "text-sm leading-relaxed text-zinc-500 sm:text-base",
+  sectionTitle: "text-lg font-semibold tracking-tight text-zinc-900",
+  label: "text-[13px] font-medium text-zinc-500",
+  input:
+    "h-11 w-full rounded-xl border border-zinc-200 bg-white px-4 text-[15px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5",
+  btn:
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
+  btnDark:
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#18181B] px-5 text-[15px] font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-40",
+  btnGhost:
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-200 bg-white px-5 text-[15px] font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40",
+  btnLight:
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-medium text-[#18181B] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40",
+} as const;
+
+export type VitrineNavId = "criar" | "painel" | "afiliados";
+
+const NAV: { id: VitrineNavId; href: string; label: string }[] = [
+  { id: "criar", href: "/", label: "Vitrine" },
+  { id: "painel", href: "/painel", label: "Área do Cliente" },
+  { id: "afiliados", href: "/afiliados", label: "Parceiros" },
+];
+
+function resolveActive(pathname: string | null): VitrineNavId {
+  if (!pathname) return "criar";
+  if (pathname.startsWith("/afiliados")) return "afiliados";
+  if (pathname.startsWith("/painel")) return "painel";
+  return "criar";
+}
+
+const CONTEXT: Record<VitrineNavId, string> = {
+  criar: "Criar site ou loja",
+  painel: "Painel do cliente",
+  afiliados: "Programa de parceiros",
+};
+
+type HeaderProps = {
+  /** Override auto-detected active pill */
+  active?: VitrineNavId;
+  /** Extra controls on the right (e.g. logout) */
+  trailing?: ReactNode;
+  sticky?: boolean;
+};
+
+export function VitrineShellHeader({
+  active,
+  trailing,
+  sticky = true,
+}: HeaderProps) {
+  const pathname = usePathname();
+  const current = active ?? resolveActive(pathname);
+
+  return (
+    <header
+      className={`${
+        sticky ? "sticky top-0 z-40" : ""
+      } border-b border-zinc-200/70 bg-white/80 backdrop-blur-xl`}
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            href="/"
+            className="shrink-0 text-[17px] font-semibold tracking-tight text-zinc-900"
+          >
+            Vitrine
+          </Link>
+          <span
+            className="hidden truncate text-[13px] text-zinc-500 sm:inline"
+            aria-hidden
+          >
+            ·
+          </span>
+          <span className="hidden truncate text-[13px] text-zinc-500 sm:inline">
+            {CONTEXT[current]}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <nav
+            aria-label="Navegação Vitrine"
+            className="flex items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1"
+          >
+            {NAV.map((item) => {
+              const isActive = item.id === current;
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition sm:px-3 sm:text-[13px] ${
+                    isActive
+                      ? "bg-[#18181B] text-white shadow-sm"
+                      : "text-zinc-600 hover:text-zinc-900"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+          {trailing}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+type ShellProps = {
+  children: ReactNode;
+  fontClassName?: string;
+  active?: VitrineNavId;
+  trailing?: ReactNode;
+  /** When false, only wraps background (header rendered by caller) */
+  withHeader?: boolean;
+};
+
+/** Full-page light shell used by /, /painel, /afiliados */
+export function VitrinePageShell({
+  children,
+  fontClassName = "",
+  active,
+  trailing,
+  withHeader = true,
+}: ShellProps) {
+  return (
+    <div lang="pt-BR" className={`${fontClassName} ${vt.page}`}>
+      {withHeader ? (
+        <VitrineShellHeader active={active} trailing={trailing} />
+      ) : null}
+      {children}
+    </div>
+  );
+}
