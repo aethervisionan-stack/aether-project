@@ -2,18 +2,26 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const lastModified = new Date();
+
   return [
     {
       url: SITE_URL,
-      lastModified: new Date(),
+      lastModified,
       changeFrequency: "weekly",
       priority: 1,
     },
     {
-      url: `${SITE_URL}/aether`,
-      lastModified: new Date(),
+      url: `${SITE_URL}/afiliados`,
+      lastModified,
       changeFrequency: "weekly",
-      priority: 0.7,
+      priority: 0.9,
+    },
+    {
+      url: `${SITE_URL}/painel`,
+      lastModified,
+      changeFrequency: "monthly",
+      priority: 0.6,
     },
   ];
 }

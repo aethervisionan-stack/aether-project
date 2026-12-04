@@ -3,6 +3,7 @@ import { SupportChatWidget } from "@/components/saas/SupportChatWidget";
 import { AppProviders } from "./providers";
 import {
   SITE_DESCRIPTION,
+  SITE_KEYWORDS,
   SITE_NAME,
   SITE_TITLE,
   SITE_URL,
@@ -23,47 +24,37 @@ export const metadata: Metadata = {
     template: `%s · ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
-  keywords: [
-    "Aether Vision",
-    "Vision 1.0",
-    "AI glasses",
-    "Solana presale",
-    "Squads Multisig",
-    "$VISION",
-    "DePIN",
-  ],
+  keywords: [...SITE_KEYWORDS],
   authors: [{ name: SITE_NAME, url: SITE_URL }],
   creator: SITE_NAME,
   robots: { index: true, follow: true },
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    locale: "en_US",
+    locale: "pt_BR",
     url: SITE_URL,
     siteName: SITE_NAME,
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/og",
+        url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "Aether Vision - Real-time Edge AI hardware on Solana",
+        alt: "Vitrine — site ou loja delivery com IA",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    site: "@VISIONAETH",
-    creator: "@VISIONAETH",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/og",
+        url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "Aether Vision - Real-time Edge AI hardware on Solana",
+        alt: "Vitrine — site ou loja delivery com IA",
       },
     ],
   },
@@ -77,30 +68,17 @@ export const metadata: Metadata = {
   },
 };
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  name: SITE_NAME,
-  url: SITE_URL,
-  sameAs: ["https://x.com/VISIONAETH"],
-  description: SITE_DESCRIPTION,
-};
-
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="pt-BR" suppressHydrationWarning>
       <body
         className="bg-onyx text-ink antialiased font-sans"
         suppressHydrationWarning
       >
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
         <AppProviders>
           {children}
           <SupportChatWidget />
