@@ -440,9 +440,12 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
             <div className="p-1">
               <ClientAuthPanel
                 siteId={site.id}
+                variant="cliente"
+                showModeSwitch
+                initialMode="criar"
                 nextPath={`/painel/gerenciar?claim=${site.id}`}
                 title="Salve seu projeto e crie seu acesso ao Painel"
-                subtitle="Google, e-mail ou SMS — vincule este site à sua conta para editar depois."
+                subtitle="Google, e-mail + senha ou OTP — vincule este site à sua conta."
                 onAuthenticated={async () => {
                   await fetch("/api/painel/claim-site", {
                     method: "POST",

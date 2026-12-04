@@ -66,6 +66,8 @@ function softCodigoFromUserId(userId: string): string {
 export async function ensureAfiliadoForUser(opts: {
   userId: string;
   email?: string;
+  nome?: string;
+  whatsapp?: string;
 }): Promise<{
   afiliado: AfiliadoRecord;
   tableReady: boolean;
@@ -75,6 +77,8 @@ export async function ensureAfiliadoForUser(opts: {
   const email = String(opts.email || "")
     .trim()
     .toLowerCase();
+  const nome = String(opts.nome || "").trim();
+  const whatsapp = String(opts.whatsapp || "").trim();
 
   const { data: existing, error } = await supabase
     .from("afiliados")
@@ -85,6 +89,13 @@ export async function ensureAfiliadoForUser(opts: {
     .maybeSingle();
 
   if (!error && existing) {
+    // Best-effort: keep email fresh; nome/whatsapp live in auth user_metadata.
+    if (email && String(existing.email || "").toLowerCase() !== email) {
+      void supabase
+        .from("afiliados")
+        .update({ email, updated_at: new Date().toISOString() })
+        .eq("user_id", opts.userId);
+    }
     return {
       afiliado: {
         id: String(existing.id),
@@ -105,6 +116,8 @@ export async function ensureAfiliadoForUser(opts: {
   }
 
   if (error && isMissingRelation(error)) {
+    void nome;
+    void whatsapp;
     const soft: AfiliadoRecord = {
       id: `${PROFILE_STORE_PREFIX}${opts.userId}`,
       user_id: opts.userId,

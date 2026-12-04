@@ -50,9 +50,12 @@ export function PainelLoginClient() {
   return (
     <div className="mx-auto w-full max-w-md space-y-4">
       <ClientAuthPanel
+        variant="cliente"
+        showModeSwitch
+        initialMode="entrar"
         nextPath="/painel/gerenciar"
         title="Entrar no painel"
-        subtitle="Google, e-mail (OTP) ou SMS. Seu painel carrega os sites vinculados à sua conta."
+        subtitle="Google, e-mail + senha ou OTP. Sites com owner_id ou owner_email da sua conta."
         onAuthenticated={() => {
           router.replace("/painel/gerenciar");
           router.refresh();

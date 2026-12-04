@@ -538,14 +538,18 @@ export function AfiliadosClient() {
           <div>
             <h1 className={vt.title}>Parceiros</h1>
             <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
-              VIP 1–7, saldo Pix e ranking Top 10 — entre para continuar.
+              Criar Conta de Parceiro ou Entrar — VIP, Pix e vendas ficam
+              vinculados à sua conta.
             </p>
           </div>
           <div className="mx-auto w-full max-w-md">
             <ClientAuthPanel
+              variant="parceiro"
+              initialMode="criar"
+              showModeSwitch
               nextPath="/afiliados"
               title="Vitrine Partners"
-              subtitle="Acesse VIP 1–7, saldo Pix e ranking Top 10."
+              subtitle="Google, e-mail + senha ou OTP. Seu código PARCEIRO-XXXX é gerado ao entrar."
               onAuthenticated={() => {
                 setLoggedIn(true);
                 void loadMe();

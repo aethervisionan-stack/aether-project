@@ -1,6 +1,12 @@
 "use client";
 
-import { Loader2, Mail, Phone, Sparkles } from "lucide-react";
+import {
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  Mail,
+  UserPlus,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { vt } from "@/components/saas/VitrineShell";
 import {
@@ -22,25 +28,57 @@ type Props = {
     phone?: string;
   }) => void;
   compact?: boolean;
+  /** Partner signup collects Nome + WhatsApp into user_metadata */
+  variant?: "cliente" | "parceiro";
+  /** Initial tab */
+  initialMode?: "entrar" | "criar";
+  /** Show Criar Conta | Entrar switcher */
+  showModeSwitch?: boolean;
 };
 
-type Step = "methods" | "email_code" | "phone_code";
+type Gate = "entrar" | "criar";
+type Step = "form" | "email_otp";
 
 export function ClientAuthPanel({
   nextPath = "/painel/gerenciar",
   siteId,
-  title = "Acesse sua Área do Cliente",
-  subtitle = "Google, e-mail ou SMS — sem senha.",
+  title,
+  subtitle,
   onAuthenticated,
   compact,
+  variant = "cliente",
+  initialMode = "entrar",
+  showModeSwitch,
 }: Props) {
-  const [step, setStep] = useState<Step>("methods");
+  const isParceiro = variant === "parceiro";
+  const switcher = showModeSwitch ?? isParceiro;
+
+  const [gate, setGate] = useState<Gate>(initialMode);
+  const [step, setStep] = useState<Step>("form");
+  const [nome, setNome] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const resolvedTitle =
+    title ||
+    (isParceiro
+      ? gate === "criar"
+        ? "Criar Conta de Parceiro"
+        : "Entrar como Parceiro"
+      : "Acesse sua Área do Cliente");
+
+  const resolvedSubtitle =
+    subtitle ||
+    (isParceiro
+      ? gate === "criar"
+        ? "Nome, WhatsApp, e-mail e senha — ou Google."
+        : "Google, e-mail + senha ou código por e-mail."
+      : "Google, e-mail + senha ou código por e-mail.");
 
   const redirectTo = useMemo(() => {
     const nextBase = nextPath.startsWith("/") ? nextPath : `/${nextPath}`;
@@ -55,6 +93,14 @@ export function ClientAuthPanel({
     const { data } = await supabase.auth.getUser();
     const user = data.user;
     if (!user) return;
+
+    if (isParceiro) {
+      try {
+        await fetch("/api/afiliados/me");
+      } catch {
+        /* me creates PARCEIRO-XXXX when tables exist */
+      }
+    }
 
     if (siteId) {
       await fetch("/api/painel/claim-site", {
@@ -71,6 +117,15 @@ export function ClientAuthPanel({
     });
   }
 
+  function switchGate(next: Gate) {
+    setGate(next);
+    setStep("form");
+    setOtp("");
+    setPassword("");
+    setMessage(null);
+    setError(null);
+  }
+
   async function google() {
     setLoading(true);
     setError(null);
@@ -78,7 +133,10 @@ export function ClientAuthPanel({
       const supabase = createSupabaseBrowserClient();
       const { error: err } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo, queryParams: { access_type: "offline", prompt: "consent" } },
+        options: {
+          redirectTo,
+          queryParams: { access_type: "offline", prompt: "consent" },
+        },
       });
       if (err) throw err;
     } catch (err) {
@@ -91,21 +149,103 @@ export function ClientAuthPanel({
     }
   }
 
+  async function signUpPassword() {
+    setLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const mail = email.trim().toLowerCase();
+      if (!mail.includes("@")) throw new Error("Informe um e-mail válido.");
+      if (password.length < 6) {
+        throw new Error("A senha precisa ter pelo menos 6 caracteres.");
+      }
+      if (isParceiro) {
+        if (!nome.trim()) throw new Error("Informe seu nome.");
+        const digits = whatsapp.replace(/\D+/g, "");
+        if (digits.length < 10) {
+          throw new Error("Informe um WhatsApp válido com DDD.");
+        }
+      }
+
+      const supabase = createSupabaseBrowserClient();
+      const meta: Record<string, string> = {
+        role: isParceiro ? "parceiro" : "cliente",
+      };
+      if (nome.trim()) meta.nome = nome.trim();
+      if (whatsapp.trim()) {
+        meta.whatsapp = toE164Phone(whatsapp) || whatsapp.trim();
+      }
+
+      const { data, error: err } = await supabase.auth.signUp({
+        email: mail,
+        password,
+        options: {
+          emailRedirectTo: redirectTo,
+          data: meta,
+        },
+      });
+      if (err) throw err;
+
+      if (data.session) {
+        await afterSession();
+        return;
+      }
+
+      setMessage(
+        "Conta criada. Confirme o e-mail se solicitado, ou entre com a senha.",
+      );
+      setGate("entrar");
+      setStep("form");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível criar a conta.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function signInPassword() {
+    setLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const mail = email.trim().toLowerCase();
+      if (!mail.includes("@") || password.length < 6) {
+        throw new Error("Informe e-mail e senha (mín. 6 caracteres).");
+      }
+      const supabase = createSupabaseBrowserClient();
+      const { error: err } = await supabase.auth.signInWithPassword({
+        email: mail,
+        password,
+      });
+      if (err) throw err;
+      await afterSession();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "E-mail ou senha incorretos.",
+      );
+      setLoading(false);
+    }
+  }
+
   async function sendEmailOtp() {
     setLoading(true);
     setError(null);
     setMessage(null);
     try {
+      const mail = email.trim().toLowerCase();
+      if (!mail.includes("@")) throw new Error("Informe um e-mail válido.");
       const supabase = createSupabaseBrowserClient();
       const { error: err } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
+        email: mail,
         options: {
           emailRedirectTo: redirectTo,
           shouldCreateUser: true,
         },
       });
       if (err) throw err;
-      setStep("email_code");
+      setStep("email_otp");
       setMessage("Enviamos um código para o seu e-mail.");
     } catch (err) {
       setError(
@@ -118,64 +258,15 @@ export function ClientAuthPanel({
     }
   }
 
-  async function sendPhoneOtp() {
-    setLoading(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const e164 = toE164Phone(phone);
-      if (!e164 || e164.length < 12) {
-        throw new Error("Informe um WhatsApp/celular válido com DDD.");
-      }
-      const supabase = createSupabaseBrowserClient();
-      const { error: err } = await supabase.auth.signInWithOtp({
-        phone: e164,
-        options: { shouldCreateUser: true, channel: "sms" },
-      });
-      if (err) throw err;
-      setStep("phone_code");
-      setMessage(
-        "Enviamos um SMS com o código (configure Phone Auth no Supabase).",
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "SMS indisponível. Use Google, e-mail ou modo demonstração.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function verifyEmail() {
+  async function verifyEmailOtp() {
     setLoading(true);
     setError(null);
     try {
       const supabase = createSupabaseBrowserClient();
       const { error: err } = await supabase.auth.verifyOtp({
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         token: otp.trim(),
         type: "email",
-      });
-      if (err) throw err;
-      await afterSession();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Código inválido.");
-      setLoading(false);
-    }
-  }
-
-  async function verifyPhone() {
-    setLoading(true);
-    setError(null);
-    try {
-      const e164 = toE164Phone(phone);
-      const supabase = createSupabaseBrowserClient();
-      const { error: err } = await supabase.auth.verifyOtp({
-        phone: e164,
-        token: otp.trim(),
-        type: "sms",
       });
       if (err) throw err;
       await afterSession();
@@ -190,17 +281,50 @@ export function ClientAuthPanel({
       {!compact && (
         <div>
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-[#F5F5F7] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
-            <Sparkles className="size-3.5" strokeWidth={1.5} aria-hidden />
+            {gate === "criar" ? (
+              <UserPlus className="size-3.5" strokeWidth={1.5} aria-hidden />
+            ) : (
+              <KeyRound className="size-3.5" strokeWidth={1.5} aria-hidden />
+            )}
             Acesso seguro
           </div>
           <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
-            {title}
+            {resolvedTitle}
           </h2>
-          <p className={`mt-1 ${vt.subtitle}`}>{subtitle}</p>
+          <p className={`mt-1 ${vt.subtitle}`}>{resolvedSubtitle}</p>
         </div>
       )}
 
-      {step === "methods" && (
+      {switcher && step === "form" && (
+        <div className="flex rounded-full border border-zinc-200 bg-zinc-100/80 p-1">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => switchGate("criar")}
+            className={`flex-1 rounded-full px-3 py-2 text-[13px] font-medium transition ${
+              gate === "criar"
+                ? "bg-white text-zinc-900 shadow-sm"
+                : "text-zinc-500 hover:text-zinc-800"
+            }`}
+          >
+            Criar Conta{isParceiro ? " de Parceiro" : ""}
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => switchGate("entrar")}
+            className={`flex-1 rounded-full px-3 py-2 text-[13px] font-medium transition ${
+              gate === "entrar"
+                ? "bg-white text-zinc-900 shadow-sm"
+                : "text-zinc-500 hover:text-zinc-800"
+            }`}
+          >
+            Entrar
+          </button>
+        </div>
+      )}
+
+      {step === "form" && (
         <div className="space-y-3">
           <button
             type="button"
@@ -211,7 +335,7 @@ export function ClientAuthPanel({
             {loading ? (
               <Loader2 className="size-4 animate-spin" strokeWidth={1.5} />
             ) : (
-              <span className="text-base" aria-hidden>
+              <span className="text-base font-semibold" aria-hidden>
                 G
               </span>
             )}
@@ -219,58 +343,96 @@ export function ClientAuthPanel({
           </button>
 
           <div className="relative py-1 text-center text-[11px] uppercase tracking-wider text-zinc-400">
-            <span className="bg-transparent px-2">ou e-mail</span>
+            <span className="bg-transparent px-2">ou e-mail e senha</span>
           </div>
 
-          <div className="flex gap-2">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="voce@email.com"
-              className={`min-w-0 flex-1 ${vt.input}`}
-              disabled={loading}
-            />
-            <button
-              type="button"
-              disabled={loading || !email.includes("@")}
-              onClick={() => void sendEmailOtp()}
-              className={vt.btnGhost}
-            >
-              <Mail className="size-4" strokeWidth={1.5} aria-hidden />
-              Enviar
-            </button>
-          </div>
+          {gate === "criar" && (
+            <>
+              <input
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                placeholder={isParceiro ? "Seu nome completo" : "Seu nome"}
+                className={vt.input}
+                disabled={loading}
+                autoComplete="name"
+              />
+              {isParceiro && (
+                <input
+                  value={whatsapp}
+                  onChange={(e) => setWhatsapp(e.target.value)}
+                  placeholder="WhatsApp com DDD"
+                  className={vt.input}
+                  disabled={loading}
+                  inputMode="tel"
+                  autoComplete="tel"
+                />
+              )}
+            </>
+          )}
 
-          <div className="relative py-1 text-center text-[11px] uppercase tracking-wider text-zinc-400">
-            <span className="bg-transparent px-2">ou SMS / WhatsApp</span>
-          </div>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="voce@email.com"
+            className={vt.input}
+            disabled={loading}
+            autoComplete="email"
+          />
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={
+              gate === "criar" ? "Crie uma senha (mín. 6)" : "Sua senha"
+            }
+            className={vt.input}
+            disabled={loading}
+            autoComplete={
+              gate === "criar" ? "new-password" : "current-password"
+            }
+          />
 
-          <div className="flex gap-2">
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+55 11 99999-8888"
-              className={`min-w-0 flex-1 ${vt.input}`}
-              disabled={loading}
-            />
-            <button
-              type="button"
-              disabled={loading || phone.replace(/\D/g, "").length < 10}
-              onClick={() => void sendPhoneOtp()}
-              className={vt.btnGhost}
-            >
-              <Phone className="size-4" strokeWidth={1.5} aria-hidden />
-              SMS
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() =>
+              void (gate === "criar" ? signUpPassword() : signInPassword())
+            }
+            className={`w-full ${vt.btnDark}`}
+          >
+            {loading ? (
+              <Loader2 className="size-4 animate-spin" strokeWidth={1.5} />
+            ) : gate === "criar" ? (
+              "Criar conta"
+            ) : (
+              "Entrar com senha"
+            )}
+          </button>
+
+          {gate === "entrar" && (
+            <>
+              <div className="relative py-1 text-center text-[11px] uppercase tracking-wider text-zinc-400">
+                <span className="bg-transparent px-2">ou código por e-mail</span>
+              </div>
+              <button
+                type="button"
+                disabled={loading || !email.includes("@")}
+                onClick={() => void sendEmailOtp()}
+                className={`w-full ${vt.btnGhost}`}
+              >
+                <Mail className="size-4" strokeWidth={1.5} aria-hidden />
+                Enviar código OTP
+              </button>
+            </>
+          )}
         </div>
       )}
 
-      {(step === "email_code" || step === "phone_code") && (
+      {step === "email_otp" && (
         <div className="space-y-3">
           <p className="text-sm text-zinc-500">
-            Digite o código de 6 dígitos enviado.
+            Digite o código de 6 dígitos enviado para {email.trim()}.
           </p>
           <input
             value={otp}
@@ -287,7 +449,7 @@ export function ClientAuthPanel({
               type="button"
               disabled={loading}
               onClick={() => {
-                setStep("methods");
+                setStep("form");
                 setOtp("");
                 setMessage(null);
               }}
@@ -298,9 +460,7 @@ export function ClientAuthPanel({
             <button
               type="button"
               disabled={loading || otp.length < 6}
-              onClick={() =>
-                void (step === "email_code" ? verifyEmail() : verifyPhone())
-              }
+              onClick={() => void verifyEmailOtp()}
               className={`flex-1 ${vt.btnDark}`}
             >
               {loading ? (
@@ -314,7 +474,12 @@ export function ClientAuthPanel({
       )}
 
       {message && (
-        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <p className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <CheckCircle2
+            className="mt-0.5 size-4 shrink-0"
+            strokeWidth={1.5}
+            aria-hidden
+          />
           {message}
         </p>
       )}

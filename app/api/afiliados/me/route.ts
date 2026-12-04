@@ -23,9 +23,15 @@ export async function GET() {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
+    const meta = (user.user_metadata || {}) as Record<string, unknown>;
+    const metaNome = String(meta.nome || meta.full_name || meta.name || "").trim();
+    const metaWhatsapp = String(meta.whatsapp || meta.phone || "").trim();
+
     const { afiliado, tableReady, warning } = await ensureAfiliadoForUser({
       userId: user.id,
       email: user.email || "",
+      nome: metaNome,
+      whatsapp: metaWhatsapp,
     });
 
     const clientes = await listClientesDoAfiliado(afiliado.codigo);
@@ -59,7 +65,10 @@ export async function GET() {
     const ranking = await buildRankingMensal({
       youCodigo: afiliado.codigo,
       youVendas: vendasAtivadas.length,
-      youNome: (user.email || "").split("@")[0] || "Você",
+      youNome:
+        metaNome ||
+        (user.email || "").split("@")[0] ||
+        "Você",
     });
 
     return NextResponse.json({

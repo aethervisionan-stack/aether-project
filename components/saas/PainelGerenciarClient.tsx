@@ -163,7 +163,9 @@ export function PainelGerenciarClient() {
     });
   }, [site]);
 
-  const isLoja = content?.modoPrincipal === "loja";
+  const isLoja =
+    content?.modoPrincipal === "loja" ||
+    content?.layout_tipo === "ifood-express";
 
   function openStudio(tab: EditStudioTab) {
     setStudioTab(tab);

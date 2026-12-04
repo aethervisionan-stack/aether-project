@@ -12,6 +12,7 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
+  BadgeCheck,
   ImagePlus,
   Loader2,
   Plus,
@@ -22,6 +23,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
+import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import { extractLogoPalette } from "@/lib/saas/logo-palette";
@@ -136,6 +139,8 @@ export function SiteGeneratorForm() {
   const [progress, setProgress] = useState(8);
   const [error, setError] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
+  const [authEmail, setAuthEmail] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
     const modo = String(searchParams.get("modo") || "")
@@ -150,6 +155,32 @@ export function SiteGeneratorForm() {
       setUseLogoPalette(false);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    let mounted = true;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      void supabase.auth.getSession().then(({ data }) => {
+        if (!mounted) return;
+        setAuthEmail(data.session?.user?.email || null);
+        setAuthChecked(true);
+      });
+      const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+        if (!mounted) return;
+        setAuthEmail(session?.user?.email || null);
+        setAuthChecked(true);
+      });
+      return () => {
+        mounted = false;
+        sub.subscription.unsubscribe();
+      };
+    } catch {
+      setAuthChecked(true);
+      return () => {
+        mounted = false;
+      };
+    }
+  }, []);
 
   useEffect(() => {
     if (!loading) {
@@ -638,6 +669,49 @@ export function SiteGeneratorForm() {
     </div>
   );
 
+  const authAccountBlock = authChecked ? (
+    authEmail ? (
+      <div className="flex items-start gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3">
+        <BadgeCheck
+          className="mt-0.5 size-5 shrink-0 text-emerald-700"
+          strokeWidth={1.5}
+          aria-hidden
+        />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-emerald-950">
+            Conectado como {authEmail}
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-emerald-800/80">
+            Esta prévia será vinculada à sua conta (owner_id / owner_email) e
+            aparecerá em /painel.
+          </p>
+        </div>
+      </div>
+    ) : (
+      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+        <div>
+          <p className="text-sm font-semibold text-slate-900">
+            Salve na Área do Cliente
+          </p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Entre agora para vincular o site à sua conta — ou faça o claim
+            depois em /preview.
+          </p>
+        </div>
+        <ClientAuthPanel
+          compact
+          variant="cliente"
+          showModeSwitch
+          initialMode="entrar"
+          nextPath="/"
+          onAuthenticated={(info) => {
+            setAuthEmail(info.email || "conta conectada");
+          }}
+        />
+      </div>
+    )
+  ) : null;
+
   if (!creationMode) {
     return (
       <div className="flex min-h-[22rem] flex-col gap-5">
@@ -1024,6 +1098,8 @@ export function SiteGeneratorForm() {
               ))}
             </div>
           </div>
+
+          {authAccountBlock}
         </div>
 
         {error && (
@@ -1592,6 +1668,8 @@ export function SiteGeneratorForm() {
                 de delivery.
               </p>
             )}
+
+            {authAccountBlock}
           </>
         )}
       </div>
