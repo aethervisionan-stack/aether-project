@@ -11,6 +11,7 @@ import { EconomiaAppsSimulator } from "@/components/saas/EconomiaAppsSimulator";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
 import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
 import { publishStorefrontSupportVisibility } from "@/components/saas/SupportChatWidget";
+import { vt } from "@/components/saas/VitrineShell";
 import {
   pricingForAfiliadoRef,
   readAfiliadoRefClient,
@@ -305,7 +306,9 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       {showEconomiaSimulator && <EconomiaAppsSimulator />}
 
       <div className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 text-slate-900 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div
+          className={`${vt.container} flex min-h-16 flex-wrap items-center justify-between gap-3 py-2.5`}
+        >
           <p className="text-sm text-slate-500">
             {isPending ? (
               <>
@@ -328,7 +331,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               <button
                 type="button"
                 onClick={() => setDevice("mobile")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
                   device === "mobile"
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-500"
@@ -341,7 +344,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               <button
                 type="button"
                 onClick={() => setDevice("desktop")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
                   device === "desktop"
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-500"
@@ -361,7 +364,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                     setDomainDraft(sanitizeDomainSlug(site.dominio));
                     setDomainError(null);
                   }}
-                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm"
+                  className="inline-flex h-11 items-center rounded-2xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm"
                 >
                   {editingDomain ? "Fechar endereço" : "Trocar endereço"}
                 </button>
@@ -369,7 +372,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                   type="button"
                   disabled={stripeLoading}
                   onClick={() => void startStripeCheckout()}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-70"
+                  className="inline-flex h-11 items-center gap-2 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm disabled:opacity-70"
                 >
                   {stripeLoading ? (
                     <>
@@ -385,7 +388,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 <button
                   type="button"
                   onClick={() => setCheckoutOpen(true)}
-                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 shadow-sm"
+                  className="inline-flex h-11 items-center rounded-2xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-500 shadow-sm"
                   title="Somente para testes locais sem Stripe"
                 >
                   Simular
@@ -396,26 +399,29 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         </div>
 
         {isPending && (
-          <div className="border-t border-emerald-100 bg-emerald-50/95 px-4 py-2.5 text-center text-sm text-emerald-950 sm:px-6">
-            {tipoDominioAtivo === "subdominio_gratis" ? (
-              <>
-                Endereço grátis <strong>{site.dominio}</strong> incluso — ative
-                agora por <strong>{pricing.bannerHtmlParts.preco}</strong> (
-                {pricing.bannerHtmlParts.detalhe}) no cartão.
-              </>
-            ) : (
-              <>
-                Domínio oficial <strong>{site.dominio}</strong> no plano — ative
-                agora por <strong>{pricing.bannerHtmlParts.preco}</strong> (
-                {pricing.bannerHtmlParts.detalhe}) no cartão.
-              </>
-            )}
+          <div className="border-t border-emerald-100 bg-emerald-50/95">
+            <div className={`${vt.container} py-2.5 text-center text-sm text-emerald-950`}>
+              {tipoDominioAtivo === "subdominio_gratis" ? (
+                <>
+                  Endereço grátis <strong>{site.dominio}</strong> incluso — ative
+                  agora por <strong>{pricing.bannerHtmlParts.preco}</strong> (
+                  {pricing.bannerHtmlParts.detalhe}) no cartão.
+                </>
+              ) : (
+                <>
+                  Domínio oficial <strong>{site.dominio}</strong> no plano — ative
+                  agora por <strong>{pricing.bannerHtmlParts.preco}</strong> (
+                  {pricing.bannerHtmlParts.detalhe}) no cartão.
+                </>
+              )}
+            </div>
           </div>
         )}
       </div>
 
+      <div className="pb-24">
       {cancelNotice && (
-        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
+        <div className={`${vt.container} py-3`}>
           <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
             Pagamento cancelado — tudo bem. Seu site continua em prévia. Quando
             quiser, clique em ativar de novo.
@@ -424,7 +430,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       )}
 
       {stripeError && (
-        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
+        <div className={`${vt.container} py-3`}>
           <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             {stripeError}
           </p>
@@ -432,8 +438,8 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       )}
 
       {editingDomain && isPending && (
-        <div className="mx-auto max-w-xl px-4 py-4 sm:px-6">
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+        <div className={`${vt.container} py-4`}>
+          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
             <DomainTipoSelector
               value={tipoDominio}
               disabled={savingDomain}
@@ -474,7 +480,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 (tipoDominio === "dominio_proprio" && !domainOk)
               }
               onClick={() => void saveDomain()}
-              className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+              className="mt-3 inline-flex h-11 items-center gap-2 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-60"
             >
               {savingDomain ? (
                 <>
@@ -490,7 +496,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       )}
 
       {activationBanner && (
-        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
+        <div className={`${vt.container} py-3`}>
           <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
             {activationBanner}
           </p>
@@ -498,9 +504,9 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       )}
 
       {(showSaveAccess || (!authUser && !claimed)) && (
-        <div className="mx-auto max-w-lg px-4 py-4 sm:px-6">
+        <div className={`${vt.container} py-4`}>
           <div
-            className="overflow-hidden rounded-3xl border border-slate-200/80 shadow-lg"
+            className="mx-auto max-w-lg overflow-hidden rounded-3xl border border-slate-200/80 shadow-lg"
             style={{
               background:
                 "radial-gradient(700px 280px at 0% 0%, rgba(16,185,129,0.18), transparent 55%), linear-gradient(160deg, #0B1F3A 0%, #0c2744 55%, #0a2a28 100%)",
@@ -555,6 +561,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
             onContentChange={patchContent}
           />
         </div>
+      </div>
       </div>
 
       <PersonalizarVisual

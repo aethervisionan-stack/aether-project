@@ -333,7 +333,8 @@ export function PreviaPublicClient({
       </header>
 
       {/* Catalog */}
-      <main className="mx-auto w-full max-w-3xl px-4 pb-40 pt-8 sm:px-6 md:px-8">
+      <main className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-40 pt-8 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-3xl">
         <div className="mb-5 flex items-end justify-between gap-3">
           <div>
             <h2 className="font-[family-name:var(--font-vt-display)] text-[1.35rem] font-semibold tracking-tight text-[#18181B]">
@@ -346,7 +347,7 @@ export function PreviaPublicClient({
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="relative inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/80 bg-white px-3 text-[13px] font-semibold text-[#18181B] shadow-sm transition hover:bg-zinc-50"
+            className="relative inline-flex h-11 items-center gap-2 rounded-xl border border-zinc-200/80 bg-white px-3 text-[13px] font-semibold text-[#18181B] shadow-sm transition hover:bg-zinc-50"
           >
             <ShoppingBag className="size-4" strokeWidth={1.75} aria-hidden />
             Carrinho
@@ -361,14 +362,14 @@ export function PreviaPublicClient({
           </button>
         </div>
 
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2">
           {catalog.map((item) => {
             const inCart = cart.find((l) => l.id === item.id);
             const justAdded = addedId === item.id;
             return (
               <li
                 key={item.id}
-                className="group overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                className="group flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
                   <SafePhoto
@@ -402,13 +403,13 @@ export function PreviaPublicClient({
                     ) : null}
                   </div>
                   <div className="mt-auto flex items-center justify-between gap-3">
-                    <p className="text-[17px] font-semibold tabular-nums text-[#18181B]">
+                    <p className="text-right text-[17px] font-semibold tabular-nums text-[#18181B]">
                       {formatBRL(item.preco)}
                     </p>
                     <button
                       type="button"
                       onClick={() => addToCart(item)}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
+                      className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
                       style={{ background: accent }}
                     >
                       {justAdded ? (
@@ -436,7 +437,7 @@ export function PreviaPublicClient({
           <h2 className="font-[family-name:var(--font-vt-display)] text-[1.2rem] font-semibold text-[#18181B]">
             Por que este site converte
           </h2>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+          <ul className="mt-3 grid items-stretch gap-2 sm:grid-cols-3">
             {(content.diferenciais?.length
               ? content.diferenciais
               : ["Sem taxa de app", "Pedido direto", "Visual profissional"]
@@ -445,7 +446,7 @@ export function PreviaPublicClient({
               .map((d) => (
                 <li
                   key={d}
-                  className="rounded-xl bg-[#FAFAFA] px-3 py-2.5 text-[13px] font-medium text-zinc-700 ring-1 ring-zinc-200/60"
+                  className="flex h-full items-center rounded-xl bg-[#FAFAFA] px-3 py-2.5 text-[13px] font-medium text-zinc-700 ring-1 ring-zinc-200/60"
                 >
                   {d}
                 </li>
@@ -456,6 +457,7 @@ export function PreviaPublicClient({
               `Prévia demonstrativa de ${site.nome_empresa}. Ative o domínio oficial e publique de verdade.`}
           </p>
         </section>
+        </div>
       </main>
 
       {/* Cart drawer */}
@@ -551,8 +553,8 @@ export function PreviaPublicClient({
       ) : null}
 
       {/* Floating conversion bar */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
-        <div className="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col gap-2 rounded-2xl border border-zinc-200/80 bg-white/95 p-3 shadow-lg shadow-black/10 backdrop-blur-md sm:flex-row sm:items-center sm:gap-3 sm:p-3.5">
+      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 px-4 sm:px-6 lg:px-8">
+        <div className="pointer-events-auto mx-auto flex w-full max-w-6xl flex-col gap-2 rounded-2xl border border-zinc-200/80 bg-white/95 p-3 shadow-lg shadow-black/10 backdrop-blur-md sm:flex-row sm:items-center sm:gap-3 sm:p-3.5">
           <div className="min-w-0 flex-1 px-1">
             <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-zinc-400">
               Prévia · {pricing.bannerHtmlParts.preco} p/ ativar

@@ -1120,7 +1120,7 @@ Qual prefere ver primeiro?`;
   return (
     <>
       {header}
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
+      <main className={vt.main}>
         {/* Compact executive top */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -1203,19 +1203,21 @@ Qual prefere ver primeiro?`;
                 </span>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className={`${card} p-4 sm:p-5`}>
-                  <p className={labelMuted}>Vendas</p>
-                  <p className={`mt-1 text-[28px] font-semibold tabular-nums leading-none ${titleTight}`}>
-                    {stats?.vendasAtivadas ?? 0}
-                  </p>
+              <div className="grid items-stretch gap-3 sm:grid-cols-3">
+                <div className={`${card} flex h-full flex-col justify-between p-5 sm:p-6`}>
+                  <div>
+                    <p className={labelMuted}>Vendas</p>
+                    <p className={`mt-1 text-[28px] font-semibold tabular-nums leading-none ${titleTight}`}>
+                      {stats?.vendasAtivadas ?? 0}
+                    </p>
+                  </div>
                   <p className="mt-2 text-[12px] text-zinc-500">
                     {stats?.emNegociacao ?? 0} em negociação ·{" "}
                     {stats?.sitesCriados ?? 0} total
                   </p>
                 </div>
 
-                <div className={`${card} flex flex-col gap-3 p-4 sm:p-5`}>
+                <div className={`${card} flex h-full flex-col justify-between gap-3 p-5 sm:p-6`}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className={labelMuted}>Saldo</p>
@@ -1245,7 +1247,7 @@ Qual prefere ver primeiro?`;
                   </p>
                 </div>
 
-                <div className={`${card} p-4 sm:p-5`}>
+                <div className={`${card} flex h-full flex-col justify-between p-5 sm:p-6`}>
                   <div className="flex items-end justify-between gap-2">
                     <div>
                       <p className={labelMuted}>Próximo Bônus</p>
@@ -1303,10 +1305,10 @@ Qual prefere ver primeiro?`;
 
             {/* TAB: Criar & Prospectar */}
             {dashTab === "criar" ? (
-              <section className="grid gap-4 lg:grid-cols-2">
+              <section className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className="space-y-4">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className={`${card} flex flex-col justify-between gap-4 p-5`}>
+                  <div className="grid items-stretch gap-3 sm:grid-cols-2">
+                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-5 sm:p-6`}>
                       <div>
                         <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
                           <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
@@ -1332,7 +1334,7 @@ Qual prefere ver primeiro?`;
                       </button>
                     </div>
 
-                    <div className={`${card} flex flex-col justify-between gap-4 p-5`}>
+                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-5 sm:p-6`}>
                       <div>
                         <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
                           <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
@@ -1899,14 +1901,14 @@ Qual prefere ver primeiro?`;
                       Carteira de indicados
                     </p>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className={vt.tableWrap}>
                     <table className="min-w-full text-left text-[14px]">
                       <thead>
                         <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
-                          <th className="px-5 py-3">Empresa</th>
-                          <th className="px-5 py-3">Domínio</th>
-                          <th className="px-5 py-3">Status</th>
-                          <th className="px-5 py-3">Preview</th>
+                          <th className="px-5 py-3 text-left">Empresa</th>
+                          <th className="px-5 py-3 text-left">Domínio</th>
+                          <th className="px-5 py-3 text-left">Status</th>
+                          <th className="px-5 py-3 text-left">Preview</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1981,22 +1983,22 @@ Qual prefere ver primeiro?`;
                     </div>
                   </div>
 
-                  <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
+                  <div className="grid items-stretch gap-3 sm:grid-cols-3 mt-5">
+                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
                       <p className={labelMuted}>Parceiros</p>
                       <p className={`mt-1 text-[24px] font-semibold tabular-nums ${titleTight}`}>
                         {payload?.rede?.parceirosConvidados ?? 0}
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
+                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
                       <p className={labelMuted}>Vendas da rede</p>
                       <p className={`mt-1 text-[24px] font-semibold tabular-nums ${titleTight}`}>
                         {payload?.rede?.vendasRede ?? 0}
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
+                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
                       <p className={labelMuted}>Ganhos rede</p>
-                      <p className={`mt-1 text-[24px] font-semibold tabular-nums ${titleTight}`}>
+                      <p className={`mt-1 text-right text-[24px] font-semibold tabular-nums ${titleTight}`}>
                         {payload?.rede?.ganhosRedeLabel ||
                           payload?.stats?.ganhosRedeLabel ||
                           "R$ 0,00"}
@@ -2061,14 +2063,14 @@ Qual prefere ver primeiro?`;
                       Identidade mascarada · vendas ativadas por cada um
                     </p>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className={vt.tableWrap}>
                     <table className="min-w-full text-left text-[14px]">
                       <thead className="bg-[#F5F5F7]/80 text-[12px] uppercase tracking-wide text-zinc-500">
                         <tr>
-                          <th className="px-5 py-3 font-medium">Parceiro</th>
-                          <th className="px-5 py-3 font-medium">Código</th>
-                          <th className="px-5 py-3 font-medium">Desde</th>
-                          <th className="px-5 py-3 font-medium">Vendas</th>
+                          <th className="px-5 py-3 text-left font-medium">Parceiro</th>
+                          <th className="px-5 py-3 text-left font-medium">Código</th>
+                          <th className="px-5 py-3 text-left font-medium">Desde</th>
+                          <th className="px-5 py-3 text-right font-medium">Vendas</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-100">
@@ -2098,10 +2100,10 @@ Qual prefere ver primeiro?`;
                               <td className="px-5 py-3.5 font-mono text-[13px] text-zinc-700">
                                 {row.codigo}
                               </td>
-                              <td className="px-5 py-3.5 tabular-nums text-zinc-600">
+                              <td className="px-5 py-3.5 text-left tabular-nums text-zinc-600">
                                 {row.created_label}
                               </td>
-                              <td className="px-5 py-3.5 tabular-nums font-medium text-zinc-900">
+                              <td className="px-5 py-3.5 text-right tabular-nums font-medium text-zinc-900">
                                 {row.vendas_ativadas}
                               </td>
                             </tr>
@@ -2134,7 +2136,7 @@ Qual prefere ver primeiro?`;
                             </p>
                           </div>
                           <p
-                            className={`shrink-0 text-[14px] font-semibold tabular-nums ${
+                            className={`shrink-0 text-right text-[14px] font-semibold tabular-nums ${
                               e.valor_centavos >= 0
                                 ? "text-zinc-900"
                                 : "text-zinc-500"
@@ -2154,7 +2156,7 @@ Qual prefere ver primeiro?`;
             {/* TAB: VIP & Ranking — 7 VIP + ranking 5 cols */}
             {dashTab === "vip" ? (
               <section className="space-y-4">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
+                <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
                   {vipNiveis.map((nivel) => {
                     const unlocked = vendasAtivadas >= nivel.minVendas;
                     const current = nivel.id === nivelAtual.id;
@@ -2174,7 +2176,7 @@ Qual prefere ver primeiro?`;
                     return (
                       <div
                         key={nivel.id}
-                        className={`${card} flex flex-col p-4 ${
+                        className={`${card} flex h-full flex-col justify-between p-5 ${
                           current ? "ring-2 ring-zinc-900/20" : ""
                         }`}
                       >
@@ -2210,7 +2212,7 @@ Qual prefere ver primeiro?`;
                           </div>
                           <div className="flex justify-between gap-1">
                             <dt className="text-zinc-500">Comissão</dt>
-                            <dd className="tabular-nums font-medium text-zinc-900">
+                            <dd className="text-right tabular-nums font-medium text-zinc-900">
                               {formatBRLFromCentavos(nivel.comissaoCentavos)}
                             </dd>
                           </div>
@@ -2283,15 +2285,15 @@ Qual prefere ver primeiro?`;
                       </div>
                     ))}
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className={vt.tableWrap}>
                     <table className="min-w-full text-left text-[14px]">
                       <thead>
                         <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
-                          <th className="px-4 py-3">#</th>
-                          <th className="px-4 py-3">Parceiro</th>
-                          <th className="px-4 py-3">VIP</th>
-                          <th className="px-4 py-3">Contas</th>
-                          <th className="px-4 py-3">Volume</th>
+                          <th className="px-4 py-3 text-left">#</th>
+                          <th className="px-4 py-3 text-left">Parceiro</th>
+                          <th className="px-4 py-3 text-left">VIP</th>
+                          <th className="px-4 py-3 text-right">Contas</th>
+                          <th className="px-4 py-3 text-right">Volume</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2342,10 +2344,10 @@ Qual prefere ver primeiro?`;
                                   ? row.vipLabel
                                   : `VIP ${row.vipNivel}`}
                               </td>
-                              <td className="px-4 py-3 tabular-nums text-zinc-900">
+                              <td className="px-4 py-3 text-right tabular-nums text-zinc-900">
                                 {row.sitesVendidos}
                               </td>
-                              <td className="px-4 py-3 tabular-nums text-zinc-900">
+                              <td className="px-4 py-3 text-right tabular-nums text-zinc-900">
                                 {row.faturamentoLabel}
                               </td>
                             </tr>
@@ -2360,8 +2362,8 @@ Qual prefere ver primeiro?`;
 
             {/* TAB: Guia & Pix */}
             {dashTab === "perfil" ? (
-              <section className="grid gap-4 lg:grid-cols-2">
-                <div className={`${card} space-y-5 p-5 sm:p-6`}>
+              <section className="grid items-stretch gap-4 lg:grid-cols-2">
+                <div className={`${card} flex h-full flex-col justify-between space-y-5 p-5 sm:p-6`}>
                   <div className="flex flex-wrap items-center gap-4">
                     <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[22px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80">
                       {headerAvatar ? (
@@ -2434,7 +2436,7 @@ Qual prefere ver primeiro?`;
                   </div>
                 </div>
 
-                <div className={`${card} space-y-4 p-5 sm:p-6`}>
+                <div className={`${card} flex h-full flex-col justify-between space-y-4 p-5 sm:p-6`}>
                   <div>
                     <h2 className={`text-[16px] font-semibold ${titleTight}`}>
                       Editar Perfil
@@ -2511,7 +2513,7 @@ Qual prefere ver primeiro?`;
                     />
                   </label>
 
-                  <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
+                  <div className="grid items-center gap-2 sm:grid-cols-[9rem_1fr]">
                     <label className="block space-y-1.5">
                       <span className={labelMuted}>Tipo Pix</span>
                       <select
@@ -2519,7 +2521,7 @@ Qual prefere ver primeiro?`;
                         onChange={(e) =>
                           setPixTipo(e.target.value as PixTipo | "")
                         }
-                        className={inputApple}
+                        className={`${inputApple} h-11`}
                       >
                         <option value="">Tipo</option>
                         {PIX_OPTIONS.map((opt) => (
@@ -2534,7 +2536,7 @@ Qual prefere ver primeiro?`;
                       <input
                         value={pixChave}
                         onChange={(e) => setPixChave(e.target.value)}
-                        className={inputApple}
+                        className={`${inputApple} h-11`}
                         placeholder="Sua chave Pix"
                       />
                     </label>
@@ -2562,7 +2564,7 @@ Qual prefere ver primeiro?`;
             ) : null}
 
             {dashTab === "guia" ? (
-              <section className="grid gap-4 lg:grid-cols-2">
+              <section className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className="space-y-3">
                   <div>
                     <h2 className={`text-[18px] font-semibold ${titleTight}`}>
@@ -2627,7 +2629,7 @@ Qual prefere ver primeiro?`;
                   </ol>
                 </div>
 
-                <div className={`${card} space-y-5 p-5 sm:p-6`}>
+                <div className={`${card} flex h-full flex-col justify-between space-y-5 p-5 sm:p-6`}>
                   <div>
                     <h2 className={`text-[16px] font-semibold ${titleTight}`}>
                       Chave Pix
@@ -2635,30 +2637,36 @@ Qual prefere ver primeiro?`;
                     <p className={`mt-1 ${labelMuted}`}>
                       Necessária para transferências e resgates.
                     </p>
-                    <div className="mt-3 grid gap-2 sm:grid-cols-[9rem_1fr_auto]">
-                      <select
-                        value={pixTipo}
-                        onChange={(e) => setPixTipo(e.target.value as PixTipo | "")}
-                        className={inputApple}
-                      >
-                        <option value="">Tipo</option>
-                        {PIX_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        value={pixChave}
-                        onChange={(e) => setPixChave(e.target.value)}
-                        placeholder="Sua chave Pix"
-                        className={inputApple}
-                      />
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <label className="block w-full space-y-1.5 sm:w-36 sm:shrink-0">
+                        <span className={labelMuted}>Tipo</span>
+                        <select
+                          value={pixTipo}
+                          onChange={(e) => setPixTipo(e.target.value as PixTipo | "")}
+                          className={`${inputApple} h-11`}
+                        >
+                          <option value="">Tipo</option>
+                          {PIX_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block min-w-0 flex-1 space-y-1.5">
+                        <span className={labelMuted}>Chave</span>
+                        <input
+                          value={pixChave}
+                          onChange={(e) => setPixChave(e.target.value)}
+                          placeholder="Sua chave Pix"
+                          className={`${inputApple} h-11`}
+                        />
+                      </label>
                       <button
                         type="button"
                         disabled={savingPix}
                         onClick={() => void savePix()}
-                        className={btnDark}
+                        className={`${btnDark} h-11 sm:mt-6`}
                       >
                         {savingPix ? (
                           <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
@@ -2707,7 +2715,7 @@ Qual prefere ver primeiro?`;
                           key={s.id}
                           className="flex flex-wrap items-center justify-between gap-2"
                         >
-                          <span className="tabular-nums text-zinc-900">
+                          <span className="text-right tabular-nums text-zinc-900">
                             {formatBRLFromCentavos(s.valor_centavos)}
                           </span>
                           <span className="text-[12px] text-zinc-500">

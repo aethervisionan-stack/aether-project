@@ -601,7 +601,7 @@ export function SupportChatWidget() {
             setOpen(true);
           }
         }}
-        className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-blue-500 px-4 py-3 text-sm font-bold text-white shadow-[0_0_32px_-8px_rgba(37,99,235,0.95)] transition hover:bg-blue-400"
+        className="pointer-events-auto inline-flex h-11 items-center gap-2 rounded-full bg-blue-500 px-4 text-sm font-bold text-white shadow-[0_0_32px_-8px_rgba(37,99,235,0.95)] transition hover:bg-blue-400"
       >
         <MessageCircle className="size-5" />
         <span className="hidden sm:inline">Ajuda</span>

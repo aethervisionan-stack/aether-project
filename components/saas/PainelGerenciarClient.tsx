@@ -547,7 +547,7 @@ export function PainelGerenciarClient() {
               Edite catálogo, visual, pagamentos e local — alterações salvam ao vivo.
             </p>
           </div>
-          <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
+          <div className="grid grid-cols-1 items-stretch gap-4 min-[480px]:grid-cols-2">
             {ACTION_TILES.map((item) => {
               const Icon = item.icon;
               return (
@@ -562,7 +562,7 @@ export function PainelGerenciarClient() {
                       openStudio(item.tab);
                     }
                   }}
-                  className={`${vt.card} flex min-h-[5.5rem] cursor-pointer items-center gap-4 p-5 text-left transition hover:border-zinc-300 active:scale-[0.99] sm:p-6`}
+                  className={`${vt.card} flex h-full min-h-[5.5rem] cursor-pointer items-center justify-between gap-4 p-5 text-left transition hover:border-zinc-300 active:scale-[0.99] sm:p-6`}
                 >
                   <span className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] p-3 text-zinc-700">
                     <Icon className="size-5" strokeWidth={1.5} aria-hidden />
@@ -735,32 +735,36 @@ export function PainelGerenciarClient() {
               {portalMsg}
             </p>
           )}
-          <div className="mt-6 overflow-x-auto">
+          <div className={`mt-6 ${vt.tableWrap}`}>
             <table className="min-w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-zinc-200 text-[12px] font-medium text-zinc-500">
-                  <th className="pb-3 pr-4">Item</th>
-                  <th className="pb-3 pr-4">Valor</th>
-                  <th className="pb-3">Status</th>
+                  <th className="px-4 py-3 text-left">Item</th>
+                  <th className="px-4 py-3 text-right">Valor</th>
+                  <th className="px-4 py-3 text-left">Status</th>
                 </tr>
               </thead>
               <tbody className="text-zinc-900">
                 <tr className="border-b border-zinc-100">
-                  <td className="py-3.5 pr-4">Plano mensal</td>
-                  <td className="py-3.5 pr-4 tabular-nums">R$ 50,00</td>
-                  <td className="py-3.5">{planLabel}</td>
+                  <td className="px-4 py-3.5 text-left">Plano mensal</td>
+                  <td className="px-4 py-3.5 text-right tabular-nums">R$ 50,00</td>
+                  <td className="px-4 py-3.5 text-left">{planLabel}</td>
                 </tr>
                 <tr className="border-b border-zinc-100">
-                  <td className="py-3.5 pr-4">Domínio .com.br</td>
-                  <td className="py-3.5 pr-4 font-mono text-[13px]">{publicLabel}</td>
-                  <td className="py-3.5">
+                  <td className="px-4 py-3.5 text-left">Domínio .com.br</td>
+                  <td className="px-4 py-3.5 text-right font-mono text-[13px]">
+                    {publicLabel}
+                  </td>
+                  <td className="px-4 py-3.5 text-left">
                     {content.dominio_status || (isActive ? "ativo" : "pendente")}
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-3.5 pr-4">SSL</td>
-                  <td className="py-3.5 pr-4">Incluso</td>
-                  <td className="py-3.5">{isActive ? "ativo" : "na prévia"}</td>
+                  <td className="px-4 py-3.5 text-left">SSL</td>
+                  <td className="px-4 py-3.5 text-right">Incluso</td>
+                  <td className="px-4 py-3.5 text-left">
+                    {isActive ? "ativo" : "na prévia"}
+                  </td>
                 </tr>
               </tbody>
             </table>

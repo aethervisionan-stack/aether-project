@@ -34,8 +34,8 @@ export function EconomiaAppsSimulator() {
       aria-label="Simulador de economia versus aplicativos"
       className="border-b border-zinc-200/70 bg-[#F5F5F7]"
     >
-      <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-6">
-        <div className="rounded-[22px] border border-zinc-200/80 bg-white px-5 py-5 shadow-[0_2px_24px_rgba(0,0,0,0.04)] sm:px-7 sm:py-6">
+      <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+        <div className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-[0_2px_24px_rgba(0,0,0,0.04)] sm:p-6">
           <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400">
             Comparativo
           </p>
@@ -79,23 +79,23 @@ export function EconomiaAppsSimulator() {
             </div>
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl bg-zinc-50 px-4 py-3.5">
+          <div className="mt-5 grid items-stretch gap-3 sm:grid-cols-2">
+            <div className="flex h-full flex-col justify-between rounded-2xl bg-zinc-50 px-4 py-3.5">
               <p className="text-[12px] font-medium text-zinc-500">
                 Apps (taxa 23%)
               </p>
-              <p className="mt-1 text-[20px] font-semibold tabular-nums tracking-tight text-zinc-900">
+              <p className="mt-1 text-right text-[20px] font-semibold tabular-nums tracking-tight text-zinc-900">
                 {brlExact.format(calc.taxaApps)}
                 <span className="ml-1 text-[12px] font-medium text-zinc-400">
                   /mês
                 </span>
               </p>
             </div>
-            <div className="rounded-2xl bg-zinc-50 px-4 py-3.5">
+            <div className="flex h-full flex-col justify-between rounded-2xl bg-zinc-50 px-4 py-3.5">
               <p className="text-[12px] font-medium text-zinc-500">
                 Vitrine (R$ 50 · 0% comissão)
               </p>
-              <p className="mt-1 text-[20px] font-semibold tabular-nums tracking-tight text-zinc-900">
+              <p className="mt-1 text-right text-[20px] font-semibold tabular-nums tracking-tight text-zinc-900">
                 {brlExact.format(VITRINE_MONTHLY)}
                 <span className="ml-1 text-[12px] font-medium text-zinc-400">
                   /mês
@@ -104,20 +104,20 @@ export function EconomiaAppsSimulator() {
             </div>
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl bg-[#18181B] px-4 py-4 text-white">
+          <div className="mt-3 grid items-stretch gap-3 sm:grid-cols-2">
+            <div className="flex h-full flex-col justify-between rounded-2xl bg-[#18181B] px-4 py-4 text-white">
               <p className="text-[12px] font-medium text-white/55">
                 Economia líquida / mês
               </p>
-              <p className="mt-1 text-[24px] font-semibold tabular-nums tracking-tight">
+              <p className="mt-1 text-right text-[24px] font-semibold tabular-nums tracking-tight">
                 {brlExact.format(calc.economiaMes)}
               </p>
             </div>
-            <div className="rounded-2xl border border-zinc-200/80 bg-white px-4 py-4">
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-white px-4 py-4">
               <p className="text-[12px] font-medium text-zinc-500">
                 Economia líquida / ano
               </p>
-              <p className="mt-1 text-[24px] font-semibold tabular-nums tracking-tight text-zinc-900">
+              <p className="mt-1 text-right text-[24px] font-semibold tabular-nums tracking-tight text-zinc-900">
                 {brlExact.format(calc.economiaAno)}
               </p>
             </div>

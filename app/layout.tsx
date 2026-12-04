@@ -74,9 +74,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" className="overflow-x-hidden" suppressHydrationWarning>
       <body
-        className="bg-onyx text-ink antialiased font-sans"
+        className="overflow-x-hidden bg-onyx text-ink antialiased font-sans"
         suppressHydrationWarning
       >
         <AppProviders>

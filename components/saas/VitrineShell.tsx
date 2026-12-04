@@ -7,12 +7,17 @@ import type { ReactNode } from "react";
 /** Shared Apple / Vitrine Pro design tokens */
 export const vt = {
   page: "vitrine-shell min-h-screen bg-[#F5F5F7] text-zinc-900 antialiased",
-  main: "mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6",
+  /** Horizontal rhythm shared by header + page mains */
+  container: "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8",
+  main: "mx-auto w-full max-w-6xl space-y-8 px-4 py-8 pb-24 sm:px-6 lg:px-8",
   card:
-    "rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8",
+    "rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-6",
   cardFlush:
     "rounded-3xl border border-zinc-200/80 bg-white shadow-[0_2px_20px_rgba(0,0,0,0.03)]",
-  hero: "rounded-3xl bg-[#18181B] p-6 text-white sm:p-8",
+  cardSub:
+    "rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-6",
+  hero: "rounded-3xl bg-[#18181B] p-5 text-white sm:p-6",
+  tableWrap: "overflow-x-auto rounded-2xl border border-zinc-200/80",
   title: "text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl",
   subtitle: "text-sm leading-relaxed text-zinc-500 sm:text-base",
   sectionTitle: "text-lg font-semibold tracking-tight text-zinc-900",
@@ -72,7 +77,9 @@ export function VitrineShellHeader({
         sticky ? "sticky top-0 z-40" : ""
       } border-b border-zinc-200/70 bg-white/80 backdrop-blur-xl`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div
+        className={`${vt.container} flex h-16 items-center justify-between gap-3`}
+      >
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"

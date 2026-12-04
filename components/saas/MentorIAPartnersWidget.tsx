@@ -239,7 +239,7 @@ export function MentorIAPartnersWidget() {
           type="button"
           aria-label="Abrir Mentor IA Partners"
           onClick={() => setOpen(true)}
-          className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-zinc-700/80 bg-zinc-900 px-4 py-2.5 text-white shadow-xl"
+          className="pointer-events-auto inline-flex h-11 items-center gap-2.5 rounded-full border border-zinc-700/80 bg-zinc-900 px-4 text-white shadow-xl"
         >
           <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />
           <span className="text-[13px] font-semibold tracking-tight">
