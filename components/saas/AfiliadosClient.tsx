@@ -30,12 +30,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
+import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
   COMISSAO_SUBDOMINIO_PISO_CENTAVOS,
+  displayNomeAfiliado,
   formatBRLFromCentavos,
+  iniciaisNome,
   MIN_SAQUE_CENTAVOS,
   persistAfiliadoRefClient,
   PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,
@@ -61,6 +64,7 @@ import {
   type VipProgresso,
   type VipResgateRecord,
 } from "@/lib/saas/afiliados";
+import { compressImageFile } from "@/lib/saas/compress-image";
 import {
   NICHOS_PREVIA,
   parseNichoPreviaId,
@@ -96,6 +100,11 @@ type Stats = {
   sitesCriados: number;
   emNegociacao: number;
   vendasAtivadas: number;
+  previasGeradas?: number;
+  sitesGerados?: number;
+  parceirosConvidados?: number;
+  faturamentoTotalCentavos?: number;
+  faturamentoTotalLabel?: string;
   saldoCentavos: number;
   saldoLabel: string;
   solicitadoCentavos: number;
@@ -162,7 +171,8 @@ type DashTab =
   | "previas"
   | "convidar"
   | "vip"
-  | "guia";
+  | "guia"
+  | "perfil";
 
 const VIP_LS_KEY = "afiliado_vip_resgates";
 
@@ -181,7 +191,17 @@ const DASH_TABS: { id: DashTab; label: string }[] = [
   { id: "convidar", label: "Convidar Parceiros (10%)" },
   { id: "vip", label: "VIP & Ranking" },
   { id: "guia", label: "Guia & Pix" },
+  { id: "perfil", label: "Meu Perfil" },
 ];
+
+function fileToDataUrl(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Falha ao ler a imagem."));
+    reader.readAsDataURL(file);
+  });
+}
 
 function vipDisplayName(nivel: Pick<VipNivel, "id" | "nome">): string {
   if (/^VIP\s*\d$/i.test(nivel.nome)) return nivel.nome;
@@ -372,6 +392,16 @@ export function AfiliadosClient() {
   const [radarClientes, setRadarClientes] = useState<RadarCliente[]>([]);
   const [radarSource, setRadarSource] = useState<string | null>(null);
   const [radarActionKey, setRadarActionKey] = useState<string | null>(null);
+  const [perfilNome, setPerfilNome] = useState("");
+  const [perfilSobrenome, setPerfilSobrenome] = useState("");
+  const [perfilWhatsapp, setPerfilWhatsapp] = useState("");
+  const [perfilCidade, setPerfilCidade] = useState("");
+  const [perfilAvatarUrl, setPerfilAvatarUrl] = useState("");
+  const [perfilAvatarDataUrl, setPerfilAvatarDataUrl] = useState<string | null>(
+    null,
+  );
+  const [savingPerfil, setSavingPerfil] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
 
   const referralLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
@@ -457,6 +487,12 @@ export function AfiliadosClient() {
       setPayload(data);
       setPixTipo(data.afiliado.pix_tipo || "");
       setPixChave(data.afiliado.pix_chave || "");
+      setPerfilNome(data.afiliado.nome || "");
+      setPerfilSobrenome(data.afiliado.sobrenome || "");
+      setPerfilWhatsapp(data.afiliado.whatsapp || "");
+      setPerfilCidade(data.afiliado.cidade_estado || "");
+      setPerfilAvatarUrl(data.afiliado.avatar_url || "");
+      setPerfilAvatarDataUrl(null);
       if (data.afiliado.codigo) {
         persistAfiliadoRefClient(data.afiliado.codigo);
         const local = readLocalVipResgates(data.afiliado.codigo);
@@ -572,6 +608,69 @@ export function AfiliadosClient() {
       setError(err instanceof Error ? err.message : "Falha ao salvar Pix.");
     } finally {
       setSavingPix(false);
+    }
+  }
+
+  async function onAvatarFileChange(file: File | null) {
+    if (!file) return;
+    setAvatarUploading(true);
+    setError(null);
+    try {
+      const compressed = await compressImageFile(file, {
+        maxWidth: 640,
+        quality: 0.82,
+      });
+      const dataUrl = await fileToDataUrl(compressed);
+      setPerfilAvatarDataUrl(dataUrl);
+      setPerfilAvatarUrl(dataUrl);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha ao processar a foto.",
+      );
+    } finally {
+      setAvatarUploading(false);
+    }
+  }
+
+  async function savePerfil() {
+    setSavingPerfil(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nome: perfilNome,
+          sobrenome: perfilSobrenome,
+          whatsapp: perfilWhatsapp,
+          cidade_estado: perfilCidade,
+          pix_tipo: pixTipo || undefined,
+          pix_chave: pixChave || undefined,
+          ...(perfilAvatarDataUrl
+            ? { avatar_data_url: perfilAvatarDataUrl }
+            : perfilAvatarUrl
+              ? { avatar_url: perfilAvatarUrl }
+              : { avatar_url: "" }),
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        afiliado?: AfiliadoRecord;
+      };
+      if (!res.ok) throw new Error(data.error || "Falha ao salvar perfil.");
+      setNotice("Perfil salvo.");
+      setPerfilAvatarDataUrl(null);
+      if (data.afiliado) {
+        setUserDisplayName(
+          displayNomeAfiliado(data.afiliado, userDisplayName),
+        );
+      }
+      await loadMe();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao salvar perfil.");
+    } finally {
+      setSavingPerfil(false);
     }
   }
 
@@ -867,14 +966,37 @@ Qual prefere ver primeiro?`;
     }
   }
 
+  const headerDisplayName = displayNomeAfiliado(
+    payload?.afiliado,
+    userDisplayName ||
+      (userEmail || payload?.afiliado?.email || "").split("@")[0] ||
+      "Parceiro",
+  );
+  const headerAvatar =
+    perfilAvatarUrl || payload?.afiliado?.avatar_url || "";
+
   const trailing = loggedIn ? (
     <div className="flex items-center gap-1.5">
-      <span className="hidden max-w-[8rem] truncate text-[12px] text-zinc-500 lg:inline">
-        {userEmail || payload?.afiliado?.email || "Parceiro"}
-      </span>
-      <span className="inline-flex size-8 items-center justify-center rounded-full bg-[#F5F5F7] text-zinc-900">
-        <User className="size-4" strokeWidth={1.5} aria-hidden />
-      </span>
+      <button
+        type="button"
+        onClick={() => setDashTab("perfil")}
+        className="hidden max-w-[10rem] truncate text-[12px] font-medium text-zinc-700 transition hover:text-zinc-900 lg:inline"
+      >
+        {headerDisplayName}
+      </button>
+      <button
+        type="button"
+        onClick={() => setDashTab("perfil")}
+        aria-label="Meu Perfil"
+        className="inline-flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-zinc-900 ring-1 ring-zinc-200/80"
+      >
+        {headerAvatar ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={headerAvatar} alt="" className="size-full object-cover" />
+        ) : (
+          iniciaisNome(headerDisplayName)
+        )}
+      </button>
       <button
         type="button"
         onClick={() => void logout()}
@@ -2237,6 +2359,208 @@ Qual prefere ver primeiro?`;
             ) : null}
 
             {/* TAB: Guia & Pix */}
+            {dashTab === "perfil" ? (
+              <section className="grid gap-4 lg:grid-cols-2">
+                <div className={`${card} space-y-5 p-5 sm:p-6`}>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[22px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80">
+                      {headerAvatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={headerAvatar}
+                          alt=""
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        iniciaisNome(headerDisplayName)
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className={`text-[22px] font-semibold ${titleTight}`}>
+                        {headerDisplayName}
+                      </h2>
+                      <p className="mt-1 font-mono text-[13px] text-zinc-500">
+                        {codigo}
+                      </p>
+                      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1 text-[12px] font-semibold text-white">
+                        {vipDisplayName(nivelAtual)}
+                        <span className="font-normal text-white/55">
+                          · {nivelAtual.metal}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3">
+                      <p className={labelMuted}>Faturamento Total</p>
+                      <p
+                        className={`mt-1 text-[20px] font-semibold tabular-nums ${titleTight}`}
+                      >
+                        {stats?.faturamentoTotalLabel || "R$ 0,00"}
+                      </p>
+                      <p className="mt-1 text-[11px] text-zinc-500">
+                        Vendas + bônus VIP + rede 10%
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3">
+                      <p className={labelMuted}>Lojas/Sites Ativados</p>
+                      <p
+                        className={`mt-1 text-[20px] font-semibold tabular-nums ${titleTight}`}
+                      >
+                        {stats?.vendasAtivadas ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3">
+                      <p className={labelMuted}>Prévias/Sites Gerados</p>
+                      <p
+                        className={`mt-1 text-[20px] font-semibold tabular-nums ${titleTight}`}
+                      >
+                        {stats?.sitesGerados ??
+                          (stats?.sitesCriados || 0) +
+                            (payload?.previas?.length || 0)}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3">
+                      <p className={labelMuted}>Parceiros Convidados</p>
+                      <p
+                        className={`mt-1 text-[20px] font-semibold tabular-nums ${titleTight}`}
+                      >
+                        {stats?.parceirosConvidados ??
+                          payload?.rede?.parceirosConvidados ??
+                          0}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`${card} space-y-4 p-5 sm:p-6`}>
+                  <div>
+                    <h2 className={`text-[16px] font-semibold ${titleTight}`}>
+                      Editar Perfil
+                    </h2>
+                    <p className={`mt-1 ${labelMuted}`}>
+                      Foto, identidade e chave Pix — salvos no Supabase.
+                    </p>
+                  </div>
+
+                  <label className="flex cursor-pointer flex-col items-start gap-2">
+                    <span className={labelMuted}>Foto</span>
+                    <span className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3.5 py-2 text-[13px] font-medium text-zinc-700 transition hover:bg-zinc-50">
+                      {avatarUploading ? (
+                        <Loader2
+                          className="size-4 animate-spin"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      ) : (
+                        <User className="size-4" strokeWidth={1.5} aria-hidden />
+                      )}
+                      {avatarUploading ? "Processando…" : "Enviar foto"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={avatarUploading}
+                      onChange={(e) =>
+                        void onAvatarFileChange(e.target.files?.[0] || null)
+                      }
+                    />
+                  </label>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block space-y-1.5">
+                      <span className={labelMuted}>Nome</span>
+                      <input
+                        value={perfilNome}
+                        onChange={(e) => setPerfilNome(e.target.value)}
+                        className={inputApple}
+                        placeholder="Nome"
+                      />
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className={labelMuted}>Sobrenome</span>
+                      <input
+                        value={perfilSobrenome}
+                        onChange={(e) => setPerfilSobrenome(e.target.value)}
+                        className={inputApple}
+                        placeholder="Sobrenome"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block space-y-1.5">
+                    <span className={labelMuted}>WhatsApp</span>
+                    <input
+                      value={perfilWhatsapp}
+                      onChange={(e) => setPerfilWhatsapp(e.target.value)}
+                      className={inputApple}
+                      placeholder="11999999999"
+                      inputMode="tel"
+                    />
+                  </label>
+
+                  <label className="block space-y-1.5">
+                    <span className={labelMuted}>Cidade / Estado</span>
+                    <input
+                      value={perfilCidade}
+                      onChange={(e) => setPerfilCidade(e.target.value)}
+                      className={inputApple}
+                      placeholder="São Paulo - SP"
+                    />
+                  </label>
+
+                  <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
+                    <label className="block space-y-1.5">
+                      <span className={labelMuted}>Tipo Pix</span>
+                      <select
+                        value={pixTipo}
+                        onChange={(e) =>
+                          setPixTipo(e.target.value as PixTipo | "")
+                        }
+                        className={inputApple}
+                      >
+                        <option value="">Tipo</option>
+                        {PIX_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className={labelMuted}>Chave Pix</span>
+                      <input
+                        value={pixChave}
+                        onChange={(e) => setPixChave(e.target.value)}
+                        className={inputApple}
+                        placeholder="Sua chave Pix"
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={savingPerfil}
+                    onClick={() => void savePerfil()}
+                    className={btnDark}
+                  >
+                    {savingPerfil ? (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
+                    ) : (
+                      <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                    )}
+                    Salvar Perfil
+                  </button>
+                </div>
+              </section>
+            ) : null}
+
             {dashTab === "guia" ? (
               <section className="grid gap-4 lg:grid-cols-2">
                 <div className="space-y-3">
@@ -2432,16 +2756,13 @@ Qual prefere ver primeiro?`;
       </main>
 
       {loggedIn && payload?.afiliado?.codigo ? (
-        <AfiliadosLiveChatWidget
-          afiliadoCodigo={payload.afiliado.codigo}
-          autorNome={
-            userDisplayName ||
-            (userEmail || payload?.afiliado?.email || "")
-              .split("@")[0]
-              ?.trim() ||
-            "Parceiro"
-          }
-        />
+        <>
+          <AfiliadosLiveChatWidget
+            afiliadoCodigo={payload.afiliado.codigo}
+            autorNome={headerDisplayName}
+          />
+          <MentorIAPartnersWidget />
+        </>
       ) : null}
 
       {previaModalOpen ? (

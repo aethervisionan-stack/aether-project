@@ -32,7 +32,10 @@ import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 const AFILIADO_SELECT_BASE =
   "id, user_id, codigo, email, pix_tipo, pix_chave, created_at, updated_at";
-const AFILIADO_SELECT_REDE = `${AFILIADO_SELECT_BASE}, indicado_por_codigo, indicado_por_user_id, ganhos_rede, extrato_rede`;
+const AFILIADO_SELECT_PERFIL =
+  "nome, sobrenome, avatar_url, bio_curta, cidade_estado, whatsapp";
+const AFILIADO_SELECT_REDE = `${AFILIADO_SELECT_BASE}, ${AFILIADO_SELECT_PERFIL}, indicado_por_codigo, indicado_por_user_id, ganhos_rede, extrato_rede`;
+const AFILIADO_SELECT_FULL = `${AFILIADO_SELECT_BASE}, ${AFILIADO_SELECT_PERFIL}`;
 
 type SiteRow = {
   id: string;
@@ -83,6 +86,12 @@ function mapAfiliadoRow(
     email: String(row.email || emailFallback),
     pix_tipo: parsePixTipo(row.pix_tipo),
     pix_chave: String(row.pix_chave || "").trim(),
+    nome: String(row.nome || "").trim(),
+    sobrenome: String(row.sobrenome || "").trim(),
+    avatar_url: String(row.avatar_url || "").trim(),
+    bio_curta: String(row.bio_curta || "").trim(),
+    cidade_estado: String(row.cidade_estado || "").trim(),
+    whatsapp: String(row.whatsapp || "").trim(),
     indicado_por_codigo: row.indicado_por_codigo
       ? normalizeAfiliadoCodigo(row.indicado_por_codigo)
       : undefined,
@@ -96,6 +105,22 @@ function mapAfiliadoRow(
   };
 }
 
+function isProfileOrRedeColumnMissing(
+  err: { message?: string; code?: string } | null,
+) {
+  return (
+    isMissingColumn(err, "nome") ||
+    isMissingColumn(err, "sobrenome") ||
+    isMissingColumn(err, "avatar_url") ||
+    isMissingColumn(err, "bio_curta") ||
+    isMissingColumn(err, "cidade_estado") ||
+    isMissingColumn(err, "whatsapp") ||
+    isMissingColumn(err, "indicado_por_codigo") ||
+    isMissingColumn(err, "ganhos_rede") ||
+    isMissingColumn(err, "extrato_rede")
+  );
+}
+
 async function selectAfiliadoByUserId(userId: string) {
   const supabase = getSupabaseAdmin();
   const withRede = await supabase
@@ -104,18 +129,35 @@ async function selectAfiliadoByUserId(userId: string) {
     .eq("user_id", userId)
     .maybeSingle();
 
-  if (
-    withRede.error &&
-    (isMissingColumn(withRede.error, "indicado_por_codigo") ||
-      isMissingColumn(withRede.error, "ganhos_rede") ||
-      isMissingColumn(withRede.error, "extrato_rede"))
-  ) {
-    const base = await supabase
+  if (withRede.error && isProfileOrRedeColumnMissing(withRede.error)) {
+    const withPerfil = await supabase
       .from("afiliados")
-      .select(AFILIADO_SELECT_BASE)
+      .select(AFILIADO_SELECT_FULL)
       .eq("user_id", userId)
       .maybeSingle();
-    return base;
+    if (
+      withPerfil.error &&
+      (isMissingColumn(withPerfil.error, "nome") ||
+        isMissingColumn(withPerfil.error, "avatar_url") ||
+        isMissingColumn(withPerfil.error, "whatsapp"))
+    ) {
+      return supabase
+        .from("afiliados")
+        .select(AFILIADO_SELECT_BASE)
+        .eq("user_id", userId)
+        .maybeSingle();
+    }
+    if (
+      withPerfil.error &&
+      isMissingColumn(withPerfil.error, "indicado_por_codigo")
+    ) {
+      return supabase
+        .from("afiliados")
+        .select(AFILIADO_SELECT_BASE)
+        .eq("user_id", userId)
+        .maybeSingle();
+    }
+    return withPerfil;
   }
   return withRede;
 }
@@ -132,17 +174,26 @@ async function selectAfiliadoByCodigo(codigo: string) {
     .eq("codigo", ref)
     .maybeSingle();
 
-  if (
-    withRede.error &&
-    (isMissingColumn(withRede.error, "indicado_por_codigo") ||
-      isMissingColumn(withRede.error, "ganhos_rede") ||
-      isMissingColumn(withRede.error, "extrato_rede"))
-  ) {
-    return supabase
+  if (withRede.error && isProfileOrRedeColumnMissing(withRede.error)) {
+    const withPerfil = await supabase
       .from("afiliados")
-      .select(AFILIADO_SELECT_BASE)
+      .select(AFILIADO_SELECT_FULL)
       .eq("codigo", ref)
       .maybeSingle();
+    if (
+      withPerfil.error &&
+      (isMissingColumn(withPerfil.error, "nome") ||
+        isMissingColumn(withPerfil.error, "avatar_url") ||
+        isMissingColumn(withPerfil.error, "whatsapp") ||
+        isMissingColumn(withPerfil.error, "indicado_por_codigo"))
+    ) {
+      return supabase
+        .from("afiliados")
+        .select(AFILIADO_SELECT_BASE)
+        .eq("codigo", ref)
+        .maybeSingle();
+    }
+    return withPerfil;
   }
   return withRede;
 }
@@ -464,6 +515,164 @@ export async function updateAfiliadoPix(opts: {
   }
 
   return mapAfiliadoRow(data as Record<string, unknown>);
+}
+
+export type AfiliadoPerfilUpdate = {
+  nome?: string;
+  sobrenome?: string;
+  avatar_url?: string;
+  bio_curta?: string;
+  cidade_estado?: string;
+  whatsapp?: string;
+  pix_tipo?: PixTipo | "";
+  pix_chave?: string;
+};
+
+export async function updateAfiliadoPerfil(opts: {
+  userId: string;
+  patch: AfiliadoPerfilUpdate;
+}): Promise<AfiliadoRecord> {
+  const supabase = getSupabaseAdmin();
+  const patch = opts.patch;
+  const update: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+
+  if (patch.nome !== undefined) {
+    update.nome = String(patch.nome || "").trim().slice(0, 80);
+  }
+  if (patch.sobrenome !== undefined) {
+    update.sobrenome = String(patch.sobrenome || "").trim().slice(0, 80);
+  }
+  if (patch.avatar_url !== undefined) {
+    update.avatar_url = String(patch.avatar_url || "").trim().slice(0, 2_000_000);
+  }
+  if (patch.bio_curta !== undefined) {
+    update.bio_curta = String(patch.bio_curta || "").trim().slice(0, 280);
+  }
+  if (patch.cidade_estado !== undefined) {
+    update.cidade_estado = String(patch.cidade_estado || "").trim().slice(0, 120);
+  }
+  if (patch.whatsapp !== undefined) {
+    update.whatsapp = String(patch.whatsapp || "").trim().slice(0, 40);
+  }
+  if (patch.pix_tipo !== undefined) {
+    update.pix_tipo = parsePixTipo(patch.pix_tipo) || "";
+  }
+  if (patch.pix_chave !== undefined) {
+    update.pix_chave = String(patch.pix_chave || "").trim().slice(0, 200);
+  }
+
+  const { data, error } = await supabase
+    .from("afiliados")
+    .update(update)
+    .eq("user_id", opts.userId)
+    .select(AFILIADO_SELECT_REDE)
+    .single();
+
+  if (error || !data) {
+    if (isMissingRelation(error)) {
+      throw new Error(
+        "Aplique supabase/migrations/20260322_afiliados.sql e 20260328_afiliado_perfil.sql.",
+      );
+    }
+    if (
+      isMissingColumn(error, "nome") ||
+      isMissingColumn(error, "sobrenome") ||
+      isMissingColumn(error, "avatar_url") ||
+      isMissingColumn(error, "whatsapp") ||
+      isMissingColumn(error, "cidade_estado") ||
+      isMissingColumn(error, "bio_curta")
+    ) {
+      throw new Error(
+        "Aplique supabase/migrations/20260328_afiliado_perfil.sql para salvar o perfil.",
+      );
+    }
+    // Retry without perfil columns if rede select fails, then base.
+    const retry = await supabase
+      .from("afiliados")
+      .update(update)
+      .eq("user_id", opts.userId)
+      .select(AFILIADO_SELECT_FULL)
+      .single();
+    if (!retry.error && retry.data) {
+      return mapAfiliadoRow(retry.data as Record<string, unknown>);
+    }
+    throw new Error(error?.message || "Falha ao salvar perfil.");
+  }
+
+  return mapAfiliadoRow(data as Record<string, unknown>);
+}
+
+export type ChatPerfilEnrichment = {
+  user_id: string;
+  codigo: string;
+  nome: string;
+  sobrenome: string;
+  avatar_url: string;
+  nivel_vip: number;
+  vendas_ativadas: number;
+};
+
+/** Batch-enrich chat authors with live profile + activated sales. */
+export async function enrichChatAutores(
+  userIds: string[],
+): Promise<Map<string, ChatPerfilEnrichment>> {
+  const out = new Map<string, ChatPerfilEnrichment>();
+  const ids = [...new Set(userIds.map((id) => String(id || "").trim()).filter(Boolean))];
+  if (ids.length === 0) return out;
+
+  const supabase = getSupabaseAdmin();
+  let rows: Record<string, unknown>[] = [];
+
+  const withPerfil = await supabase
+    .from("afiliados")
+    .select(
+      "user_id, codigo, email, nome, sobrenome, avatar_url",
+    )
+    .in("user_id", ids)
+    .limit(100);
+
+  if (
+    withPerfil.error &&
+    (isMissingColumn(withPerfil.error, "nome") ||
+      isMissingColumn(withPerfil.error, "avatar_url"))
+  ) {
+    const base = await supabase
+      .from("afiliados")
+      .select("user_id, codigo, email")
+      .in("user_id", ids)
+      .limit(100);
+    rows = (base.data || []) as Record<string, unknown>[];
+  } else if (!withPerfil.error && Array.isArray(withPerfil.data)) {
+    rows = withPerfil.data as Record<string, unknown>[];
+  }
+
+  for (const row of rows) {
+    const user_id = String(row.user_id || "");
+    const codigo = normalizeAfiliadoCodigo(row.codigo);
+    if (!user_id || !codigo) continue;
+    let vendas_ativadas = 0;
+    try {
+      vendas_ativadas = await countVendasAtivadasDoCodigo(codigo);
+    } catch {
+      vendas_ativadas = 0;
+    }
+    const vip = resolveVipNivel(vendas_ativadas);
+    const nome = String(row.nome || "").trim();
+    const sobrenome = String(row.sobrenome || "").trim();
+    out.set(user_id, {
+      user_id,
+      codigo,
+      nome,
+      sobrenome,
+      avatar_url: String(row.avatar_url || "").trim(),
+      nivel_vip: vip.id,
+      vendas_ativadas,
+    });
+  }
+
+  return out;
 }
 
 /** Credit R$15 network bonus to the seller's indicator (1 level). Idempotent per site. */

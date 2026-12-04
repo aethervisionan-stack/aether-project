@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, MessageCircle, Minimize2, Send } from "lucide-react";
+import { Loader2, MessageCircle, Minimize2, Send, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { vt } from "@/components/saas/VitrineShell";
-import type { VipNivelId } from "@/lib/saas/afiliados";
+import { iniciaisNome, type VipNivelId } from "@/lib/saas/afiliados";
 
 export type ChatMensagem = {
   id: string;
@@ -21,6 +21,10 @@ export type ChatMensagem = {
   mensagem: string;
   destaque_venda: boolean;
   created_at: string;
+  avatar_url?: string;
+  nome?: string;
+  sobrenome?: string;
+  vendas_ativadas?: number;
 };
 
 type Props = {
@@ -33,13 +37,6 @@ const MAX_CHARS = 400;
 const SEEN_KEY = "afiliados_live_chat_seen_id";
 
 const inputApple = vt.input;
-
-function initials(nome: string): string {
-  const parts = nome.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "P";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
-}
 
 function formatChatTime(iso: string): string {
   try {
@@ -93,8 +90,91 @@ function VipBadge({ nivel }: { nivel: number }) {
   );
 }
 
-function MessageBubble({ m }: { m: ChatMensagem }) {
+function AvatarBubble({
+  nome,
+  avatarUrl,
+  onOpen,
+}: {
+  nome: string;
+  avatarUrl?: string;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`Ver perfil de ${nome}`}
+      className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80 transition hover:ring-zinc-400"
+    >
+      {avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={avatarUrl} alt="" className="size-full object-cover" />
+      ) : (
+        iniciaisNome(nome)
+      )}
+    </button>
+  );
+}
+
+function MiniProfileCard({
+  m,
+  onClose,
+}: {
+  m: ChatMensagem;
+  onClose: () => void;
+}) {
+  const nome = m.autor_nome || "Parceiro";
+  const vendas = Math.max(0, Math.round(Number(m.vendas_ativadas) || 0));
+  return (
+    <div className="absolute left-3 right-3 top-14 z-10 rounded-2xl border border-zinc-200/90 bg-white/95 p-4 shadow-[0_16px_40px_rgba(0,0,0,0.12)] backdrop-blur-xl">
+      <div className="flex items-start gap-3">
+        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[13px] font-semibold text-zinc-700">
+          {m.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={m.avatar_url} alt="" className="size-full object-cover" />
+          ) : (
+            iniciaisNome(nome)
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="truncate text-[15px] font-semibold tracking-tight text-zinc-900">
+              {nome}
+            </p>
+            <VipBadge nivel={Number(m.nivel_vip)} />
+          </div>
+          <p className="mt-1 font-mono text-[11px] text-zinc-500">
+            {m.afiliado_codigo || "—"}
+          </p>
+          <p className="mt-2 text-[13px] text-zinc-600">
+            <span className="tabular-nums font-semibold text-zinc-900">
+              {vendas}
+            </span>{" "}
+            vendas ativadas
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Fechar perfil"
+          onClick={onClose}
+          className="inline-flex size-7 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
+        >
+          <X className="size-3.5" strokeWidth={1.75} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MessageBubble({
+  m,
+  onOpenProfile,
+}: {
+  m: ChatMensagem;
+  onOpenProfile: (m: ChatMensagem) => void;
+}) {
   const highlight = m.destaque_venda;
+  const vendas = Math.max(0, Math.round(Number(m.vendas_ativadas) || 0));
   return (
     <li
       className={`flex gap-2.5 rounded-2xl px-1 py-1.5 ${
@@ -103,18 +183,24 @@ function MessageBubble({ m }: { m: ChatMensagem }) {
           : ""
       }`}
     >
-      <div
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700"
-        aria-hidden
-      >
-        {initials(m.autor_nome)}
-      </div>
+      <AvatarBubble
+        nome={m.autor_nome}
+        avatarUrl={m.avatar_url}
+        onOpen={() => onOpenProfile(m)}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[13px] font-semibold tracking-tight text-zinc-900">
+          <button
+            type="button"
+            onClick={() => onOpenProfile(m)}
+            className="text-[13px] font-semibold tracking-tight text-zinc-900 transition hover:underline"
+          >
             {m.autor_nome}
-          </span>
+          </button>
           <VipBadge nivel={Number(m.nivel_vip)} />
+          <span className="text-[10px] tabular-nums text-zinc-400">
+            {vendas} vendas
+          </span>
           {highlight ? (
             <span className="text-[10px] font-medium text-amber-700/90">
               Venda Fechada
@@ -152,6 +238,7 @@ export function AfiliadosLiveChatWidget({
   const [warning, setWarning] = useState<string | null>(null);
   const [seenId, setSeenId] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<ChatMensagem | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const stickBottom = useRef(true);
   const openRef = useRef(false);
@@ -218,6 +305,8 @@ export function AfiliadosLiveChatWidget({
     if (open) {
       markSeen(mensagens);
       scrollToBottom(true);
+    } else {
+      setProfileMsg(null);
     }
   }, [open, mensagens, markSeen, scrollToBottom]);
 
@@ -300,11 +389,11 @@ export function AfiliadosLiveChatWidget({
     <div className="pointer-events-none fixed bottom-5 left-5 z-40 flex flex-col items-start gap-3">
       {open ? (
         <div
-          className="pointer-events-auto flex h-[420px] w-[340px] max-w-[90vw] flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl"
+          className="pointer-events-auto relative flex h-[540px] w-[410px] max-w-[92vw] flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_20px_50px_rgba(0,0,0,0.12)] backdrop-blur-xl"
           role="dialog"
           aria-label="Comunidade ao Vivo"
         >
-          <header className="flex shrink-0 items-start justify-between gap-2 border-b border-zinc-100 px-4 py-3.5">
+          <header className="flex shrink-0 items-start justify-between gap-2 border-b border-zinc-100/90 px-4 py-3.5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-[15px] font-semibold tracking-tight text-zinc-900">
@@ -329,6 +418,10 @@ export function AfiliadosLiveChatWidget({
             </button>
           </header>
 
+          {profileMsg ? (
+            <MiniProfileCard m={profileMsg} onClose={() => setProfileMsg(null)} />
+          ) : null}
+
           <div
             ref={feedRef}
             onScroll={onFeedScroll}
@@ -347,7 +440,11 @@ export function AfiliadosLiveChatWidget({
             ) : (
               <ul className="space-y-1">
                 {mensagens.map((m) => (
-                  <MessageBubble key={m.id} m={m} />
+                  <MessageBubble
+                    key={m.id}
+                    m={m}
+                    onOpenProfile={setProfileMsg}
+                  />
                 ))}
               </ul>
             )}
@@ -355,7 +452,7 @@ export function AfiliadosLiveChatWidget({
 
           <form
             onSubmit={onSubmit}
-            className="shrink-0 space-y-2.5 border-t border-zinc-100 px-3 py-3"
+            className="shrink-0 space-y-2.5 border-t border-zinc-100/90 px-3 py-3"
           >
             {error ? (
               <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">

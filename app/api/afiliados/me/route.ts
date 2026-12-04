@@ -3,12 +3,16 @@ import { NextResponse } from "next/server";
 import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
+  VIP_BONUS_CENTAVOS,
   buildVipProgresso,
   CONVITE_PARCEIRO_KEY,
+  displayNomeAfiliado,
   formatBRLFromCentavos,
   normalizeAfiliadoCodigo,
+  parsePixTipo,
   PODIO_PREMIOS,
   VIP_NIVEIS,
+  type VipNivelId,
 } from "@/lib/saas/afiliados";
 import {
   buildRankingMensal,
@@ -17,11 +21,43 @@ import {
   listConvidadosDoAfiliado,
   listSaquesDoAfiliado,
   loadVipResgates,
+  updateAfiliadoPerfil,
 } from "@/lib/saas/afiliados-server";
 import { listPreviasDoAfiliado } from "@/lib/saas/previas-server";
+import {
+  ensureSiteImagesBucket,
+  resolveImageUrl,
+} from "@/lib/saas/site-images";
+import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
+
+function splitMetaNome(raw: string): { nome: string; sobrenome: string } {
+  const parts = String(raw || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return { nome: "", sobrenome: "" };
+  if (parts.length === 1) return { nome: parts[0], sobrenome: "" };
+  return {
+    nome: parts[0],
+    sobrenome: parts.slice(1).join(" "),
+  };
+}
+
+function parseDataUrl(dataUrl: string): { buffer: Buffer; contentType: string } | null {
+  const m = /^data:([^;]+);base64,(.+)$/i.exec(String(dataUrl || "").trim());
+  if (!m) return null;
+  try {
+    const contentType = m[1].trim() || "image/jpeg";
+    const buffer = Buffer.from(m[2], "base64");
+    if (!buffer.length || buffer.length > 6 * 1024 * 1024) return null;
+    return { buffer, contentType };
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(req: Request) {
   try {
@@ -33,6 +69,7 @@ export async function GET(req: Request) {
     const meta = (user.user_metadata || {}) as Record<string, unknown>;
     const metaNome = String(meta.nome || meta.full_name || meta.name || "").trim();
     const metaWhatsapp = String(meta.whatsapp || meta.phone || "").trim();
+    const metaSplit = splitMetaNome(metaNome);
 
     const url = new URL(req.url);
     const cookieStore = await cookies();
@@ -42,13 +79,37 @@ export async function GET(req: Request) {
         "",
     );
 
-    const { afiliado, tableReady, warning } = await ensureAfiliadoForUser({
-      userId: user.id,
-      email: user.email || "",
-      nome: metaNome,
-      whatsapp: metaWhatsapp,
-      conviteCodigo,
-    });
+    const { afiliado: rawAfiliado, tableReady, warning } =
+      await ensureAfiliadoForUser({
+        userId: user.id,
+        email: user.email || "",
+        nome: metaNome,
+        whatsapp: metaWhatsapp,
+        conviteCodigo,
+      });
+
+    let afiliado = rawAfiliado;
+
+    // Soft-fill profile from auth metadata when columns exist but are empty.
+    if (
+      tableReady &&
+      (!afiliado.nome || !afiliado.whatsapp) &&
+      (metaSplit.nome || metaWhatsapp)
+    ) {
+      try {
+        const filled = await updateAfiliadoPerfil({
+          userId: user.id,
+          patch: {
+            ...(afiliado.nome ? {} : { nome: metaSplit.nome }),
+            ...(afiliado.sobrenome ? {} : { sobrenome: metaSplit.sobrenome }),
+            ...(afiliado.whatsapp ? {} : { whatsapp: metaWhatsapp }),
+          },
+        });
+        afiliado = { ...afiliado, ...filled };
+      } catch {
+        /* migration may be pending */
+      }
+    }
 
     const clientes = await listClientesDoAfiliado(afiliado.codigo);
     const previas = await listPreviasDoAfiliado(afiliado.codigo, afiliado.id);
@@ -93,13 +154,33 @@ export async function GET(req: Request) {
       .filter((c) => c.comissao_status === "solicitado")
       .reduce((sum, c) => sum + (c.comissao_centavos || comissaoAtual), 0);
 
+    const vendasFaturamentoCentavos = vendasAtivadas.reduce(
+      (sum, c) => sum + (c.comissao_centavos || comissaoAtual),
+      0,
+    );
+    const vipBonusCentavos = vip.niveisDesbloqueados.reduce((sum, id) => {
+      const bonus = VIP_BONUS_CENTAVOS[id as VipNivelId];
+      return sum + (bonus || 0);
+    }, 0);
+    const redeHistoricoCentavos = (afiliado.extrato_rede || [])
+      .filter((e) => e.tipo === "bonus_indicacao" && e.valor_centavos > 0)
+      .reduce((sum, e) => sum + e.valor_centavos, 0);
+    const redeFaturamentoCentavos = Math.max(
+      ganhosRedeCentavos,
+      redeHistoricoCentavos,
+    );
+    const faturamentoTotalCentavos =
+      vendasFaturamentoCentavos + vipBonusCentavos + redeFaturamentoCentavos;
+
+    const displayName = displayNomeAfiliado(
+      afiliado,
+      metaNome || (user.email || "").split("@")[0] || "Você",
+    );
+
     const ranking = await buildRankingMensal({
       youCodigo: afiliado.codigo,
       youVendas: vendasAtivadas.length,
-      youNome:
-        metaNome ||
-        (user.email || "").split("@")[0] ||
-        "Você",
+      youNome: displayName,
     });
 
     return NextResponse.json({
@@ -110,6 +191,14 @@ export async function GET(req: Request) {
         sitesCriados: clientes.length,
         emNegociacao: emNegociacao.length,
         vendasAtivadas: vendasAtivadas.length,
+        previasGeradas: previas.length,
+        sitesGerados: clientes.length + previas.length,
+        parceirosConvidados: rede.convidados.length,
+        faturamentoTotalCentavos,
+        faturamentoTotalLabel: formatBRLFromCentavos(faturamentoTotalCentavos),
+        vendasFaturamentoCentavos,
+        vipBonusCentavos,
+        redeFaturamentoCentavos,
         saldoCentavos,
         saldoLabel: formatBRLFromCentavos(saldoCentavos),
         solicitadoCentavos,
@@ -154,6 +243,149 @@ export async function GET(req: Request) {
       err instanceof Error
         ? err.message
         : "Falha ao carregar painel de afiliado.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+/** PATCH — update executive profile (+ optional Pix + avatar upload). */
+export async function PATCH(request: Request) {
+  try {
+    const user = await getSupabaseAuthUser();
+    if (!user) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      nome?: string;
+      sobrenome?: string;
+      bio_curta?: string;
+      cidade_estado?: string;
+      whatsapp?: string;
+      avatar_url?: string;
+      avatar_data_url?: string;
+      pix_tipo?: string;
+      pix_chave?: string;
+    };
+
+    const meta = (user.user_metadata || {}) as Record<string, unknown>;
+    const metaNome = String(meta.nome || meta.full_name || meta.name || "").trim();
+    const metaWhatsapp = String(meta.whatsapp || meta.phone || "").trim();
+
+    const { tableReady, warning } = await ensureAfiliadoForUser({
+      userId: user.id,
+      email: user.email || "",
+      nome: metaNome,
+      whatsapp: metaWhatsapp,
+    });
+
+    if (!tableReady) {
+      return NextResponse.json(
+        {
+          error:
+            warning ||
+            "Cadastro de afiliado indisponível. Aplique as migrations no Supabase.",
+        },
+        { status: 503 },
+      );
+    }
+
+    let avatar_url =
+      typeof body.avatar_url === "string" ? body.avatar_url.trim() : undefined;
+
+    const dataUrl =
+      typeof body.avatar_data_url === "string"
+        ? body.avatar_data_url.trim()
+        : "";
+    if (dataUrl.startsWith("data:image/")) {
+      const parsed = parseDataUrl(dataUrl);
+      if (!parsed) {
+        return NextResponse.json(
+          { error: "Avatar inválido ou grande demais (máx. 6 MB)." },
+          { status: 400 },
+        );
+      }
+      const supabase = getSupabaseAdmin();
+      const bucket = await ensureSiteImagesBucket(supabase);
+      const path = `afiliados/${user.id}/avatar-${Date.now()}.jpg`;
+      const resolved = await resolveImageUrl({
+        supabase,
+        buffer: parsed.buffer,
+        contentType: parsed.contentType.startsWith("image/")
+          ? parsed.contentType
+          : "image/jpeg",
+        path,
+        storageEnabled: bucket.ok,
+      });
+      avatar_url = resolved.url;
+    }
+
+    const pixTipo =
+      body.pix_tipo !== undefined ? parsePixTipo(body.pix_tipo) : undefined;
+    const pixChave =
+      body.pix_chave !== undefined
+        ? String(body.pix_chave || "").trim()
+        : undefined;
+
+    if (pixChave !== undefined && pixChave.length > 0 && pixChave.length < 3) {
+      return NextResponse.json(
+        { error: "Informe a chave Pix completa." },
+        { status: 400 },
+      );
+    }
+    if (pixChave && pixChave.length >= 3 && pixTipo === undefined && body.pix_tipo !== undefined) {
+      return NextResponse.json(
+        {
+          error:
+            "Informe o tipo da chave Pix: CPF, E-mail, Telefone ou Aleatória.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const afiliado = await updateAfiliadoPerfil({
+      userId: user.id,
+      patch: {
+        ...(body.nome !== undefined
+          ? { nome: String(body.nome || "").trim() }
+          : {}),
+        ...(body.sobrenome !== undefined
+          ? { sobrenome: String(body.sobrenome || "").trim() }
+          : {}),
+        ...(body.bio_curta !== undefined
+          ? { bio_curta: String(body.bio_curta || "").trim() }
+          : {}),
+        ...(body.cidade_estado !== undefined
+          ? { cidade_estado: String(body.cidade_estado || "").trim() }
+          : {}),
+        ...(body.whatsapp !== undefined
+          ? { whatsapp: String(body.whatsapp || "").trim() }
+          : {}),
+        ...(avatar_url !== undefined ? { avatar_url } : {}),
+        ...(pixTipo !== undefined || body.pix_tipo !== undefined
+          ? { pix_tipo: pixTipo || "" }
+          : {}),
+        ...(pixChave !== undefined ? { pix_chave: pixChave } : {}),
+      },
+    });
+
+    // Best-effort: mirror nome/whatsapp into auth metadata for other surfaces.
+    try {
+      const supabase = getSupabaseAdmin();
+      const nextMeta: Record<string, unknown> = { ...meta };
+      const full = displayNomeAfiliado(afiliado, metaNome);
+      if (full) nextMeta.nome = full;
+      if (afiliado.whatsapp) nextMeta.whatsapp = afiliado.whatsapp;
+      await supabase.auth.admin.updateUserById(user.id, {
+        user_metadata: nextMeta,
+      });
+    } catch {
+      /* ignore metadata mirror failures */
+    }
+
+    return NextResponse.json({ ok: true, afiliado });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Falha ao salvar perfil.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

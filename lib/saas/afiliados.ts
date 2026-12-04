@@ -344,6 +344,12 @@ export type AfiliadoRecord = {
   email: string;
   pix_tipo: PixTipo | "";
   pix_chave: string;
+  nome?: string;
+  sobrenome?: string;
+  avatar_url?: string;
+  bio_curta?: string;
+  cidade_estado?: string;
+  whatsapp?: string;
   indicado_por_codigo?: string;
   indicado_por_user_id?: string;
   ganhos_rede?: number;
@@ -351,6 +357,31 @@ export type AfiliadoRecord = {
   created_at?: string;
   updated_at?: string;
 };
+
+/** Display "Nome Sobrenome" from profile fields or a fallback. */
+export function displayNomeAfiliado(
+  a: Pick<AfiliadoRecord, "nome" | "sobrenome" | "email" | "codigo"> | null | undefined,
+  fallback = "Parceiro",
+): string {
+  const nome = String(a?.nome || "").trim();
+  const sobrenome = String(a?.sobrenome || "").trim();
+  const full = [nome, sobrenome].filter(Boolean).join(" ").trim();
+  if (full) return full;
+  const email = String(a?.email || "").trim();
+  if (email.includes("@")) return email.split("@")[0] || fallback;
+  const codigo = String(a?.codigo || "").trim();
+  return codigo || fallback;
+}
+
+export function iniciaisNome(nome: string): string {
+  const parts = String(nome || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "P";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
+}
 
 export type AfiliadoSaqueRecord = {
   id: string;

@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import {
+  displayNomeAfiliado,
   normalizeAfiliadoCodigo,
   resolveVipNivel,
   type VipNivelId,
 } from "@/lib/saas/afiliados";
 import {
+  enrichChatAutores,
   ensureAfiliadoForUser,
   listClientesDoAfiliado,
 } from "@/lib/saas/afiliados-server";
@@ -26,6 +28,10 @@ type ChatRow = {
   mensagem: string;
   destaque_venda: boolean;
   created_at: string;
+  avatar_url?: string;
+  nome?: string;
+  sobrenome?: string;
+  vendas_ativadas?: number;
 };
 
 function isMissingRelation(err: { message?: string; code?: string } | null) {
@@ -90,7 +96,7 @@ function mapChatRow(row: Record<string, unknown>): ChatRow {
   };
 }
 
-/** GET — last 60 messages, oldest → newest (UI scrolls to bottom). */
+/** GET — last 60 messages, oldest → newest, with live profile enrichment. */
 export async function GET() {
   try {
     const user = await getSupabaseAuthUser();
@@ -124,7 +130,42 @@ export async function GET() {
     );
     const mensagens = [...newestFirst].reverse();
 
-    return NextResponse.json({ mensagens, tableReady: true });
+    const profiles = await enrichChatAutores(
+      mensagens.map((m) => m.user_id),
+    );
+
+    const enriched = mensagens.map((m) => {
+      const p = profiles.get(m.user_id);
+      if (!p) {
+        return {
+          ...m,
+          nome: m.autor_nome,
+          sobrenome: "",
+          avatar_url: "",
+          vendas_ativadas: 0,
+        };
+      }
+      const full = displayNomeAfiliado(
+        {
+          nome: p.nome,
+          sobrenome: p.sobrenome,
+          codigo: p.codigo,
+          email: "",
+        },
+        m.autor_nome,
+      );
+      return {
+        ...m,
+        autor_nome: full,
+        nome: p.nome || m.autor_nome,
+        sobrenome: p.sobrenome || "",
+        avatar_url: p.avatar_url || "",
+        nivel_vip: p.nivel_vip || m.nivel_vip,
+        vendas_ativadas: p.vendas_ativadas,
+      };
+    });
+
+    return NextResponse.json({ mensagens: enriched, tableReady: true });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Falha ao carregar o chat.";
@@ -195,7 +236,9 @@ export async function POST(request: Request) {
       );
     }
 
+    const profileName = displayNomeAfiliado(afiliado, "");
     const autor_nome =
+      profileName ||
       String(body.autor_nome || "").trim() ||
       metaNome ||
       (user.email || "").split("@")[0] ||
@@ -243,9 +286,18 @@ export async function POST(request: Request) {
       throw new Error(error.message || "Falha ao enviar mensagem.");
     }
 
+    const mapped = mapChatRow((data || {}) as Record<string, unknown>);
     return NextResponse.json({
       ok: true,
-      mensagem: mapChatRow((data || {}) as Record<string, unknown>),
+      mensagem: {
+        ...mapped,
+        nome: afiliado.nome || mapped.autor_nome,
+        sobrenome: afiliado.sobrenome || "",
+        avatar_url: afiliado.avatar_url || "",
+        vendas_ativadas: vendasAtivadas,
+        nivel_vip,
+        autor_nome,
+      },
     });
   } catch (err) {
     const message =
