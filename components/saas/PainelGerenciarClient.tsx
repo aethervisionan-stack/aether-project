@@ -468,11 +468,18 @@ export function PainelGerenciarClient() {
             {ACTION_TILES.map((item) => {
               const Icon = item.icon;
               return (
-                <button
+                <div
                   key={item.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => openStudio(item.tab)}
-                  className={`${vt.card} flex min-h-[5.5rem] items-center gap-4 p-5 text-left transition hover:border-zinc-300 active:scale-[0.99] sm:p-6`}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openStudio(item.tab);
+                    }
+                  }}
+                  className={`${vt.card} flex min-h-[5.5rem] cursor-pointer items-center gap-4 p-5 text-left transition hover:border-zinc-300 active:scale-[0.99] sm:p-6`}
                 >
                   <span className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] p-3 text-zinc-700">
                     <Icon className="size-5" strokeWidth={1.5} aria-hidden />
@@ -486,7 +493,7 @@ export function PainelGerenciarClient() {
                       {item.desc}
                     </span>
                   </span>
-                </button>
+                </div>
               );
             })}
           </div>
