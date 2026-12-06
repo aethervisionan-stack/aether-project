@@ -20,6 +20,7 @@ import {
   Store,
   Share2,
   Target,
+  Settings,
   Trophy,
   User,
   Users,
@@ -211,7 +212,9 @@ type DashTab =
   | "concorrencia"
   | "hunter"
   | "estudio"
-  | "ganhos";
+  | "ganhos"
+  | "ranking"
+  | "perfil";
 
 const DEFAULT_WHATSAPP_CLONE_TEMPLATE = `Oi, {{nome}}! Tudo bem?
 
@@ -222,6 +225,7 @@ Vi que vocês usam iFood/99Food/cardápio de terceiros. Montei uma prévia próp
 Quer que eu te mostre no celular agora?`;
 
 const VIP_LS_KEY = "afiliado_vip_resgates";
+const COMISSAO_ETERNA_REAIS = 20;
 
 const card = vt.cardFlush;
 const labelMuted = vt.label;
@@ -240,7 +244,7 @@ const DASH_TABS: {
 }[] = [
   {
     id: "visao",
-    label: "Visão Geral & Comece Aqui",
+    label: "Visão Geral & Calculadora",
     shortLabel: "Visão",
     Icon: LayoutDashboard,
   },
@@ -252,13 +256,13 @@ const DASH_TABS: {
   },
   {
     id: "concorrencia",
-    label: "Hunter Concorrência + Fila Turbo",
+    label: "Hunter Concorrência",
     shortLabel: "Hunter",
     Icon: Target,
   },
   {
     id: "hunter",
-    label: "Hunter Global + Fila Turbo",
+    label: "Hunter Global Mapa",
     shortLabel: "Mapa",
     Icon: Globe2,
   },
@@ -273,6 +277,18 @@ const DASH_TABS: {
     label: "Meus Ganhos & Saque Pix",
     shortLabel: "Ganhos",
     Icon: Wallet,
+  },
+  {
+    id: "ranking",
+    label: "Ranking Top 10 & VIP",
+    shortLabel: "Ranking",
+    Icon: Trophy,
+  },
+  {
+    id: "perfil",
+    label: "Meu Perfil & Configurações",
+    shortLabel: "Perfil",
+    Icon: Settings,
   },
 ];
 
@@ -518,6 +534,7 @@ export function AfiliadosClient() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [lojaNome, setLojaNome] = useState("");
   const [sitesSemana, setSitesSemana] = useState(3);
+  const [mesesEscala, setMesesEscala] = useState(12);
   const [previaModalOpen, setPreviaModalOpen] = useState(false);
   const [previaCreating, setPreviaCreating] = useState(false);
   const [previaNome, setPreviaNome] = useState("");
@@ -553,6 +570,9 @@ export function AfiliadosClient() {
   const [concOportunidades, setConcOportunidades] = useState<
     OportunidadeConcorrencia[]
   >([]);
+  const [concOffset, setConcOffset] = useState(0);
+  const [concFilterEstado, setConcFilterEstado] = useState("");
+  const [concFilterCidade, setConcFilterCidade] = useState("");
   const [concWaTemplate, setConcWaTemplate] = useState(
     DEFAULT_WHATSAPP_CLONE_TEMPLATE,
   );
@@ -658,15 +678,42 @@ export function AfiliadosClient() {
   );
 
   const ganhosMes = useMemo(() => {
+    const lojasAtivas = sitesSemana * 4 * mesesEscala;
+    const rendaMensalPassiva = lojasAtivas * COMISSAO_ETERNA_REAIS;
+    const total12Meses = rendaMensalPassiva * 12;
     const sitesMes = sitesSemana * 4;
     return {
       sitesMes,
+      lojasAtivas,
+      rendaMensalPassiva,
+      total12Meses,
+      rendaMensalLabel: formatBRLFromCentavos(
+        Math.round(rendaMensalPassiva * 100),
+      ),
+      total12Label: formatBRLFromCentavos(Math.round(total12Meses * 100)),
       label: formatBRLFromCentavos(sitesMes * pricingSub.comissaoCentavos),
       labelDom: formatBRLFromCentavos(sitesMes * pricingDom.comissaoCentavos),
       comissaoLabel: formatBRLFromCentavos(pricingSub.comissaoCentavos),
       comissaoLabelDom: formatBRLFromCentavos(pricingDom.comissaoCentavos),
     };
-  }, [sitesSemana, pricingSub.comissaoCentavos, pricingDom.comissaoCentavos]);
+  }, [
+    sitesSemana,
+    mesesEscala,
+    pricingSub.comissaoCentavos,
+    pricingDom.comissaoCentavos,
+  ]);
+
+  const concFiltered = useMemo(() => {
+    const estado = concFilterEstado.trim().toLowerCase();
+    const cidade = concFilterCidade.trim().toLowerCase();
+    if (!estado && !cidade) return concOportunidades;
+    return concOportunidades.filter((o) => {
+      const uf = `${o.cidadeUF} ${o.cidade}`.toLowerCase();
+      if (estado && !uf.includes(estado)) return false;
+      if (cidade && !uf.includes(cidade)) return false;
+      return true;
+    });
+  }, [concOportunidades, concFilterEstado, concFilterCidade]);
 
   const loadMe = useCallback(async () => {
     setLoading(true);
@@ -1274,11 +1321,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     [concPais],
   );
 
-  async function buscarHunterConcorrencia() {
+  async function buscarHunterConcorrencia(opts?: { append?: boolean }) {
     if (concNicho.trim().length < 2) {
       setError("Informe o nicho para o scan nacional.");
       return;
     }
+    const append = Boolean(opts?.append);
+    const nextOffset = append ? concOffset + 50 : 0;
     setConcLoading(true);
     setError(null);
     setNotice(null);
@@ -1291,6 +1340,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           cidade: concCidade.trim() || undefined,
           nicho: concNicho.trim(),
           concorrente: concFiltro.trim() || undefined,
+          offset: nextOffset,
         }),
       });
       const data = (await res.json()) as {
@@ -1302,14 +1352,28 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       if (!res.ok) {
         throw new Error(data.error || "Falha no Hunter na Concorrência.");
       }
-      const list = data.oportunidades || [];
-      setConcOportunidades(list);
+      const incoming = data.oportunidades || [];
+      const seen = new Set<string>();
+      const merged: OportunidadeConcorrencia[] = [];
+      const base = append ? concOportunidades : [];
+      for (const item of [...base, ...incoming]) {
+        const key = `${item.nome.toLowerCase()}|${item.cidadeUF.toLowerCase()}|${item.concorrenteUrl.toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(item);
+      }
+      setConcOportunidades(merged);
+      setConcOffset(nextOffset);
       setConcSource(data.source || null);
-      setConcKpis(data.kpis || null);
+      setConcKpis(
+        data.kpis
+          ? { ...data.kpis, lojasEncontradas: merged.length }
+          : null,
+      );
       const paisLabel = concPaisMeta.label;
       setNotice(
-        list.length > 0
-          ? `Scan nacional · ${list.length} loja(s) reais em ${paisLabel}.`
+        merged.length > 0
+          ? `Scan profundo · ${merged.length} loja(s) reais em ${paisLabel}${append ? " (+50 carregadas)" : ""}.`
           : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho/plataforma ou cole a URL.`,
       );
     } catch (err) {
@@ -1683,7 +1747,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
   let saqueHint = "";
   if (!pixSalva) {
-    saqueHint = "Cadastre sua chave Pix em Meus Ganhos & Saque Pix.";
+    saqueHint = "Cadastre sua chave Pix em Meu Perfil & Configurações.";
   } else if (!saldoOk) {
     saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível: ${stats?.saldoLabel || "R$ 0,00"}.`;
   }
@@ -1837,56 +1901,148 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </div>
             ) : (
               <>
-            {/* SECTION: Visão Geral & Comece Aqui */}
+            {/* SECTION: Visão Geral & Calculadora */}
             {dashTab === "visao" ? (
               <section className="space-y-4">
-                <div className={`${card} space-y-4 p-6 sm:p-8`}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1.5 pl-3.5 pr-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
-                      <span className="font-mono text-[13px] font-semibold tabular-nums tracking-wide text-zinc-900 sm:text-[14px]">
-                        {codigo}
+                <div className={`${card} relative overflow-hidden p-6 sm:p-8`}>
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 opacity-90"
+                    style={{
+                      background: `
+                        radial-gradient(ellipse 60% 55% at 0% 0%, rgba(16,185,129,0.08), transparent 55%),
+                        radial-gradient(ellipse 45% 40% at 100% 10%, rgba(24,24,27,0.04), transparent 50%)
+                      `,
+                    }}
+                  />
+                  <div className="relative space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1.5 pl-3.5 pr-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+                        <span className="font-mono text-[13px] font-semibold tabular-nums tracking-wide text-zinc-900 sm:text-[14px]">
+                          {codigo}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void copyText("codigo", codigo)}
+                          className="inline-flex h-8 items-center gap-1 rounded-full bg-[#18181B] px-3 text-[12px] font-medium text-white"
+                        >
+                          {copiedKey === "codigo" ? (
+                            <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                          ) : (
+                            <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
+                          )}
+                          {copiedKey === "codigo" ? "Copiado" : "Copiar"}
+                        </button>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-[12px] font-semibold text-white">
+                        {vipDisplayName(nivelAtual)}
+                        <span className="font-normal text-white/55">
+                          · {nivelAtual.metal}
+                        </span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => void copyText("codigo", codigo)}
-                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[#18181B] px-3 text-[12px] font-medium text-white"
-                      >
-                        {copiedKey === "codigo" ? (
-                          <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
-                        ) : (
-                          <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
-                        )}
-                        {copiedKey === "codigo" ? "Copiado" : "Copiar"}
-                      </button>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-[12px] font-semibold text-white">
-                      {vipDisplayName(nivelAtual)}
-                      <span className="font-normal text-white/55">
-                        · {nivelAtual.metal}
-                      </span>
-                    </span>
-                  </div>
-                  <div>
-                    <p className={labelMuted}>Seu link de indicação</p>
-                    <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <input
-                        readOnly
-                        value={referralLink}
-                        className={`${inputApple} min-w-0 font-mono text-[13px]`}
-                        aria-label="Link de indicação"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void copyText("link-visao", referralLink)}
-                        className={btnGhost}
-                      >
-                        {copiedKey === "link-visao" ? "Copiado" : "Copiar link"}
-                      </button>
-                    </div>
-                    <p className="mt-2 text-[13px] font-medium leading-snug text-zinc-800">
-                      Ganhe {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
-                      /mês ETERNAMENTE por loja ativa (10=R$200 · 50=R$1.000 · 100=R$2.000)
+                    <h2 className="max-w-3xl text-[22px] font-semibold leading-snug tracking-tight text-zinc-900 sm:text-[28px]">
+                      Construa sua Máquina de Renda Recorrente: Receba R$&nbsp;20,00/mês no Pix por CADA loja ativa — mês após mês, enquanto ela vender.
+                    </h2>
+                    <p className="max-w-2xl text-[15px] leading-relaxed text-zinc-600 sm:text-[16px]">
+                      Seu Plano de Escala Previsível: Feche 1 vez, receba todos os meses no piloto automático enquanto os lojistas economizam milhares de reais em taxas.
                     </p>
+                    <div>
+                      <p className={labelMuted}>Seu link de indicação</p>
+                      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <input
+                          readOnly
+                          value={referralLink}
+                          className={`${inputApple} min-w-0 font-mono text-[13px]`}
+                          aria-label="Link de indicação"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void copyText("link-visao", referralLink)}
+                          className={btnGhost}
+                        >
+                          {copiedKey === "link-visao" ? "Copiado" : "Copiar link"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`${card} space-y-5 p-6 sm:p-8`}>
+                  <div>
+                    <h3 className={`text-[17px] font-semibold ${titleTight}`}>
+                      Calculadora de lucro
+                    </h3>
+                    <p className="mt-1 text-[13px] text-zinc-500">
+                      Lojas/semana × meses · R$&nbsp;20 eternos por loja ativa
+                    </p>
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <label className="block space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={labelMuted}>Lojas fechadas / semana</span>
+                        <span className="text-[14px] font-semibold tabular-nums text-zinc-900">
+                          {sitesSemana}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={15}
+                        step={1}
+                        value={sitesSemana}
+                        onChange={(e) => setSitesSemana(Number(e.target.value))}
+                        className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
+                      />
+                    </label>
+                    <label className="block space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={labelMuted}>Meses de escala</span>
+                        <span className="text-[14px] font-semibold tabular-nums text-zinc-900">
+                          {mesesEscala}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={12}
+                        step={1}
+                        value={mesesEscala}
+                        onChange={(e) => setMesesEscala(Number(e.target.value))}
+                        className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid items-stretch gap-3 sm:grid-cols-3">
+                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-4">
+                      <p className={labelMuted}>R$ 20 /mês por loja</p>
+                      <p className={`mt-2 text-[22px] font-semibold tabular-nums ${titleTight}`}>
+                        R$&nbsp;20,00
+                      </p>
+                      <p className="mt-1 text-[12px] text-zinc-500">
+                        Comissão eterna · Stripe renovação
+                      </p>
+                    </div>
+                    <div className="flex h-full flex-col justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4">
+                      <p className={labelMuted}>Renda mensal passiva</p>
+                      <p className={`mt-2 text-[22px] font-semibold tabular-nums text-emerald-800`}>
+                        {ganhosMes.rendaMensalLabel}
+                      </p>
+                      <p className="mt-1 text-[12px] text-emerald-700/70">
+                        {ganhosMes.lojasAtivas} lojas ativas acumuladas
+                      </p>
+                    </div>
+                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#18181B] p-4 text-white">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-white/50">
+                        Total 12 meses
+                      </p>
+                      <p className="mt-2 text-[22px] font-semibold tabular-nums tracking-tight">
+                        {ganhosMes.total12Label}
+                      </p>
+                      <p className="mt-1 text-[12px] text-white/55">
+                        No piloto automático
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -2388,7 +2544,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             Hunter na Concorrência
                           </h2>
                           <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-400">
-                            Scan nacional (15–20 lojas reais) por país + nicho.
+                            Scan profundo (50–80 lojas reais) · polos regionais × 8 plataformas.
                             Clone com fotos reais e dispare na Fila Turbo — R$&nbsp;70/mês,
                             afiliado R$&nbsp;20 eterno.
                           </p>
@@ -2536,7 +2692,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             aria-hidden
                           />
                         )}
-                        {concLoading ? "Escaneando…" : "Scan nacional"}
+                        {concLoading ? "Escaneando…" : "Scan profundo"}
                       </button>
                       <button
                         type="button"
@@ -2574,6 +2730,27 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </div>
                   </div>
 
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="block text-[13px] text-zinc-500">
+                      Filtrar Estado/UF
+                      <input
+                        value={concFilterEstado}
+                        onChange={(e) => setConcFilterEstado(e.target.value)}
+                        placeholder="Ex.: SP, RJ, MG…"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Filtrar Cidade
+                      <input
+                        value={concFilterCidade}
+                        onChange={(e) => setConcFilterCidade(e.target.value)}
+                        placeholder="Ex.: Campinas…"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+                  </div>
+
                   <label className="mt-4 block text-[13px] text-zinc-500">
                     Template WhatsApp (use {"{{nome}}"}, {"{{cidade}}"}, {"{{link}}"})
                     <textarea
@@ -2585,9 +2762,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </label>
                 </div>
 
-                {concOportunidades.length > 0 ? (
+                {concFiltered.length > 0 ? (
+                  <>
                   <ul className="grid gap-3 sm:grid-cols-2">
-                    {concOportunidades.map((opp, idx) => {
+                    {concFiltered.map((opp, idx) => {
                       const key = concOppKey(opp, idx);
                       const filaKey = filaKeyConc(opp, idx);
                       const busy = concCloneKey === key;
@@ -2670,6 +2848,26 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       );
                     })}
                   </ul>
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                    <p className="text-[12px] text-zinc-500">
+                      {concFiltered.length} de {concOportunidades.length} lojas
+                      {(concFilterEstado || concFilterCidade) ? " (filtradas)" : ""}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={concLoading}
+                      onClick={() => void buscarHunterConcorrencia({ append: true })}
+                      className={`${btnGhost} disabled:opacity-50`}
+                    >
+                      {concLoading ? (
+                        <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                      ) : (
+                        <Plus className="size-4" strokeWidth={1.5} aria-hidden />
+                      )}
+                      Carregar Mais +50
+                    </button>
+                  </div>
+                  </>
                 ) : (
                   <div
                     className={`${card} flex min-h-[200px] flex-col items-center justify-center gap-2 p-10 text-center`}
@@ -2680,7 +2878,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       aria-hidden
                     />
                     <p className="text-[14px] font-medium text-zinc-700">
-                      Escolha país + nicho e rode o scan nacional
+                      Escolha país + nicho e rode o scan profundo
                     </p>
                     <p className="max-w-md text-[13px] text-zinc-500">
                       Ou cole a URL do cardápio para clonar com fotos reais.
@@ -2969,6 +3167,53 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Minhas Prévias & Clientes */}
             {dashTab === "ganhos" ? (
               <section className="space-y-4">
+                <div className="grid items-stretch gap-3 sm:grid-cols-3">
+                  <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
+                    <p className={labelMuted}>Saldo disponível</p>
+                    <p className={`mt-2 text-[28px] font-semibold tabular-nums ${titleTight}`}>
+                      {stats?.saldoLabel || "R$ 0,00"}
+                    </p>
+                    <p className="mt-2 text-[12px] text-zinc-500">
+                      {saqueHint ||
+                        (stats && stats.solicitadoCentavos > 0
+                          ? `${stats.solicitadoLabel} em transferência`
+                          : "Asaas Pix · R$ 20 eternos / loja")}
+                    </p>
+                  </div>
+                  <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
+                    <p className={labelMuted}>Comissão / loja</p>
+                    <p className={`mt-2 text-[28px] font-semibold tabular-nums ${titleTight}`}>
+                      {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
+                    </p>
+                    <p className="mt-2 text-[12px] text-zinc-500">
+                      Eterna enquanto a loja renovar no Stripe (R$ 70/mês)
+                    </p>
+                  </div>
+                  <div className={`${card} flex h-full flex-col justify-between gap-3 p-6 sm:p-8`}>
+                    <div>
+                      <p className={labelMuted}>Saque Pix</p>
+                      <p className="mt-1 text-[13px] text-zinc-500">
+                        {pixSalva
+                          ? "Chave cadastrada · saque via Asaas"
+                          : "Cadastre a chave em Perfil & Configurações"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={saqueLoading || !podeSacar}
+                      onClick={() => void solicitarSaque()}
+                      className={`${btnDark} disabled:opacity-40`}
+                    >
+                      {saqueLoading ? (
+                        <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                      ) : (
+                        <Wallet className="size-4" strokeWidth={1.5} aria-hidden />
+                      )}
+                      Solicitar saque Pix
+                    </button>
+                  </div>
+                </div>
+
                 <div className={`${card} overflow-hidden`}>
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-3.5">
                     <div>
@@ -3372,8 +3617,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-            {/* VIP & Ranking — shown under Comissões */}
-            {dashTab === "ganhos" ? (
+            {/* SECTION: Ranking Top 10 & VIP */}
+            {dashTab === "ranking" ? (
               <section className="space-y-4">
                 <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
                   {vipNiveis.map((nivel) => {
@@ -3579,8 +3824,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-            {/* TAB: Guia & Pix */}
-            {dashTab === "ganhos" ? (
+            {/* SECTION: Meu Perfil & Configurações */}
+            {dashTab === "perfil" ? (
               <section className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-center gap-4">
@@ -4094,12 +4339,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           </div>
         </main>
 
-        {/* Mobile bottom nav — clean, no stacked clutter */}
+        {/* Mobile bottom nav — 8 exclusive sections, scrollable */}
         <nav
           aria-label="Navegação mobile do portal"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
         >
-          <div className="mx-auto flex max-w-7xl items-stretch justify-between gap-0.5 px-1.5 py-1.5">
+          <div className="mx-auto flex max-w-7xl items-stretch gap-0.5 overflow-x-auto px-1.5 py-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {DASH_TABS.map((t) => {
               const active = dashTab === t.id;
               const Icon = t.Icon;
@@ -4110,7 +4355,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   aria-current={active ? "page" : undefined}
                   title={t.label}
                   onClick={() => goSection(t.id)}
-                  className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition ${
+                  className={`flex w-[4.5rem] shrink-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition ${
                     active
                       ? "bg-zinc-900 text-white"
                       : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"

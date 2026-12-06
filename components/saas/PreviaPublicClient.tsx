@@ -2,6 +2,7 @@
 
 import {
   Loader2,
+  MessageCircle,
   Minus,
   Pencil,
   Plus,
@@ -190,6 +191,33 @@ export function PreviaPublicClient({
 
   const cartCount = cart.reduce((n, l) => n + l.qty, 0);
   const cartTotal = cart.reduce((n, l) => n + l.preco * l.qty, 0);
+  const [activeCat, setActiveCat] = useState<string>("Todas");
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of catalog) {
+      const c = item.categoria.trim();
+      if (c) set.add(c);
+    }
+    return ["Todas", ...Array.from(set)];
+  }, [catalog]);
+
+  const visibleCatalog = useMemo(() => {
+    if (activeCat === "Todas") return catalog;
+    return catalog.filter((i) => i.categoria === activeCat);
+  }, [catalog, activeCat]);
+
+  const whatsappDigits = String(site.whatsapp || "").replace(/\D/g, "");
+  const whatsappCheckoutHref = useMemo(() => {
+    if (!whatsappDigits || cart.length === 0) return "";
+    const lines = cart.map(
+      (l) => `• ${l.qty}× ${l.nome} — ${formatBRL(l.preco * l.qty)}`,
+    );
+    const text = encodeURIComponent(
+      `Olá! Quero pedir via Pix na ${site.nome_empresa}:\n${lines.join("\n")}\nTotal: ${formatBRL(cartTotal)}`,
+    );
+    return `https://wa.me/${whatsappDigits}?text=${text}`;
+  }, [whatsappDigits, cart, cartTotal, site.nome_empresa]);
 
   function addToCart(item: CatalogItem) {
     setCart((prev) => {
@@ -286,27 +314,26 @@ export function PreviaPublicClient({
         }}
       />
 
-      {/* Hero */}
+      {/* Cinematic full-bleed hero */}
       <header className="relative isolate overflow-hidden">
-        <div className="relative aspect-[16/10] min-h-[280px] w-full sm:min-h-[340px] md:aspect-[21/9] md:min-h-[380px]">
+        <div className="relative min-h-[72vh] w-full sm:min-h-[78vh] md:min-h-[70vh]">
           <SafePhoto
             src={heroUrl}
             alt={`${site.nome_empresa} — capa`}
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full scale-105 object-cover motion-safe:animate-[previa-kenburns_18s_ease-in-out_infinite_alternate]"
           />
           <div
             aria-hidden
-            className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/40 to-black/25"
+            className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/20"
           />
           <div
             aria-hidden
-            className="absolute inset-0 opacity-40"
+            className="absolute inset-0 opacity-45"
             style={{
-              background: `radial-gradient(ellipse at 70% 20%, color-mix(in srgb, ${accent} 35%, transparent), transparent 55%)`,
+              background: `radial-gradient(ellipse at 70% 20%, color-mix(in srgb, ${accent} 40%, transparent), transparent 55%)`,
             }}
           />
 
-          {/* Top Test Drive affordance */}
           {stillPrevia ? (
             <div className="absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-8 lg:px-12">
               <div className="mx-auto flex w-full max-w-6xl justify-end">
@@ -322,9 +349,9 @@ export function PreviaPublicClient({
             </div>
           ) : null}
 
-          <div className="absolute inset-0 flex flex-col justify-end px-6 pb-8 pt-16 sm:px-10 sm:pb-10 lg:px-16">
+          <div className="absolute inset-0 flex flex-col justify-end px-6 pb-12 pt-20 sm:px-10 sm:pb-14 lg:px-16">
             <div className="mx-auto w-full max-w-3xl">
-              <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="mb-4 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/95 px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm ring-1 ring-emerald-400/40">
                   <span className="relative flex size-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
@@ -340,7 +367,7 @@ export function PreviaPublicClient({
                   4.9 · Pedido Direto Sem Taxas
                 </span>
                 <span className="inline-flex items-center rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm ring-1 ring-white/15">
-                  25–40 min
+                  Pix · WhatsApp · 25–40 min
                 </span>
               </div>
 
@@ -349,7 +376,7 @@ export function PreviaPublicClient({
                   <SafePhoto
                     src={logoUrl}
                     alt={`${site.nome_empresa} logo`}
-                    className="size-14 shrink-0 rounded-2xl object-cover ring-2 ring-white/70 shadow-md sm:size-16"
+                    className="size-16 shrink-0 rounded-2xl object-cover ring-2 ring-white/70 shadow-md sm:size-[4.5rem]"
                   />
                 ) : null}
                 <div className="min-w-0">
@@ -357,19 +384,42 @@ export function PreviaPublicClient({
                     {photoPack.label}
                     {cidadeLabel !== "sua cidade" ? ` · ${cidadeLabel}` : ""}
                   </p>
-                  <h1 className="mt-1 font-[family-name:var(--font-vt-display)] text-[2rem] font-semibold leading-tight tracking-tight text-white sm:text-[2.75rem]">
+                  <h1 className="mt-1 font-[family-name:var(--font-vt-display)] text-[2.35rem] font-semibold leading-[1.05] tracking-tight text-white sm:text-[3.25rem]">
                     {site.nome_empresa}
                   </h1>
                 </div>
               </div>
-              <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-white/85 sm:text-[16px]">
+              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/88 sm:text-[17px]">
                 {content.subheadline ||
-                  "Cardápio digital pronto — peça direto, sem intermediário."}
+                  "Cardápio digital pronto — peça direto no Pix, sem taxa de aplicativo."}
               </p>
             </div>
           </div>
         </div>
       </header>
+
+      {/* Sticky category rail */}
+      <div className="sticky top-0 z-30 border-b border-zinc-200/70 bg-[#FAFAFA]/92 backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-5 py-3 sm:px-8 lg:px-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {categories.map((cat) => {
+            const active = activeCat === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setActiveCat(cat)}
+                className={`shrink-0 rounded-full px-3.5 py-2 text-[12px] font-semibold transition ${
+                  active
+                    ? "bg-[#18181B] text-white shadow-sm"
+                    : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:text-zinc-900"
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Catalog */}
       <main className="mx-auto w-full min-w-0 max-w-6xl space-y-8 break-words px-5 pb-40 pt-8 sm:px-8 lg:px-12">
@@ -377,10 +427,10 @@ export function PreviaPublicClient({
         <div className="mb-5 flex items-end justify-between gap-3">
           <div>
             <h2 className="font-[family-name:var(--font-vt-display)] text-[1.35rem] font-semibold tracking-tight text-[#18181B]">
-              Destaques
+              {activeCat === "Todas" ? "Cardápio irresistível" : activeCat}
             </h2>
             <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-500">
-              Toque em Adicionar e monte o pedido — esta é a prévia do seu site.
+              Toque em Adicionar · finalize no Pix ou WhatsApp.
             </p>
           </div>
           <button
@@ -401,48 +451,52 @@ export function PreviaPublicClient({
           </button>
         </div>
 
-        <ul className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2">
-          {catalog.map((item) => {
+        <ul className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2">
+          {visibleCatalog.map((item) => {
             const inCart = cart.find((l) => l.id === item.id);
             const justAdded = addedId === item.id;
             return (
               <li
                 key={item.id}
-                className="group flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                className="group flex h-full flex-col justify-between overflow-hidden rounded-[1.35rem] border border-zinc-200/70 bg-white shadow-[0_12px_40px_-24px_rgba(24,24,27,0.35)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_50px_-20px_rgba(24,24,27,0.4)]"
               >
-                <div className="relative aspect-[4/3] overflow-hidden bg-zinc-100">
+                <div className="relative aspect-[5/4] overflow-hidden bg-zinc-100">
                   <SafePhoto
                     src={item.photoUrl}
                     alt={item.nome}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                    className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]"
+                  />
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/35 to-transparent"
                   />
                   {item.destaque ? (
                     <span
                       className="absolute left-2.5 top-2.5 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm"
                       style={{ background: accent }}
                     >
-                      Popular
+                      Mais pedido
                     </span>
                   ) : null}
                 </div>
-                <div className="flex flex-col gap-3 p-6 sm:p-8">
+                <div className="flex flex-col gap-3 p-5 sm:p-6">
                   <div>
                     {item.categoria ? (
                       <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
                         {item.categoria}
                       </p>
                     ) : null}
-                    <h3 className="mt-0.5 text-[16px] font-semibold leading-snug text-[#18181B]">
+                    <h3 className="mt-0.5 text-[17px] font-semibold leading-snug text-[#18181B]">
                       {item.nome}
                     </h3>
                     {item.descricao ? (
-                      <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-zinc-500">
+                      <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-zinc-500">
                         {item.descricao}
                       </p>
                     ) : null}
                   </div>
                   <div className="mt-auto flex items-center justify-between gap-3">
-                    <p className="text-right text-[17px] font-semibold tabular-nums text-[#18181B]">
+                    <p className="text-[18px] font-semibold tabular-nums text-[#18181B]">
                       {formatBRL(item.preco)}
                     </p>
                     <button
@@ -567,24 +621,49 @@ export function PreviaPublicClient({
             </div>
             <div className="border-t border-zinc-200/80 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8">
               <div className="mb-3 flex items-center justify-between text-[14px]">
-                <span className="text-zinc-500">Total demonstrativo</span>
+                <span className="text-zinc-500">Total · Pix direto</span>
                 <span className="font-semibold tabular-nums text-[#18181B]">
                   {formatBRL(cartTotal)}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setCartOpen(false);
-                  void handleAtivar();
-                }}
-                className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white shadow-sm transition hover:brightness-110"
-                style={{ background: accent }}
-              >
-                Quero este site no meu domínio
-              </button>
+              <div className="space-y-2">
+                {whatsappCheckoutHref ? (
+                  <a
+                    href={whatsappCheckoutHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-[14px] font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="size-4" strokeWidth={1.75} aria-hidden />
+                    Finalizar no WhatsApp · Pix
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={cart.length === 0}
+                    onClick={() => {
+                      setCartOpen(false);
+                      void handleAtivar();
+                    }}
+                    className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50"
+                    style={{ background: accent }}
+                  >
+                    Checkout Pix · ativar loja
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCartOpen(false);
+                    void handleAtivar();
+                  }}
+                  className="flex h-11 w-full items-center justify-center rounded-xl border border-zinc-200 bg-white text-[13px] font-semibold text-[#18181B] transition hover:bg-zinc-50"
+                >
+                  Publicar loja oficial · R$ 70/mês
+                </button>
+              </div>
               <p className="mt-2 text-center text-[11px] leading-relaxed text-zinc-400">
-                Carrinho ilustrativo · ative para receber pedidos de verdade
+                Pedido demonstrativo · Pix/WhatsApp sem taxa de app
               </p>
             </div>
           </aside>

@@ -138,46 +138,60 @@ function extractInlineImage(response: unknown): {
   return null;
 }
 
-/** Real HD pipeline via sharp — never throws a hard failure for valid buffers. */
+/** Real HD pipeline via sharp — Gemini first then Lanczos3 ≤2048, sharpen, modulate, linear, WebP/JPEG 95%. */
 export async function sharpHdStudioPipeline(
   input: Buffer,
-  opts?: { dishName?: string; category?: string },
+  opts?: { dishName?: string; category?: string; preferWebp?: boolean },
 ): Promise<{ buffer: Buffer; mimeType: string }> {
   const meta = await sharp(input).rotate().metadata().catch(() => null);
   const width = Math.max(meta?.width || 1024, 1024);
   const height = Math.max(meta?.height || 1024, 1024);
-  const edge = Math.min(Math.max(width, height, 1600), 2400);
+  // Cap at 2048 on the long edge (Lanczos3 upscale)
+  const edge = Math.min(Math.max(width, height, 1600), 2048);
+  const preferWebp = opts?.preferWebp !== false;
 
-  // Soft vignette studio plate: upscale, gentle contrast, sharpen, warm lift.
-  const processed = await sharp(input)
+  const base = sharp(input)
     .rotate()
     .resize({
       width: edge,
       height: edge,
-      fit: "cover",
-      position: "centre",
+      fit: "inside",
       withoutEnlargement: false,
       kernel: sharp.kernel.lanczos3,
     })
     .modulate({
-      brightness: 1.04,
-      saturation: 1.12,
+      brightness: 1.05,
+      saturation: 1.14,
     })
-    .linear(1.08, -8)
-    .sharpen({ sigma: 1.15, m1: 0.8, m2: 0.4 })
-    .jpeg({ quality: 92, mozjpeg: true, chromaSubsampling: "4:4:4" })
-    .toBuffer()
-    .catch(async () => {
-      // Absolute last resort: re-encode as JPEG
-      return sharp(input)
-        .rotate()
-        .resize(1600, 1600, { fit: "inside", withoutEnlargement: false })
-        .jpeg({ quality: 88, mozjpeg: true })
-        .toBuffer();
-    });
+    .linear(1.1, -10)
+    .sharpen({ sigma: 1.2, m1: 0.85, m2: 0.45 });
 
-  void opts;
-  return { buffer: processed, mimeType: "image/jpeg" };
+  try {
+    if (preferWebp) {
+      const buffer = await base
+        .clone()
+        .webp({ quality: 95, effort: 4, smartSubsample: true })
+        .toBuffer();
+      return { buffer, mimeType: "image/webp" };
+    }
+    const buffer = await base
+      .clone()
+      .jpeg({ quality: 95, mozjpeg: true, chromaSubsampling: "4:4:4" })
+      .toBuffer();
+    return { buffer, mimeType: "image/jpeg" };
+  } catch {
+    const buffer = await sharp(input)
+      .rotate()
+      .resize(2048, 2048, {
+        fit: "inside",
+        withoutEnlargement: false,
+        kernel: sharp.kernel.lanczos3,
+      })
+      .jpeg({ quality: 95, mozjpeg: true })
+      .toBuffer();
+    void opts;
+    return { buffer, mimeType: "image/jpeg" };
+  }
 }
 
 async function tryGeminiStudio(
@@ -268,33 +282,31 @@ export async function melhorarFotoPrato(
   );
 
   if (gemini) {
-    // Finalize with sharp for consistent JPEG delivery
-    let out = gemini.buffer;
-    let mimeType = gemini.mimeType;
+    // Gemini image first → sharp upscale Lanczos3 ≤2048 + polish
     try {
-      out = await sharp(gemini.buffer)
-        .rotate()
-        .resize({
-          width: 2048,
-          height: 2048,
-          fit: "inside",
-          withoutEnlargement: false,
-        })
-        .jpeg({ quality: 92, mozjpeg: true })
-        .toBuffer();
-      mimeType = "image/jpeg";
+      const polished = await sharpHdStudioPipeline(gemini.buffer, {
+        dishName,
+        category,
+        preferWebp: true,
+      });
+      return {
+        ok: true,
+        antes: loaded.dataUrl,
+        depois: `data:${polished.mimeType};base64,${polished.buffer.toString("base64")}`,
+        via: "gemini",
+        mimeType: polished.mimeType,
+        model: gemini.model,
+      };
     } catch {
-      /* keep raw gemini bytes */
+      return {
+        ok: true,
+        antes: loaded.dataUrl,
+        depois: `data:${gemini.mimeType};base64,${gemini.buffer.toString("base64")}`,
+        via: "gemini",
+        mimeType: gemini.mimeType,
+        model: gemini.model,
+      };
     }
-
-    return {
-      ok: true,
-      antes: loaded.dataUrl,
-      depois: `data:${mimeType};base64,${out.toString("base64")}`,
-      via: "gemini",
-      mimeType,
-      model: gemini.model,
-    };
   }
 
   const hd = await sharpHdStudioPipeline(loaded.buffer, {

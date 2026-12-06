@@ -164,10 +164,80 @@ export type HunterConcorrenciaResult = {
 };
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
-const MIN_RESULTS = 15;
-const MAX_RESULTS = 25;
+/** Deep national scan: parallel regional poles × 8 platforms → 50–80 real stores. */
+const MIN_RESULTS = 50;
+const MAX_RESULTS = 80;
+const PAGE_SIZE = 50;
 const GEMINI_MODEL =
   process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
+
+/** Regional poles for parallel BR/LATAM/EU/US coverage (not SP-only). */
+export const HUNTER_POLOS_REGIONAIS: Record<HunterPaisCode, string[]> = {
+  BR: [
+    "São Paulo, SP",
+    "Campinas, SP",
+    "Rio de Janeiro, RJ",
+    "Niterói, RJ",
+    "Belo Horizonte, MG",
+    "Uberlândia, MG",
+    "Curitiba, PR",
+    "Londrina, PR",
+    "Porto Alegre, RS",
+    "Caxias do Sul, RS",
+    "Brasília, DF",
+    "Goiânia, GO",
+    "Salvador, BA",
+    "Recife, PE",
+    "Fortaleza, CE",
+    "Natal, RN",
+    "Florianópolis, SC",
+    "Manaus, AM",
+    "Belém, PA",
+    "Cuiabá, MT",
+  ],
+  PT: [
+    "Lisboa",
+    "Porto",
+    "Braga",
+    "Coimbra",
+    "Faro",
+    "Aveiro",
+    "Setúbal",
+    "Funchal",
+  ],
+  US: [
+    "New York, NY",
+    "Los Angeles, CA",
+    "Chicago, IL",
+    "Miami, FL",
+    "Austin, TX",
+    "Seattle, WA",
+    "Atlanta, GA",
+    "Denver, CO",
+    "Boston, MA",
+    "Houston, TX",
+  ],
+  ES: [
+    "Madrid",
+    "Barcelona",
+    "Valencia",
+    "Sevilla",
+    "Málaga",
+    "Bilbao",
+    "Zaragoza",
+    "Murcia",
+  ],
+  MX: [
+    "Ciudad de México",
+    "Guadalajara",
+    "Monterrey",
+    "Puebla",
+    "Querétaro",
+    "Cancún",
+    "Tijuana",
+    "Mérida",
+  ],
+};
 
 function isPlaceholderKey(key: string | undefined): boolean {
   if (!key) return true;
@@ -387,18 +457,28 @@ function toOportunidade(
   };
 }
 
+function dedupeKey(item: OportunidadeConcorrencia): string {
+  return `${item.nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()}|${item.cidadeUF.toLowerCase().trim()}|${item.concorrenteUrl.toLowerCase().trim()}`;
+}
+
 function dedupe(
   items: OportunidadeConcorrencia[],
+  limit = MAX_RESULTS,
 ): OportunidadeConcorrencia[] {
   const seen = new Set<string>();
   const out: OportunidadeConcorrencia[] = [];
   for (const item of items) {
-    const key = `${item.nome.toLowerCase()}|${item.cidadeUF.toLowerCase()}|${item.concorrenteUrl.toLowerCase()}`;
+    const key = dedupeKey(item);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(item);
+    if (out.length >= limit) break;
   }
-  return out.slice(0, MAX_RESULTS);
+  return out;
 }
 
 function buildKpis(
@@ -430,24 +510,33 @@ async function publicSearchSeeds(
   nicho: string,
   concorrenteFilter?: string,
   cidadeHint?: string,
+  poleOffset = 0,
 ): Promise<OportunidadeConcorrencia[]> {
   const platforms = concorrentesForPais(paisMeta.code, concorrenteFilter);
   const seeds: OportunidadeConcorrencia[] = [];
   const nicheLabel = nicho.trim() || "restaurante delivery";
-  const cities = cidadeHint?.trim()
+  const polos = cidadeHint?.trim()
     ? [cidadeHint.trim()]
-    : HUNTER_CIDADES_NACIONAIS[paisMeta.code].slice(0, 6);
+    : HUNTER_POLOS_REGIONAIS[paisMeta.code] ||
+      HUNTER_CIDADES_NACIONAIS[paisMeta.code];
+  // Rotate poles by page so "Carregar Mais +50" hits fresh regions
+  const rotated = [
+    ...polos.slice(poleOffset % polos.length),
+    ...polos.slice(0, poleOffset % polos.length),
+  ];
+  const cities = rotated.slice(0, Math.min(12, rotated.length));
+  const platformBatch = platforms.slice(0, 8);
 
   await Promise.all(
-    platforms.slice(0, 6).flatMap((platform) =>
-      cities.slice(0, 3).map(async (city) => {
+    platformBatch.flatMap((platform) =>
+      cities.map(async (city) => {
         const q = encodeURIComponent(
           `site:${platform.host} ${nicheLabel} ${city}`,
         );
         const url = `https://html.duckduckgo.com/html/?q=${q}`;
         try {
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 7000);
+          const timer = setTimeout(() => ctrl.abort(), 8000);
           const res = await fetch(url, {
             signal: ctrl.signal,
             headers: {
@@ -462,7 +551,7 @@ async function publicSearchSeeds(
           const linkRe = /uddg=([^&"]+)|href="(https?:\/\/[^"]+)"/gi;
           let match: RegExpExecArray | null;
           let count = 0;
-          while ((match = linkRe.exec(html)) && count < 3) {
+          while ((match = linkRe.exec(html)) && count < 4) {
             const encoded = match[1];
             const direct = match[2];
             let found = "";
@@ -508,7 +597,7 @@ async function publicSearchSeeds(
     ),
   );
 
-  return dedupe(seeds);
+  return dedupe(seeds, MAX_RESULTS);
 }
 
 async function geminiFindOportunidades(opts: {
@@ -518,6 +607,8 @@ async function geminiFindOportunidades(opts: {
   cidadeHint?: string;
   seeds: OportunidadeConcorrencia[];
   withSearch: boolean;
+  poleOffset?: number;
+  targetCount?: number;
 }): Promise<OportunidadeConcorrencia[]> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) {
@@ -533,20 +624,29 @@ async function geminiFindOportunidades(opts: {
   const platformList = platforms
     .map((p) => `${p.nome} (${p.hosts.join(", ")})`)
     .join(", ");
+  const polos =
+    HUNTER_POLOS_REGIONAIS[opts.paisMeta.code] ||
+    HUNTER_CIDADES_NACIONAIS[opts.paisMeta.code];
+  const offset = opts.poleOffset || 0;
+  const rotated = [
+    ...polos.slice(offset % polos.length),
+    ...polos.slice(0, offset % polos.length),
+  ];
   const cities = opts.cidadeHint?.trim()
     ? [opts.cidadeHint.trim()]
-    : HUNTER_CIDADES_NACIONAIS[opts.paisMeta.code];
+    : rotated.slice(0, 14);
+  const target = opts.targetCount || MIN_RESULTS;
 
   const ai = new GoogleGenAI({ apiKey: apiKey! });
-  const prompt = `Você é um hunter B2B NACIONAL em ${opts.paisMeta.label} (${opts.paisMeta.lang}).
-Varra MÚLTIPLAS capitais e cidades médias: ${cities.join("; ")}.
-Encontre estabelecimentos REAIS (restaurantes/delivery/food) que usam: ${platformList}.
+  const prompt = `Você é um hunter B2B NACIONAL PROFUNDO em ${opts.paisMeta.label} (${opts.paisMeta.lang}).
+Varra polos regionais em PARALELO (NÃO fique só em São Paulo): ${cities.join("; ")}.
+Encontre estabelecimentos REAIS (restaurantes/delivery/food) nas 8 plataformas: ${platformList}.
 
 Nicho: ${opts.nicho || "delivery / pizza / burger / comida"}
-Seeds (podem estar incompletos):
-${JSON.stringify(opts.seeds.slice(0, 16))}
+Seeds (podem estar incompletos — complete e amplie):
+${JSON.stringify(opts.seeds.slice(0, 24))}
 
-Devolva APENAS um JSON array (sem markdown) com entre ${MIN_RESULTS} e ${MAX_RESULTS} objetos VARIADOS (cidades diferentes):
+Devolva APENAS um JSON array (sem markdown) com entre ${Math.min(target, MIN_RESULTS)} e ${MAX_RESULTS} objetos VARIADOS (cidades/UF diferentes):
 [
   {
     "nome": string,
@@ -561,8 +661,9 @@ Devolva APENAS um JSON array (sem markdown) com entre ${MIN_RESULTS} e ${MAX_RES
 ]
 
 Regras OBRIGATÓRIAS:
-- Mínimo ${MIN_RESULTS}, máximo ${MAX_RESULTS}. NUNCA devolva só 2 itens.
-- Diversifique cidades/UF — não fique em uma só.
+- Mínimo ${Math.min(target, MIN_RESULTS)}, máximo ${MAX_RESULTS}. NUNCA devolva só 2–10 itens.
+- Diversifique cidades/UF em ≥8 regiões — proibido concentrar em SP.
+- Cubra o máximo de plataformas: ${platforms.map((p) => p.nome).join(", ")}.
 - Priorize hosts reais: ${platforms.flatMap((p) => p.hosts).join(", ")}.
 - telefoneWhatsapp só dígitos (DDI ${opts.paisMeta.ddi}) se confiante; senão "".
 - economiaEstimadaMes: 900–2800 (economia vs ~27% de marketplace).
@@ -570,8 +671,8 @@ Regras OBRIGATÓRIAS:
 - Não invente hosts fora da lista.`;
 
   const config: Record<string, unknown> = {
-    temperature: 0.4,
-    maxOutputTokens: 8192,
+    temperature: 0.45,
+    maxOutputTokens: 16384,
   };
   if (opts.withSearch) {
     config.tools = [{ googleSearch: {} }];
@@ -603,31 +704,45 @@ Regras OBRIGATÓRIAS:
   }
 
   if (out.length === 0) return opts.seeds;
-  return dedupe([...out, ...opts.seeds]);
+  return dedupe([...out, ...opts.seeds], MAX_RESULTS);
 }
 
 /**
- * National competitor scan — país + nicho + filtro de plataforma.
- * Always aims for 15–25 varied real shops.
+ * Deep national competitor scan — parallel regional poles × 8 platforms.
+ * Aims for 50–80 varied real shops. `offset` rotates poles for "Carregar Mais +50".
  */
 export async function searchHunterConcorrencia(opts: {
   pais?: string;
   cidade?: string;
   nicho?: string;
   concorrente?: string;
+  offset?: number;
 }): Promise<HunterConcorrenciaResult> {
   const paisMeta = resolveHunterPais(opts.pais);
   const nicho = String(opts.nicho || "").trim();
   if (!nicho) throw new Error("Informe o nicho.");
   const concorrente = String(opts.concorrente || "").trim().toLowerCase();
   const cidadeHint = String(opts.cidade || "").trim() || undefined;
+  const poleOffset = Math.max(0, Number(opts.offset) || 0);
 
-  const seeds = await publicSearchSeeds(
-    paisMeta,
-    nicho,
-    concorrente || undefined,
-    cidadeHint,
-  );
+  // Parallel pole batches for depth
+  const [seedsA, seedsB] = await Promise.all([
+    publicSearchSeeds(
+      paisMeta,
+      nicho,
+      concorrente || undefined,
+      cidadeHint,
+      poleOffset,
+    ),
+    publicSearchSeeds(
+      paisMeta,
+      nicho,
+      concorrente || undefined,
+      cidadeHint,
+      poleOffset + 6,
+    ),
+  ]);
+  const seeds = dedupe([...seedsA, ...seedsB], MAX_RESULTS);
 
   let best: OportunidadeConcorrencia[] = seeds;
 
@@ -639,13 +754,15 @@ export async function searchHunterConcorrencia(opts: {
       cidadeHint,
       seeds,
       withSearch: true,
+      poleOffset,
+      targetCount: MIN_RESULTS,
     });
     if (withSearch.length > best.length) best = withSearch;
     if (withSearch.length >= MIN_RESULTS) {
       return {
         source: "gemini_search",
-        oportunidades: withSearch,
-        kpis: buildKpis(withSearch, paisMeta),
+        oportunidades: withSearch.slice(0, MAX_RESULTS),
+        kpis: buildKpis(withSearch.slice(0, MAX_RESULTS), paisMeta),
       };
     }
   } catch (err) {
@@ -663,13 +780,15 @@ export async function searchHunterConcorrencia(opts: {
       cidadeHint,
       seeds: best,
       withSearch: false,
+      poleOffset: poleOffset + 3,
+      targetCount: PAGE_SIZE,
     });
     if (plain.length > best.length) best = plain;
     if (plain.length > 0) {
       return {
         source: seeds.length > 0 ? "public_search" : "gemini",
-        oportunidades: plain,
-        kpis: buildKpis(plain, paisMeta),
+        oportunidades: plain.slice(0, MAX_RESULTS),
+        kpis: buildKpis(plain.slice(0, MAX_RESULTS), paisMeta),
       };
     }
   } catch (err) {
@@ -681,7 +800,7 @@ export async function searchHunterConcorrencia(opts: {
 
   return {
     source: best.length > 0 ? "public_search" : "gemini",
-    oportunidades: best,
-    kpis: buildKpis(best, paisMeta),
+    oportunidades: best.slice(0, MAX_RESULTS),
+    kpis: buildKpis(best.slice(0, MAX_RESULTS), paisMeta),
   };
 }

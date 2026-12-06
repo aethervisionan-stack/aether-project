@@ -515,66 +515,81 @@ export function TestDriveEditor({
                           />
                         </label>
                         <div className="min-w-0 flex-1 space-y-2">
-                          <input
-                            value={item.nome}
-                            onChange={(e) =>
-                              setItems((prev) =>
-                                prev.map((row, i) =>
-                                  i === index
-                                    ? { ...row, nome: e.target.value }
-                                    : row,
-                                ),
-                              )
-                            }
-                            placeholder="Nome do item"
-                            className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
-                          />
+                          <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
+                            Nome do item
+                            <input
+                              value={item.nome}
+                              onChange={(e) =>
+                                setItems((prev) =>
+                                  prev.map((row, i) =>
+                                    i === index
+                                      ? { ...row, nome: e.target.value }
+                                      : row,
+                                  ),
+                                )
+                              }
+                              placeholder="Ex.: Smash Burger Duplo"
+                              className="mt-1 h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
+                            />
+                          </label>
                           <div className="grid grid-cols-2 gap-2">
-                            <input
-                              value={item.categoria}
-                              onChange={(e) =>
-                                setItems((prev) =>
-                                  prev.map((row, i) =>
-                                    i === index
-                                      ? { ...row, categoria: e.target.value }
-                                      : row,
-                                  ),
-                                )
-                              }
-                              placeholder="Categoria"
-                              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
-                            />
-                            <input
-                              value={item.preco}
-                              onChange={(e) =>
-                                setItems((prev) =>
-                                  prev.map((row, i) =>
-                                    i === index
-                                      ? { ...row, preco: e.target.value }
-                                      : row,
-                                  ),
-                                )
-                              }
-                              placeholder="Preço"
-                              inputMode="decimal"
-                              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
-                            />
+                            <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
+                              Categoria
+                              <input
+                                value={item.categoria}
+                                onChange={(e) =>
+                                  setItems((prev) =>
+                                    prev.map((row, i) =>
+                                      i === index
+                                        ? { ...row, categoria: e.target.value }
+                                        : row,
+                                    ),
+                                  )
+                                }
+                                placeholder="Ex.: Burgers"
+                                className="mt-1 h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
+                              />
+                            </label>
+                            <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
+                              Preço (R$)
+                              <input
+                                value={item.preco}
+                                onChange={(e) =>
+                                  setItems((prev) =>
+                                    prev.map((row, i) =>
+                                      i === index
+                                        ? { ...row, preco: e.target.value }
+                                        : row,
+                                    ),
+                                  )
+                                }
+                                placeholder="29,90"
+                                inputMode="decimal"
+                                className="mt-1 h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
+                              />
+                            </label>
                           </div>
-                          <textarea
-                            value={item.descricao}
-                            onChange={(e) =>
-                              setItems((prev) =>
-                                prev.map((row, i) =>
-                                  i === index
-                                    ? { ...row, descricao: e.target.value }
-                                    : row,
-                                ),
-                              )
-                            }
-                            rows={2}
-                            placeholder="Descrição"
-                            className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[13px] outline-none focus:border-zinc-400"
-                          />
+                          <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
+                            Descrição
+                            <textarea
+                              value={item.descricao}
+                              onChange={(e) =>
+                                setItems((prev) =>
+                                  prev.map((row, i) =>
+                                    i === index
+                                      ? { ...row, descricao: e.target.value }
+                                      : row,
+                                  ),
+                                )
+                              }
+                              rows={2}
+                              placeholder="Ingredientes e detalhes que vendem"
+                              className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[13px] outline-none focus:border-zinc-400"
+                            />
+                          </label>
+                          <p className="text-[11px] font-medium text-zinc-400">
+                            Foto do item · Estúdio 4K
+                          </p>
                           <MelhorarFotoStudio
                             compact
                             imageSrc={item.photoUrl || null}

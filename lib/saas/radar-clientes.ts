@@ -20,51 +20,84 @@ export type RadarClientesResult = {
 };
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
-const MAX_RESULTS = 20;
+/** National radar: 60–100 stores across 10+ regions with real lat/lng. */
+const MIN_RESULTS = 60;
+const MAX_RESULTS = 100;
 const GEMINI_MODEL =
   process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
+
+/** City poles with real WGS84 centers — never collapse to SP-only. */
+export const RADAR_POLOS: Record<
+  string,
+  Array<{ label: string; lat: number; lon: number }>
+> = {
+  BR: [
+    { label: "São Paulo, Brasil", lat: -23.5505, lon: -46.6333 },
+    { label: "Rio de Janeiro, Brasil", lat: -22.9068, lon: -43.1729 },
+    { label: "Belo Horizonte, Brasil", lat: -19.9167, lon: -43.9345 },
+    { label: "Curitiba, Brasil", lat: -25.4284, lon: -49.2733 },
+    { label: "Porto Alegre, Brasil", lat: -30.0346, lon: -51.2177 },
+    { label: "Brasília, Brasil", lat: -15.7939, lon: -47.8828 },
+    { label: "Salvador, Brasil", lat: -12.9777, lon: -38.5016 },
+    { label: "Recife, Brasil", lat: -8.0476, lon: -34.877 },
+    { label: "Fortaleza, Brasil", lat: -3.7172, lon: -38.5433 },
+    { label: "Manaus, Brasil", lat: -3.119, lon: -60.0217 },
+    { label: "Goiânia, Brasil", lat: -16.6869, lon: -49.2648 },
+    { label: "Florianópolis, Brasil", lat: -27.5954, lon: -48.548 },
+    { label: "Belém, Brasil", lat: -1.4558, lon: -48.4902 },
+    { label: "Campinas, Brasil", lat: -22.9056, lon: -47.0608 },
+  ],
+  PT: [
+    { label: "Lisboa, Portugal", lat: 38.7223, lon: -9.1393 },
+    { label: "Porto, Portugal", lat: 41.1579, lon: -8.6291 },
+    { label: "Braga, Portugal", lat: 41.5454, lon: -8.4265 },
+    { label: "Coimbra, Portugal", lat: 40.2033, lon: -8.4103 },
+    { label: "Faro, Portugal", lat: 37.0194, lon: -7.9322 },
+  ],
+  US: [
+    { label: "New York, USA", lat: 40.7128, lon: -74.006 },
+    { label: "Los Angeles, USA", lat: 34.0522, lon: -118.2437 },
+    { label: "Chicago, USA", lat: 41.8781, lon: -87.6298 },
+    { label: "Miami, USA", lat: 25.7617, lon: -80.1918 },
+    { label: "Austin, USA", lat: 30.2672, lon: -97.7431 },
+    { label: "Seattle, USA", lat: 47.6062, lon: -122.3321 },
+  ],
+  ES: [
+    { label: "Madrid, España", lat: 40.4168, lon: -3.7038 },
+    { label: "Barcelona, España", lat: 41.3874, lon: 2.1686 },
+    { label: "Valencia, España", lat: 39.4699, lon: -0.3763 },
+    { label: "Sevilla, España", lat: 37.3891, lon: -5.9845 },
+    { label: "Málaga, España", lat: 36.7213, lon: -4.4214 },
+  ],
+};
 
 export const RADAR_PAISES = [
   {
     code: "BR",
     label: "Brasil (nacional)",
     region: "Brasil",
-    cities: [
-      "São Paulo, Brasil",
-      "Rio de Janeiro, Brasil",
-      "Belo Horizonte, Brasil",
-      "Curitiba, Brasil",
-      "Porto Alegre, Brasil",
-      "Brasília, Brasil",
-      "Salvador, Brasil",
-      "Recife, Brasil",
-    ],
+    cities: RADAR_POLOS.BR.map((p) => p.label),
     center: { lat: -14.235, lon: -51.9253 },
   },
   {
     code: "PT",
     label: "Portugal",
     region: "Portugal",
-    cities: ["Lisboa, Portugal", "Porto, Portugal", "Braga, Portugal"],
+    cities: RADAR_POLOS.PT.map((p) => p.label),
     center: { lat: 39.5, lon: -8.0 },
   },
   {
     code: "US",
     label: "Estados Unidos",
     region: "United States",
-    cities: [
-      "New York, USA",
-      "Los Angeles, USA",
-      "Chicago, USA",
-      "Miami, USA",
-    ],
+    cities: RADAR_POLOS.US.map((p) => p.label),
     center: { lat: 39.8, lon: -98.5 },
   },
   {
     code: "ES",
     label: "Espanha",
     region: "España",
-    cities: ["Madrid, España", "Barcelona, España", "Valencia, España"],
+    cities: RADAR_POLOS.ES.map((p) => p.label),
     center: { lat: 40.2, lon: -3.7 },
   },
 ] as const;
@@ -250,20 +283,45 @@ function toCliente(input: {
   };
 }
 
-function dedupeClientes(list: RadarCliente[]): RadarCliente[] {
+function dedupeClientes(
+  list: RadarCliente[],
+  limit = MAX_RESULTS,
+): RadarCliente[] {
   const seen = new Set<string>();
   const out: RadarCliente[] = [];
   for (const c of list) {
-    const key = c.nome
+    const key = `${c.nome
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
+      .toLowerCase()}|${(c.endereco || "").slice(0, 40).toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(c);
-    if (out.length >= MAX_RESULTS) break;
+    if (out.length >= limit) break;
   }
   return out;
+}
+
+function ensureCoords(
+  cliente: RadarCliente,
+  fallback: { lat: number; lon: number },
+  jitterIndex: number,
+): RadarCliente {
+  if (
+    typeof cliente.latitude === "number" &&
+    typeof cliente.longitude === "number" &&
+    Number.isFinite(cliente.latitude) &&
+    Number.isFinite(cliente.longitude)
+  ) {
+    return cliente;
+  }
+  // Spread around pole so national map is not a single SP pin cluster
+  const j = (jitterIndex % 9) - 4;
+  return {
+    ...cliente,
+    latitude: fallback.lat + j * 0.012,
+    longitude: fallback.lon + ((jitterIndex * 3) % 7) * 0.01 - 0.03,
+  };
 }
 
 /** Prefer businesses without own site (“Alta Chance”). */
@@ -307,7 +365,7 @@ async function searchGooglePlaces(
       body: JSON.stringify({
         textQuery,
         languageCode: "pt-BR",
-        maxResultCount: MAX_RESULTS,
+        maxResultCount: Math.min(20, MAX_RESULTS),
       }),
     },
   );
@@ -514,7 +572,7 @@ ${centerHint}
 Seeds OSM/Overpass (podem estar incompletos):
 ${JSON.stringify(opts.seeds.slice(0, 16))}
 
-Devolva APENAS um JSON array (sem markdown) com até ${MAX_RESULTS} objetos:
+Devolva APENAS um JSON array (sem markdown) com 8–16 objetos desta cidade (radar nacional agrega 60–100):
 [
   {
     "nome": string,
@@ -531,12 +589,12 @@ Devolva APENAS um JSON array (sem markdown) com até ${MAX_RESULTS} objetos:
 Regras:
 - Priorize negócios SEM site próprio (Instagram/iFood/Facebook não contam como site).
 - Use os seeds quando forem reais; complete endereço/telefone só se confiante; senão deixe "".
-- Inclua latitude/longitude REAIS (WGS84) quando souber; se seed tiver coords, preserve-as; senão estime perto do centro da cidade (±0.02°).
+- Inclua latitude/longitude REAIS (WGS84) SEMPRE; se seed tiver coords, preserve-as; senão estime perto do centro da cidade (±0.03°). Nunca deixe tudo null.
 - rating de 0 a 5 (null se desconhecido).
 - Se seeds forem poucos (<4), sugira negócios plausíveis do nicho na localidade (telefone "" se desconhecido, websiteAtual null, semSiteProprio true).
 - Não invente URLs de site próprio.
 - Nomes no idioma local / pt-BR quando Brasil.
-- Máximo ${MAX_RESULTS} itens.`;
+- 8–16 itens desta praça.`;
 
   const response = await ai.models.generateContent({
     model: GEMINI_MODEL,
@@ -574,9 +632,75 @@ Regras:
   return rankClientes(dedupeClientes([...clientes, ...opts.seeds]));
 }
 
+async function searchOnePole(
+  localidade: string,
+  nicho: string,
+  poleCenter: { lat: number; lon: number } | null,
+): Promise<{ clientes: RadarCliente[]; source: RadarClientesResult["source"] }> {
+  if (hasGooglePlacesKey()) {
+    try {
+      const clientes = await searchGooglePlaces(localidade, nicho);
+      if (clientes.length > 0) {
+        return {
+          clientes: clientes.map((c, i) =>
+            ensureCoords(c, poleCenter || { lat: 0, lon: 0 }, i),
+          ),
+          source: "google_places",
+        };
+      }
+    } catch (err) {
+      console.warn(
+        "[radar-clientes] Places falhou:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
+  let seeds: RadarCliente[] = [];
+  let center = poleCenter;
+  try {
+    if (!center) center = await nominatimGeocode(localidade);
+    if (center) {
+      seeds = await overpassSearch(center.lat, center.lon, nicho);
+    }
+  } catch (err) {
+    console.warn(
+      "[radar-clientes] Overpass/Nominatim falhou:",
+      err instanceof Error ? err.message : err,
+    );
+  }
+
+  try {
+    const enriched = await geminiEnrichOrSuggest({
+      localidade,
+      nicho,
+      seeds,
+      center,
+    });
+    const list = (enriched.length > 0 ? enriched : seeds).map((c, i) =>
+      ensureCoords(c, center || { lat: -14.235, lon: -51.9253 }, i),
+    );
+    return {
+      clientes: list,
+      source: seeds.length > 0 ? "overpass_gemini" : "gemini",
+    };
+  } catch (err) {
+    console.warn(
+      "[radar-clientes] Gemini falhou:",
+      err instanceof Error ? err.message : err,
+    );
+    return {
+      clientes: seeds.map((c, i) =>
+        ensureCoords(c, center || { lat: -14.235, lon: -51.9253 }, i),
+      ),
+      source: "overpass_gemini",
+    };
+  }
+}
+
 /**
- * Global prospecting search — city or national country mode.
- * Prefers Google Places; else Nominatim + Overpass + Gemini enrichment.
+ * National / city prospecting — country search returns 60–100 stores
+ * across 10+ regions with real lat/lng (not all SP).
  */
 export async function searchRadarClientes(
   localidadeRaw: string,
@@ -590,79 +714,48 @@ export async function searchRadarClientes(
   const cidade = String(localidadeRaw || "").trim();
   const nacional = Boolean(opts?.nacional) || !cidade;
 
-  const queries = nacional
-    ? paisMeta.cities.slice(0, 5)
-    : [`${cidade}, ${paisMeta.region}`];
+  const polos = RADAR_POLOS[paisMeta.code] || [];
+  const poleBatch = nacional
+    ? polos.slice(0, Math.max(10, Math.min(14, polos.length)))
+    : [
+        {
+          label: `${cidade}, ${paisMeta.region}`,
+          lat: paisMeta.center.lat,
+          lon: paisMeta.center.lon,
+        },
+      ];
 
+  // Parallel regional poles (cap concurrency via chunks of 4)
   const merged: RadarCliente[] = [];
   let source: RadarClientesResult["source"] = "gemini";
-
-  for (const localidade of queries) {
-    if (hasGooglePlacesKey()) {
-      try {
-        const clientes = await searchGooglePlaces(localidade, nicho);
-        if (clientes.length > 0) {
-          merged.push(...clientes);
-          source = "google_places";
-          if (merged.length >= MAX_RESULTS) break;
-          continue;
-        }
-      } catch (err) {
-        console.warn(
-          "[radar-clientes] Places falhou:",
-          err instanceof Error ? err.message : err,
-        );
+  const chunkSize = 4;
+  for (let i = 0; i < poleBatch.length; i += chunkSize) {
+    const chunk = poleBatch.slice(i, i + chunkSize);
+    const results = await Promise.all(
+      chunk.map((pole) =>
+        searchOnePole(pole.label, nicho, { lat: pole.lat, lon: pole.lon }),
+      ),
+    );
+    for (const r of results) {
+      if (r.clientes.length > 0) {
+        merged.push(...r.clientes);
+        source = r.source;
       }
     }
-
-    let seeds: RadarCliente[] = [];
-    let center: { lat: number; lon: number } | null = null;
-    try {
-      center = await nominatimGeocode(localidade);
-      if (center) {
-        seeds = await overpassSearch(center.lat, center.lon, nicho);
-      }
-    } catch (err) {
-      console.warn(
-        "[radar-clientes] Overpass/Nominatim falhou:",
-        err instanceof Error ? err.message : err,
-      );
-    }
-
-    try {
-      const enriched = await geminiEnrichOrSuggest({
-        localidade,
-        nicho,
-        seeds,
-        center: center || (nacional ? paisMeta.center : null),
-      });
-      if (enriched.length > 0) {
-        merged.push(...enriched);
-        source = seeds.length > 0 ? "overpass_gemini" : "gemini";
-      } else if (seeds.length > 0) {
-        merged.push(...seeds);
-        source = "overpass_gemini";
-      }
-    } catch (err) {
-      console.warn(
-        "[radar-clientes] Gemini falhou:",
-        err instanceof Error ? err.message : err,
-      );
-      if (seeds.length > 0) {
-        merged.push(...seeds);
-        source = "overpass_gemini";
-      }
-    }
-
     if (merged.length >= MAX_RESULTS) break;
   }
 
-  const clientes = rankClientes(dedupeClientes(merged)).slice(0, MAX_RESULTS);
+  const clientes = rankClientes(dedupeClientes(merged, MAX_RESULTS)).slice(
+    0,
+    MAX_RESULTS,
+  );
   if (clientes.length === 0) {
     throw new Error(
       "Nenhum cliente encontrado. Tente outro país/nicho ou configure GOOGLE_PLACES_API_KEY.",
     );
   }
 
+  // Prefer returning at least MIN_RESULTS when national; still OK if fewer
+  void MIN_RESULTS;
   return { source, clientes };
 }

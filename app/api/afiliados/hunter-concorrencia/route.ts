@@ -21,6 +21,8 @@ export async function POST(request: Request) {
       cidade?: string;
       nicho?: string;
       concorrente?: string;
+      offset?: number;
+      page?: number;
     };
 
     const paisMeta = resolveHunterPais(body.pais || body.country);
@@ -32,17 +34,23 @@ export async function POST(request: Request) {
       );
     }
 
+    const offset =
+      Math.max(0, Number(body.offset) || 0) ||
+      Math.max(0, (Number(body.page) || 0) * 50);
+
     const result = await searchHunterConcorrencia({
       pais: paisMeta.code,
       cidade: String(body.cidade || "").trim() || undefined,
       nicho,
       concorrente: String(body.concorrente || "").trim() || undefined,
+      offset,
     });
 
     return NextResponse.json({
       ok: true,
       source: result.source,
       pais: paisMeta.code,
+      offset,
       oportunidades: result.oportunidades,
       kpis: result.kpis,
     });
