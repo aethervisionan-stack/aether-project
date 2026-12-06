@@ -94,6 +94,10 @@ import {
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import type { RadarCliente } from "@/lib/saas/radar-clientes";
+import {
+  CONCORRENTES,
+  type OportunidadeConcorrencia,
+} from "@/lib/saas/hunter-concorrencia";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 
 type PreviaListItem = {
@@ -188,12 +192,21 @@ const PIX_OPTIONS: { value: PixTipo; label: string }[] = [
 type DashTab =
   | "criar"
   | "hunter"
+  | "concorrencia"
   | "estudio"
   | "previas"
   | "convidar"
   | "vip"
   | "guia"
   | "perfil";
+
+const DEFAULT_WHATSAPP_CLONE_TEMPLATE = `Oi, {{nome}}! Tudo bem?
+
+Vi que vocês usam cardápio digital de terceiros. Montei uma prévia própria da {{nome}} em {{cidade}} — site/loja com cardápio, pedidos e Pix, mensalidade R$ 70 (0% por pedido).
+
+👉 {{link}}
+
+Quer que eu te mostre no celular agora?`;
 
 const VIP_LS_KEY = "afiliado_vip_resgates";
 
@@ -209,6 +222,7 @@ const inputApple = vt.input;
 const DASH_TABS: { id: DashTab; label: string }[] = [
   { id: "criar", label: "Criar & Prospectar" },
   { id: "hunter", label: "Hunter Global" },
+  { id: "concorrencia", label: "🎯 Hunter na Concorrência" },
   { id: "estudio", label: "Estúdio IA & Prompts" },
   { id: "previas", label: "Minhas Prévias & Clientes" },
   { id: "convidar", label: "Convidar Parceiros (10%)" },
@@ -463,6 +477,25 @@ export function AfiliadosClient() {
   const [hunterSelectedKey, setHunterSelectedKey] = useState<string | null>(
     null,
   );
+  const [concCidade, setConcCidade] = useState("");
+  const [concNicho, setConcNicho] = useState("");
+  const [concFiltro, setConcFiltro] = useState("");
+  const [concUrlPaste, setConcUrlPaste] = useState("");
+  const [concLoading, setConcLoading] = useState(false);
+  const [concCloneKey, setConcCloneKey] = useState<string | null>(null);
+  const [concSource, setConcSource] = useState<string | null>(null);
+  const [concOportunidades, setConcOportunidades] = useState<
+    OportunidadeConcorrencia[]
+  >([]);
+  const [concWaTemplate, setConcWaTemplate] = useState(
+    DEFAULT_WHATSAPP_CLONE_TEMPLATE,
+  );
+  const [cloneModal, setCloneModal] = useState<{
+    previewUrl: string;
+    whatsappLink: string;
+    itensExtraidosCount: number;
+    nomeEmpresa: string;
+  } | null>(null);
   const [estudioMaterial, setEstudioMaterial] =
     useState<EstudioMaterialType>("whatsapp_primeira");
   const [estudioNome, setEstudioNome] = useState("");
@@ -977,6 +1010,102 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       );
     } finally {
       setRadarLoading(false);
+    }
+  }
+
+  async function buscarHunterConcorrencia() {
+    setConcLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/hunter-concorrencia", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cidade: concCidade.trim(),
+          nicho: concNicho.trim() || undefined,
+          concorrente: concFiltro.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        source?: string;
+        oportunidades?: OportunidadeConcorrencia[];
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Falha no Hunter na Concorrência.");
+      }
+      const list = data.oportunidades || [];
+      setConcOportunidades(list);
+      setConcSource(data.source || null);
+      setNotice(
+        list.length > 0
+          ? `${list.length} oportunidade(s) em ${concCidade.trim()}.`
+          : `Nenhuma loja encontrada em ${concCidade.trim()}. Tente outro nicho ou cole a URL.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Falha no Hunter na Concorrência.",
+      );
+    } finally {
+      setConcLoading(false);
+    }
+  }
+
+  async function clonarConcorrenteOpp(
+    opp: {
+      concorrenteUrl: string;
+      nome?: string;
+      cidade?: string;
+      telefoneWhatsapp?: string;
+    },
+    key: string,
+  ) {
+    setConcCloneKey(key);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/clonar-concorrente", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          concorrenteUrl: opp.concorrenteUrl,
+          nome: opp.nome,
+          cidade: concCidade.trim() || opp.cidade || undefined,
+          telefoneWhatsapp: opp.telefoneWhatsapp || undefined,
+          nicho: concNicho.trim() || undefined,
+          whatsappTemplate: concWaTemplate.trim() || undefined,
+          refCode: payload?.afiliado?.codigo,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        previewUrl?: string;
+        whatsappLink?: string;
+        itensExtraidosCount?: number;
+        nomeEmpresa?: string;
+      };
+      if (!res.ok || !data.previewUrl || !data.whatsappLink) {
+        throw new Error(data.error || "Falha ao clonar concorrente.");
+      }
+      setCloneModal({
+        previewUrl: data.previewUrl,
+        whatsappLink: data.whatsappLink,
+        itensExtraidosCount: data.itensExtraidosCount || 0,
+        nomeEmpresa: data.nomeEmpresa || opp.nome || "Prévia",
+      });
+      setNotice(
+        `Prévia clonada · ${data.itensExtraidosCount || 0} itens · pronta para WhatsApp.`,
+      );
+      await loadMe();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha ao clonar concorrente.",
+      );
+    } finally {
+      setConcCloneKey(null);
     }
   }
 
@@ -2002,6 +2131,335 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </p>
                   </div>
                 )}
+              </section>
+            ) : null}
+
+            {/* TAB: Hunter na Concorrência */}
+            {dashTab === "concorrencia" ? (
+              <section className="space-y-4">
+                <div className={`${card} p-6 sm:p-8`}>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                        <Store className="size-3.5" strokeWidth={1.5} aria-hidden />
+                        Cardápios de terceiros
+                      </p>
+                      <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                        🎯 Hunter na Concorrência
+                      </h2>
+                      <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-500">
+                        Encontre lojas em anota.ai, Goomer, Cardápio Web, Menudino,
+                        OlaClick e Brendi. Clone o cardápio e mande a prévia no
+                        WhatsApp (plano R$ 70/mês).
+                      </p>
+                    </div>
+                    {concSource ? (
+                      <span className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-zinc-500">
+                        {concSource === "gemini_search"
+                          ? "Gemini + busca"
+                          : concSource === "public_search"
+                            ? "Busca pública"
+                            : "Gemini"}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className="block text-[13px] text-zinc-500 sm:col-span-1 lg:col-span-2">
+                      Cidade
+                      <input
+                        value={concCidade}
+                        onChange={(e) => setConcCidade(e.target.value)}
+                        placeholder="Ex.: Campinas, SP"
+                        className={`mt-1.5 ${inputApple}`}
+                        autoComplete="address-level2"
+                      />
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Nicho (opcional)
+                      <input
+                        value={concNicho}
+                        onChange={(e) => setConcNicho(e.target.value)}
+                        placeholder="Ex.: pizza, burger…"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Concorrente
+                      <select
+                        value={concFiltro}
+                        onChange={(e) => setConcFiltro(e.target.value)}
+                        className={`mt-1.5 ${inputApple}`}
+                      >
+                        <option value="">Todos</option>
+                        {CONCORRENTES.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="mt-3 grid gap-3 lg:grid-cols-[1fr_auto]">
+                    <label className="block text-[13px] text-zinc-500">
+                      Colar URL do cardápio
+                      <input
+                        value={concUrlPaste}
+                        onChange={(e) => setConcUrlPaste(e.target.value)}
+                        placeholder="https://…anota.ai / goomer.app / …"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+                    <div className="flex flex-wrap items-end gap-2">
+                      <button
+                        type="button"
+                        disabled={
+                          concLoading || concCidade.trim().length < 2
+                        }
+                        onClick={() => void buscarHunterConcorrencia()}
+                        className={`${btnDark} disabled:opacity-50`}
+                      >
+                        {concLoading ? (
+                          <Loader2
+                            className="size-4 animate-spin"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        ) : (
+                          <Radar
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        )}
+                        {concLoading ? "Buscando…" : "Buscar concorrentes"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          Boolean(concCloneKey) ||
+                          concUrlPaste.trim().length < 8
+                        }
+                        onClick={() =>
+                          void clonarConcorrenteOpp(
+                            {
+                              concorrenteUrl: concUrlPaste.trim(),
+                              nome: undefined,
+                              telefoneWhatsapp: "",
+                            },
+                            "paste-url",
+                          )
+                        }
+                        className={`${btnBlue} disabled:opacity-50`}
+                      >
+                        {concCloneKey === "paste-url" ? (
+                          <Loader2
+                            className="size-3.5 animate-spin"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        ) : (
+                          <Zap
+                            className="size-3.5"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        )}
+                        Clonar URL
+                      </button>
+                    </div>
+                  </div>
+
+                  <label className="mt-4 block text-[13px] text-zinc-500">
+                    Template WhatsApp (use {"{{nome}}"}, {"{{cidade}}"}, {"{{link}}"})
+                    <textarea
+                      value={concWaTemplate}
+                      onChange={(e) => setConcWaTemplate(e.target.value)}
+                      rows={5}
+                      className={`mt-1.5 ${inputApple} min-h-[110px] resize-y`}
+                    />
+                  </label>
+                </div>
+
+                {concOportunidades.length > 0 ? (
+                  <ul className="grid gap-3 sm:grid-cols-2">
+                    {concOportunidades.map((opp, idx) => {
+                      const key = `${opp.concorrenteUrl}-${idx}`;
+                      const busy = concCloneKey === key;
+                      return (
+                        <li key={key} className={`${card} p-5 sm:p-6`}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p
+                              className={`text-[14px] font-semibold ${titleTight}`}
+                            >
+                              {opp.nome}
+                            </p>
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                              {opp.concorrenteNome}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[12px] text-zinc-500">
+                            {opp.cidade}
+                            {opp.telefoneWhatsapp
+                              ? ` · ${opp.telefoneWhatsapp}`
+                              : ""}
+                          </p>
+                          <p className="mt-2 text-[12px] leading-relaxed text-zinc-600">
+                            {opp.motivoOportunidade}
+                          </p>
+                          <p className="mt-2 text-[13px] font-semibold tabular-nums text-emerald-700">
+                            Economia estimada ~ R${" "}
+                            {opp.economiaEstimadaMes.toLocaleString("pt-BR")}
+                            /mês
+                          </p>
+                          <a
+                            href={opp.concorrenteUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-flex items-center gap-1 truncate text-[11px] text-zinc-400 hover:text-zinc-700"
+                          >
+                            <ExternalLink
+                              className="size-3 shrink-0"
+                              strokeWidth={1.5}
+                              aria-hidden
+                            />
+                            <span className="truncate">{opp.concorrenteUrl}</span>
+                          </a>
+                          <button
+                            type="button"
+                            disabled={busy || Boolean(concCloneKey)}
+                            onClick={() => void clonarConcorrenteOpp(opp, key)}
+                            className={`mt-3 w-full ${btnBlue} disabled:opacity-50`}
+                          >
+                            {busy ? (
+                              <Loader2
+                                className="size-3.5 animate-spin"
+                                strokeWidth={1.5}
+                                aria-hidden
+                              />
+                            ) : (
+                              <Zap
+                                className="size-3.5"
+                                strokeWidth={1.5}
+                                aria-hidden
+                              />
+                            )}
+                            Clonar cardápio → Prévia
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <div
+                    className={`${card} flex min-h-[200px] flex-col items-center justify-center gap-2 p-10 text-center`}
+                  >
+                    <Store
+                      className="size-6 text-zinc-400"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                    <p className="text-[14px] font-medium text-zinc-700">
+                      Busque uma cidade ou cole a URL do cardápio
+                    </p>
+                    <p className="max-w-md text-[13px] text-zinc-500">
+                      Gemini + busca pública nas plataformas concorrentes.
+                    </p>
+                  </div>
+                )}
+
+                {cloneModal ? (
+                  <div
+                    className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Prévia clonada"
+                  >
+                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[12px] font-medium text-zinc-500">
+                            Prévia pronta · R$ 70/mês
+                          </p>
+                          <h3
+                            className={`mt-1 text-[17px] font-semibold ${titleTight}`}
+                          >
+                            {cloneModal.nomeEmpresa}
+                          </h3>
+                          <p className="mt-1 text-[13px] text-zinc-500">
+                            {cloneModal.itensExtraidosCount} itens extraídos do
+                            cardápio concorrente.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setCloneModal(null)}
+                          className={btnGhost}
+                          aria-label="Fechar"
+                        >
+                          <X className="size-4" strokeWidth={1.5} aria-hidden />
+                        </button>
+                      </div>
+                      <a
+                        href={cloneModal.previewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-4 block truncate text-[13px] font-medium text-zinc-800 underline-offset-2 hover:underline"
+                      >
+                        {cloneModal.previewUrl}
+                      </a>
+                      <div className="mt-5 flex flex-wrap gap-2">
+                        <a
+                          href={cloneModal.whatsappLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={btnBlue}
+                        >
+                          <MessageCircle
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                          Abrir WhatsApp
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copyText(
+                              "clone-wa",
+                              decodeURIComponent(
+                                cloneModal.whatsappLink.split("text=")[1] ||
+                                  cloneModal.previewUrl,
+                              ),
+                            )
+                          }
+                          className={btnGhost}
+                        >
+                          <Copy
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                          Copiar mensagem
+                        </button>
+                        <a
+                          href={cloneModal.previewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={btnGhost}
+                        >
+                          <Eye
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                          Ver prévia
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
               </section>
             ) : null}
 
