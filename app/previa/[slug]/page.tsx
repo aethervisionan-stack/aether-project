@@ -5,6 +5,11 @@ import { Suspense } from "react";
 import { PreviaPublicClient } from "@/components/saas/PreviaPublicClient";
 import { AfiliadoRefCapture } from "@/components/saas/AfiliadoRefCapture";
 import { loadPreviaBySlug } from "@/lib/saas/previas-server";
+import {
+  SITE_OG_IMAGE_SIZE,
+  resolveSiteShareImage,
+} from "@/lib/saas/site-og";
+import { SITE_NAME } from "@/lib/site";
 import { withContentDefaults } from "@/lib/saas/types";
 
 const display = Newsreader({
@@ -35,12 +40,40 @@ export async function generateMetadata({
     cidade: site.cidade,
     estilo: site.estilo,
   });
+  const title = `Prévia · ${site.nome_empresa}`;
+  const description =
+    content.subheadline ||
+    `Prévia demonstrativa de ${site.nome_empresa} montada na Vitrine.`;
+  const image =
+    resolveSiteShareImage({
+      imagens_urls: site.imagens_urls,
+      conteudo_json: content,
+    }) || "/og.jpg";
+  const ogImage = {
+    url: image,
+    width: SITE_OG_IMAGE_SIZE.width,
+    height: SITE_OG_IMAGE_SIZE.height,
+    alt: `${site.nome_empresa} — prévia Vitrine`,
+  };
+
   return {
-    title: `Prévia · ${site.nome_empresa}`,
-    description:
-      content.subheadline ||
-      `Prévia demonstrativa de ${site.nome_empresa} montada na Vitrine.`,
+    title,
+    description,
     robots: { index: false, follow: false },
+    openGraph: {
+      title,
+      description,
+      locale: "pt_BR",
+      type: "website",
+      siteName: SITE_NAME,
+      images: [ogImage],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImage],
+    },
   };
 }
 
@@ -52,7 +85,7 @@ export default async function PreviaSlugPage({ params }: PageProps) {
   return (
     <div
       lang="pt-BR"
-      className={`${display.variable} ${sans.variable} min-h-dvh bg-[#FAFAFA] font-[family-name:var(--font-vt-sans)] text-[#18181B] antialiased`}
+      className={`${display.variable} ${sans.variable} min-h-dvh overflow-x-hidden bg-[#FAFAFA] font-[family-name:var(--font-vt-sans)] text-[#18181B] antialiased`}
     >
       <Suspense fallback={null}>
         <AfiliadoRefCapture />

@@ -327,7 +327,7 @@ export function PreviaPublicClient({
       </header>
 
       {/* Catalog */}
-      <main className="max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full space-y-8 pb-40 pt-8">
+      <main className="mx-auto w-full min-w-0 max-w-6xl space-y-8 break-words px-5 pb-40 pt-8 sm:px-8 lg:px-12">
         <div className="mx-auto w-full max-w-3xl">
         <div className="mb-5 flex items-end justify-between gap-3">
           <div>
@@ -547,9 +547,9 @@ export function PreviaPublicClient({
       ) : null}
 
       {/* Floating glass conversion bar */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 px-6 sm:px-10 lg:px-16">
-        <div className="pointer-events-auto mx-auto flex w-full max-w-6xl flex-col gap-2 rounded-2xl border border-white/50 bg-white/70 p-3.5 shadow-[0_18px_50px_-18px_rgba(24,24,27,0.35)] ring-1 ring-zinc-900/5 backdrop-blur-xl sm:flex-row sm:items-center sm:gap-3 sm:p-4">
-          <div className="min-w-0 flex-1 px-1">
+      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 px-5 sm:px-8 lg:px-12">
+        <div className="pointer-events-auto mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-2 break-words rounded-2xl border border-white/50 bg-white/70 p-3.5 shadow-[0_18px_50px_-18px_rgba(24,24,27,0.35)] ring-1 ring-zinc-900/5 backdrop-blur-xl sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+          <div className="min-w-0 flex-1 break-words px-1">
             <p className="text-[13px] font-semibold leading-snug text-[#18181B]">
               Prévia Pronta · R$ 70,00/mês (0% de Comissão por Pedido)
             </p>
@@ -595,7 +595,7 @@ export function PreviaPublicClient({
       </div>
 
       {error ? (
-        <div className="fixed inset-x-0 bottom-28 z-40 px-6 sm:px-10 lg:px-16">
+        <div className="fixed inset-x-0 bottom-28 z-40 px-5 sm:px-8 lg:px-12">
           <div className="mx-auto max-w-3xl rounded-2xl bg-red-600 px-6 py-3 text-[13px] leading-relaxed text-white shadow-lg">
             {error}{" "}
             <Link

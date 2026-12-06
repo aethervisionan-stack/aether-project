@@ -5,6 +5,11 @@ import { Suspense } from "react";
 import { PreviewClient } from "@/components/saas/PreviewClient";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import {
+  SITE_OG_IMAGE_SIZE,
+  resolveSiteShareImage,
+} from "@/lib/saas/site-og";
+import { SITE_NAME } from "@/lib/site";
+import {
   withContentDefaults,
   type SiteRecord,
 } from "@/lib/saas/types";
@@ -66,6 +71,18 @@ export async function generateMetadata({
   const description =
     content.subheadline ||
     `${site.nome_empresa} em ${site.cidade}. Atendimento local e orçamento pelo WhatsApp.`;
+  const image =
+    resolveSiteShareImage({
+      imagens_urls: site.imagens_urls,
+      conteudo_json: content,
+    }) || "/og.jpg";
+  const ogImage = {
+    url: image,
+    width: SITE_OG_IMAGE_SIZE.width,
+    height: SITE_OG_IMAGE_SIZE.height,
+    alt: `${site.nome_empresa} em ${site.cidade}`,
+  };
+
   return {
     title,
     description,
@@ -74,6 +91,14 @@ export async function generateMetadata({
       description,
       locale: "pt_BR",
       type: "website",
+      siteName: SITE_NAME,
+      images: [ogImage],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImage],
     },
   };
 }
@@ -89,7 +114,7 @@ export default async function PreviewPage({ params }: PageProps) {
   return (
     <div
       lang="pt-BR"
-      className={`${display.variable} ${sans.variable} font-[family-name:var(--font-vt-sans)] antialiased`}
+      className={`${display.variable} ${sans.variable} overflow-x-hidden font-[family-name:var(--font-vt-sans)] antialiased`}
     >
       <Suspense fallback={null}>
         <PreviewClient initialSite={site} />

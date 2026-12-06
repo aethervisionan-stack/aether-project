@@ -1,13 +1,19 @@
-/** Clone competitor cardápio URL → prévia Vitrine with extracted menu. */
+/** Clone competitor cardápio URL → prévia Vitrine with extracted menu + photos. */
 
 import { GoogleGenAI } from "@google/genai";
+import {
+  assignUniquePhotosToLabels,
+  photosForPreviaNicho,
+} from "@/lib/saas/niche-photos";
 import { createPreviaRapida } from "@/lib/saas/previas-server";
 import { parseNichoPreviaId, type NichoPreviaId } from "@/lib/saas/previas";
+
 export type MenuItemExtraido = {
   nome: string;
   preco: number;
   categoria: string;
   descricao: string;
+  imagemUrl?: string;
 };
 
 export type ClonarConcorrenteResult = {
@@ -16,10 +22,12 @@ export type ClonarConcorrenteResult = {
   itensExtraidosCount: number;
   previaSlug: string;
   nomeEmpresa: string;
+  bannerUrl?: string;
 };
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
-const FETCH_TIMEOUT_MS = 10_000;
+const FETCH_TIMEOUT_MS = 12_000;
+const MAX_ITENS = 25;
 const GEMINI_MODEL =
   process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
 const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
@@ -107,6 +115,243 @@ function stripHtml(html: string): string {
     .trim();
 }
 
+function absUrl(base: string, maybe: string): string {
+  const raw = String(maybe || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw.split("#")[0];
+  if (raw.startsWith("//")) return `https:${raw}`.split("#")[0];
+  try {
+    return new URL(raw, base).toString().split("#")[0];
+  } catch {
+    return "";
+  }
+}
+
+function metaContent(html: string, ...keys: string[]): string {
+  for (const key of keys) {
+    const reProp = new RegExp(
+      `<meta[^>]+(?:property|name|itemprop)=["']${key}["'][^>]+content=["']([^"']+)["']`,
+      "i",
+    );
+    const reProp2 = new RegExp(
+      `<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name|itemprop)=["']${key}["']`,
+      "i",
+    );
+    const m = html.match(reProp) || html.match(reProp2);
+    if (m?.[1]) return m[1].trim();
+  }
+  return "";
+}
+
+function extractTitle(html: string): string {
+  const og = metaContent(html, "og:title", "twitter:title");
+  if (og) return og;
+  const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  return m?.[1] ? stripHtml(m[1]).slice(0, 120) : "";
+}
+
+function extractLdJsonBlocks(html: string): unknown[] {
+  const out: unknown[] = [];
+  const re =
+    /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const raw = String(m[1] || "").trim();
+    if (!raw) continue;
+    try {
+      out.push(JSON.parse(raw));
+    } catch {
+      /* ignore bad ld+json */
+    }
+  }
+  return out;
+}
+
+function extractNextData(html: string): string {
+  const m = html.match(
+    /<script[^>]+id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i,
+  );
+  return m?.[1] ? m[1].trim().slice(0, 80_000) : "";
+}
+
+function walkCollectImages(node: unknown, bucket: string[], base: string) {
+  if (!node || bucket.length >= 40) return;
+  if (typeof node === "string") {
+    if (/^https?:\/\//i.test(node) && /\.(jpe?g|png|webp|gif)(\?|$)/i.test(node)) {
+      const u = absUrl(base, node);
+      if (u && !bucket.includes(u)) bucket.push(u);
+    }
+    return;
+  }
+  if (Array.isArray(node)) {
+    for (const child of node) walkCollectImages(child, bucket, base);
+    return;
+  }
+  if (typeof node === "object") {
+    const row = node as Record<string, unknown>;
+    for (const [k, v] of Object.entries(row)) {
+      if (
+        /image|photo|img|banner|thumb|picture|src/i.test(k) &&
+        typeof v === "string"
+      ) {
+        const u = absUrl(base, v);
+        if (u && !bucket.includes(u)) bucket.push(u);
+      }
+      walkCollectImages(v, bucket, base);
+      if (bucket.length >= 40) return;
+    }
+  }
+}
+
+function collectLdMenuItems(blocks: unknown[]): MenuItemExtraido[] {
+  const itens: MenuItemExtraido[] = [];
+
+  const pushOffer = (obj: Record<string, unknown>) => {
+    const nome = String(
+      obj.name || obj.nome || obj.title || obj.headline || "",
+    ).trim();
+    if (!nome || itens.length >= MAX_ITENS) return;
+    let preco = 0;
+    const offers = obj.offers;
+    if (offers && typeof offers === "object") {
+      const off = (Array.isArray(offers) ? offers[0] : offers) as Record<
+        string,
+        unknown
+      >;
+      preco = Number(off?.price ?? off?.lowPrice ?? NaN);
+    }
+    if (!Number.isFinite(preco)) {
+      preco = Number(obj.price ?? obj.preco ?? NaN);
+    }
+    if (!Number.isFinite(preco) || preco < 0) preco = 0;
+    const imageRaw = obj.image;
+    let imagemUrl = "";
+    if (typeof imageRaw === "string") imagemUrl = imageRaw;
+    else if (Array.isArray(imageRaw) && typeof imageRaw[0] === "string") {
+      imagemUrl = imageRaw[0];
+    } else if (imageRaw && typeof imageRaw === "object") {
+      imagemUrl = String((imageRaw as { url?: string }).url || "");
+    }
+    itens.push({
+      nome: nome.slice(0, 80),
+      preco: Math.round(preco * 100) / 100,
+      categoria: String(obj.category || obj.categoria || "Cardápio").slice(0, 40),
+      descricao: String(obj.description || obj.descricao || "").slice(0, 200),
+      imagemUrl: imagemUrl || undefined,
+    });
+  };
+
+  const visit = (node: unknown) => {
+    if (!node || itens.length >= MAX_ITENS) return;
+    if (Array.isArray(node)) {
+      for (const child of node) visit(child);
+      return;
+    }
+    if (typeof node !== "object") return;
+    const row = node as Record<string, unknown>;
+    const type = String(row["@type"] || "").toLowerCase();
+    if (
+      type.includes("product") ||
+      type.includes("menuitem") ||
+      type.includes("dish") ||
+      type.includes("offer")
+    ) {
+      pushOffer(row);
+    }
+    if (row.hasMenuItem) visit(row.hasMenuItem);
+    if (row.hasMenuSection) visit(row.hasMenuSection);
+    if (row.itemListElement) visit(row.itemListElement);
+    if (row.menuAddOn) visit(row.menuAddOn);
+    for (const v of Object.values(row)) {
+      if (v && typeof v === "object") visit(v);
+    }
+  };
+
+  for (const block of blocks) visit(block);
+  return itens;
+}
+
+function extractImgUrls(html: string, base: string): string[] {
+  const urls: string[] = [];
+  const re =
+    /<img[^>]+(?:src|data-src|data-lazy-src|data-original)=["']([^"']+)["']/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const u = absUrl(base, m[1]);
+    if (!u) continue;
+    if (/sprite|icon|logo|favicon|pixel|1x1|blank|placeholder|svg/i.test(u)) {
+      continue;
+    }
+    if (!urls.includes(u)) urls.push(u);
+    if (urls.length >= 30) break;
+  }
+  return urls;
+}
+
+type ScrapedPage = {
+  title: string;
+  description: string;
+  ogImage: string;
+  bannerUrl: string;
+  images: string[];
+  ldItems: MenuItemExtraido[];
+  nextDataSnippet: string;
+  plain: string;
+};
+
+function scrapeCompetitorPage(html: string, pageUrl: string): ScrapedPage {
+  const title = extractTitle(html);
+  const description = metaContent(
+    html,
+    "og:description",
+    "twitter:description",
+    "description",
+  );
+  const ogImage = absUrl(
+    pageUrl,
+    metaContent(html, "og:image", "og:image:url", "twitter:image"),
+  );
+  const ldBlocks = extractLdJsonBlocks(html);
+  const ldItems = collectLdMenuItems(ldBlocks);
+  const nextRaw = extractNextData(html);
+  const nextImages: string[] = [];
+  if (nextRaw) {
+    try {
+      walkCollectImages(JSON.parse(nextRaw), nextImages, pageUrl);
+    } catch {
+      /* ignore */
+    }
+  }
+  const imgUrls = extractImgUrls(html, pageUrl);
+  const images = [
+    ...new Set(
+      [ogImage, ...nextImages, ...imgUrls].filter((u) => Boolean(u)),
+    ),
+  ].slice(0, 30);
+
+  // Prefer wide banner-like first image / og image as banner.
+  const bannerUrl = ogImage || images[0] || "";
+
+  const nextSnippet = nextRaw
+    ? stripHtml(nextRaw.replace(/[{}\[\]"]+/g, " ")).slice(0, 12_000)
+    : "";
+  const plain = [title, description, stripHtml(html), nextSnippet]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 40_000);
+
+  return {
+    title,
+    description,
+    ogImage,
+    bannerUrl,
+    images,
+    ldItems,
+    nextDataSnippet: nextSnippet,
+    plain,
+  };
+}
+
 async function fetchCompetitorHtml(url: string): Promise<string> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
@@ -117,7 +362,8 @@ async function fetchCompetitorHtml(url: string): Promise<string> {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (compatible; VitrineClonar/1.0; +https://saas-fawn-nine-85.vercel.app)",
-        Accept: "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+        Accept:
+          "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
         "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
       },
     });
@@ -125,7 +371,7 @@ async function fetchCompetitorHtml(url: string): Promise<string> {
       throw new Error(`Falha ao baixar cardápio (${res.status}).`);
     }
     const text = await res.text();
-    return text.slice(0, 180_000);
+    return text.slice(0, 220_000);
   } finally {
     clearTimeout(timer);
   }
@@ -147,13 +393,20 @@ function parseItens(raw: unknown): MenuItemExtraido[] {
       preco = Number(precoStr);
     }
     if (!Number.isFinite(preco) || preco < 0) preco = 0;
+    const imagemUrl = String(
+      row.imagemUrl || row.imageUrl || row.photoUrl || row.image || "",
+    ).trim();
     out.push({
       nome: nome.slice(0, 80),
       preco: Math.round(preco * 100) / 100,
-      categoria: String(row.categoria || row.category || "Cardápio").slice(0, 40),
+      categoria: String(row.categoria || row.category || "Cardápio").slice(
+        0,
+        40,
+      ),
       descricao: String(row.descricao || row.description || "").slice(0, 200),
+      imagemUrl: imagemUrl || undefined,
     });
-    if (out.length >= 24) break;
+    if (out.length >= MAX_ITENS) break;
   }
   return out;
 }
@@ -161,19 +414,21 @@ function parseItens(raw: unknown): MenuItemExtraido[] {
 function inferMenuFromText(
   text: string,
   nomeLoja: string,
+  images: string[] = [],
 ): {
   nomeEmpresa: string;
   telefone?: string;
   cidade?: string;
   itens: MenuItemExtraido[];
   nicho: string;
+  bannerUrl?: string;
 } {
   const priceHits =
     text.match(
       /([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s\-']{2,40})\s*(?:[-–—:]\s*)?(?:R\$\s*)?(\d{1,3}(?:[.,]\d{2})?)/g,
     ) || [];
   const itens: MenuItemExtraido[] = [];
-  for (const hit of priceHits.slice(0, 12)) {
+  for (const hit of priceHits.slice(0, MAX_ITENS)) {
     const m = hit.match(
       /([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s\-']{2,40})\s*(?:[-–—:]\s*)?(?:R\$\s*)?(\d{1,3}(?:[.,]\d{2})?)/,
     );
@@ -187,6 +442,7 @@ function inferMenuFromText(
       preco,
       categoria: "Cardápio",
       descricao: "",
+      imagemUrl: images[itens.length] || undefined,
     });
   }
 
@@ -208,6 +464,7 @@ function inferMenuFromText(
     nomeEmpresa: nomeLoja,
     itens,
     nicho: "restaurante",
+    bannerUrl: images[0] || undefined,
   };
 }
 
@@ -216,25 +473,45 @@ async function geminiExtractMenu(opts: {
   url: string;
   nomeHint?: string;
   cidade?: string;
+  images: string[];
+  bannerUrl?: string;
+  ldItems: MenuItemExtraido[];
 }): Promise<{
   nomeEmpresa: string;
   telefone?: string;
   cidade?: string;
   nicho: string;
+  bannerUrl?: string;
   itens: MenuItemExtraido[];
 } | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) return null;
 
   const ai = new GoogleGenAI({ apiKey: apiKey! });
-  const snippet = opts.htmlOrText.slice(0, 28_000);
+  const snippet = opts.htmlOrText.slice(0, 24_000);
+  const imageList = opts.images.slice(0, 20).join("\n");
+  const ldHint = opts.ldItems
+    .slice(0, 12)
+    .map(
+      (i) =>
+        `- ${i.nome} | R$ ${i.preco} | ${i.imagemUrl || ""} | ${i.categoria}`,
+    )
+    .join("\n");
+
   const prompt = `Extraia o cardápio/catálogo deste cardápio digital concorrente.
 
 URL: ${opts.url}
 Nome sugerido: ${opts.nomeHint || ""}
 Cidade: ${opts.cidade || ""}
+Banner candidato: ${opts.bannerUrl || ""}
 
-Conteúdo (HTML limpo / texto):
+Itens JSON-LD já detectados:
+${ldHint || "(nenhum)"}
+
+Imagens encontradas na página (use URLs reais quando casarem com o prato):
+${imageList || "(nenhuma)"}
+
+Conteúdo (og / ld+json / __NEXT_DATA__ / texto):
 ${snippet}
 
 Devolva APENAS JSON:
@@ -243,14 +520,23 @@ Devolva APENAS JSON:
   "telefone": string,
   "cidade": string,
   "nicho": string,
+  "bannerUrl": string,
   "itens": [
-    { "nome": string, "preco": number, "categoria": string, "descricao": string }
+    {
+      "nome": string,
+      "preco": number,
+      "categoria": string,
+      "descricao": string,
+      "imagemUrl": string
+    }
   ]
 }
 
 Regras:
-- preco NUMBER em BRL (ex.: 29.9).
-- 6 a 20 itens reais do cardápio; se o HTML estiver incompleto, complete com itens plausíveis do mesmo tipo de loja.
+- preco NUMBER em BRL com valor real quando aparecer (ex.: 29.9). Não invente preços se o HTML tiver preço.
+- Até ${MAX_ITENS} itens reais do cardápio; se o HTML estiver incompleto, complete com itens plausíveis do mesmo tipo de loja.
+- imagemUrl: URL http(s) da foto do prato quando disponível nas imagens/ld+json; senão "".
+- bannerUrl: URL da faixa/capa da loja (og:image ou hero) quando houver.
 - nicho: restaurante|delivery|pizza|hamburguer|cafe|padaria|loja (ou o mais próximo).
 - telefone só dígitos se aparecer; senão "".
 - Sem markdown.`;
@@ -260,8 +546,8 @@ Regras:
       model: GEMINI_MODEL,
       contents: prompt,
       config: {
-        temperature: 0.35,
-        maxOutputTokens: 4096,
+        temperature: 0.3,
+        maxOutputTokens: 6144,
         responseMimeType: "application/json",
       },
     });
@@ -275,11 +561,14 @@ Regras:
     const nomeEmpresa =
       String(parsed.nomeEmpresa || parsed.nome || opts.nomeHint || "").trim() ||
       "Loja clonada";
+    const bannerUrl =
+      String(parsed.bannerUrl || opts.bannerUrl || "").trim() || undefined;
     return {
       nomeEmpresa,
       telefone: String(parsed.telefone || "").replace(/\D/g, ""),
       cidade: String(parsed.cidade || opts.cidade || "").trim(),
       nicho: String(parsed.nicho || "restaurante").trim() || "restaurante",
+      bannerUrl,
       itens,
     };
   } catch (err) {
@@ -345,8 +634,40 @@ function waDigits(phone: string): string {
   return d.startsWith("55") ? d : `55${d}`;
 }
 
+function applyGastronomicFallbacks(
+  itens: MenuItemExtraido[],
+  nicho: string,
+  pageImages: string[],
+): MenuItemExtraido[] {
+  const labels = itens.map((i) => i.nome);
+  const unsplash = assignUniquePhotosToLabels(nicho, labels);
+  let pageIdx = 0;
+  return itens.map((item, i) => {
+    let imagemUrl = String(item.imagemUrl || "").trim();
+    if (!/^https?:\/\//i.test(imagemUrl)) {
+      // Prefer leftover page images that look like food photos, then Unsplash.
+      while (pageIdx < pageImages.length) {
+        const candidate = pageImages[pageIdx++];
+        if (
+          candidate &&
+          candidate !== item.imagemUrl &&
+          !/logo|icon|sprite/i.test(candidate)
+        ) {
+          imagemUrl = candidate;
+          break;
+        }
+      }
+    }
+    if (!/^https?:\/\//i.test(imagemUrl)) {
+      imagemUrl = unsplash[i] || "";
+    }
+    return { ...item, imagemUrl: imagemUrl || undefined };
+  });
+}
+
 /**
- * Fetch competitor URL, extract menu (Gemini + fallback), save prévia with ref.
+ * Fetch competitor URL, extract menu (Gemini + scrape fallbacks), save prévia.
+ * Soft-fails to a plausible catalog — callers should never need HTTP 500.
  */
 export async function clonarConcorrente(opts: {
   userId: string;
@@ -373,56 +694,108 @@ export async function clonarConcorrente(opts: {
   const nomeHint =
     String(opts.nome || "").trim() || guessNomeFromUrl(url) || "Loja clonada";
 
-  let html = "";
+  let scraped: ScrapedPage = {
+    title: "",
+    description: "",
+    ogImage: "",
+    bannerUrl: "",
+    images: [],
+    ldItems: [],
+    nextDataSnippet: "",
+    plain: "",
+  };
+
   try {
-    html = await fetchCompetitorHtml(url);
+    const html = await fetchCompetitorHtml(url);
+    scraped = scrapeCompetitorPage(html, url);
   } catch (err) {
     console.warn(
-      "[clonar-concorrente] fetch falhou, inferindo:",
+      "[clonar-concorrente] fetch/scrape falhou, inferindo:",
       err instanceof Error ? err.message : err,
     );
   }
 
-  const plain = html ? stripHtml(html) : "";
-  const extracted =
+  const gemini =
     (await geminiExtractMenu({
-      htmlOrText: plain || `URL: ${url} · loja ${nomeHint}`,
+      htmlOrText:
+        scraped.plain ||
+        `URL: ${url} · loja ${nomeHint} · título ${scraped.title}`,
       url,
-      nomeHint,
+      nomeHint: scraped.title || nomeHint,
       cidade: opts.cidade,
-    })) || inferMenuFromText(plain || nomeHint, nomeHint);
+      images: scraped.images,
+      bannerUrl: scraped.bannerUrl,
+      ldItems: scraped.ldItems,
+    })) || null;
 
-  const itens =
-    extracted.itens.length > 0
-      ? extracted.itens
-      : inferMenuFromText(plain || nomeHint, nomeHint).itens;
+  const inferred = inferMenuFromText(
+    scraped.plain || nomeHint,
+    scraped.title || nomeHint,
+    scraped.images,
+  );
+
+  let itens: MenuItemExtraido[] = [];
+  if (gemini && gemini.itens.length > 0) {
+    itens = gemini.itens;
+  } else if (scraped.ldItems.length > 0) {
+    itens = scraped.ldItems;
+  } else {
+    itens = inferred.itens;
+  }
+
+  // Merge LD imagemUrl when Gemini left empty.
+  if (scraped.ldItems.length > 0) {
+    const byName = new Map(
+      scraped.ldItems.map((i) => [i.nome.toLowerCase(), i]),
+    );
+    itens = itens.map((item) => {
+      if (item.imagemUrl) return item;
+      const hit = byName.get(item.nome.toLowerCase());
+      return hit?.imagemUrl ? { ...item, imagemUrl: hit.imagemUrl } : item;
+    });
+  }
+
+  itens = itens.slice(0, MAX_ITENS);
 
   const nichoId: NichoPreviaId = parseNichoPreviaId(
-    opts.nicho || extracted.nicho || "restaurante",
+    opts.nicho || gemini?.nicho || inferred.nicho || "restaurante",
   );
+  itens = applyGastronomicFallbacks(itens, nichoId, scraped.images);
+
   const telefone =
-    String(opts.telefoneWhatsapp || extracted.telefone || "").replace(
+    String(opts.telefoneWhatsapp || gemini?.telefone || "").replace(
       /\D/g,
       "",
     ) || undefined;
   const cidade =
-    String(opts.cidade || extracted.cidade || "").trim() || undefined;
+    String(opts.cidade || gemini?.cidade || "").trim() || undefined;
+  const bannerUrl =
+    String(
+      gemini?.bannerUrl || scraped.bannerUrl || scraped.ogImage || "",
+    ).trim() || photosForPreviaNicho(nichoId).heroUrl;
 
   const { previa } = await createPreviaRapida({
     userId: opts.userId,
     email: opts.email,
-    nomeEmpresa: extracted.nomeEmpresa || nomeHint,
+    nomeEmpresa: gemini?.nomeEmpresa || scraped.title || nomeHint,
     nichoId,
     whatsapp: telefone,
     cidade,
-    catalogoOverride: itens,
+    heroPhotoUrl: bannerUrl,
+    catalogoOverride: itens.map((item) => ({
+      nome: item.nome,
+      preco: item.preco,
+      categoria: item.categoria,
+      descricao: item.descricao,
+      photoUrl: item.imagemUrl,
+      imagemUrl: item.imagemUrl,
+    })),
   });
 
   const origin = resolveAppOrigin();
   const previewPath = previa.link_previa.startsWith("/")
     ? previa.link_previa
     : `/${previa.link_previa}`;
-  // Ensure ref is present (createPreviaRapida already embeds afiliado ref).
   const previewUrl = `${origin}${previewPath}`;
 
   const msg = buildWhatsAppCloneMsg({
@@ -442,5 +815,6 @@ export async function clonarConcorrente(opts: {
     itensExtraidosCount: itens.length,
     previaSlug: previa.slug,
     nomeEmpresa: previa.nome_empresa,
+    bannerUrl,
   };
 }

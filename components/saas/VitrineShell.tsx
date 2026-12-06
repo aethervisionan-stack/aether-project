@@ -8,9 +8,9 @@ import type { ReactNode } from "react";
 export const vt = {
   page: "vitrine-shell min-h-screen overflow-x-hidden bg-[#F5F5F7] text-zinc-900 antialiased",
   /** Horizontal rhythm shared by header + main + footer */
-  container: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full",
-  main: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full space-y-8 py-8 pb-36 sm:pb-40",
-  footer: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full",
+  container: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0",
+  main: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0 space-y-8 py-8 pb-36 sm:pb-40",
+  footer: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0",
   card:
     "rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-8",
   cardFlush:
@@ -20,7 +20,7 @@ export const vt = {
   hero: "rounded-2xl bg-[#18181B] p-6 text-white sm:p-8",
   tableWrap: "overflow-x-auto rounded-2xl border border-zinc-200/80",
   tabsScroll:
-    "-mx-6 overflow-x-auto overscroll-x-contain px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:overflow-visible sm:px-0",
+    "-mx-5 overflow-x-auto overscroll-x-contain px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:overflow-visible sm:px-0",
   skeleton: "animate-pulse rounded-2xl bg-zinc-100",
   title: "text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl",
   subtitle: "text-sm leading-relaxed text-zinc-500 sm:text-base",

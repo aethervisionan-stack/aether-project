@@ -4,6 +4,7 @@ export const runtime = "nodejs";
 
 const SIZE = { width: 1200, height: 630 };
 
+/** Dynamic Vitrine OG — replaces legacy Aether Vision branding. */
 export async function GET(request: Request) {
   const { origin } = new URL(request.url);
 
@@ -19,8 +20,8 @@ export async function GET(request: Request) {
           justifyContent: "space-between",
           padding: "64px 72px",
           background:
-            "linear-gradient(160deg, #030305 0%, #0a1218 42%, #05060c 100%)",
-          color: "#f4f4f5",
+            "linear-gradient(155deg, #FAFAFA 0%, #F4F4F5 48%, #E4E4E7 100%)",
+          color: "#18181B",
           fontFamily:
             "ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif",
         }}
@@ -30,62 +31,43 @@ export async function GET(request: Request) {
             position: "absolute",
             inset: 0,
             backgroundImage:
-              "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
-            backgroundSize: "64px 64px",
-            opacity: 0.45,
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            width: 520,
-            height: 520,
-            right: -80,
-            top: -120,
-            borderRadius: "50%",
-            background:
-              "radial-gradient(circle, rgba(34,211,238,0.28) 0%, rgba(6,182,212,0.08) 42%, transparent 70%)",
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            width: 420,
-            height: 420,
-            left: -140,
-            bottom: -160,
-            borderRadius: "50%",
-            background:
-              "radial-gradient(circle, rgba(139,92,246,0.2) 0%, transparent 70%)",
+              "radial-gradient(ellipse at 85% 15%, rgba(24,24,27,0.06), transparent 45%), radial-gradient(ellipse at 10% 90%, rgba(220,38,38,0.08), transparent 40%)",
           }}
         />
 
-        <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
           {/* next/og ImageResponse requires <img>; next/image is not supported here */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`${origin}/logo.png`}
-            width={76}
-            height={76}
+            width={72}
+            height={72}
             alt=""
             style={{
-              borderRadius: 20,
-              boxShadow: "0 0 36px rgba(34,211,238,0.45)",
+              borderRadius: 18,
+              boxShadow: "0 12px 32px rgba(24,24,27,0.12)",
             }}
           />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div
               style={{
-                fontSize: 18,
-                letterSpacing: "0.42em",
-                color: "#22d3ee",
+                fontSize: 16,
+                letterSpacing: "0.28em",
+                color: "#71717A",
                 textTransform: "uppercase",
               }}
             >
-              AETHER
+              SaaS local
             </div>
-            <div style={{ fontSize: 28, letterSpacing: "-0.04em", marginTop: 4 }}>
-              Vision
+            <div
+              style={{
+                fontSize: 34,
+                letterSpacing: "-0.04em",
+                marginTop: 2,
+                fontWeight: 650,
+              }}
+            >
+              Vitrine
             </div>
           </div>
         </div>
@@ -93,24 +75,24 @@ export async function GET(request: Request) {
         <div style={{ display: "flex", flexDirection: "column", maxWidth: 920 }}>
           <div
             style={{
-              fontSize: 58,
-              lineHeight: 1.05,
+              fontSize: 54,
+              lineHeight: 1.08,
               letterSpacing: "-0.045em",
-              fontWeight: 600,
+              fontWeight: 650,
             }}
           >
-            Aether Vision
+            Site ou loja delivery com IA em minutos
           </div>
           <div
             style={{
-              marginTop: 16,
-              fontSize: 32,
-              lineHeight: 1.25,
-              color: "#a1a1aa",
+              marginTop: 18,
+              fontSize: 28,
+              lineHeight: 1.3,
+              color: "#52525B",
               letterSpacing: "-0.02em",
             }}
           >
-            Real-time Edge AI hardware on Solana
+            Cardápio, pedidos e Pix — R$ 70/mês · 0% por pedido
           </div>
         </div>
 
@@ -121,25 +103,33 @@ export async function GET(request: Request) {
             alignItems: "center",
           }}
         >
-          <div style={{ display: "flex", gap: 12 }}>
-            {["Vision 1.0", "2.0", "3.0", "4.0"].map((label) => (
+          <div style={{ display: "flex", gap: 10 }}>
+            {["Prévia", "Parceiros", "Hunter"].map((label) => (
               <div
                 key={label}
                 style={{
                   display: "flex",
                   padding: "8px 16px",
                   borderRadius: 999,
-                  border: "1px solid rgba(34,211,238,0.35)",
-                  color: "#22d3ee",
+                  border: "1px solid rgba(24,24,27,0.12)",
+                  background: "rgba(255,255,255,0.7)",
+                  color: "#18181B",
                   fontSize: 16,
+                  fontWeight: 500,
                 }}
               >
                 {label}
               </div>
             ))}
           </div>
-          <div style={{ color: "#22d3ee", fontSize: 18, letterSpacing: "0.08em" }}>
-            @VISIONAETH
+          <div
+            style={{
+              color: "#71717A",
+              fontSize: 16,
+              letterSpacing: "0.04em",
+            }}
+          >
+            vitrine
           </div>
         </div>
       </div>

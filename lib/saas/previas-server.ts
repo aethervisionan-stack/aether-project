@@ -72,7 +72,10 @@ export async function createPreviaRapida(opts: {
     categoria?: string;
     descricao?: string;
     photoUrl?: string;
+    imagemUrl?: string;
   }[];
+  /** Optional scraped/store banner used as hero + OG image. */
+  heroPhotoUrl?: string;
 }): Promise<{
   previa: PreviaListItem;
   siteId: string;
@@ -115,6 +118,7 @@ export async function createPreviaRapida(opts: {
     comissaoCentavos: comissaoCentavos || 15_000,
     previaSlug,
     catalogoOverride: opts.catalogoOverride,
+    heroPhotoUrl: opts.heroPhotoUrl,
   });
 
   const supabase = getSupabaseAdmin();
