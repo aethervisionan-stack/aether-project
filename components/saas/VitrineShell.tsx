@@ -40,12 +40,13 @@ export type VitrineNavId = "criar" | "painel" | "afiliados";
 const NAV: { id: VitrineNavId; href: string; label: string }[] = [
   { id: "criar", href: "/", label: "Vitrine" },
   { id: "painel", href: "/painel", label: "Área do Cliente" },
-  { id: "afiliados", href: "/afiliados", label: "Parceiros" },
+  { id: "afiliados", href: "/parceiros", label: "Parceiros" },
 ];
 
 function resolveActive(pathname: string | null): VitrineNavId {
   if (!pathname) return "criar";
-  if (pathname.startsWith("/afiliados")) return "afiliados";
+  if (pathname.startsWith("/parceiros") || pathname.startsWith("/afiliados"))
+    return "afiliados";
   if (pathname.startsWith("/painel")) return "painel";
   return "criar";
 }

@@ -415,7 +415,7 @@ export function AfiliadosClient() {
     if (!payload?.afiliado?.codigo) return "";
     const origin =
       typeof window !== "undefined" ? window.location.origin : "";
-    return `${origin}/afiliados?convite=${encodeURIComponent(payload.afiliado.codigo)}`;
+    return `${origin}/parceiros?convite=${encodeURIComponent(payload.afiliado.codigo)}`;
   }, [payload?.afiliado?.codigo]);
 
   const lojaNomeTrim = lojaNome.trim();
@@ -431,7 +431,7 @@ export function AfiliadosClient() {
 
   const whatsappConviteMsg = useMemo(() => {
     const link =
-      conviteParceiroLink || "https://vitrine.app/afiliados?convite=CODIGO";
+      conviteParceiroLink || "https://vitrine.app/parceiros?convite=CODIGO";
     return `Oi! Quero te indicar como parceiro Vitrine. Você vende sites/lojas locais e ganha comissão por ativação. Eu ganho ${BONUS_INDICACAO_PCT}% (R$ ${(BONUS_INDICACAO_CENTAVOS / 100).toFixed(0)}) por cada conta que você ativar. Cadastre-se aqui: ${link}`;
   }, [conviteParceiroLink]);
 
@@ -1041,7 +1041,7 @@ Qual prefere ver primeiro?`;
               variant="parceiro"
               initialMode="criar"
               showModeSwitch
-              nextPath="/afiliados"
+              nextPath="/parceiros"
               title="Vitrine Partners"
               subtitle="Google, e-mail + senha ou OTP. Seu código PARCEIRO-XXXX é gerado ao entrar."
               onAuthenticated={() => {

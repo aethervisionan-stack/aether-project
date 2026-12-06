@@ -133,7 +133,7 @@ export function PreviaCompletarWizard({
         active="afiliados"
         trailing={
           <Link
-            href="/afiliados"
+            href="/parceiros"
             className="text-[13px] font-medium text-zinc-500 hover:text-zinc-900"
           >
             Voltar

@@ -4,9 +4,10 @@
 
 | Caminho | Ativação Stripe | Mensal (após 30 dias) |
 | --- | --- | --- |
-| Direto (sem `afiliado_ref`) | R$ 150 (`unit_amount: 15000`) | R$ 70 (`7000`) |
-| Via afiliado (`afiliado_ref` / `ref_code` ativo) | R$ 200 (`unit_amount: 20000`) | R$ 70 (`7000`) = R$ 50 plataforma + **R$ 20 recorrente eterna** ao afiliado |
+| Direto (sem `afiliado_ref`) | R$ 150 (`unit_amount: 15000`) | R$ 70 (`STRIPE_PRICE_ID` ou `7000`) |
+| Via afiliado (`afiliado_ref` / `ref_code` ativo) | R$ 200 (`unit_amount: 20000`) | R$ 70 (`STRIPE_PRICE_ID` ou `7000`) = R$ 50 plataforma + **R$ 20 recorrente eterna** ao afiliado |
 
+Checkout mensal: prefer `process.env.STRIPE_PRICE_ID` (Price R$ 70 no Dashboard); fallback `price_data.unit_amount = 7000`.  
 Na venda via afiliado, da ativação de R$ 200: domínio/taxas plataforma + **comissão dinâmica VIP 1–7** (R$ 150–R$ 180) no saldo Pix do parceiro. Em cada `invoice.paid` de renovação mensal (`subscription_cycle`), credita **R$ 20,00** fixos em `partner_commissions` (idempotente por `invoice.id`).
 
 ## Plano de Carreira Partners (VIP 1–7)
@@ -35,7 +36,9 @@ Resgates: **Resgatar Prêmio** → `/api/afiliados/vip-resgatar` (persiste em `a
 4. `/api/stripe/checkout` lê o ref do site (ou body), aplica preço dinâmico e metadados Stripe (`ref_code` + `afiliado_ref` na Session **e** em `subscription_data.metadata`, `comissao` / `comissao_afiliado`).
 5. Webhook `/api/webhooks/stripe` + `/api/stripe/verify-session` ativam o site e marcam `comissao_status: "liberado"`. Renovações (`invoice.paid` / `subscription_cycle`) creditam R$ 20 em `partner_commissions`.
 
-## Painel `/afiliados` — Vitrine Partners (Apple)
+## Painel `/parceiros` — Vitrine Partners (Apple)
+
+Canonical: `/parceiros`. Legacy `/afiliados` redirects (query preserved). Calculator: 10 lojas = R$ 200/mês · 50 = R$ 1.000 · 100 = R$ 2.000.
 
 - Login Supabase Auth (mesmo do `/painel`).
 - Header sticky: Vitrine Partners · perfil/sair.

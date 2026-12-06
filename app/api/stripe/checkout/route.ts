@@ -156,6 +156,34 @@ export async function POST(request: Request) {
       metadata.comissao = String(Math.round(pricing.comissaoCentavos / 100));
     }
 
+    // Prefer Dashboard Price (R$ 70/mês). Fallback: dynamic price_data at PRECO_MENSAL_CENTAVOS.
+    const stripePriceId = String(process.env.STRIPE_PRICE_ID || "")
+      .trim()
+      .replace(/^['"]|['"]$/g, "");
+    const hasStripePriceId =
+      Boolean(stripePriceId) &&
+      !/^(sua_|your_|xxx|placeholder|price_xxx)/i.test(stripePriceId);
+
+    const monthlyLineItem = hasStripePriceId
+      ? { quantity: 1, price: stripePriceId }
+      : {
+          quantity: 1,
+          price_data: {
+            currency: "brl" as const,
+            // PRECO_MENSAL_CENTAVOS (R$70) — applies to subdominio_gratis AND dominio_proprio
+            unit_amount: pricing.mensalCentavos,
+            recurring: { interval: "month" as const },
+            product_data: {
+              name: "Manutenção mensal do site (R$ 70,00/mês após 30 dias)",
+              description: `Hospedagem e painel — ${nomeEmpresa} · trial 30 dias · válido para ${
+                tipoDominio === "subdominio_gratis"
+                  ? "endereço grátis"
+                  : "domínio .com.br"
+              }`,
+            },
+          },
+        };
+
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       locale: "pt-BR",
@@ -198,23 +226,7 @@ export async function POST(request: Request) {
             },
           },
         },
-        {
-          quantity: 1,
-          price_data: {
-            currency: "brl",
-            // PRECO_MENSAL_CENTAVOS (R$70) — applies to subdominio_gratis AND dominio_proprio
-            unit_amount: pricing.mensalCentavos,
-            recurring: { interval: "month" },
-            product_data: {
-              name: "Manutenção mensal do site (R$ 70,00/mês após 30 dias)",
-              description: `Hospedagem e painel — ${nomeEmpresa} · trial 30 dias · válido para ${
-                tipoDominio === "subdominio_gratis"
-                  ? "endereço grátis"
-                  : "domínio .com.br"
-              }`,
-            },
-          },
-        },
+        monthlyLineItem,
       ],
       custom_text: {
         submit: {

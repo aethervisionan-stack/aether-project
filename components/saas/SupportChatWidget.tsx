@@ -64,8 +64,9 @@ function saveStored(messages: SupportChatMessage[]) {
 }
 
 function pathAllowsChat(pathname: string, hideActiveStorefront: boolean): boolean {
-  // /afiliados uses Mentor IA Partners instead of this generic support widget.
-  if (pathname.startsWith("/afiliados")) return false;
+  // /parceiros (and legacy /afiliados) use Mentor IA Partners instead.
+  if (pathname.startsWith("/parceiros") || pathname.startsWith("/afiliados"))
+    return false;
   if (pathname === "/" || pathname.startsWith("/painel")) return true;
   if (pathname.startsWith("/preview/")) return !hideActiveStorefront;
   return false;

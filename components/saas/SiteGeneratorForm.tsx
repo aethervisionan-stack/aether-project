@@ -328,7 +328,7 @@ export function SiteGeneratorForm() {
         } else if (!lojistaRazaoSocial.trim()) {
           setError("Informe o nome / razão social do lojista.");
         } else if (!lojistaEmail.trim() || !lojistaEmail.includes("@")) {
-          setError("Informe o e-mail do lojista para o Stripe Connect.");
+          setError("Informe o e-mail do lojista para a carteira Asaas.");
         }
       } else {
         setError("Preencha os campos marcados para continuar.");
@@ -370,34 +370,21 @@ export function SiteGeneratorForm() {
       const cpf = lojistaCpfCnpj.replace(/\D+/g, "");
       const razao = lojistaRazaoSocial.trim();
       const email = lojistaEmail.trim().toLowerCase();
-      if (email.includes("@")) {
+      if (cpf.length >= 11 && razao && email.includes("@")) {
         try {
-          const connectRes = await fetch("/api/lojista/connect-stripe", {
+          await fetch("/api/asaas/create-subaccount", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               siteId: data.id,
               cpfCnpj: cpf,
-              nomeRazaoSocial: razao || nomeEmpresa.trim(),
+              nomeRazaoSocial: razao,
               email,
-              returnUrl: `${window.location.origin}/preview/${data.id}?stripe_connect=return`,
-              refreshUrl: `${window.location.origin}/preview/${data.id}?stripe_connect=refresh`,
+              mobilePhone: whatsapp.trim(),
             }),
           });
-          const connectData = (await connectRes.json()) as {
-            url?: string | null;
-            onboardingUrl?: string | null;
-            simulated?: boolean;
-          };
-          const onboarding =
-            connectData.url || connectData.onboardingUrl || null;
-          if (onboarding && !connectData.simulated) {
-            setProgress(100);
-            window.location.href = onboarding;
-            return;
-          }
         } catch {
-          /* Connect can be completed later in /painel */
+          /* wallet can be created later in /painel */
         }
       }
     }
@@ -935,11 +922,11 @@ export function SiteGeneratorForm() {
 
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
             <p className="text-sm font-semibold text-slate-900">
-              Stripe Connect (opcional agora)
+              Dados Asaas (opcional agora)
             </p>
             <p className="mt-0.5 text-xs text-slate-500">
-              E-mail e dados do lojista para Destination Charges — pode
-              completar depois no painel.
+              CPF/CNPJ e e-mail do lojista para Pix com split — pode completar
+              depois no painel.
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Field label="CPF ou CNPJ">
