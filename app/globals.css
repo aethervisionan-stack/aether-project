@@ -142,9 +142,10 @@ input[type="range"].sol-slider::-moz-range-thumb {
    stable light canvas so remounts/HMR do not flash onyx → slate. */
 html:has(.vitrine-shell),
 html:has(.vitrine-shell) body {
-  background: #f5f5f7 !important;
+  background: #f3f4f6 !important;
   color: #18181b;
   color-scheme: light;
+  overflow-x: hidden;
 }
 
 .vitrine-shell {
@@ -159,8 +160,9 @@ html:has(.vitrine-shell) body {
   position: relative;
   isolation: isolate;
   min-height: 100vh;
+  overflow-x: hidden;
   color: var(--vt-ink);
-  background: #f5f5f7;
+  background: linear-gradient(180deg, #fafafa 0%, #f3f4f6 42%, #f5f5f7 100%);
 }
 
 .wiz-input {

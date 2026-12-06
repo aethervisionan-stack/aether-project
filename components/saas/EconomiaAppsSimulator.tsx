@@ -6,7 +6,7 @@ import { vt } from "@/components/saas/VitrineShell";
 const FAT_MIN = 3_000;
 const FAT_MAX = 50_000;
 const FAT_DEFAULT = 10_000;
-const APP_FEE_RATE = 0.23;
+const APP_FEE_RATE = 0.27;
 const VITRINE_MONTHLY = 70;
 
 const brl = new Intl.NumberFormat("pt-BR", {
@@ -44,8 +44,8 @@ export function EconomiaAppsSimulator() {
             Simulador de Economia vs. Aplicativos (iFood / 99Food)
           </h2>
           <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
-            Arraste o faturamento mensal e veja quanto fica com você — sem
-            comissão da Vitrine.
+            Arraste o faturamento mensal e compare Apps 27% com Vitrine R$&nbsp;70
+            — sem comissão por pedido.
           </p>
 
           <div className="mt-5">
@@ -83,7 +83,7 @@ export function EconomiaAppsSimulator() {
           <div className="mt-5 grid items-stretch gap-3 sm:grid-cols-2">
             <div className="flex h-full flex-col justify-between rounded-2xl bg-zinc-50 px-4 py-3.5">
               <p className="text-[12px] font-medium text-zinc-500">
-                Apps (taxa 23%)
+                Apps (taxa 27%)
               </p>
               <p className="mt-1 text-right text-[20px] font-semibold tabular-nums tracking-tight text-zinc-900">
                 {brlExact.format(calc.taxaApps)}

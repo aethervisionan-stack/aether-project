@@ -1311,9 +1311,22 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     return (
       <>
         {header}
-        <div className="flex items-center justify-center py-20 text-zinc-500">
-          <Loader2 className="size-5 animate-spin" strokeWidth={1.5} aria-hidden />
-        </div>
+        <main className={vt.main} aria-busy="true" aria-label="Carregando parceiros">
+          <div className="space-y-3">
+            <div className={`${vt.skeleton} h-8 w-48`} />
+            <div className={`${vt.skeleton} h-4 w-72 max-w-full`} />
+          </div>
+          <div className="grid items-stretch gap-3 sm:grid-cols-3">
+            <div className={`${vt.skeleton} h-28`} />
+            <div className={`${vt.skeleton} h-28`} />
+            <div className={`${vt.skeleton} h-28`} />
+          </div>
+          <div className={`${vt.skeleton} h-12 w-full`} />
+          <div className="grid items-stretch gap-4 lg:grid-cols-2">
+            <div className={`${vt.skeleton} h-56`} />
+            <div className={`${vt.skeleton} h-56`} />
+          </div>
+        </main>
       </>
     );
   }
@@ -1463,9 +1476,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         )}
 
         {loading && !payload ? (
-          <div className="flex items-center gap-2 py-16 text-zinc-500">
-            <Loader2 className="size-5 animate-spin" strokeWidth={1.5} aria-hidden />
-            Carregando…
+          <div className="space-y-8" aria-busy="true" aria-label="Carregando dashboard">
+            <div className="grid items-stretch gap-3 sm:grid-cols-3">
+              <div className={`${vt.skeleton} h-28`} />
+              <div className={`${vt.skeleton} h-28`} />
+              <div className={`${vt.skeleton} h-28`} />
+            </div>
+            <div className={`${vt.skeleton} h-12 w-full`} />
+            <div className="grid items-stretch gap-4 lg:grid-cols-2">
+              <div className={`${vt.skeleton} h-52`} />
+              <div className={`${vt.skeleton} h-52`} />
+            </div>
           </div>
         ) : (
           <>
@@ -1574,8 +1595,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </div>
             </section>
 
-            {/* Apple segmented tabs */}
-            <div className="-mx-6 overflow-x-auto px-6 sm:mx-0 sm:overflow-visible sm:px-0">
+            {/* Apple segmented tabs — horizontal scroll on mobile */}
+            <div className={vt.tabsScroll}>
               <div
                 role="tablist"
                 aria-label="Seções do dashboard"
