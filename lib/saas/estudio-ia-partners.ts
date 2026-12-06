@@ -13,6 +13,9 @@ export type EstudioMaterialType =
   | "follow_up"
   | "objecao_ifood"
   | "tiktok_script"
+  | "operacao_resgate"
+  | "cartaozinho_10"
+  | "objecao_preco"
   | "prompt_custom";
 
 export const ESTUDIO_MATERIAL_TYPES: {
@@ -32,13 +35,28 @@ export const ESTUDIO_MATERIAL_TYPES: {
   },
   {
     id: "objecao_ifood",
-    label: "Objeção iFood",
-    hint: "Economia + canal próprio + 0% por pedido",
+    label: "Objeção iFood / 99Food",
+    hint: "Economia vs ~27% + canal próprio",
   },
   {
     id: "tiktok_script",
     label: "Roteiro TikTok / Reels",
     hint: "Gancho + prova + CTA QUERO",
+  },
+  {
+    id: "operacao_resgate",
+    label: "Operação Resgate",
+    hint: "Tirar pedidos do marketplace para o site",
+  },
+  {
+    id: "cartaozinho_10",
+    label: "Cartãozinho 10% OFF",
+    hint: "Texto para impressão na sacola",
+  },
+  {
+    id: "objecao_preco",
+    label: "Objeção preço",
+    hint: "Compare R$ 70 vs comissão de app",
   },
   {
     id: "prompt_custom",
@@ -95,8 +113,11 @@ Responda só com o texto final pronto para copiar (sem markdown, sem título).`;
     {
       whatsapp_primeira: `Escreva a PRIMEIRA mensagem de WhatsApp para o dono de "${nome}" (${nicho} em ${cidade}). Tom parceiro Vitrine, Apple/premium, CTA para ver a prévia. Mencione ${mensal}/mês, zero taxa por pedido e Pix. Máx. 120 palavras.`,
       follow_up: `Escreva um FOLLOW-UP educado (24h depois) para "${nome}" (${nicho}, ${cidade}) que ainda não respondeu. Relembre a prévia, reforçe ${mensal}/mês + 0% por pedido. Máx. 90 palavras.`,
-      objecao_ifood: `O dono de "${nome}" (${nicho} em ${cidade}) disse que já usa iFood. Monte a resposta que rebate com economia de comissão de marketplace, canal próprio (WhatsApp/Pix), ${mensal}/mês previsível e zero taxa por pedido na Vitrine. Máx. 130 palavras.`,
+      objecao_ifood: `O dono de "${nome}" (${nicho} em ${cidade}) disse que já usa iFood/99Food. Monte a resposta que rebate com economia vs ~27% de comissão, canal próprio (WhatsApp/Pix), ${mensal}/mês previsível, 10% off no cardápio próprio e zero taxa por pedido na Vitrine. Máx. 130 palavras.`,
       tiktok_script: `Roteiro curto TikTok/Reels (gancho → problema → solução Vitrine → CTA "QUERO"/WhatsApp) para prospectar "${nome}" ou negócios iguais (${nicho} em ${cidade}). Inclua ${mensal}/mês e renda eterna do parceiro (${comissao}/loja). Formato falado, 45–60s.`,
+      operacao_resgate: `Monte o script "Operação Resgate" para "${nome}" (${nicho} em ${cidade}): como tirar pedidos do iFood/99Food para o site próprio com cardápio 10% mais barato, Pix Asaas e ${mensal}/mês. Inclua frases prontas pra WhatsApp e sacola. Máx. 160 palavras.`,
+      cartaozinho_10: `Escreva o texto de CARTÃOZINHO impresso (sacola) para "${nome}" (${nicho} em ${cidade}): "Peça pelo WhatsApp e ganhe 10% OFF — mais barato que iFood/99Food". Inclua placeholders [NÚMERO] e [LINK]. Tom direto, 40–70 palavras.`,
+      objecao_preco: `O dono de "${nome}" acha ${mensal}/mês caro. Compare com 1 mês de comissão de app (~27%), mostre economia e ${comissao}/mês eterno pro parceiro. Máx. 110 palavras.`,
     };
 
   return `${baseFacts}

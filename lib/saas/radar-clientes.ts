@@ -20,9 +20,65 @@ export type RadarClientesResult = {
 };
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
-const MAX_RESULTS = 12;
+const MAX_RESULTS = 20;
 const GEMINI_MODEL =
   process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
+
+export const RADAR_PAISES = [
+  {
+    code: "BR",
+    label: "Brasil (nacional)",
+    region: "Brasil",
+    cities: [
+      "São Paulo, Brasil",
+      "Rio de Janeiro, Brasil",
+      "Belo Horizonte, Brasil",
+      "Curitiba, Brasil",
+      "Porto Alegre, Brasil",
+      "Brasília, Brasil",
+      "Salvador, Brasil",
+      "Recife, Brasil",
+    ],
+    center: { lat: -14.235, lon: -51.9253 },
+  },
+  {
+    code: "PT",
+    label: "Portugal",
+    region: "Portugal",
+    cities: ["Lisboa, Portugal", "Porto, Portugal", "Braga, Portugal"],
+    center: { lat: 39.5, lon: -8.0 },
+  },
+  {
+    code: "US",
+    label: "Estados Unidos",
+    region: "United States",
+    cities: [
+      "New York, USA",
+      "Los Angeles, USA",
+      "Chicago, USA",
+      "Miami, USA",
+    ],
+    center: { lat: 39.8, lon: -98.5 },
+  },
+  {
+    code: "ES",
+    label: "Espanha",
+    region: "España",
+    cities: ["Madrid, España", "Barcelona, España", "Valencia, España"],
+    center: { lat: 40.2, lon: -3.7 },
+  },
+] as const;
+
+export type RadarPaisCode = (typeof RADAR_PAISES)[number]["code"];
+
+export function resolveRadarPais(
+  raw: string | undefined | null,
+): (typeof RADAR_PAISES)[number] {
+  const code = String(raw || "BR")
+    .trim()
+    .toUpperCase() as RadarPaisCode;
+  return RADAR_PAISES.find((p) => p.code === code) || RADAR_PAISES[0];
+}
 
 const MARKETPLACE_HOSTS = [
   "instagram.com",
@@ -519,60 +575,94 @@ Regras:
 }
 
 /**
- * Global prospecting search — any city/country.
+ * Global prospecting search — city or national country mode.
  * Prefers Google Places; else Nominatim + Overpass + Gemini enrichment.
  */
 export async function searchRadarClientes(
   localidadeRaw: string,
   nichoRaw: string,
+  opts?: { pais?: string; nacional?: boolean },
 ): Promise<RadarClientesResult> {
-  const localidade = String(localidadeRaw || "").trim();
   const nicho = String(nichoRaw || "").trim();
-  if (!localidade) throw new Error("Informe a cidade / país.");
   if (!nicho) throw new Error("Informe o nicho.");
 
-  if (hasGooglePlacesKey()) {
+  const paisMeta = resolveRadarPais(opts?.pais);
+  const cidade = String(localidadeRaw || "").trim();
+  const nacional = Boolean(opts?.nacional) || !cidade;
+
+  const queries = nacional
+    ? paisMeta.cities.slice(0, 5)
+    : [`${cidade}, ${paisMeta.region}`];
+
+  const merged: RadarCliente[] = [];
+  let source: RadarClientesResult["source"] = "gemini";
+
+  for (const localidade of queries) {
+    if (hasGooglePlacesKey()) {
+      try {
+        const clientes = await searchGooglePlaces(localidade, nicho);
+        if (clientes.length > 0) {
+          merged.push(...clientes);
+          source = "google_places";
+          if (merged.length >= MAX_RESULTS) break;
+          continue;
+        }
+      } catch (err) {
+        console.warn(
+          "[radar-clientes] Places falhou:",
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
+
+    let seeds: RadarCliente[] = [];
+    let center: { lat: number; lon: number } | null = null;
     try {
-      const clientes = await searchGooglePlaces(localidade, nicho);
-      if (clientes.length > 0) {
-        return { source: "google_places", clientes };
+      center = await nominatimGeocode(localidade);
+      if (center) {
+        seeds = await overpassSearch(center.lat, center.lon, nicho);
       }
     } catch (err) {
       console.warn(
-        "[radar-clientes] Places falhou, fallback OSM/Gemini:",
+        "[radar-clientes] Overpass/Nominatim falhou:",
         err instanceof Error ? err.message : err,
       );
     }
-  }
 
-  let seeds: RadarCliente[] = [];
-  let center: { lat: number; lon: number } | null = null;
-  try {
-    center = await nominatimGeocode(localidade);
-    if (center) {
-      seeds = await overpassSearch(center.lat, center.lon, nicho);
+    try {
+      const enriched = await geminiEnrichOrSuggest({
+        localidade,
+        nicho,
+        seeds,
+        center: center || (nacional ? paisMeta.center : null),
+      });
+      if (enriched.length > 0) {
+        merged.push(...enriched);
+        source = seeds.length > 0 ? "overpass_gemini" : "gemini";
+      } else if (seeds.length > 0) {
+        merged.push(...seeds);
+        source = "overpass_gemini";
+      }
+    } catch (err) {
+      console.warn(
+        "[radar-clientes] Gemini falhou:",
+        err instanceof Error ? err.message : err,
+      );
+      if (seeds.length > 0) {
+        merged.push(...seeds);
+        source = "overpass_gemini";
+      }
     }
-  } catch (err) {
-    console.warn(
-      "[radar-clientes] Overpass/Nominatim falhou:",
-      err instanceof Error ? err.message : err,
-    );
+
+    if (merged.length >= MAX_RESULTS) break;
   }
 
-  const enriched = await geminiEnrichOrSuggest({
-    localidade,
-    nicho,
-    seeds,
-    center,
-  });
-  if (enriched.length === 0 && seeds.length === 0) {
+  const clientes = rankClientes(dedupeClientes(merged)).slice(0, MAX_RESULTS);
+  if (clientes.length === 0) {
     throw new Error(
-      "Nenhum cliente encontrado. Tente outra localidade/nicho ou configure GOOGLE_PLACES_API_KEY.",
+      "Nenhum cliente encontrado. Tente outro país/nicho ou configure GOOGLE_PLACES_API_KEY.",
     );
   }
 
-  return {
-    source: seeds.length > 0 ? "overpass_gemini" : "gemini",
-    clientes: enriched.slice(0, MAX_RESULTS),
-  };
+  return { source, clientes };
 }

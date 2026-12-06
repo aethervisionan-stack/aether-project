@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { searchRadarClientes } from "@/lib/saas/radar-clientes";
+import {
+  resolveRadarPais,
+  searchRadarClientes,
+} from "@/lib/saas/radar-clientes";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -15,18 +18,20 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       cidade?: string;
       localidade?: string;
+      bairro?: string;
+      pais?: string;
+      country?: string;
       nicho?: string;
+      nacional?: boolean;
     };
 
-    const localidade = String(body.localidade || body.cidade || "").trim();
+    const paisMeta = resolveRadarPais(body.pais || body.country);
+    const cidade = String(body.cidade || body.localidade || "").trim();
+    const bairro = String(body.bairro || "").trim();
+    const localidade = [bairro, cidade].filter(Boolean).join(", ");
     const nicho = String(body.nicho || "").trim();
+    const nacional = body.nacional === true || !localidade;
 
-    if (!localidade) {
-      return NextResponse.json(
-        { error: "Cidade / país é obrigatório." },
-        { status: 400 },
-      );
-    }
     if (!nicho) {
       return NextResponse.json(
         { error: "Nicho é obrigatório." },
@@ -34,11 +39,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await searchRadarClientes(localidade, nicho);
+    const result = await searchRadarClientes(localidade, nicho, {
+      pais: paisMeta.code,
+      nacional,
+    });
 
     return NextResponse.json({
       ok: true,
       source: result.source,
+      pais: paisMeta.code,
+      nacional,
       clientes: result.clientes,
     });
   } catch (err) {

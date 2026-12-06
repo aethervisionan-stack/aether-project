@@ -534,6 +534,7 @@ Devolva APENAS JSON:
 
 Regras:
 - preco NUMBER em BRL com valor real quando aparecer (ex.: 29.9). Não invente preços se o HTML tiver preço.
+- Aceite menus de ifood.com.br, 99food.com, anota.ai, goomer.app e similares.
 - Até ${MAX_ITENS} itens reais do cardápio; se o HTML estiver incompleto, complete com itens plausíveis do mesmo tipo de loja.
 - imagemUrl: URL http(s) da foto do prato quando disponível nas imagens/ld+json; senão "".
 - bannerUrl: URL da faixa/capa da loja (og:image ou hero) quando houver.
@@ -638,14 +639,18 @@ function applyGastronomicFallbacks(
   itens: MenuItemExtraido[],
   nicho: string,
   pageImages: string[],
+  manterFotosReais = true,
 ): MenuItemExtraido[] {
   const labels = itens.map((i) => i.nome);
   const unsplash = assignUniquePhotosToLabels(nicho, labels);
   let pageIdx = 0;
   return itens.map((item, i) => {
     let imagemUrl = String(item.imagemUrl || "").trim();
+    // Keep real scraped/Gemini photos — never replace a valid http(s) URL.
+    if (manterFotosReais && /^https?:\/\//i.test(imagemUrl)) {
+      return { ...item, imagemUrl };
+    }
     if (!/^https?:\/\//i.test(imagemUrl)) {
-      // Prefer leftover page images that look like food photos, then Unsplash.
       while (pageIdx < pageImages.length) {
         const candidate = pageImages[pageIdx++];
         if (
@@ -679,6 +684,8 @@ export async function clonarConcorrente(opts: {
   nicho?: string;
   whatsappTemplate?: string;
   refCode?: string;
+  /** Prefer scraped/Gemini dish photos; Unsplash only as last resort. */
+  manterFotosReais?: boolean;
 }): Promise<ClonarConcorrenteResult> {
   let url = String(opts.concorrenteUrl || "").trim();
   if (!url) throw new Error("Informe a URL do concorrente.");
@@ -760,7 +767,21 @@ export async function clonarConcorrente(opts: {
   const nichoId: NichoPreviaId = parseNichoPreviaId(
     opts.nicho || gemini?.nicho || inferred.nicho || "restaurante",
   );
-  itens = applyGastronomicFallbacks(itens, nichoId, scraped.images);
+  itens = applyGastronomicFallbacks(
+    itens,
+    nichoId,
+    scraped.images,
+    opts.manterFotosReais !== false,
+  );
+
+  // Rescue hook: cardápio próprio 10% below marketplace price (~27% fee escape).
+  itens = itens.map((item) => ({
+    ...item,
+    preco:
+      item.preco > 0
+        ? Math.round(item.preco * 0.9 * 100) / 100
+        : item.preco,
+  }));
 
   const telefone =
     String(opts.telefoneWhatsapp || gemini?.telefone || "").replace(
