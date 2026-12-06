@@ -9,7 +9,7 @@ export const vt = {
   page: "vitrine-shell min-h-screen bg-[#F5F5F7] text-zinc-900 antialiased",
   /** Horizontal rhythm shared by header + main + footer */
   container: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full",
-  main: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full space-y-8 py-8 pb-24",
+  main: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full space-y-8 py-8 pb-36 sm:pb-40",
   footer: "max-w-6xl mx-auto px-6 sm:px-10 lg:px-16 w-full",
   card:
     "rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8",

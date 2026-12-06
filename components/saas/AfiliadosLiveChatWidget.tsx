@@ -386,7 +386,7 @@ export function AfiliadosLiveChatWidget({
   if (!hydrated) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-5 left-5 z-40 flex flex-col items-start gap-3">
+    <div className="pointer-events-none fixed bottom-6 left-6 z-40 flex flex-col items-start gap-3 sm:bottom-8 sm:left-8">
       {open ? (
         <div
           className="pointer-events-auto relative flex h-[540px] w-[410px] max-w-[92vw] flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_20px_50px_rgba(0,0,0,0.12)] backdrop-blur-xl"

@@ -26,12 +26,30 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
+import {
+  ESTRATEGIAS_ESTUDIO,
+  ESTUDIO_MATERIAL_TYPES,
+  type EstudioMaterialType,
+} from "@/lib/saas/estudio-ia-partners";
+
+const HunterGlobalMap = dynamic(
+  () => import("@/components/saas/HunterGlobalMap"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full min-h-[320px] items-center justify-center rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] text-[13px] text-zinc-500">
+        Carregando mapa…
+      </div>
+    ),
+  },
+);
 import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
@@ -169,6 +187,8 @@ const PIX_OPTIONS: { value: PixTipo; label: string }[] = [
 
 type DashTab =
   | "criar"
+  | "hunter"
+  | "estudio"
   | "previas"
   | "convidar"
   | "vip"
@@ -188,12 +208,40 @@ const inputApple = vt.input;
 
 const DASH_TABS: { id: DashTab; label: string }[] = [
   { id: "criar", label: "Criar & Prospectar" },
+  { id: "hunter", label: "Hunter Global" },
+  { id: "estudio", label: "Estúdio IA & Prompts" },
   { id: "previas", label: "Minhas Prévias & Clientes" },
   { id: "convidar", label: "Convidar Parceiros (10%)" },
   { id: "vip", label: "VIP & Ranking" },
-  { id: "guia", label: "Guia & Pix" },
+  { id: "guia", label: "Treinamento & Pix" },
   { id: "perfil", label: "Meu Perfil" },
 ];
+
+const CARTAOZINHO_IMPRESSO = `PEÇA PELO WHATSAPP E GANHE 10% OFF
+Mais barato que no iFood e no 99Food!
+
+WhatsApp: [NÚMERO DA LOJA]
+Site / cardápio: [LINK DA LOJA]
+
+Pix direto · sem taxa de aplicativo.
+Coloque este cartãozinho em TODA sacola.`;
+
+const SCRIPT_FECHAMENTO_CARTAOZINHO = `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. Na Vitrine a mensalidade é R$ 70 fixos — zero comissão por pedido.
+
+Você mantém os apps como vitrine e, no site próprio, oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
+
+Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido via Vitrine Pix. Quer que eu monte a prévia e o texto do cartãozinho agora?`;
+
+function resolveClientAppOrigin(): string {
+  const fromEnv = String(process.env.NEXT_PUBLIC_APP_URL || "")
+    .trim()
+    .replace(/\/$/, "");
+  if (fromEnv.startsWith("http")) return fromEnv;
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin;
+  }
+  return "";
+}
 
 function fileToDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -393,6 +441,17 @@ export function AfiliadosClient() {
   const [radarClientes, setRadarClientes] = useState<RadarCliente[]>([]);
   const [radarSource, setRadarSource] = useState<string | null>(null);
   const [radarActionKey, setRadarActionKey] = useState<string | null>(null);
+  const [hunterSelectedKey, setHunterSelectedKey] = useState<string | null>(
+    null,
+  );
+  const [estudioMaterial, setEstudioMaterial] =
+    useState<EstudioMaterialType>("whatsapp_primeira");
+  const [estudioNome, setEstudioNome] = useState("");
+  const [estudioNicho, setEstudioNicho] = useState("");
+  const [estudioCidade, setEstudioCidade] = useState("");
+  const [estudioCustom, setEstudioCustom] = useState("");
+  const [estudioLoading, setEstudioLoading] = useState(false);
+  const [estudioReply, setEstudioReply] = useState("");
   const [perfilNome, setPerfilNome] = useState("");
   const [perfilSobrenome, setPerfilSobrenome] = useState("");
   const [perfilWhatsapp, setPerfilWhatsapp] = useState("");
@@ -404,24 +463,26 @@ export function AfiliadosClient() {
   const [savingPerfil, setSavingPerfil] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
 
+  const appOrigin = useMemo(() => resolveClientAppOrigin(), [payload]);
+
   const referralLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "";
+    const origin = appOrigin || resolveClientAppOrigin();
     return `${origin}/?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
-  }, [payload?.afiliado?.codigo]);
+  }, [payload?.afiliado?.codigo, appOrigin]);
 
   const conviteParceiroLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "";
+    const origin = appOrigin || resolveClientAppOrigin();
     return `${origin}/parceiros?convite=${encodeURIComponent(payload.afiliado.codigo)}`;
-  }, [payload?.afiliado?.codigo]);
+  }, [payload?.afiliado?.codigo, appOrigin]);
 
   const lojaNomeTrim = lojaNome.trim();
   const whatsappProspectMsg = useMemo(() => {
     const nome = lojaNomeTrim || "sua loja";
-    const link = referralLink || "https://vitrine.app/?ref=CODIGO";
+    const link =
+      referralLink ||
+      `${resolveClientAppOrigin() || ""}/?ref=CODIGO`;
     return `Oi! Montei uma prévia digital pra ${nome} na Vitrine — site/loja com domínio .com.br. Dá uma olhada e me fala o que achou: ${link}`;
   }, [lojaNomeTrim, referralLink]);
 
@@ -796,10 +857,15 @@ Qual prefere ver primeiro?`;
     PALETAS_ALTA_CONVERSAO[0];
 
   function absoluteLink(path: string) {
-    if (typeof window === "undefined") return path;
     if (path.startsWith("http")) return path;
-    return `${window.location.origin}${path}`;
+    const origin = resolveClientAppOrigin();
+    if (!origin) return path;
+    return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
   }
+
+  const hunterClientKey = useCallback((c: RadarCliente, idx: number) => {
+    return `${c.nome}-${c.latitude ?? "x"}-${c.longitude ?? "y"}-${idx}`;
+  }, []);
 
   function whatsappMsgForPrevia(p: PreviaListItem) {
     const link = absoluteLink(p.link_previa);
@@ -853,11 +919,13 @@ Qual prefere ver primeiro?`;
     setRadarLoading(true);
     setError(null);
     setNotice(null);
+    setHunterSelectedKey(null);
     try {
       const res = await fetch("/api/afiliados/radar-clientes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          localidade: radarCidade.trim(),
           cidade: radarCidade.trim(),
           nicho: radarNichoEfetivo,
         }),
@@ -868,19 +936,92 @@ Qual prefere ver primeiro?`;
         clientes?: RadarCliente[];
       };
       if (!res.ok) {
-        throw new Error(data.error || "Falha no radar de clientes.");
+        throw new Error(data.error || "Falha no Hunter Global.");
       }
-      setRadarClientes(data.clientes || []);
+      const list = data.clientes || [];
+      setRadarClientes(list);
       setRadarSource(data.source || null);
+      if (list.length > 0) {
+        setHunterSelectedKey(hunterClientKey(list[0], 0));
+      }
       setNotice(
-        `${(data.clientes || []).length} cliente(s) encontrados em ${radarCidade.trim()}.`,
+        `${list.length} cliente(s) encontrados em ${radarCidade.trim()}.`,
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Falha no radar de clientes.",
+        err instanceof Error ? err.message : "Falha no Hunter Global.",
       );
     } finally {
       setRadarLoading(false);
+    }
+  }
+
+  async function gerarPreviaEChamarWhatsapp(
+    cliente: RadarCliente,
+    key: string,
+  ) {
+    setRadarActionKey(key);
+    setError(null);
+    setNotice(null);
+    try {
+      const previa = await criarPreviaDeRadar(cliente);
+      setLastPrevia(previa);
+      const msg = whatsappMsgForPrevia(previa);
+      await copyText(`hunter-cta-${key}`, msg);
+      const phone = waDigits(cliente.telefone);
+      const url = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+      setNotice(`Prévia criada · mensagem copiada · WhatsApp aberto.`);
+      await loadMe();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Falha ao gerar prévia / WhatsApp.",
+      );
+    } finally {
+      setRadarActionKey(null);
+    }
+  }
+
+  async function gerarMaterialEstudio() {
+    setEstudioLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/mentor-ia", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "estudio",
+          materialType: estudioMaterial,
+          nomeLoja: estudioNome.trim(),
+          nicho: estudioNicho.trim(),
+          cidade: estudioCidade.trim(),
+          customPrompt: estudioCustom.trim() || undefined,
+          refCode: payload?.afiliado?.codigo,
+          appOrigin: resolveClientAppOrigin(),
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        reply?: string;
+      };
+      if (!res.ok && !data.reply) {
+        throw new Error(data.error || "Falha no Estúdio IA.");
+      }
+      const reply = String(data.reply || "").trim();
+      if (!reply) {
+        throw new Error(data.error || "Resposta vazia do Estúdio IA.");
+      }
+      setEstudioReply(reply);
+      setNotice("Material gerado.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha no Estúdio IA.");
+    } finally {
+      setEstudioLoading(false);
     }
   }
 
@@ -1364,160 +1505,28 @@ Qual prefere ver primeiro?`;
                     </div>
                   </div>
 
-                  <div className={`${card} p-6 sm:p-8`}>
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
-                          <Radar className="size-3.5" strokeWidth={1.5} aria-hidden />
-                          Locais sem site
-                        </p>
-                        <h3 className={`mt-1.5 text-[16px] font-semibold ${titleTight}`}>
-                          Radar de Clientes Locais
-                        </h3>
-                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                          Busque negócios na cidade e priorize quem ainda não tem site próprio.
-                        </p>
-                      </div>
-                      {radarSource ? (
-                        <span className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-zinc-500">
-                          {radarSource === "google_places"
-                            ? "Google Places"
-                            : radarSource === "overpass_gemini"
-                              ? "OSM + Gemini"
-                              : "Gemini"}
-                        </span>
-                      ) : null}
+                  <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                        <Radar className="size-3.5" strokeWidth={1.5} aria-hidden />
+                        Qualquer cidade / país
+                      </p>
+                      <h3 className={`mt-1.5 text-[16px] font-semibold ${titleTight}`}>
+                        Hunter Global
+                      </h3>
+                      <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                        Mapa com pins esmeralda (sem site) e grafite (com site).
+                        Gere prévia e chame no WhatsApp com ?ref=.
+                      </p>
                     </div>
-
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      <label className="block text-[13px] text-zinc-500">
-                        Cidade
-                        <input
-                          value={radarCidade}
-                          onChange={(e) => setRadarCidade(e.target.value)}
-                          placeholder="Ex.: Campinas"
-                          className={`mt-1.5 ${inputApple}`}
-                          autoComplete="address-level2"
-                        />
-                      </label>
-                      <label className="block text-[13px] text-zinc-500">
-                        Nicho
-                        <select
-                          value={radarNichoSelect}
-                          onChange={(e) =>
-                            setRadarNichoSelect(e.target.value as NichoPreviaId)
-                          }
-                          className={`mt-1.5 ${inputApple}`}
-                        >
-                          {NICHOS_PREVIA.map((n) => (
-                            <option key={n.id} value={n.id}>
-                              {n.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                    <label className="mt-3 block text-[13px] text-zinc-500">
-                      Ou digite um nicho livre
-                      <input
-                        value={radarNichoLivre}
-                        onChange={(e) => setRadarNichoLivre(e.target.value)}
-                        placeholder="Ex.: academia, dentista, lava-rápido…"
-                        className={`mt-1.5 ${inputApple}`}
-                      />
-                    </label>
-
                     <button
                       type="button"
-                      disabled={
-                        radarLoading ||
-                        radarCidade.trim().length < 2 ||
-                        !radarNichoEfetivo
-                      }
-                      onClick={() => void buscarRadarClientes()}
-                      className={`mt-4 w-full ${btnDark} disabled:opacity-50`}
+                      onClick={() => setDashTab("hunter")}
+                      className={btnDark}
                     >
-                      {radarLoading ? (
-                        <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
-                      ) : (
-                        <Radar className="size-4" strokeWidth={1.5} aria-hidden />
-                      )}
-                      {radarLoading ? "Buscando…" : "Buscar"}
+                      <MapPin className="size-4" strokeWidth={1.5} aria-hidden />
+                      Abrir Hunter Global
                     </button>
-
-                    {radarClientes.length > 0 ? (
-                      <ul className="mt-4 space-y-3">
-                        {radarClientes.map((c, idx) => {
-                          const key = `${c.nome}-${idx}`;
-                          const busy = radarActionKey === key;
-                          return (
-                            <li
-                              key={key}
-                              className="rounded-2xl bg-[#F5F5F7] px-4 py-3"
-                            >
-                              <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <p className={`text-[14px] font-semibold ${titleTight}`}>
-                                      {c.nome}
-                                    </p>
-                                    {c.semSiteProprio ? (
-                                      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                                        Alta Chance
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                  {c.endereco ? (
-                                    <p className="mt-1 flex items-start gap-1 text-[12px] text-zinc-500">
-                                      <MapPin className="mt-0.5 size-3 shrink-0" strokeWidth={1.5} aria-hidden />
-                                      <span>{c.endereco}</span>
-                                    </p>
-                                  ) : null}
-                                  {c.telefone ? (
-                                    <p className="mt-0.5 text-[12px] tabular-nums text-zinc-500">
-                                      {c.telefone}
-                                    </p>
-                                  ) : null}
-                                  {c.websiteAtual && !c.semSiteProprio ? (
-                                    <p className="mt-0.5 truncate text-[11px] text-zinc-400">
-                                      {c.websiteAtual}
-                                    </p>
-                                  ) : null}
-                                </div>
-                              </div>
-                              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                                <button
-                                  type="button"
-                                  disabled={busy || Boolean(radarActionKey)}
-                                  onClick={() => void gerarPreviaRadar(c, key)}
-                                  className={`flex-1 ${btnGhost} disabled:opacity-50`}
-                                >
-                                  {busy ? (
-                                    <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} aria-hidden />
-                                  ) : (
-                                    <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
-                                  )}
-                                  Gerar Prévia
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={busy || Boolean(radarActionKey)}
-                                  onClick={() => void chamarWhatsappRadar(c, key)}
-                                  className={`flex-1 ${btnBlue} disabled:opacity-50`}
-                                >
-                                  {busy ? (
-                                    <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} aria-hidden />
-                                  ) : (
-                                    <Phone className="size-3.5" strokeWidth={1.5} aria-hidden />
-                                  )}
-                                  Chamar WhatsApp
-                                </button>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : null}
                   </div>
 
                   <div className={`${card} p-6 sm:p-8`}>
@@ -1775,6 +1784,382 @@ Qual prefere ver primeiro?`;
                         </p>
                       </div>
                     </div>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
+            {/* TAB: Hunter Global */}
+            {dashTab === "hunter" ? (
+              <section className="space-y-4">
+                <div className={`${card} p-6 sm:p-8`}>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                        <Radar className="size-3.5" strokeWidth={1.5} aria-hidden />
+                        Busca global
+                      </p>
+                      <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                        Hunter Global
+                      </h2>
+                      <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-500">
+                        Qualquer cidade ou país. Pins esmeralda = sem site próprio
+                        (alta chance). Grafite = já tem site.
+                      </p>
+                    </div>
+                    {radarSource ? (
+                      <span className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-zinc-500">
+                        {radarSource === "google_places"
+                          ? "Google Places"
+                          : radarSource === "overpass_gemini"
+                            ? "OSM + Gemini"
+                            : "Gemini"}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className="block text-[13px] text-zinc-500 sm:col-span-1 lg:col-span-2">
+                      Cidade / país
+                      <input
+                        value={radarCidade}
+                        onChange={(e) => setRadarCidade(e.target.value)}
+                        placeholder="Ex.: Lisboa, Miami, Campinas…"
+                        className={`mt-1.5 ${inputApple}`}
+                        autoComplete="address-level2"
+                      />
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Nicho
+                      <select
+                        value={radarNichoSelect}
+                        onChange={(e) =>
+                          setRadarNichoSelect(e.target.value as NichoPreviaId)
+                        }
+                        className={`mt-1.5 ${inputApple}`}
+                      >
+                        {NICHOS_PREVIA.map((n) => (
+                          <option key={n.id} value={n.id}>
+                            {n.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Nicho livre
+                      <input
+                        value={radarNichoLivre}
+                        onChange={(e) => setRadarNichoLivre(e.target.value)}
+                        placeholder="Opcional"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={
+                      radarLoading ||
+                      radarCidade.trim().length < 2 ||
+                      !radarNichoEfetivo
+                    }
+                    onClick={() => void buscarRadarClientes()}
+                    className={`mt-4 ${btnDark} disabled:opacity-50`}
+                  >
+                    {radarLoading ? (
+                      <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                    ) : (
+                      <Radar className="size-4" strokeWidth={1.5} aria-hidden />
+                    )}
+                    {radarLoading ? "Buscando…" : "Buscar no mapa"}
+                  </button>
+                </div>
+
+                {radarClientes.length > 0 ? (
+                  <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                    <ul className="max-h-[640px] space-y-3 overflow-y-auto lg:col-span-5">
+                      {radarClientes.map((c, idx) => {
+                        const key = hunterClientKey(c, idx);
+                        const busy = radarActionKey === key;
+                        const selected = hunterSelectedKey === key;
+                        return (
+                          <li key={key}>
+                            <button
+                              type="button"
+                              onClick={() => setHunterSelectedKey(key)}
+                              className={`${card} w-full p-5 text-left transition sm:p-6 ${
+                                selected
+                                  ? "ring-2 ring-[#18181B] ring-offset-2"
+                                  : "hover:bg-zinc-50"
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className={`text-[14px] font-semibold ${titleTight}`}>
+                                  {c.nome}
+                                </p>
+                                {c.semSiteProprio ? (
+                                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                    Alta Chance
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center rounded-full bg-zinc-200/80 px-2 py-0.5 text-[11px] font-semibold text-zinc-600">
+                                    Com site
+                                  </span>
+                                )}
+                                {c.rating != null ? (
+                                  <span className="text-[11px] tabular-nums text-zinc-500">
+                                    ★ {c.rating.toFixed(1)}
+                                  </span>
+                                ) : null}
+                              </div>
+                              {c.endereco ? (
+                                <p className="mt-1 flex items-start gap-1 text-[12px] text-zinc-500">
+                                  <MapPin
+                                    className="mt-0.5 size-3 shrink-0"
+                                    strokeWidth={1.5}
+                                    aria-hidden
+                                  />
+                                  <span>{c.endereco}</span>
+                                </p>
+                              ) : null}
+                              {c.telefone ? (
+                                <p className="mt-0.5 text-[12px] tabular-nums text-zinc-500">
+                                  {c.telefone}
+                                </p>
+                              ) : null}
+                              {c.websiteAtual && !c.semSiteProprio ? (
+                                <p className="mt-0.5 truncate text-[11px] text-zinc-400">
+                                  {c.websiteAtual}
+                                </p>
+                              ) : null}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy || Boolean(radarActionKey)}
+                              onClick={() =>
+                                void gerarPreviaEChamarWhatsapp(c, key)
+                              }
+                              className={`mt-2 w-full ${btnBlue} disabled:opacity-50`}
+                            >
+                              {busy ? (
+                                <Loader2
+                                  className="size-3.5 animate-spin"
+                                  strokeWidth={1.5}
+                                  aria-hidden
+                                />
+                              ) : (
+                                <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              )}
+                              ⚡ Gerar Prévia + Chamar no WhatsApp
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="min-h-[420px] lg:col-span-7 lg:min-h-[640px]">
+                      <HunterGlobalMap
+                        clientes={radarClientes}
+                        selectedKey={hunterSelectedKey}
+                        onSelect={setHunterSelectedKey}
+                        clientKey={hunterClientKey}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className={`${card} flex min-h-[240px] flex-col items-center justify-center gap-2 p-10 text-center`}
+                  >
+                    <MapPin className="size-6 text-zinc-400" strokeWidth={1.5} aria-hidden />
+                    <p className="text-[14px] font-medium text-zinc-700">
+                      Busque uma localidade para ver o mapa
+                    </p>
+                    <p className="max-w-md text-[13px] text-zinc-500">
+                      Resultados com coordenadas reais (Places ou OSM + Gemini).
+                    </p>
+                  </div>
+                )}
+              </section>
+            ) : null}
+
+            {/* TAB: Estúdio IA & Prompts */}
+            {dashTab === "estudio" ? (
+              <section className="space-y-6">
+                <div className={`${card} p-6 sm:p-8`}>
+                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                    <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
+                    Bloco A · Gemini
+                  </p>
+                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                    Gerar material de venda
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                    Copies com R$ 70/mês, zero comissão por pedido e Pix via Asaas.
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {ESTUDIO_MATERIAL_TYPES.map((t) => {
+                      const active = estudioMaterial === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setEstudioMaterial(t.id)}
+                          className={`rounded-full px-3.5 py-2 text-[12px] font-semibold transition ${
+                            active
+                              ? "bg-[#18181B] text-white"
+                              : "bg-[#F5F5F7] text-zinc-600 hover:text-zinc-900"
+                          }`}
+                          title={t.hint}
+                        >
+                          {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                    <label className="block text-[13px] text-zinc-500">
+                      Nome loja
+                      <input
+                        value={estudioNome}
+                        onChange={(e) => setEstudioNome(e.target.value)}
+                        placeholder="Ex.: Cantina da Praça"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Nicho
+                      <input
+                        value={estudioNicho}
+                        onChange={(e) => setEstudioNicho(e.target.value)}
+                        placeholder="Ex.: restaurante"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Cidade
+                      <input
+                        value={estudioCidade}
+                        onChange={(e) => setEstudioCidade(e.target.value)}
+                        placeholder="Ex.: Curitiba"
+                        className={`mt-1.5 ${inputApple}`}
+                      />
+                    </label>
+                  </div>
+
+                  {estudioMaterial === "prompt_custom" ? (
+                    <label className="mt-3 block text-[13px] text-zinc-500">
+                      Prompt livre
+                      <textarea
+                        value={estudioCustom}
+                        onChange={(e) => setEstudioCustom(e.target.value)}
+                        rows={3}
+                        placeholder="Descreva o material que precisa…"
+                        className={`mt-1.5 min-h-[88px] resize-y ${inputApple}`}
+                      />
+                    </label>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    disabled={
+                      estudioLoading ||
+                      (estudioMaterial === "prompt_custom" &&
+                        !estudioCustom.trim())
+                    }
+                    onClick={() => void gerarMaterialEstudio()}
+                    className={`mt-4 ${btnDark} disabled:opacity-50`}
+                  >
+                    {estudioLoading ? (
+                      <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                    ) : (
+                      <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
+                    )}
+                    {estudioLoading ? "Gerando…" : "Gerar com IA"}
+                  </button>
+
+                  {estudioReply ? (
+                    <div className="mt-4 space-y-3">
+                      <div className="max-h-64 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
+                        {estudioReply}
+                      </div>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copyText("estudio-reply", estudioReply)
+                          }
+                          className={`flex-1 ${btnGhost}`}
+                        >
+                          {copiedKey === "estudio-reply" ? (
+                            <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                          ) : (
+                            <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                          )}
+                          {copiedKey === "estudio-reply" ? "Copiado" : "Copiar"}
+                        </button>
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(estudioReply)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={`flex-1 ${btnBlue}`}
+                        >
+                          <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
+                          Abrir WhatsApp
+                        </a>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                    <Share2 className="size-3.5" strokeWidth={1.5} aria-hidden />
+                    Bloco B · Estratégias
+                  </p>
+                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                    8 scripts prontos
+                  </h2>
+                  <p className="mt-1 text-[13px] text-zinc-500">
+                    Meta 50 lojas = R$ 1.000/mês eternos · recrutar parceiros 10% / R$ 15
+                  </p>
+                  <div className="mt-4 grid items-stretch gap-3 md:grid-cols-2">
+                    {ESTRATEGIAS_ESTUDIO.map((cardItem) => (
+                      <div
+                        key={cardItem.id}
+                        className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className={`text-[15px] font-semibold ${titleTight}`}>
+                              {cardItem.titulo}
+                            </h3>
+                            <span className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-zinc-500">
+                              {cardItem.resumo}
+                            </span>
+                          </div>
+                          <p className="mt-3 max-h-36 overflow-y-auto text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-600">
+                            {cardItem.texto}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copyText(`estrat-${cardItem.id}`, cardItem.texto)
+                          }
+                          className={btnGhost}
+                        >
+                          {copiedKey === `estrat-${cardItem.id}` ? (
+                            <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                          ) : (
+                            <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                          )}
+                          {copiedKey === `estrat-${cardItem.id}`
+                            ? "Copiado"
+                            : "Copiar"}
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </section>
@@ -2578,10 +2963,14 @@ Qual prefere ver primeiro?`;
                 <div className="space-y-3">
                   <div>
                     <h2 className={`text-[18px] font-semibold ${titleTight}`}>
-                      Guia Rápido para Maximizar Suas Vendas
+                      Treinamento Oficial: Operação Resgate iFood & 99Food
                     </h2>
                     <p className={`mt-1 ${labelMuted}`}>
-                      Playbook em 4 passos — da rua à bola de neve VIP
+                      Playbook parceiro ·{" "}
+                      {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}
+                      /mês loja ·{" "}
+                      {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
+                      /mês eterno por ativação
                     </p>
                   </div>
                   <ol className="space-y-3">
@@ -2591,52 +2980,159 @@ Qual prefere ver primeiro?`;
                         icon: MapPin,
                         title: "Prospecte no iFood e no Maps",
                         body: "Liste restaurantes e comércios locais no iFood e Google Maps. Aborde com o script pronto e seu ?ref=.",
+                        points: null as string[] | null,
+                        highlight: false,
                       },
                       {
                         n: "2",
                         icon: Zap,
                         title: "Mostre a Prévia Rápida",
                         body: "Em segundos monte um site fictício do nicho e envie no WhatsApp — o dono vê o valor na hora.",
+                        points: null as string[] | null,
+                        highlight: false,
                       },
                       {
                         n: "3",
-                        icon: Wand2,
-                        title: "Feche com a Prévia Detalhada",
-                        body: "Peça a logo, abra /?ref=CODIGO&modo=detalhada e mostre a paleta automática + hero do negócio.",
+                        icon: Store,
+                        title:
+                          "O Método do Cartãozinho de 10% (Como Tirar os Clientes do iFood/99 sem Perder Vendas)",
+                        body: "Passo central da Operação Resgate — o dono não abandona os apps; ele resgata a margem no canal próprio.",
+                        points: [
+                          "Mantenha iFood e 99Food ligados — eles continuam trazendo cliente novo.",
+                          "No site/WhatsApp próprio, ofereça 10% mais barato que no app.",
+                          "Coloque o cartãozinho impresso em TODA sacola de entrega.",
+                          "Cliente chama no WhatsApp → fecha pedido na Vitrine com Pix (0% por pedido).",
+                        ],
+                        highlight: true,
                       },
                       {
                         n: "4",
+                        icon: Wand2,
+                        title: "Feche com a Prévia Detalhada",
+                        body: "Peça a logo, abra /?ref=CODIGO&modo=detalhada e mostre a paleta automática + hero do negócio.",
+                        points: null as string[] | null,
+                        highlight: false,
+                      },
+                      {
+                        n: "5",
                         icon: Snowflake,
                         title: "Bola de neve VIP",
-                        body: "Cada ativação sobe seu VIP (1–7). Reinvista comissões em mais abordagens e multiplique o ranking.",
+                        body: "Cada ativação sobe seu VIP (1–7) e gera R$ 20/mês eternos. Reinvista comissões e multiplique o ranking.",
+                        points: null as string[] | null,
+                        highlight: false,
                       },
                     ].map((step) => {
                       const Icon = step.icon;
                       return (
                         <li
                           key={step.n}
-                          className={`${card} flex gap-3 p-6 sm:p-8`}
+                          className={`${card} flex gap-3 p-6 sm:p-8 ${
+                            step.highlight
+                              ? "ring-2 ring-[#18181B] ring-offset-2"
+                              : ""
+                          }`}
                         >
                           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[12px] font-semibold text-white">
                             {step.n}
                           </span>
-                          <div className="min-w-0">
-                            <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-zinc-900">
+                          <div className="min-w-0 flex-1">
+                            {step.highlight ? (
+                              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-500">
+                                Passo central
+                              </p>
+                            ) : null}
+                            <p className="inline-flex items-start gap-1.5 text-[14px] font-semibold text-zinc-900">
                               <Icon
-                                className="size-3.5 text-zinc-500"
+                                className="mt-0.5 size-3.5 shrink-0 text-zinc-500"
                                 strokeWidth={1.5}
                                 aria-hidden
                               />
-                              {step.title}
+                              <span>{step.title}</span>
                             </p>
                             <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
                               {step.body}
                             </p>
+                            {step.points ? (
+                              <ul className="mt-3 space-y-2">
+                                {step.points.map((p, i) => (
+                                  <li
+                                    key={i}
+                                    className="flex gap-2 text-[13px] leading-relaxed text-zinc-700"
+                                  >
+                                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-zinc-900" />
+                                    <span>{p}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : null}
                           </div>
                         </li>
                       );
                     })}
                   </ol>
+
+                  <div className="grid items-stretch gap-3 sm:grid-cols-1">
+                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
+                      <div>
+                        <p className={labelMuted}>1-click · impresso</p>
+                        <h3 className={`mt-1 text-[15px] font-semibold ${titleTight}`}>
+                          Texto do cartãozinho
+                        </h3>
+                        <p className="mt-1 text-[12px] text-zinc-500">
+                          Substitua [NÚMERO DA LOJA] e [LINK DA LOJA] antes de imprimir.
+                        </p>
+                        <div className="mt-3 max-h-44 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
+                          {CARTAOZINHO_IMPRESSO}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyText("cartaozinho", CARTAOZINHO_IMPRESSO)
+                        }
+                        className={btnGhost}
+                      >
+                        {copiedKey === "cartaozinho" ? (
+                          <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                        ) : (
+                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                        )}
+                        {copiedKey === "cartaozinho" ? "Copiado" : "Copiar"}
+                      </button>
+                    </div>
+
+                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
+                      <div>
+                        <p className={labelMuted}>1-click · fechamento</p>
+                        <h3 className={`mt-1 text-[15px] font-semibold ${titleTight}`}>
+                          Script de fechamento (parceiro)
+                        </h3>
+                        <p className="mt-1 text-[12px] text-zinc-500">
+                          R$ 70 fixos · lógica 27% → +17% com desconto de 10%.
+                        </p>
+                        <div className="mt-3 max-h-44 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
+                          {SCRIPT_FECHAMENTO_CARTAOZINHO}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyText(
+                            "script-cartaozinho",
+                            SCRIPT_FECHAMENTO_CARTAOZINHO,
+                          )
+                        }
+                        className={btnGhost}
+                      >
+                        {copiedKey === "script-cartaozinho" ? (
+                          <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                        ) : (
+                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                        )}
+                        {copiedKey === "script-cartaozinho" ? "Copiado" : "Copiar"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>

@@ -1,0 +1,210 @@
+/** Estúdio IA & Prompts — material types + strategy cards for /parceiros. */
+
+import {
+  BONUS_INDICACAO_CENTAVOS,
+  BONUS_INDICACAO_PCT,
+  COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+  formatBRLFromCentavos,
+  PRECO_MENSAL_CENTAVOS,
+} from "@/lib/saas/afiliados";
+
+export type EstudioMaterialType =
+  | "whatsapp_primeira"
+  | "follow_up"
+  | "objecao_ifood"
+  | "tiktok_script"
+  | "prompt_custom";
+
+export const ESTUDIO_MATERIAL_TYPES: {
+  id: EstudioMaterialType;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: "whatsapp_primeira",
+    label: "WhatsApp — 1ª mensagem",
+    hint: "Abertura curta com prévia e CTA",
+  },
+  {
+    id: "follow_up",
+    label: "Follow-up 24h",
+    hint: "Retomada educada com link da prévia",
+  },
+  {
+    id: "objecao_ifood",
+    label: "Objeção iFood",
+    hint: "Economia + canal próprio + 0% por pedido",
+  },
+  {
+    id: "tiktok_script",
+    label: "Roteiro TikTok / Reels",
+    hint: "Gancho + prova + CTA QUERO",
+  },
+  {
+    id: "prompt_custom",
+    label: "Prompt livre",
+    hint: "Descreva o material que precisa",
+  },
+];
+
+const mensal = formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS);
+const comissao = formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS);
+const bonus = formatBRLFromCentavos(BONUS_INDICACAO_CENTAVOS);
+
+export function buildEstudioPrompt(opts: {
+  materialType: EstudioMaterialType;
+  nomeLoja: string;
+  nicho: string;
+  cidade: string;
+  customPrompt?: string;
+  refCode?: string;
+  appOrigin?: string;
+}): string {
+  const nome = opts.nomeLoja.trim() || "a loja";
+  const nicho = opts.nicho.trim() || "negócio local";
+  const cidade = opts.cidade.trim() || "sua cidade";
+  const ref = opts.refCode?.trim() || "CODIGO";
+  const origin = (opts.appOrigin || "").replace(/\/$/, "");
+  const previaHint = origin
+    ? `${origin}/previa/SLUG?ref=${ref}`
+    : `/previa/SLUG?ref=${ref}`;
+
+  const baseFacts = `Fatos oficiais (não invente preços):
+- Mensalidade do comerciante: ${mensal}/mês após trial.
+- Comissão do parceiro: ${comissao}/mês ETERNA por loja ativa indicada.
+- Zero comissão por pedido / 0% sobre vendas da loja.
+- Pagamento Pix via Asaas (saque do parceiro).
+- Link de atribuição: ?ref=${ref}
+- Prévia pública: ${previaHint}`;
+
+  if (opts.materialType === "prompt_custom") {
+    const custom = (opts.customPrompt || "").trim();
+    return `${baseFacts}
+
+Loja: ${nome}
+Nicho: ${nicho}
+Cidade: ${cidade}
+
+Pedido do parceiro:
+${custom || "Monte um copy persuasivo para oferecer a Vitrine."}
+
+Responda só com o texto final pronto para copiar (sem markdown, sem título).`;
+  }
+
+  const intents: Record<Exclude<EstudioMaterialType, "prompt_custom">, string> =
+    {
+      whatsapp_primeira: `Escreva a PRIMEIRA mensagem de WhatsApp para o dono de "${nome}" (${nicho} em ${cidade}). Tom parceiro Vitrine, Apple/premium, CTA para ver a prévia. Mencione ${mensal}/mês, zero taxa por pedido e Pix. Máx. 120 palavras.`,
+      follow_up: `Escreva um FOLLOW-UP educado (24h depois) para "${nome}" (${nicho}, ${cidade}) que ainda não respondeu. Relembre a prévia, reforçe ${mensal}/mês + 0% por pedido. Máx. 90 palavras.`,
+      objecao_ifood: `O dono de "${nome}" (${nicho} em ${cidade}) disse que já usa iFood. Monte a resposta que rebate com economia de comissão de marketplace, canal próprio (WhatsApp/Pix), ${mensal}/mês previsível e zero taxa por pedido na Vitrine. Máx. 130 palavras.`,
+      tiktok_script: `Roteiro curto TikTok/Reels (gancho → problema → solução Vitrine → CTA "QUERO"/WhatsApp) para prospectar "${nome}" ou negócios iguais (${nicho} em ${cidade}). Inclua ${mensal}/mês e renda eterna do parceiro (${comissao}/loja). Formato falado, 45–60s.`,
+    };
+
+  return `${baseFacts}
+
+${intents[opts.materialType]}
+
+Responda só com o texto final pronto para copiar (sem markdown, sem título).`;
+}
+
+export type EstrategiaCard = {
+  id: string;
+  titulo: string;
+  resumo: string;
+  texto: string;
+};
+
+export const ESTRATEGIAS_ESTUDIO: EstrategiaCard[] = [
+  {
+    id: "meta-50-lojas",
+    titulo: "Meta Ads → 50 lojas",
+    resumo: "R$ 1.000/mês eternos",
+    texto: `Meta: 50 lojas ativas = R$ 1.000/mês ETERNOS (${comissao} × 50).
+
+Playbook:
+1) Criativo: “Seu comércio ainda sem site próprio?” + print de prévia.
+2) Público: donos de restaurante/barbearia/clínica num raio de 25 km.
+3) CTA: WhatsApp com Prévia Rápida + ?ref=SEU_CODIGO.
+4) Funil: Radar/Hunter → Prévia → follow-up 24h → ativação ${mensal}/mês.
+
+Foque em quem NÃO tem site (pin verde no Hunter). Cada ativação paga ${comissao}/mês pra sempre.`,
+  },
+  {
+    id: "recrutar-parceiros",
+    titulo: "Recrutar parceiros",
+    resumo: `${BONUS_INDICACAO_PCT}% · ${bonus}`,
+    texto: `Indique parceiros e ganhe ${BONUS_INDICACAO_PCT}% da comissão base = ${bonus} por ativação do indicado (1 nível).
+
+Script:
+“Tô no Vitrine Partners: crio sites pra comércios locais com IA e recebo ${comissao}/mês eterno por loja ativa. Se entrar com meu convite, eu te ensino o Hunter + Prévia. Topa?”
+
+Link: /parceiros?convite=SEU_CODIGO
+Cookie convite_parceiro atribui o bônus automaticamente.`,
+  },
+  {
+    id: "hunter-alta-chance",
+    titulo: "Hunter · Alta Chance",
+    resumo: "Pins verdes sem site",
+    texto: `Abra Hunter Global → cidade/país + nicho → busque.
+Priorize pins ESMERALDA (sem site próprio).
+
+Fluxo 1 clique:
+⚡ Gerar Prévia + Chamar no WhatsApp
+→ link /previa/[slug]?ref=CODIGO
+
+Pitch: “Montei uma prévia do seu negócio em 30s. ${mensal}/mês, zero comissão por pedido, Pix na conta.”`,
+  },
+  {
+    id: "whatsapp-balcao",
+    titulo: "Balcão / presencial",
+    resumo: "Prévia no celular",
+    texto: `No balcão: abra Prévia Rápida, digite o nome da loja e mostre no celular.
+
+Fala:
+“Em 30 segundos eu deixo o site do seu negócio no ar pra você ver. Se curtir, ativa com cartão — ${mensal}/mês depois de 30 dias, sem taxa por pedido.”
+
+Feche com o link ?ref= e peça o WhatsApp pra mandar a prévia.`,
+  },
+  {
+    id: "objecao-preco",
+    titulo: "Objeção “está caro”",
+    resumo: "Compare com marketplace",
+    texto: `Resposta:
+“Um mês de comissão do iFood/99 costuma passar de ${mensal}. Na Vitrine você tem presença própria + WhatsApp/Pix com 0% por pedido. Mensalidade previsível de ${mensal} — e eu te ajudo a montar a prévia agora.”
+
+Ofereça subdomínio grátis no trial e mostre o simulador de economia.`,
+  },
+  {
+    id: "followup-24h",
+    titulo: "Follow-up 24h",
+    resumo: "Não deixar esfriar",
+    texto: `Template:
+“Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular? Se quiser, ajusto as cores com a logo de vocês hoje ainda. Fica ${mensal}/mês depois do trial, sem taxa por pedido.”
+
+Anexe de novo /previa/…?ref=CODIGO. Se não responder em 3 dias, mude o ângulo pra economia vs iFood.`,
+  },
+  {
+    id: "conteudo-organico",
+    titulo: "Reels / TikTok orgânico",
+    resumo: "Gancho + QUERO",
+    texto: `Roteiro 40s:
+1) Gancho: “Negócio sem site em 2026?”
+2) Problema: depende só de iFood/Instagram.
+3) Solução: Vitrine monta prévia em minutos · ${mensal}/mês · 0% por pedido.
+4) CTA: comenta QUERO / link na bio com ?ref=.
+
+Poste 1 Reels/dia na sua cidade + nicho. Responda QUERO com Prévia Rápida no mesmo dia.`,
+  },
+  {
+    id: "bola-neve-vip",
+    titulo: "Bola de neve VIP",
+    resumo: "Ativações → ranking",
+    texto: `Meta semanal: 5 prévias + 2 follow-ups + 1 indicação de parceiro.
+
+Cada ativação:
+• sobe VIP 1→7 (bônus até R$ 20k)
+• gera ${comissao}/mês eterno
+• alimenta o Top 10 (1º R$ 3.000)
+
+Checklist diário: Hunter Global (pins verdes) → Prévia → WhatsApp → follow-up → convite parceiro (${bonus}).`,
+  },
+];
