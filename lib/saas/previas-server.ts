@@ -66,6 +66,13 @@ export async function createPreviaRapida(opts: {
   paletaPreset?: string;
   whatsapp?: string;
   cidade?: string;
+  catalogoOverride?: {
+    nome: string;
+    preco: number;
+    categoria?: string;
+    descricao?: string;
+    photoUrl?: string;
+  }[];
 }): Promise<{
   previa: PreviaListItem;
   siteId: string;
@@ -107,6 +114,7 @@ export async function createPreviaRapida(opts: {
     afiliadoId: afiliado.id,
     comissaoCentavos: comissaoCentavos || 15_000,
     previaSlug,
+    catalogoOverride: opts.catalogoOverride,
   });
 
   const supabase = getSupabaseAdmin();

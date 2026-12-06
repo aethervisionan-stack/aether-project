@@ -988,6 +988,14 @@ export function makePreviaSlug(nome: string): string {
   return `${base}-${suffix}`;
 }
 
+export type BuildPreviaCatalogItem = {
+  nome: string;
+  preco: number;
+  categoria?: string;
+  descricao?: string;
+  photoUrl?: string;
+};
+
 export type BuildPreviaInput = {
   nomeEmpresa: string;
   nichoId: NichoPreviaId;
@@ -1000,6 +1008,8 @@ export type BuildPreviaInput = {
   afiliadoId: string;
   comissaoCentavos: number;
   previaSlug: string;
+  /** When set (e.g. clone from competitor menu), replaces curated photo-bank catalog. */
+  catalogoOverride?: BuildPreviaCatalogItem[];
 };
 
 export function buildPreviaConteudo(input: BuildPreviaInput): {
@@ -1023,22 +1033,33 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
   const photoBank = photosForPreviaNicho(nicho.id);
   const accentHex = input.corPrimaria || photoBank.accentHex;
 
-  // Prefer curated photo-bank items (unique photoUrl per slot); fall back to nicho.catalogo.
+  // Prefer explicit override (clone), then curated photo-bank, then nicho.catalogo.
   const bankItems = photoBank.items;
+  const override = (input.catalogoOverride || [])
+    .map((item) => ({
+      nome: String(item.nome || "").trim(),
+      preco: Number(item.preco) || 0,
+      categoria: String(item.categoria || "Cardápio").trim() || "Cardápio",
+      descricao: String(item.descricao || "").trim(),
+      photoUrl: String(item.photoUrl || "").trim(),
+    }))
+    .filter((item) => item.nome.length > 0);
   const sourceCatalog =
-    bankItems.length > 0
-      ? bankItems.map((item) => ({
-          nome: item.label,
-          preco: item.preco,
-          categoria: item.categoria,
-          descricao: item.descricao,
-          photoUrl: item.photoUrl,
-        }))
-      : (nicho.catalogo || []).map((item) => ({
-          ...item,
-          descricao: item.descricao || "",
-          photoUrl: "",
-        }));
+    override.length > 0
+      ? override
+      : bankItems.length > 0
+        ? bankItems.map((item) => ({
+            nome: item.label,
+            preco: item.preco,
+            categoria: item.categoria,
+            descricao: item.descricao,
+            photoUrl: item.photoUrl,
+          }))
+        : (nicho.catalogo || []).map((item) => ({
+            ...item,
+            descricao: item.descricao || "",
+            photoUrl: "",
+          }));
 
   const usedPhotos = new Set<string>();
   const catalogo = sourceCatalog.map((item, i) => {
