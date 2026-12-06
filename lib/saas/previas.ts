@@ -1011,8 +1011,10 @@ export type BuildPreviaInput = {
   previaSlug: string;
   /** Custom affiliate pricing stamped on conteudo_json */
   domainType?: "free" | "paid";
+  setupFee?: number;
   customMonthlyPrice?: number;
   firstMonthPrice?: number;
+  affiliateSetupProfit?: number;
   /** When set (e.g. clone from competitor menu), replaces curated photo-bank catalog. */
   catalogoOverride?: BuildPreviaCatalogItem[];
   /** Optional banner/hero override (scraped og:image etc.). */
@@ -1114,8 +1116,10 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       comissao_afiliado_centavos: input.comissaoCentavos,
       comissao_status: "pendente",
       domain_type: input.domainType || "free",
-      custom_monthly_price: input.customMonthlyPrice || 0,
+      setup_fee: input.setupFee || 0,
+      custom_monthly_price: input.customMonthlyPrice || 70,
       first_month_price: input.firstMonthPrice || 0,
+      affiliate_setup_profit: input.affiliateSetupProfit || 0,
       tipo_dominio:
         input.domainType === "paid" ? "dominio_proprio" : "subdominio_gratis",
       is_previa: true,
@@ -1146,13 +1150,13 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
         {
           pergunta: "Como ativo?",
           resposta: (() => {
-            const mensal = Number(input.customMonthlyPrice) || 70;
-            const first = Number(input.firstMonthPrice) || mensal;
-            const paid = input.domainType === "paid";
-            if (paid) {
-              return `Toque em ativar para concluir. 1º mês R$ ${first.toFixed(0)} (mensalidade R$ ${mensal.toFixed(0)} + taxa domínio R$ 50), depois R$ ${mensal.toFixed(0)}/mês · 0% por pedido.`;
+            const mensal = 70;
+            const setup = Number(input.setupFee) || 0;
+            const first = Number(input.firstMonthPrice) || mensal + setup;
+            if (setup > 0) {
+              return `Toque em ativar para concluir. 1º mês R$ ${first.toFixed(0)} (mensalidade R$ ${mensal} + implantação R$ ${setup.toFixed(0)}), depois R$ ${mensal}/mês · 0% por pedido.`;
             }
-            return `Toque em ativar para concluir. Mensalidade R$ ${mensal.toFixed(0)}/mês no subdomínio grátis · 0% de comissão por pedido.`;
+            return `Toque em ativar para concluir. Mensalidade R$ ${mensal}/mês · 0% de comissão por pedido.`;
           })(),
         },
       ],

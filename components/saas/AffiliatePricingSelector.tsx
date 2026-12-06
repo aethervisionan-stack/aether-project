@@ -2,12 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  DEFAULT_MENSALIDADE_COBRADA_REAIS,
+  COMISSAO_MENSAL_RECORRENTE_REAIS,
   PLATFORM_FLOOR_MENSAL_REAIS,
+  PLATFORM_SHARE_MENSAL_REAIS,
+  SETUP_FLOOR_PAID_REAIS,
   formatBRLFromCentavos,
   persistAfiliadoPricingPrefsClient,
   readAfiliadoPricingPrefsClient,
   resolveAffiliateCustomPricing,
+  setupFeeFloorReais,
   type AffiliateDomainType,
   type AffiliatePricingSnapshot,
 } from "@/lib/saas/afiliados";
@@ -15,10 +18,11 @@ import {
 type Props = {
   value?: {
     domainType: AffiliateDomainType;
-    customMonthlyPrice: number;
+    setupFee: number;
   };
   onChange?: (pricing: AffiliatePricingSnapshot) => void;
   className?: string;
+  /** Tools: domain + setup only, compact cards */
   compact?: boolean;
 };
 
@@ -28,45 +32,59 @@ export function AffiliatePricingSelector({
   className,
   compact,
 }: Props) {
+  const prefs = readAfiliadoPricingPrefsClient();
   const [domainType, setDomainType] = useState<AffiliateDomainType>(
-    () => value?.domainType || readAfiliadoPricingPrefsClient().domainType,
+    () => value?.domainType || prefs.domainType,
   );
-  const [mensalidade, setMensalidade] = useState<number>(
-    () =>
-      value?.customMonthlyPrice ||
-      readAfiliadoPricingPrefsClient().customMonthlyPrice ||
-      DEFAULT_MENSALIDADE_COBRADA_REAIS,
-  );
+  const [setupFee, setSetupFee] = useState<number>(() => {
+    const initial =
+      value?.setupFee ??
+      prefs.setupFee ??
+      setupFeeFloorReais(value?.domainType || prefs.domainType);
+    return Math.max(
+      setupFeeFloorReais(value?.domainType || prefs.domainType),
+      initial,
+    );
+  });
 
   const pricing = useMemo(
     () =>
       resolveAffiliateCustomPricing({
         domainType,
-        customMonthlyPrice: mensalidade,
+        setupFee,
       }),
-    [domainType, mensalidade],
+    [domainType, setupFee],
   );
 
   useEffect(() => {
     if (!value) return;
     setDomainType(value.domainType);
-    setMensalidade(value.customMonthlyPrice);
-  }, [value?.domainType, value?.customMonthlyPrice]);
+    setSetupFee(Math.max(setupFeeFloorReais(value.domainType), value.setupFee));
+  }, [value?.domainType, value?.setupFee]);
+
+  useEffect(() => {
+    const floor = setupFeeFloorReais(domainType);
+    if (setupFee < floor) setSetupFee(floor);
+  }, [domainType, setupFee]);
 
   useEffect(() => {
     persistAfiliadoPricingPrefsClient({
       domainType: pricing.domainType,
-      customMonthlyPrice: pricing.customMonthlyPrice,
+      setupFee: pricing.setupFee,
     });
     onChange?.(pricing);
     // Intentionally sync when pricing numbers change, not onChange identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     pricing.domainType,
-    pricing.customMonthlyPrice,
+    pricing.setupFee,
     pricing.firstMonthPrice,
+    pricing.affiliateSetupProfit,
     pricing.affiliateMonthlyProfit,
   ]);
+
+  const floor = setupFeeFloorReais(domainType);
+  const setupMax = 500;
 
   return (
     <div
@@ -81,11 +99,12 @@ export function AffiliatePricingSelector({
             Precificação do lojista
           </p>
           <h3 className="mt-0.5 text-[15px] font-semibold tracking-tight text-zinc-900">
-            Sua mensalidade cobrada
+            Taxa de implantação
           </h3>
         </div>
         <p className="text-[12px] tabular-nums text-zinc-500">
-          Piso plataforma R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS}
+          Mensalidade fixa R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS}
+          /mês
         </p>
       </div>
 
@@ -95,12 +114,12 @@ export function AffiliatePricingSelector({
             {
               id: "free" as const,
               title: "A · Subdomínio grátis",
-              detail: `Piso ${formatBRLFromCentavos(PLATFORM_FLOOR_MENSAL_REAIS * 100)}/mês`,
+              detail: `Implantação a partir de R$ 0 · você fica com 100%`,
             },
             {
               id: "paid" as const,
               title: "B · Domínio .com.br",
-              detail: `1º mês mensalidade + R$ 50 (mín. R$ 120)`,
+              detail: `Implantação mín. R$ ${SETUP_FLOOR_PAID_REAIS} · você fica com o restante`,
             },
           ] as const
         ).map((opt) => {
@@ -135,19 +154,16 @@ export function AffiliatePricingSelector({
       <label className="mt-4 block space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-medium text-zinc-500">
-            Mensalidade cobrada (R$)
+            Taxa de implantação (R$)
           </span>
           <input
             type="number"
-            min={PLATFORM_FLOOR_MENSAL_REAIS}
+            min={floor}
             step={1}
-            value={mensalidade}
+            value={setupFee}
             onChange={(e) =>
-              setMensalidade(
-                Math.max(
-                  PLATFORM_FLOOR_MENSAL_REAIS,
-                  Number(e.target.value) || PLATFORM_FLOOR_MENSAL_REAIS,
-                ),
+              setSetupFee(
+                Math.max(floor, Number(e.target.value) || floor),
               )
             }
             className="h-9 w-24 rounded-lg border border-zinc-200 bg-white px-2.5 text-right text-[14px] font-semibold tabular-nums text-zinc-900 outline-none focus:border-zinc-400"
@@ -155,56 +171,75 @@ export function AffiliatePricingSelector({
         </div>
         <input
           type="range"
-          min={PLATFORM_FLOOR_MENSAL_REAIS}
-          max={300}
+          min={floor}
+          max={setupMax}
           step={5}
-          value={Math.min(300, Math.max(PLATFORM_FLOOR_MENSAL_REAIS, mensalidade))}
-          onChange={(e) => setMensalidade(Number(e.target.value))}
+          value={Math.min(setupMax, Math.max(floor, setupFee))}
+          onChange={(e) => setSetupFee(Number(e.target.value))}
           className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
         />
+        <p className="text-[11px] text-zinc-500">
+          1º pagamento = R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS} + implantação
+          {domainType === "paid"
+            ? ` (mín. R$ ${PLATFORM_FLOOR_MENSAL_REAIS + SETUP_FLOOR_PAID_REAIS})`
+            : ""}
+          . Mês 2+ sempre R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS}.
+        </p>
       </label>
 
       <div
         className={`mt-4 grid gap-2 ${compact ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
       >
         <div className="rounded-xl bg-zinc-50 px-3 py-2.5">
-          <p className="text-[11px] text-zinc-500">Custo plataforma</p>
+          <p className="text-[11px] text-zinc-500">Lojista no 1º mês</p>
           <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-zinc-900">
-            {formatBRLFromCentavos(PLATFORM_FLOOR_MENSAL_REAIS * 100)}
-            <span className="text-[11px] font-normal text-zinc-500">/mês</span>
+            {formatBRLFromCentavos(pricing.firstMonthCentavos)}
+            <span className="text-[11px] font-normal text-zinc-500">
+              {" "}
+              → {formatBRLFromCentavos(pricing.monthlyCentavos)}/mês
+            </span>
           </p>
         </div>
         <div className="rounded-xl bg-emerald-50 px-3 py-2.5">
-          <p className="text-[11px] text-emerald-700/80">Seu lucro</p>
+          <p className="text-[11px] text-emerald-700/80">Seu lucro implantação</p>
           <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-emerald-800">
             {formatBRLFromCentavos(
-              Math.round(pricing.affiliateMonthlyProfit * 100),
+              Math.round(pricing.affiliateSetupProfit * 100),
             )}
             <span className="text-[11px] font-normal text-emerald-700/70">
-              /mês eterno
+              {" "}
+              à vista
             </span>
           </p>
         </div>
         {!compact ? (
           <div className="rounded-xl bg-zinc-50 px-3 py-2.5">
-            <p className="text-[11px] text-zinc-500">
-              {pricing.domainType === "paid" ? "1º mês lojista" : "Lojista paga"}
-            </p>
+            <p className="text-[11px] text-zinc-500">Seu lucro mensal</p>
             <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-zinc-900">
-              {formatBRLFromCentavos(pricing.firstMonthCentavos)}
-              {pricing.domainType === "paid" ? (
-                <span className="text-[11px] font-normal text-zinc-500">
-                  {" "}
-                  → {formatBRLFromCentavos(pricing.monthlyCentavos)}/mês
-                </span>
-              ) : (
-                <span className="text-[11px] font-normal text-zinc-500">
-                  /mês
-                </span>
+              {formatBRLFromCentavos(
+                Math.round(COMISSAO_MENSAL_RECORRENTE_REAIS * 100),
               )}
+              <span className="text-[11px] font-normal text-zinc-500">
+                {" "}
+                eterno (R$&nbsp;{PLATFORM_SHARE_MENSAL_REAIS}+
+                {COMISSAO_MENSAL_RECORRENTE_REAIS})
+              </span>
             </p>
           </div>
-        ) : null}
+        ) : (
+          <div className="rounded-xl bg-zinc-50 px-3 py-2.5 sm:col-span-2">
+            <p className="text-[11px] text-zinc-500">
+              Mensalidade travada · afiliado R$&nbsp;
+              {COMISSAO_MENSAL_RECORRENTE_REAIS}/mês eterno
+            </p>
+            <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-zinc-900">
+              {formatBRLFromCentavos(pricing.monthlyCentavos)}
+              <span className="text-[11px] font-normal text-zinc-500">
+                /mês
+              </span>
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

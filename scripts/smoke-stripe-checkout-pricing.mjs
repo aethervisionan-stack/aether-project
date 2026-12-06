@@ -1,6 +1,5 @@
 /**
- * Live Stripe smoke: create (then expire) subscription Checkout sessions
- * for free (recurring only) and paid (recurring + R$50 one-time) paths.
+ * Live Stripe smoke: locked R$70 recurring + optional one-time setup.
  */
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -29,32 +28,35 @@ if (!key || /placeholder|xxx|sua_/i.test(key)) {
 }
 
 const stripe = new Stripe(key, { apiVersion: "2025-02-24.acacia" });
+const stripePriceId = String(process.env.STRIPE_PRICE_ID || "").trim();
 
-async function createSession(domainType, customMonthlyPrice) {
+async function createSession(domainType, setupFee) {
   const pricing = resolveAffiliateCustomPricing({
     domainType,
-    customMonthlyPrice,
+    setupFee,
   });
-  const monthly = {
-    quantity: 1,
-    price_data: {
-      currency: "brl",
-      unit_amount: pricing.monthlyCentavos,
-      recurring: { interval: "month" },
-      product_data: {
-        name: `Smoke mensalidade ${pricing.customMonthlyPrice}`,
-      },
-    },
-  };
+  const monthly = stripePriceId
+    ? { quantity: 1, price: stripePriceId }
+    : {
+        quantity: 1,
+        price_data: {
+          currency: "brl",
+          unit_amount: pricing.monthlyCentavos,
+          recurring: { interval: "month" },
+          product_data: {
+            name: `Smoke mensalidade R$70`,
+          },
+        },
+      };
   const line_items =
-    pricing.domainType === "paid"
+    pricing.setupFee > 0
       ? [
           {
             quantity: 1,
             price_data: {
               currency: "brl",
-              unit_amount: pricing.domainFeeCentavos,
-              product_data: { name: "Smoke taxa domínio R$50" },
+              unit_amount: pricing.setupFeeCentavos,
+              product_data: { name: `Smoke implantação R$${pricing.setupFee}` },
             },
           },
           monthly,
@@ -67,18 +69,22 @@ async function createSession(domainType, customMonthlyPrice) {
     allowed_payment_method_types: ["card"],
     line_items,
     metadata: {
-      smoke: "custom-pricing",
+      smoke: "setup-fee-pricing",
       ref_code: "SMOKE-TEST",
       domain_type: pricing.domainType,
+      setup_fee: String(pricing.setupFee),
       affiliate_monthly_profit: String(pricing.affiliateMonthlyProfit),
-      custom_monthly_price: String(pricing.customMonthlyPrice),
+      affiliate_setup_profit: String(pricing.affiliateSetupProfit),
+      custom_monthly_price: "70",
     },
     subscription_data: {
       metadata: {
         ref_code: "SMOKE-TEST",
         domain_type: pricing.domainType,
+        setup_fee: String(pricing.setupFee),
         affiliate_monthly_profit: String(pricing.affiliateMonthlyProfit),
-        custom_monthly_price: String(pricing.customMonthlyPrice),
+        affiliate_setup_profit: String(pricing.affiliateSetupProfit),
+        custom_monthly_price: "70",
       },
     },
     success_url: "https://example.com/success",
@@ -91,36 +97,45 @@ async function createSession(domainType, customMonthlyPrice) {
     /* ignore expire errors */
   }
 
+  const amounts = line_items.map((l) =>
+    l.price_data ? l.price_data.unit_amount : stripePriceId ? "price_id" : null,
+  );
+
   return {
     domainType: pricing.domainType,
-    customMonthlyPrice: pricing.customMonthlyPrice,
+    setupFee: pricing.setupFee,
     affiliateMonthlyProfit: pricing.affiliateMonthlyProfit,
+    affiliateSetupProfit: pricing.affiliateSetupProfit,
     sessionId: session.id,
     url: Boolean(session.url),
     lineItemCount: line_items.length,
-    amounts: line_items.map((l) => l.price_data.unit_amount),
-    hasRecurring: line_items.some((l) => l.price_data.recurring),
-    hasOneTime: line_items.some((l) => !l.price_data.recurring),
+    amounts,
+    hasRecurring: line_items.some(
+      (l) => l.price || l.price_data?.recurring,
+    ),
+    hasOneTime: line_items.some((l) => l.price_data && !l.price_data.recurring),
   };
 }
 
-const free = await createSession("free", 100);
-const paid = await createSession("paid", 100);
+const free = await createSession("free", 0);
+const paid = await createSession("paid", 150);
 
 const ok =
   free.lineItemCount === 1 &&
   free.hasRecurring &&
   !free.hasOneTime &&
-  free.affiliateMonthlyProfit === 30 &&
+  free.affiliateMonthlyProfit === 20 &&
+  free.affiliateSetupProfit === 0 &&
   paid.lineItemCount === 2 &&
   paid.hasRecurring &&
   paid.hasOneTime &&
-  paid.amounts.includes(5000) &&
-  paid.amounts.includes(10000) &&
-  paid.affiliateMonthlyProfit === 30 &&
+  paid.amounts.includes(15000) &&
+  (paid.amounts.includes(7000) || Boolean(stripePriceId)) &&
+  paid.affiliateMonthlyProfit === 20 &&
+  paid.affiliateSetupProfit === 100 &&
   free.url &&
   paid.url;
 
-console.log(JSON.stringify({ free, paid, ok }, null, 2));
+console.log(JSON.stringify({ free, paid, ok, stripePriceId: Boolean(stripePriceId) }, null, 2));
 console.log(ok ? "SMOKE_STRIPE_LIVE_OK" : "SMOKE_STRIPE_LIVE_FAIL");
 process.exit(ok ? 0 : 1);

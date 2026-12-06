@@ -42,70 +42,115 @@ export const BONUS_INDICACAO_CENTAVOS = 1_500;
 export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
 
 /**
- * Monthly maintenance after 30-day trial (same for both paths).
- * R$ 70,00 = platform floor. Affiliate keeps 100% of (mensalidadeCobrada − 70).
+ * Recurring subscription is ALWAYS R$ 70,00 / month.
+ * Split: R$ 50 platform + R$ 20 eternal affiliate.
+ * Affiliate cannot change monthly price — only the setup (implantação) fee.
  */
 export const PRECO_MENSAL_CENTAVOS = 7_000;
 
-/** Platform floor in reais (mensalidade mínima cobrada do lojista). */
+/** Locked mensalidade charged to the merchant (reais). */
 export const PLATFORM_FLOOR_MENSAL_REAIS = 70;
 
-/** One-time paid-domain setup fee (Registro.br etc.) — R$ 50,00 */
+/** Platform share of every recurring month (R$ 50,00). */
+export const PLATFORM_SHARE_MENSAL_REAIS = 50;
+export const PLATFORM_SHARE_MENSAL_CENTAVOS = 5_000;
+
+/** Affiliate eternal recurring commission (R$ 20,00). */
+export const COMISSAO_MENSAL_RECORRENTE_REAIS = 20;
+export const COMISSAO_MENSAL_RECORRENTE_CENTAVOS = 2_000;
+
+/**
+ * Paid-domain platform cost floor (Registro.br etc.) — R$ 50,00.
+ * Affiliate keeps setup − 50 on paid domains; 100% of setup on free.
+ */
 export const DOMAIN_SETUP_FEE_REAIS = 50;
 export const DOMAIN_SETUP_FEE_CENTAVOS = 5_000;
+export const SETUP_FLOOR_FREE_REAIS = 0;
+export const SETUP_FLOOR_PAID_REAIS = DOMAIN_SETUP_FEE_REAIS;
 
-/** Default example mensalidade for calculator / training: R$ 100 → R$ 30 profit */
-export const DEFAULT_MENSALIDADE_COBRADA_REAIS = 100;
+/** Default setup examples for calculator / tools. */
+export const DEFAULT_SETUP_FEE_FREE_REAIS = 0;
+export const DEFAULT_SETUP_FEE_PAID_REAIS = 50;
+
+/**
+ * @deprecated Monthly is locked at R$70 — kept as alias for call sites.
+ */
+export const DEFAULT_MENSALIDADE_COBRADA_REAIS = PLATFORM_FLOOR_MENSAL_REAIS;
 
 /** localStorage key for partner pricing prefs on /parceiros */
 export const AFILIADO_PRICING_PREFS_KEY = "afiliado_pricing_prefs";
 
-/** Affiliate domain type for customizable pricing (maps to TipoDominio). */
+/** Affiliate domain type for setup pricing (maps to TipoDominio). */
 export type AffiliateDomainType = "free" | "paid";
 
-/**
- * Legacy fixed R$ 20 when no custom monthly is set.
- * Prefer affiliateMonthlyProfitReais(customMonthly) for the new model.
- */
-export const COMISSAO_MENSAL_RECORRENTE_CENTAVOS = 2_000;
+/** Platform retention of the R$70 monthly fee (R$50). */
+export const RETENCAO_MENSAL_PLATAFORMA_CENTAVOS = PLATFORM_SHARE_MENSAL_CENTAVOS;
 
-/** Platform share of monthly fee at the R$ 70 floor (R$ 70,00) */
-export const RETENCAO_MENSAL_PLATAFORMA_CENTAVOS = PRECO_MENSAL_CENTAVOS;
-
-/** Backend: Math.max(70, Number(customMonthlyPrice)) */
-export function normalizeMensalidadeCobrada(raw: unknown): number {
-  const n = Number(raw);
-  if (!Number.isFinite(n)) return PLATFORM_FLOOR_MENSAL_REAIS;
-  return Math.max(PLATFORM_FLOOR_MENSAL_REAIS, Math.round(n * 100) / 100);
+/** Mensalidade is locked — always returns R$70. */
+export function normalizeMensalidadeCobrada(_raw?: unknown): number {
+  return PLATFORM_FLOOR_MENSAL_REAIS;
 }
 
-/** Affiliate recurring profit in reais: 100% of (mensalidadeCobrada − 70). */
-export function affiliateMonthlyProfitReais(mensalidadeCobrada: unknown): number {
-  return Math.max(
-    0,
-    normalizeMensalidadeCobrada(mensalidadeCobrada) - PLATFORM_FLOOR_MENSAL_REAIS,
-  );
+/** Setup fee floor: free ≥ 0, paid ≥ 50. */
+export function setupFeeFloorReais(domainType: AffiliateDomainType): number {
+  return domainType === "paid" ? SETUP_FLOOR_PAID_REAIS : SETUP_FLOOR_FREE_REAIS;
+}
+
+export function normalizeSetupFee(
+  raw: unknown,
+  domainType: AffiliateDomainType,
+): number {
+  const floor = setupFeeFloorReais(domainType);
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return floor;
+  return Math.max(floor, Math.round(n * 100) / 100);
+}
+
+/** Affiliate recurring profit is always R$20 (locked monthly). */
+export function affiliateMonthlyProfitReais(_mensalidadeCobrada?: unknown): number {
+  return COMISSAO_MENSAL_RECORRENTE_REAIS;
 }
 
 export function affiliateMonthlyProfitCentavos(
-  mensalidadeCobrada: unknown,
+  _mensalidadeCobrada?: unknown,
 ): number {
-  return Math.round(affiliateMonthlyProfitReais(mensalidadeCobrada) * 100);
+  return COMISSAO_MENSAL_RECORRENTE_CENTAVOS;
 }
 
 /**
- * Free: first month = mensalidade (≥70).
- * Paid: first month = mensalidade + 50 domain setup (floor 120), then mensalidade.
+ * Free: affiliate keeps 100% of setup.
+ * Paid: affiliate keeps setup − 50 (platform domain cost).
  */
-export function firstMonthPriceReais(
-  mensalidadeCobrada: unknown,
+export function affiliateSetupProfitReais(
+  setupFee: unknown,
   domainType: AffiliateDomainType,
 ): number {
-  const monthly = normalizeMensalidadeCobrada(mensalidadeCobrada);
+  const setup = normalizeSetupFee(setupFee, domainType);
   if (domainType === "paid") {
-    return Math.max(120, monthly + DOMAIN_SETUP_FEE_REAIS);
+    return Math.max(0, setup - SETUP_FLOOR_PAID_REAIS);
   }
-  return monthly;
+  return setup;
+}
+
+export function affiliateSetupProfitCentavos(
+  setupFee: unknown,
+  domainType: AffiliateDomainType,
+): number {
+  return Math.round(affiliateSetupProfitReais(setupFee, domainType) * 100);
+}
+
+/**
+ * First payment = 70 + setup.
+ * Free floor setup 0 → first ≥ 70.
+ * Paid floor setup 50 → first ≥ 120.
+ */
+export function firstMonthPriceReais(
+  setupFee: unknown,
+  domainType: AffiliateDomainType,
+): number {
+  return (
+    PLATFORM_FLOOR_MENSAL_REAIS + normalizeSetupFee(setupFee, domainType)
+  );
 }
 
 export function parseAffiliateDomainType(raw: unknown): AffiliateDomainType {
@@ -145,42 +190,66 @@ export function tipoDominioToDomainType(
 
 export type AffiliatePricingSnapshot = {
   domainType: AffiliateDomainType;
-  /** mensalidadeCobrada in reais (≥ 70) */
+  /** One-time setup / implantação fee in reais */
+  setupFee: number;
+  /** Locked mensalidade in reais (always 70) */
   customMonthlyPrice: number;
-  /** first month total in reais */
+  /** First payment = 70 + setup */
   firstMonthPrice: number;
-  /** platform keeps this of every recurring month */
+  /** Merchant monthly charge (70) */
   platformFloorReais: number;
-  /** affiliate profit per renewal */
+  /** Platform keeps R$50 of every renewal */
+  platformShareReais: number;
+  /** Affiliate recurring profit (always R$20) */
   affiliateMonthlyProfit: number;
+  /** Affiliate keeps this of the setup fee */
+  affiliateSetupProfit: number;
   tipoDominio: TipoDominio;
   monthlyCentavos: number;
   firstMonthCentavos: number;
+  setupFeeCentavos: number;
+  /** Alias of setupFeeCentavos (Stripe one-time line) */
   domainFeeCentavos: number;
 };
 
 export function resolveAffiliateCustomPricing(opts: {
+  setupFee?: unknown;
+  setup_fee?: unknown;
+  /** @deprecated ignored — monthly locked at 70 */
   customMonthlyPrice?: unknown;
+  custom_monthly_price?: unknown;
   domainType?: unknown;
+  domain_type?: unknown;
 }): AffiliatePricingSnapshot {
-  const domainType = parseAffiliateDomainType(opts.domainType);
-  const customMonthlyPrice = normalizeMensalidadeCobrada(
-    opts.customMonthlyPrice ?? DEFAULT_MENSALIDADE_COBRADA_REAIS,
+  const domainType = parseAffiliateDomainType(
+    opts.domainType ?? opts.domain_type,
   );
-  const firstMonthPrice = firstMonthPriceReais(customMonthlyPrice, domainType);
-  const affiliateMonthlyProfit =
-    affiliateMonthlyProfitReais(customMonthlyPrice);
+  const setupRaw =
+    opts.setupFee ??
+    opts.setup_fee ??
+    (domainType === "paid"
+      ? DEFAULT_SETUP_FEE_PAID_REAIS
+      : DEFAULT_SETUP_FEE_FREE_REAIS);
+  const setupFee = normalizeSetupFee(setupRaw, domainType);
+  const customMonthlyPrice = PLATFORM_FLOOR_MENSAL_REAIS;
+  const firstMonthPrice = customMonthlyPrice + setupFee;
+  const affiliateMonthlyProfit = COMISSAO_MENSAL_RECORRENTE_REAIS;
+  const affiliateSetupProfit = affiliateSetupProfitReais(setupFee, domainType);
+  const setupFeeCentavos = Math.round(setupFee * 100);
   return {
     domainType,
+    setupFee,
     customMonthlyPrice,
     firstMonthPrice,
     platformFloorReais: PLATFORM_FLOOR_MENSAL_REAIS,
+    platformShareReais: PLATFORM_SHARE_MENSAL_REAIS,
     affiliateMonthlyProfit,
+    affiliateSetupProfit,
     tipoDominio: domainTypeToTipoDominio(domainType),
-    monthlyCentavos: Math.round(customMonthlyPrice * 100),
+    monthlyCentavos: PRECO_MENSAL_CENTAVOS,
     firstMonthCentavos: Math.round(firstMonthPrice * 100),
-    domainFeeCentavos:
-      domainType === "paid" ? DOMAIN_SETUP_FEE_CENTAVOS : 0,
+    setupFeeCentavos,
+    domainFeeCentavos: setupFeeCentavos,
   };
 }
 
@@ -188,33 +257,49 @@ export function formatAffiliatePricingWhatsApp(
   pricing: AffiliatePricingSnapshot,
 ): string {
   const mensal = formatBRLFromCentavos(pricing.monthlyCentavos);
-  if (pricing.domainType === "paid") {
-    const first = formatBRLFromCentavos(pricing.firstMonthCentavos);
-    return `primeiro mês ${first} (mensalidade ${mensal} + taxa domínio R$ 50), depois ${mensal}/mês · 0% por pedido`;
+  if (pricing.setupFee <= 0) {
+    return pricing.domainType === "paid"
+      ? `primeiro mês ${formatBRLFromCentavos(pricing.firstMonthCentavos)} (mensalidade ${mensal} + implantação mínima R$ 50), depois ${mensal}/mês · 0% por pedido`
+      : `mensalidade ${mensal}/mês no subdomínio grátis · 0% por pedido`;
   }
-  return `mensalidade ${mensal}/mês no subdomínio grátis · 0% por pedido`;
+  const first = formatBRLFromCentavos(pricing.firstMonthCentavos);
+  const setup = formatBRLFromCentavos(pricing.setupFeeCentavos);
+  if (pricing.domainType === "paid") {
+    return `primeiro mês ${first} (mensalidade ${mensal} + implantação ${setup}), depois ${mensal}/mês · 0% por pedido`;
+  }
+  return `primeiro mês ${first} (${mensal} + implantação ${setup}), depois ${mensal}/mês no subdomínio grátis · 0% por pedido`;
 }
 
 export type AfiliadoPricingPrefs = {
   domainType: AffiliateDomainType;
+  setupFee: number;
+  /** @deprecated always 70 — kept for older localStorage readers */
   customMonthlyPrice: number;
 };
 
 export function readAfiliadoPricingPrefsClient(): AfiliadoPricingPrefs {
+  const fallbackDomain: AffiliateDomainType = "free";
   const fallback: AfiliadoPricingPrefs = {
-    domainType: "free",
-    customMonthlyPrice: DEFAULT_MENSALIDADE_COBRADA_REAIS,
+    domainType: fallbackDomain,
+    setupFee: DEFAULT_SETUP_FEE_FREE_REAIS,
+    customMonthlyPrice: PLATFORM_FLOOR_MENSAL_REAIS,
   };
   if (typeof window === "undefined") return fallback;
   try {
     const raw = window.localStorage.getItem(AFILIADO_PRICING_PREFS_KEY);
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<AfiliadoPricingPrefs>;
+    const parsed = JSON.parse(raw) as Partial<AfiliadoPricingPrefs> & {
+      customMonthlyPrice?: number;
+    };
+    const domainType = parseAffiliateDomainType(parsed.domainType);
+    const setupFee = normalizeSetupFee(
+      parsed.setupFee ?? setupFeeFloorReais(domainType),
+      domainType,
+    );
     return {
-      domainType: parseAffiliateDomainType(parsed.domainType),
-      customMonthlyPrice: normalizeMensalidadeCobrada(
-        parsed.customMonthlyPrice,
-      ),
+      domainType,
+      setupFee,
+      customMonthlyPrice: PLATFORM_FLOOR_MENSAL_REAIS,
     };
   } catch {
     return fallback;
@@ -224,14 +309,17 @@ export function readAfiliadoPricingPrefsClient(): AfiliadoPricingPrefs {
 export function persistAfiliadoPricingPrefsClient(
   prefs: Partial<AfiliadoPricingPrefs>,
 ): AfiliadoPricingPrefs {
+  const current = readAfiliadoPricingPrefsClient();
+  const domainType = parseAffiliateDomainType(
+    prefs.domainType ?? current.domainType,
+  );
   const next: AfiliadoPricingPrefs = {
-    domainType: parseAffiliateDomainType(
-      prefs.domainType ?? readAfiliadoPricingPrefsClient().domainType,
+    domainType,
+    setupFee: normalizeSetupFee(
+      prefs.setupFee ?? current.setupFee,
+      domainType,
     ),
-    customMonthlyPrice: normalizeMensalidadeCobrada(
-      prefs.customMonthlyPrice ??
-        readAfiliadoPricingPrefsClient().customMonthlyPrice,
-    ),
+    customMonthlyPrice: PLATFORM_FLOOR_MENSAL_REAIS,
   };
   if (typeof window !== "undefined") {
     try {

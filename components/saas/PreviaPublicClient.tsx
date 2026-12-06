@@ -109,21 +109,14 @@ export function PreviaPublicClient({
         domainType:
           content.domain_type ||
           tipoDominioToDomainType(content.tipo_dominio),
-        customMonthlyPrice:
-          content.custom_monthly_price > 0
-            ? content.custom_monthly_price
-            : 70,
+        setupFee: content.setup_fee,
       }),
-    [
-      content.domain_type,
-      content.tipo_dominio,
-      content.custom_monthly_price,
-    ],
+    [content.domain_type, content.tipo_dominio, content.setup_fee],
   );
 
   const priceBarLabel = useMemo(() => {
     const mensal = formatBRLFromCentavos(affiliatePricing.monthlyCentavos);
-    if (affiliatePricing.domainType === "paid") {
+    if (affiliatePricing.setupFee > 0) {
       const first = formatBRLFromCentavos(affiliatePricing.firstMonthCentavos);
       return `1º mês ${first} · depois ${mensal}/mês · 0% por pedido`;
     }
@@ -131,7 +124,7 @@ export function PreviaPublicClient({
   }, [affiliatePricing]);
 
   const ctaPriceLabel = useMemo(() => {
-    if (affiliatePricing.domainType === "paid") {
+    if (affiliatePricing.setupFee > 0) {
       return `🚀 Publicar Loja Oficial (${formatBRLFromCentavos(affiliatePricing.firstMonthCentavos)} no 1º mês)`;
     }
     return `🚀 Publicar Loja Oficial e Ativar Pix (${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês)`;
@@ -297,7 +290,7 @@ export function PreviaPublicClient({
             nomeEmpresa: site.nome_empresa,
             afiliado_ref: afiliadoRef || undefined,
             domainType: affiliatePricing.domainType,
-            customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+            setupFee: affiliatePricing.setupFee,
             tipo_dominio: affiliatePricing.tipoDominio,
           }),
         });

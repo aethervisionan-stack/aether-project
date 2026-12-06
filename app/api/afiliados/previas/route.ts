@@ -49,6 +49,8 @@ export async function POST(request: Request) {
       cidade?: string;
       domainType?: string;
       domain_type?: string;
+      setupFee?: number | string;
+      setup_fee?: number | string;
       customMonthlyPrice?: number | string;
       custom_monthly_price?: number | string;
     };
@@ -72,8 +74,7 @@ export async function POST(request: Request) {
       whatsapp: body.whatsapp,
       cidade: body.cidade,
       domainType: body.domainType || body.domain_type,
-      customMonthlyPrice:
-        body.customMonthlyPrice ?? body.custom_monthly_price,
+      setupFee: body.setupFee ?? body.setup_fee,
     });
 
     return NextResponse.json({

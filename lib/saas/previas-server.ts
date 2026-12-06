@@ -85,6 +85,9 @@ export async function createPreviaRapida(opts: {
   heroPhotoUrl?: string;
   domainType?: "free" | "paid" | string;
   domain_type?: "free" | "paid" | string;
+  setupFee?: number | string;
+  setup_fee?: number | string;
+  /** @deprecated ignored — monthly locked at 70 */
   customMonthlyPrice?: number | string;
   custom_monthly_price?: number | string;
 }): Promise<{
@@ -107,13 +110,12 @@ export async function createPreviaRapida(opts: {
 
   const pricing = resolveAffiliateCustomPricing({
     domainType: opts.domainType || opts.domain_type || "free",
-    customMonthlyPrice:
-      opts.customMonthlyPrice ?? opts.custom_monthly_price ?? 100,
+    setupFee: opts.setupFee ?? opts.setup_fee,
   });
   const comissaoCentavos =
-    affiliateMonthlyProfitCentavos(pricing.customMonthlyPrice) ||
+    affiliateMonthlyProfitCentavos() ||
     (await resolveComissaoDinamicaParaRef(afiliadoRef)) ||
-    3_000;
+    2_000;
   const nichoId = parseNichoPreviaId(opts.nichoId);
   const previaSlug = makePreviaSlug(nomeEmpresa);
   const paletaPreset: PaletaPreset | undefined = isPaletaPreset(opts.paletaPreset)
@@ -137,8 +139,10 @@ export async function createPreviaRapida(opts: {
     comissaoCentavos,
     previaSlug,
     domainType: pricing.domainType,
+    setupFee: pricing.setupFee,
     customMonthlyPrice: pricing.customMonthlyPrice,
     firstMonthPrice: pricing.firstMonthPrice,
+    affiliateSetupProfit: pricing.affiliateSetupProfit,
     catalogoOverride: opts.catalogoOverride,
     heroPhotoUrl: opts.heroPhotoUrl,
   });
@@ -161,8 +165,10 @@ export async function createPreviaRapida(opts: {
   const conteudoWithPricing = {
     ...built.conteudo,
     domain_type: pricing.domainType,
+    setup_fee: pricing.setupFee,
     custom_monthly_price: pricing.customMonthlyPrice,
     first_month_price: pricing.firstMonthPrice,
+    affiliate_setup_profit: pricing.affiliateSetupProfit,
     tipo_dominio: pricing.tipoDominio,
     comissao_afiliado_centavos: comissaoCentavos,
   };
@@ -177,6 +183,7 @@ export async function createPreviaRapida(opts: {
     imagens_urls: imagensUrls,
     status_pagamento: STATUS_PREVIA,
     domain_type: pricing.domainType,
+    setup_fee: pricing.setupFee,
     custom_monthly_price: pricing.customMonthlyPrice,
     first_month_price: pricing.firstMonthPrice,
   };
@@ -196,6 +203,7 @@ export async function createPreviaRapida(opts: {
     const msg = String(error.message || "").toLowerCase();
     const missingPricingCols =
       msg.includes("domain_type") ||
+      msg.includes("setup_fee") ||
       msg.includes("custom_monthly_price") ||
       msg.includes("first_month_price") ||
       msg.includes("schema cache") ||
@@ -203,11 +211,13 @@ export async function createPreviaRapida(opts: {
     if (missingPricingCols) {
       const {
         domain_type: _dt,
+        setup_fee: _sf,
         custom_monthly_price: _cm,
         first_month_price: _fm,
         ...withoutCols
       } = baseInsert;
       void _dt;
+      void _sf;
       void _cm;
       void _fm;
       const retry = await supabase

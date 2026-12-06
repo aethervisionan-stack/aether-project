@@ -5,9 +5,12 @@ import {
   cancelSiteSubscription,
 } from "@/lib/saas/activate-site";
 import {
-  DOMAIN_SETUP_FEE_CENTAVOS,
-  PLATFORM_FLOOR_MENSAL_REAIS,
+  COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+  COMISSAO_MENSAL_RECORRENTE_REAIS,
+  PRECO_MENSAL_CENTAVOS,
+  affiliateSetupProfitCentavos,
   normalizeAfiliadoCodigo,
+  parseAffiliateDomainType,
 } from "@/lib/saas/afiliados";
 import { creditComissaoMensalRecorrente } from "@/lib/saas/afiliados-server";
 import { getStripe } from "@/lib/saas/stripe";
@@ -38,12 +41,10 @@ function metaDominio(obj: { metadata?: Stripe.Metadata | null }): string {
 }
 
 /**
- * Recurring portion of an invoice in reais (excludes one-time domain fee).
- * comissao = max(0, valorRecorrentePago − 70).
+ * One-time setup portion of an invoice in centavos (excludes recurring R$70).
  */
-function valorRecorrentePagoReais(invoice: Stripe.Invoice): number {
+function setupFeePaidCentavos(invoice: Stripe.Invoice): number {
   const lines = invoice.lines?.data || [];
-  let recurringCentavos = 0;
   let oneTimeCentavos = 0;
   for (const line of lines) {
     const amount = Number(line.amount) || 0;
@@ -51,19 +52,13 @@ function valorRecorrentePagoReais(invoice: Stripe.Invoice): number {
       (line as { price?: { recurring?: unknown } | null }).price?.recurring ||
         (line as { plan?: unknown }).plan,
     );
-    if (recurring) recurringCentavos += amount;
-    else oneTimeCentavos += amount;
+    if (!recurring && amount > 0) oneTimeCentavos += amount;
   }
-  if (recurringCentavos > 0) return recurringCentavos / 100;
-
-  // Fallback: strip known domain setup fee from total paid
+  if (oneTimeCentavos > 0) return oneTimeCentavos;
+  // Fallback: amount_paid − 7000 when first invoice bundled setup
   const paid = Number(invoice.amount_paid) || 0;
-  const withoutDomain = Math.max(0, paid - (oneTimeCentavos || DOMAIN_SETUP_FEE_CENTAVOS));
-  // If invoice was monthly-only, paid is the recurring amount
-  if (oneTimeCentavos <= 0 && paid > 0 && paid !== DOMAIN_SETUP_FEE_CENTAVOS) {
-    return paid / 100;
-  }
-  return withoutDomain / 100;
+  if (paid > PRECO_MENSAL_CENTAVOS) return paid - PRECO_MENSAL_CENTAVOS;
+  return 0;
 }
 
 async function dispatch99(origin: string, orderId: string): Promise<unknown> {
@@ -241,24 +236,10 @@ export async function POST(request: Request) {
         if (!fromSub) {
           return NextResponse.json({ received: true, ignored: "no siteId" });
         }
-        let customMonthlyFromMeta = 0;
-        if (subscription?.metadata?.custom_monthly_price) {
-          customMonthlyFromMeta = Number(
-            subscription.metadata.custom_monthly_price,
-          );
-        }
-        if (
-          !customMonthlyFromMeta &&
-          subDetails?.metadata?.custom_monthly_price
-        ) {
-          customMonthlyFromMeta = Number(
-            subDetails.metadata.custom_monthly_price,
-          );
-        }
 
         const result = await activateSiteAfterPayment({ siteId: fromSub });
 
-        // comissao = max(0, valorRecorrentePago − 70); exclude one-time domain fee.
+        // +R$20 every paid recurring invoice + setup profit on first invoice.
         // Idempotent via partner_commissions UNIQUE(invoice_id).
         let commission:
           | Awaited<ReturnType<typeof creditComissaoMensalRecorrente>>
@@ -269,9 +250,26 @@ export async function POST(request: Request) {
         const isSubscriptionInvoice =
           billingReason === "subscription_cycle" ||
           billingReason === "subscription_create";
+        const isFirstInvoice = billingReason === "subscription_create";
 
-        let siteCustomMonthly = 0;
-        if (!refCode && fromSub) {
+        let setupProfitCentavos = 0;
+        let domainTypeMeta = parseAffiliateDomainType(
+          subscription?.metadata?.domain_type ||
+            subDetails?.metadata?.domain_type ||
+            "",
+        );
+        let setupFeeMeta = Number(
+          subscription?.metadata?.setup_fee ||
+            subDetails?.metadata?.setup_fee ||
+            "",
+        );
+        let setupProfitMeta = Number(
+          subscription?.metadata?.affiliate_setup_profit ||
+            subDetails?.metadata?.affiliate_setup_profit ||
+            "",
+        );
+
+        if (!refCode || !Number.isFinite(setupFeeMeta) || setupFeeMeta < 0) {
           try {
             const supabase = getSupabaseAdmin();
             const { data: siteRow } = await supabase
@@ -283,40 +281,48 @@ export async function POST(request: Request) {
               (siteRow?.conteudo_json as Record<string, unknown>) || {},
               {},
             );
-            refCode = normalizeAfiliadoCodigo(c.afiliado_ref);
-            siteCustomMonthly = Number(c.custom_monthly_price) || 0;
+            if (!refCode) {
+              refCode = normalizeAfiliadoCodigo(c.afiliado_ref);
+            }
+            if (!Number.isFinite(setupFeeMeta) || setupFeeMeta < 0) {
+              setupFeeMeta = Number(c.setup_fee);
+              if (!Number.isFinite(setupFeeMeta)) setupFeeMeta = 0;
+            }
+            if (!domainTypeMeta || domainTypeMeta === "free") {
+              domainTypeMeta = parseAffiliateDomainType(
+                c.domain_type || c.tipo_dominio,
+              );
+            }
+            if (!Number.isFinite(setupProfitMeta) || setupProfitMeta < 0) {
+              setupProfitMeta = Number(c.affiliate_setup_profit);
+            }
           } catch {
             /* ignore lookup errors */
           }
-        } else if (fromSub && !customMonthlyFromMeta) {
-          try {
-            const supabase = getSupabaseAdmin();
-            const { data: siteRow } = await supabase
-              .from("sites")
-              .select("conteudo_json")
-              .eq("id", fromSub)
-              .maybeSingle();
-            const c = withContentDefaults(
-              (siteRow?.conteudo_json as Record<string, unknown>) || {},
-              {},
+        }
+
+        if (isFirstInvoice) {
+          if (Number.isFinite(setupProfitMeta) && setupProfitMeta > 0) {
+            setupProfitCentavos = Math.round(setupProfitMeta * 100);
+          } else if (Number.isFinite(setupFeeMeta) && setupFeeMeta > 0) {
+            setupProfitCentavos = affiliateSetupProfitCentavos(
+              setupFeeMeta,
+              domainTypeMeta,
             );
-            siteCustomMonthly = Number(c.custom_monthly_price) || 0;
-          } catch {
-            /* ignore */
+          } else {
+            const paidSetup = setupFeePaidCentavos(invoice);
+            if (paidSetup > 0) {
+              setupProfitCentavos = affiliateSetupProfitCentavos(
+                paidSetup / 100,
+                domainTypeMeta,
+              );
+            }
           }
         }
 
-        const valorRecorrente =
-          valorRecorrentePagoReais(invoice) ||
-          (Number.isFinite(customMonthlyFromMeta) && customMonthlyFromMeta > 0
-            ? customMonthlyFromMeta
-            : 0) ||
-          (siteCustomMonthly > 0 ? siteCustomMonthly : 0);
-        const comissaoReais = Math.max(
-          0,
-          valorRecorrente - PLATFORM_FLOOR_MENSAL_REAIS,
-        );
-        const comissaoCentavos = Math.round(comissaoReais * 100);
+        const comissaoCentavos =
+          COMISSAO_MENSAL_RECORRENTE_CENTAVOS +
+          (isFirstInvoice ? Math.max(0, setupProfitCentavos) : 0);
 
         if (
           isSubscriptionInvoice &&
@@ -346,8 +352,11 @@ export async function POST(request: Request) {
           siteId: fromSub,
           status_pagamento: result.site.status_pagamento,
           ref_code: refCode || undefined,
-          valor_recorrente_pago: valorRecorrente,
-          affiliate_monthly_profit: comissaoReais,
+          affiliate_monthly_profit: COMISSAO_MENSAL_RECORRENTE_REAIS,
+          affiliate_setup_profit: isFirstInvoice
+            ? setupProfitCentavos / 100
+            : 0,
+          commission_centavos: comissaoCentavos,
           commission,
         });
       }

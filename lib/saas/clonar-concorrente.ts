@@ -710,6 +710,8 @@ export async function clonarConcorrente(opts: {
   /** Prefer scraped/Gemini dish photos; Unsplash only as last resort. */
   manterFotosReais?: boolean;
   domainType?: string;
+  setupFee?: number | string;
+  /** @deprecated ignored — monthly locked at 70 */
   customMonthlyPrice?: number | string;
 }): Promise<ClonarConcorrenteResult> {
   let url = String(opts.concorrenteUrl || "").trim();
@@ -822,7 +824,7 @@ export async function clonarConcorrente(opts: {
 
   const pricing = resolveAffiliateCustomPricing({
     domainType: opts.domainType || "free",
-    customMonthlyPrice: opts.customMonthlyPrice ?? 100,
+    setupFee: opts.setupFee,
   });
 
   const { previa } = await createPreviaRapida({
@@ -834,7 +836,7 @@ export async function clonarConcorrente(opts: {
     cidade,
     heroPhotoUrl: bannerUrl,
     domainType: pricing.domainType,
-    customMonthlyPrice: pricing.customMonthlyPrice,
+    setupFee: pricing.setupFee,
     catalogoOverride: itens.map((item) => ({
       nome: item.nome,
       preco: item.preco,

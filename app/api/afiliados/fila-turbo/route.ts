@@ -43,6 +43,8 @@ export async function POST(request: Request) {
       nichoPadrao?: string;
       domainType?: string;
       domain_type?: string;
+      setupFee?: number | string;
+      setup_fee?: number | string;
       customMonthlyPrice?: number | string;
       custom_monthly_price?: number | string;
     };
@@ -70,8 +72,7 @@ export async function POST(request: Request) {
     const refCode = String(body.refCode || "").trim() || undefined;
     const pricing = resolveAffiliateCustomPricing({
       domainType: body.domainType || body.domain_type || "free",
-      customMonthlyPrice:
-        body.customMonthlyPrice ?? body.custom_monthly_price ?? 100,
+      setupFee: body.setupFee ?? body.setup_fee,
     });
     const precoLabel = formatAffiliatePricingWhatsApp(pricing);
 
@@ -123,7 +124,7 @@ export async function POST(request: Request) {
               telefone,
               nicho,
               domainType: pricing.domainType,
-              customMonthlyPrice: pricing.customMonthlyPrice,
+              setupFee: pricing.setupFee,
             });
             previewUrl = absolutePreviaUrl(previa.link_previa, origin);
             previaSlug = previa.slug;
@@ -139,7 +140,7 @@ export async function POST(request: Request) {
             telefone,
             nicho,
             domainType: pricing.domainType,
-            customMonthlyPrice: pricing.customMonthlyPrice,
+            setupFee: pricing.setupFee,
           });
           previewUrl = absolutePreviaUrl(previa.link_previa, origin);
           previaSlug = previa.slug;
@@ -225,7 +226,7 @@ async function createHunterPrevia(opts: {
   telefone?: string;
   nicho?: string;
   domainType?: string;
-  customMonthlyPrice?: number;
+  setupFee?: number;
 }) {
   const nichoId = parseNichoPreviaId(opts.nicho);
   const nicheMeta = NICHOS_PREVIA.find((n) => n.id === nichoId);
@@ -244,7 +245,7 @@ async function createHunterPrevia(opts: {
     whatsapp: opts.telefone || undefined,
     cidade: opts.cidade,
     domainType: opts.domainType,
-    customMonthlyPrice: opts.customMonthlyPrice,
+    setupFee: opts.setupFee,
   });
   return previa;
 }

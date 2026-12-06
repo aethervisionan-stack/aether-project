@@ -28,6 +28,8 @@ export async function POST(request: Request) {
       refCode?: string;
       manterFotosReais?: boolean;
       domainType?: string;
+      setupFee?: number | string;
+      setup_fee?: number | string;
       customMonthlyPrice?: number | string;
     };
 
@@ -57,7 +59,7 @@ export async function POST(request: Request) {
         refCode: String(body.refCode || "").trim() || undefined,
         manterFotosReais: body.manterFotosReais !== false,
         domainType: body.domainType,
-        customMonthlyPrice: body.customMonthlyPrice,
+        setupFee: body.setupFee ?? body.setup_fee,
       });
 
       return NextResponse.json({
@@ -92,7 +94,7 @@ export async function POST(request: Request) {
             String(body.whatsappTemplate || "").trim() || undefined,
           refCode: String(body.refCode || "").trim() || undefined,
           domainType: body.domainType,
-          customMonthlyPrice: body.customMonthlyPrice,
+          setupFee: body.setupFee ?? body.setup_fee,
         });
         return NextResponse.json({
           ok: true,

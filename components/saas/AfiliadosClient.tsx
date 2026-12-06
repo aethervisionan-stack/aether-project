@@ -59,7 +59,7 @@ const HunterGlobalMap = dynamic(
 import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
-  DEFAULT_MENSALIDADE_COBRADA_REAIS,
+  COMISSAO_MENSAL_RECORRENTE_REAIS,
   displayNomeAfiliado,
   formatAffiliatePricingWhatsApp,
   formatBRLFromCentavos,
@@ -226,9 +226,8 @@ Vi que vocês usam iFood/99Food/cardápio de terceiros. Montei uma prévia próp
 Quer que eu te mostre no celular agora?`;
 
 const VIP_LS_KEY = "afiliado_vip_resgates";
-/** Fallback when pricing prefs not yet hydrated — default example R$100 → R$30 */
-const COMISSAO_ETERNA_REAIS_DEFAULT =
-  DEFAULT_MENSALIDADE_COBRADA_REAIS - PLATFORM_FLOOR_MENSAL_REAIS;
+/** Fallback when pricing prefs not yet hydrated — locked R$20 eternal */
+const COMISSAO_ETERNA_REAIS_DEFAULT = COMISSAO_MENSAL_RECORRENTE_REAIS;
 
 const card = vt.cardFlush;
 const labelMuted = vt.label;
@@ -350,7 +349,7 @@ function buildWhatsAppPreviaMsg(opts: {
   const pricing =
     opts.pricing ||
     resolveAffiliateCustomPricing({
-      customMonthlyPrice: DEFAULT_MENSALIDADE_COBRADA_REAIS,
+      setupFee: 0,
       domainType: "free",
     });
   const preco = formatAffiliatePricingWhatsApp(pricing);
@@ -545,7 +544,6 @@ export function AfiliadosClient() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [lojaNome, setLojaNome] = useState("");
   const [sitesSemana, setSitesSemana] = useState(3);
-  const [mesesEscala, setMesesEscala] = useState(12);
   const [affiliatePricing, setAffiliatePricing] =
     useState<AffiliatePricingSnapshot>(() =>
       resolveAffiliateCustomPricing(readAfiliadoPricingPrefsClient()),
@@ -675,21 +673,29 @@ export function AfiliadosClient() {
 
   const lucroPorLojaReais =
     affiliatePricing.affiliateMonthlyProfit || COMISSAO_ETERNA_REAIS_DEFAULT;
+  const lucroImplantacaoReais = affiliatePricing.affiliateSetupProfit || 0;
 
   const ganhosMes = useMemo(() => {
-    const lojasAtivas = sitesSemana * 4 * mesesEscala;
-    const rendaMensalPassiva = lojasAtivas * lucroPorLojaReais;
-    const total12Meses = rendaMensalPassiva * 12;
     const sitesMes = sitesSemana * 4;
+    const lojasAtivas = sitesMes; // simple: 1 month of closes
+    const rendaMensalPassiva = lojasAtivas * lucroPorLojaReais;
+    const lucroImplantacaoMes = sitesMes * lucroImplantacaoReais;
+    const total12Meses =
+      rendaMensalPassiva * 12 + lucroImplantacaoMes; // implantação once + 12× mensal
     const lucroCentavos = Math.round(lucroPorLojaReais * 100);
     return {
       sitesMes,
       lojasAtivas,
       rendaMensalPassiva,
+      lucroImplantacaoMes,
       total12Meses,
       lucroPorLojaReais,
+      lucroImplantacaoReais,
       rendaMensalLabel: formatBRLFromCentavos(
         Math.round(rendaMensalPassiva * 100),
+      ),
+      implantacaoLabel: formatBRLFromCentavos(
+        Math.round(lucroImplantacaoMes * 100),
       ),
       total12Label: formatBRLFromCentavos(Math.round(total12Meses * 100)),
       label: formatBRLFromCentavos(sitesMes * lucroCentavos),
@@ -697,7 +703,7 @@ export function AfiliadosClient() {
       comissaoLabel: formatBRLFromCentavos(lucroCentavos),
       comissaoLabelDom: formatBRLFromCentavos(lucroCentavos),
     };
-  }, [sitesSemana, mesesEscala, lucroPorLojaReais]);
+  }, [sitesSemana, lucroPorLojaReais, lucroImplantacaoReais]);
 
   const concFiltered = useMemo(() => {
     const estado = concFilterEstado.trim().toLowerCase();
@@ -1220,7 +1226,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   function pricingPayload() {
     return {
       domainType: affiliatePricing.domainType,
-      customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+      setupFee: affiliatePricing.setupFee,
     };
   }
 
@@ -1982,75 +1988,61 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       Calculadora de lucro
                     </h3>
                     <p className="mt-1 text-[13px] text-zinc-500">
-                      Lojas/semana × meses · lucro = mensalidade − R$&nbsp;
-                      {PLATFORM_FLOOR_MENSAL_REAIS} (ex.: R$&nbsp;100 → R$&nbsp;30)
+                      3 controles · mensalidade travada R$&nbsp;
+                      {PLATFORM_FLOOR_MENSAL_REAIS} (R$&nbsp;50 plataforma + R$&nbsp;
+                      {COMISSAO_MENSAL_RECORRENTE_REAIS} afiliado) · só a implantação
+                      é sua
                     </p>
                   </div>
                   <AffiliatePricingSelector
                     value={{
                       domainType: affiliatePricing.domainType,
-                      customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+                      setupFee: affiliatePricing.setupFee,
                     }}
                     onChange={setAffiliatePricing}
-                    compact
                   />
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <label className="block space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={labelMuted}>Lojas fechadas / semana</span>
-                        <span className="text-[14px] font-semibold tabular-nums text-zinc-900">
-                          {sitesSemana}
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={1}
-                        max={15}
-                        step={1}
-                        value={sitesSemana}
-                        onChange={(e) => setSitesSemana(Number(e.target.value))}
-                        className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
-                      />
-                    </label>
-                    <label className="block space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={labelMuted}>Meses de escala</span>
-                        <span className="text-[14px] font-semibold tabular-nums text-zinc-900">
-                          {mesesEscala}
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={1}
-                        max={12}
-                        step={1}
-                        value={mesesEscala}
-                        onChange={(e) => setMesesEscala(Number(e.target.value))}
-                        className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
-                      />
-                    </label>
-                  </div>
+                  <label className="block space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={labelMuted}>
+                        Lojas fechadas / semana
+                      </span>
+                      <span className="text-[14px] font-semibold tabular-nums text-zinc-900">
+                        {sitesSemana}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={15}
+                      step={1}
+                      value={sitesSemana}
+                      onChange={(e) => setSitesSemana(Number(e.target.value))}
+                      className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
+                    />
+                  </label>
                   <div className="grid items-stretch gap-3 sm:grid-cols-3">
                     <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-4">
-                      <p className={labelMuted}>
-                        {formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))}{" "}
-                        /mês por loja
-                      </p>
-                      <p className={`mt-2 text-[22px] font-semibold tabular-nums ${titleTight}`}>
-                        {formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))}
+                      <p className={labelMuted}>Lucro implantação / mês</p>
+                      <p
+                        className={`mt-2 text-[22px] font-semibold tabular-nums ${titleTight}`}
+                      >
+                        {ganhosMes.implantacaoLabel}
                       </p>
                       <p className="mt-1 text-[12px] text-zinc-500">
-                        Mensalidade {formatBRLFromCentavos(affiliatePricing.monthlyCentavos)} − piso R$&nbsp;
-                        {PLATFORM_FLOOR_MENSAL_REAIS}
+                        {ganhosMes.sitesMes} lojas ×{" "}
+                        {formatBRLFromCentavos(
+                          Math.round(lucroImplantacaoReais * 100),
+                        )}
                       </p>
                     </div>
                     <div className="flex h-full flex-col justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4">
                       <p className={labelMuted}>Renda mensal passiva</p>
-                      <p className={`mt-2 text-[22px] font-semibold tabular-nums text-emerald-800`}>
+                      <p className="mt-2 text-[22px] font-semibold tabular-nums text-emerald-800">
                         {ganhosMes.rendaMensalLabel}
                       </p>
                       <p className="mt-1 text-[12px] text-emerald-700/70">
-                        {ganhosMes.lojasAtivas} lojas ativas acumuladas
+                        {ganhosMes.lojasAtivas} lojas × R$&nbsp;
+                        {COMISSAO_MENSAL_RECORRENTE_REAIS} eterno
                       </p>
                     </div>
                     <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#18181B] p-4 text-white">
@@ -2061,7 +2053,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         {ganhosMes.total12Label}
                       </p>
                       <p className="mt-1 text-[12px] text-white/55">
-                        No piloto automático
+                        Implantação + 12× mensal
                       </p>
                     </div>
                   </div>
@@ -2169,7 +2161,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       {
                         n: "3",
                         title: `Receba ${formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))} eternos e saque Pix`,
-                        body: "Cada renovação Stripe credita (mensalidade − R$ 70). Cadastre Pix e saque pelo painel Asaas.",
+                        body: "Cada renovação Stripe credita R$ 20 eternos (+ lucro da implantação no 1º pagamento). Cadastre Pix e saque pelo painel Asaas.",
                         cta: () => goSection("ganhos"),
                         ctaLabel: "Meus ganhos",
                       },
@@ -2209,9 +2201,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 <AffiliatePricingSelector
                   value={{
                     domainType: affiliatePricing.domainType,
-                    customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+                    setupFee: affiliatePricing.setupFee,
                   }}
                   onChange={setAffiliatePricing}
+                  compact
                 />
                 <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
                   <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
@@ -2220,6 +2213,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     /mês · afiliado{" "}
                     {formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))}{" "}
                     eterno
+                    {affiliatePricing.setupFee > 0
+                      ? ` · implantação ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}`
+                      : ""}
                   </p>
                   <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
                     Criar Prévia Manual
@@ -2296,7 +2292,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 <AffiliatePricingSelector
                   value={{
                     domainType: affiliatePricing.domainType,
-                    customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+                    setupFee: affiliatePricing.setupFee,
                   }}
                   onChange={setAffiliatePricing}
                   compact
@@ -2563,7 +2559,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 <AffiliatePricingSelector
                   value={{
                     domainType: affiliatePricing.domainType,
-                    customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+                    setupFee: affiliatePricing.setupFee,
                   }}
                   onChange={setAffiliatePricing}
                   compact

@@ -158,10 +158,14 @@ export type ConteudoSite = {
   tipo_dominio: "subdominio_gratis" | "dominio_proprio";
   /** Custom affiliate pricing: free subdomain vs paid .com.br */
   domain_type: "free" | "paid";
-  /** Mensalidade cobrada do lojista in reais (≥ 70) */
+  /** One-time setup / implantação fee in reais (free ≥0, paid ≥50) */
+  setup_fee: number;
+  /** Locked mensalidade in reais (always 70) */
   custom_monthly_price: number;
-  /** First-month total in reais (paid = monthly + 50, floor 120) */
+  /** First payment = 70 + setup_fee */
   first_month_price: number;
+  /** Affiliate keeps this of the setup fee (reais) */
+  affiliate_setup_profit: number;
   /** 6-digit client area access code (set on payment) */
   codigo_acesso: string;
   /** Next recurring charge date (YYYY-MM-DD) */
@@ -623,13 +627,21 @@ export function withContentDefaults(
       if (tipo === "dominio_proprio" || tipo === "com_br") return "paid" as const;
       return "free" as const;
     })(),
+    setup_fee: (() => {
+      const n = Number(
+        (raw as { setup_fee?: unknown } | null | undefined)?.setup_fee,
+      );
+      if (Number.isFinite(n) && n >= 0) return Math.round(n * 100) / 100;
+      return 0;
+    })(),
     custom_monthly_price: (() => {
       const n = Number(
         (raw as { custom_monthly_price?: unknown } | null | undefined)
           ?.custom_monthly_price,
       );
-      if (Number.isFinite(n) && n > 0) return Math.max(70, Math.round(n * 100) / 100);
-      return 0;
+      // Monthly is locked at R$70; treat any positive legacy value as 70.
+      if (Number.isFinite(n) && n > 0) return 70;
+      return 70;
     })(),
     first_month_price: (() => {
       const n = Number(
@@ -637,6 +649,14 @@ export function withContentDefaults(
           ?.first_month_price,
       );
       if (Number.isFinite(n) && n > 0) return Math.round(n * 100) / 100;
+      return 0;
+    })(),
+    affiliate_setup_profit: (() => {
+      const n = Number(
+        (raw as { affiliate_setup_profit?: unknown } | null | undefined)
+          ?.affiliate_setup_profit,
+      );
+      if (Number.isFinite(n) && n >= 0) return Math.round(n * 100) / 100;
       return 0;
     })(),
     codigo_acesso: (() => {
