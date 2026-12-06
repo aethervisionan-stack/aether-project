@@ -232,15 +232,34 @@ Você mantém os apps como vitrine e, no site próprio, oferece 10% de desconto.
 
 Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido via Vitrine Pix. Quer que eu monte a prévia e o texto do cartãozinho agora?`;
 
+const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
+
+/** Canonical host for prévia / partner links — never prefer old preview hosts. */
 function resolveClientAppOrigin(): string {
   const fromEnv = String(process.env.NEXT_PUBLIC_APP_URL || "")
     .trim()
     .replace(/\/$/, "");
   if (fromEnv.startsWith("http")) return fromEnv;
-  if (typeof window !== "undefined" && window.location?.origin) {
-    return window.location.origin;
-  }
-  return "";
+  return OFFICIAL_APP_URL;
+}
+
+function buildWhatsAppPreviaMsg(opts: {
+  nome: string;
+  cidade?: string;
+  linkPrevia: string;
+}): string {
+  const nome = String(opts.nome || "").trim() || "sua loja";
+  const cidade = String(opts.cidade || "").trim() || "sua cidade";
+  const linkPrevia = String(opts.linkPrevia || "").trim();
+  return `Oi, ${nome}! Tudo bem?
+
+Montei uma prévia digital da ${nome} em ${cidade} pra você ver no celular — site/loja própria com cardápio, pedidos e presença profissional.
+
+👉 ${linkPrevia}
+
+Na Vitrine fica só R$ 70/mês, com 0% de comissão por pedido. O cliente paga Pix direto na sua conta — sem taxa de aplicativo.
+
+Se curtir, é só ativar. Qualquer dúvida me chama aqui!`;
 }
 
 function fileToDataUrl(file: Blob): Promise<string> {
@@ -482,9 +501,13 @@ export function AfiliadosClient() {
     const nome = lojaNomeTrim || "sua loja";
     const link =
       referralLink ||
-      `${resolveClientAppOrigin() || ""}/?ref=CODIGO`;
-    return `Oi! Montei uma prévia digital pra ${nome} na Vitrine — site/loja com domínio .com.br. Dá uma olhada e me fala o que achou: ${link}`;
-  }, [lojaNomeTrim, referralLink]);
+      `${resolveClientAppOrigin()}/?ref=CODIGO`;
+    return buildWhatsAppPreviaMsg({
+      nome,
+      cidade: previaCidade.trim() || undefined,
+      linkPrevia: link,
+    });
+  }, [lojaNomeTrim, referralLink, previaCidade]);
 
   const whatsappProspectUrl = useMemo(() => {
     return `https://wa.me/?text=${encodeURIComponent(whatsappProspectMsg)}`;
@@ -822,33 +845,31 @@ export function AfiliadosClient() {
 
   const detalhadaLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "";
+    const origin = resolveClientAppOrigin();
     return `${origin}/?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=detalhada`;
   }, [payload?.afiliado?.codigo]);
 
   const whatsappModosScript = useMemo(() => {
     const codigo = payload?.afiliado?.codigo || "CODIGO";
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "";
+    const origin = resolveClientAppOrigin();
     const linkRapida = referralLink || `${origin}/?ref=${codigo}`;
     const linkDetalhada =
       detalhadaLink || `${origin}/?ref=${codigo}&modo=detalhada`;
     const nome = lojaNomeTrim || "sua loja";
-    return `Oi! Montei 2 formas de te mostrar o site da ${nome} na Vitrine:
+    const cidade = previaCidade.trim() || "sua cidade";
+    return `${buildWhatsAppPreviaMsg({
+      nome,
+      cidade,
+      linkPrevia: linkRapida,
+    })}
 
-1) Prévia Rápida — em segundos, com nicho e cores prontas (eu monto e te mando o link)
-2) Prévia Detalhada — você sobe a logo e a gente extrai a paleta automática (cores + hero)
-
-Prévia detalhada: ${linkDetalhada}
-Indicação geral: ${linkRapida}
-
-Qual prefere ver primeiro?`;
+Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   }, [
     payload?.afiliado?.codigo,
     referralLink,
     detalhadaLink,
     lojaNomeTrim,
+    previaCidade,
   ]);
 
   const previas = payload?.previas || [];
@@ -868,8 +889,11 @@ Qual prefere ver primeiro?`;
   }, []);
 
   function whatsappMsgForPrevia(p: PreviaListItem) {
-    const link = absoluteLink(p.link_previa);
-    return `Oi! Montei uma prévia digital pra ${p.nome_empresa} na Vitrine. Dá uma olhada e me fala o que achou: ${link}`;
+    return buildWhatsAppPreviaMsg({
+      nome: p.nome_empresa,
+      cidade: p.cidade,
+      linkPrevia: absoluteLink(p.link_previa),
+    });
   }
 
   async function criarPreviaRapida() {
@@ -1034,7 +1058,7 @@ Qual prefere ver primeiro?`;
   async function criarPreviaDeRadar(
     cliente: RadarCliente,
   ): Promise<PreviaListItem> {
-    const nichoId = parseNichoPreviaId(radarNichoSelect);
+    const nichoId = parseNichoPreviaId(radarNichoEfetivo);
     const palette =
       PALETAS_ALTA_CONVERSAO.find(
         (p) =>

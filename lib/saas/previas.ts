@@ -167,10 +167,10 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         descricao: "Mussarela, gorgonzola, parmesão e provolone.",
       },
       {
-        nome: "Pizza Doce",
-        preco: 47.9,
-        categoria: "Doces",
-        descricao: "Chocolate belga com morango ou banana com canela.",
+        nome: "Portuguesa",
+        preco: 57.9,
+        categoria: "Pizzas",
+        descricao: "Presunto, ovos, cebola, ervilha, azeitona e mussarela.",
       },
       {
         nome: "Refrigerante",
@@ -938,10 +938,26 @@ export function getNichoPrevia(id: string | null | undefined): NichoPrevia {
 
 export function parseNichoPreviaId(raw: unknown): NichoPreviaId {
   const v = String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toLowerCase();
   const hit = NICHOS_PREVIA.find((n) => n.id === v);
   if (hit) return hit.id;
+
+  const byLabel = NICHOS_PREVIA.find(
+    (n) =>
+      n.label
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase() === v ||
+      n.label
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .includes(v),
+  );
+  if (byLabel && v.length >= 4) return byLabel.id;
 
   // Free-text / alias → closest curated previa id via photo pack map.
   const packId = resolveNichePhotoPackId(v);
@@ -1095,7 +1111,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
         {
           pergunta: "Como ativo?",
           resposta:
-            "Toque em “Gostei! Quero Ativar Meu Domínio Oficial” para concluir domínio e pagamento. A comissão do parceiro já está vinculada.",
+            "Toque em “Gostei! Ativar Minha Loja por R$ 70/mês” para concluir. Mensalidade R$ 70 com 0% de comissão por pedido. A comissão do parceiro já está vinculada.",
         },
       ],
     } as Partial<ConteudoSite> & {

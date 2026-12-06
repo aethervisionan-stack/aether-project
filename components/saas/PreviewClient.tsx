@@ -400,20 +400,27 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
         {isPending && (
           <div className="border-t border-emerald-100 bg-emerald-50/95">
-            <div className={`${vt.container} py-2.5 text-center text-sm text-emerald-950`}>
-              {tipoDominioAtivo === "subdominio_gratis" ? (
-                <>
-                  Endereço grátis <strong>{site.dominio}</strong> incluso — ative
-                  agora por <strong>{pricing.bannerHtmlParts.preco}</strong> (
-                  {pricing.bannerHtmlParts.detalhe}) no cartão.
-                </>
-              ) : (
-                <>
-                  Domínio oficial <strong>{site.dominio}</strong> no plano — ative
-                  agora por <strong>{pricing.bannerHtmlParts.preco}</strong> (
-                  {pricing.bannerHtmlParts.detalhe}) no cartão.
-                </>
-              )}
+            <div
+              className={`${vt.container} flex flex-col items-center justify-between gap-2 py-2.5 sm:flex-row`}
+            >
+              <p className="text-center text-sm font-semibold text-emerald-950 sm:text-left">
+                Prévia Pronta · R$ 70,00/mês (0% de Comissão por Pedido)
+              </p>
+              <button
+                type="button"
+                disabled={stripeLoading}
+                onClick={() => void startStripeCheckout()}
+                className="inline-flex h-10 items-center justify-center rounded-2xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm disabled:opacity-70"
+              >
+                {stripeLoading ? (
+                  <>
+                    <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+                    Abrindo…
+                  </>
+                ) : (
+                  "Gostei! Ativar Minha Loja por R$ 70/mês"
+                )}
+              </button>
             </div>
           </div>
         )}

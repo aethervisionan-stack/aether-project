@@ -136,11 +136,11 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
         photoUrl: U("photo-1628840042765-356cda07504e"),
       },
       {
-        key: "pizza-doce",
-        label: "Pizza Doce",
-        descricao: "Chocolate belga com morango ou banana com canela.",
-        preco: 47.9,
-        categoria: "Doces",
+        key: "portuguesa",
+        label: "Portuguesa",
+        descricao: "Presunto, ovos, cebola, ervilha, azeitona e mussarela.",
+        preco: 57.9,
+        categoria: "Pizzas",
         photoUrl: U("photo-1565299624946-b28f40a0ae38"),
       },
       {
