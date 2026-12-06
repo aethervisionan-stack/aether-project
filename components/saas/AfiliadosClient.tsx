@@ -98,6 +98,10 @@ import {
   CONCORRENTES,
   type OportunidadeConcorrencia,
 } from "@/lib/saas/hunter-concorrencia";
+import {
+  FILA_TURBO_MAX,
+  type FilaTurboItem,
+} from "@/lib/saas/fila-turbo";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 
 type PreviaListItem = {
@@ -496,6 +500,17 @@ export function AfiliadosClient() {
     itensExtraidosCount: number;
     nomeEmpresa: string;
   } | null>(null);
+  /** Shared Fila Turbo selection across Hunter Global + Concorrência (max 15). */
+  const [filaSelectedKeys, setFilaSelectedKeys] = useState<string[]>([]);
+  const [filaPreparing, setFilaPreparing] = useState(false);
+  const [filaQueue, setFilaQueue] = useState<FilaTurboItem[]>([]);
+  const [filaIndex, setFilaIndex] = useState(0);
+  const [filaMessageDraft, setFilaMessageDraft] = useState("");
+  const [filaSentKeys, setFilaSentKeys] = useState<string[]>([]);
+  const [filaModalOpen, setFilaModalOpen] = useState(false);
+  const [filaTip, setFilaTip] = useState(
+    "Envie 15–30 mensagens por dia, preferencialmente entre 14h e 17h.",
+  );
   const [estudioMaterial, setEstudioMaterial] =
     useState<EstudioMaterialType>("whatsapp_primeira");
   const [estudioNome, setEstudioNome] = useState("");
@@ -920,6 +935,161 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   const hunterClientKey = useCallback((c: RadarCliente, idx: number) => {
     return `${c.nome}-${c.latitude ?? "x"}-${c.longitude ?? "y"}-${idx}`;
   }, []);
+
+  const concOppKey = useCallback(
+    (opp: OportunidadeConcorrencia, idx: number) =>
+      `${opp.concorrenteUrl}-${idx}`,
+    [],
+  );
+
+  const filaKeyHunter = useCallback(
+    (c: RadarCliente, idx: number) => `h:${hunterClientKey(c, idx)}`,
+    [hunterClientKey],
+  );
+
+  const filaKeyConc = useCallback(
+    (opp: OportunidadeConcorrencia, idx: number) => `c:${concOppKey(opp, idx)}`,
+    [concOppKey],
+  );
+
+  function toggleFilaKey(key: string) {
+    setFilaSelectedKeys((prev) => {
+      if (prev.includes(key)) return prev.filter((k) => k !== key);
+      if (prev.length >= FILA_TURBO_MAX) {
+        setNotice(`Máximo de ${FILA_TURBO_MAX} leads na Fila Turbo.`);
+        return prev;
+      }
+      return [...prev, key];
+    });
+  }
+
+  function closeFilaModal() {
+    setFilaModalOpen(false);
+    setFilaQueue([]);
+    setFilaIndex(0);
+    setFilaMessageDraft("");
+  }
+
+  async function prepararFilaTurbo() {
+    if (filaSelectedKeys.length === 0) return;
+    setFilaPreparing(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const leads: {
+        key: string;
+        source: "hunter" | "concorrencia";
+        nome: string;
+        cidade?: string;
+        telefone?: string;
+        nicho?: string;
+        concorrenteUrl?: string;
+      }[] = [];
+
+      for (const sel of filaSelectedKeys) {
+        if (sel.startsWith("h:")) {
+          const raw = sel.slice(2);
+          const idx = radarClientes.findIndex(
+            (c, i) => hunterClientKey(c, i) === raw,
+          );
+          const c = idx >= 0 ? radarClientes[idx] : undefined;
+          if (!c) continue;
+          leads.push({
+            key: sel,
+            source: "hunter",
+            nome: c.nome,
+            cidade: radarCidade.trim() || undefined,
+            telefone: c.telefone || undefined,
+            nicho: radarNichoEfetivo || undefined,
+          });
+        } else if (sel.startsWith("c:")) {
+          const raw = sel.slice(2);
+          const idx = concOportunidades.findIndex(
+            (o, i) => concOppKey(o, i) === raw,
+          );
+          const opp = idx >= 0 ? concOportunidades[idx] : undefined;
+          if (!opp) continue;
+          leads.push({
+            key: sel,
+            source: "concorrencia",
+            nome: opp.nome,
+            cidade: concCidade.trim() || opp.cidade || undefined,
+            telefone: opp.telefoneWhatsapp || undefined,
+            nicho: concNicho.trim() || undefined,
+            concorrenteUrl: opp.concorrenteUrl,
+          });
+        }
+      }
+
+      if (leads.length === 0) {
+        throw new Error("Nenhum lead válido na seleção.");
+      }
+
+      const res = await fetch("/api/afiliados/fila-turbo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leads,
+          refCode: payload?.afiliado?.codigo,
+          cidadePadrao: radarCidade.trim() || concCidade.trim() || undefined,
+          nichoPadrao: radarNichoEfetivo || concNicho.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        items?: FilaTurboItem[];
+        tip?: string;
+        count?: number;
+      };
+      const okItems = (data.items || []).filter((x) => x.ok && x.message);
+      if (!okItems.length) {
+        throw new Error(data.error || "Falha ao preparar a Fila Turbo.");
+      }
+      if (data.tip) setFilaTip(data.tip);
+      setFilaQueue(okItems);
+      setFilaIndex(0);
+      setFilaMessageDraft(okItems[0]?.message || "");
+      setFilaSentKeys([]);
+      setFilaModalOpen(true);
+      setFilaSelectedKeys([]);
+      setNotice(
+        `Fila Turbo pronta · ${okItems.length} prévia${okItems.length === 1 ? "" : "s"}.`,
+      );
+      await loadMe();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha ao preparar a Fila Turbo.",
+      );
+    } finally {
+      setFilaPreparing(false);
+    }
+  }
+
+  function avancarFilaWhatsApp() {
+    const current = filaQueue[filaIndex];
+    if (!current) return;
+    const msg = filaMessageDraft.trim() || current.message;
+    const phone = current.telefone || "";
+    const url = phone
+      ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+    const sentCount = filaSentKeys.includes(current.key)
+      ? filaSentKeys.length
+      : filaSentKeys.length + 1;
+    setFilaSentKeys((prev) =>
+      prev.includes(current.key) ? prev : [...prev, current.key],
+    );
+    const next = filaIndex + 1;
+    if (next >= filaQueue.length) {
+      setNotice(`Fila concluída · ${sentCount} enviada(s). ${filaTip}`);
+      closeFilaModal();
+      return;
+    }
+    setFilaIndex(next);
+    setFilaMessageDraft(filaQueue[next]?.message || "");
+  }
 
   function whatsappMsgForPrevia(p: PreviaListItem) {
     return buildWhatsAppPreviaMsg({
@@ -2058,25 +2228,43 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     <ul className="max-h-[640px] space-y-3 overflow-y-auto lg:col-span-5">
                       {radarClientes.map((c, idx) => {
                         const key = hunterClientKey(c, idx);
+                        const filaKey = filaKeyHunter(c, idx);
                         const busy = radarActionKey === key;
                         const selected = hunterSelectedKey === key;
+                        const inFila = filaSelectedKeys.includes(filaKey);
                         return (
                           <li key={key}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setHunterSelectedKey(key);
-                                setLojaNome(c.nome);
-                                if (radarCidade.trim()) {
-                                  setPreviaCidade(radarCidade.trim());
-                                }
-                              }}
+                            <div
                               className={`${card} w-full min-w-0 break-words p-5 text-left transition sm:p-6 ${
                                 selected
                                   ? "ring-2 ring-[#18181B] ring-offset-2"
                                   : "hover:bg-zinc-50"
                               }`}
                             >
+                              <div className="flex items-start gap-3">
+                                <label
+                                  className="mt-0.5 flex shrink-0 cursor-pointer items-center"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={inFila}
+                                    onChange={() => toggleFilaKey(filaKey)}
+                                    className="size-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900/20"
+                                    aria-label={`Selecionar ${c.nome} para Fila Turbo`}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHunterSelectedKey(key);
+                                    setLojaNome(c.nome);
+                                    if (radarCidade.trim()) {
+                                      setPreviaCidade(radarCidade.trim());
+                                    }
+                                  }}
+                                  className="min-w-0 flex-1 text-left"
+                                >
                               <div className="flex flex-wrap items-center gap-2">
                                 <p className={`text-[14px] font-semibold ${titleTight}`}>
                                   {c.nome}
@@ -2116,26 +2304,28 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                   {c.websiteAtual}
                                 </p>
                               ) : null}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy || Boolean(radarActionKey)}
-                              onClick={() =>
-                                void gerarPreviaEChamarWhatsapp(c, key)
-                              }
-                              className={`mt-2 w-full ${btnBlue} disabled:opacity-50`}
-                            >
-                              {busy ? (
-                                <Loader2
-                                  className="size-3.5 animate-spin"
-                                  strokeWidth={1.5}
-                                  aria-hidden
-                                />
-                              ) : (
-                                <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              )}
-                              ⚡ Gerar Prévia + Chamar no WhatsApp
-                            </button>
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={busy || Boolean(radarActionKey)}
+                                onClick={() =>
+                                  void gerarPreviaEChamarWhatsapp(c, key)
+                                }
+                                className={`mt-2 w-full ${btnBlue} disabled:opacity-50`}
+                              >
+                                {busy ? (
+                                  <Loader2
+                                    className="size-3.5 animate-spin"
+                                    strokeWidth={1.5}
+                                    aria-hidden
+                                  />
+                                ) : (
+                                  <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
+                                )}
+                                ⚡ Gerar Prévia + Chamar no WhatsApp
+                              </button>
+                            </div>
                           </li>
                         );
                       })}
@@ -2329,10 +2519,23 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 {concOportunidades.length > 0 ? (
                   <ul className="grid gap-3 sm:grid-cols-2">
                     {concOportunidades.map((opp, idx) => {
-                      const key = `${opp.concorrenteUrl}-${idx}`;
+                      const key = concOppKey(opp, idx);
+                      const filaKey = filaKeyConc(opp, idx);
                       const busy = concCloneKey === key;
+                      const inFila = filaSelectedKeys.includes(filaKey);
                       return (
                         <li key={key} className={`${card} p-5 sm:p-6`}>
+                          <div className="flex items-start gap-3">
+                            <label className="mt-0.5 flex shrink-0 cursor-pointer items-center">
+                              <input
+                                type="checkbox"
+                                checked={inFila}
+                                onChange={() => toggleFilaKey(filaKey)}
+                                className="size-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900/20"
+                                aria-label={`Selecionar ${opp.nome} para Fila Turbo`}
+                              />
+                            </label>
+                            <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <p
                               className={`text-[14px] font-semibold ${titleTight}`}
@@ -2391,6 +2594,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             )}
                             Clonar cardápio → Prévia
                           </button>
+                            </div>
+                          </div>
                         </li>
                       );
                     })}
@@ -4000,6 +4205,101 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 </button>
               </form>
             )}
+          </div>
+        </div>
+      ) : null}
+
+      {filaSelectedKeys.length > 0 &&
+      (dashTab === "hunter" || dashTab === "concorrencia") ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 pb-5 sm:pb-8">
+          <div className="pointer-events-auto mx-auto flex w-full max-w-6xl justify-center px-5 sm:px-8 lg:px-12">
+            <button
+              type="button"
+              disabled={filaPreparing}
+              onClick={() => void prepararFilaTurbo()}
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#18181B] px-6 text-[14px] font-semibold text-white shadow-[0_18px_50px_-12px_rgba(24,24,27,0.55)] transition hover:bg-black disabled:opacity-50"
+            >
+              {filaPreparing ? (
+                <Loader2
+                  className="size-4 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+              ) : (
+                <Zap className="size-4" strokeWidth={1.5} aria-hidden />
+              )}
+              {filaPreparing
+                ? "Preparando prévias…"
+                : `⚡ Preparar Fila Turbo (${filaSelectedKeys.length} Prévias)`}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {filaModalOpen && filaQueue.length > 0 ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fila Turbo"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[12px] font-medium text-zinc-500">
+                  Lead {filaIndex + 1} of {filaQueue.length}
+                  {filaSentKeys.length > 0
+                    ? ` · ${filaSentKeys.length} enviada(s)`
+                    : ""}
+                </p>
+                <h3
+                  className={`mt-1 text-[17px] font-semibold ${titleTight}`}
+                >
+                  {filaQueue[filaIndex]?.nome || "Lead"}
+                </h3>
+                <p className="mt-1 text-[12px] leading-relaxed text-zinc-500">
+                  {filaTip}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeFilaModal}
+                className={btnGhost}
+                aria-label="Fechar Fila Turbo"
+              >
+                <X className="size-4" strokeWidth={1.5} aria-hidden />
+              </button>
+            </div>
+
+            {filaQueue[filaIndex]?.previewUrl ? (
+              <a
+                href={filaQueue[filaIndex]!.previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 block truncate text-[13px] font-medium text-zinc-800 underline-offset-2 hover:underline"
+              >
+                {filaQueue[filaIndex]!.previewUrl}
+              </a>
+            ) : null}
+
+            <label className="mt-4 block text-[13px] text-zinc-500">
+              Mensagem WhatsApp (editável · variante única)
+              <textarea
+                value={filaMessageDraft}
+                onChange={(e) => setFilaMessageDraft(e.target.value)}
+                rows={8}
+                className={`mt-1.5 ${inputApple} min-h-[160px] resize-y`}
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={avancarFilaWhatsApp}
+              className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 text-[14px] font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
+              📲 Abrir WhatsApp e Avançar para o Próximo
+            </button>
           </div>
         </div>
       ) : null}
