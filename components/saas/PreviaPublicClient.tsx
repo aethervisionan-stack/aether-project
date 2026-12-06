@@ -15,10 +15,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
 import {
+  formatBRLFromCentavos,
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
   persistAfiliadoRefClient,
   readAfiliadoRefClient,
+  resolveAffiliateCustomPricing,
+  tipoDominioToDomainType,
 } from "@/lib/saas/afiliados";
 import { formatBRL } from "@/lib/saas/commerce";
 import {
@@ -99,6 +102,40 @@ export function PreviaPublicClient({
       }),
     [site],
   );
+
+  const affiliatePricing = useMemo(
+    () =>
+      resolveAffiliateCustomPricing({
+        domainType:
+          content.domain_type ||
+          tipoDominioToDomainType(content.tipo_dominio),
+        customMonthlyPrice:
+          content.custom_monthly_price > 0
+            ? content.custom_monthly_price
+            : 70,
+      }),
+    [
+      content.domain_type,
+      content.tipo_dominio,
+      content.custom_monthly_price,
+    ],
+  );
+
+  const priceBarLabel = useMemo(() => {
+    const mensal = formatBRLFromCentavos(affiliatePricing.monthlyCentavos);
+    if (affiliatePricing.domainType === "paid") {
+      const first = formatBRLFromCentavos(affiliatePricing.firstMonthCentavos);
+      return `1º mês ${first} · depois ${mensal}/mês · 0% por pedido`;
+    }
+    return `${mensal}/mês · 0% de Comissão por Pedido`;
+  }, [affiliatePricing]);
+
+  const ctaPriceLabel = useMemo(() => {
+    if (affiliatePricing.domainType === "paid") {
+      return `🚀 Publicar Loja Oficial (${formatBRLFromCentavos(affiliatePricing.firstMonthCentavos)} no 1º mês)`;
+    }
+    return `🚀 Publicar Loja Oficial e Ativar Pix (${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês)`;
+  }, [affiliatePricing]);
 
   useEffect(() => {
     if (!saveToast) return;
@@ -259,6 +296,9 @@ export function PreviaPublicClient({
             dominio: site.dominio,
             nomeEmpresa: site.nome_empresa,
             afiliado_ref: afiliadoRef || undefined,
+            domainType: affiliatePricing.domainType,
+            customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+            tipo_dominio: affiliatePricing.tipoDominio,
           }),
         });
         const data = (await res.json()) as { url?: string; error?: string };
@@ -659,7 +699,8 @@ export function PreviaPublicClient({
                   }}
                   className="flex h-11 w-full items-center justify-center rounded-xl border border-zinc-200 bg-white text-[13px] font-semibold text-[#18181B] transition hover:bg-zinc-50"
                 >
-                  Publicar loja oficial · R$ 70/mês
+                  Publicar loja oficial ·{" "}
+                  {formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês
                 </button>
               </div>
               <p className="mt-2 text-center text-[11px] leading-relaxed text-zinc-400">
@@ -675,7 +716,7 @@ export function PreviaPublicClient({
         <div className="pointer-events-auto mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-2 break-words rounded-2xl border border-white/50 bg-white/70 p-3.5 shadow-[0_18px_50px_-18px_rgba(24,24,27,0.35)] ring-1 ring-zinc-900/5 backdrop-blur-xl sm:flex-row sm:items-center sm:gap-3 sm:p-4">
           <div className="min-w-0 flex-1 break-words px-1">
             <p className="text-[13px] font-semibold leading-snug text-[#18181B]">
-              Prévia Pronta · R$ 70,00/mês (0% de Comissão por Pedido)
+              Prévia Pronta · {priceBarLabel}
             </p>
             <p className="truncate text-[12px] leading-relaxed text-zinc-500">
               Pix direto · pedidos reais
@@ -722,7 +763,7 @@ export function PreviaPublicClient({
                   aria-hidden
                 />
               ) : null}
-              🚀 Publicar Loja Oficial e Ativar Pix (R$ 70,00/mês)
+              {ctaPriceLabel}
             </button>
           </div>
         </div>

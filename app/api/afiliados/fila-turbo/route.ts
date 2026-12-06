@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  formatAffiliatePricingWhatsApp,
+  resolveAffiliateCustomPricing,
+} from "@/lib/saas/afiliados";
 import { clonarConcorrente } from "@/lib/saas/clonar-concorrente";
 import {
   absolutePreviaUrl,
@@ -37,6 +41,10 @@ export async function POST(request: Request) {
       refCode?: string;
       cidadePadrao?: string;
       nichoPadrao?: string;
+      domainType?: string;
+      domain_type?: string;
+      customMonthlyPrice?: number | string;
+      custom_monthly_price?: number | string;
     };
 
     const leadsRaw = Array.isArray(body.leads) ? body.leads : [];
@@ -60,6 +68,12 @@ export async function POST(request: Request) {
     const cidadePadrao = String(body.cidadePadrao || "").trim();
     const nichoPadrao = String(body.nichoPadrao || "").trim();
     const refCode = String(body.refCode || "").trim() || undefined;
+    const pricing = resolveAffiliateCustomPricing({
+      domainType: body.domainType || body.domain_type || "free",
+      customMonthlyPrice:
+        body.customMonthlyPrice ?? body.custom_monthly_price ?? 100,
+    });
+    const precoLabel = formatAffiliatePricingWhatsApp(pricing);
 
     const items: FilaTurboItem[] = [];
 
@@ -108,6 +122,8 @@ export async function POST(request: Request) {
               cidade,
               telefone,
               nicho,
+              domainType: pricing.domainType,
+              customMonthlyPrice: pricing.customMonthlyPrice,
             });
             previewUrl = absolutePreviaUrl(previa.link_previa, origin);
             previaSlug = previa.slug;
@@ -122,6 +138,8 @@ export async function POST(request: Request) {
             cidade,
             telefone,
             nicho,
+            domainType: pricing.domainType,
+            customMonthlyPrice: pricing.customMonthlyPrice,
           });
           previewUrl = absolutePreviaUrl(previa.link_previa, origin);
           previaSlug = previa.slug;
@@ -149,6 +167,7 @@ export async function POST(request: Request) {
           cidade,
           link: previewUrl,
           variantIndex: i,
+          precoLabel,
         });
         const whatsappLink = buildWaMeLink(phoneOut, message);
 
@@ -205,6 +224,8 @@ async function createHunterPrevia(opts: {
   cidade?: string;
   telefone?: string;
   nicho?: string;
+  domainType?: string;
+  customMonthlyPrice?: number;
 }) {
   const nichoId = parseNichoPreviaId(opts.nicho);
   const nicheMeta = NICHOS_PREVIA.find((n) => n.id === nichoId);
@@ -222,6 +243,8 @@ async function createHunterPrevia(opts: {
     corSecundaria: palette.secondary,
     whatsapp: opts.telefone || undefined,
     cidade: opts.cidade,
+    domainType: opts.domainType,
+    customMonthlyPrice: opts.customMonthlyPrice,
   });
   return previa;
 }

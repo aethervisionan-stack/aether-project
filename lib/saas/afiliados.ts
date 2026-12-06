@@ -43,16 +43,208 @@ export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
 
 /**
  * Monthly maintenance after 30-day trial (same for both paths).
- * R$ 70,00 = R$ 50 plataforma + R$ 20 comissão recorrente eterna ao afiliado.
+ * R$ 70,00 = platform floor. Affiliate keeps 100% of (mensalidadeCobrada − 70).
  */
 export const PRECO_MENSAL_CENTAVOS = 7_000;
 
-/** Fixed eternal recurring partner commission per active referred store / paid month */
+/** Platform floor in reais (mensalidade mínima cobrada do lojista). */
+export const PLATFORM_FLOOR_MENSAL_REAIS = 70;
+
+/** One-time paid-domain setup fee (Registro.br etc.) — R$ 50,00 */
+export const DOMAIN_SETUP_FEE_REAIS = 50;
+export const DOMAIN_SETUP_FEE_CENTAVOS = 5_000;
+
+/** Default example mensalidade for calculator / training: R$ 100 → R$ 30 profit */
+export const DEFAULT_MENSALIDADE_COBRADA_REAIS = 100;
+
+/** localStorage key for partner pricing prefs on /parceiros */
+export const AFILIADO_PRICING_PREFS_KEY = "afiliado_pricing_prefs";
+
+/** Affiliate domain type for customizable pricing (maps to TipoDominio). */
+export type AffiliateDomainType = "free" | "paid";
+
+/**
+ * Legacy fixed R$ 20 when no custom monthly is set.
+ * Prefer affiliateMonthlyProfitReais(customMonthly) for the new model.
+ */
 export const COMISSAO_MENSAL_RECORRENTE_CENTAVOS = 2_000;
 
-/** Platform share of monthly fee (R$ 50,00) */
-export const RETENCAO_MENSAL_PLATAFORMA_CENTAVOS =
-  PRECO_MENSAL_CENTAVOS - COMISSAO_MENSAL_RECORRENTE_CENTAVOS;
+/** Platform share of monthly fee at the R$ 70 floor (R$ 70,00) */
+export const RETENCAO_MENSAL_PLATAFORMA_CENTAVOS = PRECO_MENSAL_CENTAVOS;
+
+/** Backend: Math.max(70, Number(customMonthlyPrice)) */
+export function normalizeMensalidadeCobrada(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return PLATFORM_FLOOR_MENSAL_REAIS;
+  return Math.max(PLATFORM_FLOOR_MENSAL_REAIS, Math.round(n * 100) / 100);
+}
+
+/** Affiliate recurring profit in reais: 100% of (mensalidadeCobrada − 70). */
+export function affiliateMonthlyProfitReais(mensalidadeCobrada: unknown): number {
+  return Math.max(
+    0,
+    normalizeMensalidadeCobrada(mensalidadeCobrada) - PLATFORM_FLOOR_MENSAL_REAIS,
+  );
+}
+
+export function affiliateMonthlyProfitCentavos(
+  mensalidadeCobrada: unknown,
+): number {
+  return Math.round(affiliateMonthlyProfitReais(mensalidadeCobrada) * 100);
+}
+
+/**
+ * Free: first month = mensalidade (≥70).
+ * Paid: first month = mensalidade + 50 domain setup (floor 120), then mensalidade.
+ */
+export function firstMonthPriceReais(
+  mensalidadeCobrada: unknown,
+  domainType: AffiliateDomainType,
+): number {
+  const monthly = normalizeMensalidadeCobrada(mensalidadeCobrada);
+  if (domainType === "paid") {
+    return Math.max(120, monthly + DOMAIN_SETUP_FEE_REAIS);
+  }
+  return monthly;
+}
+
+export function parseAffiliateDomainType(raw: unknown): AffiliateDomainType {
+  const v = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (
+    v === "free" ||
+    v === "subdominio_gratis" ||
+    v === "subdominio" ||
+    v === "a"
+  ) {
+    return "free";
+  }
+  if (
+    v === "paid" ||
+    v === "dominio_proprio" ||
+    v === "com_br" ||
+    v === "b"
+  ) {
+    return "paid";
+  }
+  return "free";
+}
+
+export function domainTypeToTipoDominio(
+  domainType: AffiliateDomainType,
+): TipoDominio {
+  return domainType === "free" ? "subdominio_gratis" : "dominio_proprio";
+}
+
+export function tipoDominioToDomainType(
+  tipo: TipoDominio | string | null | undefined,
+): AffiliateDomainType {
+  return parseAffiliateDomainType(tipo);
+}
+
+export type AffiliatePricingSnapshot = {
+  domainType: AffiliateDomainType;
+  /** mensalidadeCobrada in reais (≥ 70) */
+  customMonthlyPrice: number;
+  /** first month total in reais */
+  firstMonthPrice: number;
+  /** platform keeps this of every recurring month */
+  platformFloorReais: number;
+  /** affiliate profit per renewal */
+  affiliateMonthlyProfit: number;
+  tipoDominio: TipoDominio;
+  monthlyCentavos: number;
+  firstMonthCentavos: number;
+  domainFeeCentavos: number;
+};
+
+export function resolveAffiliateCustomPricing(opts: {
+  customMonthlyPrice?: unknown;
+  domainType?: unknown;
+}): AffiliatePricingSnapshot {
+  const domainType = parseAffiliateDomainType(opts.domainType);
+  const customMonthlyPrice = normalizeMensalidadeCobrada(
+    opts.customMonthlyPrice ?? DEFAULT_MENSALIDADE_COBRADA_REAIS,
+  );
+  const firstMonthPrice = firstMonthPriceReais(customMonthlyPrice, domainType);
+  const affiliateMonthlyProfit =
+    affiliateMonthlyProfitReais(customMonthlyPrice);
+  return {
+    domainType,
+    customMonthlyPrice,
+    firstMonthPrice,
+    platformFloorReais: PLATFORM_FLOOR_MENSAL_REAIS,
+    affiliateMonthlyProfit,
+    tipoDominio: domainTypeToTipoDominio(domainType),
+    monthlyCentavos: Math.round(customMonthlyPrice * 100),
+    firstMonthCentavos: Math.round(firstMonthPrice * 100),
+    domainFeeCentavos:
+      domainType === "paid" ? DOMAIN_SETUP_FEE_CENTAVOS : 0,
+  };
+}
+
+export function formatAffiliatePricingWhatsApp(
+  pricing: AffiliatePricingSnapshot,
+): string {
+  const mensal = formatBRLFromCentavos(pricing.monthlyCentavos);
+  if (pricing.domainType === "paid") {
+    const first = formatBRLFromCentavos(pricing.firstMonthCentavos);
+    return `primeiro mês ${first} (mensalidade ${mensal} + taxa domínio R$ 50), depois ${mensal}/mês · 0% por pedido`;
+  }
+  return `mensalidade ${mensal}/mês no subdomínio grátis · 0% por pedido`;
+}
+
+export type AfiliadoPricingPrefs = {
+  domainType: AffiliateDomainType;
+  customMonthlyPrice: number;
+};
+
+export function readAfiliadoPricingPrefsClient(): AfiliadoPricingPrefs {
+  const fallback: AfiliadoPricingPrefs = {
+    domainType: "free",
+    customMonthlyPrice: DEFAULT_MENSALIDADE_COBRADA_REAIS,
+  };
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(AFILIADO_PRICING_PREFS_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<AfiliadoPricingPrefs>;
+    return {
+      domainType: parseAffiliateDomainType(parsed.domainType),
+      customMonthlyPrice: normalizeMensalidadeCobrada(
+        parsed.customMonthlyPrice,
+      ),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function persistAfiliadoPricingPrefsClient(
+  prefs: Partial<AfiliadoPricingPrefs>,
+): AfiliadoPricingPrefs {
+  const next: AfiliadoPricingPrefs = {
+    domainType: parseAffiliateDomainType(
+      prefs.domainType ?? readAfiliadoPricingPrefsClient().domainType,
+    ),
+    customMonthlyPrice: normalizeMensalidadeCobrada(
+      prefs.customMonthlyPrice ??
+        readAfiliadoPricingPrefsClient().customMonthlyPrice,
+    ),
+  };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        AFILIADO_PRICING_PREFS_KEY,
+        JSON.stringify(next),
+      );
+    } catch {
+      /* private mode */
+    }
+  }
+  return next;
+}
 
 /** Partners career VIP 1–7 — activated sales + dynamic commission + bonuses */
 export type VipNivelId = 1 | 2 | 3 | 4 | 5 | 6 | 7;

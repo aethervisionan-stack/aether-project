@@ -1,6 +1,8 @@
 import {
+  affiliateMonthlyProfitCentavos,
   normalizeAfiliadoCodigo,
   pricingForAfiliadoRef,
+  resolveAffiliateCustomPricing,
 } from "@/lib/saas/afiliados";
 import {
   ensureAfiliadoForUser,
@@ -81,6 +83,10 @@ export async function createPreviaRapida(opts: {
   }[];
   /** Optional scraped/store banner used as hero + OG image. */
   heroPhotoUrl?: string;
+  domainType?: "free" | "paid" | string;
+  domain_type?: "free" | "paid" | string;
+  customMonthlyPrice?: number | string;
+  custom_monthly_price?: number | string;
 }): Promise<{
   previa: PreviaListItem;
   siteId: string;
@@ -99,7 +105,15 @@ export async function createPreviaRapida(opts: {
     throw new Error("Código de parceiro inválido.");
   }
 
-  const comissaoCentavos = await resolveComissaoDinamicaParaRef(afiliadoRef);
+  const pricing = resolveAffiliateCustomPricing({
+    domainType: opts.domainType || opts.domain_type || "free",
+    customMonthlyPrice:
+      opts.customMonthlyPrice ?? opts.custom_monthly_price ?? 100,
+  });
+  const comissaoCentavos =
+    affiliateMonthlyProfitCentavos(pricing.customMonthlyPrice) ||
+    (await resolveComissaoDinamicaParaRef(afiliadoRef)) ||
+    3_000;
   const nichoId = parseNichoPreviaId(opts.nichoId);
   const previaSlug = makePreviaSlug(nomeEmpresa);
   const paletaPreset: PaletaPreset | undefined = isPaletaPreset(opts.paletaPreset)
@@ -120,11 +134,23 @@ export async function createPreviaRapida(opts: {
     cidade: opts.cidade,
     afiliadoRef,
     afiliadoId: afiliado.id,
-    comissaoCentavos: comissaoCentavos || 15_000,
+    comissaoCentavos,
     previaSlug,
+    domainType: pricing.domainType,
+    customMonthlyPrice: pricing.customMonthlyPrice,
+    firstMonthPrice: pricing.firstMonthPrice,
     catalogoOverride: opts.catalogoOverride,
     heroPhotoUrl: opts.heroPhotoUrl,
   });
+
+  // Prefer subdomain FQDN when domain_type=free
+  const dominio =
+    pricing.domainType === "free"
+      ? resolveDominioFqdn(
+          sanitizeDomainSlug(nomeEmpresa) || "loja",
+          "subdominio_gratis",
+        )
+      : built.dominio;
 
   const supabase = getSupabaseAdmin();
   const imagensUrls = [
@@ -132,27 +158,69 @@ export async function createPreviaRapida(opts: {
     ...built.itemPhotoUrls.filter(Boolean),
   ].filter((url, index, arr) => url && arr.indexOf(url) === index);
 
+  const conteudoWithPricing = {
+    ...built.conteudo,
+    domain_type: pricing.domainType,
+    custom_monthly_price: pricing.customMonthlyPrice,
+    first_month_price: pricing.firstMonthPrice,
+    tipo_dominio: pricing.tipoDominio,
+    comissao_afiliado_centavos: comissaoCentavos,
+  };
+
   const baseInsert: Record<string, unknown> = {
     nome_empresa: nomeEmpresa,
-    dominio: built.dominio,
+    dominio,
     whatsapp: built.whatsapp || "5500000000000",
     cidade: built.cidade || "A definir",
     estilo: built.estilo,
-    conteudo_json: built.conteudo,
+    conteudo_json: conteudoWithPricing,
     imagens_urls: imagensUrls,
     status_pagamento: STATUS_PREVIA,
+    domain_type: pricing.domainType,
+    custom_monthly_price: pricing.customMonthlyPrice,
+    first_month_price: pricing.firstMonthPrice,
   };
 
   // Soft affiliate (no table) still gets preview rows; affiliateId stays in JSON.
   void tableReady;
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("sites")
     .insert(baseInsert)
     .select(
       "id, nome_empresa, dominio, whatsapp, cidade, estilo, conteudo_json, status_pagamento, created_at",
     )
     .single();
+
+  if (error) {
+    const msg = String(error.message || "").toLowerCase();
+    const missingPricingCols =
+      msg.includes("domain_type") ||
+      msg.includes("custom_monthly_price") ||
+      msg.includes("first_month_price") ||
+      msg.includes("schema cache") ||
+      msg.includes("column");
+    if (missingPricingCols) {
+      const {
+        domain_type: _dt,
+        custom_monthly_price: _cm,
+        first_month_price: _fm,
+        ...withoutCols
+      } = baseInsert;
+      void _dt;
+      void _cm;
+      void _fm;
+      const retry = await supabase
+        .from("sites")
+        .insert(withoutCols)
+        .select(
+          "id, nome_empresa, dominio, whatsapp, cidade, estilo, conteudo_json, status_pagamento, created_at",
+        )
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+  }
 
   if (error || !data?.id) {
     if (isMissingRelation(error)) {

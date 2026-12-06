@@ -34,6 +34,7 @@ import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSelector";
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
@@ -58,24 +59,24 @@ const HunterGlobalMap = dynamic(
 import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
-  COMISSAO_SUBDOMINIO_PISO_CENTAVOS,
+  DEFAULT_MENSALIDADE_COBRADA_REAIS,
   displayNomeAfiliado,
+  formatAffiliatePricingWhatsApp,
   formatBRLFromCentavos,
   iniciaisNome,
   MIN_SAQUE_CENTAVOS,
   persistAfiliadoRefClient,
-  PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,
-  PISO_ATIVACAO_SUBDOMINIO_CENTAVOS,
   PODIO_PREMIOS,
   COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
   PRECO_MENSAL_CENTAVOS,
-  pricingForAfiliadoRef,
+  PLATFORM_FLOOR_MENSAL_REAIS,
+  readAfiliadoPricingPrefsClient,
   readConviteParceiroClient,
-  RETENCAO_DOMINIO_PROPRIO_CENTAVOS,
-  RETENCAO_SUBDOMINIO_CENTAVOS,
+  resolveAffiliateCustomPricing,
   SCRIPTS_VENDA,
   VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
+  type AffiliatePricingSnapshot,
   type AfiliadoClienteRow,
   type AfiliadoConvidadoRow,
   type AfiliadoRecord,
@@ -225,7 +226,9 @@ Vi que vocês usam iFood/99Food/cardápio de terceiros. Montei uma prévia próp
 Quer que eu te mostre no celular agora?`;
 
 const VIP_LS_KEY = "afiliado_vip_resgates";
-const COMISSAO_ETERNA_REAIS = 20;
+/** Fallback when pricing prefs not yet hydrated — default example R$100 → R$30 */
+const COMISSAO_ETERNA_REAIS_DEFAULT =
+  DEFAULT_MENSALIDADE_COBRADA_REAIS - PLATFORM_FLOOR_MENSAL_REAIS;
 
 const card = vt.cardFlush;
 const labelMuted = vt.label;
@@ -339,17 +342,25 @@ function buildWhatsAppPreviaMsg(opts: {
   nome: string;
   cidade?: string;
   linkPrevia: string;
+  pricing?: AffiliatePricingSnapshot;
 }): string {
   const nome = String(opts.nome || "").trim() || "sua loja";
   const cidade = String(opts.cidade || "").trim() || "sua cidade";
   const linkPrevia = String(opts.linkPrevia || "").trim();
+  const pricing =
+    opts.pricing ||
+    resolveAffiliateCustomPricing({
+      customMonthlyPrice: DEFAULT_MENSALIDADE_COBRADA_REAIS,
+      domainType: "free",
+    });
+  const preco = formatAffiliatePricingWhatsApp(pricing);
   return `Oi, ${nome}! Tudo bem?
 
 Montei uma prévia digital da ${nome} em ${cidade} pra você ver no celular — site/loja própria com cardápio, pedidos e presença profissional.
 
 👉 ${linkPrevia}
 
-Na Vitrine fica só R$ 70/mês, com 0% de comissão por pedido. O cliente paga Pix direto na sua conta — sem taxa de aplicativo.
+Na Vitrine: ${preco}. O cliente paga Pix direto na sua conta — sem taxa de aplicativo.
 
 Se curtir, é só ativar. Qualquer dúvida me chama aqui!`;
 }
@@ -535,6 +546,10 @@ export function AfiliadosClient() {
   const [lojaNome, setLojaNome] = useState("");
   const [sitesSemana, setSitesSemana] = useState(3);
   const [mesesEscala, setMesesEscala] = useState(12);
+  const [affiliatePricing, setAffiliatePricing] =
+    useState<AffiliatePricingSnapshot>(() =>
+      resolveAffiliateCustomPricing(readAfiliadoPricingPrefsClient()),
+    );
   const [previaModalOpen, setPreviaModalOpen] = useState(false);
   const [previaCreating, setPreviaCreating] = useState(false);
   const [previaNome, setPreviaNome] = useState("");
@@ -658,50 +673,31 @@ export function AfiliadosClient() {
     payload?.vip?.nivel.comissaoCentavos ||
     15_000;
 
-  const pricingSub = useMemo(
-    () =>
-      pricingForAfiliadoRef(
-        payload?.afiliado?.codigo || "PARCEIRO-DEMO",
-        0,
-        "subdominio_gratis",
-      ),
-    [payload?.afiliado?.codigo],
-  );
-  const pricingDom = useMemo(
-    () =>
-      pricingForAfiliadoRef(
-        payload?.afiliado?.codigo || "PARCEIRO-DEMO",
-        payload?.vip?.nivel?.minVendas || 0,
-        "dominio_proprio",
-      ),
-    [payload?.afiliado?.codigo, payload?.vip?.nivel?.minVendas],
-  );
+  const lucroPorLojaReais =
+    affiliatePricing.affiliateMonthlyProfit || COMISSAO_ETERNA_REAIS_DEFAULT;
 
   const ganhosMes = useMemo(() => {
     const lojasAtivas = sitesSemana * 4 * mesesEscala;
-    const rendaMensalPassiva = lojasAtivas * COMISSAO_ETERNA_REAIS;
+    const rendaMensalPassiva = lojasAtivas * lucroPorLojaReais;
     const total12Meses = rendaMensalPassiva * 12;
     const sitesMes = sitesSemana * 4;
+    const lucroCentavos = Math.round(lucroPorLojaReais * 100);
     return {
       sitesMes,
       lojasAtivas,
       rendaMensalPassiva,
       total12Meses,
+      lucroPorLojaReais,
       rendaMensalLabel: formatBRLFromCentavos(
         Math.round(rendaMensalPassiva * 100),
       ),
       total12Label: formatBRLFromCentavos(Math.round(total12Meses * 100)),
-      label: formatBRLFromCentavos(sitesMes * pricingSub.comissaoCentavos),
-      labelDom: formatBRLFromCentavos(sitesMes * pricingDom.comissaoCentavos),
-      comissaoLabel: formatBRLFromCentavos(pricingSub.comissaoCentavos),
-      comissaoLabelDom: formatBRLFromCentavos(pricingDom.comissaoCentavos),
+      label: formatBRLFromCentavos(sitesMes * lucroCentavos),
+      labelDom: formatBRLFromCentavos(sitesMes * lucroCentavos),
+      comissaoLabel: formatBRLFromCentavos(lucroCentavos),
+      comissaoLabelDom: formatBRLFromCentavos(lucroCentavos),
     };
-  }, [
-    sitesSemana,
-    mesesEscala,
-    pricingSub.comissaoCentavos,
-    pricingDom.comissaoCentavos,
-  ]);
+  }, [sitesSemana, mesesEscala, lucroPorLojaReais]);
 
   const concFiltered = useMemo(() => {
     const estado = concFilterEstado.trim().toLowerCase();
@@ -1153,6 +1149,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           refCode: payload?.afiliado?.codigo,
           cidadePadrao: radarCidade.trim() || concCidade.trim() || undefined,
           nichoPadrao: radarNichoEfetivo || concNicho.trim() || undefined,
+          ...pricingPayload(),
         }),
       });
       const data = (await res.json()) as {
@@ -1216,7 +1213,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       nome: p.nome_empresa,
       cidade: p.cidade,
       linkPrevia: absoluteLink(p.link_previa),
+      pricing: affiliatePricing,
     });
+  }
+
+  function pricingPayload() {
+    return {
+      domainType: affiliatePricing.domainType,
+      customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+    };
   }
 
   async function criarPreviaRapida() {
@@ -1235,6 +1240,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           corSecundaria: previaPalette.secondary,
           whatsapp: previaWhatsapp.trim() || undefined,
           cidade: previaCidade.trim() || undefined,
+          ...pricingPayload(),
         }),
       });
       const data = (await res.json()) as {
@@ -1412,6 +1418,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           whatsappTemplate: concWaTemplate.trim() || undefined,
           refCode: payload?.afiliado?.codigo,
           manterFotosReais: true,
+          ...pricingPayload(),
         }),
       });
       const data = (await res.json()) as {
@@ -1545,6 +1552,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         corSecundaria: palette.secondary,
         whatsapp: cliente.telefone || undefined,
         cidade: radarCidade.trim() || undefined,
+        ...pricingPayload(),
       }),
     });
     const data = (await res.json()) as {
@@ -1974,9 +1982,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       Calculadora de lucro
                     </h3>
                     <p className="mt-1 text-[13px] text-zinc-500">
-                      Lojas/semana × meses · R$&nbsp;20 eternos por loja ativa
+                      Lojas/semana × meses · lucro = mensalidade − R$&nbsp;
+                      {PLATFORM_FLOOR_MENSAL_REAIS} (ex.: R$&nbsp;100 → R$&nbsp;30)
                     </p>
                   </div>
+                  <AffiliatePricingSelector
+                    value={{
+                      domainType: affiliatePricing.domainType,
+                      customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+                    }}
+                    onChange={setAffiliatePricing}
+                    compact
+                  />
                   <div className="grid gap-5 sm:grid-cols-2">
                     <label className="block space-y-2">
                       <div className="flex items-center justify-between gap-2">
@@ -2015,12 +2032,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </div>
                   <div className="grid items-stretch gap-3 sm:grid-cols-3">
                     <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-4">
-                      <p className={labelMuted}>R$ 20 /mês por loja</p>
+                      <p className={labelMuted}>
+                        {formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))}{" "}
+                        /mês por loja
+                      </p>
                       <p className={`mt-2 text-[22px] font-semibold tabular-nums ${titleTight}`}>
-                        R$&nbsp;20,00
+                        {formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))}
                       </p>
                       <p className="mt-1 text-[12px] text-zinc-500">
-                        Comissão eterna · Stripe renovação
+                        Mensalidade {formatBRLFromCentavos(affiliatePricing.monthlyCentavos)} − piso R$&nbsp;
+                        {PLATFORM_FLOOR_MENSAL_REAIS}
                       </p>
                     </div>
                     <div className="flex h-full flex-col justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4">
@@ -2118,10 +2139,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
                 <div className={`${card} p-6 sm:p-8`}>
                   <h2 className={`text-[17px] font-semibold ${titleTight}`}>
-                    Plano em 3 passos até R$ 1.000/mês
+                    Plano em 3 passos até{" "}
+                    {formatBRLFromCentavos(
+                      Math.round(50 * lucroPorLojaReais * 100),
+                    )}
+                    /mês
                   </h2>
                   <p className="mt-1 text-[13px] text-zinc-500">
-                    50 lojas ativas × {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)} eterno
+                    50 lojas ativas ×{" "}
+                    {formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))}{" "}
+                    eterno
                   </p>
                   <ol className="mt-4 space-y-3">
                     {[
@@ -2135,14 +2162,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       {
                         n: "2",
                         title: "Feche com Test Drive + Estúdio 4K",
-                        body: "Mostre a prévia, personalize fotos em 4K e publique a loja oficial (R$ 70/mês).",
+                        body: `Mostre a prévia, personalize fotos em 4K e publique a loja oficial (${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês).`,
                         cta: () => goSection("estudio"),
                         ctaLabel: "Ver treinamento",
                       },
                       {
                         n: "3",
-                        title: "Receba R$ 20 eternos e saque Pix",
-                        body: "Cada renovação Stripe credita sua comissão. Cadastre Pix e saque pelo painel Asaas.",
+                        title: `Receba ${formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))} eternos e saque Pix`,
+                        body: "Cada renovação Stripe credita (mensalidade − R$ 70). Cadastre Pix e saque pelo painel Asaas.",
                         cta: () => goSection("ganhos"),
                         ctaLabel: "Meus ganhos",
                       },
@@ -2179,10 +2206,20 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Criar & Prospectar */}
             {dashTab === "criar" ? (
               <section className="mx-auto max-w-xl space-y-4">
+                <AffiliatePricingSelector
+                  value={{
+                    domainType: affiliatePricing.domainType,
+                    customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+                  }}
+                  onChange={setAffiliatePricing}
+                />
                 <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
                   <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
                     <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
-                    Manual · R$ 70/mês · afiliado R$ 20 eterno
+                    Manual · {formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}
+                    /mês · afiliado{" "}
+                    {formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))}{" "}
+                    eterno
                   </p>
                   <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
                     Criar Prévia Manual
@@ -2256,6 +2293,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Hunter Global */}
             {dashTab === "hunter" ? (
               <section className="space-y-4">
+                <AffiliatePricingSelector
+                  value={{
+                    domainType: affiliatePricing.domainType,
+                    customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+                  }}
+                  onChange={setAffiliatePricing}
+                  compact
+                />
                 <div className={`${card} p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -2515,6 +2560,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Hunter na Concorrência */}
             {dashTab === "concorrencia" ? (
               <section className="space-y-4">
+                <AffiliatePricingSelector
+                  value={{
+                    domainType: affiliatePricing.domainType,
+                    customMonthlyPrice: affiliatePricing.customMonthlyPrice,
+                  }}
+                  onChange={setAffiliatePricing}
+                  compact
+                />
                 {/* Dark radar header + KPIs */}
                 <div className="overflow-hidden rounded-2xl bg-[#18181B] text-white shadow-[0_20px_50px_-24px_rgba(0,0,0,0.55)]">
                   <div className="relative p-6 sm:p-8">

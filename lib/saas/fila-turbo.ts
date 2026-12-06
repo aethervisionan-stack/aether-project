@@ -217,13 +217,23 @@ export function buildFilaTurboMessage(opts: {
   link: string;
   /** Stable index so each store in the batch gets a distinct variant. */
   variantIndex: number;
+  /** Exact mensalidade label, e.g. "R$ 100/mês" or first-month copy */
+  precoLabel?: string;
 }): string {
   const nome = String(opts.nome || "").trim() || "sua loja";
   const cidade = String(opts.cidade || "").trim() || "sua cidade";
   const link = String(opts.link || "").trim();
   const n = MESSAGE_VARIANTS.length;
   const idx = ((opts.variantIndex % n) + n) % n;
-  return MESSAGE_VARIANTS[idx]!({ nome, cidade, link });
+  const raw = MESSAGE_VARIANTS[idx]!({ nome, cidade, link });
+  const preco = String(opts.precoLabel || "").trim();
+  if (!preco) return raw;
+  return raw
+    .replace(/R\$\s*70\/mês fixos/g, preco)
+    .replace(/R\$\s*70\/mês/g, preco)
+    .replace(/R\$\s*70 fixos/g, preco)
+    .replace(/mensalidade R\$\s*70/g, `mensalidade ${preco}`)
+    .replace(/a mensalidade é R\$\s*70 e pronto/g, `a mensalidade é ${preco}`);
 }
 
 export function buildWaMeLink(phone: string, message: string): string {

@@ -47,6 +47,10 @@ export async function POST(request: Request) {
       paletaPreset?: string;
       whatsapp?: string;
       cidade?: string;
+      domainType?: string;
+      domain_type?: string;
+      customMonthlyPrice?: number | string;
+      custom_monthly_price?: number | string;
     };
 
     const nomeEmpresa = String(body.nomeEmpresa || body.nome || "").trim();
@@ -67,6 +71,9 @@ export async function POST(request: Request) {
       paletaPreset: body.paletaPreset,
       whatsapp: body.whatsapp,
       cidade: body.cidade,
+      domainType: body.domainType || body.domain_type,
+      customMonthlyPrice:
+        body.customMonthlyPrice ?? body.custom_monthly_price,
     });
 
     return NextResponse.json({

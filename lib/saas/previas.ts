@@ -1009,6 +1009,10 @@ export type BuildPreviaInput = {
   afiliadoId: string;
   comissaoCentavos: number;
   previaSlug: string;
+  /** Custom affiliate pricing stamped on conteudo_json */
+  domainType?: "free" | "paid";
+  customMonthlyPrice?: number;
+  firstMonthPrice?: number;
   /** When set (e.g. clone from competitor menu), replaces curated photo-bank catalog. */
   catalogoOverride?: BuildPreviaCatalogItem[];
   /** Optional banner/hero override (scraped og:image etc.). */
@@ -1109,6 +1113,11 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       afiliado_id: input.afiliadoId,
       comissao_afiliado_centavos: input.comissaoCentavos,
       comissao_status: "pendente",
+      domain_type: input.domainType || "free",
+      custom_monthly_price: input.customMonthlyPrice || 0,
+      first_month_price: input.firstMonthPrice || 0,
+      tipo_dominio:
+        input.domainType === "paid" ? "dominio_proprio" : "subdominio_gratis",
       is_previa: true,
       previa_slug: input.previaSlug,
       nicho: nicho.id,
@@ -1136,8 +1145,15 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
         },
         {
           pergunta: "Como ativo?",
-          resposta:
-            "Toque em “Gostei! Ativar Minha Loja por R$ 70/mês” para concluir. Mensalidade R$ 70 com 0% de comissão por pedido. A comissão do parceiro já está vinculada.",
+          resposta: (() => {
+            const mensal = Number(input.customMonthlyPrice) || 70;
+            const first = Number(input.firstMonthPrice) || mensal;
+            const paid = input.domainType === "paid";
+            if (paid) {
+              return `Toque em ativar para concluir. 1º mês R$ ${first.toFixed(0)} (mensalidade R$ ${mensal.toFixed(0)} + taxa domínio R$ 50), depois R$ ${mensal.toFixed(0)}/mês · 0% por pedido.`;
+            }
+            return `Toque em ativar para concluir. Mensalidade R$ ${mensal.toFixed(0)}/mês no subdomínio grátis · 0% de comissão por pedido.`;
+          })(),
         },
       ],
     } as Partial<ConteudoSite> & {

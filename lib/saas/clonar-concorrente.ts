@@ -5,6 +5,10 @@ import {
   assignUniquePhotosToLabels,
   photosForPreviaNicho,
 } from "@/lib/saas/niche-photos";
+import {
+  formatAffiliatePricingWhatsApp,
+  resolveAffiliateCustomPricing,
+} from "@/lib/saas/afiliados";
 import { createPreviaRapida } from "@/lib/saas/previas-server";
 import { parseNichoPreviaId, type NichoPreviaId } from "@/lib/saas/previas";
 
@@ -617,8 +621,10 @@ function buildWhatsAppCloneMsg(opts: {
   cidade?: string;
   previewUrl: string;
   template?: string;
+  precoLabel?: string;
 }): string {
   const custom = String(opts.template || "").trim();
+  const preco = String(opts.precoLabel || "mensalidade R$ 70/mês").trim();
   if (custom) {
     return custom
       .split("{{nome}}")
@@ -632,12 +638,14 @@ function buildWhatsAppCloneMsg(opts: {
       .split("[CIDADE]")
       .join(opts.cidade || "sua cidade")
       .split("[LINK]")
-      .join(opts.previewUrl);
+      .join(opts.previewUrl)
+      .replace(/mensalidade R\$\s*70/g, preco)
+      .replace(/R\$\s*70\/mês/g, preco);
   }
 
   return `Oi, ${opts.nome}! Tudo bem?
 
-Montei uma prévia da ${opts.nome}${opts.cidade ? ` em ${opts.cidade}` : ""} com o cardápio no estilo da Vitrine — site próprio, pedidos e Pix, mensalidade R$ 70 (0% por pedido).
+Montei uma prévia da ${opts.nome}${opts.cidade ? ` em ${opts.cidade}` : ""} com o cardápio no estilo da Vitrine — site próprio, pedidos e Pix, ${preco}.
 
 👉 ${opts.previewUrl}
 
@@ -701,6 +709,8 @@ export async function clonarConcorrente(opts: {
   refCode?: string;
   /** Prefer scraped/Gemini dish photos; Unsplash only as last resort. */
   manterFotosReais?: boolean;
+  domainType?: string;
+  customMonthlyPrice?: number | string;
 }): Promise<ClonarConcorrenteResult> {
   let url = String(opts.concorrenteUrl || "").trim();
   if (!url) throw new Error("Informe a URL do concorrente.");
@@ -810,6 +820,11 @@ export async function clonarConcorrente(opts: {
       gemini?.bannerUrl || scraped.bannerUrl || scraped.ogImage || "",
     ).trim() || photosForPreviaNicho(nichoId).heroUrl;
 
+  const pricing = resolveAffiliateCustomPricing({
+    domainType: opts.domainType || "free",
+    customMonthlyPrice: opts.customMonthlyPrice ?? 100,
+  });
+
   const { previa } = await createPreviaRapida({
     userId: opts.userId,
     email: opts.email,
@@ -818,6 +833,8 @@ export async function clonarConcorrente(opts: {
     whatsapp: telefone,
     cidade,
     heroPhotoUrl: bannerUrl,
+    domainType: pricing.domainType,
+    customMonthlyPrice: pricing.customMonthlyPrice,
     catalogoOverride: itens.map((item) => ({
       nome: item.nome,
       preco: item.preco,
@@ -839,6 +856,7 @@ export async function clonarConcorrente(opts: {
     cidade: previa.cidade || cidade,
     previewUrl,
     template: opts.whatsappTemplate,
+    precoLabel: formatAffiliatePricingWhatsApp(pricing),
   });
   const phone = waDigits(telefone || previa.whatsapp || "");
   const whatsappLink = phone

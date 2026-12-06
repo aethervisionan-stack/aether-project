@@ -4,7 +4,11 @@ import {
   activateSiteAfterPayment,
   cancelSiteSubscription,
 } from "@/lib/saas/activate-site";
-import { normalizeAfiliadoCodigo } from "@/lib/saas/afiliados";
+import {
+  DOMAIN_SETUP_FEE_CENTAVOS,
+  PLATFORM_FLOOR_MENSAL_REAIS,
+  normalizeAfiliadoCodigo,
+} from "@/lib/saas/afiliados";
 import { creditComissaoMensalRecorrente } from "@/lib/saas/afiliados-server";
 import { getStripe } from "@/lib/saas/stripe";
 import {
@@ -31,6 +35,35 @@ function metaSiteId(obj: {
 
 function metaDominio(obj: { metadata?: Stripe.Metadata | null }): string {
   return String(obj.metadata?.dominio || "").trim();
+}
+
+/**
+ * Recurring portion of an invoice in reais (excludes one-time domain fee).
+ * comissao = max(0, valorRecorrentePago − 70).
+ */
+function valorRecorrentePagoReais(invoice: Stripe.Invoice): number {
+  const lines = invoice.lines?.data || [];
+  let recurringCentavos = 0;
+  let oneTimeCentavos = 0;
+  for (const line of lines) {
+    const amount = Number(line.amount) || 0;
+    const recurring = Boolean(
+      (line as { price?: { recurring?: unknown } | null }).price?.recurring ||
+        (line as { plan?: unknown }).plan,
+    );
+    if (recurring) recurringCentavos += amount;
+    else oneTimeCentavos += amount;
+  }
+  if (recurringCentavos > 0) return recurringCentavos / 100;
+
+  // Fallback: strip known domain setup fee from total paid
+  const paid = Number(invoice.amount_paid) || 0;
+  const withoutDomain = Math.max(0, paid - (oneTimeCentavos || DOMAIN_SETUP_FEE_CENTAVOS));
+  // If invoice was monthly-only, paid is the recurring amount
+  if (oneTimeCentavos <= 0 && paid > 0 && paid !== DOMAIN_SETUP_FEE_CENTAVOS) {
+    return paid / 100;
+  }
+  return withoutDomain / 100;
 }
 
 async function dispatch99(origin: string, orderId: string): Promise<unknown> {
@@ -208,19 +241,36 @@ export async function POST(request: Request) {
         if (!fromSub) {
           return NextResponse.json({ received: true, ignored: "no siteId" });
         }
+        let customMonthlyFromMeta = 0;
+        if (subscription?.metadata?.custom_monthly_price) {
+          customMonthlyFromMeta = Number(
+            subscription.metadata.custom_monthly_price,
+          );
+        }
+        if (
+          !customMonthlyFromMeta &&
+          subDetails?.metadata?.custom_monthly_price
+        ) {
+          customMonthlyFromMeta = Number(
+            subDetails.metadata.custom_monthly_price,
+          );
+        }
+
         const result = await activateSiteAfterPayment({ siteId: fromSub });
 
-        // Fixed R$ 20 eternal recurring commission on monthly renewals only.
-        // Skip trial/create invoices (activation + $0 trial); credit on subscription_cycle.
+        // comissao = max(0, valorRecorrentePago − 70); exclude one-time domain fee.
+        // Idempotent via partner_commissions UNIQUE(invoice_id).
         let commission:
           | Awaited<ReturnType<typeof creditComissaoMensalRecorrente>>
           | { skipped: string }
           | null = null;
         const billingReason = String(invoice.billing_reason || "");
         const amountPaid = Number(invoice.amount_paid) || 0;
-        // Only subscription_cycle = paid monthly renewal after trial (not activation invoice).
-        const isRenewal = billingReason === "subscription_cycle";
+        const isSubscriptionInvoice =
+          billingReason === "subscription_cycle" ||
+          billingReason === "subscription_create";
 
+        let siteCustomMonthly = 0;
         if (!refCode && fromSub) {
           try {
             const supabase = getSupabaseAdmin();
@@ -234,27 +284,60 @@ export async function POST(request: Request) {
               {},
             );
             refCode = normalizeAfiliadoCodigo(c.afiliado_ref);
+            siteCustomMonthly = Number(c.custom_monthly_price) || 0;
           } catch {
             /* ignore lookup errors */
           }
+        } else if (fromSub && !customMonthlyFromMeta) {
+          try {
+            const supabase = getSupabaseAdmin();
+            const { data: siteRow } = await supabase
+              .from("sites")
+              .select("conteudo_json")
+              .eq("id", fromSub)
+              .maybeSingle();
+            const c = withContentDefaults(
+              (siteRow?.conteudo_json as Record<string, unknown>) || {},
+              {},
+            );
+            siteCustomMonthly = Number(c.custom_monthly_price) || 0;
+          } catch {
+            /* ignore */
+          }
         }
 
+        const valorRecorrente =
+          valorRecorrentePagoReais(invoice) ||
+          (Number.isFinite(customMonthlyFromMeta) && customMonthlyFromMeta > 0
+            ? customMonthlyFromMeta
+            : 0) ||
+          (siteCustomMonthly > 0 ? siteCustomMonthly : 0);
+        const comissaoReais = Math.max(
+          0,
+          valorRecorrente - PLATFORM_FLOOR_MENSAL_REAIS,
+        );
+        const comissaoCentavos = Math.round(comissaoReais * 100);
+
         if (
-          isRenewal &&
+          isSubscriptionInvoice &&
           amountPaid > 0 &&
           refCode &&
-          result.site.status_pagamento === "ativo"
+          result.site.status_pagamento === "ativo" &&
+          comissaoCentavos > 0
         ) {
           commission = await creditComissaoMensalRecorrente({
             invoiceId: invoice.id,
             refCode,
             siteId: fromSub,
             stripeSubscriptionId: subId || "",
+            valorCentavos: comissaoCentavos,
           });
         } else if (!refCode) {
           commission = { skipped: "no_ref_code" };
-        } else if (!isRenewal || amountPaid <= 0) {
-          commission = { skipped: "not_monthly_renewal" };
+        } else if (!isSubscriptionInvoice || amountPaid <= 0) {
+          commission = { skipped: "not_subscription_invoice" };
+        } else if (comissaoCentavos <= 0) {
+          commission = { skipped: "no_affiliate_surplus" };
         }
 
         return NextResponse.json({
@@ -263,6 +346,8 @@ export async function POST(request: Request) {
           siteId: fromSub,
           status_pagamento: result.site.status_pagamento,
           ref_code: refCode || undefined,
+          valor_recorrente_pago: valorRecorrente,
+          affiliate_monthly_profit: comissaoReais,
           commission,
         });
       }

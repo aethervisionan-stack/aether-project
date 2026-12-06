@@ -27,6 +27,8 @@ export async function POST(request: Request) {
       whatsappTemplate?: string;
       refCode?: string;
       manterFotosReais?: boolean;
+      domainType?: string;
+      customMonthlyPrice?: number | string;
     };
 
     const concorrenteUrl = String(
@@ -54,6 +56,8 @@ export async function POST(request: Request) {
           String(body.whatsappTemplate || "").trim() || undefined,
         refCode: String(body.refCode || "").trim() || undefined,
         manterFotosReais: body.manterFotosReais !== false,
+        domainType: body.domainType,
+        customMonthlyPrice: body.customMonthlyPrice,
       });
 
       return NextResponse.json({
@@ -87,6 +91,8 @@ export async function POST(request: Request) {
           whatsappTemplate:
             String(body.whatsappTemplate || "").trim() || undefined,
           refCode: String(body.refCode || "").trim() || undefined,
+          domainType: body.domainType,
+          customMonthlyPrice: body.customMonthlyPrice,
         });
         return NextResponse.json({
           ok: true,

@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import {
+  affiliateMonthlyProfitCentavos,
   normalizeAfiliadoCodigo,
-  pricingForAfiliadoRef,
+  parseAffiliateDomainType,
+  resolveAffiliateCustomPricing,
+  tipoDominioToDomainType,
 } from "@/lib/saas/afiliados";
-import { resolveComissaoDinamicaParaRef } from "@/lib/saas/afiliados-server";
 import {
   inferTipoDominioFromFqdn,
   parseTipoDominio,
@@ -27,6 +29,10 @@ export async function POST(request: Request) {
       emailCliente?: string;
       afiliado_ref?: string;
       tipo_dominio?: TipoDominio;
+      domainType?: string;
+      domain_type?: string;
+      customMonthlyPrice?: number | string;
+      custom_monthly_price?: number | string;
     };
 
     const siteId = String(body.siteId || "").trim();
@@ -58,85 +64,124 @@ export async function POST(request: Request) {
     const afiliadoRef = normalizeAfiliadoCodigo(
       body.afiliado_ref || conteudo.afiliado_ref || "",
     );
-    const tipoDominio: TipoDominio = parseTipoDominio(
+
+    const domainTypeRaw =
+      body.domainType ||
+      body.domain_type ||
+      conteudo.domain_type ||
       body.tipo_dominio ||
-        conteudo.tipo_dominio ||
-        inferTipoDominioFromFqdn(String(site.dominio || "")),
+      conteudo.tipo_dominio ||
+      inferTipoDominioFromFqdn(String(site.dominio || ""));
+
+    const customMonthlyRaw =
+      body.customMonthlyPrice ??
+      body.custom_monthly_price ??
+      (conteudo.custom_monthly_price > 0
+        ? conteudo.custom_monthly_price
+        : undefined) ??
+      100;
+
+    // Backend floor: Math.max(70, Number(customMonthlyPrice))
+    const pricing = resolveAffiliateCustomPricing({
+      domainType: domainTypeRaw,
+      customMonthlyPrice: Math.max(70, Number(customMonthlyRaw)),
+    });
+
+    const tipoDominio: TipoDominio = parseTipoDominio(
+      body.tipo_dominio || pricing.tipoDominio,
     );
-    const comissaoDinamica = afiliadoRef
-      ? await resolveComissaoDinamicaParaRef(afiliadoRef)
-      : 0;
-    // vendas proxy: resolveVip uses count; pass enough so pricing matches commission
-    const pricingBase = pricingForAfiliadoRef(afiliadoRef, 0, tipoDominio);
-    const pricing =
-      pricingBase.afiliadoAtivo && tipoDominio === "dominio_proprio"
-        ? {
-            ...pricingBase,
-            // VIP dynamic commission only applies to paid .com.br path.
-            comissaoCentavos: Math.max(
-              pricingBase.comissaoCentavos,
-              comissaoDinamica || 0,
-            ),
-            ativacaoCentavos: Math.max(
-              pricingBase.ativacaoCentavos,
-              (Math.max(pricingBase.comissaoCentavos, comissaoDinamica || 0) ||
-                0) + pricingBase.retencaoPlataformaCentavos,
-            ),
-          }
-        : pricingBase;
+    const domainType = parseAffiliateDomainType(
+      domainTypeRaw || tipoDominioToDomainType(tipoDominio),
+    );
+    // Re-resolve if tipo_dominio override differed
+    const finalPricing =
+      domainType !== pricing.domainType
+        ? resolveAffiliateCustomPricing({
+            domainType,
+            customMonthlyPrice: pricing.customMonthlyPrice,
+          })
+        : pricing;
+
+    const affiliateProfitCentavos = affiliateMonthlyProfitCentavos(
+      finalPricing.customMonthlyPrice,
+    );
 
     const dominio =
       resolveDominioFqdn(
         sanitizeDomainSlug(body.dominio || site.dominio || "") ||
           String(body.dominio || site.dominio || ""),
-        tipoDominio,
+        finalPricing.tipoDominio,
       ) || String(site.dominio || "");
-    const nomeEmpresa =
-      String(body.nomeEmpresa || site.nome_empresa || "Sua empresa").trim();
+    const nomeEmpresa = String(
+      body.nomeEmpresa || site.nome_empresa || "Sua empresa",
+    ).trim();
     const emailCliente = String(body.emailCliente || "").trim().toLowerCase();
 
-    // Persist afiliado_ref; promote quick-preview → pendente before Stripe.
-    const needsRefPersist =
-      pricing.afiliadoAtivo && conteudo.afiliado_ref !== afiliadoRef;
-    const needsPromote = isStatusPrevia(String(site.status_pagamento || ""));
-    if (needsRefPersist || needsPromote) {
-      const nextConteudo = withContentDefaults(
-        {
-          ...conteudo,
-          tipo_dominio: tipoDominio,
-          ...(pricing.afiliadoAtivo
-            ? {
-                afiliado_ref: afiliadoRef,
-                comissao_afiliado_centavos: pricing.comissaoCentavos,
-                comissao_status:
-                  conteudo.comissao_status === "pago" ||
-                  conteudo.comissao_status === "solicitado" ||
-                  conteudo.comissao_status === "liberado"
-                    ? conteudo.comissao_status
-                    : "pendente",
-              }
-            : {}),
-          ...(needsPromote ? { is_previa: false } : {}),
-        },
-        {},
-      );
-      const patch: Record<string, unknown> = {
-        conteudo_json: nextConteudo,
-        ...(dominio ? { dominio } : {}),
-      };
-      if (needsPromote) patch.status_pagamento = "pendente";
-      await supabase.from("sites").update(patch).eq("id", siteId);
-    } else if (conteudo.tipo_dominio !== tipoDominio || (dominio && dominio !== site.dominio)) {
-      await supabase
+    const nextConteudo = withContentDefaults(
+      {
+        ...conteudo,
+        tipo_dominio: finalPricing.tipoDominio,
+        domain_type: finalPricing.domainType,
+        custom_monthly_price: finalPricing.customMonthlyPrice,
+        first_month_price: finalPricing.firstMonthPrice,
+        ...(afiliadoRef
+          ? {
+              afiliado_ref: afiliadoRef,
+              comissao_afiliado_centavos: affiliateProfitCentavos,
+              comissao_status:
+                conteudo.comissao_status === "pago" ||
+                conteudo.comissao_status === "solicitado" ||
+                conteudo.comissao_status === "liberado"
+                  ? conteudo.comissao_status
+                  : "pendente",
+            }
+          : {}),
+        ...(isStatusPrevia(String(site.status_pagamento || ""))
+          ? { is_previa: false }
+          : {}),
+      },
+      {},
+    );
+
+    const patch: Record<string, unknown> = {
+      conteudo_json: nextConteudo,
+      dominio,
+      domain_type: finalPricing.domainType,
+      custom_monthly_price: finalPricing.customMonthlyPrice,
+      first_month_price: finalPricing.firstMonthPrice,
+    };
+    if (isStatusPrevia(String(site.status_pagamento || ""))) {
+      patch.status_pagamento = "pendente";
+    }
+
+    // Persist pricing columns; ignore if migration not applied yet.
+    {
+      const { error: upErr } = await supabase
         .from("sites")
-        .update({
-          dominio,
-          conteudo_json: withContentDefaults(
-            { ...conteudo, tipo_dominio: tipoDominio },
-            {},
-          ),
-        })
+        .update(patch)
         .eq("id", siteId);
+      if (upErr) {
+        const msg = String(upErr.message || "").toLowerCase();
+        if (
+          msg.includes("domain_type") ||
+          msg.includes("custom_monthly_price") ||
+          msg.includes("first_month_price") ||
+          msg.includes("column")
+        ) {
+          await supabase
+            .from("sites")
+            .update({
+              conteudo_json: nextConteudo,
+              dominio,
+              ...(isStatusPrevia(String(site.status_pagamento || ""))
+                ? { status_pagamento: "pendente" }
+                : {}),
+            })
+            .eq("id", siteId);
+        } else {
+          throw upErr;
+        }
+      }
     }
 
     const stripe = getStripe();
@@ -146,91 +191,88 @@ export async function POST(request: Request) {
       siteId,
       dominio,
       nomeEmpresa,
-      tipo_dominio: tipoDominio,
+      tipo_dominio: finalPricing.tipoDominio,
+      domain_type: finalPricing.domainType,
+      custom_monthly_price: String(finalPricing.customMonthlyPrice),
+      first_month_price: String(finalPricing.firstMonthPrice),
+      affiliate_monthly_profit: String(finalPricing.affiliateMonthlyProfit),
     };
-    if (pricing.afiliadoAtivo) {
-      // ref_code + afiliado_ref: renewals keep eternal affiliate link on invoice.paid
+    if (afiliadoRef) {
       metadata.ref_code = afiliadoRef;
       metadata.afiliado_ref = afiliadoRef;
-      metadata.comissao_afiliado = String(pricing.comissaoCentavos);
-      metadata.comissao = String(Math.round(pricing.comissaoCentavos / 100));
+      metadata.comissao_afiliado = String(affiliateProfitCentavos);
+      metadata.comissao = String(Math.round(affiliateProfitCentavos / 100));
     }
 
-    // Prefer Dashboard Price (R$ 70/mês). Fallback: dynamic price_data at PRECO_MENSAL_CENTAVOS.
-    const stripePriceId = String(process.env.STRIPE_PRICE_ID || "")
-      .trim()
-      .replace(/^['"]|['"]$/g, "");
-    const hasStripePriceId =
-      Boolean(stripePriceId) &&
-      !/^(sua_|your_|xxx|placeholder|price_xxx)/i.test(stripePriceId);
+    const monthlyLineItem = {
+      quantity: 1,
+      price_data: {
+        currency: "brl" as const,
+        unit_amount: finalPricing.monthlyCentavos,
+        recurring: { interval: "month" as const },
+        product_data: {
+          name: `Manutenção mensal do site (${finalPricing.customMonthlyPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/mês)`,
+          description: `Hospedagem e painel — ${nomeEmpresa} · ${
+            finalPricing.domainType === "free"
+              ? "subdomínio grátis"
+              : "domínio .com.br"
+          }`,
+        },
+      },
+    };
 
-    const monthlyLineItem = hasStripePriceId
-      ? { quantity: 1, price: stripePriceId }
-      : {
-          quantity: 1,
-          price_data: {
-            currency: "brl" as const,
-            // PRECO_MENSAL_CENTAVOS (R$70) — applies to subdominio_gratis AND dominio_proprio
-            unit_amount: pricing.mensalCentavos,
-            recurring: { interval: "month" as const },
-            product_data: {
-              name: "Manutenção mensal do site (R$ 70,00/mês após 30 dias)",
-              description: `Hospedagem e painel — ${nomeEmpresa} · trial 30 dias · válido para ${
-                tipoDominio === "subdominio_gratis"
-                  ? "endereço grátis"
-                  : "domínio .com.br"
-              }`,
+    // free = recurring only; paid = recurring + one-time R$50 domain fee
+    const line_items =
+      finalPricing.domainType === "paid"
+        ? [
+            {
+              quantity: 1,
+              price_data: {
+                currency: "brl" as const,
+                unit_amount: finalPricing.domainFeeCentavos,
+                product_data: {
+                  name: `Taxa de domínio .com.br — ${dominio}`,
+                  description: `Setup único R$ 50 · ${nomeEmpresa}`,
+                },
+              },
             },
-          },
-        };
+            monthlyLineItem,
+          ]
+        : [monthlyLineItem];
+
+    const firstChargeLabel =
+      finalPricing.domainType === "paid"
+        ? `Hoje: ${finalPricing.firstMonthPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} (mensalidade + taxa domínio R$ 50). Depois ${finalPricing.customMonthlyPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/mês.`
+        : `Mensalidade ${finalPricing.customMonthlyPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/mês no subdomínio grátis.`;
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       locale: "pt-BR",
-      // SDK v23 create params use allowed_*; card-only filter.
       allowed_payment_method_types: ["card"],
       ...(emailCliente ? { customer_email: emailCliente } : {}),
       client_reference_id: siteId,
       metadata,
       subscription_data: {
-        // Same 30-day trial + R$70/mês for BOTH tipo_dominio options.
-        trial_period_days: 30,
         metadata: {
           siteId,
           dominio,
-          tipo_dominio: tipoDominio,
-          ...(pricing.afiliadoAtivo
+          tipo_dominio: finalPricing.tipoDominio,
+          domain_type: finalPricing.domainType,
+          custom_monthly_price: String(finalPricing.customMonthlyPrice),
+          affiliate_monthly_profit: String(finalPricing.affiliateMonthlyProfit),
+          ...(afiliadoRef
             ? {
                 ref_code: afiliadoRef,
                 afiliado_ref: afiliadoRef,
-                comissao_afiliado: String(pricing.comissaoCentavos),
+                comissao_afiliado: String(affiliateProfitCentavos),
               }
             : {}),
         },
       },
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: "brl",
-            unit_amount: pricing.ativacaoCentavos,
-            product_data: {
-              name: pricing.afiliadoAtivo
-                ? `${pricing.ativacaoLabel} — ${dominio}`
-                : tipoDominio === "subdominio_gratis"
-                  ? `Ativação + endereço grátis ${dominio}`
-                  : `Ativação + registro do domínio ${dominio}`,
-              description: pricing.afiliadoAtivo
-                ? `Via parceiro ${afiliadoRef} · ${nomeEmpresa} · retenção R$ ${(pricing.retencaoPlataformaCentavos / 100).toFixed(0)}`
-                : `Setup para ${nomeEmpresa} (${tipoDominio})`,
-            },
-          },
-        },
-        monthlyLineItem,
-      ],
+      line_items,
       custom_text: {
         submit: {
-          message: pricing.checkoutSubmitMessage,
+          message: firstChargeLabel,
         },
       },
       success_url: `${base}/preview/${encodeURIComponent(siteId)}?pagamento=sucesso&session_id={CHECKOUT_SESSION_ID}`,
@@ -247,9 +289,14 @@ export async function POST(request: Request) {
     return NextResponse.json({
       url: session.url,
       sessionId: session.id,
-      afiliado_ref: pricing.afiliadoAtivo ? afiliadoRef : "",
-      ativacaoCentavos: pricing.ativacaoCentavos,
-      comissaoCentavos: pricing.comissaoCentavos,
+      afiliado_ref: afiliadoRef || "",
+      domain_type: finalPricing.domainType,
+      custom_monthly_price: finalPricing.customMonthlyPrice,
+      first_month_price: finalPricing.firstMonthPrice,
+      affiliate_monthly_profit: finalPricing.affiliateMonthlyProfit,
+      ativacaoCentavos: finalPricing.domainFeeCentavos,
+      comissaoCentavos: affiliateProfitCentavos,
+      mensalCentavos: finalPricing.monthlyCentavos,
     });
   } catch (err) {
     const message =

@@ -156,6 +156,12 @@ export type ConteudoSite = {
   dominio_status: "pendente" | "registrando" | "ativo" | "erro";
   /** Free platform subdomain vs paid exclusive .com.br */
   tipo_dominio: "subdominio_gratis" | "dominio_proprio";
+  /** Custom affiliate pricing: free subdomain vs paid .com.br */
+  domain_type: "free" | "paid";
+  /** Mensalidade cobrada do lojista in reais (≥ 70) */
+  custom_monthly_price: number;
+  /** First-month total in reais (paid = monthly + 50, floor 120) */
+  first_month_price: number;
   /** 6-digit client area access code (set on payment) */
   codigo_acesso: string;
   /** Next recurring charge date (YYYY-MM-DD) */
@@ -577,13 +583,61 @@ export function withContentDefaults(
       )
         .trim()
         .toLowerCase();
-      if (rawTipo === "subdominio_gratis" || rawTipo === "subdominio") {
+      const domainType = String(
+        (raw as { domain_type?: unknown } | null | undefined)?.domain_type ||
+          "",
+      )
+        .trim()
+        .toLowerCase();
+      if (
+        rawTipo === "subdominio_gratis" ||
+        rawTipo === "subdominio" ||
+        domainType === "free"
+      ) {
         return "subdominio_gratis" as const;
       }
-      if (rawTipo === "dominio_proprio" || rawTipo === "com_br") {
+      if (
+        rawTipo === "dominio_proprio" ||
+        rawTipo === "com_br" ||
+        domainType === "paid"
+      ) {
         return "dominio_proprio" as const;
       }
       return "dominio_proprio" as const;
+    })(),
+    domain_type: (() => {
+      const v = String(
+        (raw as { domain_type?: unknown } | null | undefined)?.domain_type ||
+          "",
+      )
+        .trim()
+        .toLowerCase();
+      if (v === "free" || v === "paid") return v;
+      const tipo = String(
+        (raw as { tipo_dominio?: unknown } | null | undefined)?.tipo_dominio ||
+          "",
+      )
+        .trim()
+        .toLowerCase();
+      if (tipo === "subdominio_gratis" || tipo === "subdominio") return "free" as const;
+      if (tipo === "dominio_proprio" || tipo === "com_br") return "paid" as const;
+      return "free" as const;
+    })(),
+    custom_monthly_price: (() => {
+      const n = Number(
+        (raw as { custom_monthly_price?: unknown } | null | undefined)
+          ?.custom_monthly_price,
+      );
+      if (Number.isFinite(n) && n > 0) return Math.max(70, Math.round(n * 100) / 100);
+      return 0;
+    })(),
+    first_month_price: (() => {
+      const n = Number(
+        (raw as { first_month_price?: unknown } | null | undefined)
+          ?.first_month_price,
+      );
+      if (Number.isFinite(n) && n > 0) return Math.round(n * 100) / 100;
+      return 0;
     })(),
     codigo_acesso: (() => {
       const digits = String(raw?.codigo_acesso || "").replace(/\D+/g, "");
