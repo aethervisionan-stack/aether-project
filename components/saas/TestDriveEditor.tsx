@@ -113,6 +113,9 @@ export function TestDriveEditor({
   const [bannerPreview, setBannerPreview] = useState(
     content.hero_photo_url || (site.imagens_urls || [])[1] || "",
   );
+  const [heroVideoUrl, setHeroVideoUrl] = useState(
+    content.hero_video_url || "",
+  );
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [items, setItems] = useState<DraftItem[]>(() =>
@@ -136,6 +139,7 @@ export function TestDriveEditor({
     setBannerPreview(
       content.hero_photo_url || (site.imagens_urls || [])[1] || "",
     );
+    setHeroVideoUrl(content.hero_video_url || "");
     setLogoFile(null);
     setBannerFile(null);
     setItems(
@@ -232,6 +236,7 @@ export function TestDriveEditor({
         hero_photo_url: bannerPreview.startsWith("blob:")
           ? content.hero_photo_url
           : bannerPreview,
+        hero_video_url: heroVideoUrl.trim(),
         previa_slug: content.previa_slug || routeSlug,
         is_previa: true,
       };
@@ -397,6 +402,15 @@ export function TestDriveEditor({
                 <h3 className="text-[13px] font-semibold text-zinc-900">
                   Logo e banner
                 </h3>
+                <label className="block text-[12px] font-medium text-zinc-500">
+                  Vídeo / GIF do hero (cole mp4, webm ou gif)
+                  <input
+                    value={heroVideoUrl}
+                    onChange={(e) => setHeroVideoUrl(e.target.value)}
+                    placeholder="https://…/banner.mp4"
+                    className="mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[13px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
+                  />
+                </label>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <p className="mb-1.5 text-[12px] font-medium text-zinc-500">

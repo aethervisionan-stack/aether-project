@@ -8,6 +8,8 @@ import {
   Heart,
   MessageCircle,
   Minus,
+  Pause,
+  Play,
   Plus,
   Search,
   ShoppingBag,
@@ -18,10 +20,19 @@ import {
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type CSSProperties,
   type Dispatch,
   type SetStateAction,
 } from "react";
+import {
+  FreeDeliveryProgress,
+  LiveOrderToast,
+  ProductBadgePill,
+  ProductDetailModal,
+  cartPulseClass,
+} from "@/components/saas/storefront";
 import {
   cityToMerchantCity,
   formatBRL,
@@ -31,11 +42,24 @@ import {
 } from "@/lib/saas/commerce";
 import { buildPixCopyPaste } from "@/lib/pix";
 import { inkOnBackground } from "@/lib/saas/personalization";
+import {
+  freeDeliveryMinForNiche,
+  getNicheTheme,
+  isMediaVideoUrl,
+  nicheThemeCssVars,
+  type CatalogAddon,
+} from "@/lib/saas/niche-themes";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 import { waLink } from "@/components/saas/layouts/shared";
 import { MediaPlaceholder } from "@/components/saas/layouts/placeholders";
 
-type CartLine = { id: string; qty: number; notes?: string };
+type CartLine = {
+  id: string;
+  qty: number;
+  notes?: string;
+  unitPrice?: number;
+  label?: string;
+};
 
 type Props = {
   site: SiteRecord;
@@ -66,14 +90,22 @@ export function TransactionPanel({
       layout_tipo: content.layout_tipo,
       templateLoja: content.templateLoja,
     });
-  const primary = content.corPrimaria || theme.accentFallback;
+  const nicheTheme = getNicheTheme(content.nicho);
+  const primary =
+    content.corPrimaria || nicheTheme.primary || theme.accentFallback;
   const onPrimary = inkOnBackground(primary);
-  const secondary = content.corSecundaria || theme.accentFallback;
+  const secondary =
+    content.corSecundaria || nicheTheme.secondary || theme.accentFallback;
 
   const catalog = content.catalogo;
   const logo = site.imagens_urls?.[0];
   const banner =
-    site.imagens_urls?.[1] || site.imagens_urls?.[0] || undefined;
+    String(content.hero_photo_url || "").trim() ||
+    site.imagens_urls?.[1] ||
+    site.imagens_urls?.[0] ||
+    undefined;
+  const heroVideoUrl = String(content.hero_video_url || "").trim();
+  const freeDeliveryMin = freeDeliveryMinForNiche(content.nicho);
 
   const categoryTabs = useMemo(() => {
     const ownerOrder = (content.categoriasOrdem || []).filter(Boolean);
@@ -87,8 +119,15 @@ export function TransactionPanel({
   const [interest, setInterest] = useState<CartLine[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [detailItem, setDetailItem] = useState<CatalogoProduto | null>(null);
-  const [detailQty, setDetailQty] = useState(1);
-  const [detailNotes, setDetailNotes] = useState("");
+  const [detailIndex, setDetailIndex] = useState(0);
+  const [cartPulse, setCartPulse] = useState(false);
+  const [heroPlaying, setHeroPlaying] = useState(true);
+  const [heroVideoFailed, setHeroVideoFailed] = useState(false);
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
+  const useHeroVideo =
+    Boolean(heroVideoUrl) &&
+    isMediaVideoUrl(heroVideoUrl) &&
+    !heroVideoFailed;
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">(
     "delivery",
   );
@@ -133,6 +172,16 @@ export function TransactionPanel({
     setSplitCheckout(null);
   }, [fulfillment, cart, payMethod]);
 
+  useEffect(() => {
+    const el = heroVideoRef.current;
+    if (!el || !useHeroVideo) return;
+    if (heroPlaying) {
+      void el.play().catch(() => setHeroPlaying(false));
+    } else {
+      el.pause();
+    }
+  }, [heroPlaying, useHeroVideo, heroVideoUrl]);
+
   const matchQuery = (item: CatalogoProduto) => {
     const q = query.trim().toLowerCase();
     return (
@@ -173,16 +222,32 @@ export function TransactionPanel({
   function linesFrom(source: CartLine[]) {
     return source
       .map((line) => {
-        const product = catalog.find((c) => c.id === line.id);
-        if (!product) return null;
+        const baseId = line.id.split("__")[0] || line.id;
+        const product = catalog.find((c) => c.id === baseId || c.id === line.id);
+        if (!product && line.unitPrice == null) return null;
+        const fallbackProduct: CatalogoProduto = product || {
+          id: baseId,
+          nome: line.label || "Item",
+          descricao: "",
+          preco: line.unitPrice || 0,
+          categoria: "Geral",
+          destaque: false,
+        };
+        const unit = line.unitPrice ?? fallbackProduct.preco;
         return {
-          product,
+          lineId: line.id,
+          product: {
+            ...fallbackProduct,
+            nome: line.label || fallbackProduct.nome,
+            preco: unit,
+          },
           qty: line.qty,
           notes: line.notes,
-          subtotal: product.preco * line.qty,
+          subtotal: unit * line.qty,
         };
       })
       .filter(Boolean) as {
+      lineId: string;
       product: CatalogoProduto;
       qty: number;
       notes?: string;
@@ -197,8 +262,11 @@ export function TransactionPanel({
     return sum + (Number.isFinite(part) ? part : 0);
   }, 0);
   const FRETE_99_PADRAO = 12.9;
+  const freteGratisUnlocked = valorProdutos >= freeDeliveryMin;
   const valorFrete99 =
-    fulfillment === "delivery" && valorProdutos > 0 ? FRETE_99_PADRAO : 0;
+    fulfillment === "delivery" && valorProdutos > 0 && !freteGratisUnlocked
+      ? FRETE_99_PADRAO
+      : 0;
   const total = Number(
     (
       (Number.isFinite(valorProdutos) ? valorProdutos : 0) +
@@ -223,11 +291,17 @@ export function TransactionPanel({
       : "";
   const pixPayload = splitCheckout?.pixCopiaCola || legacyPixPayload;
 
+  function pulseCart() {
+    setCartPulse(true);
+    window.setTimeout(() => setCartPulse(false), 600);
+  }
+
   function bumpList(
     setter: Dispatch<SetStateAction<CartLine[]>>,
     id: string,
     qty = 1,
     itemNotes?: string,
+    extras?: { unitPrice?: number; label?: string },
   ) {
     setter((prev) => {
       const found = prev.find((l) => l.id === id);
@@ -238,35 +312,58 @@ export function TransactionPanel({
                 ...l,
                 qty: l.qty + qty,
                 notes: itemNotes?.trim() || l.notes,
+                unitPrice: extras?.unitPrice ?? l.unitPrice,
+                label: extras?.label ?? l.label,
               }
             : l,
         );
       }
       return [
         ...prev,
-        { id, qty, notes: itemNotes?.trim() || undefined },
+        {
+          id,
+          qty,
+          notes: itemNotes?.trim() || undefined,
+          unitPrice: extras?.unitPrice,
+          label: extras?.label,
+        },
       ];
     });
   }
 
-  function addToCartQuick(id: string) {
-    bumpList(setCart, id, 1);
-  }
-
-  function openDetail(item: CatalogoProduto) {
+  function openDetail(item: CatalogoProduto, index = 0) {
     setDetailItem(item);
-    setDetailQty(1);
-    setDetailNotes("");
+    setDetailIndex(index);
   }
 
-  function confirmDetailAdd() {
-    if (!detailItem) return;
+  function addFromModal(payload: {
+    item: { id: string; nome: string; preco: number };
+    qty: number;
+    addons: CatalogAddon[];
+    notes: string;
+  }) {
+    const addonTotal = payload.addons.reduce((s, a) => s + a.preco, 0);
+    const unit = payload.item.preco + addonTotal;
+    const addonLabel =
+      payload.addons.length > 0
+        ? ` (+ ${payload.addons.map((a) => a.nome).join(", ")})`
+        : "";
+    const lineId =
+      payload.addons.length > 0
+        ? `${payload.item.id}__${payload.addons
+            .map((a) => a.id)
+            .sort()
+            .join("_")}`
+        : payload.item.id;
+    const extras = {
+      unitPrice: unit,
+      label: `${payload.item.nome}${addonLabel}`,
+    };
     if (isCompleto) {
-      bumpList(setCart, detailItem.id, detailQty, detailNotes);
-      setDetailItem(null);
+      bumpList(setCart, lineId, payload.qty, payload.notes, extras);
+      pulseCart();
     } else {
-      bumpList(setInterest, detailItem.id, detailQty, detailNotes);
-      setDetailItem(null);
+      bumpList(setInterest, lineId, payload.qty, payload.notes, extras);
     }
   }
 
@@ -497,7 +594,15 @@ export function TransactionPanel({
   const rating = "4.9";
 
   return (
-    <section className="relative z-30 pb-28" style={{ color: theme.text }}>
+    <section
+      className="relative z-30 pb-28"
+      style={
+        {
+          color: theme.text,
+          ...nicheThemeCssVars(nicheTheme),
+        } as CSSProperties
+      }
+    >
       {paidBanner && (
         <div className="border-b border-emerald-500/30 bg-emerald-50">
           <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -527,18 +632,54 @@ export function TransactionPanel({
           {/* Banner + logo card */}
           <div className="relative">
             <div
-              className="h-36 w-full overflow-hidden sm:h-44"
+              className="relative h-44 w-full overflow-hidden sm:h-56"
               style={{
                 background: `linear-gradient(135deg, ${primary} 0%, ${secondary} 100%)`,
               }}
             >
-              {banner ? (
+              {useHeroVideo ? (
+                <video
+                  ref={heroVideoRef}
+                  key={heroVideoUrl}
+                  className="size-full object-cover"
+                  src={heroVideoUrl}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  poster={banner || undefined}
+                  onError={() => setHeroVideoFailed(true)}
+                />
+              ) : banner ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={banner}
                   alt=""
-                  className="size-full object-cover opacity-90"
+                  className="size-full scale-105 object-cover opacity-90 motion-safe:animate-[previa-kenburns_18s_ease-in-out_infinite_alternate]"
                 />
+              ) : (
+                <div
+                  aria-hidden
+                  className={`size-full ${nicheTheme.heroFallbackClass}`}
+                />
+              )}
+              <div
+                aria-hidden
+                className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/20 to-transparent"
+              />
+              {useHeroVideo ? (
+                <button
+                  type="button"
+                  onClick={() => setHeroPlaying((p) => !p)}
+                  aria-label={heroPlaying ? "Pausar banner" : "Reproduzir banner"}
+                  className="absolute bottom-3 right-3 z-10 inline-flex size-9 items-center justify-center rounded-full border border-white/35 bg-black/45 text-white backdrop-blur-md"
+                >
+                  {heroPlaying ? (
+                    <Pause className="size-3.5" strokeWidth={2.25} />
+                  ) : (
+                    <Play className="size-3.5" strokeWidth={2.25} />
+                  )}
+                </button>
               ) : null}
             </div>
             <div className="relative z-10 -mt-10 px-4 sm:px-5">
@@ -572,7 +713,10 @@ export function TransactionPanel({
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
-                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        <span className="relative flex size-1.5">
+                          <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+                        </span>
                         Aberto agora
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">
@@ -657,29 +801,37 @@ export function TransactionPanel({
                   </span>
                 </div>
                 <div className="flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {highlights.map((item) => (
+                  {highlights.map((item, index) => (
                     <button
                       key={`hl-${item.id}`}
                       type="button"
-                      onClick={() => openDetail(item)}
-                      className="w-40 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm"
+                      onClick={() => openDetail(item, index)}
+                      className="relative w-40 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm"
                     >
-                      {item.imagemUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={item.imagemUrl}
-                          alt=""
-                          className="aspect-[4/3] w-full object-cover"
+                      <div className="relative">
+                        {item.imagemUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.imagemUrl}
+                            alt=""
+                            className="aspect-[4/3] w-full object-cover"
+                          />
+                        ) : (
+                          <MediaPlaceholder
+                            primary={primary}
+                            secondary={secondary}
+                            variant="product"
+                            label={item.nome}
+                            className="aspect-[4/3] w-full"
+                          />
+                        )}
+                        <ProductBadgePill
+                          destaque={item.destaque}
+                          badge={item.badge}
+                          index={index}
+                          categoria={item.categoria}
                         />
-                      ) : (
-                        <MediaPlaceholder
-                          primary={primary}
-                          secondary={secondary}
-                          variant="product"
-                          label={item.nome}
-                          className="aspect-[4/3] w-full"
-                        />
-                      )}
+                      </div>
                       <div className="p-2.5">
                         <p className="line-clamp-2 text-xs font-semibold text-slate-900">
                           {item.nome}
@@ -707,7 +859,7 @@ export function TransactionPanel({
                   {section.title}
                 </h2>
                 <div className="grid gap-3 md:grid-cols-2">
-                  {section.items.map((item) => (
+                  {section.items.map((item, index) => (
                     <article
                       key={item.id}
                       className="relative flex gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
@@ -715,7 +867,7 @@ export function TransactionPanel({
                       <button
                         type="button"
                         className="min-w-0 flex-1 text-left"
-                        onClick={() => openDetail(item)}
+                        onClick={() => openDetail(item, index)}
                       >
                         {ownerMode ? (
                           <input
@@ -787,14 +939,17 @@ export function TransactionPanel({
                             className="size-24 rounded-xl sm:size-28"
                           />
                         )}
+                        <ProductBadgePill
+                          destaque={item.destaque}
+                          badge={item.badge}
+                          index={index}
+                          categoria={item.categoria}
+                          className="!left-1 !top-1 scale-90"
+                        />
                         <button
                           type="button"
                           aria-label={`Adicionar ${item.nome}`}
-                          onClick={() =>
-                            isCompleto
-                              ? addToCartQuick(item.id)
-                              : openDetail(item)
-                          }
+                          onClick={() => openDetail(item, index)}
                           className="absolute -bottom-2 -right-2 inline-flex size-9 items-center justify-center rounded-full shadow-md"
                           style={{ background: primary, color: onPrimary }}
                         >
@@ -923,124 +1078,51 @@ export function TransactionPanel({
         </div>
       )}
 
-      {/* Product detail modal */}
-      {detailItem && (
-        <div
-          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 sm:items-center"
-          onClick={() => setDetailItem(null)}
-        >
-          <div
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white text-slate-900 shadow-2xl sm:rounded-3xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {detailItem.imagemUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={detailItem.imagemUrl}
-                alt=""
-                className="aspect-[16/10] w-full object-cover"
-              />
-            ) : (
-              <MediaPlaceholder
-                primary={primary}
-                secondary={secondary}
-                variant="product"
-                label={detailItem.nome}
-                className="aspect-[16/10] w-full"
-              />
-            )}
-            <div className="space-y-4 p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-bold">{detailItem.nome}</h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {detailItem.descricao}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDetailItem(null)}
-                  className="rounded-full bg-slate-100 p-2"
-                  aria-label="Fechar"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-              <p className="text-xl font-bold" style={{ color: primary }}>
-                {formatBRL(detailItem.preco)}
-              </p>
-              <label className="block text-sm font-semibold text-slate-700">
-                Observações
-                <textarea
-                  value={detailNotes}
-                  onChange={(e) => setDetailNotes(e.target.value)}
-                  placeholder="Ex.: sem cebola, ponto da carne…"
-                  className="mt-1 min-h-[72px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
-                />
-              </label>
-              <div className="flex items-center justify-between gap-3">
-                <div className="inline-flex items-center gap-3 rounded-full border border-slate-200 px-2 py-1">
-                  <button
-                    type="button"
-                    className="rounded-full p-1"
-                    onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
-                  >
-                    <Minus className="size-4" />
-                  </button>
-                  <span className="w-6 text-center text-sm font-bold">
-                    {detailQty}
-                  </span>
-                  <button
-                    type="button"
-                    className="rounded-full p-1"
-                    onClick={() => setDetailQty((q) => q + 1)}
-                  >
-                    <Plus className="size-4" />
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={confirmDetailAdd}
-                  className="flex-1 rounded-2xl px-4 py-3 text-sm font-bold"
-                  style={{ background: primary, color: onPrimary }}
-                >
-                  Adicionar ·{" "}
-                  {formatBRL(
-                    (Number.isFinite(detailItem.preco) ? detailItem.preco : 0) *
-                      (Number.isFinite(detailQty) ? detailQty : 1),
-                  )}
-                </button>
-              </div>
-              {!isCompleto && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const msg = `Olá! Tenho interesse em *${detailItem.nome}* (${formatBRL(detailItem.preco)}) da ${site.nome_empresa}.`;
-                    window.open(
-                      waLink(site.whatsapp, msg),
-                      "_blank",
-                      "noopener,noreferrer",
-                    );
-                  }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700"
-                >
-                  <MessageCircle className="size-4" />
-                  Pedir no WhatsApp
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <ProductDetailModal
+        item={
+          detailItem
+            ? {
+                id: detailItem.id,
+                nome: detailItem.nome,
+                descricao: detailItem.descricao,
+                preco: detailItem.preco,
+                photoUrl: detailItem.photoUrl || detailItem.imagemUrl,
+                imagemUrl: detailItem.imagemUrl,
+                destaque: detailItem.destaque,
+                badge: detailItem.badge,
+                categoria: detailItem.categoria,
+                adicionais: detailItem.adicionais,
+              }
+            : null
+        }
+        open={Boolean(detailItem)}
+        onClose={() => setDetailItem(null)}
+        index={detailIndex}
+        nicho={content.nicho}
+        accent={primary}
+        onAdd={addFromModal}
+      />
+
+      <LiveOrderToast
+        items={catalog}
+        cidade={site.cidade}
+        accent={primary}
+        enabled={lojaOn}
+      />
 
       {/* Mobile fixed bag bar */}
       {isCompleto && lojaOn && cartCount > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur sm:px-6">
-          <div className="mx-auto max-w-3xl">
+          <div className="mx-auto max-w-3xl space-y-2">
+            <FreeDeliveryProgress
+              cartTotal={valorProdutos}
+              threshold={freeDeliveryMin}
+              accent={primary}
+            />
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-bold shadow-lg"
+              className={`flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-bold shadow-lg ${cartPulseClass(cartPulse)}`}
               style={{ background: primary, color: onPrimary }}
             >
               <span className="inline-flex items-center gap-2">
@@ -1084,7 +1166,7 @@ export function TransactionPanel({
               )}
               {lines.map((l) => (
                 <div
-                  key={l.product.id}
+                  key={l.lineId}
                   className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 p-3"
                 >
                   <div>
@@ -1102,7 +1184,7 @@ export function TransactionPanel({
                     <button
                       type="button"
                       className="rounded-full border p-1"
-                      onClick={() => setQty(setCart, l.product.id, l.qty - 1)}
+                      onClick={() => setQty(setCart, l.lineId, l.qty - 1)}
                     >
                       <Minus className="size-3.5" />
                     </button>
@@ -1112,20 +1194,29 @@ export function TransactionPanel({
                     <button
                       type="button"
                       className="rounded-full border p-1"
-                      onClick={() => setQty(setCart, l.product.id, l.qty + 1)}
+                      onClick={() => setQty(setCart, l.lineId, l.qty + 1)}
                     >
                       <Plus className="size-3.5" />
                     </button>
                     <button
                       type="button"
                       className="rounded-full border p-1 text-red-500"
-                      onClick={() => setQty(setCart, l.product.id, 0)}
+                      onClick={() => setQty(setCart, l.lineId, 0)}
                     >
                       <Trash2 className="size-3.5" />
                     </button>
                   </div>
                 </div>
               ))}
+
+              {lines.length > 0 ? (
+                <FreeDeliveryProgress
+                  cartTotal={valorProdutos}
+                  threshold={freeDeliveryMin}
+                  accent={primary}
+                  className="pt-1"
+                />
+              ) : null}
 
               <div className="grid gap-2 pt-2">
                 <div className="inline-flex rounded-full border border-slate-200 p-1">

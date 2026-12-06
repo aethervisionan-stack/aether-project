@@ -191,6 +191,8 @@ export type ConteudoSite = {
   nicho: string;
   /** Curated Unsplash hero for Prévia Rápida */
   hero_photo_url: string;
+  /** Optional mp4/webm/gif hero loop (Test Drive paste or upload URL) */
+  hero_video_url: string;
 };
 
 export type SiteRecord = {
@@ -724,6 +726,10 @@ export function withContentDefaults(
     hero_photo_url: String(
       (raw as { hero_photo_url?: unknown } | null | undefined)
         ?.hero_photo_url || "",
+    ).trim(),
+    hero_video_url: String(
+      (raw as { hero_video_url?: unknown } | null | undefined)
+        ?.hero_video_url || "",
     ).trim(),
   };
 }

@@ -210,6 +210,12 @@ export type RecursoVenda =
   | "calculadora_instantanea"
   | "galeria_faq";
 
+export type CatalogAddon = {
+  id: string;
+  nome: string;
+  preco: number;
+};
+
 export type CatalogoProduto = {
   id: string;
   nome: string;
@@ -222,6 +228,10 @@ export type CatalogoProduto = {
   imagemUrl?: string;
   /** Alias used by Prévia Rápida / affiliate photo bank */
   photoUrl?: string;
+  /** Optional storefront badge override */
+  badge?: string;
+  /** Optional paid add-ons for the product modal */
+  adicionais?: CatalogAddon[];
 };
 
 export const RECURSOS_VENDAS: {
@@ -373,6 +383,20 @@ export function normalizeCatalogo(
     const photoUrl = String(
       row.photoUrl || row.imagemUrl || row.imagem || "",
     ).trim();
+    const badge = String(row.badge || "").trim();
+    const adicionaisRaw = Array.isArray(row.adicionais) ? row.adicionais : [];
+    const adicionais: CatalogAddon[] = adicionaisRaw
+      .map((a, i) => {
+        const addon = (a || {}) as Record<string, unknown>;
+        const addonNome = String(addon.nome || "").trim();
+        if (!addonNome) return null;
+        return {
+          id: String(addon.id || slugId("addon", addonNome, i)),
+          nome: addonNome,
+          preco: parsePriceInput(addon.preco),
+        };
+      })
+      .filter(Boolean) as CatalogAddon[];
     return {
       id: String(row.id || slugId("item", nome, index)),
       nome,
@@ -381,6 +405,8 @@ export function normalizeCatalogo(
       categoria: String(row.categoria || "Geral"),
       destaque: Boolean(row.destaque),
       ...(photoUrl ? { imagemUrl: photoUrl, photoUrl } : {}),
+      ...(badge ? { badge } : {}),
+      ...(adicionais.length ? { adicionais } : {}),
     };
   });
 }

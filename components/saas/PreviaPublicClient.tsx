@@ -7,12 +7,19 @@ import {
   Pencil,
   Plus,
   ShoppingBag,
-  Star,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  FreeDeliveryProgress,
+  LiveOrderToast,
+  ProductBadgePill,
+  ProductDetailModal,
+  StorefrontHero,
+  cartPulseClass,
+} from "@/components/saas/storefront";
 import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
 import {
   formatBRLFromCentavos,
@@ -29,6 +36,12 @@ import {
   NICHE_PHOTO_PLACEHOLDER,
   photosForPreviaNicho,
 } from "@/lib/saas/niche-photos";
+import {
+  freeDeliveryMinForNiche,
+  getNicheTheme,
+  nicheThemeCssVars,
+  type CatalogAddon,
+} from "@/lib/saas/niche-themes";
 import { isStatusPrevia } from "@/lib/saas/previas";
 import {
   withContentDefaults,
@@ -40,6 +53,7 @@ type CartLine = {
   nome: string;
   preco: number;
   qty: number;
+  notes?: string;
 };
 
 type CatalogItem = {
@@ -50,6 +64,8 @@ type CatalogItem = {
   categoria: string;
   photoUrl: string;
   destaque: boolean;
+  badge?: string;
+  adicionais?: CatalogAddon[];
 };
 
 function SafePhoto({
@@ -91,6 +107,9 @@ export function PreviaPublicClient({
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [addedId, setAddedId] = useState<string | null>(null);
+  const [cartPulse, setCartPulse] = useState(false);
+  const [detailItem, setDetailItem] = useState<CatalogItem | null>(null);
+  const [detailIndex, setDetailIndex] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
 
@@ -138,20 +157,25 @@ export function PreviaPublicClient({
 
   const nichoKey = String(content.nicho || "restaurante");
   const photoPack = getNichePhotoPack(nichoKey);
+  const nicheTheme = getNicheTheme(nichoKey);
   const accent =
-    String(content.corPrimaria || "").trim() || photoPack.accentHex;
+    String(content.corPrimaria || "").trim() ||
+    nicheTheme.primary ||
+    photoPack.accentHex;
   const heroFromBank = photosForPreviaNicho(nichoKey).heroUrl;
   const heroUrl =
     String(content.hero_photo_url || "").trim() ||
     (Array.isArray(site.imagens_urls) && site.imagens_urls[1]) ||
     (Array.isArray(site.imagens_urls) && site.imagens_urls[0]) ||
     heroFromBank;
+  const heroVideoUrl = String(content.hero_video_url || "").trim();
   const logoCandidate =
     (Array.isArray(site.imagens_urls) && site.imagens_urls[0]) || "";
   const logoUrl =
     logoCandidate && logoCandidate !== heroUrl ? logoCandidate : "";
   const previaSlug =
     String(content.previa_slug || "").trim() || site.id;
+  const freeDeliveryMin = freeDeliveryMinForNiche(nichoKey);
 
   const catalog: CatalogItem[] = useMemo(() => {
     const fromContent = Array.isArray(content.catalogo) ? content.catalogo : [];
@@ -170,6 +194,11 @@ export function PreviaPublicClient({
           photoUrl = next?.photoUrl || heroUrl;
         }
         if (photoUrl) used.add(photoUrl);
+        const adicionais = Array.isArray(
+          (row as { adicionais?: CatalogAddon[] }).adicionais,
+        )
+          ? (row as { adicionais?: CatalogAddon[] }).adicionais
+          : undefined;
         return {
           id: String(row.id || `item-${i + 1}`),
           nome: String(row.nome || "Item"),
@@ -178,6 +207,8 @@ export function PreviaPublicClient({
           categoria: String(row.categoria || ""),
           photoUrl,
           destaque: Boolean(row.destaque) || i === 0,
+          badge: String((row as { badge?: string }).badge || "") || undefined,
+          adicionais,
         };
       });
     }
@@ -249,20 +280,50 @@ export function PreviaPublicClient({
     return `https://wa.me/${whatsappDigits}?text=${text}`;
   }, [whatsappDigits, cart, cartTotal, site.nome_empresa]);
 
-  function addToCart(item: CatalogItem) {
+  function pulseCart() {
+    setCartPulse(true);
+    window.setTimeout(() => setCartPulse(false), 600);
+  }
+
+  function addToCart(
+    item: CatalogItem,
+    qty = 1,
+    addons: CatalogAddon[] = [],
+    notes = "",
+  ) {
+    const addonTotal = addons.reduce((s, a) => s + a.preco, 0);
+    const unit = item.preco + addonTotal;
+    const addonLabel =
+      addons.length > 0
+        ? ` (+ ${addons.map((a) => a.nome).join(", ")})`
+        : "";
+    const lineId =
+      addons.length > 0
+        ? `${item.id}__${addons
+            .map((a) => a.id)
+            .sort()
+            .join("_")}`
+        : item.id;
     setCart((prev) => {
-      const hit = prev.find((l) => l.id === item.id);
+      const hit = prev.find((l) => l.id === lineId);
       if (hit) {
         return prev.map((l) =>
-          l.id === item.id ? { ...l, qty: l.qty + 1 } : l,
+          l.id === lineId ? { ...l, qty: l.qty + qty } : l,
         );
       }
       return [
         ...prev,
-        { id: item.id, nome: item.nome, preco: item.preco, qty: 1 },
+        {
+          id: lineId,
+          nome: `${item.nome}${addonLabel}`,
+          preco: unit,
+          qty,
+          notes: notes.trim() || undefined,
+        },
       ];
     });
     setAddedId(item.id);
+    pulseCart();
     window.setTimeout(() => setAddedId(null), 900);
   }
 
@@ -332,6 +393,7 @@ export function PreviaPublicClient({
       style={
         {
           "--previa-accent": accent,
+          ...nicheThemeCssVars(nicheTheme),
         } as CSSProperties
       }
     >
@@ -342,94 +404,36 @@ export function PreviaPublicClient({
         style={{
           background: `
             radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in srgb, ${accent} 8%, transparent), transparent 60%),
-            linear-gradient(180deg, #FFFFFF 0%, #FAFAFA 40%, #F4F4F5 100%)
+            linear-gradient(180deg, #FFFFFF 0%, ${nicheTheme.wash} 40%, #F4F4F5 100%)
           `,
         }}
       />
 
-      {/* Cinematic full-bleed hero */}
-      <header className="relative isolate overflow-hidden">
-        <div className="relative min-h-[72vh] w-full sm:min-h-[78vh] md:min-h-[70vh]">
-          <SafePhoto
-            src={heroUrl}
-            alt={`${site.nome_empresa} — capa`}
-            className="absolute inset-0 h-full w-full scale-105 object-cover motion-safe:animate-[previa-kenburns_18s_ease-in-out_infinite_alternate]"
-          />
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/20"
-          />
-          <div
-            aria-hidden
-            className="absolute inset-0 opacity-45"
-            style={{
-              background: `radial-gradient(ellipse at 70% 20%, color-mix(in srgb, ${accent} 40%, transparent), transparent 55%)`,
-            }}
-          />
-
-          {stillPrevia ? (
-            <div className="absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-8 lg:px-12">
-              <div className="mx-auto flex w-full max-w-6xl justify-end">
-                <button
-                  type="button"
-                  onClick={() => setEditorOpen(true)}
-                  className="inline-flex h-11 items-center gap-2 rounded-full border border-white/40 bg-white/90 px-4 text-[13px] font-semibold text-[#18181B] shadow-lg backdrop-blur-md transition hover:bg-white"
-                >
-                  <Pencil className="size-3.5" strokeWidth={2} aria-hidden />
-                  ✏️ Personalizar Loja (Test Drive Grátis)
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="absolute inset-0 flex flex-col justify-end px-6 pb-12 pt-20 sm:px-10 sm:pb-14 lg:px-16">
-            <div className="mx-auto w-full max-w-3xl">
-              <div className="mb-4 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/95 px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm ring-1 ring-emerald-400/40">
-                  <span className="relative flex size-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
-                    <span className="relative inline-flex size-2 rounded-full bg-white" />
-                  </span>
-                  Aberto agora · Entrega Rápida
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[12px] font-semibold text-[#18181B] shadow-sm">
-                  <Star
-                    className="size-3.5 fill-amber-400 text-amber-400"
-                    aria-hidden
-                  />
-                  4.9 · Pedido Direto Sem Taxas
-                </span>
-                <span className="inline-flex items-center rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm ring-1 ring-white/15">
-                  Pix · WhatsApp · 25–40 min
-                </span>
-              </div>
-
-              <div className="flex items-end gap-3">
-                {logoUrl ? (
-                  <SafePhoto
-                    src={logoUrl}
-                    alt={`${site.nome_empresa} logo`}
-                    className="size-16 shrink-0 rounded-2xl object-cover ring-2 ring-white/70 shadow-md sm:size-[4.5rem]"
-                  />
-                ) : null}
-                <div className="min-w-0">
-                  <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-white/70">
-                    {photoPack.label}
-                    {cidadeLabel !== "sua cidade" ? ` · ${cidadeLabel}` : ""}
-                  </p>
-                  <h1 className="mt-1 font-[family-name:var(--font-vt-display)] text-[2.35rem] font-semibold leading-[1.05] tracking-tight text-white sm:text-[3.25rem]">
-                    {site.nome_empresa}
-                  </h1>
-                </div>
-              </div>
-              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/88 sm:text-[17px]">
-                {content.subheadline ||
-                  "Cardápio digital pronto — peça direto no Pix, sem taxa de aplicativo."}
-              </p>
-            </div>
-          </div>
-        </div>
-      </header>
+      <StorefrontHero
+        nomeEmpresa={site.nome_empresa}
+        cidade={cidadeLabel !== "sua cidade" ? cidadeLabel : null}
+        subheadline={
+          content.subheadline ||
+          "Cardápio digital pronto — peça direto no Pix, sem taxa de aplicativo."
+        }
+        nicho={nichoKey}
+        heroPhotoUrl={heroUrl}
+        heroVideoUrl={heroVideoUrl}
+        logoUrl={logoUrl || null}
+        nicheLabel={photoPack.label}
+        topRightSlot={
+          stillPrevia ? (
+            <button
+              type="button"
+              onClick={() => setEditorOpen(true)}
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-white/40 bg-white/90 px-4 text-[13px] font-semibold text-[#18181B] shadow-lg backdrop-blur-md transition hover:bg-white"
+            >
+              <Pencil className="size-3.5" strokeWidth={2} aria-hidden />
+              ✏️ Personalizar Loja (Test Drive Grátis)
+            </button>
+          ) : null
+        }
+      />
 
       {/* Sticky category rail */}
       <div className="sticky top-0 z-30 border-b border-zinc-200/70 bg-[#FAFAFA]/92 backdrop-blur-xl">
@@ -469,7 +473,7 @@ export function PreviaPublicClient({
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="relative inline-flex h-11 items-center gap-2 rounded-xl border border-zinc-200/80 bg-white px-3 text-[13px] font-semibold text-[#18181B] shadow-sm transition hover:bg-zinc-50"
+            className={`relative inline-flex h-11 items-center gap-2 rounded-xl border border-zinc-200/80 bg-white px-3 text-[13px] font-semibold text-[#18181B] shadow-sm transition hover:bg-zinc-50 ${cartPulseClass(cartPulse)}`}
           >
             <ShoppingBag className="size-4" strokeWidth={1.75} aria-hidden />
             Carrinho
@@ -484,16 +488,35 @@ export function PreviaPublicClient({
           </button>
         </div>
 
+        {cartCount > 0 ? (
+          <div className="mb-5 rounded-2xl border border-zinc-200/80 bg-white p-3.5 shadow-sm">
+            <FreeDeliveryProgress
+              cartTotal={cartTotal}
+              threshold={freeDeliveryMin}
+              accent={accent}
+            />
+          </div>
+        ) : null}
+
         <ul className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2">
-          {visibleCatalog.map((item) => {
-            const inCart = cart.find((l) => l.id === item.id);
+          {visibleCatalog.map((item, index) => {
+            const inCart = cart.find(
+              (l) => l.id === item.id || l.id.startsWith(`${item.id}__`),
+            );
             const justAdded = addedId === item.id;
             return (
               <li
                 key={item.id}
                 className="group flex h-full flex-col justify-between overflow-hidden rounded-[1.35rem] border border-zinc-200/70 bg-white shadow-[0_12px_40px_-24px_rgba(24,24,27,0.35)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_50px_-20px_rgba(24,24,27,0.4)]"
               >
-                <div className="relative aspect-[5/4] overflow-hidden bg-zinc-100">
+                <button
+                  type="button"
+                  className="relative aspect-[5/4] overflow-hidden bg-zinc-100 text-left"
+                  onClick={() => {
+                    setDetailItem(item);
+                    setDetailIndex(index);
+                  }}
+                >
                   <SafePhoto
                     src={item.photoUrl}
                     alt={item.nome}
@@ -503,17 +526,22 @@ export function PreviaPublicClient({
                     aria-hidden
                     className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/35 to-transparent"
                   />
-                  {item.destaque ? (
-                    <span
-                      className="absolute left-2.5 top-2.5 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm"
-                      style={{ background: accent }}
-                    >
-                      Mais pedido
-                    </span>
-                  ) : null}
-                </div>
+                  <ProductBadgePill
+                    destaque={item.destaque}
+                    badge={item.badge}
+                    index={index}
+                    categoria={item.categoria}
+                  />
+                </button>
                 <div className="flex flex-col gap-3 p-5 sm:p-6">
-                  <div>
+                  <button
+                    type="button"
+                    className="text-left"
+                    onClick={() => {
+                      setDetailItem(item);
+                      setDetailIndex(index);
+                    }}
+                  >
                     {item.categoria ? (
                       <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
                         {item.categoria}
@@ -527,14 +555,17 @@ export function PreviaPublicClient({
                         {item.descricao}
                       </p>
                     ) : null}
-                  </div>
+                  </button>
                   <div className="mt-auto flex items-center justify-between gap-3">
                     <p className="text-[18px] font-semibold tabular-nums text-[#18181B]">
                       {formatBRL(item.preco)}
                     </p>
                     <button
                       type="button"
-                      onClick={() => addToCart(item)}
+                      onClick={() => {
+                        setDetailItem(item);
+                        setDetailIndex(index);
+                      }}
                       className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
                       style={{ background: accent }}
                     >
@@ -653,6 +684,14 @@ export function PreviaPublicClient({
               )}
             </div>
             <div className="border-t border-zinc-200/80 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8">
+              {cart.length > 0 ? (
+                <FreeDeliveryProgress
+                  cartTotal={cartTotal}
+                  threshold={freeDeliveryMin}
+                  accent={accent}
+                  className="mb-3"
+                />
+              ) : null}
               <div className="mb-3 flex items-center justify-between text-[14px]">
                 <span className="text-zinc-500">Total · Pix direto</span>
                 <span className="font-semibold tabular-nums text-[#18181B]">
@@ -731,7 +770,7 @@ export function PreviaPublicClient({
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
-                className="relative inline-flex h-12 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-[#FAFAFA] px-3 text-[#18181B] sm:px-3.5"
+                className={`relative inline-flex h-12 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-[#FAFAFA] px-3 text-[#18181B] sm:px-3.5 ${cartPulseClass(cartPulse)}`}
               >
                 <ShoppingBag className="size-5" strokeWidth={1.75} aria-hidden />
                 <span
@@ -785,6 +824,24 @@ export function PreviaPublicClient({
           </div>
         </div>
       ) : null}
+
+      <ProductDetailModal
+        item={detailItem}
+        open={Boolean(detailItem)}
+        onClose={() => setDetailItem(null)}
+        index={detailIndex}
+        nicho={nichoKey}
+        accent={accent}
+        onAdd={({ item, qty, addons, notes }) =>
+          addToCart(item as CatalogItem, qty, addons, notes)
+        }
+      />
+
+      <LiveOrderToast
+        items={catalog}
+        cidade={cidadeLabel}
+        accent={accent}
+      />
 
       <TestDriveEditor
         site={site}
