@@ -1,6 +1,10 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import {
+  buildEstudioPrompt,
+  type EstudioMaterialType,
+} from "@/lib/saas/estudio-ia-partners";
+import {
   MENTOR_IA_MODEL,
   MENTOR_IA_SYSTEM_INSTRUCTION,
   type MentorIAMessage,
@@ -12,6 +16,13 @@ export const dynamic = "force-dynamic";
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
 const MAX_HISTORY = 16;
+const ESTUDIO_TYPES = new Set<EstudioMaterialType>([
+  "whatsapp_primeira",
+  "follow_up",
+  "objecao_ifood",
+  "tiktok_script",
+  "prompt_custom",
+]);
 
 function isPlaceholderKey(key: string | undefined): boolean {
   if (!key) return true;
@@ -45,6 +56,24 @@ function trimHistory(messages: MentorIAMessage[]): MentorIAMessage[] {
     .slice(-MAX_HISTORY);
 }
 
+function resolveAppOrigin(request: Request, bodyOrigin?: string): string {
+  const fromBody = String(bodyOrigin || "").trim().replace(/\/$/, "");
+  if (fromBody.startsWith("http")) return fromBody;
+  const fromEnv = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/$/, "");
+  if (fromEnv.startsWith("http")) return fromEnv;
+  try {
+    return new URL(request.url).origin;
+  } catch {
+    return "";
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const user = await getSupabaseAuthUser();
@@ -64,7 +93,17 @@ export async function POST(request: Request) {
       );
     }
 
-    let body: { messages?: MentorIAMessage[] } = {};
+    let body: {
+      messages?: MentorIAMessage[];
+      mode?: string;
+      materialType?: string;
+      nomeLoja?: string;
+      nicho?: string;
+      cidade?: string;
+      customPrompt?: string;
+      refCode?: string;
+      appOrigin?: string;
+    } = {};
     try {
       body = (await request.json()) as typeof body;
     } catch {
@@ -72,6 +111,76 @@ export async function POST(request: Request) {
         { error: "JSON inválido.", code: "BAD_JSON" },
         { status: 400 },
       );
+    }
+
+    const ai = new GoogleGenAI({ apiKey: apiKey! });
+    const isEstudio =
+      body.mode === "estudio" ||
+      (typeof body.materialType === "string" &&
+        ESTUDIO_TYPES.has(body.materialType as EstudioMaterialType));
+
+    if (isEstudio) {
+      const materialType = (body.materialType ||
+        "whatsapp_primeira") as EstudioMaterialType;
+      if (!ESTUDIO_TYPES.has(materialType)) {
+        return NextResponse.json(
+          { error: "Tipo de material inválido.", code: "BAD_MATERIAL" },
+          { status: 400 },
+        );
+      }
+      if (
+        materialType === "prompt_custom" &&
+        !String(body.customPrompt || "").trim()
+      ) {
+        return NextResponse.json(
+          {
+            error: "Descreva o prompt livre.",
+            code: "EMPTY_CUSTOM_PROMPT",
+          },
+          { status: 400 },
+        );
+      }
+
+      const prompt = buildEstudioPrompt({
+        materialType,
+        nomeLoja: String(body.nomeLoja || ""),
+        nicho: String(body.nicho || ""),
+        cidade: String(body.cidade || ""),
+        customPrompt: body.customPrompt,
+        refCode: body.refCode,
+        appOrigin: resolveAppOrigin(request, body.appOrigin),
+      });
+
+      const response = await ai.models.generateContent({
+        model: MENTOR_IA_MODEL,
+        contents: prompt,
+        config: {
+          systemInstruction: MENTOR_IA_SYSTEM_INSTRUCTION,
+          temperature: 0.6,
+          maxOutputTokens: 700,
+        },
+      });
+
+      const reply =
+        typeof response.text === "string" ? response.text.trim() : "";
+      if (!reply) {
+        return NextResponse.json(
+          {
+            error: "Resposta vazia do modelo. Tente de novo.",
+            code: "EMPTY_REPLY",
+            reply:
+              "Não consegui montar o material agora. Use o Hunter Global → Prévia → WhatsApp; mensalidade R$ 70/mês, 0% por pedido, Pix via Asaas, comissão R$ 20/mês eterna.",
+          },
+          { status: 200 },
+        );
+      }
+
+      return NextResponse.json({
+        reply,
+        model: MENTOR_IA_MODEL,
+        mode: "estudio",
+        materialType,
+      });
     }
 
     const history = trimHistory(body.messages || []);
@@ -82,7 +191,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const ai = new GoogleGenAI({ apiKey: apiKey! });
     const contents = history.map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.content }],
@@ -130,7 +238,7 @@ export async function POST(request: Request) {
           error: "Cota do Gemini esgotada. Tente em instantes.",
           code: "QUOTA",
           reply:
-            "Estou sem cota de IA no momento. Playbook rápido: Radar → Prévia → WhatsApp; objeção iFood = economia + canal próprio; VIP sobe com ativações (VIP 3 = 15 vendas).",
+            "Estou sem cota de IA no momento. Playbook rápido: Hunter → Prévia → WhatsApp; objeção iFood = economia + canal próprio; VIP sobe com ativações (VIP 3 = 15 vendas).",
         },
         { status: 429 },
       );
