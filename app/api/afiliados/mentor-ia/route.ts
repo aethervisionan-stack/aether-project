@@ -95,6 +95,8 @@ export async function POST(request: Request) {
 
     let body: {
       messages?: MentorIAMessage[];
+      message?: string;
+      prompt?: string;
       mode?: string;
       materialType?: string;
       nomeLoja?: string;
@@ -111,6 +113,14 @@ export async function POST(request: Request) {
         { error: "JSON inválido.", code: "BAD_JSON" },
         { status: 400 },
       );
+    }
+
+    // Alias: single `message` / `prompt` string → messages[]
+    if ((!Array.isArray(body.messages) || body.messages.length === 0)) {
+      const single = String(body.message || body.prompt || "").trim();
+      if (single) {
+        body.messages = [{ role: "user", content: single }];
+      }
     }
 
     const ai = new GoogleGenAI({ apiKey: apiKey! });

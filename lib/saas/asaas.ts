@@ -1,9 +1,20 @@
 import { randomUUID } from "crypto";
 
 export function asaasApiKey(): string {
-  return String(process.env.ASAAS_API_KEY || "")
+  // dotenv-expand treats `$aact_…` as a variable and can wipe the value.
+  // Prefer ASAAS_API_KEY_RAW / key without leading $, then restore Asaas `$` prefix.
+  let key = String(
+    process.env.ASAAS_API_KEY_RAW ||
+      process.env.ASAAS_API_KEY ||
+      "",
+  )
     .trim()
     .replace(/^['"]|['"]$/g, "");
+  if (key.startsWith("\\$")) key = key.slice(1);
+  if (key && !key.startsWith("$") && /^aact_/i.test(key)) {
+    key = `$${key}`;
+  }
+  return key;
 }
 
 export function asaasWebhookToken(): string {
@@ -14,12 +25,19 @@ export function asaasWebhookToken(): string {
 
 /** Sandbox if key contains hmlg/sandbox; override with ASAAS_API_BASE. */
 export function asaasApiBase(): string {
-  const override = String(process.env.ASAAS_API_BASE || "").trim();
-  if (override) return override.replace(/\/$/, "");
   const key = asaasApiKey().toLowerCase();
-  if (key.includes("hmlg") || key.includes("sandbox")) {
-    return "https://sandbox.asaas.com/api/v3";
+  const sandboxKey = key.includes("hmlg") || key.includes("sandbox");
+  const override = String(process.env.ASAAS_API_BASE || "")
+    .trim()
+    .replace(/\/$/, "");
+  // Sandbox keys must hit sandbox even if ASAAS_API_BASE was copied from prod.
+  if (sandboxKey) {
+    if (!override || /api\.asaas\.com/i.test(override)) {
+      return "https://sandbox.asaas.com/api/v3";
+    }
+    return override;
   }
+  if (override) return override;
   return "https://api.asaas.com/v3";
 }
 
@@ -104,6 +122,8 @@ export async function createLojistaWallet(
     addressNumber: "100",
     province: "Centro",
     postalCode: "01310100",
+    // Sandbox/prod now require declared income / faturamento.
+    incomeValue: isCnpj ? 50000 : 5000,
   };
 
   const { ok, status, data } = await asaasFetch("/accounts", {
@@ -114,12 +134,31 @@ export async function createLojistaWallet(
   const walletId = String(data.walletId || "").trim();
   if (!ok || !walletId) {
     // Fall back so local Modo Loja keeps working during sandbox/KYC gaps.
-    console.warn("[asaas] create account failed, simulating wallet", status, data);
+    const errDesc = Array.isArray(
+      (data as { errors?: { description?: string }[] }).errors,
+    )
+      ? String(
+          ((data as { errors?: { description?: string }[] }).errors || [])
+            .map((e) => e?.description)
+            .filter(Boolean)[0] || "",
+        )
+      : String((data as { message?: string }).message || "");
+    console.warn(
+      "[asaas] create account failed, simulating wallet",
+      status,
+      data,
+    );
     return {
       walletId: `sim_wallet_${randomUUID().replace(/-/g, "").slice(0, 16)}`,
-      accountId: String(data.id || ""),
+      accountId: String(data.id || "") || undefined,
       simulated: true,
-      raw: { ...data, httpStatus: status, fallback: true },
+      raw: {
+        ...data,
+        httpStatus: status,
+        fallback: true,
+        reason: "asaas_api_error",
+        error: errDesc || "create account failed",
+      },
     };
   }
 
