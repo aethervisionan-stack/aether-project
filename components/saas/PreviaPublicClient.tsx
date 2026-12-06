@@ -3,6 +3,7 @@
 import {
   Loader2,
   Minus,
+  Pencil,
   Plus,
   ShoppingBag,
   Star,
@@ -11,6 +12,7 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
 import {
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
@@ -79,12 +81,14 @@ export function PreviaPublicClient({
 }) {
   const router = useRouter();
   const search = useSearchParams();
-  const [site] = useState(initialSite);
+  const [site, setSite] = useState(initialSite);
   const [activating, setActivating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [addedId, setAddedId] = useState<string | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [saveToast, setSaveToast] = useState<string | null>(null);
 
   const content = useMemo(
     () =>
@@ -95,14 +99,28 @@ export function PreviaPublicClient({
     [site],
   );
 
+  useEffect(() => {
+    if (!saveToast) return;
+    const t = window.setTimeout(() => setSaveToast(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [saveToast]);
+
   const nichoKey = String(content.nicho || "restaurante");
   const photoPack = getNichePhotoPack(nichoKey);
-  const accent = photoPack.accentHex;
+  const accent =
+    String(content.corPrimaria || "").trim() || photoPack.accentHex;
   const heroFromBank = photosForPreviaNicho(nichoKey).heroUrl;
   const heroUrl =
     String(content.hero_photo_url || "").trim() ||
+    (Array.isArray(site.imagens_urls) && site.imagens_urls[1]) ||
     (Array.isArray(site.imagens_urls) && site.imagens_urls[0]) ||
     heroFromBank;
+  const logoCandidate =
+    (Array.isArray(site.imagens_urls) && site.imagens_urls[0]) || "";
+  const logoUrl =
+    logoCandidate && logoCandidate !== heroUrl ? logoCandidate : "";
+  const previaSlug =
+    String(content.previa_slug || "").trim() || site.id;
 
   const catalog: CatalogItem[] = useMemo(() => {
     const fromContent = Array.isArray(content.catalogo) ? content.catalogo : [];
@@ -288,6 +306,22 @@ export function PreviaPublicClient({
             }}
           />
 
+          {/* Top Test Drive affordance */}
+          {stillPrevia ? (
+            <div className="absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-8 lg:px-12">
+              <div className="mx-auto flex w-full max-w-6xl justify-end">
+                <button
+                  type="button"
+                  onClick={() => setEditorOpen(true)}
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-white/40 bg-white/90 px-4 text-[13px] font-semibold text-[#18181B] shadow-lg backdrop-blur-md transition hover:bg-white"
+                >
+                  <Pencil className="size-3.5" strokeWidth={2} aria-hidden />
+                  ✏️ Personalizar Loja (Test Drive Grátis)
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           <div className="absolute inset-0 flex flex-col justify-end px-6 pb-8 pt-16 sm:px-10 sm:pb-10 lg:px-16">
             <div className="mx-auto w-full max-w-3xl">
               <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -310,13 +344,24 @@ export function PreviaPublicClient({
                 </span>
               </div>
 
-              <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-white/70">
-                {photoPack.label}
-                {cidadeLabel !== "sua cidade" ? ` · ${cidadeLabel}` : ""}
-              </p>
-              <h1 className="mt-1 font-[family-name:var(--font-vt-display)] text-[2rem] font-semibold leading-tight tracking-tight text-white sm:text-[2.75rem]">
-                {site.nome_empresa}
-              </h1>
+              <div className="flex items-end gap-3">
+                {logoUrl ? (
+                  <SafePhoto
+                    src={logoUrl}
+                    alt={`${site.nome_empresa} logo`}
+                    className="size-14 shrink-0 rounded-2xl object-cover ring-2 ring-white/70 shadow-md sm:size-16"
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-white/70">
+                    {photoPack.label}
+                    {cidadeLabel !== "sua cidade" ? ` · ${cidadeLabel}` : ""}
+                  </p>
+                  <h1 className="mt-1 font-[family-name:var(--font-vt-display)] text-[2rem] font-semibold leading-tight tracking-tight text-white sm:text-[2.75rem]">
+                    {site.nome_empresa}
+                  </h1>
+                </div>
+              </div>
               <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-white/85 sm:text-[16px]">
                 {content.subheadline ||
                   "Cardápio digital pronto — peça direto, sem intermediário."}
@@ -558,7 +603,17 @@ export function PreviaPublicClient({
               {afiliadoRef ? ` · ref ${afiliadoRef}` : ""}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {stillPrevia ? (
+              <button
+                type="button"
+                onClick={() => setEditorOpen(true)}
+                className="inline-flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-[#FAFAFA] px-3 text-[12px] font-semibold text-[#18181B] sm:px-3.5 sm:text-[13px]"
+              >
+                <Pencil className="size-3.5" aria-hidden />
+                ✏️ Personalizar Loja (Test Drive Grátis)
+              </button>
+            ) : null}
             {cartCount > 0 ? (
               <button
                 type="button"
@@ -578,7 +633,7 @@ export function PreviaPublicClient({
               type="button"
               disabled={activating}
               onClick={() => void handleAtivar()}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60 sm:flex-none sm:px-5 sm:text-[14px]"
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-[12px] font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60 sm:flex-none sm:px-5 sm:text-[13px]"
               style={{ background: accent }}
             >
               {activating ? (
@@ -588,11 +643,19 @@ export function PreviaPublicClient({
                   aria-hidden
                 />
               ) : null}
-              Gostei! Ativar Minha Loja por R$ 70/mês
+              🚀 Publicar Loja Oficial e Ativar Pix (R$ 70,00/mês)
             </button>
           </div>
         </div>
       </div>
+
+      {saveToast ? (
+        <div className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] font-semibold text-emerald-900 shadow-lg">
+            {saveToast}
+          </div>
+        </div>
+      ) : null}
 
       {error ? (
         <div className="fixed inset-x-0 bottom-28 z-40 px-5 sm:px-8 lg:px-12">
@@ -609,6 +672,17 @@ export function PreviaPublicClient({
           </div>
         </div>
       ) : null}
+
+      <TestDriveEditor
+        site={site}
+        slug={previaSlug}
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        onSaved={(next) => {
+          setSite(next);
+          setSaveToast("✓ Alterações salvas na sua prévia");
+        }}
+      />
     </div>
   );
 }

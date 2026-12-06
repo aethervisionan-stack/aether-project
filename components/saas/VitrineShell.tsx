@@ -23,7 +23,7 @@ export const vt = {
   hero: "rounded-2xl bg-[#18181B] p-6 text-white sm:p-8",
   tableWrap: "overflow-x-auto rounded-2xl border border-zinc-200/80",
   tabsScroll:
-    "-mx-5 overflow-x-auto overscroll-x-contain px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:overflow-visible sm:px-0",
+    "relative overflow-x-hidden -mx-1 px-1 md:mx-0 md:px-0",
   skeleton: "animate-pulse rounded-2xl bg-zinc-100",
   title: "text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl",
   subtitle: "text-sm leading-relaxed text-zinc-500 sm:text-base",

@@ -10,6 +10,7 @@ import { DomainTipoSelector } from "@/components/saas/DomainTipoSelector";
 import { EconomiaAppsSimulator } from "@/components/saas/EconomiaAppsSimulator";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
 import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
+import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
 import { publishStorefrontSupportVisibility } from "@/components/saas/SupportChatWidget";
 import { vt } from "@/components/saas/VitrineShell";
 import {
@@ -23,6 +24,7 @@ import {
   sanitizeDomainSlug,
   type TipoDominio,
 } from "@/lib/saas/domain";
+import { isStatusPrevia } from "@/lib/saas/previas";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
   withContentDefaults,
@@ -40,6 +42,8 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [cancelNotice, setCancelNotice] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [testDriveOpen, setTestDriveOpen] = useState(false);
+  const [saveToast, setSaveToast] = useState<string | null>(null);
   const [editingDomain, setEditingDomain] = useState(false);
   const [domainDraft, setDomainDraft] = useState(
     sanitizeDomainSlug(initialSite.dominio),
@@ -69,16 +73,30 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   );
   const isPending =
     site.status_pagamento === "pendente" ||
+    site.status_pagamento === "cancelado" ||
+    isStatusPrevia(site.status_pagamento);
+  const stillPrevia =
+    isStatusPrevia(site.status_pagamento) ||
+    site.status_pagamento === "pendente" ||
     site.status_pagamento === "cancelado";
   const showEconomiaSimulator =
     site.status_pagamento !== "ativo" &&
     (liveContent.modoPrincipal === "loja" ||
       liveContent.tipoSite === "completo");
+  const previaSlug =
+    String(liveContent.previa_slug || site.conteudo_json?.previa_slug || "").trim() ||
+    site.id;
 
   useEffect(() => {
     publishStorefrontSupportVisibility(site.status_pagamento === "ativo");
     return () => publishStorefrontSupportVisibility(false);
   }, [site.status_pagamento]);
+
+  useEffect(() => {
+    if (!saveToast) return;
+    const t = window.setTimeout(() => setSaveToast(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [saveToast]);
 
   useEffect(() => {
     try {
@@ -355,6 +373,15 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 Computador
               </button>
             </div>
+            {stillPrevia ? (
+              <button
+                type="button"
+                onClick={() => setTestDriveOpen(true)}
+                className="inline-flex h-11 items-center rounded-2xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-900 shadow-sm"
+              >
+                ✏️ Personalizar Loja (Test Drive Grátis)
+              </button>
+            ) : null}
             {isPending && (
               <>
                 <button
@@ -406,21 +433,32 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               <p className="text-center text-sm font-semibold text-emerald-950 sm:text-left">
                 Prévia Pronta · R$ 70,00/mês (0% de Comissão por Pedido)
               </p>
-              <button
-                type="button"
-                disabled={stripeLoading}
-                onClick={() => void startStripeCheckout()}
-                className="inline-flex h-10 items-center justify-center rounded-2xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm disabled:opacity-70"
-              >
-                {stripeLoading ? (
-                  <>
-                    <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-                    Abrindo…
-                  </>
-                ) : (
-                  "Gostei! Ativar Minha Loja por R$ 70/mês"
-                )}
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {stillPrevia ? (
+                  <button
+                    type="button"
+                    onClick={() => setTestDriveOpen(true)}
+                    className="inline-flex h-10 items-center justify-center rounded-2xl border border-emerald-300 bg-white px-3 text-sm font-semibold text-emerald-900 shadow-sm"
+                  >
+                    ✏️ Personalizar Loja (Test Drive Grátis)
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={stripeLoading}
+                  onClick={() => void startStripeCheckout()}
+                  className="inline-flex h-10 items-center justify-center rounded-2xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm disabled:opacity-70"
+                >
+                  {stripeLoading ? (
+                    <>
+                      <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+                      Abrindo…
+                    </>
+                  ) : (
+                    "🚀 Publicar Loja Oficial e Ativar Pix (R$ 70,00/mês)"
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -582,6 +620,25 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         onOpenChange={setDrawerOpen}
         onSaved={applySavedSite}
       />
+
+      <TestDriveEditor
+        site={site}
+        slug={previaSlug}
+        open={testDriveOpen}
+        onOpenChange={setTestDriveOpen}
+        onSaved={(next) => {
+          applySavedSite(next);
+          setSaveToast("✓ Alterações salvas na sua prévia");
+        }}
+      />
+
+      {saveToast ? (
+        <div className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] font-semibold text-emerald-900 shadow-lg">
+            {saveToast}
+          </div>
+        </div>
+      ) : null}
 
       <CheckoutModal
         open={checkoutOpen}

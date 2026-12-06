@@ -258,3 +258,12 @@ html:has(.vitrine-shell) body {
     transform: translateY(0);
   }
 }
+
+/* Hide native scrollbar while keeping touch/trackpad scroll */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

@@ -227,12 +227,36 @@ const btnDark = vt.btnDark;
 const btnGhost = vt.btnGhost;
 const inputApple = vt.input;
 
-const DASH_TABS: { id: DashTab; label: string }[] = [
-  { id: "criar", label: "⚡ Criar Prévia Manual" },
-  { id: "concorrencia", label: "🎯 Hunter na Concorrência" },
-  { id: "hunter", label: "🌍 Hunter Global (Mapa)" },
-  { id: "estudio", label: "🤖 Estúdio IA & Treinamento" },
-  { id: "previas", label: "💰 Minhas Prévias & Comissões" },
+const DASH_TABS: {
+  id: DashTab;
+  label: string;
+  shortLabel: string;
+}[] = [
+  {
+    id: "criar",
+    label: "⚡ Criar Prévia Manual",
+    shortLabel: "⚡ Criar",
+  },
+  {
+    id: "concorrencia",
+    label: "🎯 Hunter na Concorrência",
+    shortLabel: "🎯 Hunter",
+  },
+  {
+    id: "hunter",
+    label: "🌍 Hunter Global (Mapa)",
+    shortLabel: "🌍 Mapa",
+  },
+  {
+    id: "estudio",
+    label: "🤖 Estúdio IA & Treinamento",
+    shortLabel: "🤖 Estúdio",
+  },
+  {
+    id: "previas",
+    label: "💰 Minhas Prévias & Comissões",
+    shortLabel: "💰 Prévias",
+  },
 ];
 
 const CARTAOZINHO_IMPRESSO = `PEÇA PELO WHATSAPP E GANHE 10% OFF
@@ -1803,12 +1827,20 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </div>
             </section>
 
-            {/* Apple segmented tabs — horizontal scroll on mobile */}
-            <div className={vt.tabsScroll}>
+            {/* Tabs: wrap on md+, horizontal scroll on mobile */}
+            <div className="relative overflow-x-hidden">
+              <div
+                className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-[#F5F5F7] to-transparent md:hidden"
+                aria-hidden
+              />
+              <div
+                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-[#F5F5F7] to-transparent md:hidden"
+                aria-hidden
+              />
               <div
                 role="tablist"
                 aria-label="Seções do dashboard"
-                className="inline-flex min-w-max gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1"
+                className="flex overflow-x-auto no-scrollbar gap-2 pb-2 -mx-1 px-1 md:flex-wrap md:items-center md:overflow-visible md:pb-0 md:mx-0 md:px-0"
               >
                 {DASH_TABS.map((t) => {
                   const active = dashTab === t.id;
@@ -1818,19 +1850,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      title={t.label}
                       onClick={() => {
                         setDashTab(t.id);
                         if (t.id === "hunter") {
                           setMapResizeToken((n) => n + 1);
                         }
                       }}
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-semibold transition sm:px-4 sm:text-[13px] ${
+                      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-semibold transition md:px-4 md:text-[13px] ${
                         active
                           ? "bg-[#18181B] text-white shadow-sm"
-                          : "text-zinc-600 hover:text-zinc-900"
+                          : "border border-zinc-200/80 bg-white/90 text-zinc-600 hover:text-zinc-900"
                       }`}
                     >
-                      {t.label}
+                      <span className="md:hidden">{t.shortLabel}</span>
+                      <span className="hidden md:inline">{t.shortLabel}</span>
                     </button>
                   );
                 })}
