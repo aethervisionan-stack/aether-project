@@ -1,4 +1,4 @@
-/** Radar de clientes locais — Places API ou Nominatim/Overpass + Gemini. */
+/** Radar / Hunter Global — Places API or Nominatim/Overpass + Gemini (any city/country). */
 
 import { GoogleGenAI } from "@google/genai";
 import { NICHOS_PREVIA } from "@/lib/saas/previas";
@@ -9,6 +9,9 @@ export type RadarCliente = {
   telefone: string;
   websiteAtual: string | null;
   semSiteProprio: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  rating: number | null;
 };
 
 export type RadarClientesResult = {
@@ -131,13 +134,28 @@ function nicheQueryLabel(nicho: string): string {
   const id = nicho.trim().toLowerCase();
   const hit = NICHOS_PREVIA.find((n) => n.id === id);
   if (hit) return hit.label;
-  return nicho.trim() || "negócio local";
+  return nicho.trim() || "local business";
+}
+
+function parseCoord(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string" && raw.trim()) {
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function parseRating(raw: unknown): number | null {
+  const n = parseCoord(raw);
+  if (n == null) return null;
+  if (n < 0 || n > 5) return null;
+  return Math.round(n * 10) / 10;
 }
 
 function osmFiltersForNicho(nicho: string): OsmAmenity[] {
   const id = nicho.trim().toLowerCase();
   if (NICHO_OSM[id]) return NICHO_OSM[id];
-  // free-text niche → broad commercial nodes
   return [
     { amenity: "restaurant" },
     { shop: "yes" },
@@ -152,6 +170,9 @@ function toCliente(input: {
   telefone?: string;
   websiteAtual?: string | null;
   semSiteProprio?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  rating?: number | null;
 }): RadarCliente | null {
   const nome = cleanNome(input.nome);
   if (!nome || nome.length < 2) return null;
@@ -167,6 +188,9 @@ function toCliente(input: {
     telefone,
     websiteAtual: sem ? null : websiteAtual,
     semSiteProprio: sem || !websiteAtual,
+    latitude: parseCoord(input.latitude),
+    longitude: parseCoord(input.longitude),
+    rating: parseRating(input.rating),
   };
 }
 
@@ -192,17 +216,20 @@ function rankClientes(list: RadarCliente[]): RadarCliente[] {
     if (a.semSiteProprio !== b.semSiteProprio) {
       return a.semSiteProprio ? -1 : 1;
     }
+    const ra = a.rating ?? 0;
+    const rb = b.rating ?? 0;
+    if (ra !== rb) return rb - ra;
     return a.nome.localeCompare(b.nome, "pt-BR");
   });
 }
 
 async function searchGooglePlaces(
-  cidade: string,
+  localidade: string,
   nicho: string,
 ): Promise<RadarCliente[]> {
   const key = googlePlacesApiKey();
   const label = nicheQueryLabel(nicho);
-  const textQuery = `${label} em ${cidade}, Brasil`;
+  const textQuery = `${label} in ${localidade}`;
 
   const res = await fetch(
     "https://places.googleapis.com/v1/places:searchText",
@@ -217,12 +244,13 @@ async function searchGooglePlaces(
           "places.nationalPhoneNumber",
           "places.internationalPhoneNumber",
           "places.websiteUri",
+          "places.location",
+          "places.rating",
         ].join(","),
       },
       body: JSON.stringify({
         textQuery,
         languageCode: "pt-BR",
-        regionCode: "BR",
         maxResultCount: MAX_RESULTS,
       }),
     },
@@ -242,6 +270,8 @@ async function searchGooglePlaces(
       nationalPhoneNumber?: string;
       internationalPhoneNumber?: string;
       websiteUri?: string;
+      location?: { latitude?: number; longitude?: number };
+      rating?: number;
     }>;
   };
 
@@ -252,6 +282,9 @@ async function searchGooglePlaces(
       endereco: p.formattedAddress || "",
       telefone: p.internationalPhoneNumber || p.nationalPhoneNumber || "",
       websiteAtual: p.websiteUri || null,
+      latitude: p.location?.latitude ?? null,
+      longitude: p.location?.longitude ?? null,
+      rating: p.rating ?? null,
     });
     if (c) clientes.push(c);
   }
@@ -259,15 +292,15 @@ async function searchGooglePlaces(
 }
 
 async function nominatimGeocode(
-  cidade: string,
+  localidade: string,
 ): Promise<{ lat: number; lon: number } | null> {
-  const q = encodeURIComponent(`${cidade}, Brasil`);
+  const q = encodeURIComponent(localidade);
   const res = await fetch(
     `https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`,
     {
       headers: {
         Accept: "application/json",
-        "User-Agent": "VitrineRadarClientes/1.0 (afiliados; contact@vitrine.local)",
+        "User-Agent": "VitrineHunterGlobal/1.0 (parceiros; contact@vitrine.local)",
       },
     },
   );
@@ -322,7 +355,7 @@ async function overpassSearch(
     headers: {
       "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
       Accept: "application/json",
-      "User-Agent": "VitrineRadarClientes/1.0 (afiliados; contact@vitrine.local)",
+      "User-Agent": "VitrineHunterGlobal/1.0 (parceiros; contact@vitrine.local)",
     },
     body: `data=${encodeURIComponent(query)}`,
   });
@@ -348,18 +381,24 @@ async function overpassSearch(
       parts.join(", ") ||
       tags["addr:full"] ||
       "";
-    const telefone = tags.phone || tags["contact:phone"] || tags["contact:whatsapp"] || "";
+    const telefone =
+      tags.phone || tags["contact:phone"] || tags["contact:whatsapp"] || "";
     const website =
       tags.website ||
       tags["contact:website"] ||
       tags.url ||
       null;
+    const elLat = el.lat ?? el.center?.lat ?? null;
+    const elLon = el.lon ?? el.center?.lon ?? null;
 
     const c = toCliente({
       nome,
       endereco,
       telefone,
       websiteAtual: website,
+      latitude: elLat,
+      longitude: elLon,
+      rating: null,
     });
     if (c) clientes.push(c);
   }
@@ -396,9 +435,10 @@ function extractJsonArray(raw: string): unknown[] {
 }
 
 async function geminiEnrichOrSuggest(opts: {
-  cidade: string;
+  localidade: string;
   nicho: string;
   seeds: RadarCliente[];
+  center?: { lat: number; lon: number } | null;
 }): Promise<RadarCliente[]> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) {
@@ -407,10 +447,14 @@ async function geminiEnrichOrSuggest(opts: {
 
   const label = nicheQueryLabel(opts.nicho);
   const ai = new GoogleGenAI({ apiKey: apiKey! });
-  const prompt = `Você ajuda afiliados a prospectar negócios locais no Brasil.
+  const centerHint = opts.center
+    ? `Centro geográfico aproximado: lat ${opts.center.lat}, lng ${opts.center.lon}.`
+    : "";
+  const prompt = `Você ajuda parceiros a prospectar negócios em QUALQUER cidade/país (Hunter Global).
 
-Cidade: ${opts.cidade}
+Localidade: ${opts.localidade}
 Nicho: ${label} (${opts.nicho})
+${centerHint}
 Seeds OSM/Overpass (podem estar incompletos):
 ${JSON.stringify(opts.seeds.slice(0, 16))}
 
@@ -421,16 +465,21 @@ Devolva APENAS um JSON array (sem markdown) com até ${MAX_RESULTS} objetos:
     "endereco": string,
     "telefone": string,
     "websiteAtual": string|null,
-    "semSiteProprio": boolean
+    "semSiteProprio": boolean,
+    "latitude": number|null,
+    "longitude": number|null,
+    "rating": number|null
   }
 ]
 
 Regras:
 - Priorize negócios SEM site próprio (Instagram/iFood/Facebook não contam como site).
 - Use os seeds quando forem reais; complete endereço/telefone só se confiante; senão deixe "".
-- Se seeds forem poucos (<4), sugira negócios plausíveis do nicho na cidade (telefone "" se desconhecido, websiteAtual null, semSiteProprio true).
+- Inclua latitude/longitude REAIS (WGS84) quando souber; se seed tiver coords, preserve-as; senão estime perto do centro da cidade (±0.02°).
+- rating de 0 a 5 (null se desconhecido).
+- Se seeds forem poucos (<4), sugira negócios plausíveis do nicho na localidade (telefone "" se desconhecido, websiteAtual null, semSiteProprio true).
 - Não invente URLs de site próprio.
-- Nomes em português do Brasil, reais ou muito plausíveis.
+- Nomes no idioma local / pt-BR quando Brasil.
 - Máximo ${MAX_RESULTS} itens.`;
 
   const response = await ai.models.generateContent({
@@ -458,6 +507,9 @@ Regras:
         typeof row.semSiteProprio === "boolean"
           ? row.semSiteProprio
           : undefined,
+      latitude: parseCoord(row.latitude),
+      longitude: parseCoord(row.longitude),
+      rating: parseRating(row.rating),
     });
     if (c) clientes.push(c);
   }
@@ -466,23 +518,26 @@ Regras:
   return rankClientes(dedupeClientes([...clientes, ...opts.seeds]));
 }
 
+/**
+ * Global prospecting search — any city/country.
+ * Prefers Google Places; else Nominatim + Overpass + Gemini enrichment.
+ */
 export async function searchRadarClientes(
-  cidadeRaw: string,
+  localidadeRaw: string,
   nichoRaw: string,
 ): Promise<RadarClientesResult> {
-  const cidade = String(cidadeRaw || "").trim();
+  const localidade = String(localidadeRaw || "").trim();
   const nicho = String(nichoRaw || "").trim();
-  if (!cidade) throw new Error("Informe a cidade.");
+  if (!localidade) throw new Error("Informe a cidade / país.");
   if (!nicho) throw new Error("Informe o nicho.");
 
   if (hasGooglePlacesKey()) {
     try {
-      const clientes = await searchGooglePlaces(cidade, nicho);
+      const clientes = await searchGooglePlaces(localidade, nicho);
       if (clientes.length > 0) {
         return { source: "google_places", clientes };
       }
     } catch (err) {
-      // fall through to OSM + Gemini
       console.warn(
         "[radar-clientes] Places falhou, fallback OSM/Gemini:",
         err instanceof Error ? err.message : err,
@@ -491,10 +546,11 @@ export async function searchRadarClientes(
   }
 
   let seeds: RadarCliente[] = [];
+  let center: { lat: number; lon: number } | null = null;
   try {
-    const geo = await nominatimGeocode(cidade);
-    if (geo) {
-      seeds = await overpassSearch(geo.lat, geo.lon, nicho);
+    center = await nominatimGeocode(localidade);
+    if (center) {
+      seeds = await overpassSearch(center.lat, center.lon, nicho);
     }
   } catch (err) {
     console.warn(
@@ -503,10 +559,15 @@ export async function searchRadarClientes(
     );
   }
 
-  const enriched = await geminiEnrichOrSuggest({ cidade, nicho, seeds });
+  const enriched = await geminiEnrichOrSuggest({
+    localidade,
+    nicho,
+    seeds,
+    center,
+  });
   if (enriched.length === 0 && seeds.length === 0) {
     throw new Error(
-      "Nenhum cliente encontrado. Tente outra cidade/nicho ou configure GOOGLE_PLACES_API_KEY.",
+      "Nenhum cliente encontrado. Tente outra localidade/nicho ou configure GOOGLE_PLACES_API_KEY.",
     );
   }
 

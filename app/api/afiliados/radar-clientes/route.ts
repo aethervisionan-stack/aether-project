@@ -14,15 +14,16 @@ export async function POST(request: Request) {
 
     const body = (await request.json().catch(() => ({}))) as {
       cidade?: string;
+      localidade?: string;
       nicho?: string;
     };
 
-    const cidade = String(body.cidade || "").trim();
+    const localidade = String(body.localidade || body.cidade || "").trim();
     const nicho = String(body.nicho || "").trim();
 
-    if (!cidade) {
+    if (!localidade) {
       return NextResponse.json(
-        { error: "Cidade é obrigatória." },
+        { error: "Cidade / país é obrigatório." },
         { status: 400 },
       );
     }
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await searchRadarClientes(cidade, nicho);
+    const result = await searchRadarClientes(localidade, nicho);
 
     return NextResponse.json({
       ok: true,
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Falha no radar de clientes.";
+      err instanceof Error ? err.message : "Falha no Hunter Global.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
