@@ -15,7 +15,6 @@ import {
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
   persistAfiliadoRefClient,
-  pricingForAfiliadoRef,
   readAfiliadoRefClient,
 } from "@/lib/saas/afiliados";
 import { formatBRL } from "@/lib/saas/commerce";
@@ -162,11 +161,6 @@ export function PreviaPublicClient({
     (isAfiliadoCodigoAtivo(refFromQuery) && refFromQuery) ||
     (isAfiliadoCodigoAtivo(refFromSite) && refFromSite) ||
     readAfiliadoRefClient();
-  const pricing = pricingForAfiliadoRef(
-    afiliadoRef,
-    0,
-    content.tipo_dominio || "dominio_proprio",
-  );
   const stillPrevia = isStatusPrevia(site.status_pagamento);
 
   useEffect(() => {
@@ -556,11 +550,11 @@ export function PreviaPublicClient({
       <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 px-6 sm:px-10 lg:px-16">
         <div className="pointer-events-auto mx-auto flex w-full max-w-6xl flex-col gap-2 rounded-2xl border border-zinc-200/80 bg-white/95 p-3.5 shadow-lg shadow-black/10 backdrop-blur-md sm:flex-row sm:items-center sm:gap-3 sm:p-4">
           <div className="min-w-0 flex-1 px-1">
-            <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-zinc-400">
-              Prévia · {pricing.bannerHtmlParts.preco} p/ ativar
+            <p className="text-[13px] font-semibold leading-snug text-[#18181B]">
+              Prévia Pronta · R$ 70,00/mês (0% de Comissão por Pedido)
             </p>
-            <p className="truncate text-[13px] leading-relaxed text-zinc-600">
-              Domínio oficial + pedidos reais
+            <p className="truncate text-[12px] leading-relaxed text-zinc-500">
+              Pix direto · pedidos reais
               {afiliadoRef ? ` · ref ${afiliadoRef}` : ""}
             </p>
           </div>
@@ -594,7 +588,7 @@ export function PreviaPublicClient({
                   aria-hidden
                 />
               ) : null}
-              Gostei! Quero Ativar Meu Domínio Oficial
+              Gostei! Ativar Minha Loja por R$ 70/mês
             </button>
           </div>
         </div>
