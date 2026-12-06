@@ -4371,13 +4371,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       </div>
 
       {loggedIn && payload?.afiliado?.codigo ? (
-        <>
+        <div className="pointer-events-none fixed bottom-24 right-4 z-30 flex flex-col-reverse items-end gap-2 lg:bottom-10 lg:right-6">
           <AfiliadosLiveChatWidget
             afiliadoCodigo={payload.afiliado.codigo}
             autorNome={headerDisplayName}
           />
           <MentorIAPartnersWidget />
-        </>
+        </div>
       ) : null}
 
       {previaModalOpen ? (

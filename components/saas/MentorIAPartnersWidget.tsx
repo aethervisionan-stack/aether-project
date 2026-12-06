@@ -136,10 +136,10 @@ export function MentorIAPartnersWidget() {
   if (!hydrated) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3 sm:bottom-8 sm:right-8">
+    <div className="pointer-events-none flex flex-col items-end">
       {open ? (
         <div
-          className="pointer-events-auto flex h-[540px] w-[410px] max-w-[92vw] flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_20px_50px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+          className="pointer-events-auto flex h-[min(540px,70dvh)] w-[min(410px,92vw)] flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_20px_50px_rgba(0,0,0,0.12)] backdrop-blur-xl"
           role="dialog"
           aria-label="Mentor IA Partners"
         >
@@ -238,13 +238,11 @@ export function MentorIAPartnersWidget() {
         <button
           type="button"
           aria-label="Abrir Mentor IA Partners"
+          title="Mentor IA"
           onClick={() => setOpen(true)}
-          className="pointer-events-auto inline-flex h-11 items-center gap-2.5 rounded-full border border-zinc-700/80 bg-zinc-900 px-4 text-white shadow-xl"
+          className="pointer-events-auto inline-flex size-10 items-center justify-center rounded-full border border-zinc-700/70 bg-zinc-900 text-white shadow-md transition hover:bg-black sm:size-11"
         >
           <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />
-          <span className="text-[13px] font-semibold tracking-tight">
-            Mentor IA Partners
-          </span>
         </button>
       )}
     </div>

@@ -386,10 +386,10 @@ export function AfiliadosLiveChatWidget({
   if (!hydrated) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-6 left-6 z-40 flex flex-col items-start gap-3 sm:bottom-8 sm:left-8">
+    <div className="pointer-events-none flex flex-col items-end">
       {open ? (
         <div
-          className="pointer-events-auto relative flex h-[540px] w-[410px] max-w-[92vw] flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_20px_50px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+          className="pointer-events-auto relative flex h-[min(540px,70dvh)] w-[min(410px,92vw)] flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_20px_50px_rgba(0,0,0,0.12)] backdrop-blur-xl"
           role="dialog"
           aria-label="Comunidade ao Vivo"
         >
@@ -503,21 +503,17 @@ export function AfiliadosLiveChatWidget({
         <button
           type="button"
           aria-label="Abrir Chat Parceiros ao Vivo"
+          title="Chat Parceiros ao Vivo"
           onClick={() => setOpen(true)}
-          className="pointer-events-auto relative inline-flex h-11 items-center gap-2.5 rounded-full border border-zinc-700/80 bg-zinc-900 px-4 text-white shadow-xl"
+          className="pointer-events-auto relative inline-flex size-10 items-center justify-center rounded-full border border-zinc-700/70 bg-zinc-900 text-white shadow-md transition hover:bg-black sm:size-11"
         >
-          <span className="relative inline-flex">
-            <MessageCircle className="size-4" strokeWidth={1.75} aria-hidden />
-            <span className="absolute -right-0.5 -top-0.5 flex size-2">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400/80 opacity-75" />
-              <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-            </span>
-          </span>
-          <span className="text-[13px] font-semibold tracking-tight">
-            Chat Parceiros ao Vivo
+          <MessageCircle className="size-4" strokeWidth={1.75} aria-hidden />
+          <span className="absolute right-1.5 top-1.5 flex size-2" aria-hidden>
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400/80 opacity-75" />
+            <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
           </span>
           {newCount > 0 ? (
-            <span className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+            <span className="absolute -right-1 -top-1 inline-flex min-w-[1.1rem] items-center justify-center rounded-full bg-emerald-500 px-1 py-0.5 text-[9px] font-bold tabular-nums leading-none text-white">
               {newCount > 99 ? "99+" : newCount}
             </span>
           ) : null}
