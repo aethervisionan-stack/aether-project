@@ -4,10 +4,10 @@
 
 | Caminho | Ativação Stripe | Mensal (após 30 dias) |
 | --- | --- | --- |
-| Direto (sem `afiliado_ref`) | R$ 150 (`unit_amount: 15000`) | R$ 50 (`5000`) |
-| Via afiliado (`afiliado_ref` ativo) | R$ 200 (`unit_amount: 20000`) | R$ 50 (`5000`) — 100% plataforma |
+| Direto (sem `afiliado_ref`) | R$ 150 (`unit_amount: 15000`) | R$ 70 (`7000`) |
+| Via afiliado (`afiliado_ref` / `ref_code` ativo) | R$ 200 (`unit_amount: 20000`) | R$ 70 (`7000`) = R$ 50 plataforma + **R$ 20 recorrente eterna** ao afiliado |
 
-Na venda via afiliado, da ativação de R$ 200: domínio/taxas plataforma + **comissão dinâmica VIP 1–7** (R$ 150–R$ 180) no saldo Pix do parceiro.
+Na venda via afiliado, da ativação de R$ 200: domínio/taxas plataforma + **comissão dinâmica VIP 1–7** (R$ 150–R$ 180) no saldo Pix do parceiro. Em cada `invoice.paid` de renovação mensal (`subscription_cycle`), credita **R$ 20,00** fixos em `partner_commissions` (idempotente por `invoice.id`).
 
 ## Plano de Carreira Partners (VIP 1–7)
 
@@ -32,8 +32,8 @@ Resgates: **Resgatar Prêmio** → `/api/afiliados/vip-resgatar` (persiste em `a
 1. Usuário acessa `/?ref=CODIGO` (ex.: `/?ref=PARCEIRO10`).
 2. `AfiliadoRefCapture` grava `afiliado_ref` em **localStorage** + **cookie 30 dias**.
 3. Ao criar site na home, `SiteGeneratorForm` envia `afiliado_ref` → `/api/generate-site` persiste em `sites.conteudo_json`.
-4. `/api/stripe/checkout` lê o ref do site (ou body), aplica preço dinâmico e metadados Stripe (`afiliado_ref`, `comissao` / `comissao_afiliado`).
-5. Webhook `/api/webhooks/stripe` + `/api/stripe/verify-session` ativam o site e marcam `comissao_status: "liberado"`.
+4. `/api/stripe/checkout` lê o ref do site (ou body), aplica preço dinâmico e metadados Stripe (`ref_code` + `afiliado_ref` na Session **e** em `subscription_data.metadata`, `comissao` / `comissao_afiliado`).
+5. Webhook `/api/webhooks/stripe` + `/api/stripe/verify-session` ativam o site e marcam `comissao_status: "liberado"`. Renovações (`invoice.paid` / `subscription_cycle`) creditam R$ 20 em `partner_commissions`.
 
 ## Painel `/afiliados` — Vitrine Partners (Apple)
 

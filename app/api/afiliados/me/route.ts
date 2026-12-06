@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
+  COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
   VIP_BONUS_CENTAVOS,
   buildVipProgresso,
   CONVITE_PARCEIRO_KEY,
@@ -21,6 +22,7 @@ import {
   listConvidadosDoAfiliado,
   listSaquesDoAfiliado,
   loadVipResgates,
+  sumComissoesRecorrentesLiberadas,
   updateAfiliadoPerfil,
 } from "@/lib/saas/afiliados-server";
 import { listPreviasDoAfiliado } from "@/lib/saas/previas-server";
@@ -149,7 +151,11 @@ export async function GET(req: Request) {
           c.comissao_status === "liberado" || c.comissao_status === "pendente",
       )
       .reduce((sum, c) => sum + (c.comissao_centavos || comissaoAtual), 0);
-    const saldoCentavos = saldoComissoes + ganhosRedeCentavos;
+    const comissoesRecorrentesCentavos = tableReady
+      ? await sumComissoesRecorrentesLiberadas(afiliado.codigo)
+      : 0;
+    const saldoCentavos =
+      saldoComissoes + comissoesRecorrentesCentavos + ganhosRedeCentavos;
     const solicitadoCentavos = vendasAtivadas
       .filter((c) => c.comissao_status === "solicitado")
       .reduce((sum, c) => sum + (c.comissao_centavos || comissaoAtual), 0);
@@ -205,6 +211,14 @@ export async function GET(req: Request) {
         solicitadoLabel: formatBRLFromCentavos(solicitadoCentavos),
         comissaoPorVendaCentavos: comissaoAtual,
         comissaoPorVendaLabel: formatBRLFromCentavos(comissaoAtual),
+        comissaoMensalRecorrenteCentavos: COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+        comissaoMensalRecorrenteLabel: formatBRLFromCentavos(
+          COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+        ),
+        comissoesRecorrentesCentavos,
+        comissoesRecorrentesLabel: formatBRLFromCentavos(
+          comissoesRecorrentesCentavos,
+        ),
         ganhosRedeCentavos,
         ganhosRedeLabel: formatBRLFromCentavos(ganhosRedeCentavos),
       },

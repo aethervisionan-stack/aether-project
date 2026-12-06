@@ -77,11 +77,11 @@ const jsonLdGraph = {
       description: SITE_DESCRIPTION,
       offers: {
         "@type": "Offer",
-        price: "50.00",
+        price: "70.00",
         priceCurrency: "BRL",
         priceSpecification: {
           "@type": "UnitPriceSpecification",
-          price: "50.00",
+          price: "70.00",
           priceCurrency: "BRL",
           billingDuration: "P1M",
           unitText: "mês",
@@ -111,7 +111,7 @@ const jsonLdGraph = {
           name: "Quanto custa e o domínio .com.br está incluso?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "O plano custa R$ 50,00 por mês e o domínio .com.br está incluso na ativação, sem taxa extra de marketplace.",
+            text: "O plano custa R$ 70,00 por mês e o domínio .com.br está incluso na ativação, sem taxa por pedido e sem comissão de marketplace.",
           },
         },
         {
@@ -127,7 +127,7 @@ const jsonLdGraph = {
           name: "Como ganhar dinheiro como parceiro afiliado?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "No programa Vitrine Partners você cria sites e lojas para comércios locais com a nossa IA e recebe R$ 150,00 via Pix por cada ativação.",
+            text: "No programa Vitrine Partners você cria sites e lojas para comércios locais com a nossa IA, recebe comissão Pix na ativação e R$ 20,00/mês eternamente por cada loja ativa indicada.",
           },
         },
       ],

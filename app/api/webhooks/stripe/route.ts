@@ -4,12 +4,16 @@ import {
   activateSiteAfterPayment,
   cancelSiteSubscription,
 } from "@/lib/saas/activate-site";
+import { normalizeAfiliadoCodigo } from "@/lib/saas/afiliados";
+import { creditComissaoMensalRecorrente } from "@/lib/saas/afiliados-server";
 import { getStripe } from "@/lib/saas/stripe";
 import {
   findSiteOrderByStripeSessionId,
   getSiteOrder,
   markSiteOrderPaid,
 } from "@/lib/saas/site-orders";
+import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { withContentDefaults } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
 
@@ -179,22 +183,87 @@ export async function POST(request: Request) {
         let fromSub = String(
           subDetails?.metadata?.siteId || invoice.metadata?.siteId || "",
         ).trim();
+        let refCode = normalizeAfiliadoCodigo(
+          subDetails?.metadata?.ref_code ||
+            subDetails?.metadata?.afiliado_ref ||
+            invoice.metadata?.ref_code ||
+            invoice.metadata?.afiliado_ref ||
+            "",
+        );
         const subRef = subDetails?.subscription;
         const subId = typeof subRef === "string" ? subRef : subRef?.id;
-        if (!fromSub && subId) {
+        let subscription: Stripe.Subscription | null = null;
+        if (subId) {
           const stripe = getStripe();
-          const sub = await stripe.subscriptions.retrieve(subId);
-          fromSub = metaSiteId(sub);
+          subscription = await stripe.subscriptions.retrieve(subId);
+          if (!fromSub) fromSub = metaSiteId(subscription);
+          if (!refCode) {
+            refCode = normalizeAfiliadoCodigo(
+              subscription.metadata?.ref_code ||
+                subscription.metadata?.afiliado_ref ||
+                "",
+            );
+          }
         }
         if (!fromSub) {
           return NextResponse.json({ received: true, ignored: "no siteId" });
         }
         const result = await activateSiteAfterPayment({ siteId: fromSub });
+
+        // Fixed R$ 20 eternal recurring commission on monthly renewals only.
+        // Skip trial/create invoices (activation + $0 trial); credit on subscription_cycle.
+        let commission:
+          | Awaited<ReturnType<typeof creditComissaoMensalRecorrente>>
+          | { skipped: string }
+          | null = null;
+        const billingReason = String(invoice.billing_reason || "");
+        const amountPaid = Number(invoice.amount_paid) || 0;
+        // Only subscription_cycle = paid monthly renewal after trial (not activation invoice).
+        const isRenewal = billingReason === "subscription_cycle";
+
+        if (!refCode && fromSub) {
+          try {
+            const supabase = getSupabaseAdmin();
+            const { data: siteRow } = await supabase
+              .from("sites")
+              .select("conteudo_json")
+              .eq("id", fromSub)
+              .maybeSingle();
+            const c = withContentDefaults(
+              (siteRow?.conteudo_json as Record<string, unknown>) || {},
+              {},
+            );
+            refCode = normalizeAfiliadoCodigo(c.afiliado_ref);
+          } catch {
+            /* ignore lookup errors */
+          }
+        }
+
+        if (
+          isRenewal &&
+          amountPaid > 0 &&
+          refCode &&
+          result.site.status_pagamento === "ativo"
+        ) {
+          commission = await creditComissaoMensalRecorrente({
+            invoiceId: invoice.id,
+            refCode,
+            siteId: fromSub,
+            stripeSubscriptionId: subId || "",
+          });
+        } else if (!refCode) {
+          commission = { skipped: "no_ref_code" };
+        } else if (!isRenewal || amountPaid <= 0) {
+          commission = { skipped: "not_monthly_renewal" };
+        }
+
         return NextResponse.json({
           received: true,
           type: event.type,
           siteId: fromSub,
           status_pagamento: result.site.status_pagamento,
+          ref_code: refCode || undefined,
+          commission,
         });
       }
       case "customer.subscription.deleted": {

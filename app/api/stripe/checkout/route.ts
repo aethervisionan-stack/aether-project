@@ -149,6 +149,8 @@ export async function POST(request: Request) {
       tipo_dominio: tipoDominio,
     };
     if (pricing.afiliadoAtivo) {
+      // ref_code + afiliado_ref: renewals keep eternal affiliate link on invoice.paid
+      metadata.ref_code = afiliadoRef;
       metadata.afiliado_ref = afiliadoRef;
       metadata.comissao_afiliado = String(pricing.comissaoCentavos);
       metadata.comissao = String(Math.round(pricing.comissaoCentavos / 100));
@@ -163,7 +165,7 @@ export async function POST(request: Request) {
       client_reference_id: siteId,
       metadata,
       subscription_data: {
-        // Same 30-day trial + R$50/mês for BOTH tipo_dominio options.
+        // Same 30-day trial + R$70/mês for BOTH tipo_dominio options.
         trial_period_days: 30,
         metadata: {
           siteId,
@@ -171,6 +173,7 @@ export async function POST(request: Request) {
           tipo_dominio: tipoDominio,
           ...(pricing.afiliadoAtivo
             ? {
+                ref_code: afiliadoRef,
                 afiliado_ref: afiliadoRef,
                 comissao_afiliado: String(pricing.comissaoCentavos),
               }
@@ -199,11 +202,11 @@ export async function POST(request: Request) {
           quantity: 1,
           price_data: {
             currency: "brl",
-            // PRECO_MENSAL_CENTAVOS (R$50) — applies to subdominio_gratis AND dominio_proprio
+            // PRECO_MENSAL_CENTAVOS (R$70) — applies to subdominio_gratis AND dominio_proprio
             unit_amount: pricing.mensalCentavos,
             recurring: { interval: "month" },
             product_data: {
-              name: "Manutenção mensal do site (R$ 50,00/mês após 30 dias)",
+              name: "Manutenção mensal do site (R$ 70,00/mês após 30 dias)",
               description: `Hospedagem e painel — ${nomeEmpresa} · trial 30 dias · válido para ${
                 tipoDominio === "subdominio_gratis"
                   ? "endereço grátis"

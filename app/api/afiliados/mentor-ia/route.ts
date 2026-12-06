@@ -106,7 +106,7 @@ export async function POST(request: Request) {
           error: "Resposta vazia do modelo. Tente de novo.",
           code: "EMPTY_REPLY",
           reply:
-            "Não consegui montar a resposta agora. Enquanto isso: use Prévia Rápida (~30s) no primeiro contato e Prévia Detalhada com logo para fechar; subdomínio a partir de R$ 69,90 e .com.br a partir de R$ 120 + R$ 50/mês após 30 dias.",
+            "Não consegui montar a resposta agora. Enquanto isso: use Prévia Rápida (~30s) no primeiro contato e Prévia Detalhada com logo para fechar; subdomínio a partir de R$ 69,90 e .com.br a partir de R$ 120 + R$ 70/mês após 30 dias. Comissão recorrente R$ 20/mês por loja ativa.",
         },
         { status: 200 },
       );

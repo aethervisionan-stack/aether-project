@@ -7,7 +7,7 @@ const FAT_MIN = 3_000;
 const FAT_MAX = 50_000;
 const FAT_DEFAULT = 10_000;
 const APP_FEE_RATE = 0.23;
-const VITRINE_MONTHLY = 50;
+const VITRINE_MONTHLY = 70;
 
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -94,7 +94,7 @@ export function EconomiaAppsSimulator() {
             </div>
             <div className="flex h-full flex-col justify-between rounded-2xl bg-zinc-50 px-4 py-3.5">
               <p className="text-[12px] font-medium text-zinc-500">
-                Vitrine (R$ 50 · 0% comissão)
+                Vitrine (R$ 70 · 0% comissão)
               </p>
               <p className="mt-1 text-right text-[20px] font-semibold tabular-nums tracking-tight text-zinc-900">
                 {brlExact.format(VITRINE_MONTHLY)}

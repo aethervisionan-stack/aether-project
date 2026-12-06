@@ -19,7 +19,7 @@ export const SITE_NAME = "Vitrine";
 export const SITE_TITLE =
   "Vitrine — Crie seu Site ou Loja Delivery com IA em 2 Minutos (0% de Comissão)";
 export const SITE_DESCRIPTION =
-  "Plataforma brasileira com Inteligência Artificial que cria sites profissionais e lojas delivery com Pix direto, entrega automática 99 e domínio .com.br incluso por R$ 50/mês.";
+  "Plataforma brasileira com Inteligência Artificial que cria sites profissionais e lojas delivery com Pix direto, entrega automática 99 e domínio .com.br incluso por R$ 70/mês.";
 
 export const SITE_KEYWORDS = [
   "plataforma para criar site",

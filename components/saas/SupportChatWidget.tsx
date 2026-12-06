@@ -31,7 +31,7 @@ type StoredState = {
 };
 
 const WELCOME =
-  "Olá! Sou o assistente da Vitrine. Posso explicar Site vs Loja, preços (R$ 150 + R$ 50/mês), Pix sem comissão e entrega 99.";
+  "Olá! Sou o assistente da Vitrine. Posso explicar Site vs Loja, preços (R$ 150 + R$ 70/mês), Pix sem comissão e entrega 99.";
 
 function loadStored(): SupportChatMessage[] {
   if (typeof window === "undefined") return [];

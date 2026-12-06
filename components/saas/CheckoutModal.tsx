@@ -3,6 +3,10 @@
 import { CheckCircle2, Loader2, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import {
+  formatBRLFromCentavos,
+  PRECO_MENSAL_CENTAVOS,
+} from "@/lib/saas/afiliados";
 
 type Props = {
   open: boolean;
@@ -19,12 +23,14 @@ type Props = {
   }) => void;
 };
 
+const MENSAL_LABEL = `${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês`;
+
 export function CheckoutModal({
   open,
   siteId,
   dominio,
   ativacaoLabel = "R$ 150",
-  ativacaoDetalhe = "1º mês + registro do domínio — depois R$ 50/mês",
+  ativacaoDetalhe = `1º mês + registro do domínio — depois ${MENSAL_LABEL}`,
   onClose,
   onPublished,
 }: Props) {
@@ -152,7 +158,7 @@ export function CheckoutModal({
             <p className="mt-1 text-xs text-white/55">{ativacaoDetalhe}</p>
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-white/10 pt-2">
               <span className="text-sm text-white/65">Próximos meses</span>
-              <span className="text-lg font-semibold">R$ 50/mês</span>
+              <span className="text-lg font-semibold">{MENSAL_LABEL}</span>
             </div>
           </div>
 

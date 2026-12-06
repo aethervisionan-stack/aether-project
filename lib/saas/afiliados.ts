@@ -41,8 +41,18 @@ export const BONUS_INDICACAO_CENTAVOS = 1_500;
 /** Minimum Pix balance required to request a withdrawal: R$ 150,00 */
 export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
 
-/** Monthly maintenance after 30-day trial (same for both paths) */
-export const PRECO_MENSAL_CENTAVOS = 5_000;
+/**
+ * Monthly maintenance after 30-day trial (same for both paths).
+ * R$ 70,00 = R$ 50 plataforma + R$ 20 comissão recorrente eterna ao afiliado.
+ */
+export const PRECO_MENSAL_CENTAVOS = 7_000;
+
+/** Fixed eternal recurring partner commission per active referred store / paid month */
+export const COMISSAO_MENSAL_RECORRENTE_CENTAVOS = 2_000;
+
+/** Platform share of monthly fee (R$ 50,00) */
+export const RETENCAO_MENSAL_PLATAFORMA_CENTAVOS =
+  PRECO_MENSAL_CENTAVOS - COMISSAO_MENSAL_RECORRENTE_CENTAVOS;
 
 /** Partners career VIP 1–7 — activated sales + dynamic commission + bonuses */
 export type VipNivelId = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -469,7 +479,7 @@ export function pricingForAfiliadoRef(
         vipNivel: vip,
         ativacaoLabel:
           "Ativação + Endereço Gratuito Incluso (sualoja.vitrineapp.com.br) + SSL",
-        ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} no subdomínio grátis (plataforma retém R$ 15; você ${lucro}) e R$ 50/mês após 30 dias.`,
+        ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} no subdomínio grátis (plataforma retém R$ 15; você ${lucro}) e ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias (você ganha ${formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}/mês enquanto a loja estiver ativa).`,
         checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço grátis incluso + SSL). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
         bannerHtmlParts: {
           preco,
@@ -500,7 +510,7 @@ export function pricingForAfiliadoRef(
       vipNivel: vip,
       ativacaoLabel:
         "Ativação + Domínio Oficial Exclusivo .com.br (1º Ano) + Suporte",
-      ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} (domínio .com.br + taxas + comissão ${comissaoLabel}) e R$ 50/mês após 30 dias. Piso R$ 120.`,
+      ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} (domínio .com.br + taxas + comissão ${comissaoLabel}) e ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias (você ganha ${formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}/mês eterno por loja ativa). Piso R$ 120.`,
       checkoutSubmitMessage: `Hoje você paga ${preco} (Ativação + Domínio .com.br 1º ano + Suporte). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
       bannerHtmlParts: {
         preco,
@@ -727,7 +737,7 @@ export const SCRIPTS_VENDA = [
     titulo: "Script presencial (balcão / visita)",
     texto: `Olá! Sou parceiro da Vitrine — a gente monta o site ou a loja online do seu negócio em minutos, com domínio .com.br incluso no primeiro ano.
 
-Você escolhe o visual, eu monto a prévia agora no celular e te mando o link. Se gostar, ativa com cartão: R$ 200 na ativação (domínio + suporte) e só R$ 50/mês depois de 30 dias. Sem comissão sobre suas vendas.
+Você escolhe o visual, eu monto a prévia agora no celular e te mando o link. Se gostar, ativa com cartão: R$ 200 na ativação (domínio + suporte) e só R$ 70/mês depois de 30 dias. Sem taxa por pedido e sem comissão sobre suas vendas.
 
 Quer que eu monte a prévia com o nome da sua empresa agora?`,
   },
@@ -737,7 +747,7 @@ Quer que eu monte a prévia com o nome da sua empresa agora?`,
     texto: `Oi! Tudo bem?
 Sou parceiro da Vitrine e montei sites/lojas digitais pra negócios locais.
 
-Em poucos minutos crio uma prévia com o nome da sua empresa + domínio .com.br. Se curtir, ativa por R$ 200 (domínio 1º ano + suporte) e depois R$ 50/mês — sem comissão nas suas vendas.
+Em poucos minutos crio uma prévia com o nome da sua empresa + domínio .com.br. Se curtir, ativa por R$ 200 (domínio 1º ano + suporte) e depois R$ 70/mês — sem taxa por pedido e sem comissão nas suas vendas.
 
 Posso montar a prévia agora e te mandar o link? É só me passar:
 1) Nome do negócio
@@ -750,7 +760,7 @@ Posso montar a prévia agora e te mandar o link? É só me passar:
     texto: `Seu negócio ainda sem site ou cardápio digital?
 
 Eu sou parceiro Vitrine: monto a prévia em minutos, com domínio .com.br incluso no 1º ano.
-Ativação R$ 200 + R$ 50/mês depois de 30 dias. Zero comissão nas suas vendas.
+Ativação R$ 200 + R$ 70/mês depois de 30 dias. Zero taxa por pedido. Zero comissão nas suas vendas.
 
 Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e te mando no WhatsApp.`,
   },

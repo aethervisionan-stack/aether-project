@@ -44,6 +44,7 @@ import {
   PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,
   PISO_ATIVACAO_SUBDOMINIO_CENTAVOS,
   PODIO_PREMIOS,
+  COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
   PRECO_MENSAL_CENTAVOS,
   pricingForAfiliadoRef,
   readConviteParceiroClient,
@@ -1130,6 +1131,11 @@ Qual prefere ver primeiro?`;
             <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-500">
               Dashboard executivo · VIP 1–7 · Top 10
             </p>
+            <p className="mt-2 max-w-2xl text-[13px] font-medium leading-snug text-zinc-800 sm:text-[14px]">
+              Ganhe {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
+              /mês ETERNAMENTE por cada loja ativa que você indicar (10 lojas = R$
+              200/mês | 50 lojas = R$ 1.000/mês | 100 lojas = R$ 2.000/mês)
+            </p>
           </div>
           <button
             type="button"
@@ -1728,7 +1734,9 @@ Qual prefere ver primeiro?`;
                         </p>
                         <p className="mt-1 text-[12px] font-medium text-zinc-700">
                           + {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30
-                          dias (Stripe subscription · trial 30d)
+                          dias (Stripe · trial 30d) · você{" "}
+                          {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
+                          /mês eterno
                         </p>
                         <p className="mt-1 text-[12px] text-zinc-500">
                           {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
@@ -1754,7 +1762,9 @@ Qual prefere ver primeiro?`;
                         </p>
                         <p className="mt-1 text-[12px] font-medium text-zinc-700">
                           + {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30
-                          dias (Stripe subscription · trial 30d)
+                          dias (Stripe · trial 30d) · você{" "}
+                          {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
+                          /mês eterno
                         </p>
                         <p className="mt-1 text-[12px] text-zinc-500">
                           {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}

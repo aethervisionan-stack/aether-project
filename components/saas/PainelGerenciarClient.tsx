@@ -386,7 +386,7 @@ export function PainelGerenciarClient() {
 
   const current = site;
   const isActive = current.status_pagamento === "ativo";
-  const planLabel = isActive ? "Ativo · R$ 50/mês" : "Prévia pendente";
+  const planLabel = isActive ? "Ativo · R$ 70/mês" : "Prévia pendente";
   const siteUrl = isActive
     ? `https://${current.dominio}`
     : `/preview/${current.id}`;
@@ -705,7 +705,7 @@ export function PainelGerenciarClient() {
               </h2>
               <p className="mt-3 flex items-center gap-2 text-sm text-zinc-600">
                 <CalendarClock className="size-4 text-zinc-400" strokeWidth={1.5} aria-hidden />
-                Próxima cobrança de R$ 50:{" "}
+                Próxima cobrança de R$ 70:{" "}
                 <strong className="font-medium tabular-nums text-zinc-900">
                   {formatDateBR(content.assinatura_proxima_cobranca)}
                 </strong>
@@ -747,7 +747,7 @@ export function PainelGerenciarClient() {
               <tbody className="text-zinc-900">
                 <tr className="border-b border-zinc-100">
                   <td className="px-4 py-3.5 text-left">Plano mensal</td>
-                  <td className="px-4 py-3.5 text-right tabular-nums">R$ 50,00</td>
+                  <td className="px-4 py-3.5 text-right tabular-nums">R$ 70,00</td>
                   <td className="px-4 py-3.5 text-left">{planLabel}</td>
                 </tr>
                 <tr className="border-b border-zinc-100">

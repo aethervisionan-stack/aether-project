@@ -2,6 +2,7 @@ import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
   COMISSAO_AFILIADO_CENTAVOS,
+  COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
   MIN_SAQUE_CENTAVOS,
   buildVipProgresso,
   comissaoCentavosParaVendas,
@@ -1004,8 +1005,9 @@ export async function solicitarSaqueAfiliado(opts: {
       c.status_pagamento === "ativo" &&
       (c.comissao_status === "liberado" || c.comissao_status === "pendente"),
   );
+  const recorrentes = await listComissoesRecorrentesLiberadas(afiliado.codigo);
   const ganhosRede = Math.max(0, Math.round(Number(afiliado.ganhos_rede) || 0));
-  if (liberados.length === 0 && ganhosRede <= 0) {
+  if (liberados.length === 0 && recorrentes.length === 0 && ganhosRede <= 0) {
     throw new Error("Não há saldo Pix disponível para saque no momento.");
   }
 
@@ -1013,7 +1015,11 @@ export async function solicitarSaqueAfiliado(opts: {
     (sum, c) => sum + (c.comissao_centavos || COMISSAO_AFILIADO_CENTAVOS),
     0,
   );
-  const valor = valorComissoes + ganhosRede;
+  const valorRecorrente = recorrentes.reduce(
+    (sum, c) => sum + (c.valor_centavos || COMISSAO_MENSAL_RECORRENTE_CENTAVOS),
+    0,
+  );
+  const valor = valorComissoes + valorRecorrente + ganhosRede;
 
   if (valor < MIN_SAQUE_CENTAVOS) {
     throw new Error(
@@ -1065,6 +1071,15 @@ export async function solicitarSaqueAfiliado(opts: {
     if (!upErr) sites_marcados += 1;
   }
 
+  if (recorrentes.length > 0) {
+    const ids = recorrentes.map((r) => r.id);
+    await supabase
+      .from("partner_commissions")
+      .update({ status: "solicitado", saque_id: saque.id })
+      .in("id", ids)
+      .eq("status", "liberado");
+  }
+
   if (ganhosRede > 0) {
     const extrato = [...(afiliado.extrato_rede || [])];
     extrato.unshift({
@@ -1097,6 +1112,145 @@ export async function solicitarSaqueAfiliado(opts: {
     },
     valor_centavos: valor,
     sites_marcados,
+  };
+}
+
+export type PartnerCommissionRow = {
+  id: string;
+  invoice_id: string;
+  ref_code: string;
+  site_id: string;
+  valor_centavos: number;
+  status: "liberado" | "solicitado" | "pago" | "cancelado";
+  created_at?: string;
+};
+
+/** Sum of liberado recurring commissions for an affiliate ref_code. */
+export async function sumComissoesRecorrentesLiberadas(
+  codigo: string,
+): Promise<number> {
+  const rows = await listComissoesRecorrentesLiberadas(codigo);
+  return rows.reduce(
+    (sum, r) => sum + (r.valor_centavos || COMISSAO_MENSAL_RECORRENTE_CENTAVOS),
+    0,
+  );
+}
+
+export async function listComissoesRecorrentesLiberadas(
+  codigo: string,
+): Promise<PartnerCommissionRow[]> {
+  const ref = normalizeAfiliadoCodigo(codigo);
+  if (!ref) return [];
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("partner_commissions")
+    .select("id, invoice_id, ref_code, site_id, valor_centavos, status, created_at")
+    .eq("ref_code", ref)
+    .eq("status", "liberado")
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  if (error) {
+    if (isMissingRelation(error)) return [];
+    throw new Error(error.message || "Falha ao listar comissões recorrentes.");
+  }
+
+  return (data || []).map((row) => ({
+    id: String(row.id),
+    invoice_id: String(row.invoice_id || ""),
+    ref_code: normalizeAfiliadoCodigo(row.ref_code),
+    site_id: String(row.site_id || ""),
+    valor_centavos:
+      Number(row.valor_centavos) || COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+    status: "liberado" as const,
+    created_at: row.created_at ? String(row.created_at) : undefined,
+  }));
+}
+
+/**
+ * Credit fixed R$ 20 recurring commission for a paid monthly invoice.
+ * Idempotent on Stripe invoice.id via partner_commissions UNIQUE(invoice_id).
+ */
+export async function creditComissaoMensalRecorrente(opts: {
+  invoiceId: string;
+  refCode: string;
+  siteId?: string;
+  stripeSubscriptionId?: string;
+  valorCentavos?: number;
+}): Promise<{
+  credited: boolean;
+  duplicate: boolean;
+  skipped?: string;
+  row?: PartnerCommissionRow;
+}> {
+  const invoiceId = String(opts.invoiceId || "").trim();
+  const refCode = normalizeAfiliadoCodigo(opts.refCode);
+  const siteId = String(opts.siteId || "").trim();
+  const subId = String(opts.stripeSubscriptionId || "").trim();
+  const valor =
+    Number(opts.valorCentavos) > 0
+      ? Math.round(Number(opts.valorCentavos))
+      : COMISSAO_MENSAL_RECORRENTE_CENTAVOS;
+
+  if (!invoiceId) {
+    return { credited: false, duplicate: false, skipped: "missing_invoice_id" };
+  }
+  if (!refCode) {
+    return { credited: false, duplicate: false, skipped: "missing_ref_code" };
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("partner_commissions")
+    .insert({
+      invoice_id: invoiceId,
+      ref_code: refCode,
+      site_id: siteId,
+      stripe_subscription_id: subId,
+      valor_centavos: valor,
+      status: "liberado",
+    })
+    .select(
+      "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at",
+    )
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingRelation(error)) {
+      return {
+        credited: false,
+        duplicate: false,
+        skipped: "missing_partner_commissions_table",
+      };
+    }
+    const msg = String(error.message || "").toLowerCase();
+    const code = String(error.code || "");
+    if (
+      code === "23505" ||
+      msg.includes("duplicate") ||
+      msg.includes("unique")
+    ) {
+      return { credited: false, duplicate: true };
+    }
+    throw new Error(error.message || "Falha ao creditar comissão recorrente.");
+  }
+
+  if (!data) {
+    return { credited: false, duplicate: true };
+  }
+
+  return {
+    credited: true,
+    duplicate: false,
+    row: {
+      id: String(data.id),
+      invoice_id: String(data.invoice_id || invoiceId),
+      ref_code: normalizeAfiliadoCodigo(data.ref_code) || refCode,
+      site_id: String(data.site_id || siteId),
+      valor_centavos: Number(data.valor_centavos) || valor,
+      status: "liberado",
+      created_at: data.created_at ? String(data.created_at) : undefined,
+    },
   };
 }
 
