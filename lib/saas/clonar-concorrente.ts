@@ -53,7 +53,22 @@ export function resolveAppOrigin(): string {
   const fromEnv = String(process.env.NEXT_PUBLIC_APP_URL || "")
     .trim()
     .replace(/\/$/, "");
-  if (fromEnv.startsWith("http")) return fromEnv;
+  if (fromEnv.startsWith("http")) {
+    try {
+      const u = new URL(fromEnv);
+      if (
+        u.hostname === "localhost" ||
+        u.hostname === "127.0.0.1" ||
+        u.hostname === "0.0.0.0" ||
+        u.hostname.endsWith(".local")
+      ) {
+        return OFFICIAL_APP_URL;
+      }
+    } catch {
+      return OFFICIAL_APP_URL;
+    }
+    return fromEnv;
+  }
   return OFFICIAL_APP_URL;
 }
 

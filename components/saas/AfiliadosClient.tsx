@@ -6,6 +6,8 @@ import {
   Copy,
   Eye,
   ExternalLink,
+  Globe2,
+  LayoutDashboard,
   Loader2,
   LogOut,
   MapPin,
@@ -17,6 +19,7 @@ import {
   Snowflake,
   Store,
   Share2,
+  Target,
   Trophy,
   User,
   Users,
@@ -26,6 +29,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -202,11 +206,12 @@ const PIX_OPTIONS: { value: PixTipo; label: string }[] = [
 ];
 
 type DashTab =
+  | "visao"
   | "criar"
   | "concorrencia"
   | "hunter"
   | "estudio"
-  | "previas";
+  | "ganhos";
 
 const DEFAULT_WHATSAPP_CLONE_TEMPLATE = `Oi, {{nome}}! Tudo bem?
 
@@ -231,31 +236,43 @@ const DASH_TABS: {
   id: DashTab;
   label: string;
   shortLabel: string;
+  Icon: LucideIcon;
 }[] = [
   {
+    id: "visao",
+    label: "Visão Geral & Comece Aqui",
+    shortLabel: "Visão",
+    Icon: LayoutDashboard,
+  },
+  {
     id: "criar",
-    label: "⚡ Criar Prévia Manual",
-    shortLabel: "⚡ Criar",
+    label: "Criar Prévia Manual",
+    shortLabel: "Criar",
+    Icon: Zap,
   },
   {
     id: "concorrencia",
-    label: "🎯 Hunter na Concorrência",
-    shortLabel: "🎯 Hunter",
+    label: "Hunter Concorrência + Fila Turbo",
+    shortLabel: "Hunter",
+    Icon: Target,
   },
   {
     id: "hunter",
-    label: "🌍 Hunter Global (Mapa)",
-    shortLabel: "🌍 Mapa",
+    label: "Hunter Global + Fila Turbo",
+    shortLabel: "Mapa",
+    Icon: Globe2,
   },
   {
     id: "estudio",
-    label: "🤖 Estúdio IA & Treinamento",
-    shortLabel: "🤖 Estúdio",
+    label: "Treinamento & Estúdio IA",
+    shortLabel: "Estúdio",
+    Icon: Wand2,
   },
   {
-    id: "previas",
-    label: "💰 Minhas Prévias & Comissões",
-    shortLabel: "💰 Prévias",
+    id: "ganhos",
+    label: "Meus Ganhos & Saque Pix",
+    shortLabel: "Ganhos",
+    Icon: Wallet,
   },
 ];
 
@@ -276,12 +293,29 @@ Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido via Vit
 
 const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
 
-/** Canonical host for prévia / partner links — never prefer old preview hosts. */
+function isLocalHostUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.hostname === "localhost" ||
+      u.hostname === "127.0.0.1" ||
+      u.hostname === "0.0.0.0" ||
+      u.hostname.endsWith(".local")
+    );
+  } catch {
+    return /localhost|127\.0\.0\.1/i.test(url);
+  }
+}
+
+/**
+ * Canonical host for prévia / partner / WhatsApp share links.
+ * Prefer NEXT_PUBLIC_APP_URL when it is a public https host — never localhost.
+ */
 function resolveClientAppOrigin(): string {
   const fromEnv = String(process.env.NEXT_PUBLIC_APP_URL || "")
     .trim()
     .replace(/\/$/, "");
-  if (fromEnv.startsWith("http")) return fromEnv;
+  if (fromEnv.startsWith("http") && !isLocalHostUrl(fromEnv)) return fromEnv;
   return OFFICIAL_APP_URL;
 }
 
@@ -493,7 +527,7 @@ export function AfiliadosClient() {
   const [previaWhatsapp, setPreviaWhatsapp] = useState("");
   const [previaCidade, setPreviaCidade] = useState("");
   const [lastPrevia, setLastPrevia] = useState<PreviaListItem | null>(null);
-  const [dashTab, setDashTab] = useState<DashTab>("criar");
+  const [dashTab, setDashTab] = useState<DashTab>("visao");
   const [radarPais, setRadarPais] = useState<RadarPaisCode>("BR");
   const [radarCidade, setRadarCidade] = useState("");
   const [mapResizeToken, setMapResizeToken] = useState(0);
@@ -954,10 +988,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     PALETAS_ALTA_CONVERSAO[0];
 
   function absoluteLink(path: string) {
-    if (path.startsWith("http")) return path;
     const origin = resolveClientAppOrigin();
-    if (!origin) return path;
-    return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
+    const raw = String(path || "").trim();
+    if (!raw) return origin;
+    if (raw.startsWith("http")) {
+      if (isLocalHostUrl(raw)) {
+        try {
+          const u = new URL(raw);
+          return `${origin}${u.pathname}${u.search}${u.hash}`;
+        } catch {
+          return origin;
+        }
+      }
+      return raw;
+    }
+    return `${origin}${raw.startsWith("/") ? raw : `/${raw}`}`;
   }
 
   const hunterClientKey = useCallback((c: RadarCliente, idx: number) => {
@@ -1457,7 +1502,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       setLastPrevia(previa);
       setNotice(`Prévia de ${previa.nome_empresa} criada.`);
       await loadMe();
-      setDashTab("previas");
+      setDashTab("ganhos");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao criar prévia.");
     } finally {
@@ -1503,15 +1548,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     <div className="flex items-center gap-1.5">
       <button
         type="button"
-        onClick={() => setDashTab("previas")}
+        onClick={() => setDashTab("ganhos")}
         className="hidden max-w-[10rem] truncate text-[12px] font-medium text-zinc-700 transition hover:text-zinc-900 lg:inline"
       >
         {headerDisplayName}
       </button>
       <button
         type="button"
-        onClick={() => setDashTab("previas")}
-        aria-label="Minhas Prévias & Comissões"
+        onClick={() => setDashTab("ganhos")}
+        aria-label="Meus Ganhos & Saque Pix"
         className="inline-flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-zinc-900 ring-1 ring-zinc-200/80"
       >
         {headerAvatar ? (
@@ -1638,7 +1683,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
   let saqueHint = "";
   if (!pixSalva) {
-    saqueHint = "Cadastre sua chave Pix em Guia & Pix para liberar transferências.";
+    saqueHint = "Cadastre sua chave Pix em Meus Ganhos & Saque Pix.";
   } else if (!saldoOk) {
     saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível: ${stats?.saldoLabel || "R$ 0,00"}.`;
   }
@@ -1654,222 +1699,326 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         : "Topo VIP 7"
       : formatBRLFromCentavos(nextBonusCentavos);
 
+  const activeSectionLabel =
+    DASH_TABS.find((t) => t.id === dashTab)?.label || "Parceiros";
+
+  function goSection(id: DashTab) {
+    setDashTab(id);
+    if (id === "hunter") setMapResizeToken((n) => n + 1);
+  }
+
+  const sidebarNav = (
+    <nav aria-label="Seções do portal" className="flex flex-col gap-1 p-3">
+      {DASH_TABS.map((t) => {
+        const active = dashTab === t.id;
+        const Icon = t.Icon;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            title={t.label}
+            onClick={() => goSection(t.id)}
+            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition ${
+              active
+                ? "bg-[#18181B] text-white shadow-sm"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+            }`}
+          >
+            <Icon
+              className={`size-4 shrink-0 ${active ? "text-white" : "text-zinc-400"}`}
+              strokeWidth={1.75}
+              aria-hidden
+            />
+            <span className="min-w-0 leading-snug">{t.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
     <>
       {header}
-      <main className={vt.main}>
-        {/* Compact executive top — Apple/Linear like home */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold tracking-[0.14em] text-zinc-500 uppercase">
+      <div className="relative isolate min-h-[calc(100vh-4rem)] lg:flex">
+        {/* Desktop fixed left sidebar */}
+        <aside className="fixed bottom-0 left-0 top-16 z-30 hidden w-64 shrink-0 flex-col border-r border-zinc-200/80 bg-white/90 backdrop-blur-xl lg:flex">
+          <div className="border-b border-zinc-200/70 px-4 py-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
               Vitrine Partners
             </p>
-            <h1 className="mt-1.5 text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-[28px] sm:leading-tight">
-              Dashboard executivo
-            </h1>
-            <p className="mt-1 text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
-              VIP 1–7 · Top 10 · R$&nbsp;70/mês · afiliado R$&nbsp;20 eterno
+            <p className="mt-1 truncate text-[14px] font-semibold text-zinc-900">
+              {headerDisplayName}
             </p>
-            <p className="mt-2 max-w-2xl text-[13px] font-medium leading-snug text-zinc-800 sm:text-[14px]">
-              Ganhe {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
-              /mês ETERNAMENTE por cada loja ativa que você indicar (10 lojas = R$
-              200/mês | 50 lojas = R$ 1.000/mês | 100 lojas = R$ 2.000/mês)
-            </p>
+            <p className="mt-0.5 font-mono text-[11px] text-zinc-500">{codigo}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => void loadMe()}
-            disabled={loading}
-            className={btnGhost}
-          >
-            <RefreshCw
-              className={`size-4 ${loading ? "animate-spin" : ""}`}
-              strokeWidth={1.5}
-              aria-hidden
-            />
-            Atualizar
-          </button>
-        </div>
-
-        {payload?.warning && (
-          <p className={`${card} p-6 text-[14px] leading-relaxed text-zinc-500 sm:p-8`}>
-            {payload.warning}
-          </p>
-        )}
-        {error && (
-          <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[14px] text-red-700">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-[14px] text-zinc-700 shadow-[0_2px_20px_rgba(0,0,0,0.03)]">
-            {notice}
-          </p>
-        )}
-
-        {loading && !payload ? (
-          <div className="space-y-8" aria-busy="true" aria-label="Carregando dashboard">
-            <div className="grid items-stretch gap-3 sm:grid-cols-3">
-              <div className={`${vt.skeleton} h-28`} />
-              <div className={`${vt.skeleton} h-28`} />
-              <div className={`${vt.skeleton} h-28`} />
-            </div>
-            <div className={`${vt.skeleton} h-12 w-full`} />
-            <div className="grid items-stretch gap-4 lg:grid-cols-2">
-              <div className={`${vt.skeleton} h-52`} />
-              <div className={`${vt.skeleton} h-52`} />
-            </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">{sidebarNav}</div>
+          <div className="border-t border-zinc-200/70 p-3">
+            <button
+              type="button"
+              onClick={() => void loadMe()}
+              disabled={loading}
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white text-[13px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+            >
+              <RefreshCw
+                className={`size-3.5 ${loading ? "animate-spin" : ""}`}
+                strokeWidth={1.5}
+                aria-hidden
+              />
+              Atualizar
+            </button>
           </div>
-        ) : (
-          <>
-            {/* Code + VIP + 3 KPIs */}
-            <section className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1.5 pl-3.5 pr-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
-                  <span className="font-mono text-[13px] font-semibold tabular-nums tracking-wide text-zinc-900 sm:text-[14px]">
-                    {codigo}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void copyText("codigo", codigo)}
-                    className="inline-flex h-8 items-center gap-1 rounded-full bg-[#18181B] px-3 text-[12px] font-medium text-white"
-                  >
-                    {copiedKey === "codigo" ? (
-                      <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
-                    ) : (
-                      <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
-                    )}
-                    {copiedKey === "codigo" ? "Copiado" : "Copiar"}
-                  </button>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-[12px] font-semibold text-white">
-                  {vipDisplayName(nivelAtual)}
-                  <span className="font-normal text-white/55">
-                    · {nivelAtual.metal}
-                  </span>
-                </span>
-                <span className="text-[12px] text-zinc-500">
-                  Comissão{" "}
-                  <span className="tabular-nums text-zinc-900">
-                    {formatBRLFromCentavos(nivelAtual.comissaoCentavos)}
-                  </span>
-                </span>
+        </aside>
+
+        {/* Work area */}
+        <main className="min-w-0 flex-1 lg:pl-64">
+          <div className="mx-auto max-w-7xl space-y-6 px-5 py-6 pb-28 sm:px-8 sm:py-8 lg:px-10 lg:pb-10">
+            <div className="flex flex-wrap items-start justify-between gap-3 lg:hidden">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                  Vitrine Partners
+                </p>
+                <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-zinc-900">
+                  {activeSectionLabel}
+                </h1>
               </div>
+              <button
+                type="button"
+                onClick={() => void loadMe()}
+                disabled={loading}
+                className={btnGhost}
+              >
+                <RefreshCw
+                  className={`size-4 ${loading ? "animate-spin" : ""}`}
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+                Atualizar
+              </button>
+            </div>
 
-              <div className="grid items-stretch gap-3 sm:grid-cols-3">
-                <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
+            <div className="hidden lg:block">
+              <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-[26px]">
+                {activeSectionLabel}
+              </h1>
+              <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
+                R$&nbsp;70/mês loja · afiliado R$&nbsp;20 eterno · VIP 1–7
+              </p>
+            </div>
+
+            {payload?.warning && (
+              <p className={`${card} p-6 text-[14px] leading-relaxed text-zinc-500 sm:p-8`}>
+                {payload.warning}
+              </p>
+            )}
+            {error && (
+              <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[14px] text-red-700">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-[14px] text-zinc-700 shadow-[0_2px_20px_rgba(0,0,0,0.03)]">
+                {notice}
+              </p>
+            )}
+
+            {loading && !payload ? (
+              <div className="space-y-8" aria-busy="true" aria-label="Carregando dashboard">
+                <div className="grid items-stretch gap-3 sm:grid-cols-3">
+                  <div className={`${vt.skeleton} h-28`} />
+                  <div className={`${vt.skeleton} h-28`} />
+                  <div className={`${vt.skeleton} h-28`} />
+                </div>
+                <div className="grid items-stretch gap-4 lg:grid-cols-2">
+                  <div className={`${vt.skeleton} h-52`} />
+                  <div className={`${vt.skeleton} h-52`} />
+                </div>
+              </div>
+            ) : (
+              <>
+            {/* SECTION: Visão Geral & Comece Aqui */}
+            {dashTab === "visao" ? (
+              <section className="space-y-4">
+                <div className={`${card} space-y-4 p-6 sm:p-8`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1.5 pl-3.5 pr-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+                      <span className="font-mono text-[13px] font-semibold tabular-nums tracking-wide text-zinc-900 sm:text-[14px]">
+                        {codigo}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void copyText("codigo", codigo)}
+                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[#18181B] px-3 text-[12px] font-medium text-white"
+                      >
+                        {copiedKey === "codigo" ? (
+                          <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                        ) : (
+                          <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
+                        )}
+                        {copiedKey === "codigo" ? "Copiado" : "Copiar"}
+                      </button>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-[12px] font-semibold text-white">
+                      {vipDisplayName(nivelAtual)}
+                      <span className="font-normal text-white/55">
+                        · {nivelAtual.metal}
+                      </span>
+                    </span>
+                  </div>
                   <div>
-                    <p className={labelMuted}>Vendas</p>
-                    <p className={`mt-1 text-[28px] font-semibold tabular-nums leading-none ${titleTight}`}>
-                      {stats?.vendasAtivadas ?? 0}
+                    <p className={labelMuted}>Seu link de indicação</p>
+                    <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input
+                        readOnly
+                        value={referralLink}
+                        className={`${inputApple} min-w-0 font-mono text-[13px]`}
+                        aria-label="Link de indicação"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void copyText("link-visao", referralLink)}
+                        className={btnGhost}
+                      >
+                        {copiedKey === "link-visao" ? "Copiado" : "Copiar link"}
+                      </button>
+                    </div>
+                    <p className="mt-2 text-[13px] font-medium leading-snug text-zinc-800">
+                      Ganhe {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
+                      /mês ETERNAMENTE por loja ativa (10=R$200 · 50=R$1.000 · 100=R$2.000)
                     </p>
                   </div>
-                  <p className="mt-2 text-[12px] text-zinc-500">
-                    {stats?.emNegociacao ?? 0} em negociação ·{" "}
-                    {stats?.sitesCriados ?? 0} total
-                  </p>
                 </div>
 
-                <div className={`${card} flex h-full flex-col justify-between gap-3 p-6 sm:p-8`}>
-                  <div className="flex items-start justify-between gap-2">
+                <div className="grid items-stretch gap-3 sm:grid-cols-3">
+                  <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
                     <div>
-                      <p className={labelMuted}>Saldo</p>
-                      <p className={`mt-1 text-[24px] font-semibold tabular-nums leading-none ${titleTight}`}>
-                        {stats?.saldoLabel || "R$ 0,00"}
+                      <p className={labelMuted}>Vendas</p>
+                      <p className={`mt-1 text-[28px] font-semibold tabular-nums leading-none ${titleTight}`}>
+                        {stats?.vendasAtivadas ?? 0}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      disabled={saqueLoading || !podeSacar}
-                      onClick={() => void solicitarSaque()}
-                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white disabled:opacity-40"
-                    >
-                      {saqueLoading ? (
-                        <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} aria-hidden />
-                      ) : (
-                        <Wallet className="size-3.5" strokeWidth={1.5} aria-hidden />
-                      )}
-                      Sacar
-                    </button>
+                    <p className="mt-2 text-[12px] text-zinc-500">
+                      {stats?.emNegociacao ?? 0} em negociação ·{" "}
+                      {stats?.sitesCriados ?? 0} total
+                    </p>
                   </div>
-                  <p className="text-[12px] text-zinc-500">
-                    {saqueHint ||
-                      (stats && stats.solicitadoCentavos > 0
-                        ? `${stats.solicitadoLabel} em transferência`
-                        : `${comissaoLabel} / conta`)}
-                  </p>
-                </div>
 
-                <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
-                  <div className="flex items-end justify-between gap-2">
-                    <div>
-                      <p className={labelMuted}>Próximo Bônus</p>
-                      <p className={`mt-1 text-[22px] font-semibold tabular-nums leading-none ${titleTight}`}>
-                        {nextBonusLabel}
-                      </p>
+                  <div className={`${card} flex h-full flex-col justify-between gap-3 p-6 sm:p-8`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className={labelMuted}>Saldo</p>
+                        <p className={`mt-1 text-[24px] font-semibold tabular-nums leading-none ${titleTight}`}>
+                          {stats?.saldoLabel || "R$ 0,00"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={saqueLoading || !podeSacar}
+                        onClick={() => void solicitarSaque()}
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white disabled:opacity-40"
+                      >
+                        {saqueLoading ? (
+                          <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} aria-hidden />
+                        ) : (
+                          <Wallet className="size-3.5" strokeWidth={1.5} aria-hidden />
+                        )}
+                        Sacar
+                      </button>
                     </div>
-                    {proximo ? (
-                      <p className="text-[12px] text-zinc-500">
-                        {vipDisplayName(proximo)}
-                        {vendasParaProximo != null
-                          ? ` · ${vendasParaProximo}`
-                          : ""}
-                      </p>
-                    ) : null}
+                    <p className="text-[12px] text-zinc-500">
+                      {saqueHint ||
+                        (stats && stats.solicitadoCentavos > 0
+                          ? `${stats.solicitadoLabel} em transferência`
+                          : `${comissaoLabel} / conta`)}
+                    </p>
                   </div>
-                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-                    <div
-                      className="h-full rounded-full bg-[#18181B] transition-[width] duration-700 ease-out"
-                      style={{ width: `${proximo ? progressoPct : 100}%` }}
-                    />
+
+                  <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
+                    <div className="flex items-end justify-between gap-2">
+                      <div>
+                        <p className={labelMuted}>Próximo Bônus</p>
+                        <p className={`mt-1 text-[22px] font-semibold tabular-nums leading-none ${titleTight}`}>
+                          {nextBonusLabel}
+                        </p>
+                      </div>
+                      {proximo ? (
+                        <p className="text-[12px] text-zinc-500">
+                          {vipDisplayName(proximo)}
+                          {vendasParaProximo != null
+                            ? ` · ${vendasParaProximo}`
+                            : ""}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                      <div
+                        className="h-full rounded-full bg-[#18181B] transition-[width] duration-700 ease-out"
+                        style={{ width: `${proximo ? progressoPct : 100}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
 
-            {/* Tabs: wrap on md+, horizontal scroll on mobile */}
-            <div className="relative overflow-x-hidden">
-              <div
-                className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-[#F5F5F7] to-transparent md:hidden"
-                aria-hidden
-              />
-              <div
-                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-[#F5F5F7] to-transparent md:hidden"
-                aria-hidden
-              />
-              <div
-                role="tablist"
-                aria-label="Seções do dashboard"
-                className="flex overflow-x-auto no-scrollbar gap-2 pb-2 -mx-1 px-1 md:flex-wrap md:items-center md:overflow-visible md:pb-0 md:mx-0 md:px-0"
-              >
-                {DASH_TABS.map((t) => {
-                  const active = dashTab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      title={t.label}
-                      onClick={() => {
-                        setDashTab(t.id);
-                        if (t.id === "hunter") {
-                          setMapResizeToken((n) => n + 1);
-                        }
-                      }}
-                      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-semibold transition md:px-4 md:text-[13px] ${
-                        active
-                          ? "bg-[#18181B] text-white shadow-sm"
-                          : "border border-zinc-200/80 bg-white/90 text-zinc-600 hover:text-zinc-900"
-                      }`}
-                    >
-                      <span className="md:hidden">{t.shortLabel}</span>
-                      <span className="hidden md:inline">{t.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                <div className={`${card} p-6 sm:p-8`}>
+                  <h2 className={`text-[17px] font-semibold ${titleTight}`}>
+                    Plano em 3 passos até R$ 1.000/mês
+                  </h2>
+                  <p className="mt-1 text-[13px] text-zinc-500">
+                    50 lojas ativas × {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)} eterno
+                  </p>
+                  <ol className="mt-4 space-y-3">
+                    {[
+                      {
+                        n: "1",
+                        title: "Gere prévias no Hunter",
+                        body: "Use Concorrência ou Mapa Global, marque leads e dispare a Fila Turbo no WhatsApp.",
+                        cta: () => goSection("concorrencia"),
+                        ctaLabel: "Abrir Hunter",
+                      },
+                      {
+                        n: "2",
+                        title: "Feche com Test Drive + Estúdio 4K",
+                        body: "Mostre a prévia, personalize fotos em 4K e publique a loja oficial (R$ 70/mês).",
+                        cta: () => goSection("estudio"),
+                        ctaLabel: "Ver treinamento",
+                      },
+                      {
+                        n: "3",
+                        title: "Receba R$ 20 eternos e saque Pix",
+                        body: "Cada renovação Stripe credita sua comissão. Cadastre Pix e saque pelo painel Asaas.",
+                        cta: () => goSection("ganhos"),
+                        ctaLabel: "Meus ganhos",
+                      },
+                    ].map((step) => (
+                      <li
+                        key={step.n}
+                        className="flex gap-3 rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-4"
+                      >
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[12px] font-semibold text-white">
+                          {step.n}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[14px] font-semibold text-zinc-900">
+                            {step.title}
+                          </p>
+                          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                            {step.body}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={step.cta}
+                            className="mt-2 text-[12px] font-semibold text-zinc-900 underline-offset-2 hover:underline"
+                          >
+                            {step.ctaLabel} →
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </section>
+            ) : null}
 
             {/* TAB: Criar & Prospectar */}
             {dashTab === "criar" ? (
@@ -2818,7 +2967,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             ) : null}
 
             {/* TAB: Minhas Prévias & Clientes */}
-            {dashTab === "previas" ? (
+            {dashTab === "ganhos" ? (
               <section className="space-y-4">
                 <div className={`${card} overflow-hidden`}>
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-3.5">
@@ -3010,7 +3159,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             ) : null}
 
             {/* TAB: Convidar (folded into Comissões — kept for content reuse) */}
-            {dashTab === "previas" ? (
+            {dashTab === "ganhos" ? (
               <section className="space-y-4">
                 <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
                   <p className={labelMuted}>Link ?ref= · comissão R$ 20/mês eterno</p>
@@ -3224,7 +3373,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             ) : null}
 
             {/* VIP & Ranking — shown under Comissões */}
-            {dashTab === "previas" ? (
+            {dashTab === "ganhos" ? (
               <section className="space-y-4">
                 <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
                   {vipNiveis.map((nivel) => {
@@ -3431,7 +3580,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             ) : null}
 
             {/* TAB: Guia & Pix */}
-            {dashTab === "previas" ? (
+            {dashTab === "ganhos" ? (
               <section className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-center gap-4">
@@ -3940,9 +4089,41 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-          </>
-        )}
-      </main>
+              </>
+            )}
+          </div>
+        </main>
+
+        {/* Mobile bottom nav — clean, no stacked clutter */}
+        <nav
+          aria-label="Navegação mobile do portal"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+        >
+          <div className="mx-auto flex max-w-7xl items-stretch justify-between gap-0.5 px-1.5 py-1.5">
+            {DASH_TABS.map((t) => {
+              const active = dashTab === t.id;
+              const Icon = t.Icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  title={t.label}
+                  onClick={() => goSection(t.id)}
+                  className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition ${
+                    active
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                  }`}
+                >
+                  <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  <span className="truncate">{t.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
 
       {loggedIn && payload?.afiliado?.codigo ? (
         <>
@@ -4155,8 +4336,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
       {filaSelectedKeys.length > 0 &&
       (dashTab === "hunter" || dashTab === "concorrencia") ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 pb-5 sm:pb-8">
-          <div className="pointer-events-auto mx-auto flex w-full max-w-6xl justify-center px-5 sm:px-8 lg:px-12">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[4.5rem] z-40 pb-3 sm:pb-5 lg:bottom-0 lg:pb-8">
+          <div className="pointer-events-auto mx-auto flex w-full max-w-7xl justify-center px-5 sm:px-8 lg:px-10">
             <button
               type="button"
               disabled={filaPreparing}

@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import L from "leaflet";
 import {
   MapContainer,
@@ -25,10 +31,13 @@ const EMERALD = "#059669";
 const GRAPHITE = "#3F3F46";
 const MAP_HEIGHT_CLASS =
   "relative z-0 h-[460px] w-full overflow-hidden rounded-2xl border border-zinc-200 lg:h-[560px]";
-const CARTO_URL =
-  "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+/** Carto Voyager — colorful, readable basemap */
+const CARTO_VOYAGER_URL =
+  "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
 const CARTO_ATTR =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const LEAFLET_CSS_HREF =
+  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
 const CASCADE_MS = 120;
 
 function pinIcon(color: string, active: boolean) {
@@ -48,7 +57,27 @@ function pinIcon(color: string, active: boolean) {
   });
 }
 
-function InvalidateSize({ token }: { token?: number | string }) {
+function EnsureLeafletCss() {
+  useEffect(() => {
+    const id = "leaflet-css-1-9-4";
+    if (document.getElementById(id)) return;
+    const link = document.createElement("link");
+    link.id = id;
+    link.rel = "stylesheet";
+    link.href = LEAFLET_CSS_HREF;
+    link.crossOrigin = "";
+    document.head.appendChild(link);
+  }, []);
+  return null;
+}
+
+function InvalidateSize({
+  token,
+  containerRef,
+}: {
+  token?: number | string;
+  containerRef: RefObject<HTMLDivElement | null>;
+}) {
   const map = useMap();
   useEffect(() => {
     const run = () => {
@@ -62,27 +91,38 @@ function InvalidateSize({ token }: { token?: number | string }) {
     const t1 = window.setTimeout(run, 250);
     const t2 = window.setTimeout(run, 600);
     window.addEventListener("resize", run);
+
+    const el = containerRef.current;
+    let ro: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => run());
+      ro.observe(el);
+    }
+
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.removeEventListener("resize", run);
+      ro?.disconnect();
     };
-  }, [map, token]);
+  }, [map, token, containerRef]);
   return null;
 }
 
 function FitOrFly({
   points,
   flySingle,
+  recenterToken,
 }: {
   points: { lat: number; lng: number }[];
   flySingle: boolean;
+  recenterToken: number;
 }) {
   const map = useMap();
   useEffect(() => {
     if (points.length === 0) return;
     if (points.length === 1 || flySingle) {
-      map.flyTo([points[0].lat, points[0].lng], 13, { duration: 1.6 });
+      map.flyTo([points[0].lat, points[0].lng], 13, { duration: 1.2 });
       return;
     }
     const lats = points.map((p) => p.lat);
@@ -92,9 +132,9 @@ function FitOrFly({
         [Math.min(...lats), Math.min(...lngs)],
         [Math.max(...lats), Math.max(...lngs)],
       ],
-      { padding: [40, 40], maxZoom: 12, duration: 1.8 },
+      { padding: [40, 40], maxZoom: 12, duration: 1.4 },
     );
-  }, [map, points, flySingle]);
+  }, [map, points, flySingle, recenterToken]);
   return null;
 }
 
@@ -113,7 +153,7 @@ function FlyToSelected({
       first.current = false;
       return;
     }
-    map.flyTo([lat, lng], Math.max(map.getZoom(), 14), { duration: 1.8 });
+    map.flyTo([lat, lng], Math.max(map.getZoom(), 14), { duration: 1.4 });
   }, [lat, lng, map]);
   return null;
 }
@@ -125,6 +165,9 @@ export default function HunterGlobalMap({
   clientKey,
   resizeToken,
 }: Props) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [recenterToken, setRecenterToken] = useState(0);
+
   const points = useMemo(() => {
     return clientes
       .map((c, i) => ({
@@ -196,7 +239,15 @@ export default function HunterGlobalMap({
   }
 
   return (
-    <div className={`${MAP_HEIGHT_CLASS} bg-[#F5F5F7]`}>
+    <div ref={containerRef} className={`${MAP_HEIGHT_CLASS} bg-[#F5F5F7]`}>
+      <EnsureLeafletCss />
+      <button
+        type="button"
+        onClick={() => setRecenterToken((n) => n + 1)}
+        className="absolute right-3 top-3 z-[500] inline-flex h-9 items-center rounded-full border border-zinc-200/90 bg-white/95 px-3.5 text-[12px] font-semibold text-zinc-800 shadow-sm backdrop-blur hover:bg-white"
+      >
+        Centralizar Mapa
+      </button>
       <MapContainer
         center={center}
         zoom={5}
@@ -204,11 +255,12 @@ export default function HunterGlobalMap({
         className="h-full w-full"
         style={{ height: "100%", width: "100%" }}
       >
-        <TileLayer attribution={CARTO_ATTR} url={CARTO_URL} />
-        <InvalidateSize token={resizeToken} />
+        <TileLayer attribution={CARTO_ATTR} url={CARTO_VOYAGER_URL} />
+        <InvalidateSize token={resizeToken} containerRef={containerRef} />
         <FitOrFly
           points={points.map((p) => ({ lat: p.lat, lng: p.lng }))}
           flySingle={points.length <= 3}
+          recenterToken={recenterToken}
         />
         <FlyToSelected
           lat={selected?.lat ?? null}

@@ -27,7 +27,21 @@ export type FilaTurboItem = {
   error?: string;
 };
 
-/** APP_URL || NEXT_PUBLIC_APP_URL || saas-fawn canonical. */
+function isLocalHostUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.hostname === "localhost" ||
+      u.hostname === "127.0.0.1" ||
+      u.hostname === "0.0.0.0" ||
+      u.hostname.endsWith(".local")
+    );
+  } catch {
+    return /localhost|127\.0\.0\.1/i.test(url);
+  }
+}
+
+/** APP_URL || NEXT_PUBLIC_APP_URL || saas-fawn canonical — never localhost in share URLs. */
 export function resolveFilaTurboOrigin(): string {
   const candidates = [
     process.env.APP_URL,
@@ -37,7 +51,7 @@ export function resolveFilaTurboOrigin(): string {
     const v = String(raw || "")
       .trim()
       .replace(/\/$/, "");
-    if (v.startsWith("http")) return v;
+    if (v.startsWith("http") && !isLocalHostUrl(v)) return v;
   }
   return OFFICIAL_APP_URL;
 }
@@ -52,7 +66,17 @@ export function absolutePreviaUrl(linkPrevia: string, origin?: string): string {
   const base = (origin || resolveFilaTurboOrigin()).replace(/\/$/, "");
   const path = String(linkPrevia || "").trim();
   if (!path) return base;
-  if (path.startsWith("http")) return path;
+  if (path.startsWith("http")) {
+    if (isLocalHostUrl(path)) {
+      try {
+        const u = new URL(path);
+        return `${base}${u.pathname}${u.search}${u.hash}`;
+      } catch {
+        return base;
+      }
+    }
+    return path;
+  }
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
