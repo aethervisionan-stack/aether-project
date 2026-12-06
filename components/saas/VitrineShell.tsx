@@ -4,19 +4,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-/** Shared Apple / Vitrine Pro design tokens */
+/** Shared Apple / Linear design tokens (aligned with home) */
 export const vt = {
-  page: "vitrine-shell min-h-screen overflow-x-hidden bg-[#F5F5F7] text-zinc-900 antialiased",
+  page: "vitrine-shell relative isolate min-h-screen overflow-x-hidden bg-[#F5F5F7] text-zinc-900 antialiased",
+  /** Soft luminous atmosphere behind content (home parity) */
+  atmosphere:
+    "pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_55%_at_12%_8%,rgba(16,185,129,0.10),transparent_58%),radial-gradient(ellipse_55%_45%_at_88%_6%,rgba(245,158,11,0.08),transparent_55%),linear-gradient(180deg,#FAFAFA_0%,#F3F4F6_55%,#F5F5F7_100%)]",
   /** Horizontal rhythm shared by header + main + footer */
   container: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0",
   main: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0 space-y-8 py-8 pb-36 sm:pb-40",
   footer: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0",
   card:
-    "rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-8",
+    "rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-8",
   cardFlush:
-    "rounded-2xl border border-zinc-200/80 bg-white shadow-[0_2px_20px_rgba(0,0,0,0.03)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)]",
+    "rounded-2xl border border-zinc-200/80 bg-white/90 shadow-[0_2px_20px_rgba(0,0,0,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)]",
   cardSub:
-    "rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-8",
+    "rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-8",
   hero: "rounded-2xl bg-[#18181B] p-6 text-white sm:p-8",
   tableWrap: "overflow-x-auto rounded-2xl border border-zinc-200/80",
   tabsScroll:
@@ -142,7 +145,7 @@ type ShellProps = {
   withHeader?: boolean;
 };
 
-/** Full-page light shell used by /, /painel, /afiliados */
+/** Full-page light shell used by /, /painel, /parceiros */
 export function VitrinePageShell({
   children,
   fontClassName = "",
@@ -152,6 +155,7 @@ export function VitrinePageShell({
 }: ShellProps) {
   return (
     <div lang="pt-BR" className={`${fontClassName} ${vt.page}`}>
+      <div className={vt.atmosphere} aria-hidden />
       {withHeader ? (
         <VitrineShellHeader active={active} trailing={trailing} />
       ) : null}

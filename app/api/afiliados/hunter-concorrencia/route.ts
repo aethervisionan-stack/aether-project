@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { searchHunterConcorrencia } from "@/lib/saas/hunter-concorrencia";
+import {
+  resolveHunterPais,
+  searchHunterConcorrencia,
+} from "@/lib/saas/hunter-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -13,29 +16,35 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json().catch(() => ({}))) as {
+      pais?: string;
+      country?: string;
       cidade?: string;
       nicho?: string;
       concorrente?: string;
     };
 
-    const cidade = String(body.cidade || "").trim();
-    if (!cidade) {
+    const paisMeta = resolveHunterPais(body.pais || body.country);
+    const nicho = String(body.nicho || "").trim();
+    if (!nicho) {
       return NextResponse.json(
-        { error: "Cidade é obrigatória." },
+        { error: "Nicho é obrigatório para o scan nacional." },
         { status: 400 },
       );
     }
 
     const result = await searchHunterConcorrencia({
-      cidade,
-      nicho: String(body.nicho || "").trim() || undefined,
+      pais: paisMeta.code,
+      cidade: String(body.cidade || "").trim() || undefined,
+      nicho,
       concorrente: String(body.concorrente || "").trim() || undefined,
     });
 
     return NextResponse.json({
       ok: true,
       source: result.source,
+      pais: paisMeta.code,
       oportunidades: result.oportunidades,
+      kpis: result.kpis,
     });
   } catch (err) {
     const message =

@@ -44,7 +44,7 @@ const HunterGlobalMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[420px] w-full items-center justify-center rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] text-[13px] text-zinc-500 lg:h-[640px]">
+      <div className="relative z-0 flex h-[460px] w-full items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#F5F5F7] text-[13px] text-zinc-500 lg:h-[560px]">
         Carregando mapa…
       </div>
     ),
@@ -93,15 +93,23 @@ import {
   PALETAS_ALTA_CONVERSAO,
   type PaletaPreset,
 } from "@/lib/saas/personalization";
-import type { RadarCliente } from "@/lib/saas/radar-clientes";
 import {
   CONCORRENTES,
+  HUNTER_PAISES,
+  concorrentesForPais,
+  type HunterConcorrenciaKpis,
+  type HunterPaisCode,
   type OportunidadeConcorrencia,
 } from "@/lib/saas/hunter-concorrencia";
 import {
   FILA_TURBO_MAX,
   type FilaTurboItem,
 } from "@/lib/saas/fila-turbo";
+import {
+  RADAR_PAISES,
+  type RadarCliente,
+  type RadarPaisCode,
+} from "@/lib/saas/radar-clientes";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 
 type PreviaListItem = {
@@ -195,18 +203,14 @@ const PIX_OPTIONS: { value: PixTipo; label: string }[] = [
 
 type DashTab =
   | "criar"
-  | "hunter"
   | "concorrencia"
+  | "hunter"
   | "estudio"
-  | "previas"
-  | "convidar"
-  | "vip"
-  | "guia"
-  | "perfil";
+  | "previas";
 
 const DEFAULT_WHATSAPP_CLONE_TEMPLATE = `Oi, {{nome}}! Tudo bem?
 
-Vi que vocês usam cardápio digital de terceiros. Montei uma prévia própria da {{nome}} em {{cidade}} — site/loja com cardápio, pedidos e Pix, mensalidade R$ 70 (0% por pedido).
+Vi que vocês usam iFood/99Food/cardápio de terceiros. Montei uma prévia própria da {{nome}} em {{cidade}} — preços ~10% menores, Pix direto, mensalidade R$ 70 (0% por pedido vs ~27% nos apps).
 
 👉 {{link}}
 
@@ -224,15 +228,11 @@ const btnGhost = vt.btnGhost;
 const inputApple = vt.input;
 
 const DASH_TABS: { id: DashTab; label: string }[] = [
-  { id: "criar", label: "Criar & Prospectar" },
-  { id: "hunter", label: "Hunter Global" },
+  { id: "criar", label: "⚡ Criar Prévia Manual" },
   { id: "concorrencia", label: "🎯 Hunter na Concorrência" },
-  { id: "estudio", label: "Estúdio IA & Prompts" },
-  { id: "previas", label: "Minhas Prévias & Clientes" },
-  { id: "convidar", label: "Convidar Parceiros (10%)" },
-  { id: "vip", label: "VIP & Ranking" },
-  { id: "guia", label: "Treinamento & Pix" },
-  { id: "perfil", label: "Meu Perfil" },
+  { id: "hunter", label: "🌍 Hunter Global (Mapa)" },
+  { id: "estudio", label: "🤖 Estúdio IA & Treinamento" },
+  { id: "previas", label: "💰 Minhas Prévias & Comissões" },
 ];
 
 const CARTAOZINHO_IMPRESSO = `PEÇA PELO WHATSAPP E GANHE 10% OFF
@@ -470,7 +470,9 @@ export function AfiliadosClient() {
   const [previaCidade, setPreviaCidade] = useState("");
   const [lastPrevia, setLastPrevia] = useState<PreviaListItem | null>(null);
   const [dashTab, setDashTab] = useState<DashTab>("criar");
+  const [radarPais, setRadarPais] = useState<RadarPaisCode>("BR");
   const [radarCidade, setRadarCidade] = useState("");
+  const [mapResizeToken, setMapResizeToken] = useState(0);
   const [radarNichoSelect, setRadarNichoSelect] =
     useState<NichoPreviaId>("restaurante");
   const [radarNichoLivre, setRadarNichoLivre] = useState("");
@@ -481,13 +483,15 @@ export function AfiliadosClient() {
   const [hunterSelectedKey, setHunterSelectedKey] = useState<string | null>(
     null,
   );
+  const [concPais, setConcPais] = useState<HunterPaisCode>("BR");
   const [concCidade, setConcCidade] = useState("");
-  const [concNicho, setConcNicho] = useState("");
+  const [concNicho, setConcNicho] = useState("pizza");
   const [concFiltro, setConcFiltro] = useState("");
   const [concUrlPaste, setConcUrlPaste] = useState("");
   const [concLoading, setConcLoading] = useState(false);
   const [concCloneKey, setConcCloneKey] = useState<string | null>(null);
   const [concSource, setConcSource] = useState<string | null>(null);
+  const [concKpis, setConcKpis] = useState<HunterConcorrenciaKpis | null>(null);
   const [concOportunidades, setConcOportunidades] = useState<
     OportunidadeConcorrencia[]
   >([]);
@@ -1013,7 +1017,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             key: sel,
             source: "concorrencia",
             nome: opp.nome,
-            cidade: concCidade.trim() || opp.cidade || undefined,
+            cidade: opp.cidade || concCidade.trim() || undefined,
             telefone: opp.telefoneWhatsapp || undefined,
             nicho: concNicho.trim() || undefined,
             concorrenteUrl: opp.concorrenteUrl,
@@ -1148,13 +1152,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setNotice(null);
     setHunterSelectedKey(null);
     try {
+      const nacional = radarCidade.trim().length < 2;
       const res = await fetch("/api/afiliados/radar-clientes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          localidade: radarCidade.trim(),
-          cidade: radarCidade.trim(),
+          pais: radarPais,
+          localidade: radarCidade.trim() || undefined,
+          cidade: radarCidade.trim() || undefined,
           nicho: radarNichoEfetivo,
+          nacional,
         }),
       });
       const data = (await res.json()) as {
@@ -1171,8 +1178,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       if (list.length > 0) {
         setHunterSelectedKey(hunterClientKey(list[0], 0));
       }
+      setMapResizeToken((n) => n + 1);
+      const paisLabel =
+        RADAR_PAISES.find((p) => p.code === radarPais)?.label || radarPais;
       setNotice(
-        `${list.length} cliente(s) encontrados em ${radarCidade.trim()}.`,
+        nacional
+          ? `${list.length} cliente(s) · scan nacional ${paisLabel}.`
+          : `${list.length} cliente(s) em ${radarCidade.trim()}.`,
       );
     } catch (err) {
       setError(
@@ -1183,7 +1195,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     }
   }
 
+  const concPlataformas = useMemo(
+    () => concorrentesForPais(concPais),
+    [concPais],
+  );
+
+  const concPaisMeta = useMemo(
+    () => HUNTER_PAISES.find((p) => p.code === concPais) || HUNTER_PAISES[0],
+    [concPais],
+  );
+
   async function buscarHunterConcorrencia() {
+    if (concNicho.trim().length < 2) {
+      setError("Informe o nicho para o scan nacional.");
+      return;
+    }
     setConcLoading(true);
     setError(null);
     setNotice(null);
@@ -1192,8 +1218,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cidade: concCidade.trim(),
-          nicho: concNicho.trim() || undefined,
+          pais: concPais,
+          cidade: concCidade.trim() || undefined,
+          nicho: concNicho.trim(),
           concorrente: concFiltro.trim() || undefined,
         }),
       });
@@ -1201,6 +1228,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         error?: string;
         source?: string;
         oportunidades?: OportunidadeConcorrencia[];
+        kpis?: HunterConcorrenciaKpis;
       };
       if (!res.ok) {
         throw new Error(data.error || "Falha no Hunter na Concorrência.");
@@ -1208,10 +1236,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       const list = data.oportunidades || [];
       setConcOportunidades(list);
       setConcSource(data.source || null);
+      setConcKpis(data.kpis || null);
+      const paisLabel = concPaisMeta.label;
       setNotice(
         list.length > 0
-          ? `${list.length} oportunidade(s) em ${concCidade.trim()}.`
-          : `Nenhuma loja encontrada em ${concCidade.trim()}. Tente outro nicho ou cole a URL.`,
+          ? `Scan nacional · ${list.length} loja(s) reais em ${paisLabel}.`
+          : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho/plataforma ou cole a URL.`,
       );
     } catch (err) {
       setError(
@@ -1243,11 +1273,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         body: JSON.stringify({
           concorrenteUrl: opp.concorrenteUrl,
           nome: opp.nome,
-          cidade: concCidade.trim() || opp.cidade || undefined,
+          cidade: opp.cidade || concCidade.trim() || undefined,
           telefoneWhatsapp: opp.telefoneWhatsapp || undefined,
           nicho: concNicho.trim() || undefined,
           whatsappTemplate: concWaTemplate.trim() || undefined,
           refCode: payload?.afiliado?.codigo,
+          manterFotosReais: true,
         }),
       });
       const data = (await res.json()) as {
@@ -1448,15 +1479,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     <div className="flex items-center gap-1.5">
       <button
         type="button"
-        onClick={() => setDashTab("perfil")}
+        onClick={() => setDashTab("previas")}
         className="hidden max-w-[10rem] truncate text-[12px] font-medium text-zinc-700 transition hover:text-zinc-900 lg:inline"
       >
         {headerDisplayName}
       </button>
       <button
         type="button"
-        onClick={() => setDashTab("perfil")}
-        aria-label="Meu Perfil"
+        onClick={() => setDashTab("previas")}
+        aria-label="Minhas Prévias & Comissões"
         className="inline-flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-zinc-900 ring-1 ring-zinc-200/80"
       >
         {headerAvatar ? (
@@ -1603,14 +1634,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     <>
       {header}
       <main className={vt.main}>
-        {/* Compact executive top */}
+        {/* Compact executive top — Apple/Linear like home */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-[26px]">
+            <p className="text-[13px] font-semibold tracking-[0.14em] text-zinc-500 uppercase">
               Vitrine Partners
+            </p>
+            <h1 className="mt-1.5 text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-[28px] sm:leading-tight">
+              Dashboard executivo
             </h1>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-500">
-              Dashboard executivo · VIP 1–7 · Top 10
+            <p className="mt-1 text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
+              VIP 1–7 · Top 10 · R$&nbsp;70/mês · afiliado R$&nbsp;20 eterno
             </p>
             <p className="mt-2 max-w-2xl text-[13px] font-medium leading-snug text-zinc-800 sm:text-[14px]">
               Ganhe {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
@@ -1784,7 +1818,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setDashTab(t.id)}
+                      onClick={() => {
+                        setDashTab(t.id);
+                        if (t.id === "hunter") {
+                          setMapResizeToken((n) => n + 1);
+                        }
+                      }}
                       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-semibold transition sm:px-4 sm:text-[13px] ${
                         active
                           ? "bg-[#18181B] text-white shadow-sm"
@@ -1800,339 +1839,77 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
             {/* TAB: Criar & Prospectar */}
             {dashTab === "criar" ? (
-              <section className="grid items-stretch gap-4 lg:grid-cols-2">
-                <div className="space-y-4">
-                  <div className="grid items-stretch gap-3 sm:grid-cols-2">
-                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
-                      <div>
-                        <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
-                          <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
-                          Segundos
-                        </p>
-                        <h3 className={`mt-1.5 text-[16px] font-semibold ${titleTight}`}>
-                          Prévia Rápida
-                        </h3>
-                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                          Nome, nicho e paleta. Link pronto para WhatsApp.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLastPrevia(null);
-                          setPreviaModalOpen(true);
-                        }}
-                        className={btnDark}
-                      >
-                        <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
-                        Abrir Prévia Rápida
-                      </button>
-                    </div>
+              <section className="mx-auto max-w-xl space-y-4">
+                <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
+                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                    <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
+                    Manual · R$ 70/mês · afiliado R$ 20 eterno
+                  </p>
+                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                    Criar Prévia Manual
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                    Só nome, nicho e cidade — gera o link com ?ref= pronto para WhatsApp.
+                  </p>
 
-                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
-                      <div>
-                        <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
-                          <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
-                          Logo → paleta
-                        </p>
-                        <h3 className={`mt-1.5 text-[16px] font-semibold ${titleTight}`}>
-                          Prévia Detalhada
-                        </h3>
-                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                          Upload de logo, cores automáticas e hero do nicho.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={abrirPreviaDetalhada}
-                        className={btnDark}
-                      >
-                        <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
-                        Abrir Prévia Detalhada
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
-                    <div>
-                      <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
-                        <Radar className="size-3.5" strokeWidth={1.5} aria-hidden />
-                        Qualquer cidade / país
-                      </p>
-                      <h3 className={`mt-1.5 text-[16px] font-semibold ${titleTight}`}>
-                        Hunter Global
-                      </h3>
-                      <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                        Mapa com pins esmeralda (sem site) e grafite (com site).
-                        Gere prévia e chame no WhatsApp com ?ref=.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setDashTab("hunter")}
-                      className={btnDark}
-                    >
-                      <MapPin className="size-4" strokeWidth={1.5} aria-hidden />
-                      Abrir Hunter Global
-                    </button>
-                  </div>
-
-                  <div className={`${card} p-6 sm:p-8`}>
-                    <p className={labelMuted}>Script WhatsApp · 2 modos</p>
-                    <h3 className={`mt-1 text-[16px] font-semibold ${titleTight}`}>
-                      Explique Rápida vs Detalhada
-                    </h3>
-                    <div className="mt-3 max-h-36 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-600">
-                      {whatsappModosScript}
-                    </div>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void copyText("wa-modos", whatsappModosScript)
-                        }
-                        className={`flex-1 ${btnGhost}`}
-                      >
-                        {copiedKey === "wa-modos" ? (
-                          <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                        ) : (
-                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                        )}
-                        {copiedKey === "wa-modos" ? "Copiado" : "Copiar script"}
-                      </button>
-                      <a
-                        href={`https://wa.me/?text=${encodeURIComponent(whatsappModosScript)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`flex-1 ${btnBlue}`}
-                      >
-                        <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                        Abrir WhatsApp
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <p className={labelMuted}>Scripts comerciais</p>
-                    {SCRIPTS_VENDA.map((script) => (
-                      <div key={script.id} className={`${card} p-6 sm:p-8`}>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className={`text-[14px] font-semibold ${titleTight}`}>
-                            {script.titulo}
-                          </h3>
-                          <button
-                            type="button"
-                            onClick={() => void copyText(script.id, script.texto)}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-zinc-500 transition hover:bg-black/[0.04] hover:text-zinc-900"
-                          >
-                            {copiedKey === script.id ? (
-                              <Check className="size-3.5 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                            ) : (
-                              <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
-                            )}
-                            {copiedKey === script.id ? "Copiado" : "Copiar"}
-                          </button>
-                        </div>
-                        <pre className="mt-2 whitespace-pre-wrap font-[family-name:var(--font-afiliado-sans)] text-[13px] leading-relaxed text-zinc-500">
-                          {script.texto}
-                        </pre>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <div className={`${card} p-6 sm:p-8`}>
-                    <p className={labelMuted}>Link de indicação</p>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <input
-                        readOnly
-                        value={referralLink}
-                        className={`${inputApple} font-mono text-[13px]`}
-                        aria-label="Link de indicação"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void copyText("link", referralLink)}
-                        className={btnGhost}
-                      >
-                        {copiedKey === "link" ? (
-                          <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                        ) : (
-                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                        )}
-                        {copiedKey === "link" ? "Copiado" : "Copiar"}
-                      </button>
-                    </div>
-                    {detalhadaLink ? (
-                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <input
-                          readOnly
-                          value={detalhadaLink}
-                          className={`${inputApple} font-mono text-[13px]`}
-                          aria-label="Link prévia detalhada"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => void copyText("link-det", detalhadaLink)}
-                          className={btnGhost}
-                        >
-                          {copiedKey === "link-det" ? (
-                            <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                          ) : (
-                            <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                          )}
-                          {copiedKey === "link-det" ? "Copiado" : "Copiar detalhada"}
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div className={`${card} p-6 sm:p-8`}>
-                    <p className={labelMuted}>WhatsApp por nome da loja</p>
-                    <h3 className={`mt-1 text-[16px] font-semibold ${titleTight}`}>
-                      Mensagem personalizada
-                    </h3>
-                    <label className="mt-3 block text-[13px] text-zinc-500">
+                  <div className="mt-5 space-y-3">
+                    <label className="block text-[13px] text-zinc-500">
                       Nome da loja
                       <input
-                        value={lojaNome}
-                        onChange={(e) => setLojaNome(e.target.value)}
+                        value={previaNome}
+                        onChange={(e) => setPreviaNome(e.target.value)}
                         placeholder="Ex.: Burger do Zé"
                         className={`mt-1.5 ${inputApple}`}
                       />
                     </label>
-                    <div className="mt-3 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-500">
-                      {whatsappProspectMsg}
-                    </div>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                      <button
-                        type="button"
-                        onClick={() => void copyText("wa-msg", whatsappProspectMsg)}
-                        className={`flex-1 ${btnGhost}`}
+                    <label className="block text-[13px] text-zinc-500">
+                      Nicho
+                      <select
+                        value={previaNicho}
+                        onChange={(e) =>
+                          setPreviaNicho(e.target.value as NichoPreviaId)
+                        }
+                        className={`mt-1.5 ${inputApple}`}
                       >
-                        {copiedKey === "wa-msg" ? (
-                          <Check className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                        ) : (
-                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                        )}
-                        {copiedKey === "wa-msg" ? "Copiado" : "Copiar mensagem"}
-                      </button>
-                      <a
-                        href={whatsappProspectUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`flex-1 ${btnBlue}`}
-                      >
-                        <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                        Abrir WhatsApp
-                      </a>
-                    </div>
+                        {NICHOS_PREVIA.map((n) => (
+                          <option key={n.id} value={n.id}>
+                            {n.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Cidade
+                      <input
+                        value={previaCidade}
+                        onChange={(e) => setPreviaCidade(e.target.value)}
+                        placeholder="Ex.: Campinas, SP"
+                        className={`mt-1.5 ${inputApple}`}
+                        autoComplete="address-level2"
+                      />
+                    </label>
                   </div>
 
-                  <div className={`${card} flex flex-col gap-3 p-6 sm:p-8`}>
-                    <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
-                      <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
-                      Atalhos de criação
-                    </p>
-                    <button
-                      type="button"
-                      onClick={criarLojaExpressParaCliente}
-                      className={btnGhost}
-                    >
-                      <Utensils className="size-4" strokeWidth={1.5} aria-hidden />
-                      Criar Loja Express
-                      <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={criarSiteParaCliente}
-                      className={btnGhost}
-                    >
-                      <Store className="size-4" strokeWidth={1.5} aria-hidden />
-                      Criar site/loja completo
-                      <ExternalLink className="size-3.5 opacity-60" strokeWidth={1.5} aria-hidden />
-                    </button>
-                  </div>
-
-                  <div className={`${card} p-6 sm:p-8`}>
-                    <p className={labelMuted}>Simulador de volume</p>
-                    <div className="mt-3 flex items-end justify-between gap-3">
-                      <span className={`text-[32px] font-semibold tabular-nums ${titleTight}`}>
-                        {sitesSemana}
-                      </span>
-                      <span className="text-[13px] text-zinc-500">contas / semana</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={1}
-                      max={20}
-                      step={1}
-                      value={sitesSemana}
-                      onChange={(e) => setSitesSemana(Number(e.target.value))}
-                      className="mt-3 w-full accent-[#18181B]"
-                      aria-label="Contas por semana"
-                    />
-                    <div className="mt-4 space-y-3">
-                      <div className="rounded-2xl border border-black/[0.06] bg-[#F5F5F7]/80 px-3.5 py-3">
-                        <p className="text-[12px] font-medium text-zinc-500">
-                          Opção A · Subdomínio grátis
-                        </p>
-                        <p className="mt-1 text-[14px] font-semibold text-zinc-900">
-                          Ativação piso{" "}
-                          {formatBRLFromCentavos(PISO_ATIVACAO_SUBDOMINIO_CENTAVOS)}
-                          <span className="font-normal text-zinc-500">
-                            {" "}
-                            · retenção{" "}
-                            {formatBRLFromCentavos(RETENCAO_SUBDOMINIO_CENTAVOS)} →
-                            lucro{" "}
-                            {formatBRLFromCentavos(COMISSAO_SUBDOMINIO_PISO_CENTAVOS)}
-                          </span>
-                        </p>
-                        <p className="mt-1 text-[12px] font-medium text-zinc-700">
-                          + {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30
-                          dias (Stripe · trial 30d) · você{" "}
-                          {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
-                          /mês eterno
-                        </p>
-                        <p className="mt-1 text-[12px] text-zinc-500">
-                          {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
-                          <span className="font-medium text-zinc-800">
-                            {ganhosMes.label}
-                          </span>{" "}
-                          em comissões de ativação
-                        </p>
-                      </div>
-                      <div className="rounded-2xl border border-black/[0.06] bg-[#F5F5F7]/80 px-3.5 py-3">
-                        <p className="text-[12px] font-medium text-zinc-500">
-                          Opção B · Domínio .com.br
-                        </p>
-                        <p className="mt-1 text-[14px] font-semibold text-zinc-900">
-                          Ativação piso{" "}
-                          {formatBRLFromCentavos(PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS)}
-                          <span className="font-normal text-zinc-500">
-                            {" "}
-                            · retenção{" "}
-                            {formatBRLFromCentavos(RETENCAO_DOMINIO_PROPRIO_CENTAVOS)} ·
-                            seu VIP {ganhosMes.comissaoLabelDom}/venda
-                          </span>
-                        </p>
-                        <p className="mt-1 text-[12px] font-medium text-zinc-700">
-                          + {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30
-                          dias (Stripe · trial 30d) · você{" "}
-                          {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
-                          /mês eterno
-                        </p>
-                        <p className="mt-1 text-[12px] text-zinc-500">
-                          {sitesSemana}/sem = {ganhosMes.sitesMes}/mês ={" "}
-                          <span className="font-medium text-zinc-800">
-                            {ganhosMes.labelDom}
-                          </span>{" "}
-                          ({vipDisplayName(nivelAtual)})
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                  <button
+                    type="button"
+                    disabled={previaCreating || previaNome.trim().length < 2}
+                    onClick={() => {
+                      setLastPrevia(null);
+                      setPreviaModalOpen(true);
+                    }}
+                    className={`mt-5 w-full ${btnDark} disabled:opacity-50`}
+                  >
+                    {previaCreating ? (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
+                    ) : (
+                      <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
+                    )}
+                    Gerar prévia
+                  </button>
                 </div>
               </section>
             ) : null}
@@ -2167,12 +1944,28 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </div>
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <label className="block text-[13px] text-zinc-500 sm:col-span-1 lg:col-span-2">
-                      Cidade / país
+                    <label className="block text-[13px] text-zinc-500">
+                      País
+                      <select
+                        value={radarPais}
+                        onChange={(e) =>
+                          setRadarPais(e.target.value as RadarPaisCode)
+                        }
+                        className={`mt-1.5 ${inputApple}`}
+                      >
+                        {RADAR_PAISES.map((p) => (
+                          <option key={p.code} value={p.code}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Cidade / bairro
                       <input
                         value={radarCidade}
                         onChange={(e) => setRadarCidade(e.target.value)}
-                        placeholder="Ex.: Lisboa, Miami, Campinas…"
+                        placeholder="Vazio = nacional"
                         className={`mt-1.5 ${inputApple}`}
                         autoComplete="address-level2"
                       />
@@ -2204,13 +1997,20 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </label>
                   </div>
 
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-3 py-1 text-[12px] font-medium text-zinc-700">
+                      <span className="size-2 rounded-full bg-emerald-500" />
+                      Sem site (alta chance)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-3 py-1 text-[12px] font-medium text-zinc-700">
+                      <span className="size-2 rounded-full bg-zinc-700" />
+                      Já tem site (modernizar)
+                    </span>
+                  </div>
+
                   <button
                     type="button"
-                    disabled={
-                      radarLoading ||
-                      radarCidade.trim().length < 2 ||
-                      !radarNichoEfetivo
-                    }
+                    disabled={radarLoading || !radarNichoEfetivo}
                     onClick={() => void buscarRadarClientes()}
                     className={`mt-4 ${btnDark} disabled:opacity-50`}
                   >
@@ -2219,7 +2019,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     ) : (
                       <Radar className="size-4" strokeWidth={1.5} aria-hidden />
                     )}
-                    {radarLoading ? "Buscando…" : "Buscar no mapa"}
+                    {radarLoading
+                      ? "Buscando…"
+                      : radarCidade.trim()
+                        ? "Buscar na cidade"
+                        : "Scan nacional no mapa"}
                   </button>
                 </div>
 
@@ -2334,6 +2138,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <HunterGlobalMap
                         clientes={radarClientes}
                         selectedKey={hunterSelectedKey}
+                        resizeToken={mapResizeToken}
                         onSelect={(key) => {
                           setHunterSelectedKey(key);
                           const idx = radarClientes.findIndex(
@@ -2358,10 +2163,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   >
                     <MapPin className="size-6 text-zinc-400" strokeWidth={1.5} aria-hidden />
                     <p className="text-[14px] font-medium text-zinc-700">
-                      Busque uma localidade para ver o mapa
+                      País + nicho · cidade vazia = scan nacional
                     </p>
                     <p className="max-w-md text-[13px] text-zinc-500">
-                      Resultados com coordenadas reais (Places ou OSM + Gemini).
+                      Pins SVG · esmeralda sem site · grafite com site · Fila Turbo.
                     </p>
                   </div>
                 )}
@@ -2371,50 +2176,118 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Hunter na Concorrência */}
             {dashTab === "concorrencia" ? (
               <section className="space-y-4">
-                <div className={`${card} p-6 sm:p-8`}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
-                        <Store className="size-3.5" strokeWidth={1.5} aria-hidden />
-                        Cardápios de terceiros
-                      </p>
-                      <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
-                        🎯 Hunter na Concorrência
-                      </h2>
-                      <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-500">
-                        Encontre lojas em anota.ai, Goomer, Cardápio Web, Menudino,
-                        OlaClick e Brendi. Clone o cardápio e mande a prévia no
-                        WhatsApp (plano R$ 70/mês).
-                      </p>
-                    </div>
-                    {concSource ? (
-                      <span className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-zinc-500">
-                        {concSource === "gemini_search"
-                          ? "Gemini + busca"
-                          : concSource === "public_search"
-                            ? "Busca pública"
-                            : "Gemini"}
-                      </span>
-                    ) : null}
-                  </div>
+                {/* Dark radar header + KPIs */}
+                <div className="overflow-hidden rounded-2xl bg-[#18181B] text-white shadow-[0_20px_50px_-24px_rgba(0,0,0,0.55)]">
+                  <div className="relative p-6 sm:p-8">
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 opacity-90"
+                      style={{
+                        background: `
+                          radial-gradient(ellipse 55% 70% at 8% 20%, rgba(16,185,129,0.22), transparent 55%),
+                          radial-gradient(ellipse 40% 50% at 92% 10%, rgba(245,158,11,0.12), transparent 50%),
+                          linear-gradient(135deg, #18181B 0%, #27272A 100%)
+                        `,
+                      }}
+                    />
+                    <div className="relative">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-400">
+                            <Radar
+                              className="size-3.5 text-emerald-400"
+                              strokeWidth={1.5}
+                              aria-hidden
+                            />
+                            Radar nacional · cardápios de terceiros
+                          </p>
+                          <h2 className="mt-1.5 text-[20px] font-semibold tracking-tight text-white sm:text-[22px]">
+                            Hunter na Concorrência
+                          </h2>
+                          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-400">
+                            Scan nacional (15–20 lojas reais) por país + nicho.
+                            Clone com fotos reais e dispare na Fila Turbo — R$&nbsp;70/mês,
+                            afiliado R$&nbsp;20 eterno.
+                          </p>
+                        </div>
+                        {concSource ? (
+                          <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-300 ring-1 ring-white/10">
+                            {concSource === "gemini_search"
+                              ? "Gemini + busca"
+                              : concSource === "public_search"
+                                ? "Busca pública"
+                                : "Gemini"}
+                          </span>
+                        ) : null}
+                      </div>
 
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <label className="block text-[13px] text-zinc-500 sm:col-span-1 lg:col-span-2">
-                      Cidade
-                      <input
-                        value={concCidade}
-                        onChange={(e) => setConcCidade(e.target.value)}
-                        placeholder="Ex.: Campinas, SP"
+                      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {[
+                          {
+                            label: "Lojas",
+                            value: String(concKpis?.lojasEncontradas ?? "—"),
+                          },
+                          {
+                            label: "Economia /mês",
+                            value: concKpis
+                              ? `R$ ${concKpis.economiaTotalMes.toLocaleString("pt-BR")}`
+                              : "—",
+                          },
+                          {
+                            label: "Ticket médio",
+                            value: concKpis
+                              ? `R$ ${concKpis.ticketMedioEconomia.toLocaleString("pt-BR")}`
+                              : "—",
+                          },
+                          {
+                            label: "Plataformas",
+                            value: String(concKpis?.plataformas ?? concPlataformas.length),
+                          },
+                        ].map((kpi) => (
+                          <div
+                            key={kpi.label}
+                            className="rounded-xl bg-white/5 px-3.5 py-3 ring-1 ring-white/10"
+                          >
+                            <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                              {kpi.label}
+                            </p>
+                            <p className="mt-1 text-[17px] font-semibold tabular-nums tracking-tight text-white">
+                              {kpi.value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`${card} p-6 sm:p-8`}>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className="block text-[13px] text-zinc-500">
+                      País
+                      <select
+                        value={concPais}
+                        onChange={(e) => {
+                          const next = e.target.value as HunterPaisCode;
+                          setConcPais(next);
+                          setConcFiltro("");
+                          setConcKpis(null);
+                        }}
                         className={`mt-1.5 ${inputApple}`}
-                        autoComplete="address-level2"
-                      />
+                      >
+                        {HUNTER_PAISES.map((p) => (
+                          <option key={p.code} value={p.code}>
+                            {p.flag} {p.label}
+                          </option>
+                        ))}
+                      </select>
                     </label>
                     <label className="block text-[13px] text-zinc-500">
-                      Nicho (opcional)
+                      Nicho
                       <input
                         value={concNicho}
                         onChange={(e) => setConcNicho(e.target.value)}
-                        placeholder="Ex.: pizza, burger…"
+                        placeholder="Ex.: pizza, burger, sushi…"
                         className={`mt-1.5 ${inputApple}`}
                       />
                     </label>
@@ -2425,13 +2298,26 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         onChange={(e) => setConcFiltro(e.target.value)}
                         className={`mt-1.5 ${inputApple}`}
                       >
-                        <option value="">Todos</option>
-                        {CONCORRENTES.map((c) => (
+                        <option value="">Todas</option>
+                        {(concPlataformas.length > 0
+                          ? concPlataformas
+                          : [...CONCORRENTES]
+                        ).map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.nome}
                           </option>
                         ))}
                       </select>
+                    </label>
+                    <label className="block text-[13px] text-zinc-500">
+                      Cidade (opcional)
+                      <input
+                        value={concCidade}
+                        onChange={(e) => setConcCidade(e.target.value)}
+                        placeholder="Filtrar região…"
+                        className={`mt-1.5 ${inputApple}`}
+                        autoComplete="address-level2"
+                      />
                     </label>
                   </div>
 
@@ -2441,7 +2327,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <input
                         value={concUrlPaste}
                         onChange={(e) => setConcUrlPaste(e.target.value)}
-                        placeholder="https://…anota.ai / goomer.app / …"
+                        placeholder="https://…anota.ai / goomer.app / toasttab…"
                         className={`mt-1.5 ${inputApple}`}
                       />
                     </label>
@@ -2449,7 +2335,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <button
                         type="button"
                         disabled={
-                          concLoading || concCidade.trim().length < 2
+                          concLoading || concNicho.trim().length < 2
                         }
                         onClick={() => void buscarHunterConcorrencia()}
                         className={`${btnDark} disabled:opacity-50`}
@@ -2467,7 +2353,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             aria-hidden
                           />
                         )}
-                        {concLoading ? "Buscando…" : "Buscar concorrentes"}
+                        {concLoading ? "Escaneando…" : "Scan nacional"}
                       </button>
                       <button
                         type="button"
@@ -2547,7 +2433,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             </span>
                           </div>
                           <p className="mt-1 text-[12px] text-zinc-500">
-                            {opp.cidade}
+                            {opp.cidadeUF || opp.cidade}
+                            {opp.pais ? ` · ${opp.pais}` : ""}
                             {opp.telefoneWhatsapp
                               ? ` · ${opp.telefoneWhatsapp}`
                               : ""}
@@ -2610,10 +2497,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       aria-hidden
                     />
                     <p className="text-[14px] font-medium text-zinc-700">
-                      Busque uma cidade ou cole a URL do cardápio
+                      Escolha país + nicho e rode o scan nacional
                     </p>
                     <p className="max-w-md text-[13px] text-zinc-500">
-                      Gemini + busca pública nas plataformas concorrentes.
+                      Ou cole a URL do cardápio para clonar com fotos reais.
                     </p>
                   </div>
                 )}
@@ -3088,9 +2975,32 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-            {/* TAB: Convidar Parceiros (10%) */}
-            {dashTab === "convidar" ? (
+            {/* TAB: Convidar (folded into Comissões — kept for content reuse) */}
+            {dashTab === "previas" ? (
               <section className="space-y-4">
+                <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
+                  <p className={labelMuted}>Link ?ref= · comissão R$ 20/mês eterno</p>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                      readOnly
+                      value={referralLink}
+                      className={`${inputApple} min-w-0 font-mono text-[13px]`}
+                      aria-label="Link de indicação"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void copyText("link-comissao", referralLink)}
+                      className={btnGhost}
+                    >
+                      {copiedKey === "link-comissao" ? (
+                        <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                      ) : (
+                        <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                      )}
+                      {copiedKey === "link-comissao" ? "Copiado" : "Copiar"}
+                    </button>
+                  </div>
+                </div>
                 <div className={`${card} p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -3279,8 +3189,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-            {/* TAB: VIP & Ranking — 7 VIP + ranking 5 cols */}
-            {dashTab === "vip" ? (
+            {/* VIP & Ranking — shown under Comissões */}
+            {dashTab === "previas" ? (
               <section className="space-y-4">
                 <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
                   {vipNiveis.map((nivel) => {
@@ -3487,7 +3397,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             ) : null}
 
             {/* TAB: Guia & Pix */}
-            {dashTab === "perfil" ? (
+            {dashTab === "previas" ? (
               <section className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-center gap-4">
@@ -3689,7 +3599,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-            {dashTab === "guia" ? (
+            {dashTab === "estudio" ? (
               <section className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className="space-y-3">
                   <div>

@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       nicho?: string;
       whatsappTemplate?: string;
       refCode?: string;
+      manterFotosReais?: boolean;
     };
 
     const concorrenteUrl = String(
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
         whatsappTemplate:
           String(body.whatsappTemplate || "").trim() || undefined,
         refCode: String(body.refCode || "").trim() || undefined,
+        manterFotosReais: body.manterFotosReais !== false,
       });
 
       return NextResponse.json({

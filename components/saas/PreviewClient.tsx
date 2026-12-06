@@ -305,15 +305,15 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     <>
       {showEconomiaSimulator && <EconomiaAppsSimulator />}
 
-      <div className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 text-slate-900 backdrop-blur-xl">
+      <div className="sticky top-0 z-50 border-b border-zinc-200/70 bg-white/80 text-zinc-900 backdrop-blur-xl">
         <div
           className={`${vt.container} flex min-h-16 flex-wrap items-center justify-between gap-3 py-2.5`}
         >
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-zinc-500">
             {isPending ? (
               <>
                 Prévia ·{" "}
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-zinc-800">
                   {site.dominio}
                 </span>
               </>
