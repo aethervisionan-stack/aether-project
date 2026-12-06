@@ -3,7 +3,8 @@
 export const MENTOR_IA_MODEL =
   process.env.GEMINI_MENTOR_PARTNERS_MODEL?.trim() ||
   process.env.GEMINI_SUPPORT_MODEL?.trim() ||
-  "gemini-2.5-flash";
+  process.env.GEMINI_SITE_MODEL?.trim() ||
+  "gemini-3.5-flash-lite";
 
 export type MentorIAMessage = {
   role: "user" | "assistant";

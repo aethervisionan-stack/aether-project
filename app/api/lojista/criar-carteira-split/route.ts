@@ -82,6 +82,14 @@ export async function POST(request: Request) {
       walletId: wallet.walletId,
       accountId: wallet.accountId || null,
       simulated: wallet.simulated,
+      asaasError:
+        wallet.simulated && wallet.raw && typeof wallet.raw === "object"
+          ? String(
+              (wallet.raw as { error?: string; reason?: string }).error ||
+                (wallet.raw as { reason?: string }).reason ||
+                "",
+            ) || null
+          : null,
       siteId: siteId || null,
       site,
       lojista: {

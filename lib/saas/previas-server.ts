@@ -23,7 +23,12 @@ import {
 } from "@/lib/saas/previas";
 import { isPaletaPreset, type PaletaPreset } from "@/lib/saas/personalization";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
-import { normalizeHex, withContentDefaults, type SiteRecord } from "@/lib/saas/types";
+import {
+  normalizeHex,
+  withContentDefaults,
+  type ConteudoSite,
+  type SiteRecord,
+} from "@/lib/saas/types";
 
 export type PreviaListItem = {
   id: string;
@@ -298,18 +303,34 @@ export async function loadPreviaBySlug(
     : []) as SiteRow[];
 
   if (rows.length === 0) {
+    // Include pendente — Stripe checkout may promote preview→pendente
+    // while the public /previa/[slug] link must keep resolving.
     const scan = await supabase
       .from("sites")
       .select(
         "id, nome_empresa, dominio, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento",
       )
-      .in("status_pagamento", ["preview", "previa", "PREVIEW"])
+      .in("status_pagamento", [
+        "preview",
+        "previa",
+        "PREVIEW",
+        "pendente",
+        "pending",
+      ])
       .order("created_at", { ascending: false })
-      .limit(200);
+      .limit(300);
     if (scan.error) return null;
     rows = ((scan.data || []) as SiteRow[]).filter((row) => {
       const raw = (row.conteudo_json || {}) as Record<string, unknown>;
-      return String(raw.previa_slug || "").toLowerCase() === clean;
+      const c = withContentDefaults(
+        row.conteudo_json as Partial<ConteudoSite>,
+        {},
+      );
+      const slug =
+        String(raw.previa_slug || c.previa_slug || "")
+          .trim()
+          .toLowerCase() || "";
+      return slug === clean;
     });
   }
 
