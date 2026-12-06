@@ -994,6 +994,7 @@ export type BuildPreviaCatalogItem = {
   categoria?: string;
   descricao?: string;
   photoUrl?: string;
+  imagemUrl?: string;
 };
 
 export type BuildPreviaInput = {
@@ -1010,6 +1011,8 @@ export type BuildPreviaInput = {
   previaSlug: string;
   /** When set (e.g. clone from competitor menu), replaces curated photo-bank catalog. */
   catalogoOverride?: BuildPreviaCatalogItem[];
+  /** Optional banner/hero override (scraped og:image etc.). */
+  heroPhotoUrl?: string;
 };
 
 export function buildPreviaConteudo(input: BuildPreviaInput): {
@@ -1032,6 +1035,8 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
   const paleta = input.paletaPreset || nicho.paletaPreset;
   const photoBank = photosForPreviaNicho(nicho.id);
   const accentHex = input.corPrimaria || photoBank.accentHex;
+  const heroUrl =
+    String(input.heroPhotoUrl || "").trim() || photoBank.heroUrl;
 
   // Prefer explicit override (clone), then curated photo-bank, then nicho.catalogo.
   const bankItems = photoBank.items;
@@ -1041,7 +1046,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       preco: Number(item.preco) || 0,
       categoria: String(item.categoria || "Cardápio").trim() || "Cardápio",
       descricao: String(item.descricao || "").trim(),
-      photoUrl: String(item.photoUrl || "").trim(),
+      photoUrl: String(item.photoUrl || item.imagemUrl || "").trim(),
     }))
     .filter((item) => item.nome.length > 0);
   const sourceCatalog =
@@ -1107,7 +1112,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       is_previa: true,
       previa_slug: input.previaSlug,
       nicho: nicho.id,
-      hero_photo_url: photoBank.heroUrl,
+      hero_photo_url: heroUrl,
       enderecoSugestao: cidade !== "sua cidade" ? cidade : "",
       horarioFuncionamento: "Seg–Sáb · 09h–19h",
       urgenciaTexto: "Prévia demonstrativa — ative para publicar de verdade.",
@@ -1163,7 +1168,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
     is_previa: true,
     previa_slug: input.previaSlug,
     nicho: nicho.id,
-    hero_photo_url: photoBank.heroUrl,
+    hero_photo_url: heroUrl,
     corPrimaria: accentHex,
     corFundo: "#FAFAFA",
   } as ConteudoSite & {
@@ -1191,7 +1196,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
     cidade: cidade === "sua cidade" ? "" : cidade,
     whatsapp: whatsapp === "5500000000000" ? "" : whatsapp,
     dominio: `${dominioBase}.com.br`,
-    heroUrl: photoBank.heroUrl,
+    heroUrl,
     itemPhotoUrls: catalogo.map((c) => c.photoUrl || c.imagemUrl || ""),
   };
 }

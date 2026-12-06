@@ -379,7 +379,7 @@ export function ClientAuthPanel({
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="voce@email.com"
+            placeholder="você@email.com"
             className={vt.input}
             disabled={loading}
             autoComplete="email"

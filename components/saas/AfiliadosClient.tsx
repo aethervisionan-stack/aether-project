@@ -44,7 +44,7 @@ const HunterGlobalMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full min-h-[320px] items-center justify-center rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] text-[13px] text-zinc-500">
+      <div className="flex h-[420px] w-full items-center justify-center rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] text-[13px] text-zinc-500 lg:h-[640px]">
         Carregando mapa…
       </div>
     ),
@@ -1081,13 +1081,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         }),
       });
       const data = (await res.json()) as {
+        ok?: boolean;
         error?: string;
+        warning?: string;
         previewUrl?: string;
         whatsappLink?: string;
         itensExtraidosCount?: number;
         nomeEmpresa?: string;
       };
-      if (!res.ok || !data.previewUrl || !data.whatsappLink) {
+      if (!data.previewUrl || !data.whatsappLink) {
         throw new Error(data.error || "Falha ao clonar concorrente.");
       }
       setCloneModal({
@@ -1097,7 +1099,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         nomeEmpresa: data.nomeEmpresa || opp.nome || "Prévia",
       });
       setNotice(
-        `Prévia clonada · ${data.itensExtraidosCount || 0} itens · pronta para WhatsApp.`,
+        data.warning
+          ? `Prévia gerada com fallback · ${data.itensExtraidosCount || 0} itens · pronta para WhatsApp.`
+          : `Prévia clonada · ${data.itensExtraidosCount || 0} itens · pronta para WhatsApp.`,
       );
       await loadMe();
     } catch (err) {
@@ -2060,8 +2064,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           <li key={key}>
                             <button
                               type="button"
-                              onClick={() => setHunterSelectedKey(key)}
-                              className={`${card} w-full p-5 text-left transition sm:p-6 ${
+                              onClick={() => {
+                                setHunterSelectedKey(key);
+                                setLojaNome(c.nome);
+                                if (radarCidade.trim()) {
+                                  setPreviaCidade(radarCidade.trim());
+                                }
+                              }}
+                              className={`${card} w-full min-w-0 break-words p-5 text-left transition sm:p-6 ${
                                 selected
                                   ? "ring-2 ring-[#18181B] ring-offset-2"
                                   : "hover:bg-zinc-50"
@@ -2130,11 +2140,24 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         );
                       })}
                     </ul>
-                    <div className="min-h-[420px] lg:col-span-7 lg:min-h-[640px]">
+                    <div className="min-w-0 lg:col-span-7">
                       <HunterGlobalMap
                         clientes={radarClientes}
                         selectedKey={hunterSelectedKey}
-                        onSelect={setHunterSelectedKey}
+                        onSelect={(key) => {
+                          setHunterSelectedKey(key);
+                          const idx = radarClientes.findIndex(
+                            (c, i) => hunterClientKey(c, i) === key,
+                          );
+                          const hit =
+                            idx >= 0 ? radarClientes[idx] : undefined;
+                          if (hit) {
+                            setLojaNome(hit.nome);
+                            if (radarCidade.trim()) {
+                              setPreviaCidade(radarCidade.trim());
+                            }
+                          }
+                        }}
                         clientKey={hunterClientKey}
                       />
                     </div>
