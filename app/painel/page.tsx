@@ -44,9 +44,20 @@ export default async function PainelLoginPage() {
             assinatura.
           </p>
         </div>
-        <Suspense fallback={null}>
-          <PainelLoginClient />
-        </Suspense>
+        <div className={vt.card}>
+          <Suspense
+            fallback={
+              <div className="space-y-4" aria-busy="true" aria-label="Carregando login">
+                <div className={`${vt.skeleton} h-4 w-32`} />
+                <div className={`${vt.skeleton} h-11 w-full`} />
+                <div className={`${vt.skeleton} h-11 w-full`} />
+                <div className={`${vt.skeleton} h-11 w-full`} />
+              </div>
+            }
+          >
+            <PainelLoginClient />
+          </Suspense>
+        </div>
       </main>
     </VitrinePageShell>
   );

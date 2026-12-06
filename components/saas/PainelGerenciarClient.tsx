@@ -331,9 +331,21 @@ export function PainelGerenciarClient() {
     return (
       <>
         <VitrineShellHeader active="painel" trailing={logoutBtn} />
-        <div className="flex min-h-[50vh] items-center justify-center text-zinc-500">
-          <Loader2 className="size-6 animate-spin text-zinc-400" strokeWidth={1.5} />
-        </div>
+        <main className={vt.main} aria-busy="true" aria-label="Carregando painel">
+          <div className="space-y-3">
+            <div className={`${vt.skeleton} h-4 w-28`} />
+            <div className={`${vt.skeleton} h-9 w-64 max-w-full`} />
+            <div className={`${vt.skeleton} h-4 w-48`} />
+          </div>
+          <div className={`${vt.skeleton} h-36 w-full`} />
+          <div className="grid items-stretch gap-4 sm:grid-cols-2">
+            <div className={`${vt.skeleton} h-24`} />
+            <div className={`${vt.skeleton} h-24`} />
+            <div className={`${vt.skeleton} h-24`} />
+            <div className={`${vt.skeleton} h-24`} />
+          </div>
+          <div className={`${vt.skeleton} h-48 w-full`} />
+        </main>
       </>
     );
   }
@@ -429,21 +441,29 @@ export function PainelGerenciarClient() {
               </p>
             </div>
             {sites.length > 1 && (
-              <div className="flex flex-wrap gap-2">
-                {sites.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setSite(s)}
-                    className={`h-9 rounded-full px-3 text-xs font-semibold transition ${
-                      s.id === site.id
-                        ? "bg-[#18181B] text-white"
-                        : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
-                    }`}
-                  >
-                    {s.nome_empresa}
-                  </button>
-                ))}
+              <div className={vt.tabsScroll}>
+                <div
+                  role="tablist"
+                  aria-label="Seus sites"
+                  className="inline-flex min-w-max gap-2"
+                >
+                  {sites.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={s.id === site.id}
+                      onClick={() => setSite(s)}
+                      className={`h-9 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition ${
+                        s.id === site.id
+                          ? "bg-[#18181B] text-white"
+                          : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
+                      }`}
+                    >
+                      {s.nome_empresa}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>

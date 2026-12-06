@@ -48,7 +48,7 @@ export function PainelLoginClient() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-4">
+    <div className="mx-auto w-full max-w-md space-y-4 sm:max-w-lg">
       <ClientAuthPanel
         variant="cliente"
         showModeSwitch

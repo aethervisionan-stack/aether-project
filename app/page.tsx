@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { AfiliadoRefCapture } from "@/components/saas/AfiliadoRefCapture";
-import { VitrinePageShell, vt } from "@/components/saas/VitrineShell";
-import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
+import { LandingHome } from "@/components/saas/LandingHome";
+import { VitrinePageShell } from "@/components/saas/VitrineShell";
 import {
   SITE_DESCRIPTION,
   SITE_KEYWORDS,
@@ -19,7 +19,7 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#F5F5F7",
+  themeColor: "#FAFAFA",
   width: "device-width",
   initialScale: 1,
   // Override root dark color-scheme so the SaaS landing does not flash
@@ -148,29 +148,7 @@ export default function Page() {
       <Suspense fallback={null}>
         <AfiliadoRefCapture />
       </Suspense>
-      <main className={vt.main}>
-        <div>
-          <h1 className={vt.title}>
-            Seu site ou loja profissional para vendas automáticas em minutos
-          </h1>
-          <p className={`mt-3 max-w-2xl ${vt.subtitle}`}>
-            Site institucional ou cardápio digital com Pix e pedidos no
-            WhatsApp — sem comissão.
-          </p>
-        </div>
-
-        <div className={vt.card}>
-          <Suspense
-            fallback={
-              <div className="flex min-h-[22rem] items-center justify-center text-sm text-zinc-400">
-                Carregando…
-              </div>
-            }
-          >
-            <SiteGeneratorForm />
-          </Suspense>
-        </div>
-      </main>
+      <LandingHome />
     </VitrinePageShell>
   );
 }
