@@ -1,5 +1,7 @@
 function resolveSiteUrl(): string {
-  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const explicit =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (explicit) return explicit.replace(/\/$/, "");
   const vercel = process.env.VERCEL_URL?.trim();
   if (vercel) {
@@ -8,8 +10,8 @@ function resolveSiteUrl(): string {
       "",
     );
   }
-  // SaaS Vitrine canonical fallback (also used in affiliate share links).
-  return "https://vitrine.app";
+  // Live Vercel deployment (canonical until custom domain is wired).
+  return "https://saas-fawn-nine-85.vercel.app";
 }
 
 export const SITE_URL = resolveSiteUrl();
