@@ -13,9 +13,13 @@ import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
 import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
 import { publishStorefrontSupportVisibility } from "@/components/saas/SupportChatWidget";
 import { vt } from "@/components/saas/VitrineShell";
+import { PreviaStickyCtaBar } from "@/components/saas/PreviaStickyCtaBar";
 import {
+  formatBRLFromCentavos,
   pricingForAfiliadoRef,
   readAfiliadoRefClient,
+  resolveAffiliateCustomPricing,
+  tipoDominioToDomainType,
 } from "@/lib/saas/afiliados";
 import {
   inferTipoDominioFromFqdn,
@@ -211,6 +215,20 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     0,
     tipoDominioAtivo,
   );
+  const affiliatePricing = resolveAffiliateCustomPricing({
+    domainType:
+      liveContent.domain_type ||
+      tipoDominioToDomainType(tipoDominioAtivo),
+    setupFee: liveContent.setup_fee,
+  });
+  const priceBarLabel =
+    affiliatePricing.setupFee > 0
+      ? `1º mês ${formatBRLFromCentavos(affiliatePricing.firstMonthCentavos)} · depois ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês · 0% por pedido`
+      : `${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês · 0% de Comissão por Pedido`;
+  const ctaPriceLabel =
+    affiliatePricing.setupFee > 0
+      ? `🚀 Publicar Loja Oficial (${formatBRLFromCentavos(affiliatePricing.firstMonthCentavos)} no 1º mês)`
+      : `🚀 Publicar Loja Oficial e Ativar Pix (${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês)`;
 
   async function startStripeCheckout() {
     setStripeLoading(true);
@@ -231,6 +249,9 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           nomeEmpresa: site.nome_empresa,
           emailCliente: email,
           afiliado_ref: afiliadoRefAtivo || undefined,
+          domainType: affiliatePricing.domainType,
+          setupFee: affiliatePricing.setupFee,
+          tipo_dominio: affiliatePricing.tipoDominio,
         }),
       });
       const data = (await res.json()) as { url?: string; error?: string };
@@ -321,11 +342,26 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
   return (
     <>
-      {showEconomiaSimulator && <EconomiaAppsSimulator />}
+      {isPending ? (
+        <PreviaStickyCtaBar
+          priceBarLabel={priceBarLabel}
+          publishLabel={ctaPriceLabel}
+          publishing={stripeLoading}
+          showCustomize={stillPrevia}
+          onCustomize={() => setTestDriveOpen(true)}
+          onPublish={() => void startStripeCheckout()}
+          accent="#047857"
+          leading={
+            <span className="hidden shrink-0 text-[11px] font-medium text-zinc-500 sm:inline">
+              {site.dominio}
+            </span>
+          }
+        />
+      ) : null}
 
-      <div className="sticky top-0 z-50 border-b border-zinc-200/70 bg-white/80 text-zinc-900 backdrop-blur-xl">
+      <div className="border-b border-zinc-200/70 bg-white/80 text-zinc-900 backdrop-blur-xl">
         <div
-          className={`${vt.container} flex min-h-16 flex-wrap items-center justify-between gap-3 py-2.5`}
+          className={`${vt.container} flex min-h-12 flex-wrap items-center justify-between gap-2 py-2`}
         >
           <p className="text-sm text-zinc-500">
             {isPending ? (
@@ -349,7 +385,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               <button
                 type="button"
                 onClick={() => setDevice("mobile")}
-                className={`inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
                   device === "mobile"
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-500"
@@ -362,7 +398,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               <button
                 type="button"
                 onClick={() => setDevice("desktop")}
-                className={`inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
                   device === "desktop"
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-500"
@@ -373,15 +409,6 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 Computador
               </button>
             </div>
-            {stillPrevia ? (
-              <button
-                type="button"
-                onClick={() => setTestDriveOpen(true)}
-                className="inline-flex h-11 items-center rounded-2xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-900 shadow-sm"
-              >
-                ✏️ Personalizar Loja (Test Drive Grátis)
-              </button>
-            ) : null}
             {isPending && (
               <>
                 <button
@@ -391,31 +418,14 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                     setDomainDraft(sanitizeDomainSlug(site.dominio));
                     setDomainError(null);
                   }}
-                  className="inline-flex h-11 items-center rounded-2xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm"
+                  className="inline-flex h-9 items-center rounded-2xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm"
                 >
                   {editingDomain ? "Fechar endereço" : "Trocar endereço"}
                 </button>
                 <button
                   type="button"
-                  disabled={stripeLoading}
-                  onClick={() => void startStripeCheckout()}
-                  className="inline-flex h-11 items-center gap-2 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm disabled:opacity-70"
-                >
-                  {stripeLoading ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" aria-hidden />
-                      Abrindo Stripe…
-                    </>
-                  ) : tipoDominioAtivo === "subdominio_gratis" ? (
-                    "Ativar Endereço Grátis"
-                  ) : (
-                    "Ativar Domínio Oficial"
-                  )}
-                </button>
-                <button
-                  type="button"
                   onClick={() => setCheckoutOpen(true)}
-                  className="inline-flex h-11 items-center rounded-2xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-500 shadow-sm"
+                  className="inline-flex h-9 items-center rounded-2xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-500 shadow-sm"
                   title="Somente para testes locais sem Stripe"
                 >
                   Simular
@@ -424,47 +434,11 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
             )}
           </div>
         </div>
-
-        {isPending && (
-          <div className="border-t border-emerald-100 bg-emerald-50/95">
-            <div
-              className={`${vt.container} flex flex-col items-center justify-between gap-2 py-2.5 sm:flex-row`}
-            >
-              <p className="text-center text-sm font-semibold text-emerald-950 sm:text-left">
-                Prévia Pronta · R$ 70,00/mês (0% de Comissão por Pedido)
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {stillPrevia ? (
-                  <button
-                    type="button"
-                    onClick={() => setTestDriveOpen(true)}
-                    className="inline-flex h-10 items-center justify-center rounded-2xl border border-emerald-300 bg-white px-3 text-sm font-semibold text-emerald-900 shadow-sm"
-                  >
-                    ✏️ Personalizar Loja (Test Drive Grátis)
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  disabled={stripeLoading}
-                  onClick={() => void startStripeCheckout()}
-                  className="inline-flex h-10 items-center justify-center rounded-2xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm disabled:opacity-70"
-                >
-                  {stripeLoading ? (
-                    <>
-                      <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-                      Abrindo…
-                    </>
-                  ) : (
-                    "🚀 Publicar Loja Oficial e Ativar Pix (R$ 70,00/mês)"
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
-      <div className="pb-24">
+      {showEconomiaSimulator && <EconomiaAppsSimulator />}
+
+      <div className="pb-16">
       {cancelNotice && (
         <div className={`${vt.container} py-3`}>
           <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">

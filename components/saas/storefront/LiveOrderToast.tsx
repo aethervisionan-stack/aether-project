@@ -79,7 +79,7 @@ export function LiveOrderToast({
   if (!toast || dismissed) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-28 left-4 z-[55] sm:bottom-32 sm:left-6">
+    <div className="pointer-events-none fixed bottom-6 left-4 z-[55] sm:bottom-8 sm:left-6">
       <div className="pointer-events-auto flex max-w-[min(92vw,20rem)] items-start gap-2.5 rounded-2xl border border-zinc-200/80 bg-white/95 p-3 shadow-[0_16px_40px_-16px_rgba(24,24,27,0.45)] backdrop-blur-md animate-[storefront-toast-in_0.45s_ease-out]">
         <span
           className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-white"

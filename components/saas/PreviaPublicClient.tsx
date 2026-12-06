@@ -1,10 +1,8 @@
 "use client";
 
 import {
-  Loader2,
   MessageCircle,
   Minus,
-  Pencil,
   Plus,
   ShoppingBag,
   X,
@@ -20,6 +18,7 @@ import {
   StorefrontHero,
   cartPulseClass,
 } from "@/components/saas/storefront";
+import { PreviaStickyCtaBar } from "@/components/saas/PreviaStickyCtaBar";
 import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
 import {
   formatBRLFromCentavos,
@@ -409,6 +408,18 @@ export function PreviaPublicClient({
         }}
       />
 
+      {stillPrevia ? (
+        <PreviaStickyCtaBar
+          priceBarLabel={priceBarLabel}
+          publishLabel={ctaPriceLabel}
+          publishing={activating}
+          showCustomize
+          onCustomize={() => setEditorOpen(true)}
+          onPublish={() => void handleAtivar()}
+          accent={accent}
+        />
+      ) : null}
+
       <StorefrontHero
         nomeEmpresa={site.nome_empresa}
         cidade={cidadeLabel !== "sua cidade" ? cidadeLabel : null}
@@ -421,22 +432,15 @@ export function PreviaPublicClient({
         heroVideoUrl={heroVideoUrl}
         logoUrl={logoUrl || null}
         nicheLabel={photoPack.label}
-        topRightSlot={
-          stillPrevia ? (
-            <button
-              type="button"
-              onClick={() => setEditorOpen(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-white/40 bg-white/90 px-4 text-[13px] font-semibold text-[#18181B] shadow-lg backdrop-blur-md transition hover:bg-white"
-            >
-              <Pencil className="size-3.5" strokeWidth={2} aria-hidden />
-              ✏️ Personalizar Loja (Test Drive Grátis)
-            </button>
-          ) : null
-        }
+        topRightSlot={null}
       />
 
-      {/* Sticky category rail */}
-      <div className="sticky top-0 z-30 border-b border-zinc-200/70 bg-[#FAFAFA]/92 backdrop-blur-xl">
+      {/* Sticky category rail — sits under thin CTA when present */}
+      <div
+        className={`sticky z-30 border-b border-zinc-200/70 bg-[#FAFAFA]/92 backdrop-blur-xl ${
+          stillPrevia ? "top-12" : "top-0"
+        }`}
+      >
         <div className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-5 py-3 sm:px-8 lg:px-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {categories.map((cat) => {
             const active = activeCat === cat;
@@ -459,7 +463,7 @@ export function PreviaPublicClient({
       </div>
 
       {/* Catalog */}
-      <main className="mx-auto w-full min-w-0 max-w-6xl space-y-8 break-words px-5 pb-40 pt-8 sm:px-8 lg:px-12">
+      <main className="mx-auto w-full min-w-0 max-w-6xl space-y-8 break-words px-5 pb-24 pt-8 sm:px-8 lg:px-12">
         <div className="mx-auto w-full max-w-3xl">
         <div className="mb-5 flex items-end justify-between gap-3">
           <div>
@@ -743,64 +747,6 @@ export function PreviaPublicClient({
         </div>
       ) : null}
 
-      {/* Floating glass conversion bar */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 px-5 sm:px-8 lg:px-12">
-        <div className="pointer-events-auto mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-2 break-words rounded-2xl border border-white/50 bg-white/70 p-3.5 shadow-[0_18px_50px_-18px_rgba(24,24,27,0.35)] ring-1 ring-zinc-900/5 backdrop-blur-xl sm:flex-row sm:items-center sm:gap-3 sm:p-4">
-          <div className="min-w-0 flex-1 break-words px-1">
-            <p className="text-[13px] font-semibold leading-snug text-[#18181B]">
-              Prévia Pronta · {priceBarLabel}
-            </p>
-            <p className="truncate text-[12px] leading-relaxed text-zinc-500">
-              Pix direto · pedidos reais
-              {afiliadoRef ? ` · ref ${afiliadoRef}` : ""}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {stillPrevia ? (
-              <button
-                type="button"
-                onClick={() => setEditorOpen(true)}
-                className="inline-flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-[#FAFAFA] px-3 text-[12px] font-semibold text-[#18181B] sm:px-3.5 sm:text-[13px]"
-              >
-                <Pencil className="size-3.5" aria-hidden />
-                ✏️ Personalizar Loja (Test Drive Grátis)
-              </button>
-            ) : null}
-            {cartCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => setCartOpen(true)}
-                className={`relative inline-flex h-12 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-[#FAFAFA] px-3 text-[#18181B] sm:px-3.5 ${cartPulseClass(cartPulse)}`}
-              >
-                <ShoppingBag className="size-5" strokeWidth={1.75} aria-hidden />
-                <span
-                  className="absolute -right-1 -top-1 inline-flex size-5 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                  style={{ background: accent }}
-                >
-                  {cartCount}
-                </span>
-              </button>
-            ) : null}
-            <button
-              type="button"
-              disabled={activating}
-              onClick={() => void handleAtivar()}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-[12px] font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60 sm:flex-none sm:px-5 sm:text-[13px]"
-              style={{ background: accent }}
-            >
-              {activating ? (
-                <Loader2
-                  className="size-4 animate-spin"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              ) : null}
-              {ctaPriceLabel}
-            </button>
-          </div>
-        </div>
-      </div>
-
       {saveToast ? (
         <div className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4">
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] font-semibold text-emerald-900 shadow-lg">
@@ -810,7 +756,7 @@ export function PreviaPublicClient({
       ) : null}
 
       {error ? (
-        <div className="fixed inset-x-0 bottom-28 z-40 px-5 sm:px-8 lg:px-12">
+        <div className="fixed inset-x-0 bottom-6 z-40 px-5 sm:px-8 lg:px-12">
           <div className="mx-auto max-w-3xl rounded-2xl bg-red-600 px-6 py-3 text-[13px] leading-relaxed text-white shadow-lg">
             {error}{" "}
             <Link
