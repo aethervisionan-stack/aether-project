@@ -1,0 +1,237 @@
+import type { Metadata, Viewport } from "next";
+import Link from "next/link";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import { VitrinePageShell, vt } from "@/components/saas/VitrineShell";
+
+const sans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-vt-sans",
+  display: "swap",
+});
+
+export const viewport: Viewport = {
+  themeColor: "#FAFAFA",
+  width: "device-width",
+  initialScale: 1,
+  colorScheme: "light",
+};
+
+export const metadata: Metadata = {
+  title: "Termos de Uso — Vitrine",
+  description:
+    "Termos de Uso da plataforma Vitrine (SaaS): regras de uso, proibições e conformidade LGPD/Asaas.",
+  alternates: { canonical: "/termos" },
+};
+
+const UPDATED = "7 de dezembro de 2026";
+
+export default function TermosPage() {
+  return (
+    <VitrinePageShell
+      fontClassName={`${sans.variable} font-[family-name:var(--font-vt-sans)]`}
+      active="criar"
+    >
+      <main className={`${vt.container} py-12 sm:py-16`}>
+        <article className="mx-auto max-w-3xl space-y-10">
+          <header className="space-y-3">
+            <p className="text-[13px] font-medium text-zinc-500">
+              Documento legal
+            </p>
+            <h1 className={vt.title}>Termos de Uso</h1>
+            <p className={vt.subtitle}>
+              Última atualização: {UPDATED}. Ao criar conta, assinar o plano ou
+              publicar uma loja/site na Vitrine, você concorda com estes Termos.
+            </p>
+          </header>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>1. Quem somos</h2>
+            <p>
+              A plataforma{" "}
+              <strong className="font-semibold text-zinc-900">
+                V I T R I N E
+              </strong>{" "}
+              (“Vitrine”, “nós”) é um software como serviço (SaaS) operado por{" "}
+              <strong className="font-semibold text-zinc-900">
+                GUILHERME CAMILO DA SILVA
+              </strong>
+              , CNPJ <strong className="font-semibold text-zinc-900">58.581.666/0001-XX</strong>{" "}
+              (últimos dígitos a confirmar), com sede em Bauru, SP — Brasil.
+              Oferecemos ferramentas de criação e hospedagem de sites e lojas
+              locais com IA, cobrança recorrente e integrações de pagamento
+              (incluindo Asaas/Pix).
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>2. Objeto do serviço</h2>
+            <p>
+              A Vitrine disponibiliza, sob assinatura mensal, recursos para
+              montar vitrines digitais, receber pedidos/pagamentos conforme as
+              integrações ativas e gerenciar conteúdo comercial lícito. O
+              serviço é prestado “como disponível”; melhorias e correções podem
+              ocorrer a qualquer momento sem alterar o valor do plano vigente,
+              salvo comunicação prévia quando a lei exigir.
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>3. Cadastro e elegibilidade</h2>
+            <p>
+              Você declara ter capacidade civil, informar dados verdadeiros
+              (incluindo CPF/CNPJ quando exigido para split ou KYC) e manter
+              credenciais em sigilo. Contas de terceiros sem autorização, ou
+              dados falsos, podem ser suspensas sem reembolso proporcional
+              quando houver má-fé.
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>4. Planos, cobrança e cancelamento</h2>
+            <p>
+              A assinatura é cobrada conforme o preço vigente na página de
+              contratação (preços de marketing e split de afiliados permanecem
+              os publicados no site). Atrasos podem interromper o acesso à loja
+              ou ao painel. O cancelamento encerra a renovação futura; valores
+              já pagos referentes ao ciclo em curso não são restituíveis, salvo
+              obrigação legal ou falha imputável à Vitrine.
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>
+              5. Uso permitido e responsabilidades do lojista
+            </h2>
+            <p>
+              Você é o único responsável pelo conteúdo da loja/site, preços,
+              estoque, entregas, atendimento ao consumidor final e cumprimento
+              de obrigações fiscais, sanitárias e consumeristas. A Vitrine não
+              intermediária a venda dos produtos físicos/serviços do lojista
+              perante o cliente final, salvo quando expressamente indicado por
+              uma integração específica.
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>
+              6. Atividades e conteúdos proibidos
+            </h2>
+            <p>
+              É expressamente vedado utilizar a Vitrine, seus pagamentos ou
+              afiliados para:
+            </p>
+            <ul className="list-disc space-y-2 pl-5">
+              <li>
+                Comercializar ou promover{" "}
+                <strong className="font-semibold text-zinc-900">
+                  bens ou serviços ilícitos
+                </strong>
+                , contrabando, produtos falsificados, armas sem autorização,
+                drogas, conteúdo sexual envolvendo menores ou qualquer atividade
+                criminosa;
+              </li>
+              <li>
+                Operar{" "}
+                <strong className="font-semibold text-zinc-900">
+                  jogos de azar, apostas, cassinos, rifas irregulares ou
+                  equivalentes
+                </strong>
+                , inclusive quando disfarçados de “entretenimento”;
+              </li>
+              <li>
+                Atividades{" "}
+                <strong className="font-semibold text-zinc-900">
+                  restritas ou vedadas pelo Banco Central do Brasil
+                </strong>
+                , por instituições de pagamento (incluindo Asaas) ou por normas
+                de prevenção à lavagem de dinheiro e financiamento ao terrorismo
+                — por exemplo, esquemas de pirâmide, “investimento garantido”
+                sem registro, câmbio irregular, crowdfunding não autorizado e
+                práticas de “mule accounts”;
+              </li>
+              <li>
+                Engenharia social, phishing, spam, malware, violação de
+                propriedade intelectual de terceiros ou coleta ilícita de dados.
+              </li>
+            </ul>
+            <p>
+              Violação desta cláusula autoriza suspensão imediata, denúncia às
+              autoridades e retenção de valores quando exigido por parceiros de
+              pagamento ou pela lei.
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>7. Pagamentos e Asaas</h2>
+            <p>
+              Cobranças e splits podem ser processados por provedores como
+              Asaas. Você autoriza o compartilhamento mínimo de dados cadastrais
+              e fiscais necessários ao KYC, à emissão de cobranças e à
+              prevenção de fraude. Regras do provedor (incluindo recusa de
+              contas de alto risco) integram estes Termos naquilo que se aplicar
+              ao seu uso.
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>8. Propriedade intelectual</h2>
+            <p>
+              Marca V I T R I N E, software, templates e materiais da plataforma
+              pertencem à Vitrine ou a licenciadores. O conteúdo que você
+              envia permanece seu; você concede licença limitada para
+              hospedá-lo, exibi-lo e processá-lo na prestação do serviço.
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>9. Privacidade</h2>
+            <p>
+              O tratamento de dados pessoais segue a{" "}
+              <Link
+                href="/privacidade"
+                className="font-medium text-zinc-900 underline underline-offset-2"
+              >
+                Política de Privacidade
+              </Link>{" "}
+              e a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>10. Limitação de responsabilidade</h2>
+            <p>
+              Na máxima extensão permitida pela lei brasileira, a Vitrine não
+              responde por lucros cessantes, perda de chance, indisponibilidade
+              de terceiros (DNS, gateways, mapas, IA) ou danos indiretos. Em
+              qualquer caso, a responsabilidade agregada fica limitada ao valor
+              pago por você à Vitrine nos 3 (três) meses anteriores ao evento,
+              ressalvados casos de dolo ou culpa grave.
+            </p>
+          </section>
+
+          <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
+            <h2 className={vt.sectionTitle}>11. Alterações e foro</h2>
+            <p>
+              Podemos atualizar estes Termos publicando a nova versão nesta
+              página. O uso continuado após a data de atualização constitui
+              aceite, quando a lei permitir. Fica eleito o foro da comarca de
+              Bauru/SP, com renúncia a qualquer outro, por mais privilegiado que
+              seja, salvo competência legal imperativa do consumidor.
+            </p>
+          </section>
+
+          <p className="text-[13px] text-zinc-500">
+            Dúvidas: use o canal de suporte indicado no painel ou na home.{" "}
+            <Link
+              href="/privacidade"
+              className="font-medium text-zinc-700 underline underline-offset-2"
+            >
+              Ver Política de Privacidade
+            </Link>
+            .
+          </p>
+        </article>
+      </main>
+    </VitrinePageShell>
+  );
+}

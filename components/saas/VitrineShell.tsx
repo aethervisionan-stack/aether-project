@@ -149,13 +149,42 @@ export function VitrineShellFooter() {
   const year = new Date().getFullYear();
   return (
     <footer className="mt-auto border-t border-zinc-200/70 bg-white/70 backdrop-blur-xl">
-      <div
-        className={`${vt.footer} flex flex-col gap-3 py-8 sm:flex-row sm:items-center sm:justify-between`}
-      >
-        <VitrineLogo size="sm" href="/" />
-        <p className="text-[12px] text-zinc-500">
-          © {year} Vitrine · Sites e lojas locais com IA
-        </p>
+      <div className={`${vt.footer} flex flex-col gap-5 py-10`}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-2">
+            <VitrineLogo size="sm" href="/" />
+            <p className="text-[12px] leading-relaxed text-zinc-500">
+              © {year} V I T R I N E · 58.581.666 GUILHERME CAMILO DA SILVA
+            </p>
+            <p className="text-[12px] leading-relaxed text-zinc-500">
+              CNPJ 58.581.666/0001-XX
+              <span className="text-zinc-400">
+                {" "}
+                (últimos dígitos a confirmar)
+              </span>
+            </p>
+            <p className="text-[12px] leading-relaxed text-zinc-500">
+              Bauru, SP — Brasil
+            </p>
+          </div>
+          <nav
+            aria-label="Documentos legais"
+            className="flex flex-wrap items-center gap-x-5 gap-y-2"
+          >
+            <Link
+              href="/termos"
+              className="text-[13px] font-medium text-zinc-600 transition hover:text-zinc-900"
+            >
+              Termos
+            </Link>
+            <Link
+              href="/privacidade"
+              className="text-[13px] font-medium text-zinc-600 transition hover:text-zinc-900"
+            >
+              Privacidade
+            </Link>
+          </nav>
+        </div>
       </div>
     </footer>
   );
