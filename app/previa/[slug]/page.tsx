@@ -9,7 +9,12 @@ import {
   SITE_OG_IMAGE_SIZE,
   resolveSiteShareImage,
 } from "@/lib/saas/site-og";
-import { SITE_NAME } from "@/lib/site";
+import {
+  isActiveStoreStatus,
+  localBusinessJsonLdScript,
+  storeDescription,
+} from "@/lib/saas/store-seo";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { withContentDefaults } from "@/lib/saas/types";
 
 const display = Newsreader({
@@ -40,10 +45,11 @@ export async function generateMetadata({
     cidade: site.cidade,
     estilo: site.estilo,
   });
-  const title = `Prévia · ${site.nome_empresa}`;
-  const description =
-    content.subheadline ||
-    `Prévia demonstrativa de ${site.nome_empresa} montada na Vitrine.`;
+  const active = isActiveStoreStatus(site.status_pagamento);
+  const title = active
+    ? `${site.nome_empresa} em ${site.cidade}`
+    : `Prévia · ${site.nome_empresa} em ${site.cidade}`;
+  const description = storeDescription(site);
   const image =
     resolveSiteShareImage({
       imagens_urls: site.imagens_urls,
@@ -53,13 +59,15 @@ export async function generateMetadata({
     url: image,
     width: SITE_OG_IMAGE_SIZE.width,
     height: SITE_OG_IMAGE_SIZE.height,
-    alt: `${site.nome_empresa} — prévia Vitrine`,
+    alt: `${site.nome_empresa} — ${site.cidade}`,
   };
 
   return {
     title,
     description,
-    robots: { index: false, follow: false },
+    robots: active
+      ? { index: true, follow: true }
+      : { index: false, follow: false },
     openGraph: {
       title,
       description,
@@ -67,6 +75,7 @@ export async function generateMetadata({
       type: "website",
       siteName: SITE_NAME,
       images: [ogImage],
+      url: `${SITE_URL}/previa/${slug}`,
     },
     twitter: {
       card: "summary_large_image",
@@ -82,11 +91,20 @@ export default async function PreviaSlugPage({ params }: PageProps) {
   const site = await loadPreviaBySlug(slug);
   if (!site) notFound();
 
+  const jsonLd = localBusinessJsonLdScript(
+    site,
+    `${SITE_URL}/previa/${slug}`,
+  );
+
   return (
     <div
       lang="pt-BR"
       className={`${display.variable} ${sans.variable} min-h-dvh overflow-x-hidden bg-[#FAFAFA] font-[family-name:var(--font-vt-sans)] text-[#18181B] antialiased`}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
       <Suspense fallback={null}>
         <AfiliadoRefCapture />
         <PreviaPublicClient initialSite={site} />

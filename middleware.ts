@@ -3,7 +3,7 @@ import { extractVitrineappSubdomainSlug } from "@/lib/saas/domain";
 
 /**
  * Host-based storefront routing:
- *   {slug}.vitrineapp.com.br/*  →  internal rewrite /site/{slug}/*
+ *   {slug}.vitrineapp.com.br/*  →  internal rewrite /loja/{slug}/*
  * Browser URL stays on the subdomain. Skips apex, www, and pure *.vercel.app.
  */
 export function middleware(request: NextRequest) {
@@ -21,6 +21,7 @@ export function middleware(request: NextRequest) {
     pathname.startsWith("/api") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/site/") ||
+    pathname.startsWith("/loja/") ||
     pathname.startsWith("/favicon") ||
     pathname.startsWith("/robots") ||
     pathname.startsWith("/sitemap") ||
@@ -31,7 +32,7 @@ export function middleware(request: NextRequest) {
 
   const url = request.nextUrl.clone();
   const suffix = pathname === "/" ? "" : pathname;
-  url.pathname = `/site/${encodeURIComponent(slug)}${suffix}`;
+  url.pathname = `/loja/${encodeURIComponent(slug)}${suffix}`;
   // Preserve query string explicitly (clone keeps search, but be explicit).
   url.search = search;
   return NextResponse.rewrite(url);

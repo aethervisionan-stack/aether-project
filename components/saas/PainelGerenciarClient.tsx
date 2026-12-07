@@ -25,11 +25,29 @@ import {
 } from "@/components/saas/PersonalizarVisual";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
+import { VITRINEAPP_ROOT_DOMAIN } from "@/lib/saas/domain";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
   withContentDefaults,
   type SiteRecord,
 } from "@/lib/saas/types";
+
+function isOwnedComBrDomain(dominio: string): boolean {
+  const host = String(dominio || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .split("/")[0]
+    .split(":")[0];
+  if (!host.endsWith(".com.br")) return false;
+  if (
+    host === VITRINEAPP_ROOT_DOMAIN ||
+    host.endsWith(`.${VITRINEAPP_ROOT_DOMAIN}`)
+  ) {
+    return false;
+  }
+  return true;
+}
 
 type MeResponse = {
   site?: SiteRecord | null;
@@ -713,6 +731,48 @@ export function PainelGerenciarClient() {
               Horários
             </button>
           </div>
+        </section>
+
+        {/* SEO Local — discreet, always-on notice */}
+        <section className="rounded-2xl border border-zinc-200/70 bg-[#F8F8FA] px-5 py-4 sm:px-6">
+          <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
+            SEO Local
+          </p>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-600">
+            Ativado automaticamente — sua loja já publica nome, cidade, telefone
+            e cardápio em dados estruturados (Schema.org) para o Google.
+          </p>
+          {isActive && isOwnedComBrDomain(current.dominio) ? (
+            <div className="mt-3 border-t border-zinc-200/80 pt-3">
+              <p className="text-[12px] font-medium text-zinc-700">
+                Google Search Console · domínio .com.br
+              </p>
+              <ol className="mt-2 list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-zinc-500">
+                <li>
+                  Abra{" "}
+                  <a
+                    href="https://search.google.com/search-console"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2 hover:text-zinc-800"
+                  >
+                    Search Console
+                  </a>{" "}
+                  e adicione a propriedade{" "}
+                  <span className="font-mono text-zinc-700">
+                    {current.dominio}
+                  </span>
+                  .
+                </li>
+                <li>Verifique por DNS (Registro.br) ou meta tag HTML.</li>
+                <li>
+                  Em Sitemaps, envie{" "}
+                  <span className="font-mono text-zinc-700">/sitemap.xml</span>{" "}
+                  do domínio da plataforma.
+                </li>
+              </ol>
+            </div>
+          ) : null}
         </section>
 
         {/* Base: assinatura / domínio */}
