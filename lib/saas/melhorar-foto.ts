@@ -100,7 +100,7 @@ Requirements:
 - Soft professional studio lighting, shallow depth of field
 - Clean dark charcoal or soft neutral backdrop (no clutter, no text, no logos, no watermarks)
 - Appetizing color, crisp texture, high-end food photography
-- Square-ish composition suitable for a digital menu card
+- Landscape 4:3 composition suitable for a digital menu card
 - Photorealistic only — do not invent extra garnish that changes the dish
 Return ONLY the enhanced image.`;
 }
@@ -146,16 +146,19 @@ export async function sharpHdStudioPipeline(
   const meta = await sharp(input).rotate().metadata().catch(() => null);
   const width = Math.max(meta?.width || 1024, 1024);
   const height = Math.max(meta?.height || 1024, 1024);
-  // Cap at 2048 on the long edge (Lanczos3 upscale)
+  // Cap at 2048 on the long edge; cover to landscape 4:3 menu card
   const edge = Math.min(Math.max(width, height, 1600), 2048);
+  const outW = edge;
+  const outH = Math.round((edge * 3) / 4);
   const preferWebp = opts?.preferWebp !== false;
 
   const base = sharp(input)
     .rotate()
     .resize({
-      width: edge,
-      height: edge,
-      fit: "inside",
+      width: outW,
+      height: outH,
+      fit: "cover",
+      position: "centre",
       withoutEnlargement: false,
       kernel: sharp.kernel.lanczos3,
     })
@@ -182,8 +185,9 @@ export async function sharpHdStudioPipeline(
   } catch {
     const buffer = await sharp(input)
       .rotate()
-      .resize(2048, 2048, {
-        fit: "inside",
+      .resize(2048, Math.round((2048 * 3) / 4), {
+        fit: "cover",
+        position: "centre",
         withoutEnlargement: false,
         kernel: sharp.kernel.lanczos3,
       })
@@ -284,7 +288,7 @@ Requirements:
 - Soft professional studio lighting, shallow depth of field
 - Clean neutral backdrop (no clutter, no text, no logos, no watermarks)
 - Appetizing color, crisp texture, high-end food photography
-- Square-ish composition suitable for a digital menu card
+- Landscape 4:3 composition suitable for a digital menu card
 Return ONLY the image.`;
 }
 

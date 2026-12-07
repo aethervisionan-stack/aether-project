@@ -8,6 +8,7 @@ export const maxDuration = 60;
 /**
  * Clone competitor menu into a Vitrine prévia.
  * Never returns HTTP 500 — soft-falls back with a usable payload when possible.
+ * Accepts URL and/or rawMenuText (Ctrl+A/Ctrl+C paste).
  */
 export async function POST(request: Request) {
   try {
@@ -31,17 +32,29 @@ export async function POST(request: Request) {
       setupFee?: number | string;
       setup_fee?: number | string;
       customMonthlyPrice?: number | string;
-      /** Optional pasted menu when the live site blocks Jina. */
+      /** Pasted menu when the live site blocks Jina/fetch. */
       cardapioTexto?: string;
       menuPaste?: string;
+      rawMenuText?: string;
     };
 
+    const rawMenuText = String(
+      body.rawMenuText || body.cardapioTexto || body.menuPaste || "",
+    ).trim();
     const concorrenteUrl = String(
       body.concorrenteUrl || body.url || "",
     ).trim();
-    if (!concorrenteUrl) {
+
+    if (!concorrenteUrl && rawMenuText.length < 40) {
       return NextResponse.json(
-        { error: "concorrenteUrl é obrigatória.", ok: false },
+        {
+          error:
+            "Informe concorrenteUrl ou cole o cardápio (rawMenuText, mín. 40 chars).",
+          ok: false,
+          needsPaste: true,
+          pasteHint:
+            "Abra o cardápio → Ctrl+A → Ctrl+C → cole em 📋 Colar Cardápio.",
+        },
         { status: 400 },
       );
     }
@@ -50,7 +63,7 @@ export async function POST(request: Request) {
       const result = await clonarConcorrente({
         userId: user.id,
         email: user.email || "",
-        concorrenteUrl,
+        concorrenteUrl: concorrenteUrl || undefined,
         nome: String(body.nome || "").trim() || undefined,
         cidade: String(body.cidade || "").trim() || undefined,
         telefoneWhatsapp:
@@ -63,9 +76,8 @@ export async function POST(request: Request) {
         manterFotosReais: body.manterFotosReais !== false,
         domainType: body.domainType,
         setupFee: body.setupFee ?? body.setup_fee,
-        cardapioTexto:
-          String(body.cardapioTexto || body.menuPaste || "").trim() ||
-          undefined,
+        cardapioTexto: rawMenuText || undefined,
+        rawMenuText: rawMenuText || undefined,
       });
 
       return NextResponse.json({
@@ -77,6 +89,8 @@ export async function POST(request: Request) {
         nomeEmpresa: result.nomeEmpresa,
         bannerUrl: result.bannerUrl || null,
         importSummary: result.importSummary || null,
+        needsPaste: Boolean(result.needsPaste),
+        pasteHint: result.pasteHint || null,
       });
     } catch (err) {
       const message =
@@ -90,7 +104,8 @@ export async function POST(request: Request) {
         const result = await clonarConcorrente({
           userId: user.id,
           email: user.email || "",
-          concorrenteUrl: "https://example.com/cardapio-fallback",
+          concorrenteUrl:
+            concorrenteUrl || "https://example.com/cardapio-fallback",
           nome: fallbackNome,
           cidade: String(body.cidade || "").trim() || undefined,
           telefoneWhatsapp:
@@ -102,9 +117,8 @@ export async function POST(request: Request) {
           refCode: String(body.refCode || "").trim() || undefined,
           domainType: body.domainType,
           setupFee: body.setupFee ?? body.setup_fee,
-          cardapioTexto:
-            String(body.cardapioTexto || body.menuPaste || "").trim() ||
-            undefined,
+          cardapioTexto: rawMenuText || undefined,
+          rawMenuText: rawMenuText || undefined,
         });
         return NextResponse.json({
           ok: true,
@@ -117,6 +131,10 @@ export async function POST(request: Request) {
           nomeEmpresa: result.nomeEmpresa,
           bannerUrl: result.bannerUrl || null,
           importSummary: result.importSummary || null,
+          needsPaste: Boolean(result.needsPaste) || !rawMenuText,
+          pasteHint:
+            result.pasteHint ||
+            "Site bloqueou o clone. Cole o cardápio com Ctrl+A / Ctrl+C.",
         });
       } catch (inner) {
         const innerMsg =
@@ -128,6 +146,9 @@ export async function POST(request: Request) {
             previewUrl: null,
             whatsappLink: null,
             itensExtraidosCount: 0,
+            needsPaste: true,
+            pasteHint:
+              "Abra o cardápio → Ctrl+A → Ctrl+C → cole em 📋 Colar Cardápio.",
           },
           { status: 200 },
         );
@@ -143,6 +164,7 @@ export async function POST(request: Request) {
         previewUrl: null,
         whatsappLink: null,
         itensExtraidosCount: 0,
+        needsPaste: true,
       },
       { status: 200 },
     );

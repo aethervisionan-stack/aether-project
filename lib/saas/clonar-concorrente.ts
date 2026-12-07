@@ -36,9 +36,15 @@ export type ClonarConcorrenteResult = {
   previaSlug: string;
   nomeEmpresa: string;
   bannerUrl?: string;
+  /**
+   * True when live fetch was blocked/empty and paste would unlock a fuller catalog.
+   * UI should switch to 📋 Colar Cardápio.
+   */
+  needsPaste?: boolean;
+  pasteHint?: string;
   /** Import summary for UI step 3 */
   importSummary?: {
-    fonte: "gemini_grounded" | "gemini" | "json_ld" | "inferido";
+    fonte: "gemini_grounded" | "gemini" | "json_ld" | "inferido" | "paste";
     comFotoReal: number;
     comFotoGerada: number;
     bannerOk: boolean;
@@ -222,7 +228,11 @@ export function upgradeCdnUrlToMaxRes(rawUrl: string): string {
   }
 }
 
-/** Lanczos3 upscale ~1920/2048 + sharpen/modulate/normalize → WebP/JPEG 96%. */
+/** Menu card aspect — landscape 4:3 for dish-matched HD photos. */
+const PHOTO_ASPECT_W = 4;
+const PHOTO_ASPECT_H = 3;
+
+/** Lanczos3 restore → cover 4:3 ~1920×1440 + sharpen/modulate → WebP/JPEG 96%. */
 async function sharpPixelRestore(input: Buffer): Promise<{
   buffer: Buffer;
   mimeType: string;
@@ -234,13 +244,16 @@ async function sharpPixelRestore(input: Buffer): Promise<{
     Math.max(longEdge, PHOTO_EDGE_TARGET),
     PHOTO_EDGE_MAX,
   );
+  const width = edge;
+  const height = Math.round((edge * PHOTO_ASPECT_H) / PHOTO_ASPECT_W);
 
   const base = sharp(input)
     .rotate()
     .resize({
-      width: edge,
-      height: edge,
-      fit: "inside",
+      width,
+      height,
+      fit: "cover",
+      position: "centre",
       withoutEnlargement: false,
       kernel: sharp.kernel.lanczos3,
     })
@@ -258,12 +271,17 @@ async function sharpPixelRestore(input: Buffer): Promise<{
       .toBuffer();
     return { buffer, mimeType: "image/webp", ext: "webp" };
   } catch {
+    const fallbackW = PHOTO_EDGE_MAX;
+    const fallbackH = Math.round(
+      (PHOTO_EDGE_MAX * PHOTO_ASPECT_H) / PHOTO_ASPECT_W,
+    );
     const buffer = await sharp(input)
       .rotate()
       .resize({
-        width: PHOTO_EDGE_MAX,
-        height: PHOTO_EDGE_MAX,
-        fit: "inside",
+        width: fallbackW,
+        height: fallbackH,
+        fit: "cover",
+        position: "centre",
         withoutEnlargement: false,
         kernel: sharp.kernel.lanczos3,
       })
@@ -274,6 +292,44 @@ async function sharpPixelRestore(input: Buffer): Promise<{
       .toBuffer();
     return { buffer, mimeType: "image/jpeg", ext: "jpg" };
   }
+}
+
+/** Count non-whitespace useful characters in a fetch/Jina body. */
+export function countUsefulChars(text: string): number {
+  return String(text || "")
+    .replace(/\s+/g, " ")
+    .trim().length;
+}
+
+/**
+ * Discard Jina/direct-fetch bodies that are CAPTCHA/403 walls or too thin
+ * to extract a real cardápio (<200 useful chars).
+ */
+export function isBlockedOrUselessFetchBody(text: string): boolean {
+  const raw = String(text || "");
+  if (countUsefulChars(raw) < 200) return true;
+  if (/Target URL returned error/i.test(raw)) return true;
+  if (/Access Denied/i.test(raw)) return true;
+  if (/Just a moment(?:\.\.\.|…|\s|$)/i.test(raw)) return true;
+  if (
+    /\b403\b/.test(raw) &&
+    /(?:forbidden|access|denied|error|blocked|unauthorized|cloudflare|captcha)/i.test(
+      raw,
+    )
+  ) {
+    return true;
+  }
+  if (/HTTP\s*403|status(?:\s*code)?\s*[:\s]*403|error\s*403/i.test(raw)) {
+    return true;
+  }
+  if (
+    /cf-browser-verification|challenge-platform|Attention Required|Enable JavaScript and cookies/i.test(
+      raw,
+    )
+  ) {
+    return true;
+  }
+  return false;
 }
 
 async function fetchImageBuffer(url: string): Promise<Buffer | null> {
@@ -601,6 +657,7 @@ function scrapeCompetitorPage(html: string, pageUrl: string): ScrapedPage {
 /**
  * JS-rendered pages via Jina Reader — returns markdown/text of the live DOM.
  * `https://r.jina.ai/${encodeURIComponent(url)}` · 12s timeout.
+ * Throws when the body is a 403/CAPTCHA wall or <200 useful chars.
  */
 async function fetchCompetitorViaJina(url: string): Promise<string> {
   const jinaUrl = `https://r.jina.ai/${encodeURIComponent(url)}`;
@@ -620,8 +677,42 @@ async function fetchCompetitorViaJina(url: string): Promise<string> {
       throw new Error(`Jina Reader falhou (${res.status}).`);
     }
     const text = await res.text();
-    if (!String(text || "").trim()) {
-      throw new Error("Jina Reader retornou vazio.");
+    if (isBlockedOrUselessFetchBody(text)) {
+      throw new Error(
+        "Jina body descartado (403 / Access Denied / CAPTCHA / thin).",
+      );
+    }
+    return text.slice(0, 220_000);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Direct HTML fetch fallback — same 403/thin discard as Jina.
+ */
+async function fetchCompetitorDirect(url: string): Promise<string> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      redirect: "follow",
+      headers: {
+        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+        "User-Agent":
+          "Mozilla/5.0 (compatible; VitrineCloner/1.0; +parceiros)",
+        "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
+      },
+    });
+    if (!res.ok) {
+      throw new Error(`Fetch direto falhou (${res.status}).`);
+    }
+    const text = await res.text();
+    if (isBlockedOrUselessFetchBody(text)) {
+      throw new Error(
+        "Fetch body descartado (403 / Access Denied / CAPTCHA / thin).",
+      );
     }
     return text.slice(0, 220_000);
   } finally {
@@ -730,6 +821,8 @@ async function geminiExtractMenu(opts: {
   ldItems: MenuItemExtraido[];
   /** Prefer googleSearch grounding on URL/slug when HTML is thin. */
   withSearch?: boolean;
+  /** Pasted Ctrl+A/Ctrl+C cardápio — full catalog, no invent. */
+  pasteMode?: boolean;
 }): Promise<{
   nomeEmpresa: string;
   telefone?: string;
@@ -743,7 +836,7 @@ async function geminiExtractMenu(opts: {
   if (isPlaceholderKey(apiKey)) return null;
 
   const ai = new GoogleGenAI({ apiKey: apiKey! });
-  const snippet = opts.htmlOrText.slice(0, 24_000);
+  const snippet = opts.htmlOrText.slice(0, opts.pasteMode ? 60_000 : 24_000);
   const imageList = opts.images.slice(0, 20).join("\n");
   const ldHint = opts.ldItems
     .slice(0, 12)
@@ -761,6 +854,17 @@ async function geminiExtractMenu(opts: {
     /* ignore */
   }
 
+  const pasteRules = opts.pasteMode
+    ? `
+MODO COLAR CARDÁPIO (Ctrl+A / Ctrl+C):
+- O texto abaixo é o cardápio colado pelo parceiro (fonte primária).
+- Extraia o catálogo COMPLETO: todas as categorias e TODOS os pratos/produtos com preço.
+- Não limite a 10–25 itens — devolva a lista inteira (máx. ${MAX_ITENS}).
+- Preserve nomes e preços exatamente como no texto; não invente itens ausentes.
+- Agrupe por categoria quando o texto indicar seções.
+`
+    : "";
+
   const prompt = `Extraia o cardápio/catálogo deste cardápio digital concorrente.
 
 URL: ${opts.url}
@@ -768,15 +872,15 @@ Slug/path: ${slugHint || "(n/a)"}
 Nome sugerido: ${opts.nomeHint || ""}
 Cidade: ${opts.cidade || ""}
 Banner candidato: ${opts.bannerUrl || ""}
-
-${opts.withSearch ? "Use googleSearch para enriquecer o cardápio real desta loja (URL/slug) quando o HTML estiver incompleto.\n" : ""}
+${pasteRules}
+${opts.withSearch && !opts.pasteMode ? "Use googleSearch para enriquecer o cardápio real desta loja (URL/slug) quando o HTML estiver incompleto.\n" : ""}
 Itens JSON-LD já detectados:
 ${ldHint || "(nenhum)"}
 
 Imagens encontradas na página (use URLs reais quando casarem com o prato):
 ${imageList || "(nenhuma)"}
 
-Conteúdo (og / ld+json / __NEXT_DATA__ / texto):
+Conteúdo (og / ld+json / __NEXT_DATA__ / texto colado):
 ${snippet}
 
 Devolva APENAS JSON:
@@ -798,10 +902,10 @@ Devolva APENAS JSON:
 }
 
 Regras:
-- preco NUMBER em BRL com valor real quando aparecer (ex.: 29.9). Não invente preços se o HTML tiver preço.
+- preco NUMBER em BRL com valor real quando aparecer (ex.: 29.9). Não invente preços se o texto/HTML tiver preço.
 - Aceite menus de ifood.com.br, 99food.com, anota.ai, goomer.app e similares.
 - Importe TODOS os produtos/itens reais do cardápio (lista completa — não limite a 10–25). Máximo prático ${MAX_ITENS}.
-- Se o HTML estiver incompleto, use googleSearch/grounding para completar o cardápio real; só invente itens plausíveis se a loja for inacessível.
+- ${opts.pasteMode ? "No modo colar, priorize o texto colado; googleSearch só para nome/cidade da loja se faltar." : "Se o HTML estiver incompleto, use googleSearch/grounding para completar o cardápio real; só invente itens plausíveis se a loja for inacessível."}
 - imagemUrl: URL http(s) da foto do prato quando disponível nas imagens/ld+json; senão "". Prefira a URL de maior resolução.
 - bannerUrl: URL da faixa/capa da loja (og:image ou hero) quando houver.
 - nicho: restaurante|delivery|pizza|hamburguer|cafe|padaria|loja (ou o mais próximo).
@@ -810,7 +914,7 @@ Regras:
 
   const runOnce = async (withSearch: boolean) => {
     const config: Record<string, unknown> = {
-      temperature: 0.3,
+      temperature: opts.pasteMode ? 0.2 : 0.3,
       maxOutputTokens: 8192,
     };
     // googleSearch grounding cannot combine with responseMimeType json
@@ -848,7 +952,27 @@ Regras:
   };
 
   try {
-    // Prefer grounded search when HTML is thin or caller asked for it.
+    if (opts.pasteMode) {
+      // Paste is authoritative — JSON mode first for full catalog; optional light search.
+      try {
+        const fromPaste = await runOnce(false);
+        if (fromPaste && fromPaste.itens.length > 0) return fromPaste;
+      } catch (err) {
+        console.warn(
+          "[clonar-concorrente] Gemini paste JSON falhou, retry search:",
+          err instanceof Error ? err.message : err,
+        );
+      }
+      try {
+        const groundedPaste = await runOnce(true);
+        if (groundedPaste && groundedPaste.itens.length > 0) return groundedPaste;
+      } catch {
+        /* fall through */
+      }
+      return null;
+    }
+
+    // Prefer grounded search when HTML is thin / blocked / caller asked for it.
     const thinHtml =
       opts.withSearch === true ||
       opts.htmlOrText.length < 2_500 ||
@@ -934,15 +1058,18 @@ function waDigits(phone: string): string {
 
 /** Cap Gemini dish generations per clone so missing items stay fast. */
 const GEMINI_DISH_PHOTO_LIMIT = 5;
+/** Paste-mode full catalog gets a larger dish-photo budget. */
+const GEMINI_DISH_PHOTO_LIMIT_PASTE = 12;
 
 async function applyGastronomicFallbacks(
   itens: MenuItemExtraido[],
   nicho: string,
   pageImages: string[],
   manterFotosReais = true,
+  dishPhotoLimit = GEMINI_DISH_PHOTO_LIMIT,
 ): Promise<MenuItemExtraido[]> {
   let pageIdx = 0;
-  let geminiBudget = GEMINI_DISH_PHOTO_LIMIT;
+  let geminiBudget = dishPhotoLimit;
   const out: MenuItemExtraido[] = [];
 
   for (const item of itens) {
@@ -1003,7 +1130,7 @@ async function applyGastronomicFallbacks(
 export async function clonarConcorrente(opts: {
   userId: string;
   email?: string;
-  concorrenteUrl: string;
+  concorrenteUrl?: string;
   nome?: string;
   cidade?: string;
   telefoneWhatsapp?: string;
@@ -1019,11 +1146,21 @@ export async function clonarConcorrente(opts: {
   /**
    * Optional pasted cardápio text when the site blocks Jina/fetch
    * (iFood SPA walls, CAPTCHA, geo-blocks, etc.).
+   * Aliases: rawMenuText / menuPaste (API).
    */
   cardapioTexto?: string;
+  rawMenuText?: string;
 }): Promise<ClonarConcorrenteResult> {
+  const pastedMenu = String(
+    opts.rawMenuText || opts.cardapioTexto || "",
+  ).trim();
+  const pasteMode = pastedMenu.length >= 40;
+
   let url = String(opts.concorrenteUrl || "").trim();
-  if (!url) throw new Error("Informe a URL do concorrente.");
+  if (!url && pasteMode) {
+    url = "https://cardapio.local/colar";
+  }
+  if (!url) throw new Error("Informe a URL do concorrente ou cole o cardápio.");
   if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
 
   try {
@@ -1034,8 +1171,11 @@ export async function clonarConcorrente(opts: {
   }
 
   const nomeHint =
-    String(opts.nome || "").trim() || guessNomeFromUrl(url) || "Loja clonada";
-  const pastedMenu = String(opts.cardapioTexto || "").trim();
+    String(opts.nome || "").trim() ||
+    (url.includes("cardapio.local")
+      ? "Loja clonada"
+      : guessNomeFromUrl(url)) ||
+    "Loja clonada";
 
   let scraped: ScrapedPage = {
     title: "",
@@ -1047,11 +1187,14 @@ export async function clonarConcorrente(opts: {
     nextDataSnippet: "",
     plain: "",
   };
+  let fetchBlocked = false;
+  const skipLiveFetch = pasteMode && url.includes("cardapio.local");
 
-  try {
-    const raw = await fetchCompetitorViaJina(url);
-    // Jina returns markdown/text of the JS-rendered page; still try HTML scrape
-    // when the payload looks like markup, else treat as plain.
+  const applyRawBody = (raw: string) => {
+    if (isBlockedOrUselessFetchBody(raw)) {
+      fetchBlocked = true;
+      return false;
+    }
     if (/<\/?[a-z][\s\S]*>/i.test(raw.slice(0, 4_000))) {
       scraped = scrapeCompetitorPage(raw, url);
     } else {
@@ -1066,19 +1209,59 @@ export async function clonarConcorrente(opts: {
         plain: raw.slice(0, 40_000),
       };
     }
-  } catch (err) {
-    console.warn(
-      "[clonar-concorrente] Jina fetch falhou, inferindo:",
-      err instanceof Error ? err.message : err,
-    );
+    return countUsefulChars(scraped.plain) >= 200 || scraped.ldItems.length > 0;
+  };
+
+  if (!skipLiveFetch) {
+    try {
+      const raw = await fetchCompetitorViaJina(url);
+      applyRawBody(raw);
+    } catch (err) {
+      fetchBlocked = true;
+      console.warn(
+        "[clonar-concorrente] Jina fetch descartado/falhou:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+
+    if (isBlockedOrUselessFetchBody(scraped.plain) && scraped.ldItems.length === 0) {
+      scraped = {
+        title: "",
+        description: "",
+        ogImage: "",
+        bannerUrl: "",
+        images: [],
+        ldItems: [],
+        nextDataSnippet: "",
+        plain: "",
+      };
+      fetchBlocked = true;
+      try {
+        const rawDirect = await fetchCompetitorDirect(url);
+        applyRawBody(rawDirect);
+      } catch (err) {
+        fetchBlocked = true;
+        console.warn(
+          "[clonar-concorrente] Fetch direto descartado/falhou:",
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
   }
 
   if (pastedMenu) {
     scraped = {
       ...scraped,
-      plain: [pastedMenu, scraped.plain].filter(Boolean).join("\n\n").slice(0, 40_000),
+      plain: [pastedMenu, scraped.plain]
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(0, 60_000),
     };
   }
+
+  const liveThin =
+    fetchBlocked ||
+    (countUsefulChars(scraped.plain) < 200 && scraped.ldItems.length === 0);
 
   const gemini =
     (await geminiExtractMenu({
@@ -1092,11 +1275,12 @@ export async function clonarConcorrente(opts: {
       images: scraped.images,
       bannerUrl: scraped.bannerUrl,
       ldItems: scraped.ldItems,
-      withSearch: true,
+      withSearch: !pasteMode || liveThin,
+      pasteMode,
     })) || null;
 
   const inferred = inferMenuFromText(
-    scraped.plain || nomeHint,
+    scraped.plain || pastedMenu || nomeHint,
     scraped.title || nomeHint,
     scraped.images,
   );
@@ -1106,7 +1290,11 @@ export async function clonarConcorrente(opts: {
     "inferido";
   if (gemini && gemini.itens.length > 0) {
     itens = gemini.itens;
-    fonte = gemini.grounded ? "gemini_grounded" : "gemini";
+    fonte = pasteMode
+      ? "paste"
+      : gemini.grounded
+        ? "gemini_grounded"
+        : "gemini";
   } else if (scraped.ldItems.length > 0) {
     itens = scraped.ldItems;
     fonte = "json_ld";
@@ -1114,6 +1302,14 @@ export async function clonarConcorrente(opts: {
     itens = inferred.itens;
     fonte = "inferido";
   }
+
+  const needsPaste =
+    !pasteMode &&
+    liveThin &&
+    (fonte === "inferido" || itens.length < 4);
+  const pasteHint = needsPaste
+    ? "Site bloqueou o clone (403/CAPTCHA). Abra o cardápio → Ctrl+A → Ctrl+C → cole em 📋 Colar Cardápio."
+    : undefined;
 
   // Merge LD imagemUrl when Gemini left empty.
   if (scraped.ldItems.length > 0) {
@@ -1148,6 +1344,7 @@ export async function clonarConcorrente(opts: {
     nichoId,
     scraped.images.map(upgradeCdnUrlToMaxRes),
     opts.manterFotosReais !== false,
+    pasteMode ? GEMINI_DISH_PHOTO_LIMIT_PASTE : GEMINI_DISH_PHOTO_LIMIT,
   );
 
   // Parallel Lanczos3 restore → Supabase Storage (Promise.allSettled).
@@ -1254,6 +1451,8 @@ export async function clonarConcorrente(opts: {
     previaSlug: previa.slug,
     nomeEmpresa: previa.nome_empresa,
     bannerUrl,
+    needsPaste: needsPaste || undefined,
+    pasteHint,
     importSummary: {
       fonte,
       comFotoReal,
