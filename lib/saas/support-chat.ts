@@ -19,7 +19,7 @@ export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o assistente oficial de vend
 - Loja Completa: o cliente paga no site via Pix; o lojista já recebe o pedido pago (split Asaas).
 
 ## Preços (sempre informe assim)
-- Venda direta (sem afiliado): ativação R$ 150 (inclui domínio .com.br + 1º mês).
+- Venda direta (sem afiliado): Plano 1 subdomínio R$ 100 hoje + R$ 70/mês após 30 dias; Plano 2 domínio .com.br R$ 300 hoje + R$ 70/mês após 30 dias. SEO Google GRÁTIS, Pix, 0% comissão; manutenção/atualizações no R$ 70.
 - Via parceiro/afiliado (?ref=): ativação R$ 200 — "Ativação + Domínio .com.br (1º Ano Incluso) + Suporte Especializado"; R$ 150 vão de comissão Pix ao parceiro e R$ 50 cobrem domínio/taxas da plataforma.
 - Depois: R$ 70/mês (R$ 50 plataforma + R$ 20 comissão recorrente eterna ao afiliado por loja ativa), com 30 dias de trial na assinatura após a ativação (conforme checkout Stripe). Sem taxa por pedido.
 - Parceiros: área em /parceiros (legado /afiliados redireciona) — código exclusivo, link ?ref=, saldo Pix e saque. Calculadora: 10 lojas = R$ 200/mês, 50 = R$ 1.000, 100 = R$ 2.000.

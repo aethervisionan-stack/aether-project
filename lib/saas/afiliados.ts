@@ -6,8 +6,8 @@ export const AFILIADO_REF_KEY = "afiliado_ref";
 export const CONVITE_PARCEIRO_KEY = "convite_parceiro";
 export const AFILIADO_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
-/** Direct sale activation with paid .com.br (no affiliate): R$ 150,00 */
-export const PRECO_ATIVACAO_DIRETO_CENTAVOS = 15_000;
+/** Direct sale activation with paid .com.br (no affiliate): R$ 300,00 */
+export const PRECO_ATIVACAO_DIRETO_CENTAVOS = 30_000;
 
 /**
  * Affiliate sale with paid .com.br (legacy / VIP path):
@@ -17,10 +17,10 @@ export const PRECO_ATIVACAO_AFILIADO_CENTAVOS = 20_000;
 
 /**
  * Official Home/direct lojista setup (no affiliate custom implant):
- * Plano 1 subdomain R$150 · Plano 2 domain R$200 (R$150 + R$50).
+ * Plano 1 subdomain R$100 · Plano 2 domain .com.br R$300.
  */
-export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS = 150;
-export const OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS = 200;
+export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS = 100;
+export const OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS = 300;
 export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_CENTAVOS =
   OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS * 100;
 export const OFFICIAL_DIRECT_SETUP_DOMAIN_CENTAVOS =
@@ -270,7 +270,7 @@ export function resolveAffiliateCustomPricing(opts: {
 
 /**
  * Official direct lojista pricing (Home / no affiliate ref).
- * Ignores partner-adjustable implant — always R$150 subdomain or R$200 domain.
+ * Ignores partner-adjustable implant — always R$100 subdomain or R$300 domain.
  */
 export function resolveOfficialDirectPricing(opts: {
   domainType?: unknown;
@@ -995,7 +995,7 @@ export function pricingForAfiliadoRef(
   }
 
   if (tipo === "subdominio_gratis") {
-    const ativacaoCentavos = PISO_ATIVACAO_SUBDOMINIO_CENTAVOS;
+    const ativacaoCentavos = OFFICIAL_DIRECT_SETUP_SUBDOMAIN_CENTAVOS;
     const preco = formatBRLFromCentavos(ativacaoCentavos);
     return {
       afiliadoAtivo: false,
@@ -1015,6 +1015,7 @@ export function pricingForAfiliadoRef(
     };
   }
 
+  const precoDireto = formatBRLFromCentavos(PRECO_ATIVACAO_DIRETO_CENTAVOS);
   return {
     afiliadoAtivo: false,
     tipoDominio: tipo,
@@ -1024,10 +1025,10 @@ export function pricingForAfiliadoRef(
     retencaoPlataformaCentavos: RETENCAO_DOMINIO_PROPRIO_CENTAVOS,
     vipNivel: null,
     ativacaoLabel: "Ativação + registro do domínio",
-    ativacaoDescricao: `Ativação R$ 150 (domínio incluso) e + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias.`,
-    checkoutSubmitMessage: `Hoje você paga R$ 150 (ativação + domínio). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
+    ativacaoDescricao: `Ativação ${precoDireto} (domínio .com.br incluso) e + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias.`,
+    checkoutSubmitMessage: `Hoje você paga ${precoDireto} (ativação + domínio). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
     bannerHtmlParts: {
-      preco: "R$ 150",
+      preco: precoDireto,
       detalhe: `Registro do domínio · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
     },
   };

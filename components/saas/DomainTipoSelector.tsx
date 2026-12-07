@@ -20,6 +20,7 @@ const MENSAL_APOS_30 = `+ ${MENSAL_LABEL}/mês após 30 dias`;
 const SHARED_DIRECT_BULLETS = [
   "SEO Local / indexação Google GRÁTIS",
   `Hospedagem, manutenção e todas as atualizações futuras inclusas no ${MENSAL_LABEL}`,
+  "Pix na conta do lojista",
   "0% de comissão",
 ] as const;
 

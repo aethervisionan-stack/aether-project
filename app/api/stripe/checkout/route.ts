@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       body.setup_fee ??
       (conteudo.setup_fee >= 0 ? conteudo.setup_fee : undefined);
 
-    // Direct lojista (no affiliate): lock official R$150 / R$200.
+    // Direct lojista (no affiliate): lock official R$100 / R$300.
     // Partner /parceiros path keeps adjustable implant via setupFee.
     const pricing = afiliadoRef
       ? resolveAffiliateCustomPricing({

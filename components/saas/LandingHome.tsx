@@ -20,8 +20,8 @@ import { vt } from "@/components/saas/VitrineShell";
 
 const APP_FEE_PCT = 27;
 const VITRINE_MONTHLY = 70;
-const PLANO1_HOJE = 150;
-const PLANO2_HOJE = 200;
+const PLANO1_HOJE = 100;
+const PLANO2_HOJE = 300;
 const SAMPLE_FAT = 10_000;
 const SAMPLE_APP_FEE = Math.round(SAMPLE_FAT * (APP_FEE_PCT / 100));
 const SAMPLE_SAVE = SAMPLE_APP_FEE - VITRINE_MONTHLY;
@@ -359,6 +359,7 @@ export function LandingHome() {
                 {[
                   "SEO Local / indexação Google GRÁTIS",
                   `Hospedagem, manutenção e todas as atualizações no R$ ${VITRINE_MONTHLY}`,
+                  "Pix na conta do lojista",
                   "0% de comissão",
                 ].map((item) => (
                   <li key={item} className="inline-flex items-center gap-1.5">
@@ -392,7 +393,7 @@ export function LandingHome() {
                 Plano 2 · Recomendado
               </p>
               <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
-                Domínio próprio + SEO Google
+                Domínio .com.br + SEO Google
               </h3>
               <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
                 R$&nbsp;{PLANO2_HOJE}
@@ -401,13 +402,14 @@ export function LandingHome() {
                 </span>
               </p>
               <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
-                R$&nbsp;{PLANO2_HOJE} de ativação (R$&nbsp;150 + R$&nbsp;50 do
-                domínio) · depois R$&nbsp;{VITRINE_MONTHLY}/mês após 30 dias.
+                R$&nbsp;{PLANO2_HOJE} de ativação com domínio .com.br · depois
+                R$&nbsp;{VITRINE_MONTHLY}/mês após 30 dias.
               </p>
               <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
                 {[
                   "SEO Local / indexação Google GRÁTIS",
                   `Hospedagem, manutenção e todas as atualizações no R$ ${VITRINE_MONTHLY}`,
+                  "Pix na conta do lojista",
                   "0% de comissão",
                 ].map((item) => (
                   <li key={item} className="inline-flex items-center gap-1.5">
