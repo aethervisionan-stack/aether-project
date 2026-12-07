@@ -279,6 +279,9 @@ export function TransactionPanel({
     0,
   );
   const hasSplitWallet = Boolean(content.asaas_wallet_id?.trim());
+  const hasStripeConnect = Boolean(
+    content.stripe_account_id?.trim() && content.stripe_connect_enabled,
+  );
 
   const legacyPixPayload =
     content.chavePix && total > 0
@@ -387,6 +390,78 @@ export function TransactionPanel({
     window.setTimeout(() => setCopied(false), 1800);
   }
 
+  async function startStripeConnectCheckout() {
+    if (lines.length === 0 || splitBusy || !hasStripeConnect) return;
+    setSplitBusy(true);
+    setPaidBanner(null);
+    try {
+      const res = await fetch("/api/checkout/loja", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId: site.id,
+          empresa: site.nome_empresa,
+          whatsapp: site.whatsapp,
+          stripeAccountId: content.stripe_account_id,
+          fulfillment,
+          customerName,
+          address,
+          notes,
+          valorProdutos,
+          valorFrete99,
+          buyer: {
+            name: customerName,
+            phone: site.whatsapp,
+          },
+          cart: lines.map((l) => ({
+            product: l.product,
+            qty: l.qty,
+            subtotal: l.subtotal,
+            notes: l.notes,
+          })),
+        }),
+      });
+      const data = (await res.json()) as {
+        orderId?: string;
+        url?: string | null;
+        sessionId?: string;
+        simulated?: boolean;
+        error?: string;
+        message?: string;
+        whatsappFallback?: boolean;
+      };
+      if (res.status === 409 || data.whatsappFallback) {
+        throw new Error(
+          data.message ||
+            "Stripe Connect ainda não está pronto. Envie o pedido pelo WhatsApp.",
+        );
+      }
+      if (!res.ok) {
+        throw new Error(data.error || data.message || "Falha no checkout Stripe");
+      }
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      if (data.simulated) {
+        window.alert(
+          "Checkout Connect simulado (sem STRIPE_SECRET_KEY). Use WhatsApp em produção sem chave.",
+        );
+        return;
+      }
+      throw new Error("Stripe não retornou URL de checkout.");
+    } catch (err) {
+      console.error(err);
+      window.alert(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível abrir o checkout Stripe Connect.",
+      );
+    } finally {
+      setSplitBusy(false);
+    }
+  }
+
   async function startSplitCheckout() {
     if (lines.length === 0 || splitBusy || !hasSplitWallet) return;
     setSplitBusy(true);
@@ -492,7 +567,15 @@ export function TransactionPanel({
 
   async function confirmOrder() {
     if (lines.length === 0 || confirming) return;
-    // Pix + wallet → split checkout first (QR), then simulate/webhook
+    // Stripe Connect Destination Charges (100% merchant) for card/pix when linked
+    if (
+      hasStripeConnect &&
+      (payMethod === "card" || payMethod === "pix" || payMethod === "link")
+    ) {
+      await startStripeConnectCheckout();
+      return;
+    }
+    // Legacy Asaas Pix + wallet → split checkout first (QR), then simulate/webhook
     if (payMethod === "pix" && hasSplitWallet) {
       if (!splitCheckout) {
         await startSplitCheckout();

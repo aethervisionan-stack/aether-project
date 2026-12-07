@@ -114,6 +114,8 @@ export async function POST(request: Request) {
       const nextContent: ConteudoSite = {
         ...prevContent,
         stripe_account_id: accountId,
+        // Enabled flips true via /api/stripe/connect/status or account.updated.
+        stripe_connect_enabled: prevContent.stripe_connect_enabled,
         // Clear legacy Asaas wallet — Stripe Connect is the receive path.
         asaas_wallet_id: "",
         lojista_email: resolvedEmail || prevContent.lojista_email,

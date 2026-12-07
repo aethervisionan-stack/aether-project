@@ -76,17 +76,18 @@ export function brlToCents(brl: number): number {
 export type DestinationSplitBreakdown = {
   valorProdutos: number;
   valorFrete99: number;
-  /** Products go to the connected lojista account. */
+  /** Full order total paid to the connected merchant (fee 0). */
   lojistaNet: number;
-  /** Freight retained by the platform via application_fee_amount. */
+  /** Always 0 — platform takes no application fee on merchant checkout. */
   applicationFee: number;
   total: number;
 };
 
 /**
- * Destination Charges split:
- * - lojista receives products (transfer_data.destination)
- * - platform retains frete 99 (application_fee_amount)
+ * Destination Charges for /loja end-customer checkout:
+ * - 100% of the charge goes to the connected merchant
+ *   (application_fee_amount = 0; transfer_data.destination = stripe_account_id)
+ * - Frete 99 (if any) is included in the total paid to the merchant
  */
 export function computeDestinationSplit(
   valorProdutosRaw: number,
@@ -95,8 +96,8 @@ export function computeDestinationSplit(
   const valorProdutos = Math.max(0, Number(valorProdutosRaw) || 0);
   const valorFrete99 = Math.max(0, Number(valorFrete99Raw) || 0);
   const total = Number((valorProdutos + valorFrete99).toFixed(2));
-  const applicationFee = Number(valorFrete99.toFixed(2));
-  const lojistaNet = Number(valorProdutos.toFixed(2));
+  const applicationFee = 0;
+  const lojistaNet = total;
   return {
     valorProdutos: Number(valorProdutos.toFixed(2)),
     valorFrete99: Number(valorFrete99.toFixed(2)),
@@ -236,7 +237,8 @@ export async function createDestinationCheckoutSession(
     throw new Error("Total do pedido deve ser maior que zero");
   }
 
-  const applicationFeeAmount = brlToCents(breakdown.applicationFee);
+  /** Official merchant checkout: 100% to connected account. */
+  const applicationFeeAmount = 0;
   const totalCents = brlToCents(breakdown.total);
 
   if (
@@ -251,7 +253,7 @@ export async function createDestinationCheckoutSession(
       valorProdutos: breakdown.valorProdutos,
       valorFrete99: breakdown.valorFrete99,
       lojistaNet: breakdown.lojistaNet,
-      applicationFee: breakdown.applicationFee,
+      applicationFee: 0,
       applicationFeeAmount,
       simulated: true,
     };
@@ -299,7 +301,7 @@ export async function createDestinationCheckoutSession(
     });
   }
 
-  const session = await stripeClient.checkout.sessions.create({
+  const baseSessionParams: Stripe.Checkout.SessionCreateParams = {
     mode: "payment",
     locale: "pt-BR",
     customer_email: input.customerEmail || undefined,
@@ -313,6 +315,7 @@ export async function createDestinationCheckoutSession(
       stripe_account_id: destination,
       valorProdutos: String(breakdown.valorProdutos),
       valorFrete99: String(breakdown.valorFrete99),
+      application_fee_amount: "0",
     },
     payment_intent_data: {
       application_fee_amount: applicationFeeAmount,
@@ -325,7 +328,25 @@ export async function createDestinationCheckoutSession(
         siteId: input.siteId,
       },
     },
-  });
+  };
+
+  // Prefer Card + Pix; new Connect accounts may reject Pix → fall back to card.
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripeClient.checkout.sessions.create({
+      ...baseSessionParams,
+      allowed_payment_method_types: ["card", "pix"],
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const pixUnsupported =
+      /pix|payment.?method|invalid.*type|not.*activat/i.test(msg);
+    if (!pixUnsupported) throw err;
+    session = await stripeClient.checkout.sessions.create({
+      ...baseSessionParams,
+      allowed_payment_method_types: ["card"],
+    });
+  }
 
   return {
     sessionId: session.id,
@@ -334,8 +355,30 @@ export async function createDestinationCheckoutSession(
     valorProdutos: breakdown.valorProdutos,
     valorFrete99: breakdown.valorFrete99,
     lojistaNet: breakdown.lojistaNet,
-    applicationFee: breakdown.applicationFee,
+    applicationFee: 0,
     applicationFeeAmount,
     simulated: false,
+  };
+}
+
+/** Sync Connect readiness flags from a Stripe Account object. */
+export function connectAccountReadyFlags(account: {
+  charges_enabled?: boolean | null;
+  details_submitted?: boolean | null;
+  payouts_enabled?: boolean | null;
+}): {
+  charges_enabled: boolean;
+  details_submitted: boolean;
+  payouts_enabled: boolean;
+  stripe_connect_enabled: boolean;
+} {
+  const charges_enabled = Boolean(account.charges_enabled);
+  const details_submitted = Boolean(account.details_submitted);
+  const payouts_enabled = Boolean(account.payouts_enabled);
+  return {
+    charges_enabled,
+    details_submitted,
+    payouts_enabled,
+    stripe_connect_enabled: charges_enabled && details_submitted,
   };
 }

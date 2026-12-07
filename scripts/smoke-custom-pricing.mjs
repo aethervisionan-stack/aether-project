@@ -5,6 +5,7 @@
  */
 import {
   resolveAffiliateCustomPricing,
+  resolveOfficialDirectPricing,
   affiliateMonthlyProfitReais,
   affiliateSetupProfitReais,
   firstMonthPriceReais,
@@ -15,7 +16,10 @@ import {
   PRECO_MENSAL_CENTAVOS,
   TRIAL_PERIOD_DAYS,
   formatAffiliatePricingWhatsApp,
+  OFFICIAL_DIRECT_SETUP_SUBDOMAIN_CENTAVOS,
+  OFFICIAL_DIRECT_SETUP_DOMAIN_CENTAVOS,
 } from "../lib/saas/afiliados.ts";
+import { computeDestinationSplit } from "../lib/saas/stripe.ts";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -67,6 +71,17 @@ assert(firstMonthPriceReais(0, "free") === 0, "day-0 free = 0");
 assert(PLATFORM_FLOOR_MENSAL_REAIS === 70, "platform floor");
 assert(COMISSAO_MENSAL_RECORRENTE_REAIS === 20, "comissao 20");
 assert(TRIAL_PERIOD_DAYS === 30, "trial days");
+
+const directFree = resolveOfficialDirectPricing({ domainType: "free" });
+const directPaid = resolveOfficialDirectPricing({ domainType: "paid" });
+assert(directFree.setupFeeCentavos === OFFICIAL_DIRECT_SETUP_SUBDOMAIN_CENTAVOS, "direct free 10000");
+assert(directPaid.setupFeeCentavos === OFFICIAL_DIRECT_SETUP_DOMAIN_CENTAVOS, "direct paid 30000");
+assert(directFree.monthlyCentavos === 7000 && directPaid.monthlyCentavos === 7000, "direct monthly 70");
+assert(directFree.trialPeriodDays === 30 && directPaid.trialPeriodDays === 30, "direct trial 30");
+
+const dest = computeDestinationSplit(40, 12.9);
+assert(dest.applicationFee === 0, "merchant checkout fee 0");
+assert(dest.lojistaNet === dest.total, "100% to merchant");
 
 const wa0 = formatAffiliatePricingWhatsApp(free0);
 assert(

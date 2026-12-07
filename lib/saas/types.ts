@@ -124,6 +124,11 @@ export type ConteudoSite = {
   /** Stripe Connect Express account id (Destination Charges) */
   stripe_account_id: string;
   /**
+   * True when the connected Express account can accept charges
+   * (charges_enabled from Stripe account.updated / status poll).
+   */
+  stripe_connect_enabled: boolean;
+  /**
    * @deprecated Legacy Asaas wallet — replaced by stripe_account_id.
    * Kept for reading old conteudo_json only; new writes clear it.
    */
@@ -513,6 +518,11 @@ export function withContentDefaults(
           ?.stripeAccountId ||
         "",
     ).trim(),
+    stripe_connect_enabled: Boolean(
+      raw?.stripe_connect_enabled ??
+        (raw as { stripeConnectEnabled?: boolean } | null | undefined)
+          ?.stripeConnectEnabled,
+    ),
     asaas_wallet_id: String(raw?.asaas_wallet_id || "").trim(),
     lojista_cpf_cnpj: String(raw?.lojista_cpf_cnpj || "").replace(/\D+/g, ""),
     lojista_razao_social: String(raw?.lojista_razao_social || "").trim(),

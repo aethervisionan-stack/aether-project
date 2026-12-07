@@ -13,7 +13,7 @@ import {
   parseAffiliateDomainType,
 } from "@/lib/saas/afiliados";
 import { creditComissaoMensalRecorrente } from "@/lib/saas/afiliados-server";
-import { getStripe } from "@/lib/saas/stripe";
+import { connectAccountReadyFlags, getStripe } from "@/lib/saas/stripe";
 import {
   findSiteOrderByStripeSessionId,
   getSiteOrder,
@@ -385,6 +385,67 @@ export async function POST(request: Request) {
           type: event.type,
           siteId,
           status_pagamento: data.status_pagamento,
+        });
+      }
+      case "account.updated": {
+        const account = event.data.object as Stripe.Account;
+        const siteId = String(account.metadata?.siteId || "").trim();
+        const accountId = String(account.id || "").trim();
+        const flags = connectAccountReadyFlags(account);
+        if (!siteId) {
+          return NextResponse.json({
+            received: true,
+            type: event.type,
+            accountId,
+            ignored: "no siteId metadata",
+            ...flags,
+          });
+        }
+        const supabase = getSupabaseAdmin();
+        const { data: existing, error } = await supabase
+          .from("sites")
+          .select("id, cidade, estilo, conteudo_json")
+          .eq("id", siteId)
+          .maybeSingle();
+        if (error) throw error;
+        if (!existing) {
+          return NextResponse.json({
+            received: true,
+            type: event.type,
+            siteId,
+            accountId,
+            ignored: "site_not_found",
+            ...flags,
+          });
+        }
+        const prev = withContentDefaults(
+          existing.conteudo_json as Record<string, unknown>,
+          {
+            cidade: String(existing.cidade || ""),
+            estilo: existing.estilo,
+          },
+        );
+        const next = withContentDefaults(
+          {
+            ...prev,
+            stripe_account_id: accountId || prev.stripe_account_id,
+            stripe_connect_enabled: flags.stripe_connect_enabled,
+          },
+          {
+            cidade: String(existing.cidade || ""),
+            estilo: existing.estilo,
+          },
+        );
+        await supabase
+          .from("sites")
+          .update({ conteudo_json: next })
+          .eq("id", siteId);
+        return NextResponse.json({
+          received: true,
+          type: event.type,
+          siteId,
+          accountId,
+          ...flags,
         });
       }
       default:

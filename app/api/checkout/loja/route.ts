@@ -1,0 +1,203 @@
+import { NextResponse } from "next/server";
+import {
+  appBaseUrl,
+  createDestinationCheckoutSession,
+} from "@/lib/saas/stripe";
+import {
+  createSiteOrder,
+  patchSiteOrder,
+  type CreateSiteOrderInput,
+} from "@/lib/saas/site-orders";
+import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { withContentDefaults } from "@/lib/saas/types";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * POST /api/checkout/loja
+ * End-customer store checkout via Stripe Connect Destination Charges.
+ * mode=payment, transfer_data.destination = loja.stripe_account_id,
+ * application_fee_amount = 0 (100% to merchant). Card + Pix (Pix fallback).
+ */
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const siteId = String(body.siteId || "").trim();
+    const empresa = String(body.empresa || "").trim();
+    const whatsapp = String(body.whatsapp || "").trim();
+
+    if (!siteId || !empresa) {
+      return NextResponse.json(
+        { error: "siteId and empresa required" },
+        { status: 400 },
+      );
+    }
+
+    const supabase = getSupabaseAdmin();
+    const { data: site, error: siteErr } = await supabase
+      .from("sites")
+      .select("id, nome_empresa, dominio, whatsapp, conteudo_json, cidade, estilo")
+      .eq("id", siteId)
+      .maybeSingle();
+    if (siteErr) throw siteErr;
+    if (!site) {
+      return NextResponse.json({ error: "site_not_found" }, { status: 404 });
+    }
+
+    const content = withContentDefaults(
+      site.conteudo_json as Record<string, unknown>,
+      { cidade: String(site.cidade || ""), estilo: site.estilo },
+    );
+    const stripeAccountId = String(
+      body.stripeAccountId ||
+        body.stripe_account_id ||
+        content.stripe_account_id ||
+        "",
+    ).trim();
+
+    if (!stripeAccountId || !content.stripe_connect_enabled) {
+      return NextResponse.json(
+        {
+          error: "stripe_connect_required",
+          message:
+            "Loja ainda não vinculou Stripe Connect. Use WhatsApp para pedidos.",
+          whatsappFallback: true,
+          stripe_connect_enabled: Boolean(content.stripe_connect_enabled),
+          stripe_account_id: stripeAccountId || "",
+        },
+        { status: 409 },
+      );
+    }
+
+    const fulfillment =
+      body.fulfillment === "delivery" ? "delivery" : "pickup";
+    const linesRaw = Array.isArray(body.cart)
+      ? body.cart
+      : Array.isArray(body.lines)
+        ? body.lines
+        : Array.isArray(body.items)
+          ? body.items
+          : [];
+
+    const lines = linesRaw
+      .map((row) => {
+        const r = (row || {}) as Record<string, unknown>;
+        const product = (r.product || r) as Record<string, unknown>;
+        const nome = String(product.nome || r.nome || "Item");
+        const preco = Number(product.preco ?? r.preco ?? 0) || 0;
+        const qty = Math.max(1, Number(r.qty ?? product.qty ?? 1) || 1);
+        const id = String(product.id || r.id || nome);
+        return {
+          product: {
+            id,
+            nome,
+            descricao: String(product.descricao || ""),
+            preco,
+            categoria: String(product.categoria || "Geral"),
+            destaque: Boolean(product.destaque),
+          },
+          qty,
+          subtotal: Number(r.subtotal ?? preco * qty) || preco * qty,
+        };
+      })
+      .filter((l) => l.product.nome);
+
+    if (lines.length === 0) {
+      return NextResponse.json({ error: "cart/items required" }, { status: 400 });
+    }
+
+    const valorProdutos = Number(
+      body.valorProdutos ??
+        lines.reduce((sum, l) => sum + l.subtotal, 0),
+    );
+    const valorFrete99 =
+      fulfillment === "delivery"
+        ? Math.max(0, Number(body.valorFrete99 ?? body.frete99 ?? 0) || 0)
+        : 0;
+    const total = Number((valorProdutos + valorFrete99).toFixed(2));
+
+    const buyer =
+      body.buyer && typeof body.buyer === "object"
+        ? (body.buyer as Record<string, unknown>)
+        : {};
+    const customerName = String(
+      buyer.name || body.customerName || "",
+    ).trim();
+    const buyerEmail = String(buyer.email || body.buyerEmail || "").trim();
+
+    const orderInput: CreateSiteOrderInput = {
+      siteId,
+      empresa: empresa || String(site.nome_empresa || ""),
+      whatsapp: whatsapp || String(site.whatsapp || ""),
+      payMethod: "card",
+      fulfillment,
+      customerName,
+      address: String(body.address || "").trim(),
+      notes: String(body.notes || "").trim(),
+      lines,
+      total,
+      valorProdutos: Number(valorProdutos.toFixed(2)),
+      valorFrete99: Number(valorFrete99.toFixed(2)),
+      buyerEmail,
+    };
+
+    const order = createSiteOrder(orderInput);
+    const base = appBaseUrl(request);
+    const slugOrId = encodeURIComponent(
+      String(site.dominio || site.id || siteId),
+    );
+    const successUrl = String(
+      body.successUrl ||
+        `${base}/loja/${slugOrId}?pedido=sucesso&order_id=${encodeURIComponent(order.id)}&session_id={CHECKOUT_SESSION_ID}`,
+    ).trim();
+    const cancelUrl = String(
+      body.cancelUrl ||
+        `${base}/loja/${slugOrId}?pedido=cancelado&order_id=${encodeURIComponent(order.id)}`,
+    ).trim();
+
+    const checkout = await createDestinationCheckoutSession({
+      orderId: order.id,
+      siteId,
+      empresa: orderInput.empresa,
+      stripeAccountId,
+      valorProdutos: orderInput.valorProdutos!,
+      valorFrete99: orderInput.valorFrete99!,
+      successUrl,
+      cancelUrl,
+      customerEmail: buyerEmail || undefined,
+      lineItems: lines.map((l) => ({
+        nome: l.product.nome,
+        qty: l.qty,
+        unitAmountCents: Math.max(
+          0,
+          Math.round((l.subtotal / Math.max(1, l.qty)) * 100),
+        ),
+      })),
+    });
+
+    const patched = patchSiteOrder(order.id, {
+      stripeSessionId: checkout.sessionId,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      orderId: order.id,
+      order: patched || order,
+      sessionId: checkout.sessionId,
+      url: checkout.url,
+      total: checkout.total,
+      valorProdutos: checkout.valorProdutos,
+      valorFrete99: checkout.valorFrete99,
+      lojistaNet: checkout.lojistaNet,
+      application_fee_amount: checkout.applicationFeeAmount,
+      plataformaComissaoPct: 0,
+      simulated: checkout.simulated,
+      status: "pending",
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "checkout_loja_failed";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
