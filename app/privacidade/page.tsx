@@ -60,8 +60,8 @@ export default function PrivacidadePage() {
               , CNPJ{" "}
               <strong className="font-semibold text-zinc-900">
                 58.581.666/0001-60
-              </strong>{" "}
-              (últimos dígitos a confirmar), Bauru, SP — Brasil. Para exercer
+              </strong>
+              , Bauru, SP — Brasil. Para exercer
               direitos de titular ou tirar dúvidas sobre privacidade, utilize o
               canal de suporte do produto ou o e-mail de contato publicado na
               home.

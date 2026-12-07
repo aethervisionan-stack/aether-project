@@ -158,10 +158,6 @@ export function VitrineShellFooter() {
             </p>
             <p className="text-[12px] leading-relaxed text-zinc-500">
               CNPJ 58.581.666/0001-60
-              <span className="text-zinc-400">
-                {" "}
-                (últimos dígitos a confirmar)
-              </span>
             </p>
             <p className="text-[12px] leading-relaxed text-zinc-500">
               Bauru, SP — Brasil
