@@ -113,6 +113,7 @@ import {
 } from "@/lib/saas/fila-turbo";
 import {
   RADAR_PAISES,
+  RADAR_POLOS,
   type RadarCliente,
   type RadarPaisCode,
 } from "@/lib/saas/radar-clientes";
@@ -565,6 +566,7 @@ export function AfiliadosClient() {
     useState<NichoPreviaId>("restaurante");
   const [radarNichoLivre, setRadarNichoLivre] = useState("");
   const [radarLoading, setRadarLoading] = useState(false);
+  const [radarProgress, setRadarProgress] = useState<string | null>(null);
   const [radarClientes, setRadarClientes] = useState<RadarCliente[]>([]);
   const [radarSource, setRadarSource] = useState<string | null>(null);
   const [radarActionKey, setRadarActionKey] = useState<string | null>(null);
@@ -1279,8 +1281,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setError(null);
     setNotice(null);
     setHunterSelectedKey(null);
+    const nacional = radarCidade.trim().length < 2;
+    const polos = RADAR_POLOS[radarPais] || [];
+    const totalPoles = nacional
+      ? Math.max(10, Math.min(14, polos.length || 10))
+      : 1;
+    let polesShown = 0;
+    setRadarProgress(`Mapeando polos… 0/${totalPoles}`);
+    const progressTick = window.setInterval(() => {
+      polesShown = Math.min(polesShown + 1, Math.max(totalPoles - 1, 0));
+      setRadarProgress(`Mapeando polos… ${polesShown}/${totalPoles}`);
+    }, 2200);
     try {
-      const nacional = radarCidade.trim().length < 2;
       const res = await fetch("/api/afiliados/radar-clientes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1296,6 +1308,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         error?: string;
         source?: string;
         clientes?: RadarCliente[];
+        progress?: string;
       };
       if (!res.ok) {
         throw new Error(data.error || "Falha no Hunter Global.");
@@ -1303,6 +1316,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       const list = data.clientes || [];
       setRadarClientes(list);
       setRadarSource(data.source || null);
+      setRadarProgress(
+        data.progress || `Mapeando polos… ${totalPoles}/${totalPoles}`,
+      );
       if (list.length > 0) {
         setHunterSelectedKey(hunterClientKey(list[0], 0));
       }
@@ -1318,8 +1334,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       setError(
         err instanceof Error ? err.message : "Falha no Hunter Global.",
       );
+      setRadarProgress(null);
     } finally {
+      window.clearInterval(progressTick);
       setRadarLoading(false);
+      window.setTimeout(() => setRadarProgress(null), 1800);
     }
   }
 
@@ -2405,6 +2424,29 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         ? "Buscar na cidade"
                         : "Scan nacional no mapa"}
                   </button>
+
+                  {radarProgress ? (
+                    <div
+                      className="mt-3 flex items-center gap-2 rounded-xl border border-zinc-200/80 bg-[#F5F5F7] px-3.5 py-2.5 text-[13px] text-zinc-700"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {radarLoading ? (
+                        <Loader2
+                          className="size-3.5 shrink-0 animate-spin text-zinc-500"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      ) : (
+                        <Radar
+                          className="size-3.5 shrink-0 text-zinc-500"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      )}
+                      <span className="font-medium">{radarProgress}</span>
+                    </div>
+                  ) : null}
                 </div>
 
                 {radarClientes.length > 0 ? (
