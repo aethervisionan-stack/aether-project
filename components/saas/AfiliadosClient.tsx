@@ -1623,6 +1623,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   );
   const headerAvatar =
     perfilAvatarUrl || payload?.afiliado?.avatar_url || "";
+  const headerVipNivel = (payload?.vip?.nivel?.id || 1) as VipNivelId;
 
   const trailing = loggedIn ? (
     <div className="flex items-center gap-1.5">
@@ -1633,6 +1634,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       >
         {headerDisplayName}
       </button>
+      <VipHeaderIcon
+        nivel={headerVipNivel}
+        onClick={() => setDashTab("ranking")}
+      />
       <button
         type="button"
         onClick={() => setDashTab("ganhos")}
