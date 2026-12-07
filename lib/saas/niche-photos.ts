@@ -89,7 +89,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
         descricao: "Porção generosa com tempero especial e molho.",
         preco: 22.9,
         categoria: "Acompanhamentos",
-        photoUrl: U("photo-1573080496219-bb080dd4f77a"),
+        photoUrl: U("photo-1573080496219-bb080dd4f877"),
       },
       {
         key: "milkshake",
@@ -124,7 +124,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
         descricao: "Calabresa fatiada, cebola e orégano no ponto.",
         preco: 54.9,
         categoria: "Pizzas",
-        photoUrl: U("photo-1574071318508-1cdbab80d264"),
+        photoUrl: U("photo-1594007654729-407eedc4be65"),
       },
       {
         key: "margherita",
@@ -183,7 +183,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
         descricao: "Cremoso de frango com batata palha e arroz.",
         preco: 36.9,
         categoria: "Pratos",
-        photoUrl: U("photo-1604908176997-125f25cc7f36"),
+        photoUrl: U("photo-1504674900247-0877df9cc836"),
       },
       {
         key: "parmegiana",
@@ -309,7 +309,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
         descricao: "6 unidades grelhadas com molho shoyu-gengibre.",
         preco: 22.9,
         categoria: "Entradas",
-        photoUrl: U("photo-1496116212417-1a4f9af0b053"),
+        photoUrl: U("photo-1534422298391-e4f8c172dddb"),
       },
     ],
   },
@@ -454,7 +454,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
         descricao: "Proteção e brilho com banho de gel.",
         preco: 90,
         categoria: "Tratamentos",
-        photoUrl: U("photo-1607779097040-26e80aa78e04"),
+        photoUrl: U("photo-1457972729786-0411a3b2b626"),
       },
       {
         key: "nail-art",
@@ -462,7 +462,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
         descricao: "Arte sob medida — francesinha, foil ou desenho.",
         preco: 40,
         categoria: "Nail art",
-        photoUrl: U("photo-1610992015732-2449b7637bc0"),
+        photoUrl: U("photo-1572743686183-729b40b9230e"),
       },
     ],
   },
@@ -676,7 +676,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Clínica Estética",
     accent: "beleza",
     accentHex: NICHE_ACCENT.beleza,
-    heroUrl: H("photo-1519823551278-64ac92714799"),
+    heroUrl: H("photo-1540555700478-4be289fbecef"),
     heroAlt: "Tratamento estético profissional",
     items: [
       {
@@ -889,7 +889,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
         descricao: "Salsicha, milho, batata palha, molhos e queijo.",
         preco: 22.9,
         categoria: "Hot Dog",
-        photoUrl: U("photo-1612392062798-241c0e0d6b44"),
+        photoUrl: U("photo-1606755962773-d324e0a13086"),
       },
       {
         key: "x-tudo",
@@ -1360,6 +1360,22 @@ export function getNichePhotoPack(
 ): NichePhotoPack {
   const id = resolveNichePhotoPackId(nicho);
   return NICHE_PHOTO_PACKS[id] || NICHE_PHOTO_PACKS.restaurante;
+}
+
+/**
+ * Resilient 4K fallback for broken/expired Unsplash URLs.
+ * Always returns a curated niche photo — never the SVG placeholder icon.
+ */
+export function nichePhotoFallback(
+  nicho?: string | null,
+  failedUrl?: string | null,
+): string {
+  const pack = getNichePhotoPack(nicho);
+  if (failedUrl && pack.heroUrl !== failedUrl) return pack.heroUrl;
+  const alt = pack.items.find(
+    (item) => item.photoUrl && item.photoUrl !== failedUrl,
+  );
+  return alt?.photoUrl || pack.heroUrl;
 }
 
 /**

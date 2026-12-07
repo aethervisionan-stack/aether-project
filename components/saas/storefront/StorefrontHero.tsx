@@ -14,7 +14,7 @@ import {
   isMediaVideoUrl,
   nicheThemeCssVars,
 } from "@/lib/saas/niche-themes";
-import { NICHE_PHOTO_PLACEHOLDER } from "@/lib/saas/niche-photos";
+import { nichePhotoFallback } from "@/lib/saas/niche-photos";
 
 type StorefrontHeroProps = {
   nomeEmpresa: string;
@@ -62,15 +62,16 @@ export function StorefrontHero({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(true);
   const [videoFailed, setVideoFailed] = useState(false);
-  const [photoUrl, setPhotoUrl] = useState(
-    photoCandidate || NICHE_PHOTO_PLACEHOLDER,
-  );
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const nicheFallback = nichePhotoFallback(nicho, photoCandidate);
+  const [photoUrl, setPhotoUrl] = useState(photoCandidate || nicheFallback);
 
   useEffect(() => {
-    setPhotoUrl(photoCandidate || NICHE_PHOTO_PLACEHOLDER);
+    setPhotoUrl(photoCandidate || nichePhotoFallback(nicho, photoCandidate));
     setVideoFailed(false);
+    setPhotoFailed(false);
     setPlaying(true);
-  }, [photoCandidate, videoCandidate]);
+  }, [photoCandidate, videoCandidate, nicho]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -125,7 +126,11 @@ export function StorefrontHero({
             src={photoUrl}
             alt={`${nomeEmpresa} — capa`}
             className="absolute inset-0 h-full w-full scale-105 object-cover motion-safe:animate-[previa-kenburns_22s_ease-in-out_infinite_alternate]"
-            onError={() => setPhotoUrl(NICHE_PHOTO_PLACEHOLDER)}
+            onError={() => {
+              if (photoFailed) return;
+              setPhotoFailed(true);
+              setPhotoUrl(nichePhotoFallback(nicho, photoUrl));
+            }}
           />
         ) : (
           <div

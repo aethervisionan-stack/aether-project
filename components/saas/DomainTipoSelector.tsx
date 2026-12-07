@@ -18,6 +18,7 @@ const MENSAL_LABEL = formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS);
 const MENSAL_APOS_30 = `+ ${MENSAL_LABEL}/mês após 30 dias`;
 
 const SHARED_DIRECT_BULLETS = [
+  "+27% de lucro mensal sobre o faturamento total",
   "SEO Local / indexação Google GRÁTIS",
   `Hospedagem, manutenção e todas as atualizações futuras inclusas no ${MENSAL_LABEL}`,
   "Pix na conta do lojista",

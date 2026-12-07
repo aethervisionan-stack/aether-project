@@ -37,6 +37,7 @@ import {
   getNichePhotoPack,
   isBeautyServiceNiche,
   matchExactDishPhoto,
+  nichePhotoFallback,
   NICHE_PHOTO_PLACEHOLDER,
   photosForPreviaNicho,
 } from "@/lib/saas/niche-photos";
@@ -76,24 +77,33 @@ function SafePhoto({
   src,
   alt,
   className,
+  nicho,
 }: {
   src: string;
   alt: string;
   className?: string;
+  nicho?: string | null;
 }) {
-  const [url, setUrl] = useState(src || NICHE_PHOTO_PLACEHOLDER);
+  const fallback = nichePhotoFallback(nicho, src);
+  const [url, setUrl] = useState(src || fallback);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    setUrl(src || NICHE_PHOTO_PLACEHOLDER);
-  }, [src]);
+    setUrl(src || fallback);
+    setFailed(false);
+  }, [src, fallback]);
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- Unsplash + SVG placeholder with onError
+    // eslint-disable-next-line @next/next/no-img-element -- Unsplash + niche 4K onError fallback
     <img
       src={url}
       alt={alt}
       className={className}
       loading="lazy"
       decoding="async"
-      onError={() => setUrl(NICHE_PHOTO_PLACEHOLDER)}
+      onError={() => {
+        if (failed) return;
+        setFailed(true);
+        setUrl(nichePhotoFallback(nicho, url));
+      }}
     />
   );
 }
@@ -569,6 +579,7 @@ export function PreviaPublicClient({
                   <SafePhoto
                     src={item.photoUrl}
                     alt={item.nome}
+                    nicho={nichoKey}
                     className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]"
                   />
                   <div

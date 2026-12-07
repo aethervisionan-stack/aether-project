@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import {
   getNichePhotoPack,
-  NICHE_PHOTO_PLACEHOLDER,
+  nichePhotoFallback,
 } from "@/lib/saas/niche-photos";
 import { DEMO_NICHES } from "@/lib/saas/demo-niches";
 import { vt } from "@/components/saas/VitrineShell";
@@ -43,8 +43,12 @@ export function HomeLiveDemos() {
                       alt={pack.heroAlt}
                       className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04] motion-safe:animate-[previa-kenburns_18s_ease-in-out_infinite_alternate]"
                       onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src =
-                          NICHE_PHOTO_PLACEHOLDER;
+                        const img = e.currentTarget as HTMLImageElement;
+                        const next = nichePhotoFallback(
+                          demo.packId,
+                          img.currentSrc || pack.heroUrl,
+                        );
+                        if (img.src !== next) img.src = next;
                       }}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />

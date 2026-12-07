@@ -27,7 +27,7 @@ import type { DemoNiche } from "@/lib/saas/demo-niches";
 import {
   getNichePhotoPack,
   isBeautyServiceNiche,
-  NICHE_PHOTO_PLACEHOLDER,
+  nichePhotoFallback,
   type NichePhotoItem,
 } from "@/lib/saas/niche-photos";
 import { freeDeliveryMinForNiche } from "@/lib/saas/niche-themes";
@@ -49,15 +49,20 @@ function SafePhoto({
   src,
   alt,
   className,
+  nicho,
 }: {
   src: string;
   alt: string;
   className?: string;
+  nicho?: string | null;
 }) {
-  const [url, setUrl] = useState(src || NICHE_PHOTO_PLACEHOLDER);
+  const fallback = nichePhotoFallback(nicho, src);
+  const [url, setUrl] = useState(src || fallback);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    setUrl(src || NICHE_PHOTO_PLACEHOLDER);
-  }, [src]);
+    setUrl(src || fallback);
+    setFailed(false);
+  }, [src, fallback]);
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -66,7 +71,11 @@ function SafePhoto({
       className={className}
       loading="lazy"
       decoding="async"
-      onError={() => setUrl(NICHE_PHOTO_PLACEHOLDER)}
+      onError={() => {
+        if (failed) return;
+        setFailed(true);
+        setUrl(nichePhotoFallback(nicho, url));
+      }}
     />
   );
 }
@@ -344,6 +353,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                     <SafePhoto
                       src={item.photoUrl}
                       alt={item.label}
+                      nicho={demo.packId}
                       className="aspect-[4/3] w-full object-cover"
                     />
                     <ProductBadgePill
@@ -407,6 +417,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                     <SafePhoto
                       src={item.photoUrl}
                       alt={item.label}
+                      nicho={demo.packId}
                       className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]"
                     />
                     <ProductBadgePill

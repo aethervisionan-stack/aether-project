@@ -537,6 +537,10 @@ export function TestDriveEditor({
                               src={item.photoUrl}
                               alt=""
                               className="h-full w-full object-cover"
+                              onError={(e) => {
+                                const img = e.currentTarget;
+                                img.style.display = "none";
+                              }}
                             />
                           ) : (
                             <ImagePlus

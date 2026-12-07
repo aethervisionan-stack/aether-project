@@ -3,6 +3,7 @@
 import { Minus, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { formatBRL } from "@/lib/saas/commerce";
+import { nichePhotoFallback } from "@/lib/saas/niche-photos";
 import {
   defaultAddonsForNiche,
   type CatalogAddon,
@@ -71,7 +72,8 @@ export function ProductDetailModal({
 
   if (!open || !item) return null;
 
-  const photo = String(item.photoUrl || item.imagemUrl || "").trim();
+  const photoRaw = String(item.photoUrl || item.imagemUrl || "").trim();
+  const photo = photoRaw || nichePhotoFallback(nicho);
   const chosenAddons = addons.filter((a) => selected[a.id]);
   const addonsTotal = chosenAddons.reduce((s, a) => s + a.preco, 0);
   const lineTotal = (item.preco + addonsTotal) * qty;
@@ -91,19 +93,17 @@ export function ProductDetailModal({
         aria-label={item.nome}
       >
         <div className="relative aspect-[16/10] bg-zinc-100">
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <div
-              className="flex h-full w-full items-center justify-center text-sm font-medium text-zinc-400"
-              style={{
-                background: `linear-gradient(135deg, ${accentColor}22, #f4f4f5)`,
-              }}
-            >
-              {item.nome}
-            </div>
-          )}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={photo}
+            alt=""
+            className="h-full w-full object-cover"
+            onError={(e) => {
+              const img = e.currentTarget;
+              const next = nichePhotoFallback(nicho, img.currentSrc || photo);
+              if (img.src !== next) img.src = next;
+            }}
+          />
           <ProductBadgePill
             destaque={item.destaque}
             badge={item.badge}

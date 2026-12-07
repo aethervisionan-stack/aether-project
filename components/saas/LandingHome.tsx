@@ -361,6 +361,9 @@ export function LandingHome() {
               R$&nbsp;{PLANO1_HOJE} de ativação · depois R$&nbsp;
               {MYSTORE_MONTHLY}/mês após 30 dias de carência.
             </p>
+            <p className="mt-3 inline-flex w-fit items-center rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-800 ring-1 ring-emerald-500/20">
+              +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
+            </p>
             <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
               {[
                 "SEO Local / indexação Google GRÁTIS",
@@ -411,6 +414,9 @@ export function LandingHome() {
             <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
               R$&nbsp;{PLANO2_HOJE} de ativação com domínio .com.br · depois
               R$&nbsp;{MYSTORE_MONTHLY}/mês após 30 dias.
+            </p>
+            <p className="mt-3 inline-flex w-fit items-center rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-800 ring-1 ring-emerald-500/20">
+              +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
             </p>
             <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
               {[

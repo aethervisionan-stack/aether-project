@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { buildHeroBanner } from "@/lib/saas/hero-banner";
+import { nichePhotoFallback } from "@/lib/saas/niche-photos";
 
 type HeroBannerProps = {
   primary: string;
@@ -32,6 +34,17 @@ export function HeroBanner({
     nichoOrDescricao,
     fundo,
   );
+  const initial = String(photoUrl || "").trim();
+  const [src, setSrc] = useState(
+    initial || nichePhotoFallback(nichoOrDescricao),
+  );
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const next = String(photoUrl || "").trim();
+    setSrc(next || nichePhotoFallback(nichoOrDescricao));
+    setFailed(false);
+  }, [photoUrl, nichoOrDescricao]);
+  const hasPhoto = Boolean(src);
 
   return (
     <div
@@ -39,12 +52,17 @@ export function HeroBanner({
       role={title ? "img" : undefined}
       aria-label={title || banner.label}
     >
-      {photoUrl ? (
+      {hasPhoto ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={photoUrl}
+          src={src}
           alt=""
           className="absolute inset-0 size-full object-cover"
+          onError={() => {
+            if (failed) return;
+            setFailed(true);
+            setSrc(nichePhotoFallback(nichoOrDescricao, src));
+          }}
         />
       ) : (
         <div
@@ -55,7 +73,7 @@ export function HeroBanner({
       <div
         className="absolute inset-0"
         style={{
-          background: photoUrl
+          background: hasPhoto
             ? `linear-gradient(135deg, ${primary}99 0%, ${secondary}66 45%, transparent 75%), ${banner.overlay}`
             : banner.overlay,
         }}
