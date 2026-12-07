@@ -7,3 +7,8 @@ export {
 } from "./FreeDeliveryProgress";
 export { ProductBadgePill } from "./ProductBadges";
 export { ScrollReveal } from "./ScrollReveal";
+export {
+  StorePageBackground,
+  resolveStoreBackground,
+} from "./StorePageBackground";
+export { AnimatedPageBackground } from "./AnimatedPageBackground";

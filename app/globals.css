@@ -347,13 +347,92 @@ html:has(.vitrine-shell) body {
   }
 }
 
+/* Live Customization Studio — animated page atmospheres */
+.studio-anim-brilho {
+  background:
+    radial-gradient(circle at 20% 30%, rgba(251, 191, 36, 0.35), transparent 42%),
+    radial-gradient(circle at 80% 70%, rgba(245, 158, 11, 0.25), transparent 48%),
+    linear-gradient(160deg, #1c1917 0%, #44403c 50%, #78350f 100%);
+  animation: studio-brilho-drift 18s ease-in-out infinite alternate;
+}
+
+.studio-anim-brilho-glow {
+  background-image:
+    radial-gradient(circle, rgba(253, 224, 71, 0.55) 0 1px, transparent 2px);
+  background-size: 56px 56px;
+  opacity: 0.35;
+  animation: studio-brilho-sparkle 8s linear infinite;
+}
+
+.studio-anim-onda-a {
+  animation: studio-onda-shift 14s ease-in-out infinite alternate;
+  transform-origin: center;
+}
+
+.studio-anim-onda-b {
+  animation: studio-onda-shift 18s ease-in-out infinite alternate-reverse;
+  transform-origin: center;
+}
+
+.studio-anim-aurora {
+  background:
+    radial-gradient(ellipse 50% 40% at 20% 30%, rgba(16, 185, 129, 0.45), transparent 55%),
+    radial-gradient(ellipse 45% 35% at 75% 25%, rgba(59, 130, 246, 0.4), transparent 50%),
+    radial-gradient(ellipse 55% 45% at 55% 75%, rgba(168, 85, 247, 0.4), transparent 55%),
+    radial-gradient(ellipse 40% 30% at 30% 80%, rgba(244, 63, 94, 0.28), transparent 50%),
+    #020617;
+  animation: studio-aurora-flow 22s ease-in-out infinite alternate;
+  filter: saturate(1.15);
+}
+
+@keyframes studio-brilho-drift {
+  from {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.08) translate3d(-2%, 1%, 0);
+  }
+}
+
+@keyframes studio-brilho-sparkle {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 56px 112px;
+  }
+}
+
+@keyframes studio-onda-shift {
+  from {
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+  to {
+    transform: translate3d(-3%, -2%, 0) scaleY(1.06);
+  }
+}
+
+@keyframes studio-aurora-flow {
+  from {
+    transform: rotate(0deg) scale(1.05);
+  }
+  to {
+    transform: rotate(8deg) scale(1.12);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .niche-hero-burger,
   .niche-hero-pizza,
   .niche-hero-acai,
   .niche-hero-sushi,
   .niche-hero-minimal,
-  .storefront-cart-pulse {
+  .storefront-cart-pulse,
+  .studio-anim-brilho,
+  .studio-anim-brilho-glow,
+  .studio-anim-onda-a,
+  .studio-anim-onda-b,
+  .studio-anim-aurora {
     animation: none;
   }
 }

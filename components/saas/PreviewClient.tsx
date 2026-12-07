@@ -368,6 +368,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           publishLabel={ctaPriceLabel}
           publishing={stripeLoading}
           showCustomize={stillPrevia}
+          editLabel="✏️ Editar Esta Loja Agora"
           onCustomize={() => setEditingMode(true)}
           onPublish={() => void startStripeCheckout()}
           accent="#047857"
@@ -621,6 +622,27 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         open={testDriveOpen || isEditing}
         fullPanel={isEditing || testDriveOpen}
         onOpenChange={setEditingMode}
+        onLiveChange={(patch) => {
+          setSite((prev) => ({
+            ...prev,
+            ...patch.site,
+            conteudo_json: withContentDefaults(
+              {
+                ...(prev.conteudo_json as object),
+                ...patch.content,
+              },
+              { cidade: prev.cidade, estilo: prev.estilo },
+            ),
+          }));
+          if (patch.content) {
+            setLiveContent((prev) =>
+              withContentDefaults(
+                { ...prev, ...patch.content },
+                { cidade: site.cidade, estilo: site.estilo },
+              ),
+            );
+          }
+        }}
         onSaved={(next) => {
           applySavedSite(next);
           setSaveToast("✓ Alterações salvas na sua prévia");

@@ -18,10 +18,16 @@ import {
   ProductDetailModal,
   ScrollReveal,
   StorefrontHero,
+  StorePageBackground,
   cartPulseClass,
 } from "@/components/saas/storefront";
 import { PreviaStickyCtaBar } from "@/components/saas/PreviaStickyCtaBar";
 import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
+import {
+  getBackgroundTheme,
+  storefrontCardClass,
+  storefrontPageTextClass,
+} from "@/lib/saas/background-themes";
 import {
   formatAffiliateActivationPriceLabel,
   formatBRLFromCentavos,
@@ -238,6 +244,9 @@ export function PreviaPublicClient({
   const previaSlug =
     String(content.previa_slug || "").trim() || site.id;
   const freeDeliveryMin = freeDeliveryMinForNiche(nichoKey);
+  const bgTheme = getBackgroundTheme(content.background_theme);
+  const cardClass = storefrontCardClass(bgTheme);
+  const pageText = storefrontPageTextClass(bgTheme);
 
   const catalog: CatalogItem[] = useMemo(() => {
     const fromContent = Array.isArray(content.catalogo) ? content.catalogo : [];
@@ -438,7 +447,7 @@ export function PreviaPublicClient({
 
   return (
     <div
-      className="relative min-h-dvh bg-[#FAFAFA] text-[#18181B]"
+      className={`relative min-h-dvh ${pageText}`}
       style={
         {
           "--previa-accent": accent,
@@ -446,16 +455,10 @@ export function PreviaPublicClient({
         } as CSSProperties
       }
     >
-      {/* Soft atmospheric wash — not flat white */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 -z-10"
-        style={{
-          background: `
-            radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in srgb, ${accent} 8%, transparent), transparent 60%),
-            linear-gradient(180deg, #FFFFFF 0%, ${nicheTheme.wash} 40%, #F4F4F5 100%)
-          `,
-        }}
+      <StorePageBackground
+        themeId={content.background_theme}
+        backgroundUrl={content.background_url}
+        accent={accent}
       />
 
       {stillPrevia ? (
@@ -464,7 +467,7 @@ export function PreviaPublicClient({
           publishLabel={ctaPriceLabel}
           publishing={activating}
           showCustomize
-          editLabel={isBeauty ? "Editar Serviços" : "Editar Cardápio"}
+          editLabel="✏️ Editar Esta Loja Agora"
           onCustomize={() => setEditingMode(true)}
           onPublish={() => void handleAtivar()}
           accent={accent}
@@ -490,9 +493,11 @@ export function PreviaPublicClient({
 
       {/* Sticky category rail — sits under thin CTA when present */}
       <div
-        className={`sticky z-30 border-b border-zinc-200/70 bg-[#FAFAFA]/92 backdrop-blur-xl ${
-          stillPrevia ? "top-12" : "top-0"
-        }`}
+        className={`sticky z-30 border-b backdrop-blur-xl ${
+          bgTheme.dark
+            ? "border-white/10 bg-black/35"
+            : "border-zinc-200/70 bg-[#FAFAFA]/92"
+        } ${stillPrevia ? "top-12" : "top-0"}`}
       >
         <div className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-5 py-3 sm:px-8 lg:px-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {categories.map((cat) => {
@@ -505,7 +510,9 @@ export function PreviaPublicClient({
                 className={`shrink-0 rounded-full px-3.5 py-2 text-[12px] font-semibold transition ${
                   active
                     ? "bg-[#18181B] text-white shadow-sm"
-                    : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:text-zinc-900"
+                    : bgTheme.dark
+                      ? "bg-white/10 text-zinc-200 ring-1 ring-white/15 hover:bg-white/15"
+                      : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:text-zinc-900"
                 }`}
               >
                 {cat}
@@ -572,7 +579,7 @@ export function PreviaPublicClient({
                 key={item.id}
                 as="li"
                 delayMs={Math.min(index, 8) * 45}
-                className="group flex h-full flex-col justify-between overflow-hidden rounded-[1.35rem] border border-zinc-200/70 bg-white shadow-[0_12px_40px_-24px_rgba(24,24,27,0.35)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_50px_-20px_rgba(24,24,27,0.4)]"
+                className={`group flex h-full flex-col justify-between overflow-hidden rounded-[1.35rem] border transition duration-300 hover:-translate-y-1 ${cardClass}`}
               >
                 <button
                   type="button"
@@ -869,6 +876,19 @@ export function PreviaPublicClient({
         open={editorOpen || isEditing}
         fullPanel={isEditing || editorOpen}
         onOpenChange={setEditingMode}
+        onLiveChange={(patch) => {
+          setSite((prev) => ({
+            ...prev,
+            ...patch.site,
+            conteudo_json: withContentDefaults(
+              {
+                ...(prev.conteudo_json as object),
+                ...patch.content,
+              },
+              { cidade: prev.cidade, estilo: prev.estilo },
+            ),
+          }));
+        }}
         onSaved={(next) => {
           setSite(next);
           setSaveToast("✓ Alterações salvas na sua prévia");

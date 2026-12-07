@@ -16,6 +16,12 @@ import {
   type EstiloVisual,
 } from "@/lib/saas/estilo-visual";
 import {
+  BACKGROUND_THEMES,
+  getBackgroundTheme,
+  themesForNiche,
+  type BackgroundThemeId,
+} from "@/lib/saas/background-themes";
+import {
   paletteFromPreset,
   type PaletaPreset,
 } from "@/lib/saas/personalization";
@@ -24,7 +30,7 @@ import { AjudaLabel } from "@/components/saas/AjudaTooltip";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
 import { Check, Loader2, Palette, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export type EditStudioTab = "visual" | "textos" | "catalogo" | "fotos";
 
@@ -276,6 +282,23 @@ export function PersonalizarVisual({
   const [localDrafts, setLocalDrafts] = useState<ManualCatalogDraft[]>([]);
   const [localCats, setLocalCats] = useState<string[]>([]);
 
+  const themeGallery = useMemo(() => {
+    const suggested = themesForNiche(content.nicho);
+    const ids = new Set(suggested.map((t) => t.id));
+    const rest = BACKGROUND_THEMES.filter((t) => !ids.has(t.id));
+    return [...suggested, ...rest];
+  }, [content.nicho]);
+
+  function applyBackgroundTheme(id: BackgroundThemeId) {
+    const theme = getBackgroundTheme(id);
+    markDirty({
+      background_theme: id,
+      background_url:
+        theme.kind === "photo" ? theme.imageUrl || "" : "",
+      corFundo: theme.wash,
+    });
+  }
+
   function catalogToDrafts(catalog: CatalogoProduto[]): ManualCatalogDraft[] {
     return catalog.map((c) => ({
       nome: c.nome,
@@ -495,6 +518,41 @@ export function PersonalizarVisual({
                     </div>
                   </div>
 
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                      🎨 Tema & Fundo da Página
+                    </p>
+                    <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pr-1">
+                      {themeGallery.map((theme) => {
+                        const active =
+                          (content.background_theme || "classic_light") ===
+                          theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            onClick={() => applyBackgroundTheme(theme.id)}
+                            className={`overflow-hidden rounded-xl border text-left ${
+                              active
+                                ? "border-slate-900 shadow-sm"
+                                : "border-slate-200/80"
+                            }`}
+                          >
+                            <div
+                              className="aspect-[5/3] w-full"
+                              style={{ background: theme.preview }}
+                            />
+                            <div className="px-2 py-1.5">
+                              <span className="text-[11px] font-semibold text-slate-900">
+                                {theme.label}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <ConversionPalettes
                     selected={content.paletaPreset}
                     primary={content.corPrimaria}
@@ -655,6 +713,23 @@ export function PersonalizarVisual({
                       onChange={(e) =>
                         markDirty({ horarioFuncionamento: e.target.value })
                       }
+                      className="wiz-input"
+                    />
+                  </Field>
+                  <Field label="Pedido mínimo (R$)">
+                    <input
+                      value={
+                        content.pedido_minimo > 0
+                          ? String(content.pedido_minimo)
+                          : ""
+                      }
+                      onChange={(e) =>
+                        markDirty({
+                          pedido_minimo: parsePriceInput(e.target.value),
+                        })
+                      }
+                      inputMode="decimal"
+                      placeholder="0 = sem mínimo"
                       className="wiz-input"
                     />
                   </Field>

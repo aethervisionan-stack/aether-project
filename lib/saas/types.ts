@@ -198,6 +198,12 @@ export type ConteudoSite = {
   hero_photo_url: string;
   /** Optional mp4/webm/gif hero loop (Test Drive paste or upload URL) */
   hero_video_url: string;
+  /** Live studio page background theme id (classic_light, night, niche photos, animated) */
+  background_theme: string;
+  /** Optional custom / curated page background image URL */
+  background_url: string;
+  /** Minimum order value in BRL (0 = no minimum) */
+  pedido_minimo: number;
 };
 
 export type SiteRecord = {
@@ -741,5 +747,23 @@ export function withContentDefaults(
       (raw as { hero_video_url?: unknown } | null | undefined)
         ?.hero_video_url || "",
     ).trim(),
+    background_theme: String(
+      (raw as { background_theme?: unknown } | null | undefined)
+        ?.background_theme || "classic_light",
+    )
+      .trim()
+      .toLowerCase()
+      .slice(0, 48) || "classic_light",
+    background_url: String(
+      (raw as { background_url?: unknown } | null | undefined)
+        ?.background_url || "",
+    ).trim(),
+    pedido_minimo: (() => {
+      const rawMin = (raw as { pedido_minimo?: unknown } | null | undefined)
+        ?.pedido_minimo;
+      const n = Number(rawMin);
+      if (!Number.isFinite(n) || n < 0) return 0;
+      return Math.round(n * 100) / 100;
+    })(),
   };
 }
