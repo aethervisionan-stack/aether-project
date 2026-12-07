@@ -79,7 +79,7 @@ const THEMES: Record<NicheThemeId, NicheTheme> = {
   },
   acai: {
     id: "acai",
-    label: "Açaí / Doceria",
+    label: "Açaí / Sorveteria",
     primary: "#831843",
     secondary: "#3B0764",
     accent: "#DB2777",

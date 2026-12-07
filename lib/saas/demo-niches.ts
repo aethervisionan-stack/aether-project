@@ -68,13 +68,14 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     storeName: "Açaí do Parque",
     nicheLabel: "Açaí",
     cidade: "Bauru",
-    blurb: "Tigelas, copos e complementos — catálogo doce pronto para vender.",
+    blurb:
+      "Açaí tropical, Copo Ninho & Morango e milkshake 400ml — zero salgado.",
     rating: "4,8",
     eta: "20–35 min",
     socialProof: [
-      "Carol pediu Tigela 500ml agora",
-      "Diego finalizou Copo Especial via Pix",
-      "Nina pediu Açaí Kids · entrega 99",
+      "Carol pediu Tropical fruit acai bowl agora",
+      "Diego finalizou Copo Ninho & Morango via Pix",
+      "Nina pediu Milkshake 400ml · entrega 99",
     ],
   },
   {

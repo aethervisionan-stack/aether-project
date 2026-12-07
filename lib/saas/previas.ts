@@ -256,16 +256,16 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   {
     id: "acai",
     label: "Açaí & Sorveteria",
-    blurb: "Tigelas, bolos de pote e milkshakes.",
+    blurb: "Tigelas de açaí, sorvetes e milkshakes de fruta.",
     objetivo: "catalogo",
     arquitetura: "impacto_local",
     paletaPreset: "vermelho_apetite",
     modoPrincipal: "loja",
-    headline: (n, c) => `${n} — açaí e doces em ${c}`,
+    headline: (n, c) => `${n} — açaí e sorvete em ${c}`,
     subheadline: () =>
-      "Tigelas generosas, sobremesas da casa e entrega geladinha.",
+      "Açaí cremoso, frutas frescas, granola e sorvetes geladinhos.",
     sobre: (n, c) =>
-      `No ${n}, cada tigela é montada na hora em ${c}: açaí cremoso, toppings e doces artesanais.`,
+      `No ${n}, cada tigela é montada na hora em ${c}: açaí roxo cremoso, frutas tropicais, granola e sorvetes artesanais.`,
     servicos: [
       {
         titulo: "Delivery gelado",
@@ -273,44 +273,49 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
       },
       {
         titulo: "Tigelas personalizadas",
-        descricao: "Monte do seu jeito.",
+        descricao: "Monte com frutas, granola e mel.",
       },
       {
-        titulo: "Encomendas doces",
-        descricao: "Bolos de pote e brownies sob consulta.",
+        titulo: "Sorveteria da casa",
+        descricao: "Sorvetes de frutas vermelhas e milkshakes 400ml.",
       },
     ],
-    diferenciais: ["Cremoso de verdade", "Toppings premium", "Entrega rápida"],
+    diferenciais: ["Cremoso de verdade", "Frutas frescas", "Entrega rápida"],
     catalogo: [
       {
-        nome: "Açaí Completo",
+        nome: "Tropical fruit acai bowl",
+        preco: 26.9,
+        categoria: "Açaí",
+        descricao:
+          "Açaí roxo cremoso com kiwi, banana, morango e frutas tropicais.",
+      },
+      {
+        nome: "Copo Ninho & Morango",
+        preco: 22.9,
+        categoria: "Copos",
+        descricao:
+          "Creme de Ninho gelado com morango fresco — doce, leve e no ponto.",
+      },
+      {
+        nome: "Energia granola & mel",
         preco: 24.9,
         categoria: "Açaí",
-        descricao: "500ml com banana, granola, leite condensado e mel.",
+        descricao:
+          "Base cremosa com granola crocante, frutas vermelhas e fio de mel.",
       },
       {
-        nome: "Tigela Ninho Nutella",
-        preco: 28.9,
-        categoria: "Açaí",
-        descricao: "Açaí cremoso com Ninho, Nutella e toppings.",
+        nome: "Sorvete frutas vermelhas & acai",
+        preco: 16.9,
+        categoria: "Sorvetes",
+        descricao:
+          "Sorvete de frutas vermelhas com toque de açaí — gelado e intenso.",
       },
       {
-        nome: "Brownie",
-        preco: 14.9,
-        categoria: "Doces",
-        descricao: "Brownie quentinho com calda de chocolate.",
-      },
-      {
-        nome: "Bolo de Pote",
-        preco: 12.9,
-        categoria: "Doces",
-        descricao: "Camadas cremosas — sabores rotativos da casa.",
-      },
-      {
-        nome: "Milkshake",
-        preco: 18.9,
+        nome: "Milkshake 400ml",
+        preco: 19.9,
         categoria: "Bebidas",
-        descricao: "Cremoso e gelado — escolha o sabor favorito.",
+        descricao:
+          "Milkshake cremoso 400ml de morango — espuma leve e fruta fresca.",
       },
     ],
     cta: "Pedir no WhatsApp",

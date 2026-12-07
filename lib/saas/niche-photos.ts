@@ -33,6 +33,11 @@ const U = (id: string, kind: "hero" | "item" = "item") => {
 };
 
 const H = (id: string) => U(id, "hero");
+/** Pexels HD (w=1600/2560) — used when Unsplash lacks an accurate niche match. */
+const P = (id: number, kind: "hero" | "item" = "item") => {
+  const w = kind === "hero" ? 2560 : 1600;
+  return `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
+};
 /** Soft SVG placeholder when Unsplash fails (elegant, no neon). */
 export const NICHE_PHOTO_PLACEHOLDER =
   "data:image/svg+xml," +
@@ -217,48 +222,55 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Açaí / Sorveteria / Doceria",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: H("photo-1590301157890-4810ed352733"),
-    heroAlt: "Tigela de açaí completa",
+    // Creamy purple açaí bowl: strawberries, banana, blueberries, granola (4K banner)
+    heroUrl: H("photo-1654923064926-be7e64267a31"),
+    heroAlt:
+      "Tigela de açaí cremoso roxo com morango, banana, blueberry e granola",
     items: [
       {
-        key: "acai-completo",
-        label: "Açaí Completo",
-        descricao: "500ml com banana, granola, leite condensado e mel.",
-        preco: 24.9,
+        key: "tropical-fruit-acai",
+        label: "Tropical fruit acai bowl",
+        descricao:
+          "Açaí roxo cremoso com kiwi, banana, morango e frutas tropicais.",
+        preco: 26.9,
         categoria: "Açaí",
+        photoUrl: P(8805086),
+      },
+      {
+        key: "copo-ninho-morango",
+        label: "Copo Ninho & Morango",
+        descricao:
+          "Creme de Ninho gelado com morango fresco — doce, leve e no ponto.",
+        preco: 22.9,
+        categoria: "Copos",
         photoUrl: U("photo-1488477181946-6428a0291777"),
       },
       {
-        key: "tigela-ninho-nutella",
-        label: "Tigela Ninho Nutella",
-        descricao: "Açaí cremoso com Ninho, Nutella e toppings.",
-        preco: 28.9,
+        key: "energia-granola-mel",
+        label: "Energia granola & mel",
+        descricao:
+          "Base cremosa com granola crocante, frutas vermelhas e fio de mel.",
+        preco: 24.9,
         categoria: "Açaí",
-        photoUrl: U("photo-1563805042-7684c019e1cb"),
+        photoUrl: U("photo-1621470626617-5cee4f3af434"),
       },
       {
-        key: "brownie",
-        label: "Brownie",
-        descricao: "Brownie quentinho com calda de chocolate.",
-        preco: 14.9,
-        categoria: "Doces",
-        photoUrl: U("photo-1606313564200-e75d5e30476c"),
+        key: "sorvete-frutas-acai",
+        label: "Sorvete frutas vermelhas & acai",
+        descricao:
+          "Sorvete de frutas vermelhas com toque de açaí — gelado e intenso.",
+        preco: 16.9,
+        categoria: "Sorvetes",
+        photoUrl: U("photo-1488900128323-21503983a07e"),
       },
       {
-        key: "bolo-de-pote",
-        label: "Bolo de Pote",
-        descricao: "Camadas cremosas — sabores rotativos da casa.",
-        preco: 12.9,
-        categoria: "Doces",
-        photoUrl: U("photo-1578985545062-69928b1d9587"),
-      },
-      {
-        key: "milkshake-doce",
-        label: "Milkshake",
-        descricao: "Cremoso e gelado — escolha o sabor favorito.",
-        preco: 18.9,
+        key: "milkshake-400ml",
+        label: "Milkshake 400ml",
+        descricao:
+          "Milkshake cremoso 400ml de morango — espuma leve e fruta fresca.",
+        preco: 19.9,
         categoria: "Bebidas",
-        photoUrl: U("photo-1572490122747-3968b75cc699"),
+        photoUrl: P(103566),
       },
     ],
   },
