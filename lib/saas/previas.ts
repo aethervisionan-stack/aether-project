@@ -28,6 +28,8 @@ export type NichoPreviaId =
   | "sushi"
   | "barbearia"
   | "salao"
+  | "unhas"
+  | "sobrancelha"
   | "clinica"
   | "pet"
   | "padaria"
@@ -496,6 +498,130 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
       },
     ],
     cta: "Agendar horário",
+  },
+  {
+    id: "unhas",
+    label: "Unhas / Nail designer",
+    blurb: "Manicure, alongamento e nail art.",
+    objetivo: "agendamento",
+    arquitetura: "editorial_luxo",
+    paletaPreset: "azul_confianca",
+    modoPrincipal: "loja",
+    headline: (n) => `${n} — unhas impecáveis`,
+    subheadline: () =>
+      "Manicure, pedicure, alongamento e nail art com hora marcada.",
+    sobre: (n, c) =>
+      `A ${n} cuida das suas unhas em ${c}: higiene, acabamento premium e agenda fácil pelo WhatsApp.`,
+    servicos: [
+      {
+        titulo: "Manicure completa",
+        descricao: "Cutilagem, esmaltação e finalização.",
+      },
+      {
+        titulo: "Alongamento em gel",
+        descricao: "Formato e resistência sob medida.",
+      },
+      {
+        titulo: "Nail art",
+        descricao: "Detalhes artísticos e tendências.",
+      },
+    ],
+    diferenciais: ["Higiene rigorosa", "Agenda online", "Produtos premium"],
+    catalogo: [
+      {
+        nome: "Manicure Completa",
+        preco: 55,
+        categoria: "Unhas",
+        descricao: "Cutilagem, esmaltação tradicional e hidratação.",
+      },
+      {
+        nome: "Pedicure Spa",
+        preco: 75,
+        categoria: "Unhas",
+        descricao: "Esfoliação, cutilagem e esmaltação.",
+      },
+      {
+        nome: "Alongamento em Gel",
+        preco: 150,
+        categoria: "Alongamento",
+        descricao: "Estrutura em gel com formato personalizado.",
+      },
+      {
+        nome: "Blindagem / Banho de Gel",
+        preco: 90,
+        categoria: "Tratamentos",
+        descricao: "Proteção e brilho com banho de gel.",
+      },
+      {
+        nome: "Nail Art",
+        preco: 40,
+        categoria: "Nail art",
+        descricao: "Arte sob medida — francesinha, foil ou desenho.",
+      },
+    ],
+    cta: "Agendar unhas",
+  },
+  {
+    id: "sobrancelha",
+    label: "Sobrancelha / Brow",
+    blurb: "Design, henna e brow lamination.",
+    objetivo: "agendamento",
+    arquitetura: "editorial_luxo",
+    paletaPreset: "azul_confianca",
+    modoPrincipal: "loja",
+    headline: (n) => `${n} — olhar em evidência`,
+    subheadline: () =>
+      "Design de sobrancelha, henna e brow lamination com precisão.",
+    sobre: (n, c) =>
+      `Na ${n}, o design de sobrancelha em ${c} valoriza o olhar com técnicas modernas e produtos selecionados.`,
+    servicos: [
+      {
+        titulo: "Design de sobrancelha",
+        descricao: "Mapeamento e alinhamento do formato.",
+      },
+      {
+        titulo: "Henna",
+        descricao: "Cor e preenchimento natural.",
+      },
+      {
+        titulo: "Brow lamination",
+        descricao: "Fios alinhados e volume suave.",
+      },
+    ],
+    diferenciais: ["Mapeamento preciso", "Produtos top", "Resultado natural"],
+    catalogo: [
+      {
+        nome: "Design de Sobrancelha",
+        preco: 45,
+        categoria: "Sobrancelha",
+        descricao: "Mapeamento facial + pinça/linha e finalização.",
+      },
+      {
+        nome: "Design com Henna",
+        preco: 65,
+        categoria: "Sobrancelha",
+        descricao: "Design + henna para preenchimento e cor.",
+      },
+      {
+        nome: "Brow Lamination",
+        preco: 120,
+        categoria: "Brow",
+        descricao: "Alinhamento dos fios com nutrição e fixação.",
+      },
+      {
+        nome: "Buço",
+        preco: 25,
+        categoria: "Depilação",
+        descricao: "Depilação delicada da região do buço.",
+      },
+      {
+        nome: "Pacote Brow VIP",
+        preco: 160,
+        categoria: "Pacotes",
+        descricao: "Design + henna + brow lamination.",
+      },
+    ],
+    cta: "Agendar brow",
   },
   {
     id: "clinica",

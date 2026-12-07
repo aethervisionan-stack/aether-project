@@ -3,6 +3,7 @@
 import { GoogleGenAI } from "@google/genai";
 import sharp from "sharp";
 import {
+  isBeautyServiceNiche,
   isFoodNiche,
   matchExactDishPhoto,
   NICHE_PHOTO_PLACEHOLDER,
@@ -44,7 +45,13 @@ export type ClonarConcorrenteResult = {
   pasteHint?: string;
   /** Import summary for UI step 3 */
   importSummary?: {
-    fonte: "gemini_grounded" | "gemini" | "json_ld" | "inferido" | "paste";
+    fonte:
+      | "gemini_grounded"
+      | "gemini"
+      | "json_ld"
+      | "inferido"
+      | "paste"
+      | "html_paste";
     comFotoReal: number;
     comFotoGerada: number;
     bannerOk: boolean;
@@ -299,6 +306,70 @@ export function countUsefulChars(text: string): number {
   return String(text || "")
     .replace(/\s+/g, " ")
     .trim().length;
+}
+
+/** Soft chunk size for parallel Gemini Flash JSON extraction (~3k). */
+export const MENU_TEXT_CHUNK_SIZE = 3_000;
+
+/**
+ * Strip marketplace/app UI chrome from Ctrl+A pastes so Gemini sees menu only.
+ */
+export function stripUiNoiseFromMenuText(raw: string): string {
+  let text = String(raw || "");
+  if (!text.trim()) return "";
+
+  const lineNoise =
+    /^(entrar|login|cadastre-se|criar conta|carrinho|buscar|pesquisar|filtros?|ver mais|continuar|adicionar|pedir agora|baixe o app|download|cookie|privacidade|termos de uso|ajuda|fale conosco|minha conta|notifica[cç][oõ]es|favoritos|inicio|in[ií]cio|voltar|compartilhar|avaliar|ver avalia[cç][oõ]es|frete gr[aá]tis|tempo de entrega|abrir no app|use o app|promo[cç][aã]o do dia)\b.*$/gim;
+  text = text.replace(lineNoise, "");
+
+  text = text.replace(
+    /\b(cookie policy|privacy policy|terms of (?:use|service)|aceitar cookies|gerenciar cookies)\b[^\n]*/gi,
+    "",
+  );
+  text = text.replace(
+    /\b(baixe (?:o|nosso) app|dispon[ií]vel na app store|google play)\b[^\n]*/gi,
+    "",
+  );
+  // Collapse noisy whitespace but keep newlines for categories.
+  text = text
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+  return text;
+}
+
+/** Split long pasted cardápio into ~3k chunks on newline boundaries. */
+export function chunkMenuText(
+  text: string,
+  chunkSize = MENU_TEXT_CHUNK_SIZE,
+): string[] {
+  const cleaned = String(text || "").trim();
+  if (!cleaned) return [];
+  if (cleaned.length <= chunkSize) return [cleaned];
+
+  const chunks: string[] = [];
+  let remaining = cleaned;
+  while (remaining.length > chunkSize) {
+    let cut = remaining.lastIndexOf("\n", chunkSize);
+    if (cut < chunkSize * 0.4) cut = chunkSize;
+    chunks.push(remaining.slice(0, cut).trim());
+    remaining = remaining.slice(cut).trim();
+  }
+  if (remaining) chunks.push(remaining);
+  return chunks.filter((c) => c.length >= 20);
+}
+
+function dedupeMenuItems(itens: MenuItemExtraido[]): MenuItemExtraido[] {
+  const seen = new Set<string>();
+  const out: MenuItemExtraido[] = [];
+  for (const item of itens) {
+    const key = `${item.nome.trim().toLowerCase()}|${item.preco}|${item.categoria.trim().toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
 }
 
 /**
@@ -766,27 +837,64 @@ function inferMenuFromText(
   nicho: string;
   bannerUrl?: string;
 } {
-  const priceHits =
-    text.match(
-      /([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s\-']{2,40})\s*(?:[-–—:]\s*)?(?:R\$\s*)?(\d{1,3}(?:[.,]\d{2})?)/g,
-    ) || [];
   const itens: MenuItemExtraido[] = [];
-  for (const hit of priceHits.slice(0, MAX_ITENS)) {
-    const m = hit.match(
-      /([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s\-']{2,40})\s*(?:[-–—:]\s*)?(?:R\$\s*)?(\d{1,3}(?:[.,]\d{2})?)/,
-    );
-    if (!m) continue;
-    const nome = m[1].trim();
-    const preco = Number(m[2].replace(",", "."));
-    if (!nome || !Number.isFinite(preco) || preco < 3 || preco > 400) continue;
-    if (/^(site|menu|pedido|total|carrinho|entrega)/i.test(nome)) continue;
+  const seen = new Set<string>();
+
+  const pushItem = (
+    nomeRaw: string,
+    precoRaw: number,
+    categoria = "Cardápio",
+  ) => {
+    const nome = nomeRaw.trim().slice(0, 80);
+    if (!nome || !Number.isFinite(precoRaw) || precoRaw < 3 || precoRaw > 900)
+      return;
+    if (
+      /^(site|menu|pedido|total|carrinho|entrega|categoria|entrar|privacidade|termos)/i.test(
+        nome,
+      )
+    ) {
+      return;
+    }
+    const key = `${nome.toLowerCase()}|${precoRaw}`;
+    if (seen.has(key)) return;
+    seen.add(key);
     itens.push({
-      nome: nome.slice(0, 80),
-      preco,
-      categoria: "Cardápio",
+      nome,
+      preco: Math.round(precoRaw * 100) / 100,
+      categoria: categoria.slice(0, 40),
       descricao: "",
       imagemUrl: images[itens.length] || undefined,
     });
+  };
+
+  // Same-line: "Nome R$ 29,90"
+  const priceHits =
+    text.match(
+      /([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s\-']{2,40})\s*(?:[-–—:]\s*)?(?:R\$\s*)(\d{1,3}(?:[.,]\d{2})?)/g,
+    ) || [];
+  for (const hit of priceHits.slice(0, MAX_ITENS)) {
+    const m = hit.match(
+      /([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s\-']{2,40})\s*(?:[-–—:]\s*)?(?:R\$\s*)(\d{1,3}(?:[.,]\d{2})?)/,
+    );
+    if (!m) continue;
+    pushItem(m[1], Number(m[2].replace(",", ".")));
+  }
+
+  // Multiline Ctrl+A dumps: name line then "R$ xx,xx" (optionally category line).
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  for (let i = 0; i < lines.length - 1 && itens.length < MAX_ITENS; i++) {
+    const priceLine = lines[i + 1].match(/^R\$\s*(\d{1,3}(?:[.,]\d{2})?)$/i);
+    if (!priceLine) continue;
+    const nome = lines[i];
+    if (/^R\$/i.test(nome)) continue;
+    const cat =
+      i + 2 < lines.length && /^categoria\b/i.test(lines[i + 2])
+        ? lines[i + 2]
+        : "Cardápio";
+    pushItem(nome, Number(priceLine[1].replace(",", ".")), cat);
   }
 
   if (itens.length === 0) {
@@ -823,6 +931,9 @@ async function geminiExtractMenu(opts: {
   withSearch?: boolean;
   /** Pasted Ctrl+A/Ctrl+C cardápio — full catalog, no invent. */
   pasteMode?: boolean;
+  /** Pasted Ctrl+U HTML source — prefer structural parse + photo URLs. */
+  htmlMode?: boolean;
+  nichoHint?: string;
 }): Promise<{
   nomeEmpresa: string;
   telefone?: string;
@@ -836,10 +947,12 @@ async function geminiExtractMenu(opts: {
   if (isPlaceholderKey(apiKey)) return null;
 
   const ai = new GoogleGenAI({ apiKey: apiKey! });
-  const snippet = opts.htmlOrText.slice(0, opts.pasteMode ? 60_000 : 24_000);
-  const imageList = opts.images.slice(0, 20).join("\n");
+  const cleanedText = opts.pasteMode
+    ? stripUiNoiseFromMenuText(opts.htmlOrText)
+    : opts.htmlOrText;
+  const imageList = opts.images.slice(0, 40).join("\n");
   const ldHint = opts.ldItems
-    .slice(0, 12)
+    .slice(0, 40)
     .map(
       (i) =>
         `- ${i.nome} | R$ ${i.preco} | ${i.imagemUrl || ""} | ${i.categoria}`,
@@ -854,33 +967,46 @@ async function geminiExtractMenu(opts: {
     /* ignore */
   }
 
-  const pasteRules = opts.pasteMode
-    ? `
-MODO COLAR CARDÁPIO (Ctrl+A / Ctrl+C):
-- O texto abaixo é o cardápio colado pelo parceiro (fonte primária).
-- Extraia o catálogo COMPLETO: todas as categorias e TODOS os pratos/produtos com preço.
-- Não limite a 10–25 itens — devolva a lista inteira (máx. ${MAX_ITENS}).
-- Preserve nomes e preços exatamente como no texto; não invente itens ausentes.
-- Agrupe por categoria quando o texto indicar seções.
-`
+  const beautyHint = isBeautyServiceNiche(opts.nichoHint)
+    ? "Nicho BELEZA/SERVIÇOS: itens são serviços (unhas, sobrancelha, cabelo, estética) — nunca comida.\n"
     : "";
 
-  const prompt = `Extraia o cardápio/catálogo deste cardápio digital concorrente.
+  const buildPrompt = (snippet: string, chunkNote = "") => {
+    const pasteRules = opts.pasteMode
+      ? `
+MODO TEXTO (Ctrl+A / Ctrl+C):
+- O texto abaixo é o cardápio/serviços colado (fonte primária; UI chrome já removido).
+- Extraia o catálogo COMPLETO: todas as categorias e TODOS os itens com preço.
+- Não limite a 10–25 — devolva a lista inteira (máx. ${MAX_ITENS}).
+- Preserve nomes e preços; não invente itens ausentes.
+${chunkNote}
+`
+      : "";
+    const htmlRules = opts.htmlMode
+      ? `
+MODO HTML (Ctrl+U):
+- Priorize __NEXT_DATA__, ld+json e <img> para nomes, preços e imagemUrl reais.
+- Mantenha URLs de foto originais (maior resolução) em imagemUrl.
+`
+      : "";
+
+    return `Extraia o cardápio/catálogo/serviços deste cardápio digital concorrente.
 
 URL: ${opts.url}
 Slug/path: ${slugHint || "(n/a)"}
 Nome sugerido: ${opts.nomeHint || ""}
 Cidade: ${opts.cidade || ""}
+Nicho sugerido: ${opts.nichoHint || ""}
 Banner candidato: ${opts.bannerUrl || ""}
-${pasteRules}
-${opts.withSearch && !opts.pasteMode ? "Use googleSearch para enriquecer o cardápio real desta loja (URL/slug) quando o HTML estiver incompleto.\n" : ""}
+${beautyHint}${pasteRules}${htmlRules}
+${opts.withSearch && !opts.pasteMode && !opts.htmlMode ? "Use googleSearch para enriquecer o cardápio real desta loja (URL/slug) quando o HTML estiver incompleto.\n" : ""}
 Itens JSON-LD já detectados:
 ${ldHint || "(nenhum)"}
 
-Imagens encontradas na página (use URLs reais quando casarem com o prato):
+Imagens encontradas na página (use URLs reais quando casarem com o item):
 ${imageList || "(nenhuma)"}
 
-Conteúdo (og / ld+json / __NEXT_DATA__ / texto colado):
+Conteúdo (og / ld+json / __NEXT_DATA__ / texto ou HTML colado):
 ${snippet}
 
 Devolva APENAS JSON:
@@ -903,21 +1029,25 @@ Devolva APENAS JSON:
 
 Regras:
 - preco NUMBER em BRL com valor real quando aparecer (ex.: 29.9). Não invente preços se o texto/HTML tiver preço.
-- Aceite menus de ifood.com.br, 99food.com, anota.ai, goomer.app e similares.
-- Importe TODOS os produtos/itens reais do cardápio (lista completa — não limite a 10–25). Máximo prático ${MAX_ITENS}.
-- ${opts.pasteMode ? "No modo colar, priorize o texto colado; googleSearch só para nome/cidade da loja se faltar." : "Se o HTML estiver incompleto, use googleSearch/grounding para completar o cardápio real; só invente itens plausíveis se a loja for inacessível."}
-- imagemUrl: URL http(s) da foto do prato quando disponível nas imagens/ld+json; senão "". Prefira a URL de maior resolução.
-- bannerUrl: URL da faixa/capa da loja (og:image ou hero) quando houver.
-- nicho: restaurante|delivery|pizza|hamburguer|cafe|padaria|loja (ou o mais próximo).
+- Aceite menus de ifood.com.br, 99food.com, anota.ai, goomer.app, salões, nail e brow.
+- Importe TODOS os produtos/serviços reais (lista completa). Máximo prático ${MAX_ITENS}.
+- ${opts.pasteMode || opts.htmlMode ? "Priorize o conteúdo colado; googleSearch só para nome/cidade se faltar." : "Se o HTML estiver incompleto, use googleSearch/grounding; só invente itens plausíveis se a loja for inacessível."}
+- imagemUrl: URL http(s) da foto do item quando disponível; senão "". Prefira maior resolução.
+- bannerUrl: URL da faixa/capa (og:image ou hero) quando houver.
+- nicho: restaurante|delivery|pizza|hamburguer|cafe|padaria|salao|unhas|sobrancelha|barbearia|loja (ou o mais próximo).
 - telefone só dígitos se aparecer; senão "".
 - Sem markdown.`;
+  };
 
-  const runOnce = async (withSearch: boolean) => {
+  const runOnce = async (
+    snippet: string,
+    withSearch: boolean,
+    chunkNote = "",
+  ) => {
     const config: Record<string, unknown> = {
-      temperature: opts.pasteMode ? 0.2 : 0.3,
+      temperature: opts.pasteMode || opts.htmlMode ? 0.2 : 0.3,
       maxOutputTokens: 8192,
     };
-    // googleSearch grounding cannot combine with responseMimeType json
     if (withSearch) {
       config.tools = [{ googleSearch: {} }];
     } else {
@@ -925,7 +1055,7 @@ Regras:
     }
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
-      contents: prompt,
+      contents: buildPrompt(snippet, chunkNote),
       config,
     });
     const text =
@@ -944,7 +1074,9 @@ Regras:
       nomeEmpresa,
       telefone: String(parsed.telefone || "").replace(/\D/g, ""),
       cidade: String(parsed.cidade || opts.cidade || "").trim(),
-      nicho: String(parsed.nicho || "restaurante").trim() || "restaurante",
+      nicho:
+        String(parsed.nicho || opts.nichoHint || "restaurante").trim() ||
+        "restaurante",
       bannerUrl,
       itens,
       grounded: withSearch,
@@ -953,18 +1085,59 @@ Regras:
 
   try {
     if (opts.pasteMode) {
-      // Paste is authoritative — JSON mode first for full catalog; optional light search.
-      try {
-        const fromPaste = await runOnce(false);
-        if (fromPaste && fromPaste.itens.length > 0) return fromPaste;
-      } catch (err) {
-        console.warn(
-          "[clonar-concorrente] Gemini paste JSON falhou, retry search:",
-          err instanceof Error ? err.message : err,
-        );
+      const chunks = chunkMenuText(cleanedText, MENU_TEXT_CHUNK_SIZE);
+      if (chunks.length === 0) return null;
+
+      // Parallel Gemini Flash JSON over ~3k chunks for full catalogs (40+ items).
+      const settled = await Promise.allSettled(
+        chunks.map((chunk, idx) =>
+          runOnce(
+            chunk.slice(0, MENU_TEXT_CHUNK_SIZE + 500),
+            false,
+            chunks.length > 1
+              ? `- Este é o pedaço ${idx + 1}/${chunks.length} do cardápio. Extraia só os itens deste pedaço.`
+              : "",
+          ),
+        ),
+      );
+
+      const mergedItens: MenuItemExtraido[] = [];
+      let meta: {
+        nomeEmpresa: string;
+        telefone?: string;
+        cidade?: string;
+        nicho: string;
+        bannerUrl?: string;
+      } | null = null;
+
+      for (const result of settled) {
+        if (result.status !== "fulfilled" || !result.value) continue;
+        if (!meta) {
+          meta = {
+            nomeEmpresa: result.value.nomeEmpresa,
+            telefone: result.value.telefone,
+            cidade: result.value.cidade,
+            nicho: result.value.nicho,
+            bannerUrl: result.value.bannerUrl,
+          };
+        }
+        mergedItens.push(...result.value.itens);
       }
+
+      const itens = dedupeMenuItems(mergedItens).slice(0, MAX_ITENS);
+      if (itens.length > 0 && meta) {
+        return {
+          ...meta,
+          itens,
+          grounded: false,
+        };
+      }
+
       try {
-        const groundedPaste = await runOnce(true);
+        const groundedPaste = await runOnce(
+          cleanedText.slice(0, 24_000),
+          true,
+        );
         if (groundedPaste && groundedPaste.itens.length > 0) return groundedPaste;
       } catch {
         /* fall through */
@@ -972,14 +1145,28 @@ Regras:
       return null;
     }
 
-    // Prefer grounded search when HTML is thin / blocked / caller asked for it.
+    const snippet = cleanedText.slice(0, opts.htmlMode ? 80_000 : 24_000);
+
+    if (opts.htmlMode) {
+      try {
+        const fromHtml = await runOnce(snippet, false);
+        if (fromHtml && fromHtml.itens.length > 0) return fromHtml;
+      } catch (err) {
+        console.warn(
+          "[clonar-concorrente] Gemini HTML JSON falhou:",
+          err instanceof Error ? err.message : err,
+        );
+      }
+      return null;
+    }
+
     const thinHtml =
       opts.withSearch === true ||
-      opts.htmlOrText.length < 2_500 ||
+      cleanedText.length < 2_500 ||
       opts.ldItems.length === 0;
     if (thinHtml) {
       try {
-        const grounded = await runOnce(true);
+        const grounded = await runOnce(snippet, true);
         if (grounded && grounded.itens.length > 0) return grounded;
       } catch (err) {
         console.warn(
@@ -988,7 +1175,7 @@ Regras:
         );
       }
     }
-    return await runOnce(false);
+    return await runOnce(snippet, false);
   } catch (err) {
     console.warn(
       "[clonar-concorrente] Gemini extract falhou:",
@@ -1100,7 +1287,10 @@ async function applyGastronomicFallbacks(
       const exact = matchExactDishPhoto(item.nome, nicho);
       if (exact) {
         imagemUrl = exact.photoUrl;
-      } else if (isFoodNiche(nicho) && geminiBudget > 0) {
+      } else if (
+        (isFoodNiche(nicho) || isBeautyServiceNiche(nicho)) &&
+        geminiBudget > 0
+      ) {
         geminiBudget -= 1;
         try {
           const gen = await gerarFotoPratoIa({
@@ -1150,17 +1340,29 @@ export async function clonarConcorrente(opts: {
    */
   cardapioTexto?: string;
   rawMenuText?: string;
+  /** Ctrl+U View Source HTML paste — original photos via parse+rehost. */
+  rawHtml?: string;
+  htmlPaste?: string;
+  htmlSource?: string;
 }): Promise<ClonarConcorrenteResult> {
-  const pastedMenu = String(
+  const pastedHtml = String(
+    opts.rawHtml || opts.htmlPaste || opts.htmlSource || "",
+  ).trim();
+  const htmlMode = pastedHtml.length >= 80;
+
+  const pastedMenuRaw = String(
     opts.rawMenuText || opts.cardapioTexto || "",
   ).trim();
-  const pasteMode = pastedMenu.length >= 40;
+  const pastedMenu = stripUiNoiseFromMenuText(pastedMenuRaw);
+  const pasteMode = !htmlMode && pastedMenu.length >= 40;
 
   let url = String(opts.concorrenteUrl || "").trim();
-  if (!url && pasteMode) {
-    url = "https://cardapio.local/colar";
+  if (!url && (pasteMode || htmlMode)) {
+    url = htmlMode
+      ? "https://cardapio.local/html"
+      : "https://cardapio.local/colar";
   }
-  if (!url) throw new Error("Informe a URL do concorrente ou cole o cardápio.");
+  if (!url) throw new Error("Informe a URL do concorrente ou cole o cardápio/HTML.");
   if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
 
   try {
@@ -1188,7 +1390,8 @@ export async function clonarConcorrente(opts: {
     plain: "",
   };
   let fetchBlocked = false;
-  const skipLiveFetch = pasteMode && url.includes("cardapio.local");
+  const skipLiveFetch =
+    (pasteMode || htmlMode) && url.includes("cardapio.local");
 
   const applyRawBody = (raw: string) => {
     if (isBlockedOrUselessFetchBody(raw)) {
@@ -1212,7 +1415,11 @@ export async function clonarConcorrente(opts: {
     return countUsefulChars(scraped.plain) >= 200 || scraped.ldItems.length > 0;
   };
 
-  if (!skipLiveFetch) {
+  if (htmlMode) {
+    // Ctrl+U: parse __NEXT_DATA__ / ld+json / img directly from pasted source.
+    scraped = scrapeCompetitorPage(pastedHtml.slice(0, 2_000_000), url);
+    if (!scraped.title) scraped = { ...scraped, title: nomeHint };
+  } else if (!skipLiveFetch) {
     try {
       const raw = await fetchCompetitorViaJina(url);
       applyRawBody(raw);
@@ -1249,34 +1456,46 @@ export async function clonarConcorrente(opts: {
     }
   }
 
-  if (pastedMenu) {
+  if (pasteMode && pastedMenu) {
     scraped = {
       ...scraped,
       plain: [pastedMenu, scraped.plain]
         .filter(Boolean)
         .join("\n\n")
-        .slice(0, 60_000),
+        .slice(0, 120_000),
     };
   }
 
   const liveThin =
-    fetchBlocked ||
-    (countUsefulChars(scraped.plain) < 200 && scraped.ldItems.length === 0);
+    !htmlMode &&
+    (fetchBlocked ||
+      (countUsefulChars(scraped.plain) < 200 && scraped.ldItems.length === 0));
+
+  const geminiInput = htmlMode
+    ? [
+        scraped.nextDataSnippet,
+        scraped.plain,
+        pastedHtml.slice(0, 60_000),
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+    : scraped.plain ||
+      pastedMenu ||
+      `URL: ${url} · loja ${nomeHint} · título ${scraped.title}`;
 
   const gemini =
     (await geminiExtractMenu({
-      htmlOrText:
-        scraped.plain ||
-        pastedMenu ||
-        `URL: ${url} · loja ${nomeHint} · título ${scraped.title}`,
+      htmlOrText: geminiInput,
       url,
       nomeHint: scraped.title || nomeHint,
       cidade: opts.cidade,
       images: scraped.images,
       bannerUrl: scraped.bannerUrl,
       ldItems: scraped.ldItems,
-      withSearch: !pasteMode || liveThin,
+      withSearch: !pasteMode && !htmlMode && liveThin,
       pasteMode,
+      htmlMode,
+      nichoHint: opts.nicho,
     })) || null;
 
   const inferred = inferMenuFromText(
@@ -1288,27 +1507,55 @@ export async function clonarConcorrente(opts: {
   let itens: MenuItemExtraido[] = [];
   let fonte: NonNullable<ClonarConcorrenteResult["importSummary"]>["fonte"] =
     "inferido";
-  if (gemini && gemini.itens.length > 0) {
+  if (htmlMode && scraped.ldItems.length > 0 && (!gemini || gemini.itens.length < scraped.ldItems.length)) {
+    // Prefer structural HTML parse when richer than Gemini.
+    const byName = new Map(
+      (gemini?.itens || []).map((i) => [i.nome.toLowerCase(), i]),
+    );
+    itens = scraped.ldItems.map((ld) => {
+      const hit = byName.get(ld.nome.toLowerCase());
+      return {
+        ...ld,
+        descricao: hit?.descricao || ld.descricao,
+        imagemUrl: ld.imagemUrl || hit?.imagemUrl,
+      };
+    });
+    // Append Gemini-only extras
+    for (const g of gemini?.itens || []) {
+      if (!itens.some((i) => i.nome.toLowerCase() === g.nome.toLowerCase())) {
+        itens.push(g);
+      }
+    }
+    fonte = "html_paste";
+  } else if (gemini && gemini.itens.length > 0) {
     itens = gemini.itens;
-    fonte = pasteMode
-      ? "paste"
-      : gemini.grounded
-        ? "gemini_grounded"
-        : "gemini";
+    fonte = htmlMode
+      ? "html_paste"
+      : pasteMode
+        ? "paste"
+        : gemini.grounded
+          ? "gemini_grounded"
+          : "gemini";
+    // Text paste: if Gemini under-extracted, keep the richer inferred catalog.
+    if (pasteMode && inferred.itens.length > itens.length + 5) {
+      itens = inferred.itens;
+      fonte = "paste";
+    }
   } else if (scraped.ldItems.length > 0) {
     itens = scraped.ldItems;
-    fonte = "json_ld";
+    fonte = htmlMode ? "html_paste" : "json_ld";
   } else {
     itens = inferred.itens;
-    fonte = "inferido";
+    fonte = pasteMode ? "paste" : "inferido";
   }
 
   const needsPaste =
     !pasteMode &&
+    !htmlMode &&
     liveThin &&
     (fonte === "inferido" || itens.length < 4);
   const pasteHint = needsPaste
-    ? "Site bloqueou o clone (403/CAPTCHA). Abra o cardápio → Ctrl+A → Ctrl+C → cole em 📋 Colar Cardápio."
+    ? "Site bloqueou o clone (403/CAPTCHA). Use Seção A (Ctrl+A texto) ou Seção B (Ctrl+U HTML)."
     : undefined;
 
   // Merge LD imagemUrl when Gemini left empty.

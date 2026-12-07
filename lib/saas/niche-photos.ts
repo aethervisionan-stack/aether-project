@@ -3,7 +3,7 @@
  * URLs use images.unsplash.com with auto=format&fit=crop&w=1200&q=85.
  */
 
-export type NicheAccentKind = "food" | "servicos" | "barbearia";
+export type NicheAccentKind = "food" | "servicos" | "barbearia" | "beleza";
 
 export type NichePhotoItem = {
   key: string;
@@ -49,6 +49,7 @@ export const NICHE_ACCENT: Record<NicheAccentKind, string> = {
   food: "#DC2626",
   servicos: "#1E3A8A",
   barbearia: "#B45309",
+  beleza: "#BE185D",
 };
 
 export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
@@ -309,7 +310,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
 
   barbearia: {
     id: "barbearia",
-    label: "Barbearia / Salão / Estética",
+    label: "Barbearia",
     accent: "barbearia",
     accentHex: NICHE_ACCENT.barbearia,
     heroUrl: U("photo-1585747860715-2ba37e788b70"),
@@ -354,6 +355,159 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
         preco: 110,
         categoria: "Pacotes",
         photoUrl: U("photo-1560066984-138dadb4c035"),
+      },
+    ],
+  },
+
+  salao: {
+    id: "salao",
+    label: "Salão de beleza",
+    accent: "beleza",
+    accentHex: NICHE_ACCENT.beleza,
+    heroUrl: U("photo-1560066984-138dadb4c035"),
+    heroAlt: "Salão de beleza com acabamento premium",
+    items: [
+      {
+        key: "corte-finalizacao",
+        label: "Corte e Finalização",
+        descricao: "Corte, hidratação leve e brush/finalização.",
+        preco: 120,
+        categoria: "Cabelo",
+        photoUrl: U("photo-1522337360788-8b13dee7a37e"),
+      },
+      {
+        key: "escova-modeladora",
+        label: "Escova Modeladora",
+        descricao: "Volume e brilho com proteção térmica.",
+        preco: 90,
+        categoria: "Cabelo",
+        photoUrl: U("photo-1487412947147-5cebf100ffc2"),
+      },
+      {
+        key: "coloracao-mechas",
+        label: "Coloração / Mechas",
+        descricao: "Diagnóstico + aplicação + finalização.",
+        preco: 280,
+        categoria: "Cor",
+        photoUrl: U("photo-1519699047748-de8e457a634e"),
+      },
+      {
+        key: "manicure-pedicure",
+        label: "Manicure & Pedicure",
+        descricao: "Cuidados completos com esmaltação.",
+        preco: 75,
+        categoria: "Unhas",
+        photoUrl: U("photo-1604654894610-df63bc536371"),
+      },
+      {
+        key: "design-sobrancelha",
+        label: "Design de Sobrancelha",
+        descricao: "Alinhamento e preenchimento sob medida.",
+        preco: 45,
+        categoria: "Estética",
+        photoUrl: U("photo-1516975080664-ed2fc6a32937"),
+      },
+    ],
+  },
+
+  unhas: {
+    id: "unhas",
+    label: "Unhas / Nail designer",
+    accent: "beleza",
+    accentHex: NICHE_ACCENT.beleza,
+    heroUrl: U("photo-1604654894610-df63bc536371"),
+    heroAlt: "Unhas com esmaltação e nail art",
+    items: [
+      {
+        key: "manicure-completa",
+        label: "Manicure Completa",
+        descricao: "Cutilagem, esmaltação tradicional e hidratação.",
+        preco: 55,
+        categoria: "Unhas",
+        photoUrl: U("photo-1604654894610-df63bc536371"),
+      },
+      {
+        key: "pedicure-spa",
+        label: "Pedicure Spa",
+        descricao: "Esfoliação, cutilagem e esmaltação.",
+        preco: 75,
+        categoria: "Unhas",
+        photoUrl: U("photo-1519014816548-bf5fe059798b"),
+      },
+      {
+        key: "alongamento-gel",
+        label: "Alongamento em Gel",
+        descricao: "Estrutura em gel com formato personalizado.",
+        preco: 150,
+        categoria: "Alongamento",
+        photoUrl: U("photo-1632345031435-8727f6897d53"),
+      },
+      {
+        key: "banho-gel",
+        label: "Blindagem / Banho de Gel",
+        descricao: "Proteção e brilho com banho de gel.",
+        preco: 90,
+        categoria: "Tratamentos",
+        photoUrl: U("photo-1607779097040-26e80aa78e04"),
+      },
+      {
+        key: "nail-art",
+        label: "Nail Art",
+        descricao: "Arte sob medida — francesinha, foil ou desenho.",
+        preco: 40,
+        categoria: "Nail art",
+        photoUrl: U("photo-1610992015732-2449b7637bc0"),
+      },
+    ],
+  },
+
+  sobrancelha: {
+    id: "sobrancelha",
+    label: "Sobrancelha / Brow",
+    accent: "beleza",
+    accentHex: NICHE_ACCENT.beleza,
+    heroUrl: U("photo-1516975080664-ed2fc6a32937"),
+    heroAlt: "Design de sobrancelha profissional",
+    items: [
+      {
+        key: "design-sobrancelha",
+        label: "Design de Sobrancelha",
+        descricao: "Mapeamento facial + pinça/linha e finalização.",
+        preco: 45,
+        categoria: "Sobrancelha",
+        photoUrl: U("photo-1516975080664-ed2fc6a32937"),
+      },
+      {
+        key: "design-henna",
+        label: "Design com Henna",
+        descricao: "Design + henna para preenchimento e cor.",
+        preco: 65,
+        categoria: "Sobrancelha",
+        photoUrl: U("photo-1599351431202-1e0f0137899a"),
+      },
+      {
+        key: "brow-lamination",
+        label: "Brow Lamination",
+        descricao: "Alinhamento dos fios com nutrição e fixação.",
+        preco: 120,
+        categoria: "Brow",
+        photoUrl: U("photo-1487412947147-5cebf100ffc2"),
+      },
+      {
+        key: "buco",
+        label: "Buço",
+        descricao: "Depilação delicada da região do buço.",
+        preco: 25,
+        categoria: "Depilação",
+        photoUrl: U("photo-1570172619644-dfd03ed5d881"),
+      },
+      {
+        key: "pacote-brow-vip",
+        label: "Pacote Brow VIP",
+        descricao: "Design + henna + brow lamination.",
+        preco: 160,
+        categoria: "Pacotes",
+        photoUrl: U("photo-1522337360788-8b13dee7a37e"),
       },
     ],
   },
@@ -491,12 +645,21 @@ const NICHE_ALIASES: Record<string, string> = {
   bar: "hamburgueria",
   barbearia: "barbearia",
   barbeiro: "barbearia",
-  salao: "barbearia",
-  "salao de beleza": "barbearia",
-  beleza: "barbearia",
-  clinica: "barbearia",
-  "clinica estetica": "barbearia",
-  estetica: "barbearia",
+  salao: "salao",
+  "salao de beleza": "salao",
+  beleza: "salao",
+  unhas: "unhas",
+  unha: "unhas",
+  nail: "unhas",
+  "nail designer": "unhas",
+  manicure: "unhas",
+  pedicure: "unhas",
+  sobrancelha: "sobrancelha",
+  brow: "sobrancelha",
+  "design de sobrancelha": "sobrancelha",
+  clinica: "salao",
+  "clinica estetica": "salao",
+  estetica: "salao",
   pet: "pet",
   "pet shop": "pet",
   petshop: "pet",
@@ -598,6 +761,14 @@ export type ExactDishPhotoHit = {
 
 export function isFoodNiche(nicho: string | null | undefined): boolean {
   return getNichePhotoPack(nicho).accent === "food";
+}
+
+/** Beauty / nail / brow / barbearia — service photos, never food. */
+export function isBeautyServiceNiche(
+  nicho: string | null | undefined,
+): boolean {
+  const accent = getNichePhotoPack(nicho).accent;
+  return accent === "beleza" || accent === "barbearia";
 }
 
 /**
@@ -736,14 +907,23 @@ export function resolveNichePhotoPackId(nicho: string | null | undefined): strin
     v.includes("cafe")
   )
     return "acai";
+  if (v.includes("barbe")) return "barbearia";
   if (
-    v.includes("barbe") ||
+    v.includes("unha") ||
+    v.includes("nail") ||
+    v.includes("manicur") ||
+    v.includes("pedicur")
+  )
+    return "unhas";
+  if (v.includes("sobrancel") || v.includes("brow") || v.includes("henna"))
+    return "sobrancelha";
+  if (
     v.includes("salao") ||
     v.includes("estetic") ||
     v.includes("beleza") ||
     v.includes("clinic")
   )
-    return "barbearia";
+    return "salao";
   if (v.includes("pet") || v.includes("vet")) return "pet";
   if (
     v.includes("marmit") ||
