@@ -1,8 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, Smartphone } from "lucide-react";
-import { Suspense } from "react";
+import {
+  ArrowRight,
+  Check,
+  Globe2,
+  MessageCircle,
+  Pencil,
+  Smartphone,
+  Sparkles,
+  Truck,
+  Wallet,
+} from "lucide-react";
+import { Suspense, type ReactNode } from "react";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
 import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
@@ -20,16 +30,71 @@ const brl = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 0,
 });
 
+const FEATURES: {
+  title: string;
+  body: string;
+  icon: ReactNode;
+}[] = [
+  {
+    title: "IA em 2 minutos",
+    body: "Digite o nome do negócio — a IA monta site ou loja delivery pronta para vender.",
+    icon: <Sparkles className="size-5" strokeWidth={1.75} aria-hidden />,
+  },
+  {
+    title: "Edição no celular",
+    body: "Troque fotos, preços e descrições na hora, direto do WhatsApp ou do painel.",
+    icon: <Pencil className="size-5" strokeWidth={1.75} aria-hidden />,
+  },
+  {
+    title: "Pix via Asaas",
+    body: "Cliente paga Pix e o valor cai na conta do lojista — sem intermediário de app.",
+    icon: <Wallet className="size-5" strokeWidth={1.75} aria-hidden />,
+  },
+  {
+    title: "WhatsApp · 0%",
+    body: "Pedidos no WhatsApp com zero comissão por venda. Você fica com 100% do ticket.",
+    icon: <MessageCircle className="size-5" strokeWidth={1.75} aria-hidden />,
+  },
+  {
+    title: ".com.br + SEO",
+    body: "Domínio .com.br incluso e estrutura pensada para aparecer no Google local.",
+    icon: <Globe2 className="size-5" strokeWidth={1.75} aria-hidden />,
+  },
+  {
+    title: "Entrega 99",
+    body: "Pedidos com entrega disparam motoqueiro parceiro da 99 de forma automática.",
+    icon: <Truck className="size-5" strokeWidth={1.75} aria-hidden />,
+  },
+];
+
+const STEPS = [
+  {
+    n: "1",
+    title: "Conte quem você é",
+    body: "Nome do negócio, nicho e cidade. Leva menos de um minuto.",
+  },
+  {
+    n: "2",
+    title: "A IA monta a vitrine",
+    body: "Cardápio HD, cores, textos e layout prontos — edite no celular se quiser.",
+  },
+  {
+    n: "3",
+    title: "Publique e venda",
+    body: "Ative Pix, WhatsApp e entrega 99. Hoje só a criação; R$ 70/mês após 30 dias.",
+  },
+];
+
 function scrollToCriar() {
   const el = document.getElementById("criar");
   if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/** Client landing — Header via shell + Hero + Comparativo + live demos + create selector. Pricing intact. */
+/** Client landing — exact conversion order. Pricing R$70 / 30d trial intact. */
 export function LandingHome() {
   return (
     <>
-      {/* Luminous hero — exact copy preserved */}
+      {/* 2 · Hero */}
       <section className="relative isolate overflow-hidden border-b border-zinc-200/60">
         <div
           aria-hidden
@@ -88,14 +153,13 @@ export function LandingHome() {
             </ul>
           </div>
 
-          {/* Phone mockup + economia card */}
           <div className="relative mx-auto w-full max-w-[22rem] lg:max-w-none">
             <div className="relative mx-auto w-[min(100%,17.5rem)]">
               <div className="rounded-[2.25rem] border border-zinc-900/90 bg-zinc-900 p-2.5 shadow-[0_28px_60px_-18px_rgba(24,24,27,0.45)]">
                 <div className="overflow-hidden rounded-[1.75rem] bg-white">
                   <div className="flex items-center justify-between bg-zinc-50 px-4 py-2.5">
                     <span className="text-[11px] font-semibold text-zinc-800">
-                      Minha Loja
+                      Gordo Burguer
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                       <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -104,9 +168,9 @@ export function LandingHome() {
                   </div>
                   <div className="space-y-2.5 p-3.5">
                     {[
-                      { nome: "Combo Casa", preco: "R$ 32" },
-                      { nome: "Burger Prime", preco: "R$ 28" },
-                      { nome: "Milkshake", preco: "R$ 16" },
+                      { nome: "Combo Smash", preco: "R$ 43" },
+                      { nome: "X-Bacon", preco: "R$ 35" },
+                      { nome: "Milkshake", preco: "R$ 20" },
                     ].map((row) => (
                       <div
                         key={row.nome}
@@ -138,33 +202,84 @@ export function LandingHome() {
                 aria-hidden
               />
             </div>
-
-            <aside
-              className="absolute -right-1 bottom-6 w-[min(100%,13.5rem)] rounded-2xl border border-white/70 bg-white/90 p-4 shadow-[0_16px_40px_-12px_rgba(24,24,27,0.28)] backdrop-blur-md ring-1 ring-emerald-200/50 sm:-right-4 sm:bottom-10 lg:right-0"
-              aria-label="Economia estimada"
-            >
-              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400">
-                Economia
-              </p>
-              <p className="mt-1 text-[13px] leading-snug text-zinc-600">
-                Em {brl.format(SAMPLE_FAT)}/mês nos apps
-              </p>
-              <p className="mt-2 text-[22px] font-semibold tabular-nums tracking-tight text-emerald-700">
-                {brl.format(SAMPLE_SAVE)}
-                <span className="ml-1 text-[12px] font-medium text-zinc-400">
-                  /mês
-                </span>
-              </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                Apps {APP_FEE_PCT}% → {brl.format(SAMPLE_APP_FEE)} · Vitrine R$
-                &nbsp;{VITRINE_MONTHLY}
-              </p>
-            </aside>
           </div>
         </div>
       </section>
 
-      {/* Comparison Apps 27% vs Vitrine R$70 */}
+      {/* 3 · Features */}
+      <section
+        aria-label="Recursos operacionais"
+        className="border-b border-zinc-200/70 bg-white"
+      >
+        <div className={`${vt.container} py-12 sm:py-16`}>
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+              Operação completa
+            </p>
+            <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
+              Tudo que o comércio local precisa para vender sozinho
+            </h2>
+          </div>
+          <ul className="mx-auto mt-8 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f) => (
+              <li
+                key={f.title}
+                className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-[#FAFAFA]/80 p-5 shadow-[0_2px_20px_rgba(0,0,0,0.03)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-6"
+              >
+                <span className="inline-flex size-10 items-center justify-center rounded-xl bg-zinc-900 text-white">
+                  {f.icon}
+                </span>
+                <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-zinc-900">
+                  {f.title}
+                </h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500">
+                  {f.body}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* 4 · Como funciona */}
+      <section
+        aria-label="Como funciona"
+        className="border-b border-zinc-200/70 bg-[#F3F4F6]/80"
+      >
+        <div className={`${vt.container} py-12 sm:py-16`}>
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+              Como funciona
+            </p>
+            <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
+              Três passos até a primeira venda
+            </h2>
+          </div>
+          <ol className="mx-auto mt-8 grid max-w-5xl gap-4 sm:grid-cols-3">
+            {STEPS.map((s) => (
+              <li
+                key={s.n}
+                className="relative flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)]"
+              >
+                <span className="inline-flex size-9 items-center justify-center rounded-full bg-zinc-900 text-[13px] font-semibold text-white">
+                  {s.n}
+                </span>
+                <h3 className="mt-4 text-[15px] font-semibold text-zinc-900">
+                  {s.title}
+                </h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500">
+                  {s.body}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* 5 · Niche demos */}
+      <HomeLiveDemos />
+
+      {/* 6 · Final: comparativo + plano + monte */}
       <section
         aria-label="Comparativo Apps versus Vitrine"
         className="border-b border-zinc-200/70 bg-[#F3F4F6]/80"
@@ -222,12 +337,50 @@ export function LandingHome() {
               </p>
             </div>
           </div>
+
+          <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
+            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+              Plano Oficial
+            </p>
+            <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
+              R$&nbsp;{VITRINE_MONTHLY}/mês após 30 dias de carência
+            </h3>
+            <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-zinc-500">
+              Hoje você paga só a criação do site. A mensalidade R$&nbsp;
+              {VITRINE_MONTHLY} começa depois de 30 dias — hospedagem, suporte e
+              todas as atualizações · 0% por pedido.
+            </p>
+            <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-zinc-600">
+              {[
+                "Pix Asaas na conta do lojista",
+                "Domínio .com.br incluso",
+                "Entrega 99 automática",
+                "0% comissão por venda",
+              ].map((item) => (
+                <li key={item} className="inline-flex items-center gap-1.5">
+                  <Check
+                    className="size-3.5 text-emerald-600"
+                    strokeWidth={2}
+                    aria-hidden
+                  />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6">
+              <button
+                type="button"
+                onClick={scrollToCriar}
+                className={vt.btnDark}
+              >
+                Ativar plano oficial
+                <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
-      <HomeLiveDemos />
-
-      {/* Client mode selector — Express vs personalizada; keeps ?ref=/cookie via AfiliadoRefCapture + form */}
       <main id="criar" className={`${vt.main} scroll-mt-24`}>
         <div>
           <h2 className={vt.title}>Monte em minutos</h2>

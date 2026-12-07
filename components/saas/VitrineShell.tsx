@@ -154,7 +154,10 @@ export function VitrineShellFooter() {
           <div className="space-y-2">
             <VitrineLogo size="sm" href="/" />
             <p className="text-[12px] leading-relaxed text-zinc-500">
-              © {year} V I T R I N E · 58.581.666 GUILHERME CAMILO DA SILVA
+              © {year} V I T R I N E
+            </p>
+            <p className="text-[12px] leading-relaxed text-zinc-500">
+              Razão social: Guilherme Camilo da Silva
             </p>
             <p className="text-[12px] leading-relaxed text-zinc-500">
               CNPJ 58.581.666/0001-60
