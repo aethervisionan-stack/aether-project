@@ -47,18 +47,7 @@ export function LandingHome() {
           className={`${vt.container} grid items-center gap-10 py-12 sm:gap-12 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-20`}
         >
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold tracking-[0.14em] text-zinc-500 uppercase">
-              Vitrine
-            </p>
-            <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-white/80 px-3.5 py-1.5 text-[12px] font-semibold text-emerald-800 shadow-[0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-sm ring-1 ring-amber-200/40">
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-              </span>
-              Selo · 0% comissão · R$&nbsp;70/mês
-            </span>
-
-            <h1 className="mt-5 text-[2rem] font-semibold tracking-tight text-zinc-900 sm:text-[2.75rem] sm:leading-[1.12]">
+            <h1 className="text-[2rem] font-semibold tracking-tight text-zinc-900 sm:text-[2.75rem] sm:leading-[1.12]">
               Seu site ou loja profissional para vendas automáticas em minutos
             </h1>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-500 sm:text-[16px]">
