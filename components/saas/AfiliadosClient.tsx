@@ -39,7 +39,8 @@ import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSele
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
-import { VipBanner, VipHeaderIcon, VipLevelBadge } from "@/components/saas/VipBanner";
+import { VipLevelBadge } from "@/components/saas/VipBanner";
+import { VipEvolutionBadge } from "@/components/saas/VipEvolutionBadge";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
   ESTRATEGIAS_ESTUDIO,
@@ -52,8 +53,8 @@ const HunterGlobalMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="relative z-0 flex h-[520px] w-full items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#F5F5F7] text-[13px] text-zinc-500">
-        Carregando mapa…
+      <div className="relative z-0 flex h-[520px] w-full items-center justify-center overflow-hidden rounded-2xl border border-zinc-800/80 bg-[#0B0F14] text-[13px] text-zinc-400">
+        Carregando mapa escuro…
       </div>
     ),
   },
@@ -79,6 +80,7 @@ import {
   VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
   vipBannerStyle,
+  vipMeshTheme,
   type AffiliatePricingSnapshot,
   type AfiliadoClienteRow,
   type AfiliadoConvidadoRow,
@@ -224,7 +226,7 @@ type DashTab =
 
 const DEFAULT_WHATSAPP_CLONE_TEMPLATE = `Oi, {{nome}}! Tudo bem?
 
-Vi que vocês usam iFood/99Food/cardápio de terceiros. Montei uma prévia própria da {{nome}} em {{cidade}} — preços ~10% menores, Pix direto, cartãozinho na sacola. Hoje você paga só a criação do site; R$ 70/mês só após 30 dias (0% por pedido vs ~27% nos apps). Mantém iFood + site próprio.
+Vi que vocês usam iFood/99Food/cardápio de terceiros. Montei uma prévia própria da {{nome}} em {{cidade}} — preços ~10% menores, Pix direto, cartãozinho na sacola. Hoje você paga só a criação do site; R$ 70/mês só após 30 dias (hospedagem, suporte e TODAS as atualizações futuras inclusas · 0% por pedido vs ~27% nos apps). Mantém iFood + site próprio.
 
 👉 {{link}}
 
@@ -314,7 +316,7 @@ Site / cardápio: [LINK DA LOJA]
 Pix direto · sem taxa de aplicativo.
 Coloque este cartãozinho em TODA sacola.`;
 
-const SCRIPT_FECHAMENTO_CARTAOZINHO = `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. Na Vitrine você mantém os apps e soma o site próprio — hoje paga só a criação; R$ 70/mês só após 30 dias, zero comissão por pedido.
+const SCRIPT_FECHAMENTO_CARTAOZINHO = `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. Na Vitrine você mantém os apps e soma o site próprio — hoje paga só a criação; R$ 70/mês só após 30 dias (hospedagem + suporte + TODAS as atualizações futuras), zero comissão por pedido.
 
 No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
 
@@ -578,6 +580,10 @@ export function AfiliadosClient() {
   const [previaCidade, setPreviaCidade] = useState("");
   const [lastPrevia, setLastPrevia] = useState<PreviaListItem | null>(null);
   const [previaDeletingId, setPreviaDeletingId] = useState<string | null>(null);
+  const [previaSelectedIds, setPreviaSelectedIds] = useState<string[]>([]);
+  const [previaBatchDeleting, setPreviaBatchDeleting] = useState(false);
+  const [cloneStep, setCloneStep] = useState<0 | 1 | 2 | 3>(0);
+  const [concProgress, setConcProgress] = useState<string | null>(null);
   const [dashTab, setDashTab] = useState<DashTab>("visao");
   const [radarPais, setRadarPais] = useState<RadarPaisCode>("BR");
   const [radarCidade, setRadarCidade] = useState("");
@@ -616,6 +622,13 @@ export function AfiliadosClient() {
     whatsappLink: string;
     itensExtraidosCount: number;
     nomeEmpresa: string;
+    importSummary?: {
+      fonte?: string;
+      comFotoReal?: number;
+      comFotoGerada?: number;
+      bannerOk?: boolean;
+      grounded?: boolean;
+    } | null;
   } | null>(null);
   /** Shared Fila Turbo selection across Hunter Global + Concorrência (max 15). */
   const [filaSelectedKeys, setFilaSelectedKeys] = useState<string[]>([]);
@@ -1248,7 +1261,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   function churnRecoveryMsg(row: AfiliadoClienteRow) {
     const empresa = row.nome_empresa || "sua loja";
     const link = absoluteLink(`/preview/${row.id}`);
-    return `Oi ${empresa}! Notei que a loja ${empresa} saiu do ar. Posso reativar em 2 min — hoje você paga só a criação do site; R$ 70/mês só após 30 dias, 0% por pedido. Link: ${link}`;
+    return `Oi ${empresa}! Notei que a loja ${empresa} saiu do ar. Volte agora com 1 mês grátis: reativo em 2 min, 0% por pedido — depois R$ 70/mês com hospedagem, suporte e TODAS as atualizações futuras inclusas. Link: ${link}`;
   }
 
   function churnRecoveryWaUrl(row: AfiliadoClienteRow) {
@@ -1279,12 +1292,53 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         throw new Error(data.error || "Falha ao excluir prévia.");
       }
       setNotice("Prévia excluída.");
+      setPreviaSelectedIds((prev) => prev.filter((x) => x !== id));
       if (lastPrevia?.id === id) setLastPrevia(null);
       await loadMe();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao excluir prévia.");
     } finally {
       setPreviaDeletingId(null);
+    }
+  }
+
+  async function excluirPreviasSelecionadas() {
+    if (previaSelectedIds.length === 0) return;
+    setPreviaBatchDeleting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/previas", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: previaSelectedIds }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        deleted?: number;
+        failed?: string[];
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Falha ao excluir prévias.");
+      }
+      const deleted = data.deleted || 0;
+      const failed = data.failed?.length || 0;
+      setNotice(
+        failed > 0
+          ? `${deleted} excluída(s) · ${failed} falhou(aram).`
+          : `${deleted} prévia(s) excluída(s).`,
+      );
+      setPreviaSelectedIds([]);
+      if (lastPrevia && previaSelectedIds.includes(lastPrevia.id)) {
+        setLastPrevia(null);
+      }
+      await loadMe();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha ao excluir prévias.",
+      );
+    } finally {
+      setPreviaBatchDeleting(false);
     }
   }
 
@@ -1425,6 +1479,19 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setConcLoading(true);
     setError(null);
     setNotice(null);
+    setConcProgress(
+      append
+        ? "Carregando +50 em paralelo…"
+        : "Scan paralelo · polos + plataformas…",
+    );
+    const progressTick = window.setInterval(() => {
+      setConcProgress((prev) => {
+        if (!prev) return "Escaneando concorrentes…";
+        if (prev.includes("plataformas")) return "Grounding Gemini + buscas…";
+        if (prev.includes("Grounding")) return "Mesclando lojas reais…";
+        return "Finalizando scan paralelo…";
+      });
+    }, 2200);
     try {
       const res = await fetch("/api/afiliados/hunter-concorrencia", {
         method: "POST",
@@ -1465,6 +1532,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           : null,
       );
       const paisLabel = concPaisMeta.label;
+      setConcProgress(
+        `Concluído · ${merged.length} loja(s) · fonte ${data.source || "mix"}`,
+      );
       setNotice(
         merged.length > 0
           ? `Scan profundo · ${merged.length} loja(s) reais em ${paisLabel}${append ? " (+50 carregadas)" : ""}.`
@@ -1476,8 +1546,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           ? err.message
           : "Falha no Hunter na Concorrência.",
       );
+      setConcProgress(null);
     } finally {
+      window.clearInterval(progressTick);
       setConcLoading(false);
+      window.setTimeout(() => setConcProgress(null), 2200);
     }
   }
 
@@ -1493,6 +1566,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setConcCloneKey(key);
     setError(null);
     setNotice(null);
+    setCloneStep(1);
+    const stepTimer = window.setTimeout(() => setCloneStep(2), 900);
     try {
       const res = await fetch("/api/afiliados/clonar-concorrente", {
         method: "POST",
@@ -1509,6 +1584,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           ...pricingPayload(),
         }),
       });
+      setCloneStep(2);
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
@@ -1517,15 +1593,24 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         whatsappLink?: string;
         itensExtraidosCount?: number;
         nomeEmpresa?: string;
+        importSummary?: {
+          fonte?: string;
+          comFotoReal?: number;
+          comFotoGerada?: number;
+          bannerOk?: boolean;
+          grounded?: boolean;
+        } | null;
       };
       if (!data.previewUrl || !data.whatsappLink) {
         throw new Error(data.error || "Falha ao clonar concorrente.");
       }
+      setCloneStep(3);
       setCloneModal({
         previewUrl: data.previewUrl,
         whatsappLink: data.whatsappLink,
         itensExtraidosCount: data.itensExtraidosCount || 0,
         nomeEmpresa: data.nomeEmpresa || opp.nome || "Prévia",
+        importSummary: data.importSummary || null,
       });
       setNotice(
         data.warning
@@ -1537,8 +1622,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       setError(
         err instanceof Error ? err.message : "Falha ao clonar concorrente.",
       );
+      setCloneStep(0);
     } finally {
+      window.clearTimeout(stepTimer);
       setConcCloneKey(null);
+      window.setTimeout(() => setCloneStep(0), 1600);
     }
   }
 
@@ -1714,7 +1802,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       >
         {headerDisplayName}
       </button>
-      <VipHeaderIcon
+      <VipEvolutionBadge
+        variant="header"
         nivel={headerVipNivel}
         onClick={() => setDashTab("ranking")}
       />
@@ -1968,7 +2057,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 {activeSectionLabel}
               </h1>
               <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
-                R$&nbsp;70/mês loja · afiliado R$&nbsp;20 eterno · VIP 1–7
+                R$&nbsp;70/mês (hospedagem, suporte e todas as atualizações) · afiliado R$&nbsp;20 eterno · VIP 1–7
               </p>
             </div>
 
@@ -2471,12 +2560,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
                   <div className="mt-3 flex flex-wrap gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-3 py-1 text-[12px] font-medium text-zinc-700">
-                      <span className="size-2 rounded-full bg-emerald-500" />
-                      Sem site (alta chance)
+                      <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+                      Sem site (neon emerald)
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-3 py-1 text-[12px] font-medium text-zinc-700">
-                      <span className="size-2 rounded-full bg-zinc-700" />
-                      Já tem site (modernizar)
+                      <span className="size-2 rounded-full bg-zinc-300 shadow-[0_0_8px_rgba(229,231,235,0.9)]" />
+                      Já tem site (neon silver)
                     </span>
                   </div>
 
@@ -2894,6 +2983,53 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </div>
                   </div>
 
+                  {concProgress || cloneStep > 0 ? (
+                    <div
+                      className="mt-3 space-y-2 rounded-xl border border-zinc-200/80 bg-[#F5F5F7] px-3.5 py-2.5 text-[13px] text-zinc-700"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {concProgress ? (
+                        <div className="flex items-center gap-2">
+                          {concLoading ? (
+                            <Loader2
+                              className="size-3.5 shrink-0 animate-spin text-zinc-500"
+                              strokeWidth={1.5}
+                              aria-hidden
+                            />
+                          ) : (
+                            <Radar
+                              className="size-3.5 shrink-0 text-zinc-500"
+                              strokeWidth={1.5}
+                              aria-hidden
+                            />
+                          )}
+                          <span className="font-medium">{concProgress}</span>
+                        </div>
+                      ) : null}
+                      {cloneStep > 0 ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {[
+                            { n: 1 as const, label: "1 · Buscar HTML" },
+                            { n: 2 as const, label: "2 · Extrair + grounding" },
+                            { n: 3 as const, label: "3 · Importar prévia" },
+                          ].map((s) => (
+                            <span
+                              key={s.n}
+                              className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                                cloneStep >= s.n
+                                  ? "bg-[#18181B] text-white"
+                                  : "bg-white text-zinc-500"
+                              }`}
+                            >
+                              {s.label}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <label className="block text-[13px] text-zinc-500">
                       Filtrar Estado/UF
@@ -3061,7 +3197,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-[12px] font-medium text-zinc-500">
-                            Prévia pronta · R$ 70/mês
+                            Prévia pronta · R$ 70/mês (hospedagem + suporte + updates)
                           </p>
                           <h3
                             className={`mt-1 text-[17px] font-semibold ${titleTight}`}
@@ -3072,6 +3208,31 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             {cloneModal.itensExtraidosCount} itens extraídos do
                             cardápio concorrente.
                           </p>
+                          {cloneModal.importSummary ? (
+                            <ul className="mt-2 space-y-0.5 text-[12px] text-zinc-600">
+                              <li>
+                                Fonte:{" "}
+                                <span className="font-medium text-zinc-800">
+                                  {cloneModal.importSummary.fonte || "mix"}
+                                </span>
+                                {cloneModal.importSummary.grounded
+                                  ? " · googleSearch"
+                                  : ""}
+                              </li>
+                              <li>
+                                Fotos reais:{" "}
+                                {cloneModal.importSummary.comFotoReal ?? 0} ·
+                                geradas/pack:{" "}
+                                {cloneModal.importSummary.comFotoGerada ?? 0}
+                              </li>
+                              <li>
+                                Banner:{" "}
+                                {cloneModal.importSummary.bannerOk
+                                  ? "ok"
+                                  : "fallback nicho"}
+                              </li>
+                            </ul>
+                          ) : null}
                         </div>
                         <button
                           type="button"
@@ -3156,7 +3317,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Gerar material de venda
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    Copies com R$ 70/mês, zero comissão por pedido e Pix via Asaas.
+                    R$ 70/mês inclui hospedagem, suporte e TODAS as atualizações futuras · 0% por pedido · Pix Asaas.
                   </p>
 
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -3622,20 +3783,68 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         Minhas Prévias
                       </p>
                       <p className="mt-0.5 text-[12px] text-zinc-500">
-                        Abrir, copiar ou excluir prévias em andamento
+                        Selecionar, abrir, copiar ou excluir em lote
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLastPrevia(null);
-                        setPreviaModalOpen(true);
-                      }}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[13px] font-medium text-white"
-                    >
-                      <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
-                      Nova prévia
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {previas.length > 0 ? (
+                        <>
+                          <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-600">
+                            <input
+                              type="checkbox"
+                              checked={
+                                previaSelectedIds.length > 0 &&
+                                previaSelectedIds.length === previas.length
+                              }
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setPreviaSelectedIds(previas.map((p) => p.id));
+                                } else {
+                                  setPreviaSelectedIds([]);
+                                }
+                              }}
+                              className="size-3.5 rounded border-zinc-300"
+                            />
+                            Selecionar todas
+                          </label>
+                          <button
+                            type="button"
+                            disabled={
+                              previaSelectedIds.length === 0 ||
+                              previaBatchDeleting
+                            }
+                            onClick={() => void excluirPreviasSelecionadas()}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-red-200 px-3 text-[12px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-40"
+                          >
+                            {previaBatchDeleting ? (
+                              <Loader2
+                                className="size-3.5 animate-spin"
+                                strokeWidth={1.5}
+                                aria-hidden
+                              />
+                            ) : (
+                              <Trash2
+                                className="size-3.5"
+                                strokeWidth={1.5}
+                                aria-hidden
+                              />
+                            )}
+                            Excluir ({previaSelectedIds.length})
+                          </button>
+                        </>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLastPrevia(null);
+                          setPreviaModalOpen(true);
+                        }}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[13px] font-medium text-white"
+                      >
+                        <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
+                        Nova prévia
+                      </button>
+                    </div>
                   </div>
                   {previas.length === 0 ? (
                     <p className="px-5 py-8 text-center text-[14px] text-zinc-500">
@@ -3650,6 +3859,19 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={previaSelectedIds.includes(p.id)}
+                                onChange={(e) => {
+                                  setPreviaSelectedIds((prev) =>
+                                    e.target.checked
+                                      ? [...prev, p.id]
+                                      : prev.filter((x) => x !== p.id),
+                                  );
+                                }}
+                                aria-label={`Selecionar ${p.nome_empresa}`}
+                                className="size-3.5 shrink-0 rounded border-zinc-300"
+                              />
                               <span
                                 className="size-2.5 shrink-0 rounded-full"
                                 style={{ background: p.corPrimaria || "#18181B" }}
@@ -3819,10 +4041,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 <div className={`${card} overflow-hidden`}>
                   <div className="border-b border-black/[0.06] px-5 py-3.5">
                     <p className={`text-[16px] font-semibold ${titleTight}`}>
-                      Recuperar churn
+                      Canceladas · winback
                     </p>
                     <p className="mt-0.5 text-[12px] text-zinc-500">
-                      Lojas não ativas · reative com WhatsApp (carência 30 dias)
+                      WhatsApp com 1 mês grátis · depois R$ 70 (hospedagem + suporte + updates)
                     </p>
                   </div>
                   {(() => {
@@ -3859,7 +4081,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white"
                             >
                               <MessageCircle className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              WhatsApp recuperar
+                              WhatsApp · 1 mês grátis
                             </a>
                           </li>
                         ))}
@@ -3891,6 +4113,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       nivelAtual.id,
                     );
                     const banner = vipBannerStyle(nivel.id);
+                    const mesh = vipMeshTheme(nivel.id);
                     return (
                       <div
                         key={nivel.id}
@@ -3905,8 +4128,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       >
                         <div
                           aria-hidden
-                          className="pointer-events-none absolute inset-x-0 top-0 h-1.5"
-                          style={{ background: banner.gradient }}
+                          className="pointer-events-none absolute inset-x-0 top-0 h-10"
+                          style={{
+                            background: mesh.gradient,
+                            backgroundImage: `${mesh.meshCss}, ${mesh.gradient}`,
+                            opacity: 0.95,
+                          }}
                         />
                         <div className="flex items-start justify-between gap-1">
                           <div>
@@ -4095,7 +4322,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* SECTION: Meu Perfil & Configurações */}
             {dashTab === "perfil" ? (
               <section className="space-y-4">
-                <VipBanner nivel={nivelAtual} className="w-full" />
+                <VipEvolutionBadge
+                  variant="mesh"
+                  nivel={nivelAtual}
+                  className="w-full"
+                />
                 <div className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-center gap-4">

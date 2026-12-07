@@ -184,7 +184,8 @@ export function AffiliatePricingSelector({
             ? ` mín. R$ ${SETUP_FLOOR_PAID_REAIS}`
             : " a partir de R$ 0"}
           ). A mensalidade R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS} começa após 30
-          dias (R$&nbsp;{COMISSAO_MENSAL_RECORRENTE_REAIS} eternos pra você).
+          dias e inclui hospedagem, suporte e TODAS as atualizações futuras
+          (R$&nbsp;{COMISSAO_MENSAL_RECORRENTE_REAIS} eternos pra você).
         </p>
       </label>
 

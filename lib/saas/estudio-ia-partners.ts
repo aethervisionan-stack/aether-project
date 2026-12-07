@@ -89,6 +89,7 @@ export function buildEstudioPrompt(opts: {
 
   const baseFacts = `Fatos oficiais (não invente preços):
 - Dia 0: só a criação do site (implantação). A mensalidade ${mensal} começa após 30 dias.
+- ${mensal}/mês inclui hospedagem, suporte e TODAS as atualizações futuras do produto.
 - Dual iFood/99Food: loja mantém os apps + site próprio com cardápio ~10% mais barato e cartãozinho na sacola.
 - Comissão do parceiro: ${comissao}/mês ETERNA por loja ativa indicada.
 - Zero comissão por pedido / 0% sobre vendas da loja.
@@ -191,7 +192,7 @@ Feche com o link ?ref= e peça o WhatsApp pra mandar a prévia.`,
     titulo: "Objeção “está caro”",
     resumo: "Compare com marketplace",
     texto: `Resposta:
-“Um mês de comissão do iFood/99 costuma passar de ${mensal}. Na Vitrine você mantém os apps e soma presença própria + WhatsApp/Pix com 0% por pedido. Hoje paga só a criação; a mensalidade ${mensal} começa após 30 dias — e eu te ajudo a montar a prévia agora.”
+“Um mês de comissão do iFood/99 costuma passar de ${mensal}. Na Vitrine você mantém os apps e soma presença própria + WhatsApp/Pix com 0% por pedido. Hoje paga só a criação; a mensalidade ${mensal} começa após 30 dias e cobre hospedagem, suporte e TODAS as atualizações futuras — e eu te ajudo a montar a prévia agora.”
 
 Ofereça subdomínio grátis no trial e mostre o simulador de economia.`,
   },
@@ -200,7 +201,7 @@ Ofereça subdomínio grátis no trial e mostre o simulador de economia.`,
     titulo: "Follow-up 24h",
     resumo: "Não deixar esfriar",
     texto: `Template:
-“Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular? Se quiser, ajusto as cores com a logo de vocês hoje ainda. Hoje só a criação do site; ${mensal}/mês depois de 30 dias, sem taxa por pedido.”
+“Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular? Se quiser, ajusto as cores com a logo de vocês hoje ainda. Hoje só a criação; ${mensal}/mês depois de 30 dias (hospedagem + suporte + todas as atualizações), sem taxa por pedido.”
 
 Anexe de novo /previa/…?ref=CODIGO. Se não responder em 3 dias, mude o ângulo pra economia vs iFood + dual + cartãozinho.`,
   },
@@ -211,7 +212,7 @@ Anexe de novo /previa/…?ref=CODIGO. Se não responder em 3 dias, mude o ângul
     texto: `Roteiro 40s:
 1) Gancho: “Negócio sem site em 2026?”
 2) Problema: depende só de iFood/Instagram.
-3) Solução: Vitrine monta prévia em minutos · hoje só criação · ${mensal}/mês após 30 dias · dual iFood · -10% · cartãozinho · 0% por pedido.
+3) Solução: Vitrine monta prévia em minutos · hoje só criação · ${mensal}/mês após 30 dias (hospedagem + suporte + updates) · dual iFood · -10% · cartãozinho · 0% por pedido.
 4) CTA: comenta QUERO / link na bio com ?ref=.
 
 Poste 1 Reels/dia na sua cidade + nicho. Responda QUERO com Prévia Rápida no mesmo dia.`,

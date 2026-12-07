@@ -726,7 +726,7 @@ export async function searchHunterConcorrencia(opts: {
   const poleOffset = Math.max(0, Number(opts.offset) || 0);
 
   // Parallel pole batches for depth
-  const [seedsA, seedsB] = await Promise.all([
+  const seedSettled = await Promise.allSettled([
     publicSearchSeeds(
       paisMeta,
       nicho,
@@ -742,12 +742,17 @@ export async function searchHunterConcorrencia(opts: {
       poleOffset + 6,
     ),
   ]);
+  const seedsA =
+    seedSettled[0].status === "fulfilled" ? seedSettled[0].value : [];
+  const seedsB =
+    seedSettled[1].status === "fulfilled" ? seedSettled[1].value : [];
   const seeds = dedupe([...seedsA, ...seedsB], MAX_RESULTS);
 
   let best: OportunidadeConcorrencia[] = seeds;
 
-  try {
-    const withSearch = await geminiFindOportunidades({
+  // Run Gemini grounded + plain enrichment in parallel when seeds exist
+  const geminiSettled = await Promise.allSettled([
+    geminiFindOportunidades({
       paisMeta,
       nicho,
       concorrenteFilter: concorrente || undefined,
@@ -756,46 +761,57 @@ export async function searchHunterConcorrencia(opts: {
       withSearch: true,
       poleOffset,
       targetCount: MIN_RESULTS,
-    });
-    if (withSearch.length > best.length) best = withSearch;
-    if (withSearch.length >= MIN_RESULTS) {
-      return {
-        source: "gemini_search",
-        oportunidades: withSearch.slice(0, MAX_RESULTS),
-        kpis: buildKpis(withSearch.slice(0, MAX_RESULTS), paisMeta),
-      };
-    }
-  } catch (err) {
-    console.warn(
-      "[hunter-concorrencia] Gemini+Search falhou:",
-      err instanceof Error ? err.message : err,
-    );
-  }
-
-  try {
-    const plain = await geminiFindOportunidades({
+    }),
+    geminiFindOportunidades({
       paisMeta,
       nicho,
       concorrenteFilter: concorrente || undefined,
       cidadeHint,
-      seeds: best,
+      seeds,
       withSearch: false,
       poleOffset: poleOffset + 3,
       targetCount: PAGE_SIZE,
-    });
-    if (plain.length > best.length) best = plain;
-    if (plain.length > 0) {
-      return {
-        source: seeds.length > 0 ? "public_search" : "gemini",
-        oportunidades: plain.slice(0, MAX_RESULTS),
-        kpis: buildKpis(plain.slice(0, MAX_RESULTS), paisMeta),
-      };
-    }
-  } catch (err) {
+    }),
+  ]);
+
+  const withSearch =
+    geminiSettled[0].status === "fulfilled" ? geminiSettled[0].value : [];
+  const plain =
+    geminiSettled[1].status === "fulfilled" ? geminiSettled[1].value : [];
+
+  if (geminiSettled[0].status === "rejected") {
+    console.warn(
+      "[hunter-concorrencia] Gemini+Search falhou:",
+      geminiSettled[0].reason instanceof Error
+        ? geminiSettled[0].reason.message
+        : geminiSettled[0].reason,
+    );
+  }
+  if (geminiSettled[1].status === "rejected") {
     console.warn(
       "[hunter-concorrencia] Gemini fallback falhou:",
-      err instanceof Error ? err.message : err,
+      geminiSettled[1].reason instanceof Error
+        ? geminiSettled[1].reason.message
+        : geminiSettled[1].reason,
     );
+  }
+
+  if (withSearch.length > best.length) best = withSearch;
+  if (withSearch.length >= MIN_RESULTS) {
+    return {
+      source: "gemini_search",
+      oportunidades: withSearch.slice(0, MAX_RESULTS),
+      kpis: buildKpis(withSearch.slice(0, MAX_RESULTS), paisMeta),
+    };
+  }
+
+  if (plain.length > best.length) best = plain;
+  if (plain.length > 0) {
+    return {
+      source: seeds.length > 0 ? "public_search" : "gemini",
+      oportunidades: plain.slice(0, MAX_RESULTS),
+      kpis: buildKpis(plain.slice(0, MAX_RESULTS), paisMeta),
+    };
   }
 
   return {

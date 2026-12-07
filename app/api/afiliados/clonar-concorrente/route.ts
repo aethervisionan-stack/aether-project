@@ -70,6 +70,7 @@ export async function POST(request: Request) {
         previaSlug: result.previaSlug,
         nomeEmpresa: result.nomeEmpresa,
         bannerUrl: result.bannerUrl || null,
+        importSummary: result.importSummary || null,
       });
     } catch (err) {
       const message =
@@ -106,6 +107,7 @@ export async function POST(request: Request) {
           previaSlug: result.previaSlug,
           nomeEmpresa: result.nomeEmpresa,
           bannerUrl: result.bannerUrl || null,
+          importSummary: result.importSummary || null,
         });
       } catch (inner) {
         const innerMsg =

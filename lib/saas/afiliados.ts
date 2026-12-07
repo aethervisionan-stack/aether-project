@@ -522,6 +522,70 @@ export function vipBannerStyle(nivelId: unknown): VipBannerStyle {
   return VIP_BANNER_STYLES[normalizeVipNivelId(nivelId)];
 }
 
+/** Dynamic 4K mesh theme tokens for VIP 1–7 (parceiros / badges). */
+export type VipMeshTheme = {
+  gradient: string;
+  meshCss: string;
+  glow: string;
+  pinNeon: string;
+};
+
+const VIP_MESH_THEMES: Record<VipNivelId, VipMeshTheme> = {
+  1: {
+    gradient: VIP_BANNER_STYLES[1].gradient,
+    meshCss:
+      "repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 18px), repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 18px)",
+    glow: "rgba(161,161,170,0.35)",
+    pinNeon: "#A1A1AA",
+  },
+  2: {
+    gradient: VIP_BANNER_STYLES[2].gradient,
+    meshCss:
+      "repeating-linear-gradient(25deg, rgba(255,220,180,0.12) 0 2px, transparent 2px 16px), radial-gradient(circle at 20% 30%, rgba(255,200,140,0.25), transparent 55%)",
+    glow: "rgba(196,138,74,0.4)",
+    pinNeon: "#E8C39E",
+  },
+  3: {
+    gradient: VIP_BANNER_STYLES[3].gradient,
+    meshCss:
+      "repeating-linear-gradient(135deg, rgba(255,255,255,0.18) 0 1px, transparent 1px 14px), radial-gradient(circle at 80% 20%, rgba(248,250,252,0.55), transparent 50%)",
+    glow: "rgba(229,231,235,0.55)",
+    pinNeon: "#E5E7EB",
+  },
+  4: {
+    gradient: VIP_BANNER_STYLES[4].gradient,
+    meshCss:
+      "repeating-linear-gradient(45deg, rgba(255,236,160,0.16) 0 2px, transparent 2px 15px), radial-gradient(circle at 30% 70%, rgba(245,230,168,0.35), transparent 55%)",
+    glow: "rgba(224,184,74,0.45)",
+    pinNeon: "#F5E6A8",
+  },
+  5: {
+    gradient: VIP_BANNER_STYLES[5].gradient,
+    meshCss:
+      "repeating-linear-gradient(60deg, rgba(215,222,234,0.2) 0 1px, transparent 1px 12px), radial-gradient(circle at 70% 40%, rgba(244,247,251,0.45), transparent 50%)",
+    glow: "rgba(139,157,195,0.45)",
+    pinNeon: "#D7DEEA",
+  },
+  6: {
+    gradient: VIP_BANNER_STYLES[6].gradient,
+    meshCss:
+      "repeating-linear-gradient(0deg, rgba(167,243,208,0.14) 0 1px, transparent 1px 14px), radial-gradient(circle at 50% 0%, rgba(16,185,129,0.35), transparent 60%)",
+    glow: "rgba(16,185,129,0.5)",
+    pinNeon: "#34D399",
+  },
+  7: {
+    gradient: VIP_BANNER_STYLES[7].gradient,
+    meshCss:
+      "repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 10px), radial-gradient(circle at 50% 50%, rgba(68,64,60,0.55), transparent 65%)",
+    glow: "rgba(250,250,249,0.25)",
+    pinNeon: "#FAFAF9",
+  },
+};
+
+export function vipMeshTheme(nivelId: unknown): VipMeshTheme {
+  return VIP_MESH_THEMES[normalizeVipNivelId(nivelId)];
+}
+
 /** Bonus amounts in centavos for VIP 2–7 (VIP 1 is Kit Pro). */
 export const VIP_BONUS_CENTAVOS: Record<VipNivelId, number | null> = {
   1: null,
@@ -1116,7 +1180,7 @@ export const SCRIPTS_VENDA = [
     titulo: "Script presencial (balcão / visita)",
     texto: `Olá! Sou parceiro da Vitrine — a gente monta o site ou a loja online do seu negócio em minutos, com domínio .com.br incluso no primeiro ano.
 
-Você escolhe o visual, eu monto a prévia agora no celular e te mando o link. Se gostar, ativa com cartão: R$ 200 na ativação (domínio + suporte) e só R$ 70/mês depois de 30 dias. Sem taxa por pedido e sem comissão sobre suas vendas.
+Você escolhe o visual, eu monto a prévia agora no celular e te mando o link. Se gostar, ativa com cartão: R$ 200 na ativação (domínio + suporte) e só R$ 70/mês depois de 30 dias — hospedagem, suporte e TODAS as atualizações futuras inclusas. Sem taxa por pedido e sem comissão sobre suas vendas.
 
 Quer que eu monte a prévia com o nome da sua empresa agora?`,
   },
@@ -1126,7 +1190,7 @@ Quer que eu monte a prévia com o nome da sua empresa agora?`,
     texto: `Oi! Tudo bem?
 Sou parceiro da Vitrine e montei sites/lojas digitais pra negócios locais.
 
-Em poucos minutos crio uma prévia com o nome da sua empresa + domínio .com.br. Se curtir, ativa por R$ 200 (domínio 1º ano + suporte) e depois R$ 70/mês — sem taxa por pedido e sem comissão nas suas vendas.
+Em poucos minutos crio uma prévia com o nome da sua empresa + domínio .com.br. Se curtir, ativa por R$ 200 (domínio 1º ano + suporte) e depois R$ 70/mês (hospedagem + suporte + todas as atualizações) — sem taxa por pedido e sem comissão nas suas vendas.
 
 Posso montar a prévia agora e te mandar o link? É só me passar:
 1) Nome do negócio
@@ -1139,7 +1203,7 @@ Posso montar a prévia agora e te mandar o link? É só me passar:
     texto: `Seu negócio ainda sem site ou cardápio digital?
 
 Eu sou parceiro Vitrine: monto a prévia em minutos, com domínio .com.br incluso no 1º ano.
-Ativação R$ 200 + R$ 70/mês depois de 30 dias. Zero taxa por pedido. Zero comissão nas suas vendas.
+Ativação R$ 200 + R$ 70/mês depois de 30 dias (hospedagem, suporte e TODAS as atualizações). Zero taxa por pedido. Zero comissão nas suas vendas.
 
 Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e te mando no WhatsApp.`,
   },

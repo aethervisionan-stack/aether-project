@@ -58,39 +58,45 @@ export function MelhorarFotoStudio({
 
   async function run() {
     setError(null);
-    if (!imageSrc?.trim()) {
-      setError("Envie uma foto do prato antes de transformar.");
+    const hasImage = Boolean(imageSrc?.trim());
+    const hasName = Boolean(dishName?.trim());
+    if (!hasImage && !hasName) {
+      setError("Informe o nome do item ou envie uma foto.");
       return;
     }
     setLoading(true);
     try {
-      const payload = await srcToPayload(imageSrc.trim());
+      const payload = hasImage
+        ? await srcToPayload(imageSrc!.trim())
+        : { generate: true as const };
       const res = await fetch("/api/ia/melhorar-foto", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...payload,
+          generate: !hasImage,
           dishName: dishName || undefined,
           category: category || undefined,
         }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
-        antes?: string;
+        antes?: string | null;
         depois?: string;
         via?: string;
         error?: string;
+        generated?: boolean;
       };
       if (!res.ok || !data.depois) {
-        throw new Error(data.error || "Falha ao melhorar a foto.");
+        throw new Error(data.error || "Falha ao gerar foto 4K.");
       }
-      setAntes(data.antes || imageSrc);
+      setAntes(data.antes || imageSrc || data.depois);
       setDepois(data.depois);
       setVia(data.via || null);
       setOpen(true);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Não foi possível melhorar a foto.",
+        err instanceof Error ? err.message : "Não foi possível gerar a foto 4K.",
       );
     } finally {
       setLoading(false);
@@ -117,12 +123,12 @@ export function MelhorarFotoStudio({
       <div className={`min-w-0 ${className}`}>
         <button
           type="button"
-          disabled={disabled || loading || !imageSrc}
+          disabled={disabled || loading || (!imageSrc && !dishName?.trim())}
           onClick={() => void run()}
           title={
             imageSrc
               ? "Transformar Foto em Estúdio 4K (IA)"
-              : "Envie uma foto primeiro"
+              : "Gerar foto 4K pelo nome do item"
           }
           className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white font-semibold text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45 ${
             compact
@@ -138,7 +144,9 @@ export function MelhorarFotoStudio({
           <span className={compact ? "hidden sm:inline" : ""}>
             {loading
               ? "Gerando 4K…"
-              : "✨ Transformar Foto em Estúdio 4K (IA)"}
+              : imageSrc
+                ? "✨ Transformar Foto em Estúdio 4K (IA)"
+                : "✨ Gerar Foto 4K (IA)"}
           </span>
           {compact ? (
             <span className="sm:hidden">✨ 4K IA</span>

@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { vt } from "@/components/saas/VitrineShell";
-import { VipLevelBadge } from "@/components/saas/VipBanner";
+import { VipEvolutionBadge } from "@/components/saas/VipEvolutionBadge";
 import {
   iniciaisNome,
   vipBannerStyle,
@@ -87,7 +87,7 @@ function writeSeenId(id: string) {
 }
 
 function VipBadge({ nivel }: { nivel: number }) {
-  return <VipLevelBadge nivel={nivel} />;
+  return <VipEvolutionBadge variant="chat" nivel={nivel} />;
 }
 
 function AvatarBubble({

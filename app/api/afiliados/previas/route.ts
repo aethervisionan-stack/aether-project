@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   createPreviaRapida,
   deletePreviaDoAfiliado,
+  deletePreviasDoAfiliado,
   listPreviasDoAfiliado,
 } from "@/lib/saas/previas-server";
 import { ensureAfiliadoForUser } from "@/lib/saas/afiliados-server";
@@ -38,11 +39,17 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
-    const body = (await request.json().catch(() => ({}))) as { id?: string };
+    const body = (await request.json().catch(() => ({}))) as {
+      id?: string;
+      ids?: string[];
+    };
+    const ids = Array.isArray(body.ids)
+      ? body.ids.map((x) => String(x || "").trim()).filter(Boolean)
+      : [];
     const id = String(body.id || "").trim();
-    if (!id) {
+    if (!id && ids.length === 0) {
       return NextResponse.json(
-        { error: "Informe o id da prévia." },
+        { error: "Informe o id (ou ids) da prévia." },
         { status: 400 },
       );
     }
@@ -52,8 +59,21 @@ export async function DELETE(request: Request) {
       email: user.email || "",
     });
 
+    if (ids.length > 0) {
+      const result = await deletePreviasDoAfiliado(
+        afiliado.codigo,
+        ids,
+        afiliado.id,
+      );
+      return NextResponse.json({
+        ok: true,
+        deleted: result.deleted,
+        failed: result.failed,
+      });
+    }
+
     await deletePreviaDoAfiliado(afiliado.codigo, id, afiliado.id);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, deleted: 1 });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Falha ao excluir prévia.";

@@ -25,49 +25,60 @@ type Props = {
   resizeToken?: number | string;
 };
 
-const EMERALD = "#059669";
-const GRAPHITE = "#3F3F46";
+/** Neon emerald — high-chance / no own site */
+const NEON_EMERALD = "#34D399";
+/** Neon silver — already has site */
+const NEON_SILVER = "#E5E7EB";
 const INDICATOR_SIZE = 22;
 const ACTIVE_INDICATOR_SIZE = 28;
 const MAP_HEIGHT_CLASS =
-  "relative z-0 h-[520px] w-full overflow-hidden rounded-2xl border border-zinc-200";
+  "relative z-0 h-[520px] w-full overflow-hidden rounded-2xl border border-zinc-800/80";
 const CASCADE_MS = 120;
 
-/** Inline MapLibre style: OSM raster tiles (avoids blue-screen from unreachable vector styles). */
-const OSM_RASTER_STYLE: StyleSpecification = {
+/** CartoDB Dark Matter raster tiles (dark basemap, no vector blue-screen). */
+const CARTO_DARK_MATTER_STYLE: StyleSpecification = {
   version: 8,
   sources: {
-    osm: {
+    "carto-darkmatter": {
       type: "raster",
       tiles: [
-        "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+        "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+        "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+        "https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
       ],
       tileSize: 256,
-      attribution: "© OpenStreetMap",
-      maxzoom: 19,
+      attribution: "© OpenStreetMap · © CARTO",
+      maxzoom: 20,
     },
   },
   layers: [
     {
-      id: "osm",
+      id: "carto-darkmatter",
       type: "raster",
-      source: "osm",
+      source: "carto-darkmatter",
     },
   ],
+  glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
 };
 
 function pinSvg(color: string, active: boolean) {
   const size = active ? ACTIVE_INDICATOR_SIZE : INDICATOR_SIZE;
+  const glow = color === NEON_EMERALD ? "rgba(52,211,153,0.85)" : "rgba(229,231,235,0.75)";
   return {
     size,
     html: `<img src="data:image/svg+xml,${encodeURIComponent(
       `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="9" fill="${color}" stroke="${active ? "#18181B" : "#fff"}" stroke-width="${active ? 3 : 2}"/>
-      <circle cx="12" cy="12" r="3.2" fill="#fff" opacity="0.95"/>
+      <defs>
+        <filter id="neon" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.6" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <circle cx="12" cy="12" r="9" fill="${color}" stroke="${active ? "#fff" : glow}" stroke-width="${active ? 3 : 2}" filter="url(#neon)" opacity="0.95"/>
+      <circle cx="12" cy="12" r="3.2" fill="#0B0F14" opacity="0.92"/>
     </svg>`,
-    )}" width="${size}" height="${size}" alt="" style="display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25));cursor:pointer" />`,
+    )}" width="${size}" height="${size}" alt="" style="display:block;filter:drop-shadow(0 0 6px ${glow});cursor:pointer" />`,
   };
 }
 
@@ -142,7 +153,7 @@ export default function HunterGlobalMap({
     return [lng, lat];
   }, [points]);
 
-  // Init MapLibre once
+  // Init MapLibre once — CartoDB Dark Matter
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     let cancelled = false;
@@ -150,7 +161,7 @@ export default function HunterGlobalMap({
     const el = containerRef.current;
     const map = new MapLibreMap({
       container: el,
-      style: OSM_RASTER_STYLE,
+      style: CARTO_DARK_MATTER_STYLE,
       center,
       zoom: 4.2,
       attributionControl: { compact: true },
@@ -225,7 +236,7 @@ export default function HunterGlobalMap({
     const visible = points.slice(0, visibleCount);
     for (const p of visible) {
       const active = p.key === selectedKey;
-      const color = p.cliente.semSiteProprio ? EMERALD : GRAPHITE;
+      const color = p.cliente.semSiteProprio ? NEON_EMERALD : NEON_SILVER;
       const { size, html } = pinSvg(color, active);
       const el = document.createElement("div");
       el.innerHTML = html;
@@ -291,7 +302,7 @@ export default function HunterGlobalMap({
   if (points.length === 0) {
     return (
       <div
-        className={`flex ${MAP_HEIGHT_CLASS} items-center justify-center bg-[#F5F5F7] text-[13px] text-zinc-500`}
+        className={`flex ${MAP_HEIGHT_CLASS} items-center justify-center bg-[#0B0F14] text-[13px] text-zinc-400`}
       >
         Sem coordenadas — escolha país/nicho e busque.
       </div>
@@ -299,12 +310,12 @@ export default function HunterGlobalMap({
   }
 
   return (
-    <div className={`${MAP_HEIGHT_CLASS} bg-[#F5F5F7]`}>
+    <div className={`${MAP_HEIGHT_CLASS} bg-[#0B0F14]`}>
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
       <button
         type="button"
         onClick={() => setRecenterToken((n) => n + 1)}
-        className="absolute right-3 top-3 z-[5] inline-flex h-9 items-center rounded-full border border-zinc-200/90 bg-white/95 px-3.5 text-[12px] font-semibold text-zinc-800 shadow-sm backdrop-blur hover:bg-white"
+        className="absolute right-3 top-3 z-[5] inline-flex h-9 items-center rounded-full border border-zinc-600/80 bg-zinc-900/90 px-3.5 text-[12px] font-semibold text-zinc-100 shadow-sm backdrop-blur hover:bg-zinc-800"
       >
         Centralizar Mapa
       </button>

@@ -446,6 +446,26 @@ export async function loadPreviaById(id: string): Promise<SiteRecord | null> {
   };
 }
 
+/** Batch hard-delete prévias owned by the afiliado. */
+export async function deletePreviasDoAfiliado(
+  codigo: string,
+  siteIds: string[],
+  afiliadoId?: string,
+): Promise<{ ok: true; deleted: number; failed: string[] }> {
+  const ids = [...new Set(siteIds.map((id) => String(id || "").trim()).filter(Boolean))];
+  const failed: string[] = [];
+  let deleted = 0;
+  for (const id of ids) {
+    try {
+      await deletePreviaDoAfiliado(codigo, id, afiliadoId);
+      deleted += 1;
+    } catch {
+      failed.push(id);
+    }
+  }
+  return { ok: true, deleted, failed };
+}
+
 /** Hard-delete a prévia that belongs to the afiliado (preview/previa only). */
 export async function deletePreviaDoAfiliado(
   codigo: string,

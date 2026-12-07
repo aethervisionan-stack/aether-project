@@ -30,6 +30,14 @@ export type ClonarConcorrenteResult = {
   previaSlug: string;
   nomeEmpresa: string;
   bannerUrl?: string;
+  /** Import summary for UI step 3 */
+  importSummary?: {
+    fonte: "gemini_grounded" | "gemini" | "json_ld" | "inferido";
+    comFotoReal: number;
+    comFotoGerada: number;
+    bannerOk: boolean;
+    grounded: boolean;
+  };
 };
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
@@ -374,6 +382,27 @@ function scrapeCompetitorPage(html: string, pageUrl: string): ScrapedPage {
   };
 }
 
+/** Realistic desktop Chrome headers — many cardápio CDNs block bot UAs. */
+const BROWSER_FETCH_HEADERS: Record<string, string> = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  Accept:
+    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+  "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+  "Accept-Encoding": "gzip, deflate, br",
+  "Cache-Control": "no-cache",
+  Pragma: "no-cache",
+  "Sec-Ch-Ua":
+    '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+  "Sec-Ch-Ua-Mobile": "?0",
+  "Sec-Ch-Ua-Platform": '"Windows"',
+  "Sec-Fetch-Dest": "document",
+  "Sec-Fetch-Mode": "navigate",
+  "Sec-Fetch-Site": "none",
+  "Sec-Fetch-User": "?1",
+  "Upgrade-Insecure-Requests": "1",
+};
+
 async function fetchCompetitorHtml(url: string): Promise<string> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
@@ -382,11 +411,14 @@ async function fetchCompetitorHtml(url: string): Promise<string> {
       signal: ctrl.signal,
       redirect: "follow",
       headers: {
-        "User-Agent":
-          "Mozilla/5.0 (compatible; VitrineClonar/1.0; +https://saas-fawn-nine-85.vercel.app)",
-        Accept:
-          "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
-        "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
+        ...BROWSER_FETCH_HEADERS,
+        Referer: (() => {
+          try {
+            return new URL(url).origin + "/";
+          } catch {
+            return "https://www.google.com/";
+          }
+        })(),
       },
     });
     if (!res.ok) {
@@ -498,6 +530,8 @@ async function geminiExtractMenu(opts: {
   images: string[];
   bannerUrl?: string;
   ldItems: MenuItemExtraido[];
+  /** Prefer googleSearch grounding on URL/slug when HTML is thin. */
+  withSearch?: boolean;
 }): Promise<{
   nomeEmpresa: string;
   telefone?: string;
@@ -505,6 +539,7 @@ async function geminiExtractMenu(opts: {
   nicho: string;
   bannerUrl?: string;
   itens: MenuItemExtraido[];
+  grounded: boolean;
 } | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) return null;
@@ -520,13 +555,23 @@ async function geminiExtractMenu(opts: {
     )
     .join("\n");
 
+  let slugHint = "";
+  try {
+    const u = new URL(opts.url);
+    slugHint = u.pathname.split("/").filter(Boolean).slice(-2).join(" / ");
+  } catch {
+    /* ignore */
+  }
+
   const prompt = `Extraia o cardápio/catálogo deste cardápio digital concorrente.
 
 URL: ${opts.url}
+Slug/path: ${slugHint || "(n/a)"}
 Nome sugerido: ${opts.nomeHint || ""}
 Cidade: ${opts.cidade || ""}
 Banner candidato: ${opts.bannerUrl || ""}
 
+${opts.withSearch ? "Use googleSearch para enriquecer o cardápio real desta loja (URL/slug) quando o HTML estiver incompleto.\n" : ""}
 Itens JSON-LD já detectados:
 ${ldHint || "(nenhum)"}
 
@@ -564,15 +609,21 @@ Regras:
 - telefone só dígitos se aparecer; senão "".
 - Sem markdown.`;
 
-  try {
+  const runOnce = async (withSearch: boolean) => {
+    const config: Record<string, unknown> = {
+      temperature: 0.3,
+      maxOutputTokens: 6144,
+    };
+    // googleSearch grounding cannot combine with responseMimeType json
+    if (withSearch) {
+      config.tools = [{ googleSearch: {} }];
+    } else {
+      config.responseMimeType = "application/json";
+    }
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: prompt,
-      config: {
-        temperature: 0.3,
-        maxOutputTokens: 6144,
-        responseMimeType: "application/json",
-      },
+      config,
     });
     const text =
       typeof response.text === "string"
@@ -593,7 +644,28 @@ Regras:
       nicho: String(parsed.nicho || "restaurante").trim() || "restaurante",
       bannerUrl,
       itens,
+      grounded: withSearch,
     };
+  };
+
+  try {
+    // Prefer grounded search when HTML is thin or caller asked for it.
+    const thinHtml =
+      opts.withSearch === true ||
+      opts.htmlOrText.length < 2_500 ||
+      opts.ldItems.length === 0;
+    if (thinHtml) {
+      try {
+        const grounded = await runOnce(true);
+        if (grounded && grounded.itens.length > 0) return grounded;
+      } catch (err) {
+        console.warn(
+          "[clonar-concorrente] Gemini+googleSearch falhou, retry sem grounding:",
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
+    return await runOnce(false);
   } catch (err) {
     console.warn(
       "[clonar-concorrente] Gemini extract falhou:",
@@ -792,6 +864,7 @@ export async function clonarConcorrente(opts: {
       images: scraped.images,
       bannerUrl: scraped.bannerUrl,
       ldItems: scraped.ldItems,
+      withSearch: true,
     })) || null;
 
   const inferred = inferMenuFromText(
@@ -801,12 +874,17 @@ export async function clonarConcorrente(opts: {
   );
 
   let itens: MenuItemExtraido[] = [];
+  let fonte: NonNullable<ClonarConcorrenteResult["importSummary"]>["fonte"] =
+    "inferido";
   if (gemini && gemini.itens.length > 0) {
     itens = gemini.itens;
+    fonte = gemini.grounded ? "gemini_grounded" : "gemini";
   } else if (scraped.ldItems.length > 0) {
     itens = scraped.ldItems;
+    fonte = "json_ld";
   } else {
     itens = inferred.itens;
+    fonte = "inferido";
   }
 
   // Merge LD imagemUrl when Gemini left empty.
@@ -826,12 +904,42 @@ export async function clonarConcorrente(opts: {
   const nichoId: NichoPreviaId = parseNichoPreviaId(
     opts.nicho || gemini?.nicho || inferred.nicho || "restaurante",
   );
+  const beforeFallback = itens.map((i) =>
+    String(i.imagemUrl || "").trim(),
+  );
   itens = await applyGastronomicFallbacks(
     itens,
     nichoId,
     scraped.images,
     opts.manterFotosReais !== false,
   );
+
+  let comFotoReal = 0;
+  let comFotoGerada = 0;
+  for (let i = 0; i < itens.length; i++) {
+    const urlNow = String(itens[i].imagemUrl || "").trim();
+    const before = beforeFallback[i] || "";
+    if (/^https?:\/\//i.test(before) || /^https?:\/\//i.test(urlNow)) {
+      if (
+        /^https?:\/\//i.test(before) ||
+        (urlNow && urlNow !== NICHE_PHOTO_PLACEHOLDER && !urlNow.startsWith("data:"))
+      ) {
+        comFotoReal += 1;
+      } else if (urlNow.startsWith("data:")) {
+        comFotoGerada += 1;
+      } else if (urlNow && urlNow !== NICHE_PHOTO_PLACEHOLDER) {
+        comFotoReal += 1;
+      } else {
+        comFotoGerada += 1;
+      }
+    } else if (urlNow.startsWith("data:")) {
+      comFotoGerada += 1;
+    } else if (urlNow && urlNow !== NICHE_PHOTO_PLACEHOLDER) {
+      comFotoReal += 1;
+    } else {
+      comFotoGerada += 1;
+    }
+  }
 
   // Rescue hook: cardápio próprio 10% below marketplace price (~27% fee escape).
   itens = itens.map((item) => ({
@@ -853,6 +961,9 @@ export async function clonarConcorrente(opts: {
     String(
       gemini?.bannerUrl || scraped.bannerUrl || scraped.ogImage || "",
     ).trim() || photosForPreviaNicho(nichoId).heroUrl;
+  const bannerOk = Boolean(
+    gemini?.bannerUrl || scraped.bannerUrl || scraped.ogImage,
+  );
 
   const pricing = resolveAffiliateCustomPricing({
     domainType: opts.domainType || "free",
@@ -904,5 +1015,12 @@ export async function clonarConcorrente(opts: {
     previaSlug: previa.slug,
     nomeEmpresa: previa.nome_empresa,
     bannerUrl,
+    importSummary: {
+      fonte,
+      comFotoReal,
+      comFotoGerada,
+      bannerOk,
+      grounded: Boolean(gemini?.grounded),
+    },
   };
 }
