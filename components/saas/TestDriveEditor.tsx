@@ -11,6 +11,13 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
+  analyzeProductPhotoSafe,
+  IA_ANALISANDO_LABEL,
+  IA_GERAR_BOTAO_LABEL,
+  isGenericProductName,
+  shouldFillDescricaoFromIa,
+} from "@/lib/saas/descrever-foto-client";
+import {
   normalizeCatalogo,
   parsePriceInput,
   slugId,
@@ -126,8 +133,10 @@ export function TestDriveEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [iaAnalyzingIndex, setIaAnalyzingIndex] = useState<number | null>(null);
   const logoRef = useRef<HTMLInputElement>(null);
   const bannerRef = useRef<HTMLInputElement>(null);
+  const iaAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -181,10 +190,59 @@ export function TestDriveEditor({
     }
   }
 
+  function applyIaSuggestion(
+    index: number,
+    suggestion: { nome?: string; descricao?: string },
+    opts?: { forceNome?: boolean; forceDescricao?: boolean },
+  ) {
+    setItems((prev) =>
+      prev.map((row, i) => {
+        if (i !== index) return row;
+        const nextNome =
+          suggestion.nome &&
+          (opts?.forceNome || isGenericProductName(row.nome))
+            ? suggestion.nome
+            : row.nome;
+        const nextDesc =
+          suggestion.descricao &&
+          (opts?.forceDescricao || shouldFillDescricaoFromIa(row.descricao))
+            ? suggestion.descricao
+            : row.descricao;
+        return { ...row, nome: nextNome, descricao: nextDesc };
+      }),
+    );
+  }
+
+  async function runIaFromPhoto(
+    index: number,
+    file: File | Blob,
+    opts?: { forceNome?: boolean; forceDescricao?: boolean },
+  ) {
+    iaAbortRef.current?.abort();
+    const ac = new AbortController();
+    iaAbortRef.current = ac;
+    setIaAnalyzingIndex(index);
+    let nomeAtual = "";
+    setItems((prev) => {
+      nomeAtual = prev[index]?.nome || "";
+      return prev;
+    });
+    const result = await analyzeProductPhotoSafe({
+      file,
+      nicho: content.nicho,
+      nomeAtual,
+      signal: ac.signal,
+    });
+    if (ac.signal.aborted) return;
+    setIaAnalyzingIndex((cur) => (cur === index ? null : cur));
+    if (!result.ok) return;
+    applyIaSuggestion(index, result, opts);
+  }
+
   async function onPickItemPhoto(index: number, file: File | null) {
     if (!file) return;
     try {
-      const compressed = await compressImageFile(file, { maxWidth: 1000 });
+      const compressed = await compressImageFile(file, { maxWidth: 800 });
       const url = URL.createObjectURL(compressed);
       setItems((prev) =>
         prev.map((row, i) =>
@@ -193,8 +251,38 @@ export function TestDriveEditor({
             : row,
         ),
       );
+      // Never block upload — IA runs after the photo is already visible.
+      void runIaFromPhoto(index, compressed);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha na foto do item.");
+    }
+  }
+
+  async function onGerarNomeLegenda(index: number) {
+    const row = items[index];
+    if (!row) return;
+    const source = row.photoFile || null;
+    if (!source && !row.photoUrl) {
+      setToast("Envie uma foto do item primeiro.");
+      return;
+    }
+    try {
+      if (source) {
+        await runIaFromPhoto(index, source, {
+          forceNome: true,
+          forceDescricao: true,
+        });
+        return;
+      }
+      const res = await fetch(row.photoUrl);
+      const blob = await res.blob();
+      await runIaFromPhoto(index, blob, {
+        forceNome: true,
+        forceDescricao: true,
+      });
+    } catch {
+      setToast("Não foi possível analisar esta foto agora.");
+      setIaAnalyzingIndex((cur) => (cur === index ? null : cur));
     }
   }
 
@@ -633,6 +721,22 @@ export function TestDriveEditor({
                               className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[13px] outline-none focus:border-zinc-400"
                             />
                           </label>
+                          {iaAnalyzingIndex === index ? (
+                            <p className="text-[11px] font-medium text-amber-700">
+                              {IA_ANALISANDO_LABEL}
+                            </p>
+                          ) : null}
+                          <button
+                            type="button"
+                            disabled={
+                              iaAnalyzingIndex === index ||
+                              (!item.photoUrl && !item.photoFile)
+                            }
+                            onClick={() => void onGerarNomeLegenda(index)}
+                            className="inline-flex w-full items-center justify-center rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                          >
+                            {IA_GERAR_BOTAO_LABEL}
+                          </button>
                           <p className="text-[11px] font-medium text-zinc-400">
                             Toque na miniatura para enviar foto do item
                           </p>

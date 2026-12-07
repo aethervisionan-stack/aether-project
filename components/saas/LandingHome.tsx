@@ -372,6 +372,10 @@ export function LandingHome() {
                     highlight: true,
                   },
                   {
+                    text: "IA que cria nome e legenda automática ao enviar suas fotos",
+                    highlight: false,
+                  },
+                  {
                     text: "SEO Local / indexação Google GRÁTIS",
                     highlight: false,
                   },
@@ -443,6 +447,10 @@ export function LandingHome() {
                   {
                     text: "Plano Inteligente de Migração (Apps → Site Próprio) incluso",
                     highlight: true,
+                  },
+                  {
+                    text: "IA que cria nome e legenda automática ao enviar suas fotos",
+                    highlight: false,
                   },
                   {
                     text: "SEO Local / indexação Google GRÁTIS",

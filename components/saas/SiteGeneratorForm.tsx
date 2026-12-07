@@ -31,6 +31,13 @@ import {
 } from "@/lib/saas/domain";
 import { DomainTipoSelector } from "@/components/saas/DomainTipoSelector";
 import { compressImageFile } from "@/lib/saas/compress-image";
+import {
+  analyzeProductPhotoSafe,
+  IA_ANALISANDO_LABEL,
+  IA_GERAR_BOTAO_LABEL,
+  isGenericProductName,
+  shouldFillDescricaoFromIa,
+} from "@/lib/saas/descrever-foto-client";
 import { extractLogoPalette, type LogoPalette } from "@/lib/saas/logo-palette";
 import { buildHeroBanner } from "@/lib/saas/hero-banner";
 import {
@@ -112,6 +119,7 @@ export function SiteGeneratorForm() {
   const [expressPhotoTarget, setExpressPhotoTarget] = useState<number | null>(
     null,
   );
+  const [iaAnalyzingIndex, setIaAnalyzingIndex] = useState<number | null>(null);
 
   const [creationMode, setCreationMode] = useState<CreationMode | null>(null);
   const [step, setStep] = useState(1);
@@ -1074,11 +1082,15 @@ export function SiteGeneratorForm() {
                 if (file == null || idx == null) return;
                 void (async () => {
                   try {
-                    const compressed = await compressImageFile(file);
+                    const compressed = await compressImageFile(file, {
+                      maxWidth: 800,
+                    });
                     const url = URL.createObjectURL(compressed);
+                    let nomeAtual = "";
                     setCatalogDrafts((prev) =>
                       prev.map((d, i) => {
                         if (i !== idx) return d;
+                        nomeAtual = d.nome;
                         if (d.imagemPreviewUrl)
                           URL.revokeObjectURL(d.imagemPreviewUrl);
                         return {
@@ -1088,7 +1100,34 @@ export function SiteGeneratorForm() {
                         };
                       }),
                     );
+                    // Photo already shown — IA never blocks upload.
+                    setIaAnalyzingIndex(idx);
+                    const result = await analyzeProductPhotoSafe({
+                      file: compressed,
+                      nicho: descricao || nomeEmpresa,
+                      nomeAtual,
+                    });
+                    setIaAnalyzingIndex((cur) => (cur === idx ? null : cur));
+                    if (!result.ok) return;
+                    setCatalogDrafts((prev) =>
+                      prev.map((d, i) => {
+                        if (i !== idx) return d;
+                        return {
+                          ...d,
+                          nome:
+                            result.nome && isGenericProductName(d.nome)
+                              ? result.nome
+                              : d.nome,
+                          descricao:
+                            result.descricao &&
+                            shouldFillDescricaoFromIa(d.descricao)
+                              ? result.descricao
+                              : d.descricao,
+                        };
+                      }),
+                    );
                   } catch {
+                    setIaAnalyzingIndex((cur) => (cur === idx ? null : cur));
                     setError("Não foi possível usar esta foto do item.");
                   }
                 })();
@@ -1159,6 +1198,65 @@ export function SiteGeneratorForm() {
                         className="wiz-input resize-none"
                         disabled={loading}
                       />
+                      {iaAnalyzingIndex === index ? (
+                        <p className="text-[11px] font-medium text-amber-700">
+                          {IA_ANALISANDO_LABEL}
+                        </p>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={
+                          loading ||
+                          iaAnalyzingIndex === index ||
+                          (!draft.imagemPreviewUrl && !draft.imagemFile)
+                        }
+                        onClick={() => {
+                          void (async () => {
+                            const source =
+                              draft.imagemFile instanceof File
+                                ? draft.imagemFile
+                                : null;
+                            if (!source && !draft.imagemPreviewUrl) return;
+                            setIaAnalyzingIndex(index);
+                            try {
+                              let file: File | Blob;
+                              if (source) {
+                                file = source;
+                              } else {
+                                file = await fetch(
+                                  String(draft.imagemPreviewUrl),
+                                ).then((r) => r.blob());
+                              }
+                              const result = await analyzeProductPhotoSafe({
+                                file,
+                                nicho: descricao || nomeEmpresa,
+                                nomeAtual: draft.nome,
+                              });
+                              if (result.ok) {
+                                setCatalogDrafts((prev) =>
+                                  prev.map((d, i) =>
+                                    i === index
+                                      ? {
+                                          ...d,
+                                          nome: result.nome || d.nome,
+                                          descricao:
+                                            result.descricao || d.descricao,
+                                        }
+                                      : d,
+                                  ),
+                                );
+                              }
+                            } finally {
+                              setIaAnalyzingIndex((cur) =>
+                                cur === index ? null : cur,
+                              );
+                            }
+                          })();
+                        }}
+                        className="inline-flex w-full items-center justify-center rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                      >
+                        {IA_GERAR_BOTAO_LABEL}
+                      </button>
                       <div className="grid gap-2 sm:grid-cols-2">
                         <input
                           value={draft.preco}
@@ -1901,6 +1999,7 @@ export function SiteGeneratorForm() {
                   drafts={catalogDrafts}
                   onDraftsChange={setCatalogDrafts}
                   disabled={loading}
+                  nicho={descricao || nomeEmpresa}
                 />
               </>
             )}

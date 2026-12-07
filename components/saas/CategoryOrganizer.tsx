@@ -3,12 +3,19 @@
 import { CATEGORIA_PRESETS } from "@/lib/saas/estilo-visual";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
+  analyzeProductPhotoSafe,
+  IA_ANALISANDO_LABEL,
+  IA_GERAR_BOTAO_LABEL,
+  isGenericProductName,
+  shouldFillDescricaoFromIa,
+} from "@/lib/saas/descrever-foto-client";
+import {
   formatBRL,
   parsePriceInput,
   type ManualCatalogDraft,
 } from "@/lib/saas/commerce";
 import { Plus, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = {
   categories: string[];
@@ -16,7 +23,7 @@ type Props = {
   drafts: ManualCatalogDraft[];
   onDraftsChange: (next: ManualCatalogDraft[]) => void;
   disabled?: boolean;
-  /** Niche hint (kept for callers; upload-only photos) */
+  /** Niche hint for Vision captioning */
   nicho?: string;
 };
 
@@ -26,11 +33,17 @@ export function CategoryOrganizer({
   drafts,
   onDraftsChange,
   disabled,
-  nicho: _nicho,
+  nicho,
 }: Props) {
   const [newName, setNewName] = useState("");
   const [renameIndex, setRenameIndex] = useState<number | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [iaAnalyzingIndex, setIaAnalyzingIndex] = useState<number | null>(null);
+  const iaAbortRef = useRef<AbortController | null>(null);
+  const draftsRef = useRef(drafts);
+  useEffect(() => {
+    draftsRef.current = drafts;
+  }, [drafts]);
 
   function togglePreset(name: string) {
     const exists = categories.some(
@@ -103,6 +116,79 @@ export function CategoryOrganizer({
     const d = drafts[globalIndex];
     if (d?.imagemPreviewUrl) URL.revokeObjectURL(d.imagemPreviewUrl);
     onDraftsChange(drafts.filter((_, i) => i !== globalIndex));
+  }
+
+  function applyIaSuggestion(
+    globalIndex: number,
+    suggestion: { nome?: string; descricao?: string },
+    opts?: { forceNome?: boolean; forceDescricao?: boolean },
+  ) {
+    const latest = draftsRef.current;
+    onDraftsChange(
+      latest.map((d, i) => {
+        if (i !== globalIndex) return d;
+        const nextNome =
+          suggestion.nome &&
+          (opts?.forceNome || isGenericProductName(d.nome))
+            ? suggestion.nome
+            : d.nome;
+        const nextDesc =
+          suggestion.descricao &&
+          (opts?.forceDescricao || shouldFillDescricaoFromIa(d.descricao))
+            ? suggestion.descricao
+            : d.descricao;
+        return { ...d, nome: nextNome, descricao: nextDesc };
+      }),
+    );
+  }
+
+  async function runIaFromPhoto(
+    globalIndex: number,
+    file: File | Blob,
+    opts?: { forceNome?: boolean; forceDescricao?: boolean },
+  ) {
+    iaAbortRef.current?.abort();
+    const ac = new AbortController();
+    iaAbortRef.current = ac;
+    setIaAnalyzingIndex(globalIndex);
+    const nomeAtual = draftsRef.current[globalIndex]?.nome;
+    const result = await analyzeProductPhotoSafe({
+      file,
+      nicho,
+      nomeAtual,
+      signal: ac.signal,
+    });
+    if (ac.signal.aborted) return;
+    setIaAnalyzingIndex((cur) => (cur === globalIndex ? null : cur));
+    if (!result.ok) return;
+    applyIaSuggestion(globalIndex, result, opts);
+  }
+
+  async function onGerarNomeLegenda(globalIndex: number) {
+    const d = draftsRef.current[globalIndex];
+    if (!d) return;
+    const source = d.imagemFile || null;
+    if (!source && !d.imagemPreviewUrl) {
+      window.alert("Envie uma foto do item primeiro.");
+      return;
+    }
+    try {
+      if (source instanceof File) {
+        await runIaFromPhoto(globalIndex, source, {
+          forceNome: true,
+          forceDescricao: true,
+        });
+        return;
+      }
+      const res = await fetch(String(d.imagemPreviewUrl));
+      const blob = await res.blob();
+      await runIaFromPhoto(globalIndex, blob, {
+        forceNome: true,
+        forceDescricao: true,
+      });
+    } catch {
+      setIaAnalyzingIndex((cur) => (cur === globalIndex ? null : cur));
+    }
   }
 
   return (
@@ -272,7 +358,9 @@ export function CategoryOrganizer({
                           e.target.value = "";
                           if (!raw) return;
                           try {
-                            const file = await compressImageFile(raw);
+                            const file = await compressImageFile(raw, {
+                              maxWidth: 800,
+                            });
                             if (
                               d.imagemPreviewUrl &&
                               d.imagemPreviewUrl.startsWith("blob:")
@@ -283,6 +371,8 @@ export function CategoryOrganizer({
                               imagemFile: file,
                               imagemPreviewUrl: URL.createObjectURL(file),
                             });
+                            // Photo already visible — IA never blocks upload.
+                            void runIaFromPhoto(i, file);
                           } catch (err) {
                             window.alert(
                               err instanceof Error
@@ -304,6 +394,18 @@ export function CategoryOrganizer({
                     )}
                     <button
                       type="button"
+                      disabled={
+                        disabled ||
+                        iaAnalyzingIndex === i ||
+                        (!d.imagemPreviewUrl && !d.imagemFile)
+                      }
+                      onClick={() => void onGerarNomeLegenda(i)}
+                      className="inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                    >
+                      {IA_GERAR_BOTAO_LABEL}
+                    </button>
+                    <button
+                      type="button"
                       disabled={disabled}
                       onClick={() => removeDraft(i)}
                       className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-red-600"
@@ -311,6 +413,11 @@ export function CategoryOrganizer({
                       <X className="size-3.5" /> Remover
                     </button>
                   </div>
+                  {iaAnalyzingIndex === i ? (
+                    <p className="text-xs font-medium text-amber-700 sm:col-span-2">
+                      {IA_ANALISANDO_LABEL}
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>
