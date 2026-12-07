@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import {
   LngLatBounds,
@@ -21,7 +22,7 @@ type Props = {
   selectedKey: string | null;
   onSelect: (key: string) => void;
   clientKey: (cliente: RadarCliente, index: number) => string;
-  /** Bump when the Hunter tab becomes visible so resize runs. */
+  /** Bump when the Hunter tab becomes visible so resize/invalidateSize runs. */
   resizeToken?: number | string;
 };
 
@@ -31,35 +32,37 @@ const PIN_EMERALD = "#059669";
 const PIN_GRAPHITE = "#3F3F46";
 const INDICATOR_SIZE = 22;
 const ACTIVE_INDICATOR_SIZE = 28;
-const MAP_HEIGHT_CLASS =
-  "relative z-0 h-[520px] w-full overflow-hidden rounded-2xl border border-zinc-200";
 const CASCADE_MS = 120;
+const MAP_INLINE_STYLE: CSSProperties = {
+  height: 520,
+  minHeight: 520,
+  width: "100%",
+};
 
 /**
- * Crisp light basemap: Carto Voyager raster (OSM data) — no dark_all,
- * no CSS invert / hue-rotate.
+ * Crisp OSM raster basemap — no dark_all, no CSS invert / hue-rotate.
+ * MapLibre `resize()` is the invalidateSize equivalent.
  */
-const CARTO_VOYAGER_STYLE: StyleSpecification = {
+const OSM_RASTER_STYLE: StyleSpecification = {
   version: 8,
   sources: {
-    "carto-voyager": {
+    osm: {
       type: "raster",
       tiles: [
-        "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-        "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-        "https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-        "https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+        "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png",
       ],
       tileSize: 256,
-      attribution: "© OpenStreetMap · © CARTO",
-      maxzoom: 20,
+      attribution: "© OpenStreetMap contributors",
+      maxzoom: 19,
     },
   },
   layers: [
     {
-      id: "carto-voyager",
+      id: "osm",
       type: "raster",
-      source: "carto-voyager",
+      source: "osm",
     },
   ],
   glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
@@ -77,6 +80,30 @@ function pinSvg(color: string, active: boolean) {
     </svg>`,
     )}" width="${size}" height="${size}" alt="" style="display:block;cursor:pointer;filter:drop-shadow(0 1px 2px rgba(24,24,27,0.28))" />`,
   };
+}
+
+/** Wait until the container has a real layout width (rAF + 150ms). */
+function waitForClientWidth(
+  el: HTMLElement,
+  opts?: { timeoutMs?: number },
+): Promise<number> {
+  const timeoutMs = opts?.timeoutMs ?? 4_000;
+  return new Promise((resolve) => {
+    const started = performance.now();
+    const tick = () => {
+      const w = el.clientWidth;
+      if (w > 0) {
+        window.setTimeout(() => resolve(el.clientWidth), 150);
+        return;
+      }
+      if (performance.now() - started > timeoutMs) {
+        resolve(el.clientWidth);
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
 
 export default function HunterGlobalMap({
@@ -150,37 +177,42 @@ export default function HunterGlobalMap({
     return [lng, lat];
   }, [points]);
 
-  // Init MapLibre once — Carto Voyager (OSM)
+  // Init MapLibre once — wait for clientWidth > 0 (rAF + 150ms)
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     let cancelled = false;
-
     const el = containerRef.current;
-    const map = new MapLibreMap({
-      container: el,
-      style: CARTO_VOYAGER_STYLE,
-      center,
-      zoom: 4.2,
-      attributionControl: { compact: true },
-    });
 
-    map.addControl(
-      new NavigationControl({ visualizePitch: false }),
-      "top-left",
-    );
-    mapRef.current = map;
+    void (async () => {
+      await waitForClientWidth(el);
+      if (cancelled || mapRef.current || !containerRef.current) return;
 
-    const onLoad = () => {
-      if (cancelled) return;
-      setMapReady(true);
-      try {
-        map.resize();
-      } catch {
-        /* disposed */
-      }
-    };
+      const map = new MapLibreMap({
+        container: containerRef.current,
+        style: OSM_RASTER_STYLE,
+        center,
+        zoom: 4.2,
+        attributionControl: { compact: true },
+      });
 
-    map.on("load", onLoad);
+      map.addControl(
+        new NavigationControl({ visualizePitch: false }),
+        "top-left",
+      );
+      mapRef.current = map;
+
+      const onLoad = () => {
+        if (cancelled) return;
+        setMapReady(true);
+        try {
+          map.resize();
+        } catch {
+          /* disposed */
+        }
+      };
+
+      map.on("load", onLoad);
+    })();
 
     return () => {
       cancelled = true;
@@ -193,7 +225,7 @@ export default function HunterGlobalMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Resize when tab becomes visible
+  // ResizeObserver → invalidateSize (MapLibre resize) when tab/layout changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -296,26 +328,29 @@ export default function HunterGlobalMap({
     });
   }, [selectedKey, points, mapReady]);
 
-  if (points.length === 0) {
-    return (
-      <div
-        className={`flex ${MAP_HEIGHT_CLASS} items-center justify-center bg-[#FAFAFA] text-[13px] text-zinc-500`}
-      >
-        Sem coordenadas — escolha país/nicho e busque.
-      </div>
-    );
-  }
-
   return (
-    <div className={`${MAP_HEIGHT_CLASS} bg-[#FAFAFA]`}>
-      <div ref={containerRef} className="absolute inset-0 h-full w-full" />
-      <button
-        type="button"
-        onClick={() => setRecenterToken((n) => n + 1)}
-        className="absolute right-3 top-3 z-[5] inline-flex h-9 items-center rounded-full border border-zinc-200 bg-white/95 px-3.5 text-[12px] font-semibold text-zinc-800 shadow-sm backdrop-blur hover:bg-zinc-50"
-      >
-        Centralizar Mapa
-      </button>
+    <div
+      className="relative z-0 overflow-hidden rounded-2xl border border-zinc-200 bg-[#FAFAFA]"
+      style={MAP_INLINE_STYLE}
+    >
+      <div
+        ref={containerRef}
+        className="absolute inset-0"
+        style={{ height: "100%", width: "100%", minHeight: 520 }}
+      />
+      {points.length === 0 ? (
+        <div className="absolute inset-0 z-[2] flex items-center justify-center bg-[#FAFAFA] text-[13px] text-zinc-500">
+          Sem coordenadas — escolha país/nicho e busque.
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setRecenterToken((n) => n + 1)}
+          className="absolute right-3 top-3 z-[5] inline-flex h-9 items-center rounded-full border border-zinc-200 bg-white/95 px-3.5 text-[12px] font-semibold text-zinc-800 shadow-sm backdrop-blur hover:bg-zinc-50"
+        >
+          Centralizar Mapa
+        </button>
+      )}
     </div>
   );
 }

@@ -39,7 +39,6 @@ import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSele
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
-import { VipLevelBadge } from "@/components/saas/VipBanner";
 import { VipEvolutionBadge } from "@/components/saas/VipEvolutionBadge";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
@@ -53,7 +52,10 @@ const HunterGlobalMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="relative z-0 flex h-[520px] w-full items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#FAFAFA] text-[13px] text-zinc-500">
+      <div
+        className="relative z-0 flex items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#FAFAFA] text-[13px] text-zinc-500"
+        style={{ height: 520, minHeight: 520, width: "100%" }}
+      >
         Carregando mapa…
       </div>
     ),
@@ -4129,48 +4131,45 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       vendasAtivadas,
                       nivelAtual.id,
                     );
-                    const banner = vipBannerStyle(nivel.id);
                     return (
                       <div
                         key={nivel.id}
-                        className={`${card} relative flex h-full flex-col justify-between overflow-hidden p-6 sm:p-8 ${
-                          current ? "ring-2" : ""
+                        className={`relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 ${
+                          current ? "border-zinc-400" : ""
                         }`}
-                        style={
-                          current
-                            ? { boxShadow: `0 0 0 2px ${banner.accentSoft}` }
-                            : undefined
-                        }
                       >
                         <div className="flex items-start justify-between gap-1">
                           <div>
-                            <p className={`text-[15px] font-semibold ${titleTight}`}>
-                              {vipDisplayName(nivel)}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">
-                              {banner.label} · {nivel.metal}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <VipEvolutionBadge
+                                variant="badge"
+                                nivel={nivel}
+                                compact
+                              />
+                              {current ? (
+                                <span className="rounded-full border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                                  Atual
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="mt-2 text-[11px] text-zinc-500">
+                              {nivel.metal}
                             </p>
                           </div>
                           {claimed ? (
-                            <span className="rounded-full bg-zinc-900/5 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
+                            <span className="rounded-full border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
                               Resgatado
                             </span>
                           ) : unlocked ? (
-                            <span
-                              className="rounded-full px-1.5 py-0.5 text-[10px] font-medium text-white"
-                              style={{ background: banner.accent }}
-                            >
+                            <span className="rounded-full border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
                               Ativo
                             </span>
                           ) : null}
                         </div>
-                        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
+                        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
                           <div
-                            className="h-full rounded-full transition-[width] duration-500"
-                            style={{
-                              width: `${pct}%`,
-                              background: banner.accent,
-                            }}
+                            className="h-full rounded-full bg-zinc-800 transition-[width] duration-500"
+                            style={{ width: `${pct}%` }}
                           />
                         </div>
                         <dl className="mt-3 space-y-1.5 text-[12px]">
@@ -4239,8 +4238,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </p>
                 </div>
 
-                <div className={`${card} overflow-hidden`}>
-                  <div className="grid grid-cols-3 gap-px border-b border-black/[0.06] bg-black/[0.04]">
+                <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+                  <div className="grid grid-cols-3 gap-px border-b border-zinc-200 bg-zinc-100">
                     {podioMeta.map((p) => (
                       <div key={p.posicao} className="bg-white px-3 py-3 text-center">
                         <p className="text-[11px] font-medium text-zinc-500">
@@ -4253,10 +4252,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       </div>
                     ))}
                   </div>
-                  <div className={vt.tableWrap}>
+                  <div className="overflow-x-auto">
                     <table className="min-w-full text-left text-[14px]">
                       <thead>
-                        <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
+                        <tr className="border-b border-zinc-200 text-[12px] font-medium text-zinc-500">
                           <th className="px-4 py-3 text-left">#</th>
                           <th className="px-4 py-3 text-left">Parceiro</th>
                           <th className="px-4 py-3 text-left">VIP</th>
@@ -4278,8 +4277,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           rankingRows.map((row) => (
                             <tr
                               key={`${row.posicao}-${row.codigo}`}
-                              className={`border-b border-black/[0.04] ${
-                                row.isYou ? "bg-zinc-900/5" : ""
+                              className={`border-b border-zinc-100 ${
+                                row.isYou ? "bg-zinc-50" : "bg-white"
                               }`}
                             >
                               <td
@@ -4308,7 +4307,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-[13px] text-zinc-900">
-                                <VipLevelBadge nivel={row.vipNivel} />
+                                <VipEvolutionBadge
+                                  variant="badge"
+                                  nivel={row.vipNivel}
+                                  compact
+                                />
                               </td>
                               <td className="px-4 py-3 text-right tabular-nums text-zinc-900">
                                 {row.sitesVendidos}
@@ -4330,20 +4333,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {dashTab === "perfil" ? (
               <section className="space-y-4">
                 <div className="grid items-stretch gap-4 lg:grid-cols-2">
-                <div className={`${card} flex h-full flex-col justify-between space-y-5 overflow-hidden p-0`}>
-                  <VipEvolutionBadge
-                    variant="mesh"
-                    nivel={nivelAtual}
-                    className="w-full rounded-none rounded-t-2xl"
-                  />
-                  <div className="space-y-5 px-6 pb-6 sm:px-8 sm:pb-8">
+                <div className="flex h-full flex-col justify-between space-y-5 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8">
                   <div className="flex flex-wrap items-center gap-4">
-                    <div
-                      className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[22px] font-semibold text-zinc-700 ring-2"
-                      style={{
-                        boxShadow: `0 0 0 2px ${vipBannerStyle(nivelAtual.id).accentSoft}`,
-                      }}
-                    >
+                    <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-zinc-200 bg-zinc-50 text-[22px] font-semibold text-zinc-700">
                       {headerAvatar ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -4362,22 +4354,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <p className="mt-1 font-mono text-[13px] text-zinc-500">
                         {codigo}
                       </p>
-                      <span
-                        className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold text-white"
-                        style={{
-                          background: vipBannerStyle(nivelAtual.id).accent,
-                        }}
-                      >
-                        {vipDisplayName(nivelAtual)}
-                        <span className="font-normal text-white/70">
-                          · {vipBannerStyle(nivelAtual.id).label}
-                        </span>
-                      </span>
+                      <div className="mt-2">
+                        <VipEvolutionBadge
+                          variant="badge"
+                          nivel={nivelAtual}
+                        />
+                      </div>
                     </div>
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3">
+                    <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
                       <p className={labelMuted}>Faturamento Total</p>
                       <p
                         className={`mt-1 text-[20px] font-semibold tabular-nums ${titleTight}`}
@@ -4388,7 +4375,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         Vendas + bônus VIP + rede 10%
                       </p>
                     </div>
-                    <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3">
+                    <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
                       <p className={labelMuted}>Lojas/Sites Ativados</p>
                       <p
                         className={`mt-1 text-[20px] font-semibold tabular-nums ${titleTight}`}
@@ -4396,7 +4383,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         {stats?.vendasAtivadas ?? 0}
                       </p>
                     </div>
-                    <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3">
+                    <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
                       <p className={labelMuted}>Prévias/Sites Gerados</p>
                       <p
                         className={`mt-1 text-[20px] font-semibold tabular-nums ${titleTight}`}
@@ -4406,7 +4393,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             (payload?.previas?.length || 0)}
                       </p>
                     </div>
-                    <div className="rounded-2xl bg-[#F5F5F7] px-4 py-3">
+                    <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
                       <p className={labelMuted}>Parceiros Convidados</p>
                       <p
                         className={`mt-1 text-[20px] font-semibold tabular-nums ${titleTight}`}
@@ -4417,10 +4404,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       </p>
                     </div>
                   </div>
-                  </div>
                 </div>
 
-                <div className={`${card} flex h-full flex-col justify-between space-y-4 p-6 sm:p-8`}>
+                <div className="flex h-full flex-col justify-between space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8">
                   <div>
                     <h2 className={`text-[16px] font-semibold ${titleTight}`}>
                       Editar Perfil

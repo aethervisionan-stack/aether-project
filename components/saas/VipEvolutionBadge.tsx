@@ -46,8 +46,8 @@ type EvolutionProps = {
 
 /**
  * VIP 1–7 badge.
- * Full 4K mesh only on `variant="mesh"` (executive profile).
- * Header + community chat use a discreet pill.
+ * Perfil / Ranking / header / chat use discreet pills (`badge` / `header` / `chat`).
+ * `mesh` kept for rare executive surfaces — prefer pills on /parceiros.
  */
 export function VipEvolutionBadge({
   nivel,

@@ -1,6 +1,7 @@
 /** Clone competitor cardápio URL → prévia Vitrine with extracted menu + photos. */
 
 import { GoogleGenAI } from "@google/genai";
+import sharp from "sharp";
 import {
   isFoodNiche,
   matchExactDishPhoto,
@@ -14,6 +15,11 @@ import {
 } from "@/lib/saas/afiliados";
 import { createPreviaRapida } from "@/lib/saas/previas-server";
 import { parseNichoPreviaId, type NichoPreviaId } from "@/lib/saas/previas";
+import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import {
+  ensureSiteImagesBucket,
+  resolveImageUrl,
+} from "@/lib/saas/site-images";
 
 export type MenuItemExtraido = {
   nome: string;
@@ -42,10 +48,14 @@ export type ClonarConcorrenteResult = {
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
 const FETCH_TIMEOUT_MS = 12_000;
-const MAX_ITENS = 25;
+/** Soft safety ceiling — Gemini prompt asks for ALL products. */
+const MAX_ITENS = 500;
 const GEMINI_MODEL =
   process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
 const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
+const PHOTO_EDGE_TARGET = 1920;
+const PHOTO_EDGE_MAX = 2048;
+const PHOTO_QUALITY = 96;
 
 function isPlaceholderKey(key: string | undefined): boolean {
   if (!key) return true;
@@ -155,6 +165,212 @@ function absUrl(base: string, maybe: string): string {
   } catch {
     return "";
   }
+}
+
+/**
+ * Strip CDN resize/thumb transforms so we fetch the highest available source
+ * before Lanczos3 restoration (iFood Cloudinary-style, query size params, etc.).
+ */
+export function upgradeCdnUrlToMaxRes(rawUrl: string): string {
+  const raw = String(rawUrl || "").trim();
+  if (!/^https?:\/\//i.test(raw)) return raw;
+  try {
+    const u = new URL(raw);
+    let path = u.pathname
+      .replace(
+        /\/t_(?:low|thumbnail|thumb|medium|small|mobile|auto)[^/]*\//gi,
+        "/t_high/",
+      )
+      .replace(/\/c_limit(?:,[wh]_\d+)+/gi, "/c_limit,w_2048")
+      .replace(/\/[wh]_\d+/gi, (m) =>
+        m.toLowerCase().startsWith("/w_") ? "/w_2048" : "/h_2048",
+      )
+      .replace(/\/rs:fill:\d+:\d+/gi, "/rs:fill:2048:2048")
+      .replace(/\/s\d{2,4}x\d{2,4}\//gi, "/s2048x2048/");
+
+    u.pathname = path;
+
+    for (const key of [
+      "w",
+      "h",
+      "width",
+      "height",
+      "maxwidth",
+      "maxheight",
+      "resize",
+      "size",
+      "sz",
+      "quality",
+      "q",
+      "dpr",
+      "fit",
+      "crop",
+    ]) {
+      u.searchParams.delete(key);
+    }
+
+    if (/unsplash\.com$/i.test(u.hostname) || /images\.unsplash\.com$/i.test(u.hostname)) {
+      u.searchParams.set("auto", "format");
+      u.searchParams.set("fit", "max");
+      u.searchParams.set("w", String(PHOTO_EDGE_MAX));
+      u.searchParams.set("q", "95");
+    }
+
+    return u.toString();
+  } catch {
+    return raw;
+  }
+}
+
+/** Lanczos3 upscale ~1920/2048 + sharpen/modulate/normalize → WebP/JPEG 96%. */
+async function sharpPixelRestore(input: Buffer): Promise<{
+  buffer: Buffer;
+  mimeType: string;
+  ext: string;
+}> {
+  const meta = await sharp(input).rotate().metadata().catch(() => null);
+  const longEdge = Math.max(meta?.width || 0, meta?.height || 0, 1);
+  const edge = Math.min(
+    Math.max(longEdge, PHOTO_EDGE_TARGET),
+    PHOTO_EDGE_MAX,
+  );
+
+  const base = sharp(input)
+    .rotate()
+    .resize({
+      width: edge,
+      height: edge,
+      fit: "inside",
+      withoutEnlargement: false,
+      kernel: sharp.kernel.lanczos3,
+    })
+    .normalize()
+    .modulate({
+      brightness: 1.04,
+      saturation: 1.12,
+    })
+    .sharpen({ sigma: 1.15, m1: 0.9, m2: 0.45 });
+
+  try {
+    const buffer = await base
+      .clone()
+      .webp({ quality: PHOTO_QUALITY, effort: 4, smartSubsample: true })
+      .toBuffer();
+    return { buffer, mimeType: "image/webp", ext: "webp" };
+  } catch {
+    const buffer = await sharp(input)
+      .rotate()
+      .resize({
+        width: PHOTO_EDGE_MAX,
+        height: PHOTO_EDGE_MAX,
+        fit: "inside",
+        withoutEnlargement: false,
+        kernel: sharp.kernel.lanczos3,
+      })
+      .normalize()
+      .modulate({ brightness: 1.04, saturation: 1.12 })
+      .sharpen({ sigma: 1.15, m1: 0.9, m2: 0.45 })
+      .jpeg({ quality: PHOTO_QUALITY, mozjpeg: true, chromaSubsampling: "4:4:4" })
+      .toBuffer();
+    return { buffer, mimeType: "image/jpeg", ext: "jpg" };
+  }
+}
+
+async function fetchImageBuffer(url: string): Promise<Buffer | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      redirect: "follow",
+      headers: {
+        Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+        "User-Agent": "VitrineCloner/1.0 (+parceiros)",
+      },
+    });
+    if (!res.ok) return null;
+    const ct = String(res.headers.get("content-type") || "");
+    if (ct && !/^image\//i.test(ct) && !/octet-stream/i.test(ct)) return null;
+    const ab = await res.arrayBuffer();
+    if (!ab.byteLength || ab.byteLength > 12 * 1024 * 1024) return null;
+    return Buffer.from(ab);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * CDN max-res → sharp Lanczos3 restore → Supabase Storage (parallel via allSettled).
+ * Soft-fails to the original URL when fetch/upload is unavailable.
+ */
+async function restoreMenuPhotosParallel(
+  itens: MenuItemExtraido[],
+  userId: string,
+): Promise<MenuItemExtraido[]> {
+  if (itens.length === 0) return itens;
+
+  let storageEnabled = false;
+  let supabase: ReturnType<typeof getSupabaseAdmin> | null = null;
+  try {
+    supabase = getSupabaseAdmin();
+    const bucket = await ensureSiteImagesBucket(supabase);
+    storageEnabled = bucket.ok;
+    if (!bucket.ok) {
+      console.warn(
+        "[clonar-concorrente] site-images bucket unavailable:",
+        bucket.error,
+      );
+    }
+  } catch (err) {
+    console.warn(
+      "[clonar-concorrente] Supabase admin unavailable for photo restore:",
+      err instanceof Error ? err.message : err,
+    );
+  }
+
+  const folder = `clones/${userId || "anon"}/${Date.now()}`;
+  const settled = await Promise.allSettled(
+    itens.map(async (item, index) => {
+      const original = String(item.imagemUrl || "").trim();
+      if (!/^https?:\/\//i.test(original)) return item;
+      if (original === NICHE_PHOTO_PLACEHOLDER) return item;
+
+      const maxUrl = upgradeCdnUrlToMaxRes(original);
+      const buf = await fetchImageBuffer(maxUrl);
+      if (!buf) return { ...item, imagemUrl: maxUrl };
+
+      try {
+        const polished = await sharpPixelRestore(buf);
+        if (supabase) {
+          const path = `${folder}/${index}-${Date.now()}.${polished.ext}`;
+          const resolved = await resolveImageUrl({
+            supabase,
+            buffer: polished.buffer,
+            contentType: polished.mimeType,
+            path,
+            storageEnabled,
+          });
+          return { ...item, imagemUrl: resolved.url };
+        }
+        return {
+          ...item,
+          imagemUrl: `data:${polished.mimeType};base64,${polished.buffer.toString("base64")}`,
+        };
+      } catch (err) {
+        console.warn(
+          `[clonar-concorrente] sharp restore failed for item ${index}:`,
+          err instanceof Error ? err.message : err,
+        );
+        return { ...item, imagemUrl: maxUrl };
+      }
+    }),
+  );
+
+  return settled.map((result, i) =>
+    result.status === "fulfilled" ? result.value : itens[i],
+  );
 }
 
 function metaContent(html: string, ...keys: string[]): string {
@@ -584,8 +800,9 @@ Devolva APENAS JSON:
 Regras:
 - preco NUMBER em BRL com valor real quando aparecer (ex.: 29.9). Não invente preços se o HTML tiver preço.
 - Aceite menus de ifood.com.br, 99food.com, anota.ai, goomer.app e similares.
-- Até ${MAX_ITENS} itens reais do cardápio; se o HTML estiver incompleto, complete com itens plausíveis do mesmo tipo de loja.
-- imagemUrl: URL http(s) da foto do prato quando disponível nas imagens/ld+json; senão "".
+- Importe TODOS os produtos/itens reais do cardápio (lista completa — não limite a 10–25). Máximo prático ${MAX_ITENS}.
+- Se o HTML estiver incompleto, use googleSearch/grounding para completar o cardápio real; só invente itens plausíveis se a loja for inacessível.
+- imagemUrl: URL http(s) da foto do prato quando disponível nas imagens/ld+json; senão "". Prefira a URL de maior resolução.
 - bannerUrl: URL da faixa/capa da loja (og:image ou hero) quando houver.
 - nicho: restaurante|delivery|pizza|hamburguer|cafe|padaria|loja (ou o mais próximo).
 - telefone só dígitos se aparecer; senão "".
@@ -594,7 +811,7 @@ Regras:
   const runOnce = async (withSearch: boolean) => {
     const config: Record<string, unknown> = {
       temperature: 0.3,
-      maxOutputTokens: 6144,
+      maxOutputTokens: 8192,
     };
     // googleSearch grounding cannot combine with responseMimeType json
     if (withSearch) {
@@ -910,7 +1127,15 @@ export async function clonarConcorrente(opts: {
     });
   }
 
+  // Keep full menu — soft ceiling only.
   itens = itens.slice(0, MAX_ITENS);
+
+  // Prefer max-res CDN sources before fallback / restore.
+  itens = itens.map((item) =>
+    item.imagemUrl
+      ? { ...item, imagemUrl: upgradeCdnUrlToMaxRes(item.imagemUrl) }
+      : item,
+  );
 
   const nichoId: NichoPreviaId = parseNichoPreviaId(
     opts.nicho || gemini?.nicho || inferred.nicho || "restaurante",
@@ -921,9 +1146,12 @@ export async function clonarConcorrente(opts: {
   itens = await applyGastronomicFallbacks(
     itens,
     nichoId,
-    scraped.images,
+    scraped.images.map(upgradeCdnUrlToMaxRes),
     opts.manterFotosReais !== false,
   );
+
+  // Parallel Lanczos3 restore → Supabase Storage (Promise.allSettled).
+  itens = await restoreMenuPhotosParallel(itens, opts.userId);
 
   let comFotoReal = 0;
   let comFotoGerada = 0;
