@@ -8,7 +8,7 @@ export const maxDuration = 60;
 /**
  * Clone competitor menu into a Vitrine prévia.
  * Never returns HTTP 500 — soft-falls back with a usable payload when possible.
- * Accepts URL and/or rawMenuText (Ctrl+A/Ctrl+C paste).
+ * Accepts URL and/or rawMenuText (Ctrl+A) and/or rawHtml (Ctrl+U).
  */
 export async function POST(request: Request) {
   try {
@@ -32,28 +32,36 @@ export async function POST(request: Request) {
       setupFee?: number | string;
       setup_fee?: number | string;
       customMonthlyPrice?: number | string;
-      /** Pasted menu when the live site blocks Jina/fetch. */
+      /** Ctrl+A text paste */
       cardapioTexto?: string;
       menuPaste?: string;
       rawMenuText?: string;
+      /** Ctrl+U HTML source paste */
+      rawHtml?: string;
+      htmlPaste?: string;
+      htmlSource?: string;
+      mode?: "text" | "html" | "link" | "paste";
     };
 
     const rawMenuText = String(
       body.rawMenuText || body.cardapioTexto || body.menuPaste || "",
     ).trim();
+    const rawHtml = String(
+      body.rawHtml || body.htmlPaste || body.htmlSource || "",
+    ).trim();
     const concorrenteUrl = String(
       body.concorrenteUrl || body.url || "",
     ).trim();
 
-    if (!concorrenteUrl && rawMenuText.length < 40) {
+    if (!concorrenteUrl && rawMenuText.length < 40 && rawHtml.length < 80) {
       return NextResponse.json(
         {
           error:
-            "Informe concorrenteUrl ou cole o cardápio (rawMenuText, mín. 40 chars).",
+            "Informe concorrenteUrl, cole o texto (Ctrl+A, mín. 40 chars) ou o HTML (Ctrl+U, mín. 80 chars).",
           ok: false,
           needsPaste: true,
           pasteHint:
-            "Abra o cardápio → Ctrl+A → Ctrl+C → cole em 📋 Colar Cardápio.",
+            "Seção A: Ctrl+A → Ctrl+C → Gerar Loja Completa · Seção B: Ctrl+U → copiar HTML → Clonar Loja+Fotos Originais.",
         },
         { status: 400 },
       );
@@ -78,6 +86,8 @@ export async function POST(request: Request) {
         setupFee: body.setupFee ?? body.setup_fee,
         cardapioTexto: rawMenuText || undefined,
         rawMenuText: rawMenuText || undefined,
+        rawHtml: rawHtml || undefined,
+        htmlPaste: rawHtml || undefined,
       });
 
       return NextResponse.json({
@@ -97,7 +107,6 @@ export async function POST(request: Request) {
         err instanceof Error ? err.message : "Falha ao clonar concorrente.";
       console.warn("[clonar-concorrente] soft-fail:", message);
 
-      // Soft retry with a minimal synthetic URL/nome so the partner still gets a prévia.
       try {
         const fallbackNome =
           String(body.nome || "").trim() || "Loja clonada";
@@ -119,6 +128,8 @@ export async function POST(request: Request) {
           setupFee: body.setupFee ?? body.setup_fee,
           cardapioTexto: rawMenuText || undefined,
           rawMenuText: rawMenuText || undefined,
+          rawHtml: rawHtml || undefined,
+          htmlPaste: rawHtml || undefined,
         });
         return NextResponse.json({
           ok: true,
@@ -131,10 +142,10 @@ export async function POST(request: Request) {
           nomeEmpresa: result.nomeEmpresa,
           bannerUrl: result.bannerUrl || null,
           importSummary: result.importSummary || null,
-          needsPaste: Boolean(result.needsPaste) || !rawMenuText,
+          needsPaste: Boolean(result.needsPaste) || (!rawMenuText && !rawHtml),
           pasteHint:
             result.pasteHint ||
-            "Site bloqueou o clone. Cole o cardápio com Ctrl+A / Ctrl+C.",
+            "Site bloqueou o clone. Use Seção A (texto) ou Seção B (HTML).",
         });
       } catch (inner) {
         const innerMsg =
@@ -148,7 +159,7 @@ export async function POST(request: Request) {
             itensExtraidosCount: 0,
             needsPaste: true,
             pasteHint:
-              "Abra o cardápio → Ctrl+A → Ctrl+C → cole em 📋 Colar Cardápio.",
+              "Seção A: Ctrl+A → Gerar Loja Completa · Seção B: Ctrl+U → Clonar Loja+Fotos Originais.",
           },
           { status: 200 },
         );

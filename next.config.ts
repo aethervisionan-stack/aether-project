@@ -13,6 +13,13 @@ const nextConfig: NextConfig = {
   // Next 16 defaults to Turbopack; keep empty turbopack block so webpack
   // watchOptions below remain valid when building with --webpack.
   turbopack: {},
+  // Ctrl+U HTML pastes for cloner can exceed default ~1MB.
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "10mb",
+    },
+    proxyClientMaxBodySize: "10mb",
+  },
   serverExternalPackages: ["@neondatabase/serverless"],
   transpilePackages: [
     "@solana/wallet-adapter-react",

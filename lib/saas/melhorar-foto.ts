@@ -270,6 +270,16 @@ async function tryGeminiStudio(
   return null;
 }
 
+function isBeautyNicheHint(niche?: string, category?: string): boolean {
+  const v = `${niche || ""} ${category || ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return /beleza|salao|unha|nail|sobrancel|brow|barbe|estetic|manicur|pedicur|henna|cabelo|gel/.test(
+    v,
+  );
+}
+
 function generateDishFromScratchPrompt(
   dishName: string,
   category: string,
@@ -277,7 +287,22 @@ function generateDishFromScratchPrompt(
 ): string {
   const dish = dishName || "prato";
   const cat = category || "comida";
-  const nicheHint = niche ? `\nCuisine/niche: ${niche}` : "";
+  const nicheHint = niche ? `\nNiche: ${niche}` : "";
+  if (isBeautyNicheHint(niche, category)) {
+    return `Generate a premium photorealistic studio photograph of a beauty/salon SERVICE result (not food).
+
+Service name: ${dish}
+Category: ${cat}${nicheHint}
+
+Requirements:
+- Show ONLY this exact beauty service result (nails, brows, hair, skin, or salon detail)
+- Never show food, dishes, drinks, or restaurant plates
+- Soft professional studio lighting, shallow depth of field
+- Clean elegant backdrop (no clutter, no text, no logos, no watermarks)
+- High-end beauty editorial look
+- Landscape 4:3 composition suitable for a digital service menu card
+Return ONLY the image.`;
+  }
   return `Generate a premium photorealistic studio food photograph for a restaurant digital menu.
 
 Dish name: ${dish}
