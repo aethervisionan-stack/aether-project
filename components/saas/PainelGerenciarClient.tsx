@@ -85,7 +85,7 @@ const ACTION_TILES: ActionTile[] = [
   {
     id: "pix",
     title: "Pagamentos",
-    desc: "Chave Pix e carteira",
+    desc: "Conta bancária e Pix",
     tab: "textos",
     icon: WalletCards,
     ajuda: AJUDA.chavePixCarteira,
@@ -308,9 +308,7 @@ export function PainelGerenciarClient() {
         setPortalMsg(
           data.stripe_connect_enabled
             ? "✓ Conta Bancária Conectada — Recebimentos Ativos"
-            : flag === "refresh"
-              ? "Aguardando conexão bancária — continue o cadastro."
-              : "Aguardando conexão bancária — finalize a verificação se ainda pendente.",
+            : "Status: Aguardando conexão bancária",
         );
       } catch {
         /* ignore soft status failures */
@@ -770,19 +768,20 @@ export function PainelGerenciarClient() {
                 <AjudaTooltip texto={AJUDA.chavePixCarteira} />
               </h3>
               <p className={`mt-1 ${vt.subtitle}`}>
-                100% das vendas (0% comissão MyStore). Enquanto a conta bancária
-                não estiver conectada, os pedidos seguem pelo WhatsApp.
+                Você fica com 100% do valor das suas vendas (0% de comissão da
+                MyStore). Enquanto não conectar sua conta bancária, seus
+                clientes continuam fazendo pedidos normalmente pelo WhatsApp.
               </p>
               <p
                 className={`mt-4 rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
                   content.stripe_connect_enabled
                     ? "bg-emerald-50 text-emerald-800"
-                    : "bg-[#F5F5F7] text-zinc-600"
+                    : "bg-amber-50 text-amber-800"
                 }`}
               >
                 {content.stripe_connect_enabled
                   ? "✓ Conta Bancária Conectada — Recebimentos Ativos"
-                  : "Aguardando conexão bancária"}
+                  : "Status: Aguardando conexão bancária"}
               </p>
               <ConnectStripeButton
                 siteId={site.id}
