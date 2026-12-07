@@ -10,6 +10,9 @@ import {
 } from "@/lib/saas/niche-photos";
 import { vt } from "@/components/saas/VitrineShell";
 
+/** Client Express vs personalizada selector on home. */
+const CLIENT_CREATE_HREF = "/#criar";
+
 type DemoId = "burger" | "sushi";
 
 type DemoLine = {
@@ -240,10 +243,10 @@ export function HomeLiveDemos() {
 
         <div className="mt-10 flex justify-center">
           <Link
-            href="/parceiros#criar"
+            href={CLIENT_CREATE_HREF}
             className={`${vt.btnDark} min-h-12 px-6 text-[15px]`}
           >
-            Criar minha loja igual
+            Criar minha loja igual a essas agora
             <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
           </Link>
         </div>

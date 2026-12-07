@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { ArrowRight, Check, Smartphone } from "lucide-react";
+import { Suspense } from "react";
 import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
+import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
 import { vt } from "@/components/saas/VitrineShell";
 
 const APP_FEE_PCT = 27;
@@ -17,7 +19,12 @@ const brl = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 0,
 });
 
-/** Client landing — Header via shell + Hero + Comparativo + live demos. Pricing intact. */
+function scrollToCriar() {
+  const el = document.getElementById("criar");
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** Client landing — Header via shell + Hero + Comparativo + live demos + create selector. Pricing intact. */
 export function LandingHome() {
   return (
     <>
@@ -60,10 +67,14 @@ export function LandingHome() {
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link href="/parceiros#criar" className={vt.btnDark}>
+              <button
+                type="button"
+                onClick={scrollToCriar}
+                className={vt.btnDark}
+              >
                 Criar minha vitrine
                 <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-              </Link>
+              </button>
               <Link href="/parceiros" className={vt.btnGhost}>
                 Sou parceiro
               </Link>
@@ -223,6 +234,37 @@ export function LandingHome() {
       </section>
 
       <HomeLiveDemos />
+
+      {/* Client mode selector — Express vs personalizada; keeps ?ref=/cookie via AfiliadoRefCapture + form */}
+      <main id="criar" className={`${vt.main} scroll-mt-24`}>
+        <div>
+          <h2 className={vt.title}>Monte em minutos</h2>
+          <p className={`mt-2 max-w-2xl ${vt.subtitle}`}>
+            Digite o nome do negócio — a IA monta site ou loja delivery pronta
+            para ativar.
+          </p>
+        </div>
+        <div
+          className={`${vt.card} transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.12)]`}
+        >
+          <Suspense
+            fallback={
+              <div
+                className="space-y-4"
+                aria-busy="true"
+                aria-label="Carregando formulário"
+              >
+                <div className="h-4 w-40 animate-pulse rounded-full bg-zinc-100" />
+                <div className="h-11 animate-pulse rounded-xl bg-zinc-100" />
+                <div className="h-11 animate-pulse rounded-xl bg-zinc-100" />
+                <div className="h-28 animate-pulse rounded-2xl bg-zinc-100" />
+              </div>
+            }
+          >
+            <SiteGeneratorForm />
+          </Suspense>
+        </div>
+      </main>
     </>
   );
 }
