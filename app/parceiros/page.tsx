@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { AfiliadoRefCapture } from "@/components/saas/AfiliadoRefCapture";
 import { AfiliadosClient } from "@/components/saas/AfiliadosClient";
+import { ParceirosMonteEmMinutos } from "@/components/saas/ParceirosMonteEmMinutos";
 import { VitrinePageShell } from "@/components/saas/VitrineShell";
 import {
   AFILIADOS_DESCRIPTION,
@@ -73,6 +74,7 @@ export default function ParceirosPage() {
         <AfiliadoRefCapture />
       </Suspense>
       <AfiliadosClient />
+      <ParceirosMonteEmMinutos />
     </VitrinePageShell>
   );
 }

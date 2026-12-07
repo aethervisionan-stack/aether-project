@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2, Monitor, Smartphone } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CheckoutModal } from "@/components/saas/CheckoutModal";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
@@ -38,6 +38,7 @@ import {
 
 export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const router = useRouter();
+  const pathname = usePathname();
   const search = useSearchParams();
   const [site, setSite] = useState(initialSite);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -48,6 +49,10 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [testDriveOpen, setTestDriveOpen] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const isEditing = useMemo(() => {
+    const editar = String(search.get("editar") || "").trim().toLowerCase();
+    return editar === "1" || editar === "true" || editar === "sim";
+  }, [search]);
   const [editingDomain, setEditingDomain] = useState(false);
   const [domainDraft, setDomainDraft] = useState(
     sanitizeDomainSlug(initialSite.dominio),
@@ -103,11 +108,17 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   }, [saveToast]);
 
   useEffect(() => {
-    const editar = String(search.get("editar") || "").trim().toLowerCase();
-    if (editar === "1" || editar === "true" || editar === "sim") {
-      setTestDriveOpen(true);
-    }
-  }, [search]);
+    if (isEditing) setTestDriveOpen(true);
+  }, [isEditing]);
+
+  function setEditingMode(next: boolean) {
+    setTestDriveOpen(next);
+    const params = new URLSearchParams(search.toString());
+    if (next) params.set("editar", "1");
+    else params.delete("editar");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
 
   useEffect(() => {
     try {
@@ -355,7 +366,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           publishLabel={ctaPriceLabel}
           publishing={stripeLoading}
           showCustomize={stillPrevia}
-          onCustomize={() => setTestDriveOpen(true)}
+          onCustomize={() => setEditingMode(true)}
           onPublish={() => void startStripeCheckout()}
           accent="#047857"
           leading={
@@ -605,8 +616,9 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       <TestDriveEditor
         site={site}
         slug={previaSlug}
-        open={testDriveOpen}
-        onOpenChange={setTestDriveOpen}
+        open={testDriveOpen || isEditing}
+        fullPanel={isEditing || testDriveOpen}
+        onOpenChange={setEditingMode}
         onSaved={(next) => {
           applySavedSite(next);
           setSaveToast("✓ Alterações salvas na sua prévia");

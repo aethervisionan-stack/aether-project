@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Check, Smartphone } from "lucide-react";
-import { Suspense } from "react";
-import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
+import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
 import { vt } from "@/components/saas/VitrineShell";
 
 const APP_FEE_PCT = 27;
@@ -18,16 +17,11 @@ const brl = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 0,
 });
 
-function scrollToCriar() {
-  const el = document.getElementById("criar");
-  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-/** Luminous Apple/Linear landing — visual only; pricing copy stays R$70 / R$20. */
+/** Client landing — Header via shell + Hero + Comparativo + live demos. Pricing intact. */
 export function LandingHome() {
   return (
     <>
-      {/* Luminous hero */}
+      {/* Luminous hero — exact copy preserved */}
       <section className="relative isolate overflow-hidden border-b border-zinc-200/60">
         <div
           aria-hidden
@@ -66,14 +60,10 @@ export function LandingHome() {
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={scrollToCriar}
-                className={vt.btnDark}
-              >
+              <Link href="/parceiros#criar" className={vt.btnDark}>
                 Criar minha vitrine
                 <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-              </button>
+              </Link>
               <Link href="/parceiros" className={vt.btnGhost}>
                 Sou parceiro
               </Link>
@@ -232,57 +222,7 @@ export function LandingHome() {
         </div>
       </section>
 
-      {/* Dark zinc affiliate banner */}
-      <section className="border-b border-zinc-800 bg-zinc-950">
-        <div
-          className={`${vt.container} flex flex-col items-start justify-between gap-5 py-8 sm:flex-row sm:items-center sm:py-9`}
-        >
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-500">
-              Vitrine Partners
-            </p>
-            <h2 className="mt-1.5 text-[1.2rem] font-semibold tracking-tight text-white sm:text-[1.35rem]">
-              Ganhe R$&nbsp;20/mês eterno por cada loja ativa
-            </h2>
-            <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-zinc-400 sm:text-[14px]">
-              Crie prévias com IA, feche no WhatsApp e receba comissão recorrente
-              via Pix.
-            </p>
-          </div>
-          <Link
-            href="/parceiros"
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-medium text-zinc-900 transition hover:bg-zinc-100"
-          >
-            Área de parceiros
-            <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-          </Link>
-        </div>
-      </section>
-
-      {/* Generator */}
-      <main id="criar" className={vt.main}>
-        <div>
-          <h2 className={vt.title}>Monte em minutos</h2>
-          <p className={`mt-2 max-w-2xl ${vt.subtitle}`}>
-            Digite o nome do negócio — a IA monta site ou loja delivery pronta
-            para ativar.
-          </p>
-        </div>
-        <div className={`${vt.card} transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.12)]`}>
-          <Suspense
-            fallback={
-              <div className="space-y-4" aria-busy="true" aria-label="Carregando formulário">
-                <div className="h-4 w-40 animate-pulse rounded-full bg-zinc-100" />
-                <div className="h-11 animate-pulse rounded-xl bg-zinc-100" />
-                <div className="h-11 animate-pulse rounded-xl bg-zinc-100" />
-                <div className="h-28 animate-pulse rounded-2xl bg-zinc-100" />
-              </div>
-            }
-          >
-            <SiteGeneratorForm />
-          </Suspense>
-        </div>
-      </main>
+      <HomeLiveDemos />
     </>
   );
 }

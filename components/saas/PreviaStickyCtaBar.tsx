@@ -110,7 +110,7 @@ export function PreviaStickyCtaBar({
             >
               <Pencil className="size-3.5 shrink-0" aria-hidden />
               <span className="break-words">
-                ✏️ Personalizar Loja (Test Drive Grátis)
+                Editar Cardápio
               </span>
             </button>
           ) : null}

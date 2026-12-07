@@ -34,6 +34,8 @@ type Props = {
   onSaved: (site: SiteRecord) => void;
   /** Prefer previa_slug; falls back to site.id for /preview/[id]. */
   slug?: string;
+  /** Full-viewport editor when opened via ?editar=1 / isEditing. */
+  fullPanel?: boolean;
 };
 
 type DraftItem = {
@@ -84,6 +86,7 @@ export function TestDriveEditor({
   onOpenChange,
   onSaved,
   slug,
+  fullPanel = false,
 }: Props) {
   const content = useMemo(
     () =>
@@ -299,21 +302,36 @@ export function TestDriveEditor({
       ) : null}
 
       {open ? (
-        <div className="fixed inset-0 z-[60] flex justify-end">
+        <div
+          className={`fixed inset-0 z-[80] flex ${
+            fullPanel ? "items-stretch justify-center p-0 sm:p-4" : "justify-end"
+          }`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Editor de cardápio e loja"
+        >
           <button
             type="button"
             aria-label="Fechar editor"
-            className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/45 backdrop-blur-[3px]"
             onClick={() => onOpenChange(false)}
           />
-          <aside className="relative flex h-full w-full max-w-lg flex-col bg-white shadow-2xl">
+          <aside
+            className={`relative flex h-full w-full flex-col bg-white shadow-2xl ${
+              fullPanel
+                ? "max-w-3xl sm:max-h-[min(96dvh,920px)] sm:rounded-2xl sm:border sm:border-zinc-200"
+                : "max-w-lg"
+            }`}
+          >
             <div className="flex items-center justify-between border-b border-zinc-200/80 px-5 py-3.5">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                  Test Drive Grátis
+                  {fullPanel ? "Editor completo · prévia" : "Test Drive Grátis"}
                 </p>
                 <h2 className="text-[16px] font-semibold text-[#18181B]">
-                  Personalizar Loja
+                  {fullPanel
+                    ? "Editar loja, cardápio e fotos"
+                    : "Personalizar Loja"}
                 </h2>
               </div>
               <button

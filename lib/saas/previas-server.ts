@@ -466,7 +466,10 @@ export async function deletePreviasDoAfiliado(
   return { ok: true, deleted, failed };
 }
 
-/** Hard-delete a prévia that belongs to the afiliado (preview/previa only). */
+/**
+ * Hard-delete a site owned by the afiliado.
+ * Used for Minhas Prévias, Carteira de Indicados and Sites Cancelados.
+ */
 export async function deletePreviaDoAfiliado(
   codigo: string,
   siteId: string,
@@ -490,9 +493,6 @@ export async function deletePreviaDoAfiliado(
   }
   if (!data) {
     throw new Error("Prévia não encontrada.");
-  }
-  if (!isStatusPrevia((data as SiteRow).status_pagamento)) {
-    throw new Error("Só é possível excluir prévias em status preview.");
   }
 
   const row = data as SiteRow;

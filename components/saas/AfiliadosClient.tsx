@@ -592,6 +592,14 @@ export function AfiliadosClient() {
   const [previaDeletingId, setPreviaDeletingId] = useState<string | null>(null);
   const [previaSelectedIds, setPreviaSelectedIds] = useState<string[]>([]);
   const [previaBatchDeleting, setPreviaBatchDeleting] = useState(false);
+  const [clienteSelectedIds, setClienteSelectedIds] = useState<string[]>([]);
+  const [clienteDeletingId, setClienteDeletingId] = useState<string | null>(
+    null,
+  );
+  const [clienteBatchDeleting, setClienteBatchDeleting] = useState(false);
+  const [churnSelectedIds, setChurnSelectedIds] = useState<string[]>([]);
+  const [churnDeletingId, setChurnDeletingId] = useState<string | null>(null);
+  const [churnBatchDeleting, setChurnBatchDeleting] = useState(false);
   const [cloneStep, setCloneStep] = useState<0 | 1 | 2 | 3>(0);
   const [concProgress, setConcProgress] = useState<string | null>(null);
   const [dashTab, setDashTab] = useState<DashTab>("visao");
@@ -1375,6 +1383,78 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       );
     } finally {
       setPreviaBatchDeleting(false);
+    }
+  }
+
+  async function excluirCliente(id: string, kind: "carteira" | "churn" = "carteira") {
+    if (kind === "churn") setChurnDeletingId(id);
+    else setClienteDeletingId(id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/previas", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || "Falha ao remover indicado.");
+      }
+      setNotice("Indicado removido.");
+      setClienteSelectedIds((prev) => prev.filter((x) => x !== id));
+      setChurnSelectedIds((prev) => prev.filter((x) => x !== id));
+      await loadMe();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha ao remover indicado.",
+      );
+    } finally {
+      setClienteDeletingId(null);
+      setChurnDeletingId(null);
+    }
+  }
+
+  async function excluirClientesSelecionados(
+    ids: string[],
+    kind: "carteira" | "churn",
+  ) {
+    if (ids.length === 0) return;
+    if (kind === "churn") setChurnBatchDeleting(true);
+    else setClienteBatchDeleting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/previas", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        deleted?: number;
+        failed?: string[];
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Falha ao remover indicados.");
+      }
+      const deleted = data.deleted || 0;
+      const failed = data.failed?.length || 0;
+      setNotice(
+        failed > 0
+          ? `${deleted} removido(s) · ${failed} falhou(aram).`
+          : `${deleted} indicado(s) removido(s).`,
+      );
+      if (kind === "churn") setChurnSelectedIds([]);
+      else setClienteSelectedIds([]);
+      await loadMe();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha ao remover indicados.",
+      );
+    } finally {
+      setClienteBatchDeleting(false);
+      setChurnBatchDeleting(false);
     }
   }
 
@@ -4103,26 +4183,74 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 </div>
 
                 <div className={`${card} overflow-hidden`}>
-                  <div className="border-b border-black/[0.06] px-5 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] px-5 py-3.5">
                     <p className={`text-[16px] font-semibold ${titleTight}`}>
                       Carteira de indicados
                     </p>
+                    <button
+                      type="button"
+                      disabled={
+                        clienteSelectedIds.length === 0 || clienteBatchDeleting
+                      }
+                      onClick={() =>
+                        void excluirClientesSelecionados(
+                          clienteSelectedIds,
+                          "carteira",
+                        )
+                      }
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700 hover:border-red-200 hover:text-red-700 disabled:opacity-40"
+                    >
+                      {clienteBatchDeleting ? (
+                        <Loader2
+                          className="size-3.5 animate-spin"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      ) : (
+                        <Trash2
+                          className="size-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      )}
+                      Remover ({clienteSelectedIds.length})
+                    </button>
                   </div>
                   <div className={vt.tableWrap}>
                     <table className="min-w-full text-left text-[14px]">
                       <thead>
                         <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
+                          <th className="px-5 py-3 text-left">
+                            <input
+                              type="checkbox"
+                              aria-label="Selecionar todos os indicados"
+                              checked={
+                                (payload?.clientes || []).length > 0 &&
+                                clienteSelectedIds.length ===
+                                  (payload?.clientes || []).length
+                              }
+                              onChange={(e) => {
+                                const rows = payload?.clientes || [];
+                                setClienteSelectedIds(
+                                  e.target.checked
+                                    ? rows.map((r) => r.id)
+                                    : [],
+                                );
+                              }}
+                            />
+                          </th>
                           <th className="px-5 py-3 text-left">Empresa</th>
                           <th className="px-5 py-3 text-left">Domínio</th>
                           <th className="px-5 py-3 text-left">Status</th>
                           <th className="px-5 py-3 text-left">Preview</th>
+                          <th className="px-5 py-3 text-left">Ações</th>
                         </tr>
                       </thead>
                       <tbody>
                         {(payload?.clientes || []).length === 0 ? (
                           <tr>
                             <td
-                              colSpan={4}
+                              colSpan={6}
                               className="px-5 py-8 text-center text-zinc-500"
                             >
                               Nenhum indicado ainda. Use o WhatsApp ou crie a prévia.
@@ -4134,6 +4262,20 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               key={row.id}
                               className="border-b border-black/[0.04] text-zinc-900"
                             >
+                              <td className="px-5 py-3.5">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Selecionar ${row.nome_empresa}`}
+                                  checked={clienteSelectedIds.includes(row.id)}
+                                  onChange={(e) => {
+                                    setClienteSelectedIds((prev) =>
+                                      e.target.checked
+                                        ? [...prev, row.id]
+                                        : prev.filter((x) => x !== row.id),
+                                    );
+                                  }}
+                                />
+                              </td>
                               <td className="px-5 py-3.5 font-medium">
                                 {row.nome_empresa}
                               </td>
@@ -4159,6 +4301,31 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                   Abrir
                                 </Link>
                               </td>
+                              <td className="px-5 py-3.5">
+                                <button
+                                  type="button"
+                                  disabled={clienteDeletingId === row.id}
+                                  onClick={() =>
+                                    void excluirCliente(row.id, "carteira")
+                                  }
+                                  className="inline-flex min-h-8 items-center gap-1 rounded-full border border-zinc-200 px-2.5 text-[12px] font-medium text-zinc-700 hover:border-red-200 hover:text-red-700 disabled:opacity-40"
+                                >
+                                  {clienteDeletingId === row.id ? (
+                                    <Loader2
+                                      className="size-3.5 animate-spin"
+                                      strokeWidth={1.5}
+                                      aria-hidden
+                                    />
+                                  ) : (
+                                    <Trash2
+                                      className="size-3.5"
+                                      strokeWidth={1.5}
+                                      aria-hidden
+                                    />
+                                  )}
+                                  Remover
+                                </button>
+                              </td>
                             </tr>
                           ))
                         )}
@@ -4168,13 +4335,43 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 </div>
 
                 <div className={`${card} overflow-hidden`}>
-                  <div className="border-b border-black/[0.06] px-5 py-3.5">
-                    <p className={`text-[16px] font-semibold ${titleTight}`}>
-                      Canceladas · winback
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-zinc-500">
-                      WhatsApp com 1 mês grátis · depois R$ 70 (hospedagem + suporte + updates)
-                    </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] px-5 py-3.5">
+                    <div>
+                      <p className={`text-[16px] font-semibold ${titleTight}`}>
+                        Sites Cancelados
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-zinc-500">
+                        WhatsApp com 1 mês grátis · depois R$ 70 (hospedagem + suporte + updates)
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={
+                        churnSelectedIds.length === 0 || churnBatchDeleting
+                      }
+                      onClick={() =>
+                        void excluirClientesSelecionados(
+                          churnSelectedIds,
+                          "churn",
+                        )
+                      }
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700 hover:border-red-200 hover:text-red-700 disabled:opacity-40"
+                    >
+                      {churnBatchDeleting ? (
+                        <Loader2
+                          className="size-3.5 animate-spin"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      ) : (
+                        <Trash2
+                          className="size-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      )}
+                      Remover ({churnSelectedIds.length})
+                    </button>
                   </div>
                   {(() => {
                     const churnRows = (payload?.clientes || []).filter((row) =>
@@ -4194,24 +4391,64 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             key={`churn-${row.id}`}
                             className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                           >
-                            <div className="min-w-0">
-                              <p className="truncate font-medium text-zinc-900">
-                                {row.nome_empresa}
-                              </p>
-                              <p className="mt-1 text-[12px] text-zinc-500">
-                                {row.dominio || "sem domínio"} ·{" "}
-                                {statusClienteLabel(row, comissaoLabel)}
-                              </p>
+                            <div className="flex min-w-0 items-start gap-3">
+                              <input
+                                type="checkbox"
+                                className="mt-1"
+                                aria-label={`Selecionar ${row.nome_empresa}`}
+                                checked={churnSelectedIds.includes(row.id)}
+                                onChange={(e) => {
+                                  setChurnSelectedIds((prev) =>
+                                    e.target.checked
+                                      ? [...prev, row.id]
+                                      : prev.filter((x) => x !== row.id),
+                                  );
+                                }}
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate font-medium text-zinc-900">
+                                  {row.nome_empresa}
+                                </p>
+                                <p className="mt-1 text-[12px] text-zinc-500">
+                                  {row.dominio || "sem domínio"} ·{" "}
+                                  {statusClienteLabel(row, comissaoLabel)}
+                                </p>
+                              </div>
                             </div>
-                            <a
-                              href={churnRecoveryWaUrl(row)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white"
-                            >
-                              <MessageCircle className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              WhatsApp · 1 mês grátis
-                            </a>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <a
+                                href={churnRecoveryWaUrl(row)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white"
+                              >
+                                <MessageCircle className="size-3.5" strokeWidth={1.5} aria-hidden />
+                                WhatsApp · 1 mês grátis
+                              </a>
+                              <button
+                                type="button"
+                                disabled={churnDeletingId === row.id}
+                                onClick={() =>
+                                  void excluirCliente(row.id, "churn")
+                                }
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700 hover:border-red-200 hover:text-red-700 disabled:opacity-40"
+                              >
+                                {churnDeletingId === row.id ? (
+                                  <Loader2
+                                    className="size-3.5 animate-spin"
+                                    strokeWidth={1.5}
+                                    aria-hidden
+                                  />
+                                ) : (
+                                  <Trash2
+                                    className="size-3.5"
+                                    strokeWidth={1.5}
+                                    aria-hidden
+                                  />
+                                )}
+                                Remover
+                              </button>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -5076,11 +5313,19 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   <Link
                     href={lastPrevia.link_previa}
                     target="_blank"
-                    className={btnDark}
+                    className={btnGhost}
                   >
                     <Eye className="size-4" strokeWidth={1.5} aria-hidden />
                     Visualizar
                   </Link>
+                  <a
+                    href={editMenuLink(lastPrevia.link_previa)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={btnDark}
+                  >
+                    Editar Cardápio
+                  </a>
                   <button
                     type="button"
                     onClick={() => {

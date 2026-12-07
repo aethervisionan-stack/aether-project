@@ -8,7 +8,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   FreeDeliveryProgress,
@@ -101,6 +101,7 @@ export function PreviaPublicClient({
   initialSite: SiteRecord;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const search = useSearchParams();
   const [site, setSite] = useState(initialSite);
   const [activating, setActivating] = useState(false);
@@ -114,12 +115,23 @@ export function PreviaPublicClient({
   const [editorOpen, setEditorOpen] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
 
-  useEffect(() => {
+  const isEditing = useMemo(() => {
     const editar = String(search.get("editar") || "").trim().toLowerCase();
-    if (editar === "1" || editar === "true" || editar === "sim") {
-      setEditorOpen(true);
-    }
+    return editar === "1" || editar === "true" || editar === "sim";
   }, [search]);
+
+  useEffect(() => {
+    if (isEditing) setEditorOpen(true);
+  }, [isEditing]);
+
+  function setEditingMode(next: boolean) {
+    setEditorOpen(next);
+    const params = new URLSearchParams(search.toString());
+    if (next) params.set("editar", "1");
+    else params.delete("editar");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
 
   const content = useMemo(
     () =>
@@ -427,7 +439,7 @@ export function PreviaPublicClient({
           publishLabel={ctaPriceLabel}
           publishing={activating}
           showCustomize
-          onCustomize={() => setEditorOpen(true)}
+          onCustomize={() => setEditingMode(true)}
           onPublish={() => void handleAtivar()}
           accent={accent}
         />
@@ -810,8 +822,9 @@ export function PreviaPublicClient({
       <TestDriveEditor
         site={site}
         slug={previaSlug}
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
+        open={editorOpen || isEditing}
+        fullPanel={isEditing || editorOpen}
+        onOpenChange={setEditingMode}
         onSaved={(next) => {
           setSite(next);
           setSaveToast("✓ Alterações salvas na sua prévia");
