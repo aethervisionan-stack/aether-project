@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import {
+  domainTypeToTipoDominio,
+  resolveAffiliateCustomPricing,
+} from "@/lib/saas/afiliados";
+import {
   normalizeCatalogo,
   type CatalogoProduto,
 } from "@/lib/saas/commerce";
@@ -207,6 +211,15 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         banner_url?: string;
         conteudo_json?: Partial<ConteudoSite>;
         catalogo?: unknown;
+        /** Low Ticket pricing (affiliate) */
+        domain_type?: string;
+        domainType?: string;
+        dominio_tipo?: string;
+        tipo_dominio?: string;
+        setup_fee?: number | string;
+        setupFee?: number | string;
+        setup_fee_centavos?: number | string;
+        setupFeeCentavos?: number | string;
       };
       if (body.nome_empresa?.trim()) nomeEmpresa = body.nome_empresa.trim();
       if (body.whatsapp?.trim()) whatsapp = body.whatsapp.trim();
@@ -223,6 +236,48 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       conteudoPartial = body.conteudo_json || {};
       if (body.catalogo !== undefined) {
         catalogoOverride = normalizeCatalogo(body.catalogo, { nomeEmpresa });
+      }
+
+      const domainRaw =
+        body.domainType ||
+        body.domain_type ||
+        body.dominio_tipo ||
+        body.tipo_dominio ||
+        conteudoPartial.domain_type ||
+        conteudoPartial.tipo_dominio;
+      const setupCentavosRaw =
+        body.setupFeeCentavos ?? body.setup_fee_centavos;
+      const setupFromCentavos =
+        setupCentavosRaw != null && Number.isFinite(Number(setupCentavosRaw))
+          ? Number(setupCentavosRaw) / 100
+          : undefined;
+      const setupRaw =
+        body.setupFee ??
+        body.setup_fee ??
+        setupFromCentavos ??
+        conteudoPartial.setup_fee;
+      if (domainRaw != null || setupRaw != null) {
+        const pricing = resolveAffiliateCustomPricing({
+          domainType:
+            domainRaw ??
+            existing.conteudo_json?.domain_type ??
+            existing.conteudo_json?.tipo_dominio ??
+            "free",
+          setupFee:
+            setupRaw ??
+            (existing.conteudo_json?.setup_fee >= 0
+              ? existing.conteudo_json.setup_fee
+              : undefined),
+        });
+        conteudoPartial = {
+          ...conteudoPartial,
+          domain_type: pricing.domainType,
+          tipo_dominio: pricing.tipoDominio,
+          setup_fee: pricing.setupFee,
+          custom_monthly_price: pricing.customMonthlyPrice,
+          first_month_price: pricing.firstMonthPrice,
+          affiliate_setup_profit: pricing.affiliateSetupProfit,
+        };
       }
     }
 
@@ -301,6 +356,17 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         ? String(conteudoPartial.subheadline || "").trim()
         : merged.subheadline;
 
+    const pricing = resolveAffiliateCustomPricing({
+      domainType:
+        conteudoPartial.domain_type ||
+        conteudoPartial.tipo_dominio ||
+        merged.domain_type ||
+        merged.tipo_dominio,
+      setupFee:
+        conteudoPartial.setup_fee ??
+        (merged.setup_fee >= 0 ? merged.setup_fee : undefined),
+    });
+
     const conteudo: ConteudoSite = {
       ...merged,
       headline,
@@ -314,6 +380,13 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         slugify(nomeEmpresa) ||
         existing.id,
       is_previa: true,
+      domain_type: pricing.domainType,
+      tipo_dominio:
+        pricing.tipoDominio || domainTypeToTipoDominio(pricing.domainType),
+      setup_fee: pricing.setupFee,
+      custom_monthly_price: pricing.customMonthlyPrice,
+      first_month_price: pricing.firstMonthPrice,
+      affiliate_setup_profit: pricing.affiliateSetupProfit,
     };
 
     // Keep preview status until official publish CTA (Stripe).
@@ -324,12 +397,16 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       cidade,
       imagens_urls: imagensUrls,
       conteudo_json: conteudo,
+      domain_type: pricing.domainType,
+      setup_fee: pricing.setupFee,
+      custom_monthly_price: pricing.customMonthlyPrice,
+      first_month_price: pricing.firstMonthPrice,
     };
     if (keepPreview) {
       patch.status_pagamento = STATUS_PREVIA;
     }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("sites")
       .update(patch)
       .eq("id", existing.id)
@@ -337,6 +414,35 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         "id, nome_empresa, dominio, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento",
       )
       .single();
+
+    if (error) {
+      const msg = String(error.message || "").toLowerCase();
+      if (
+        msg.includes("domain_type") ||
+        msg.includes("setup_fee") ||
+        msg.includes("custom_monthly_price") ||
+        msg.includes("first_month_price") ||
+        msg.includes("column")
+      ) {
+        const retry = await supabase
+          .from("sites")
+          .update({
+            nome_empresa: nomeEmpresa,
+            whatsapp,
+            cidade,
+            imagens_urls: imagensUrls,
+            conteudo_json: conteudo,
+            ...(keepPreview ? { status_pagamento: STATUS_PREVIA } : {}),
+          })
+          .eq("id", existing.id)
+          .select(
+            "id, nome_empresa, dominio, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento",
+          )
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
+    }
 
     if (error || !data) {
       return NextResponse.json(
@@ -365,6 +471,12 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       ok: true,
       toast: "✓ Alterações salvas na sua prévia",
       site,
+      domain_type: pricing.domainType,
+      setup_fee: pricing.setupFee,
+      setup_fee_centavos: pricing.setupFeeCentavos,
+      custom_monthly_price: pricing.customMonthlyPrice,
+      first_month_price: pricing.firstMonthPrice,
+      affiliate_setup_profit: pricing.affiliateSetupProfit,
     });
   } catch (err) {
     return NextResponse.json(

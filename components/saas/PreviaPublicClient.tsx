@@ -23,6 +23,7 @@ import {
 import { PreviaStickyCtaBar } from "@/components/saas/PreviaStickyCtaBar";
 import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
 import {
+  formatAffiliateActivationPriceLabel,
   formatBRLFromCentavos,
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
@@ -196,13 +197,18 @@ export function PreviaPublicClient({
 
   const priceBarLabel = useMemo(() => {
     const mensal = formatBRLFromCentavos(affiliatePricing.monthlyCentavos);
-    const setup = formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
+    const setup = hasAfiliadoRef
+      ? formatAffiliateActivationPriceLabel(affiliatePricing)
+      : formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
     return `Hoje só a criação (${setup}) · ${mensal}/mês após 30 dias · SEO Local GRÁTIS · 0% comissão`;
-  }, [affiliatePricing]);
+  }, [affiliatePricing, hasAfiliadoRef]);
 
   const ctaPriceLabel = useMemo(() => {
-    return `🚀 Publicar Loja Oficial (hoje ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70/mês após 30 dias)`;
-  }, [affiliatePricing]);
+    const setup = hasAfiliadoRef
+      ? formatAffiliateActivationPriceLabel(affiliatePricing)
+      : formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
+    return `🚀 Publicar Loja Oficial (hoje ${setup} · R$ 70/mês após 30 dias)`;
+  }, [affiliatePricing, hasAfiliadoRef]);
 
   useEffect(() => {
     if (!saveToast) return;

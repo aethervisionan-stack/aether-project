@@ -94,6 +94,25 @@ export const AFILIADO_PRICING_PREFS_KEY = "afiliado_pricing_prefs";
 /** Affiliate domain type for setup pricing (maps to TipoDominio). */
 export type AffiliateDomainType = "free" | "paid";
 
+/** Quick Low Ticket presets shown after prévia creation / on Minhas Prévias. */
+export const LOW_TICKET_SETUP_PRESETS: Record<
+  AffiliateDomainType,
+  ReadonlyArray<{ value: number; label: string }>
+> = {
+  free: [
+    { value: 0, label: "R$0 Grátis" },
+    { value: 29.9, label: "R$29,90" },
+    { value: 49.9, label: "R$49,90" },
+    { value: 97, label: "R$97" },
+  ],
+  paid: [
+    { value: 50, label: "R$50 custo" },
+    { value: 79.9, label: "R$79,90" },
+    { value: 97, label: "R$97" },
+    { value: 147, label: "R$147" },
+  ],
+};
+
 /** Platform retention of the R$70 monthly fee (R$50). */
 export const RETENCAO_MENSAL_PLATAFORMA_CENTAVOS = PLATFORM_SHARE_MENSAL_CENTAVOS;
 
@@ -289,6 +308,22 @@ export function resolveOfficialDirectPricing(opts: {
   });
 }
 
+/** Merchant-facing activation chip (prévia CTA / sticky bar). */
+export function formatAffiliateActivationPriceLabel(
+  pricing: AffiliatePricingSnapshot,
+): string {
+  if (pricing.domainType === "free" && pricing.setupFee <= 0) {
+    return "R$ 0 Grátis";
+  }
+  if (
+    pricing.domainType === "paid" &&
+    Math.round(pricing.setupFee * 100) === SETUP_FLOOR_PAID_REAIS * 100
+  ) {
+    return "R$ 50 domínio incluso";
+  }
+  return formatBRLFromCentavos(pricing.setupFeeCentavos);
+}
+
 export function formatAffiliatePricingWhatsApp(
   pricing: AffiliatePricingSnapshot,
 ): string {
@@ -296,14 +331,20 @@ export function formatAffiliatePricingWhatsApp(
   const dias = pricing.trialPeriodDays || TRIAL_PERIOD_DAYS;
   if (pricing.setupFee <= 0) {
     return pricing.domainType === "paid"
-      ? `hoje só a criação do site (implantação mínima R$ 50); ${mensal}/mês começa após ${dias} dias · 0% por pedido`
-      : `hoje só a criação do site (R$ 0 no subdomínio grátis); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
+      ? `hoje só a criação do site (R$ 50 domínio incluso); ${mensal}/mês começa após ${dias} dias · 0% por pedido`
+      : `hoje só a criação do site (R$ 0 Grátis no subdomínio); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
   }
   const setup = formatBRLFromCentavos(pricing.setupFeeCentavos);
-  if (pricing.domainType === "paid") {
-    return `hoje só a criação do site (${setup} de implantação); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
+  if (
+    pricing.domainType === "paid" &&
+    Math.round(pricing.setupFee * 100) === SETUP_FLOOR_PAID_REAIS * 100
+  ) {
+    return `hoje só a criação do site (R$ 50 domínio incluso); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
   }
-  return `hoje só a criação do site (${setup} de implantação no subdomínio grátis); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
+  if (pricing.domainType === "paid") {
+    return `hoje só a criação do site (${setup} de implantação · domínio .com.br); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
+  }
+  return `hoje só a criação do site (${setup} de implantação no subdomínio); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
 }
 
 export type AfiliadoPricingPrefs = {

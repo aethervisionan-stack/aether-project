@@ -49,6 +49,12 @@ export type PreviaListItem = {
   link_previa: string;
   link_ativar: string;
   link_wizard: string;
+  /** Low Ticket: free subdomain vs paid .com.br */
+  domain_type: "free" | "paid";
+  /** One-time implantação in reais (free ≥0, paid ≥50) */
+  setup_fee: number;
+  /** Alias in centavos for clients that prefer integers */
+  setup_fee_centavos: number;
 };
 
 function isMissingRelation(err: { message?: string; code?: string } | null) {
@@ -274,6 +280,10 @@ function toPreviaListItem(row: SiteRow, fallbackRef: string): PreviaListItem {
     normalizeAfiliadoCodigo(fallbackRef);
   const nicho = String(raw.nicho || c.nicho || "restaurante");
   const nichoMeta = getNichoPrevia(nicho);
+  const pricing = resolveAffiliateCustomPricing({
+    domainType: c.domain_type || c.tipo_dominio || "free",
+    setupFee: c.setup_fee,
+  });
 
   return {
     id: String(row.id),
@@ -294,6 +304,9 @@ function toPreviaListItem(row: SiteRow, fallbackRef: string): PreviaListItem {
     link_previa: `/previa/${encodeURIComponent(slug)}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`,
     link_ativar: `/previa/${encodeURIComponent(slug)}?ref=${encodeURIComponent(ref)}&ativar=1`,
     link_wizard: `/afiliados/previa/${encodeURIComponent(String(row.id))}/completar?ref=${encodeURIComponent(ref)}`,
+    domain_type: pricing.domainType,
+    setup_fee: pricing.setupFee,
+    setup_fee_centavos: pricing.setupFeeCentavos,
   };
 }
 

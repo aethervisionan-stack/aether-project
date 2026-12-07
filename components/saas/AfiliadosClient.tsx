@@ -38,6 +38,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSelector";
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
+import { LowTicketPricingConfigurator } from "@/components/saas/LowTicketPricingConfigurator";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
 import { VipEvolutionBadge } from "@/components/saas/VipEvolutionBadge";
 import { VitrineLogo } from "@/components/VitrineLogo";
@@ -79,6 +80,7 @@ import {
   readAfiliadoPricingPrefsClient,
   readConviteParceiroClient,
   resolveAffiliateCustomPricing,
+  type AffiliateDomainType,
   SCRIPTS_VENDA,
   VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
@@ -150,6 +152,9 @@ type PreviaListItem = {
   link_previa: string;
   link_ativar: string;
   link_wizard: string;
+  domain_type?: AffiliateDomainType | string;
+  setup_fee?: number;
+  setup_fee_centavos?: number;
 };
 
 type Stats = {
@@ -1294,13 +1299,107 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setFilaMessageDraft(filaQueue[next]?.message || "");
   }
 
+  function pricingForPreviaItem(p: PreviaListItem): AffiliatePricingSnapshot {
+    return resolveAffiliateCustomPricing({
+      domainType: p.domain_type || affiliatePricing.domainType,
+      setupFee:
+        p.setup_fee ??
+        (p.setup_fee_centavos != null
+          ? p.setup_fee_centavos / 100
+          : affiliatePricing.setupFee),
+    });
+  }
+
   function whatsappMsgForPrevia(p: PreviaListItem) {
     return buildWhatsAppPreviaMsg({
       nome: p.nome_empresa,
       cidade: p.cidade,
       linkPrevia: absoluteLink(p.link_previa),
-      pricing: affiliatePricing,
+      pricing: pricingForPreviaItem(p),
     });
+  }
+
+  function patchPreviaListPricing(
+    id: string,
+    pricing: AffiliatePricingSnapshot,
+  ) {
+    const apply = (item: PreviaListItem): PreviaListItem =>
+      item.id === id
+        ? {
+            ...item,
+            domain_type: pricing.domainType,
+            setup_fee: pricing.setupFee,
+            setup_fee_centavos: pricing.setupFeeCentavos,
+          }
+        : item;
+    setPayload((cur) =>
+      cur
+        ? {
+            ...cur,
+            previas: (cur.previas || []).map(apply),
+          }
+        : cur,
+    );
+    setLastPrevia((cur) => (cur ? apply(cur) : cur));
+    setAffiliatePricing(pricing);
+  }
+
+  async function salvarValorPreviaECopiarLink(
+    p: PreviaListItem,
+    pricing: AffiliatePricingSnapshot,
+  ): Promise<boolean> {
+    try {
+      const res = await fetch(
+        `/api/previa/${encodeURIComponent(p.slug || p.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            domain_type: pricing.domainType,
+            domainType: pricing.domainType,
+            dominio_tipo: pricing.tipoDominio,
+            tipo_dominio: pricing.tipoDominio,
+            setup_fee: pricing.setupFee,
+            setupFee: pricing.setupFee,
+            setup_fee_centavos: pricing.setupFeeCentavos,
+            conteudo_json: {
+              domain_type: pricing.domainType,
+              tipo_dominio: pricing.tipoDominio,
+              setup_fee: pricing.setupFee,
+              custom_monthly_price: pricing.customMonthlyPrice,
+              first_month_price: pricing.firstMonthPrice,
+              affiliate_setup_profit: pricing.affiliateSetupProfit,
+            },
+          }),
+        },
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        domain_type?: string;
+        setup_fee?: number;
+        setup_fee_centavos?: number;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Falha ao salvar o valor na prévia.");
+      }
+      const next = resolveAffiliateCustomPricing({
+        domainType: data.domain_type || pricing.domainType,
+        setupFee: data.setup_fee ?? pricing.setupFee,
+      });
+      patchPreviaListPricing(p.id, next);
+      await copyText(`ativar-price-${p.id}`, absoluteLink(p.link_ativar));
+      setNotice(
+        `Valor salvo em ${p.nome_empresa} · link de ativação copiado.`,
+      );
+      return true;
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Falha ao salvar o valor na prévia.",
+      );
+      return false;
+    }
   }
 
   function churnRecoveryMsg(row: AfiliadoClienteRow) {
@@ -1466,8 +1565,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     };
   }
 
-  async function criarPreviaRapida() {
-    if (alertMissingPreviaFields()) return;
+  async function criarPreviaRapida(): Promise<PreviaListItem | null> {
+    if (alertMissingPreviaFields()) return null;
     setPreviaCreating(true);
     setError(null);
     setNotice(null);
@@ -1499,8 +1598,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       setPreviaWhatsapp("");
       setPreviaCidade("");
       await loadMe();
+      return data.previa;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao criar prévia.");
+      return null;
     } finally {
       setPreviaCreating(false);
     }
@@ -2513,14 +2614,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Criar & Prospectar */}
             {dashTab === "criar" ? (
               <section className="mx-auto max-w-xl space-y-4">
-                <AffiliatePricingSelector
-                  value={{
-                    domainType: affiliatePricing.domainType,
-                    setupFee: affiliatePricing.setupFee,
-                  }}
-                  onChange={setAffiliatePricing}
-                  compact
-                />
+                {!lastPrevia ? (
+                  <LowTicketPricingConfigurator
+                    value={{
+                      domainType: affiliatePricing.domainType,
+                      setupFee: affiliatePricing.setupFee,
+                    }}
+                    onChange={setAffiliatePricing}
+                    compact
+                  />
+                ) : null}
                 <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
                   <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
                     <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
@@ -2530,7 +2633,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     eterno
                     {affiliatePricing.setupFee > 0
                       ? ` · implantação ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}`
-                      : ""}
+                      : " · R$ 0 Grátis"}
                   </p>
                   <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
                     Criar Prévia Manual
@@ -2619,8 +2722,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     disabled={previaCreating}
                     onClick={() => {
                       if (alertMissingPreviaFields()) return;
-                      setLastPrevia(null);
-                      setPreviaModalOpen(true);
+                      void (async () => {
+                        const created = await criarPreviaRapida();
+                        if (created) setPreviaModalOpen(true);
+                      })();
                     }}
                     className={`mt-5 w-full ${btnDark} disabled:opacity-50`}
                   >
@@ -2636,20 +2741,49 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Gerar Prévia
                   </button>
                 </div>
+                {lastPrevia && dashTab === "criar" ? (
+                  <LowTicketPricingConfigurator
+                    value={{
+                      domainType:
+                        lastPrevia.domain_type || affiliatePricing.domainType,
+                      setupFee:
+                        lastPrevia.setup_fee ?? affiliatePricing.setupFee,
+                    }}
+                    onChange={setAffiliatePricing}
+                    onSaveAndCopy={(pricing) =>
+                      salvarValorPreviaECopiarLink(lastPrevia, pricing)
+                    }
+                  />
+                ) : null}
               </section>
             ) : null}
 
             {/* TAB: Hunter Global */}
             {dashTab === "hunter" ? (
               <section className="space-y-4">
-                <AffiliatePricingSelector
-                  value={{
-                    domainType: affiliatePricing.domainType,
-                    setupFee: affiliatePricing.setupFee,
-                  }}
-                  onChange={setAffiliatePricing}
-                  compact
-                />
+                {lastPrevia ? (
+                  <LowTicketPricingConfigurator
+                    value={{
+                      domainType:
+                        lastPrevia.domain_type || affiliatePricing.domainType,
+                      setupFee:
+                        lastPrevia.setup_fee ?? affiliatePricing.setupFee,
+                    }}
+                    onChange={setAffiliatePricing}
+                    onSaveAndCopy={(pricing) =>
+                      salvarValorPreviaECopiarLink(lastPrevia, pricing)
+                    }
+                  />
+                ) : (
+                  <LowTicketPricingConfigurator
+                    value={{
+                      domainType: affiliatePricing.domainType,
+                      setupFee: affiliatePricing.setupFee,
+                    }}
+                    onChange={setAffiliatePricing}
+                    compact
+                  />
+                )}
                 <div className={`${card} p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -2932,14 +3066,29 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Hunter na Concorrência */}
             {dashTab === "concorrencia" ? (
               <section className="space-y-4">
-                <AffiliatePricingSelector
-                  value={{
-                    domainType: affiliatePricing.domainType,
-                    setupFee: affiliatePricing.setupFee,
-                  }}
-                  onChange={setAffiliatePricing}
-                  compact
-                />
+                {lastPrevia ? (
+                  <LowTicketPricingConfigurator
+                    value={{
+                      domainType:
+                        lastPrevia.domain_type || affiliatePricing.domainType,
+                      setupFee:
+                        lastPrevia.setup_fee ?? affiliatePricing.setupFee,
+                    }}
+                    onChange={setAffiliatePricing}
+                    onSaveAndCopy={(pricing) =>
+                      salvarValorPreviaECopiarLink(lastPrevia, pricing)
+                    }
+                  />
+                ) : (
+                  <LowTicketPricingConfigurator
+                    value={{
+                      domainType: affiliatePricing.domainType,
+                      setupFee: affiliatePricing.setupFee,
+                    }}
+                    onChange={setAffiliatePricing}
+                    compact
+                  />
+                )}
                 {/* Dark radar header + KPIs */}
                 <div className="overflow-hidden rounded-2xl bg-[#18181B] text-white shadow-[0_20px_50px_-24px_rgba(0,0,0,0.55)]">
                   <div className="relative p-6 sm:p-8">
@@ -3459,6 +3608,25 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       >
                         {cloneModal.previewUrl}
                       </a>
+                      {lastPrevia ? (
+                        <div className="mt-4">
+                          <LowTicketPricingConfigurator
+                            compact
+                            value={{
+                              domainType:
+                                lastPrevia.domain_type ||
+                                affiliatePricing.domainType,
+                              setupFee:
+                                lastPrevia.setup_fee ??
+                                affiliatePricing.setupFee,
+                            }}
+                            onChange={setAffiliatePricing}
+                            onSaveAndCopy={(pricing) =>
+                              salvarValorPreviaECopiarLink(lastPrevia, pricing)
+                            }
+                          />
+                        </div>
+                      ) : null}
                       <div className="mt-5 flex flex-wrap gap-2">
                         <a
                           href={cloneModal.whatsappLink}
@@ -4060,11 +4228,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </p>
                   ) : (
                     <ul className="divide-y divide-black/[0.04]">
-                      {previas.map((p) => (
+                      {previas.map((p) => {
+                        const cardPricing = pricingForPreviaItem(p);
+                        return (
                         <li
                           key={p.id}
-                          className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                          className="flex flex-col gap-3 px-4 py-3.5"
                         >
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <input
@@ -4092,6 +4263,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             <p className="mt-1 text-[12px] text-zinc-500">
                               {p.nichoLabel}
                               {p.cidade ? ` · ${p.cidade}` : ""} · {p.created_label}
+                              {" · "}
+                              {cardPricing.domainType === "free"
+                                ? cardPricing.setupFee <= 0
+                                  ? "R$0 Grátis"
+                                  : formatBRLFromCentavos(
+                                      cardPricing.setupFeeCentavos,
+                                    )
+                                : Math.round(cardPricing.setupFee * 100) === 5000
+                                  ? "R$50 domínio incluso"
+                                  : formatBRLFromCentavos(
+                                      cardPricing.setupFeeCentavos,
+                                    )}
                             </p>
                           </div>
                           <div className="flex flex-wrap gap-1.5">
@@ -4183,8 +4366,20 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               Excluir
                             </button>
                           </div>
+                          </div>
+                          <LowTicketPricingConfigurator
+                            compact
+                            value={{
+                              domainType: cardPricing.domainType,
+                              setupFee: cardPricing.setupFee,
+                            }}
+                            onSaveAndCopy={(pricing) =>
+                              salvarValorPreviaECopiarLink(p, pricing)
+                            }
+                          />
                         </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                   )}
                 </div>
@@ -5282,6 +5477,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     {lastPrevia.nome_empresa}
                   </span>
                 </div>
+                <LowTicketPricingConfigurator
+                  compact
+                  value={{
+                    domainType:
+                      lastPrevia.domain_type || affiliatePricing.domainType,
+                    setupFee: lastPrevia.setup_fee ?? affiliatePricing.setupFee,
+                  }}
+                  onChange={setAffiliatePricing}
+                  onSaveAndCopy={(pricing) =>
+                    salvarValorPreviaECopiarLink(lastPrevia, pricing)
+                  }
+                />
                 <div className="flex flex-col gap-2">
                   <button
                     type="button"

@@ -3,14 +3,13 @@
 import { Check } from "lucide-react";
 import type { TipoDominio } from "@/lib/saas/domain";
 import {
-  COMISSAO_SUBDOMINIO_PISO_CENTAVOS,
+  COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+  DOMAIN_SETUP_FEE_CENTAVOS,
   OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS,
   OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS,
-  PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,
-  PISO_ATIVACAO_SUBDOMINIO_CENTAVOS,
   PRECO_MENSAL_CENTAVOS,
-  RETENCAO_DOMINIO_PROPRIO_CENTAVOS,
-  RETENCAO_SUBDOMINIO_CENTAVOS,
+  SETUP_FLOOR_FREE_REAIS,
+  SETUP_FLOOR_PAID_REAIS,
   formatBRLFromCentavos,
 } from "@/lib/saas/afiliados";
 
@@ -45,10 +44,10 @@ const AFFILIATE_OPTIONS: OptionCard[] = [
   {
     id: "subdominio_gratis",
     title: "Endereço Gratuito Incluso",
-    example: "sualoja.vitrineapp.com.br",
+    example: "sualoja.mystore… / vitrineapp.com.br",
     bullets: [
-      `Ativação desde ${formatBRLFromCentavos(PISO_ATIVACAO_SUBDOMINIO_CENTAVOS)}`,
-      `Retenção plataforma ${formatBRLFromCentavos(RETENCAO_SUBDOMINIO_CENTAVOS)} · SSL incluso · ${formatBRLFromCentavos(0)} registro`,
+      `Ativação desde R$ ${SETUP_FLOOR_FREE_REAIS} Grátis`,
+      `Afiliado fica com 100% acima de R$ 0 · SSL incluso`,
       MENSAL_APOS_30,
     ],
   },
@@ -57,8 +56,8 @@ const AFFILIATE_OPTIONS: OptionCard[] = [
     title: "Domínio Oficial Exclusivo",
     example: "sualoja.com.br",
     bullets: [
-      `Ativação piso ${formatBRLFromCentavos(PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS)}`,
-      `Retenção ${formatBRLFromCentavos(RETENCAO_DOMINIO_PROPRIO_CENTAVOS)} + registro .com.br 1 ano`,
+      `Ativação piso R$ ${SETUP_FLOOR_PAID_REAIS} (domínio incluso)`,
+      `Custo plataforma ${formatBRLFromCentavos(DOMAIN_SETUP_FEE_CENTAVOS)} · afiliado 100% acima`,
       MENSAL_APOS_30,
     ],
   },
@@ -149,8 +148,8 @@ export function DomainTipoSelector({
                   }`}
                 >
                   {opt.id === "subdominio_gratis"
-                    ? `Lucro afiliado desde ${formatBRLFromCentavos(COMISSAO_SUBDOMINIO_PISO_CENTAVOS)} · ${MENSAL_APOS_30} (igual nos dois planos).`
-                    : `Lucro afiliado = ativação − retenção ${formatBRLFromCentavos(RETENCAO_DOMINIO_PROPRIO_CENTAVOS)} · ${MENSAL_APOS_30} (igual nos dois planos).`}
+                    ? `Lucro afiliado = 100% da ativação + ${formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}/mês eterno.`
+                    : `Lucro afiliado = ativação − R$ ${SETUP_FLOOR_PAID_REAIS} + ${formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}/mês eterno.`}
                 </p>
               ) : null}
             </button>
