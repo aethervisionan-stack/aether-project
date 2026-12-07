@@ -1211,7 +1211,7 @@ export const SCRIPTS_VENDA = [
   {
     id: "presencial",
     titulo: "Script presencial (balcão / visita)",
-    texto: `Olá! Sou parceiro da Vitrine — a gente monta o site ou a loja online do seu negócio em minutos, com domínio .com.br incluso no primeiro ano.
+    texto: `Olá! Sou parceiro MyStore — a gente monta o site ou a loja online do seu negócio em minutos, com domínio .com.br incluso no primeiro ano.
 
 Você escolhe o visual, eu monto a prévia agora no celular e te mando o link. Se gostar, ativa com cartão: R$ 200 na ativação (domínio + suporte) e só R$ 70/mês depois de 30 dias — hospedagem, suporte e TODAS as atualizações futuras inclusas. Sem taxa por pedido e sem comissão sobre suas vendas.
 
@@ -1221,7 +1221,7 @@ Quer que eu monte a prévia com o nome da sua empresa agora?`,
     id: "whatsapp",
     titulo: "Script WhatsApp",
     texto: `Oi! Tudo bem?
-Sou parceiro da Vitrine e montei sites/lojas digitais pra negócios locais.
+Sou parceiro MyStore e montei sites/lojas digitais pra negócios locais.
 
 Em poucos minutos crio uma prévia com o nome da sua empresa + domínio .com.br. Se curtir, ativa por R$ 200 (domínio 1º ano + suporte) e depois R$ 70/mês (hospedagem + suporte + todas as atualizações) — sem taxa por pedido e sem comissão nas suas vendas.
 
@@ -1235,7 +1235,7 @@ Posso montar a prévia agora e te mandar o link? É só me passar:
     titulo: "Script Reels / TikTok",
     texto: `Seu negócio ainda sem site ou cardápio digital?
 
-Eu sou parceiro Vitrine: monto a prévia em minutos, com domínio .com.br incluso no 1º ano.
+Eu sou parceiro MyStore: monto a prévia em minutos, com domínio .com.br incluso no 1º ano.
 Ativação R$ 200 + R$ 70/mês depois de 30 dias (hospedagem, suporte e TODAS as atualizações). Zero taxa por pedido. Zero comissão nas suas vendas.
 
 Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e te mando no WhatsApp.`,

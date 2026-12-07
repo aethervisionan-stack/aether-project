@@ -1,6 +1,6 @@
 /**
  * Niche chips for Manual Prévia + Hunter clone.
- * Text-only labels (no emojis). Delivery + beauty + Outro free-text.
+ * Text-only labels (no emojis). Official 15 niches + Outro free-text.
  */
 
 import type { NichoPreviaId } from "@/lib/saas/previas";
@@ -29,24 +29,23 @@ export const NICHO_CHIP_GROUP_LABELS: Record<NichoChipGroup, string> = {
   outro: "Outro",
 };
 
-/** Text-only chips for partner UX — delivery + beauty + Outro. */
+/** Official 15 niches — text-only, no emoji (Hunter + Manual). */
 export const NICHO_CHIPS: readonly NichoChip[] = [
-  { id: "hamburgueria", label: "Hambúrguer", hunterQuery: "hamburgueria", group: "delivery" },
-  { id: "pizzaria", label: "Pizza", hunterQuery: "pizzaria", group: "delivery" },
-  { id: "restaurante", label: "Restaurante", hunterQuery: "restaurante", group: "delivery" },
-  { id: "sushi", label: "Sushi", hunterQuery: "sushi", group: "delivery" },
-  { id: "acai", label: "Açaí", hunterQuery: "açaí", group: "delivery" },
-  { id: "delivery", label: "Delivery", hunterQuery: "delivery", group: "delivery" },
-  { id: "padaria", label: "Padaria", hunterQuery: "padaria", group: "delivery" },
-  { id: "cafe", label: "Café", hunterQuery: "cafeteria", group: "delivery" },
+  { id: "hamburgueria", label: "Hamburgueria", hunterQuery: "hamburgueria", group: "delivery" },
+  { id: "pizzaria", label: "Pizzaria", hunterQuery: "pizzaria", group: "delivery" },
+  { id: "acai", label: "Açaí & Sorveteria", hunterQuery: "açaí sorveteria", group: "delivery" },
+  { id: "restaurante", label: "Marmitaria & Restaurante", hunterQuery: "marmitaria restaurante", group: "delivery" },
+  { id: "sushi", label: "Sushi & Oriental", hunterQuery: "sushi japonês", group: "delivery" },
+  { id: "lanches", label: "Lanches & Hot Dog", hunterQuery: "lanches hot dog", group: "delivery" },
+  { id: "cafe", label: "Confeitaria & Café", hunterQuery: "confeitaria cafeteria", group: "delivery" },
+  { id: "espetinhos", label: "Espetinhos & Churrasco", hunterQuery: "espetinho churrasco", group: "delivery" },
+  { id: "salao", label: "Salão & Cabeleireira", hunterQuery: "salão de beleza cabeleireira", group: "beleza" },
+  { id: "unhas", label: "Manicure, Pedicure & Unhas", hunterQuery: "manicure pedicure unhas", group: "beleza" },
+  { id: "sobrancelha", label: "Design de Sobrancelhas & Cílios", hunterQuery: "design de sobrancelha cílios", group: "beleza" },
   { id: "barbearia", label: "Barbearia", hunterQuery: "barbearia", group: "beleza" },
-  { id: "salao", label: "Beleza", hunterQuery: "salão de beleza", group: "beleza" },
-  { id: "unhas", label: "Unhas", hunterQuery: "nail designer unhas", group: "beleza" },
-  { id: "sobrancelha", label: "Sobrancelha", hunterQuery: "design de sobrancelha", group: "beleza" },
-  { id: "clinica", label: "Clínica", hunterQuery: "clínica estética", group: "beleza" },
-  { id: "pet", label: "Pet", hunterQuery: "pet shop", group: "servicos" },
-  { id: "loja", label: "Loja", hunterQuery: "loja", group: "servicos" },
-  { id: "oficina", label: "Oficina", hunterQuery: "oficina", group: "servicos" },
+  { id: "clinica", label: "Clínica & Estética", hunterQuery: "clínica estética", group: "beleza" },
+  { id: "pet", label: "Pet Shop", hunterQuery: "pet shop", group: "servicos" },
+  { id: "loja", label: "Loja & Varejo", hunterQuery: "loja varejo", group: "servicos" },
   { id: "outro", label: "Outro", hunterQuery: "", group: "outro" },
 ] as const;
 

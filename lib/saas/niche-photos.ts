@@ -875,6 +875,108 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     ],
   },
 
+  lanches: {
+    id: "lanches",
+    label: "Lanches & Hot Dog",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: H("photo-1550547660-d9450f859349"),
+    heroAlt: "Hot dog e lanches artesanais em destaque",
+    items: [
+      {
+        key: "hot-dog-completo",
+        label: "Hot Dog Completo",
+        descricao: "Salsicha, milho, batata palha, molhos e queijo.",
+        preco: 22.9,
+        categoria: "Hot Dog",
+        photoUrl: U("photo-1612392062798-241c0e0d6b44"),
+      },
+      {
+        key: "x-tudo",
+        label: "X-Tudo",
+        descricao: "Burger, ovo, bacon, queijo, salada e molho especial.",
+        preco: 28.9,
+        categoria: "Lanches",
+        photoUrl: U("photo-1568901346375-23c9450c58cd"),
+      },
+      {
+        key: "misto-quente",
+        label: "Misto Quente",
+        descricao: "Presunto, mussarela e pão na chapa.",
+        preco: 16.9,
+        categoria: "Lanches",
+        photoUrl: U("photo-1528735602780-2552fd46c7af"),
+      },
+      {
+        key: "batata-frita",
+        label: "Batata Frita",
+        descricao: "Porção crocante com molho da casa.",
+        preco: 18.9,
+        categoria: "Acompanhamentos",
+        photoUrl: U("photo-1573080496219-bb080dd4f877"),
+      },
+      {
+        key: "refrigerante-lata",
+        label: "Refrigerante",
+        descricao: "Lata gelada 350 ml.",
+        preco: 7.9,
+        categoria: "Bebidas",
+        photoUrl: U("photo-1629203851122-3726ecdf080e"),
+      },
+    ],
+  },
+
+  espetinhos: {
+    id: "espetinhos",
+    label: "Espetinhos & Churrasco",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: H("photo-1555939594-58d7cb561ad1"),
+    heroAlt: "Espetinhos e churrasco na brasa",
+    items: [
+      {
+        key: "espeto-picanha",
+        label: "Espeto de Picanha",
+        descricao: "Picanha grelhada com sal grosso.",
+        preco: 18.9,
+        categoria: "Espetos",
+        photoUrl: U("photo-1529692236671-f1f6cf9683ba"),
+      },
+      {
+        key: "espeto-frango",
+        label: "Espeto de Frango",
+        descricao: "Cubos de frango temperados na brasa.",
+        preco: 12.9,
+        categoria: "Espetos",
+        photoUrl: U("photo-1604908176997-125f25cc6f3d"),
+      },
+      {
+        key: "espeto-linguica",
+        label: "Espeto de Linguiça",
+        descricao: "Linguiça artesanal grelhada.",
+        preco: 14.9,
+        categoria: "Espetos",
+        photoUrl: U("photo-1432139555190-58524dae6a55"),
+      },
+      {
+        key: "porcao-mandioca",
+        label: "Porção de Mandioca",
+        descricao: "Mandioca frita crocante com molho.",
+        preco: 24.9,
+        categoria: "Porções",
+        photoUrl: U("photo-1512621776951-a57141f2eefd"),
+      },
+      {
+        key: "combo-churrasco",
+        label: "Combo Churrasco",
+        descricao: "3 espetos + mandioca + refrigerante.",
+        preco: 59.9,
+        categoria: "Combos",
+        photoUrl: U("photo-1544025162-d76694265947"),
+      },
+    ],
+  },
+
   comercio: {
     id: "comercio",
     label: "Comércio Local / Serviços Gerais",
@@ -933,7 +1035,9 @@ const NICHE_ALIASES: Record<string, string> = {
   hamburger: "hamburgueria",
   burger: "hamburgueria",
   lanchonete: "hamburgueria",
-  lanches: "hamburgueria",
+  lanches: "lanches",
+  "hot dog": "lanches",
+  hotdog: "lanches",
   delivery: "delivery",
   pizzaria: "pizzaria",
   pizza: "pizzaria",
@@ -942,9 +1046,13 @@ const NICHE_ALIASES: Record<string, string> = {
   marmita: "restaurante",
   comida: "restaurante",
   brasileira: "restaurante",
-  churrascaria: "restaurante",
+  churrascaria: "espetinhos",
+  churrasco: "espetinhos",
+  espetinhos: "espetinhos",
+  espetinho: "espetinhos",
+  espeto: "espetinhos",
   padaria: "padaria",
-  confeitaria: "padaria",
+  confeitaria: "cafe",
   cafe: "cafe",
   cafeteria: "cafe",
   acai: "acai",
@@ -1206,13 +1314,16 @@ export function resolveNichePhotoPackId(nicho: string | null | undefined): strin
 
   if (NICHE_ALIASES[v]) return NICHE_ALIASES[v];
 
-  if (v.includes("hambur") || v.includes("lanche") || v.includes("burger"))
-    return "hamburgueria";
+  if (v.includes("hambur") || v.includes("burger")) return "hamburgueria";
+  if (v.includes("hot dog") || v.includes("hotdog") || v.includes("lanche"))
+    return "lanches";
   if (v.includes("pizz")) return "pizzaria";
   if (v.includes("sushi") || v.includes("japon") || v.includes("temaki"))
     return "sushi";
-  if (v.includes("padar") || v.includes("confeit")) return "padaria";
-  if (v.includes("cafe") || v.includes("cafeter")) return "cafe";
+  if (v.includes("espet") || v.includes("churras")) return "espetinhos";
+  if (v.includes("padar")) return "padaria";
+  if (v.includes("confeit") || v.includes("cafe") || v.includes("cafeter"))
+    return "cafe";
   if (v.includes("acai") || v.includes("sorvete") || v.includes("doce"))
     return "acai";
   if (v.includes("barbe")) return "barbearia";
@@ -1223,17 +1334,18 @@ export function resolveNichePhotoPackId(nicho: string | null | undefined): strin
     v.includes("pedicur")
   )
     return "unhas";
-  if (v.includes("sobrancel") || v.includes("brow") || v.includes("henna"))
+  if (
+    v.includes("sobrancel") ||
+    v.includes("brow") ||
+    v.includes("henna") ||
+    v.includes("cilio")
+  )
     return "sobrancelha";
   if (v.includes("clinic") || v.includes("estetic")) return "clinica";
-  if (v.includes("salao") || v.includes("beleza")) return "salao";
+  if (v.includes("salao") || v.includes("beleza") || v.includes("cabel"))
+    return "salao";
   if (v.includes("pet") || v.includes("vet")) return "pet";
-  if (
-    v.includes("marmit") ||
-    v.includes("restaur") ||
-    v.includes("comida") ||
-    v.includes("churras")
-  )
+  if (v.includes("marmit") || v.includes("restaur") || v.includes("comida"))
     return "restaurante";
   if (v.includes("deliver")) return "delivery";
   if (v.includes("oficin")) return "oficina";

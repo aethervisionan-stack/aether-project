@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   CalendarClock,
@@ -531,7 +531,7 @@ export function PainelGerenciarClient() {
           <div className={`${vt.card} mx-auto max-w-md text-center`}>
             <h2 className={vt.title}>Nenhum site vinculado</h2>
             <p className={`mt-2 ${vt.subtitle}`}>
-              Crie seu primeiro site institucional ou loja na Vitrine — com você
+              Crie seu primeiro site institucional ou loja No MyStore — com você
               logado, o projeto entra automaticamente no painel.
             </p>
             <Link href="/" className={`mt-6 w-full ${vt.btnDark}`}>
@@ -611,7 +611,7 @@ export function PainelGerenciarClient() {
               </div>
               <h1 className={`mt-1 ${vt.title}`}>{site.nome_empresa}</h1>
               <p className={`mt-1 ${vt.subtitle}`}>
-                Modo {isLoja ? "Loja Completa" : "Site Vitrine"}
+                Modo {isLoja ? "Loja Completa" : "Site Catálogo"}
                 <AjudaTooltip texto={AJUDA.siteVitrineVsLoja} className="ml-1" />
               </p>
             </div>

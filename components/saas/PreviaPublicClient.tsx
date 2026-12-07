@@ -35,6 +35,7 @@ import {
 import { formatBRL } from "@/lib/saas/commerce";
 import {
   getNichePhotoPack,
+  isBeautyServiceNiche,
   matchExactDishPhoto,
   NICHE_PHOTO_PLACEHOLDER,
   photosForPreviaNicho,
@@ -202,6 +203,7 @@ export function PreviaPublicClient({
   const nichoKey = String(content.nicho || "restaurante");
   const photoPack = getNichePhotoPack(nichoKey);
   const nicheTheme = getNicheTheme(nichoKey);
+  const isBeauty = isBeautyServiceNiche(nichoKey);
   const accent =
     String(content.corPrimaria || "").trim() ||
     nicheTheme.primary ||
@@ -446,6 +448,7 @@ export function PreviaPublicClient({
           publishLabel={ctaPriceLabel}
           publishing={activating}
           showCustomize
+          editLabel={isBeauty ? "Editar Serviços" : "Editar Cardápio"}
           onCustomize={() => setEditingMode(true)}
           onPublish={() => void handleAtivar()}
           accent={accent}
@@ -457,7 +460,9 @@ export function PreviaPublicClient({
         cidade={cidadeLabel !== "sua cidade" ? cidadeLabel : null}
         subheadline={
           content.subheadline ||
-          "Cardápio digital pronto — peça direto no Pix, sem taxa de aplicativo."
+          (isBeauty
+            ? "Tabela de serviços pronta — agende direto no WhatsApp."
+            : "Cardápio digital pronto — peça direto no Pix, sem taxa de aplicativo.")
         }
         nicho={nichoKey}
         heroPhotoUrl={heroUrl}
@@ -500,10 +505,16 @@ export function PreviaPublicClient({
         <div className="mb-5 flex items-end justify-between gap-3">
           <div>
             <h2 className="font-[family-name:var(--font-vt-display)] text-[1.35rem] font-semibold tracking-tight text-[#18181B]">
-              {activeCat === "Todas" ? "Cardápio irresistível" : activeCat}
+              {activeCat === "Todas"
+                ? isBeauty
+                  ? "Tabela de Serviços"
+                  : "Cardápio irresistível"
+                : activeCat}
             </h2>
             <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-500">
-              Toque em Adicionar · finalize no Pix ou WhatsApp.
+              {isBeauty
+                ? "Toque em Agendar · finalize no WhatsApp."
+                : "Toque em Adicionar · finalize no Pix ou WhatsApp."}
             </p>
           </div>
           <button

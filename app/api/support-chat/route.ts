@@ -140,7 +140,7 @@ export async function POST(request: Request) {
         error: message,
         code: "PROVIDER_ERROR",
         reply:
-          "Tive um problema técnico ao consultar a IA. Posso adiantar: Site Vitrine finaliza no WhatsApp; Loja Completa cobra Pix no site; frete 99 pode ser automático após o pagamento.",
+          "Tive um problema técnico ao consultar a IA. Posso adiantar: Site Catálogo finaliza no WhatsApp; Loja Completa cobra Pix no site; frete 99 pode ser automático após o pagamento.",
       },
       { status: 502 },
     );

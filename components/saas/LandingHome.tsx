@@ -19,12 +19,12 @@ import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
 import { vt } from "@/components/saas/VitrineShell";
 
 const APP_FEE_PCT = 27;
-const VITRINE_MONTHLY = 70;
+const MYSTORE_MONTHLY = 70;
 const PLANO1_HOJE = 100;
 const PLANO2_HOJE = 300;
 const SAMPLE_FAT = 10_000;
 const SAMPLE_APP_FEE = Math.round(SAMPLE_FAT * (APP_FEE_PCT / 100));
-const SAMPLE_SAVE = SAMPLE_APP_FEE - VITRINE_MONTHLY;
+const SAMPLE_SAVE = SAMPLE_APP_FEE - MYSTORE_MONTHLY;
 
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -38,6 +38,11 @@ const FEATURES: {
   icon: ReactNode;
 }[] = [
   {
+    title: "Lucro líquido seu",
+    body: "Zero comissão de 27%. Pedidos no WhatsApp e Pix direto na sua conta — liberdade de vender sem app.",
+    icon: <Wallet className="size-5" strokeWidth={1.75} aria-hidden />,
+  },
+  {
     title: "IA em 2 minutos",
     body: "Digite o nome do negócio — a IA monta site ou loja delivery pronta para vender.",
     icon: <Sparkles className="size-5" strokeWidth={1.75} aria-hidden />,
@@ -48,13 +53,8 @@ const FEATURES: {
     icon: <Pencil className="size-5" strokeWidth={1.75} aria-hidden />,
   },
   {
-    title: "Pix via Asaas",
+    title: "Pix na conta",
     body: "Cliente paga Pix e o valor cai na conta do lojista — sem intermediário de app.",
-    icon: <Wallet className="size-5" strokeWidth={1.75} aria-hidden />,
-  },
-  {
-    title: "WhatsApp · 0%",
-    body: "Pedidos no WhatsApp com zero comissão por venda. Você fica com 100% do ticket.",
     icon: <MessageCircle className="size-5" strokeWidth={1.75} aria-hidden />,
   },
   {
@@ -77,8 +77,8 @@ const STEPS = [
   },
   {
     n: "2",
-    title: "A IA monta a vitrine",
-    body: "Cardápio HD, cores, textos e layout prontos — edite no celular se quiser.",
+    title: "A IA monta a loja",
+    body: "Cardápio ou tabela HD, cores, textos e layout prontos — edite no celular se quiser.",
   },
   {
     n: "3",
@@ -92,7 +92,7 @@ function scrollToCriar() {
   if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/** Client landing — prices only in the final Home section. */
+/** Client landing — prices only in the final Home “Monte em minutos” section. */
 export function LandingHome() {
   return (
     <>
@@ -119,8 +119,8 @@ export function LandingHome() {
               Seu site ou loja profissional para vendas automáticas em minutos
             </h1>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-500 sm:text-[16px]">
-              Site institucional ou cardápio digital com Pix e pedidos no
-              WhatsApp — sem comissão de aplicativo.
+              Lucro líquido na sua conta: zero comissão de {APP_FEE_PCT}%, Pix
+              direto, pedidos no WhatsApp e liberdade de vender sem app.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -129,7 +129,7 @@ export function LandingHome() {
                 onClick={scrollToCriar}
                 className={vt.btnDark}
               >
-                Criar minha vitrine
+                Criar minha loja
                 <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
               </button>
               <Link href="/parceiros" className={vt.btnGhost}>
@@ -140,8 +140,8 @@ export function LandingHome() {
             <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-zinc-500">
               {[
                 "Pix direto na conta",
-                "Domínio .com.br incluso",
-                "Entrega 99 automática",
+                "Zero comissão de 27%",
+                "Pedidos no WhatsApp",
               ].map((item) => (
                 <li key={item} className="inline-flex items-center gap-1.5">
                   <Check
@@ -207,29 +207,26 @@ export function LandingHome() {
       </section>
 
       {/* 3 · Features */}
-      <section
-        aria-label="Recursos operacionais"
-        className="border-b border-zinc-200/70 bg-white"
-      >
-        <div className={`${vt.container} py-12 sm:py-16`}>
+      <section className="border-b border-zinc-200/70 bg-white">
+        <div className={`${vt.container} py-10 sm:py-14`}>
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-              Operação completa
+              Por que MyStore
             </p>
             <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
-              Tudo que o comércio local precisa para vender sozinho
+              Operação completa sem comissão de aplicativo
             </h2>
           </div>
           <ul className="mx-auto mt-8 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
               <li
                 key={f.title}
-                className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-[#FAFAFA]/80 p-5 shadow-[0_2px_20px_rgba(0,0,0,0.03)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-6"
+                className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-5 shadow-[0_2px_20px_rgba(0,0,0,0.02)]"
               >
                 <span className="inline-flex size-10 items-center justify-center rounded-xl bg-zinc-900 text-white">
                   {f.icon}
                 </span>
-                <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-zinc-900">
+                <h3 className="mt-4 text-[15px] font-semibold text-zinc-900">
                   {f.title}
                 </h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500">
@@ -241,12 +238,9 @@ export function LandingHome() {
         </div>
       </section>
 
-      {/* 4 · Como funciona */}
-      <section
-        aria-label="Como funciona"
-        className="border-b border-zinc-200/70 bg-[#F3F4F6]/80"
-      >
-        <div className={`${vt.container} py-12 sm:py-16`}>
+      {/* 4 · Steps */}
+      <section className="border-b border-zinc-200/70 bg-[#FAFAFA]">
+        <div className={`${vt.container} py-10 sm:py-14`}>
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
               Como funciona
@@ -279,9 +273,9 @@ export function LandingHome() {
       {/* 5 · Niche demos */}
       <HomeLiveDemos />
 
-      {/* 6 · Final: comparativo + 2 planos oficiais + monte */}
+      {/* 6 · Comparativo (sem preços de ativação) */}
       <section
-        aria-label="Comparativo Apps versus Vitrine"
+        aria-label="Comparativo Apps versus MyStore"
         className="border-b border-zinc-200/70 bg-[#F3F4F6]/80"
       >
         <div className={`${vt.container} py-10 sm:py-12`}>
@@ -290,10 +284,10 @@ export function LandingHome() {
               Comparativo
             </p>
             <h2 className="mt-2 text-[1.35rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.6rem]">
-              Apps {APP_FEE_PCT}% por pedido · Vitrine mensalidade fixa
+              Apps {APP_FEE_PCT}% por pedido · MyStore mensalidade fixa
             </h2>
             <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
-              Nos apps a taxa come o ticket. Na Vitrine você ativa a loja, paga
+              Nos apps a taxa come o ticket. No MyStore você ativa a loja, paga
               mensalidade fixa depois de 30 dias e fica com 100% das vendas.
             </p>
           </div>
@@ -325,10 +319,10 @@ export function LandingHome() {
                   className="text-emerald-800"
                 />
                 <p className="mt-2 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
-                  R$&nbsp;{VITRINE_MONTHLY}
+                  0%
                 </p>
                 <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                  /mês após 30 dias · 0% de comissão por pedido.
+                  Comissão por pedido · lucro líquido na sua conta.
                 </p>
               </div>
               <p className="mt-5 text-[13px] font-medium text-emerald-800">
@@ -336,111 +330,10 @@ export function LandingHome() {
               </p>
             </div>
           </div>
-
-          <div className="mx-auto mt-8 grid max-w-4xl gap-4 lg:grid-cols-2">
-            <article className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
-              <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-                Plano 1
-              </p>
-              <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
-                Subdomínio Vitrine
-              </h3>
-              <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
-                R$&nbsp;{PLANO1_HOJE}
-                <span className="ml-1 text-[14px] font-medium text-zinc-500">
-                  hoje
-                </span>
-              </p>
-              <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
-                R$&nbsp;{PLANO1_HOJE} de ativação · depois R$&nbsp;
-                {VITRINE_MONTHLY}/mês após 30 dias de carência.
-              </p>
-              <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
-                {[
-                  "SEO Local / indexação Google GRÁTIS",
-                  `Hospedagem, manutenção e todas as atualizações no R$ ${VITRINE_MONTHLY}`,
-                  "Pix na conta do lojista",
-                  "0% de comissão",
-                ].map((item) => (
-                  <li key={item} className="inline-flex items-center gap-1.5">
-                    <Check
-                      className="size-3.5 shrink-0 text-emerald-600"
-                      strokeWidth={2}
-                      aria-hidden
-                    />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-auto pt-6">
-                <button
-                  type="button"
-                  onClick={scrollToCriar}
-                  className={vt.btnGhost}
-                >
-                  Escolher Plano 1
-                  <ArrowRight
-                    className="size-4"
-                    strokeWidth={1.75}
-                    aria-hidden
-                  />
-                </button>
-              </div>
-            </article>
-
-            <article className="flex h-full flex-col rounded-2xl border border-emerald-200/70 bg-gradient-to-br from-white to-emerald-50/50 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] ring-1 ring-emerald-100 sm:p-8">
-              <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-emerald-700/80">
-                Plano 2 · Recomendado
-              </p>
-              <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
-                Domínio .com.br + SEO Google
-              </h3>
-              <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
-                R$&nbsp;{PLANO2_HOJE}
-                <span className="ml-1 text-[14px] font-medium text-zinc-500">
-                  hoje
-                </span>
-              </p>
-              <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
-                R$&nbsp;{PLANO2_HOJE} de ativação com domínio .com.br · depois
-                R$&nbsp;{VITRINE_MONTHLY}/mês após 30 dias.
-              </p>
-              <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
-                {[
-                  "SEO Local / indexação Google GRÁTIS",
-                  `Hospedagem, manutenção e todas as atualizações no R$ ${VITRINE_MONTHLY}`,
-                  "Pix na conta do lojista",
-                  "0% de comissão",
-                ].map((item) => (
-                  <li key={item} className="inline-flex items-center gap-1.5">
-                    <Check
-                      className="size-3.5 shrink-0 text-emerald-600"
-                      strokeWidth={2}
-                      aria-hidden
-                    />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-auto pt-6">
-                <button
-                  type="button"
-                  onClick={scrollToCriar}
-                  className={vt.btnDark}
-                >
-                  Escolher Plano 2
-                  <ArrowRight
-                    className="size-4"
-                    strokeWidth={1.75}
-                    aria-hidden
-                  />
-                </button>
-              </div>
-            </article>
-          </div>
         </div>
       </section>
 
+      {/* 7 · Monte em minutos — ÚNICOS preços de ativação */}
       <main id="criar" className={`${vt.main} scroll-mt-24`}>
         <div>
           <h2 className={vt.title}>Monte em minutos</h2>
@@ -449,6 +342,111 @@ export function LandingHome() {
             para ativar. Escolha criação rápida ou detalhada.
           </p>
         </div>
+
+        <div className="mx-auto grid max-w-4xl gap-4 lg:grid-cols-2">
+          <article className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
+            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+              Plano 1
+            </p>
+            <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
+              Subdomínio MyStore
+            </h3>
+            <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
+              R$&nbsp;{PLANO1_HOJE}
+              <span className="ml-1 text-[14px] font-medium text-zinc-500">
+                hoje
+              </span>
+            </p>
+            <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
+              R$&nbsp;{PLANO1_HOJE} de ativação · depois R$&nbsp;
+              {MYSTORE_MONTHLY}/mês após 30 dias de carência.
+            </p>
+            <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
+              {[
+                "SEO Local / indexação Google GRÁTIS",
+                `Hospedagem, manutenção e todas as atualizações no R$ ${MYSTORE_MONTHLY}`,
+                "Pix na conta do lojista",
+                "0% de comissão",
+                "Garantia 30 dias",
+              ].map((item) => (
+                <li key={item} className="inline-flex items-center gap-1.5">
+                  <Check
+                    className="size-3.5 shrink-0 text-emerald-600"
+                    strokeWidth={2}
+                    aria-hidden
+                  />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-auto pt-6">
+              <button
+                type="button"
+                onClick={scrollToCriar}
+                className={vt.btnGhost}
+              >
+                Escolher Plano 1
+                <ArrowRight
+                  className="size-4"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+              </button>
+            </div>
+          </article>
+
+          <article className="flex h-full flex-col rounded-2xl border border-emerald-200/70 bg-gradient-to-br from-white to-emerald-50/50 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] ring-1 ring-emerald-100 sm:p-8">
+            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-emerald-700/80">
+              Plano 2 · Recomendado
+            </p>
+            <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
+              Domínio .com.br + SEO Google
+            </h3>
+            <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
+              R$&nbsp;{PLANO2_HOJE}
+              <span className="ml-1 text-[14px] font-medium text-zinc-500">
+                hoje
+              </span>
+            </p>
+            <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
+              R$&nbsp;{PLANO2_HOJE} de ativação com domínio .com.br · depois
+              R$&nbsp;{MYSTORE_MONTHLY}/mês após 30 dias.
+            </p>
+            <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
+              {[
+                "SEO Local / indexação Google GRÁTIS",
+                `Hospedagem, manutenção e todas as atualizações no R$ ${MYSTORE_MONTHLY}`,
+                "Pix na conta do lojista",
+                "0% de comissão",
+                "Garantia 30 dias",
+              ].map((item) => (
+                <li key={item} className="inline-flex items-center gap-1.5">
+                  <Check
+                    className="size-3.5 shrink-0 text-emerald-600"
+                    strokeWidth={2}
+                    aria-hidden
+                  />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-auto pt-6">
+              <button
+                type="button"
+                onClick={scrollToCriar}
+                className={vt.btnDark}
+              >
+                Escolher Plano 2
+                <ArrowRight
+                  className="size-4"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+              </button>
+            </div>
+          </article>
+        </div>
+
         <div
           className={`${vt.card} transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.12)]`}
         >

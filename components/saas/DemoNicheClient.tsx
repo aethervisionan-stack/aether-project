@@ -26,6 +26,7 @@ import { formatBRL } from "@/lib/saas/commerce";
 import type { DemoNiche } from "@/lib/saas/demo-niches";
 import {
   getNichePhotoPack,
+  isBeautyServiceNiche,
   NICHE_PHOTO_PLACEHOLDER,
   type NichePhotoItem,
 } from "@/lib/saas/niche-photos";
@@ -123,6 +124,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
 
   const cartCount = cart.reduce((n, l) => n + l.qty, 0);
   const cartTotal = cart.reduce((n, l) => n + l.preco * l.qty, 0);
+  const isBeauty = isBeautyServiceNiche(demo.packId);
 
   function pulseCart() {
     setCartPulse(true);
@@ -379,10 +381,16 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         {/* Catalog grid */}
         <section>
           <h2 className="text-[1.15rem] font-semibold tracking-tight text-zinc-900">
-            {activeCat === "Todas" ? "Cardápio completo" : activeCat}
+            {activeCat === "Todas"
+              ? isBeauty
+                ? "Tabela de Serviços"
+                : "Cardápio completo"
+              : activeCat}
           </h2>
           <p className="mt-0.5 text-[13px] text-zinc-500">
-            Toque em Adicionar · finalize no Pix (demo).
+            {isBeauty
+              ? "Toque em Agendar · finalize no WhatsApp (demo)."
+              : "Toque em Adicionar · finalize no Pix (demo)."}
           </p>
 
           <ul className="mt-5 grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2">

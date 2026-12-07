@@ -16,12 +16,12 @@ function resolveSiteUrl(): string {
 
 export const SITE_URL = resolveSiteUrl();
 
-/** Root / Vitrine SaaS brand (home, afiliados, sitemap). */
-export const SITE_NAME = "Vitrine";
+/** Root / MyStore SaaS brand (home, afiliados, sitemap). */
+export const SITE_NAME = "MyStore";
 export const SITE_TITLE =
-  "Vitrine — Crie seu Site ou Loja Delivery com IA em 2 Minutos (0% de Comissão)";
+  "MyStore — Crie seu Site ou Loja Delivery com IA em 2 Minutos (0% de Comissão)";
 export const SITE_DESCRIPTION =
-  "Plataforma brasileira com Inteligência Artificial que cria sites profissionais e lojas delivery com Pix direto, entrega automática 99 e domínio .com.br incluso por R$ 70/mês.";
+  "Plataforma brasileira com Inteligência Artificial que cria sites profissionais e lojas delivery com Pix direto na conta, pedidos no WhatsApp, zero comissão de 27% e domínio .com.br incluso.";
 
 export const SITE_KEYWORDS = [
   "plataforma para criar site",
@@ -30,14 +30,15 @@ export const SITE_KEYWORDS = [
   "alternativa ao ifood",
   "plataforma de renda online",
   "programa de afiliados pix",
+  "mystore",
 ] as const;
 
 export const AFILIADOS_TITLE =
-  "Vitrine Partners — Ganhe R$ 150 por Venda Criada com Inteligência Artificial";
+  "MyStore Partners — 100% do lucro da implantação + R$ 20/mês eternos";
 export const AFILIADOS_DESCRIPTION =
-  "Plataforma de renda online para parceiros: crie sites e lojas para comércios locais usando nossa IA e receba R$ 150,00 via Pix por cada ativação.";
+  "Plataforma de renda online para parceiros: monte prévias para comércios locais com IA, fique com 100% do lucro da implantação e R$ 20/mês eternos por loja ativa.";
 
-/** Legacy /aether route metadata — redirects brand voice to Vitrine SaaS. */
+/** Legacy /aether route metadata — redirects brand voice to MyStore SaaS. */
 export const AETHER_SITE_NAME = SITE_NAME;
 export const AETHER_SITE_TITLE = SITE_TITLE;
 export const AETHER_SITE_DESCRIPTION = SITE_DESCRIPTION;

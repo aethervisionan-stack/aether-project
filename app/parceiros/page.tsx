@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+﻿import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { AfiliadoRefCapture } from "@/components/saas/AfiliadoRefCapture";
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
         url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "Vitrine Partners — R$ 20/mês eterno por loja ativa",
+        alt: "MyStore Partners — R$ 20/mês eterno por loja ativa",
       },
     ],
   },
@@ -54,7 +54,7 @@ export const metadata: Metadata = {
         url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "Vitrine Partners — R$ 20/mês eterno por loja ativa",
+        alt: "MyStore Partners — R$ 20/mês eterno por loja ativa",
       },
     ],
   },

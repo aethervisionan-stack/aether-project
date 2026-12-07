@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -423,7 +423,7 @@ export function SiteGeneratorForm() {
     if (logo) return logo;
     const res = await fetch(VITRINE_DEFAULT_LOGO_PATH);
     if (!res.ok) {
-      throw new Error("Logo padrão Vitrine indisponível. Envie uma logo.");
+      throw new Error("Logo padrão MyStore indisponível. Envie uma logo.");
     }
     const blob = await res.blob();
     const file = new File([blob], "vitrine-logo.svg", {
@@ -719,12 +719,12 @@ export function SiteGeneratorForm() {
           {logo
             ? "Trocar logo"
             : creationMode === "express"
-              ? "Usar marca V I T R I N E (ou enviar a sua)"
+              ? "Usar marca M Y S T O R E (ou enviar a sua)"
               : "Enviar logo"}
         </span>
         {!logo && creationMode === "express" ? (
           <span className="text-xs text-zinc-400">
-            Sem upload, usamos a marca oficial V I T R I N E automaticamente.
+            Sem upload, usamos a marca oficial M Y S T O R E automaticamente.
           </span>
         ) : null}
         {extracting && creationMode !== "express" && (
@@ -853,13 +853,13 @@ export function SiteGeneratorForm() {
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
               <Utensils className="size-3.5" aria-hidden />
-              Modo Express · Vitrine
+              Modo Express · MyStore
             </p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-zinc-900">
               Loja delivery em 1 minuto
             </h2>
             <p className={`mt-1 ${vt.subtitle}`}>
-              Visual limpo pronto para pedidos — logo Vitrine se você não enviar a sua.
+              Visual limpo pronto para pedidos — logo MyStore se você não enviar a sua.
             </p>
           </div>
           <button
@@ -1305,7 +1305,7 @@ export function SiteGeneratorForm() {
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
                 <AjudaLabel texto={AJUDA.siteVitrineVsLoja} light>
-                  Site Vitrine vs. Loja Completa
+                  Site Catálogo vs. Loja Completa
                 </AjudaLabel>
               </h2>
               <p className="mt-1 text-sm text-zinc-500">

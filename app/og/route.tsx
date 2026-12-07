@@ -1,10 +1,10 @@
-import { ImageResponse } from "next/og";
+﻿import { ImageResponse } from "next/og";
 
 export const runtime = "nodejs";
 
 const SIZE = { width: 1200, height: 630 };
 
-/** Dynamic Vitrine OG — official spaced V I T R I N E brand mark. */
+/** Dynamic MyStore OG — official spaced M Y S T O R E brand mark. */
 export async function GET() {
   return new ImageResponse(
     (

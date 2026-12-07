@@ -442,7 +442,7 @@ function toOportunidade(
 
   const motivo =
     String(row.motivoOportunidade || row.motivo || "").trim() ||
-    `Paga ~27% em ${concorrenteNome}; na Vitrine R$ 70/mês fixos, 0% por pedido e 10% off no cardápio próprio.`;
+    `Paga ~27% em ${concorrenteNome}; no MyStore R$ 70/mês fixos, 0% por pedido e 10% off no cardápio próprio.`;
 
   return {
     nome,
@@ -586,7 +586,7 @@ async function publicSearchSeeds(
               concorrenteUrl: found,
               telefoneWhatsapp: "",
               economiaEstimadaMes: estimateEconomia(nicheLabel, paisMeta.code),
-              motivoOportunidade: `Listagem em ${platform.label} (${city}) — migrar p/ Vitrine R$ 70/mês, 0% pedido, 10% off vs apps (~27%).`,
+              motivoOportunidade: `Listagem em ${platform.label} (${city}) — migrar p/ MyStore R$ 70/mês, 0% pedido, 10% off vs apps (~27%).`,
             });
             count += 1;
           }
@@ -667,7 +667,7 @@ Regras OBRIGATÓRIAS:
 - Priorize hosts reais: ${platforms.flatMap((p) => p.hosts).join(", ")}.
 - telefoneWhatsapp só dígitos (DDI ${opts.paisMeta.ddi}) se confiante; senão "".
 - economiaEstimadaMes: 900–2800 (economia vs ~27% de marketplace).
-- motivoOportunidade: 1 frase pt-BR (Vitrine R$ 70/mês, 0% pedido, afiliado R$ 20 eterno, 10% off no cardápio).
+- motivoOportunidade: 1 frase pt-BR (MyStore R$ 70/mês, 0% pedido, afiliado R$ 20 eterno, 10% off no cardápio).
 - Não invente hosts fora da lista.`;
 
   const config: Record<string, unknown> = {

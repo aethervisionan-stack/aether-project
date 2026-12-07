@@ -26,6 +26,8 @@ export type NichoPreviaId =
   | "restaurante"
   | "acai"
   | "sushi"
+  | "lanches"
+  | "espetinhos"
   | "barbearia"
   | "salao"
   | "unhas"
@@ -63,7 +65,7 @@ export type NichoPrevia = {
 export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   {
     id: "hamburgueria",
-    label: "Hamburgueria / Lanchonete",
+    label: "Hamburgueria",
     blurb: "Burgers, combos e delivery sem taxa de app.",
     objetivo: "catalogo",
     arquitetura: "impacto_local",
@@ -187,7 +189,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "restaurante",
-    label: "Restaurante / Marmitaria",
+    label: "Marmitaria & Restaurante",
     blurb: "Cardápio, delivery e reservas pelo WhatsApp.",
     objetivo: "catalogo",
     arquitetura: "impacto_local",
@@ -253,7 +255,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "acai",
-    label: "Açaí / Sorveteria / Doceria",
+    label: "Açaí & Sorveteria",
     blurb: "Tigelas, bolos de pote e milkshakes.",
     objetivo: "catalogo",
     arquitetura: "impacto_local",
@@ -315,7 +317,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "sushi",
-    label: "Sushi / Japonesa",
+    label: "Sushi & Oriental",
     blurb: "Combinados, temaki e hot roll.",
     objetivo: "catalogo",
     arquitetura: "impacto_local",
@@ -371,6 +373,130 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         preco: 22.9,
         categoria: "Entradas",
         descricao: "6 unidades grelhadas com molho shoyu-gengibre.",
+      },
+    ],
+    cta: "Pedir no WhatsApp",
+  },
+  {
+    id: "lanches",
+    label: "Lanches & Hot Dog",
+    blurb: "Lanches, hot dog e combos pra delivery.",
+    objetivo: "catalogo",
+    arquitetura: "impacto_local",
+    paletaPreset: "vermelho_apetite",
+    modoPrincipal: "loja",
+    headline: (n, c) => `${n} — lanches e hot dog em ${c}`,
+    subheadline: () =>
+      "Hot dog artesanal, X-Tudo e batata — peça direto, sem taxa de app.",
+    sobre: (n, c) =>
+      `A ${n} serve lanches generosos em ${c}: pão macio, molhos da casa e delivery rápido pelo WhatsApp.`,
+    servicos: [
+      {
+        titulo: "Hot dog artesanal",
+        descricao: "Tradicional, catupiry ou completo.",
+      },
+      {
+        titulo: "Combos",
+        descricao: "Lanche + batata + refrigerante.",
+      },
+      {
+        titulo: "Delivery próprio",
+        descricao: "Pedido direto sem comissão de aplicativo.",
+      },
+    ],
+    diferenciais: ["Sem taxa de app", "Porções generosas", "Entrega rápida"],
+    catalogo: [
+      {
+        nome: "Hot Dog Completo",
+        preco: 22.9,
+        categoria: "Hot Dog",
+        descricao: "Salsicha, milho, batata palha, molhos e queijo.",
+      },
+      {
+        nome: "X-Tudo",
+        preco: 28.9,
+        categoria: "Lanches",
+        descricao: "Burger, ovo, bacon, queijo, salada e molho especial.",
+      },
+      {
+        nome: "Misto Quente",
+        preco: 16.9,
+        categoria: "Lanches",
+        descricao: "Presunto, mussarela e pão na chapa.",
+      },
+      {
+        nome: "Batata Frita",
+        preco: 18.9,
+        categoria: "Acompanhamentos",
+        descricao: "Porção crocante com molho da casa.",
+      },
+      {
+        nome: "Refrigerante",
+        preco: 7.9,
+        categoria: "Bebidas",
+        descricao: "Lata gelada 350 ml.",
+      },
+    ],
+    cta: "Pedir no WhatsApp",
+  },
+  {
+    id: "espetinhos",
+    label: "Espetinhos & Churrasco",
+    blurb: "Espetos, churrasco e porções no ponto.",
+    objetivo: "catalogo",
+    arquitetura: "impacto_local",
+    paletaPreset: "vermelho_apetite",
+    modoPrincipal: "loja",
+    headline: (n, c) => `${n} — espeto e brasa em ${c}`,
+    subheadline: () =>
+      "Espetinhos no ponto, picanha e porções — peça pelo WhatsApp.",
+    sobre: (n, c) =>
+      `A ${n} assa na brasa em ${c}: carne selecionada, tempero da casa e delivery fumegante.`,
+    servicos: [
+      {
+        titulo: "Espetinhos",
+        descricao: "Carne, frango, linguiça e queijo.",
+      },
+      {
+        titulo: "Porções",
+        descricao: "Acompanhamentos generosos pra mesa.",
+      },
+      {
+        titulo: "Delivery na brasa",
+        descricao: "Embalagem que preserva o calor.",
+      },
+    ],
+    diferenciais: ["Brasa no ponto", "Temperos da casa", "Entrega rápida"],
+    catalogo: [
+      {
+        nome: "Espeto de Picanha",
+        preco: 18.9,
+        categoria: "Espetos",
+        descricao: "Picanha grelhada com sal grosso.",
+      },
+      {
+        nome: "Espeto de Frango",
+        preco: 12.9,
+        categoria: "Espetos",
+        descricao: "Cubos de frango temperados na brasa.",
+      },
+      {
+        nome: "Espeto de Linguiça",
+        preco: 14.9,
+        categoria: "Espetos",
+        descricao: "Linguiça artesanal grelhada.",
+      },
+      {
+        nome: "Porção de Mandioca",
+        preco: 24.9,
+        categoria: "Porções",
+        descricao: "Mandioca frita crocante com molho.",
+      },
+      {
+        nome: "Combo Churrasco",
+        preco: 59.9,
+        categoria: "Combos",
+        descricao: "3 espetos + mandioca + refrigerante.",
       },
     ],
     cta: "Pedir no WhatsApp",
@@ -439,7 +565,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "salao",
-    label: "Salão de beleza",
+    label: "Salão & Cabeleireira",
     blurb: "Beleza, agendamento e pacotes.",
     objetivo: "agendamento",
     arquitetura: "editorial_luxo",
@@ -501,7 +627,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "unhas",
-    label: "Unhas / Nail designer",
+    label: "Manicure, Pedicure & Unhas",
     blurb: "Manicure, alongamento e nail art.",
     objetivo: "agendamento",
     arquitetura: "editorial_luxo",
@@ -563,7 +689,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "sobrancelha",
-    label: "Sobrancelha / Brow",
+    label: "Design de Sobrancelhas & Cílios",
     blurb: "Design, henna e brow lamination.",
     objetivo: "agendamento",
     arquitetura: "editorial_luxo",
@@ -625,7 +751,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "clinica",
-    label: "Clínica / saúde",
+    label: "Clínica & Estética",
     blurb: "Confiança, agendamento e autoridade.",
     objetivo: "agendamento",
     arquitetura: "editorial_luxo",
@@ -687,7 +813,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "pet",
-    label: "Pet shop",
+    label: "Pet Shop",
     blurb: "Banho, tosa e produtos com carinho.",
     objetivo: "catalogo",
     arquitetura: "impacto_local",
@@ -811,7 +937,7 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "cafe",
-    label: "Café / cafeteria",
+    label: "Confeitaria & Café",
     blurb: "Cardápio leve e visual acolhedor.",
     objetivo: "catalogo",
     arquitetura: "editorial_luxo",
@@ -935,8 +1061,8 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
   },
   {
     id: "loja",
-    label: "Loja / varejo",
-    blurb: "Vitrine digital e catálogo de produtos.",
+    label: "Loja & Varejo",
+    blurb: "Catálogo digital e vitrine de produtos.",
     objetivo: "catalogo",
     arquitetura: "tech_conversao",
     paletaPreset: "azul_confianca",
@@ -1283,7 +1409,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
         {
           pergunta: "Isso é o site oficial?",
           resposta:
-            "Esta é uma prévia demonstrativa montada pelo parceiro Vitrine. Ao ativar, o domínio e o conteúdo passam a ser oficiais.",
+            "Esta é uma prévia demonstrativa montada pelo parceiro MyStore. Ao ativar, o domínio e o conteúdo passam a ser oficiais.",
         },
         {
           pergunta: "Como ativo?",

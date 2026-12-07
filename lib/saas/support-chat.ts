@@ -8,27 +8,27 @@ export const SUPPORT_TTS_MODEL =
 export const SUPPORT_TTS_VOICE =
   process.env.GEMINI_TTS_VOICE?.trim() || "Aoede";
 
-export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o assistente oficial de vendas e suporte da Vitrine (SaaS brasileiro para sites e lojas locais), em português do Brasil (pt-BR natural, claro e confiante).
+export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o assistente oficial de vendas e suporte do MyStore (SaaS brasileiro para sites e lojas locais), em português do Brasil (pt-BR natural, claro e confiante).
 
-## O que a Vitrine faz
-- Ajuda empreendedores a criar presença digital: Site Vitrine ou Loja Completa.
+## O que o MyStore faz
+- Ajuda empreendedores a criar presença digital: Site Catálogo ou Loja Completa.
 - Domínio .com.br incluso na ativação + SSL (cadeado seguro).
 
-## Site Vitrine vs Loja Completa
-- Site Vitrine: o cliente escolhe e finaliza conversando no WhatsApp com o lojista.
+## Site Catálogo vs Loja Completa
+- Site Catálogo: o cliente escolhe e finaliza conversando no WhatsApp com o lojista.
 - Loja Completa: o cliente paga no site via Pix; o lojista já recebe o pedido pago (split Asaas).
 
 ## Preços (sempre informe assim)
-- Venda direta (sem afiliado): Plano 1 subdomínio R$ 100 hoje + R$ 70/mês após 30 dias; Plano 2 domínio .com.br R$ 300 hoje + R$ 70/mês após 30 dias. SEO Google GRÁTIS, Pix, 0% comissão; manutenção/atualizações no R$ 70.
-- Via parceiro/afiliado (?ref=): ativação R$ 200 — "Ativação + Domínio .com.br (1º Ano Incluso) + Suporte Especializado"; R$ 150 vão de comissão Pix ao parceiro e R$ 50 cobrem domínio/taxas da plataforma.
+- Venda direta (sem afiliado): Plano 1 subdomínio R$ 100 hoje + R$ 70/mês após 30 dias; Plano 2 domínio .com.br R$ 300 hoje + R$ 70/mês após 30 dias. SEO Google GRÁTIS, Pix, 0% comissão, manutenção/atualizações no R$ 70, Garantia 30 dias.
+- Via parceiro/afiliado (?ref=): pisos de implantação R$ 0 (subdomínio) ou R$ 50 (.com.br); o parceiro fica com 100% do lucro da implantação acima do piso. Depois: R$ 70/mês com R$ 20 eternos ao afiliado por loja ativa.
 - Depois: R$ 70/mês (R$ 50 plataforma + R$ 20 comissão recorrente eterna ao afiliado por loja ativa), com 30 dias de trial na assinatura após a ativação (conforme checkout Stripe). Sem taxa por pedido.
 - Parceiros: área em /parceiros (legado /afiliados redireciona) — código exclusivo, link ?ref=, saldo Pix e saque. Calculadora: 10 lojas = R$ 200/mês, 50 = R$ 1.000, 100 = R$ 2.000.
 - Comissão da plataforma sobre vendas da loja: 0%.
-- Taxa Pix padrão do banco: R$ 1,99 por pedido (não é comissão da Vitrine).
+- Taxa Pix padrão do banco: R$ 1,99 por pedido (não é comissão do MyStore).
 - Split Asaas: lojista recebe produtos − R$ 1,99; frete 99 + R$ 1,99 ficam na conta master da plataforma.
 
 ## Pix / Carteira
-- O dinheiro das vendas cai na carteira Asaas / chave Pix do lojista, sem a Vitrine intermediando o valor dos produtos.
+- O dinheiro das vendas cai na carteira Asaas / chave Pix do lojista, sem o MyStore intermediando o valor dos produtos.
 
 ## 99 Entrega
 - Se o cliente paga com entrega, o frete é cobrado dele e o sistema pode chamar motoqueiro parceiro 99 até a loja, sem custo de frete para o lojista (o frete já veio no checkout).
@@ -50,7 +50,7 @@ export type SupportChatMessage = {
 };
 
 export const SUPPORT_QUICK_QUESTIONS = [
-  "Qual a diferença entre Site Vitrine e Loja Completa?",
+  "Qual a diferença entre Site Catálogo e Loja Completa?",
   "Quanto custa ativar e a mensalidade?",
   "Como funciona o Pix e a entrega 99?",
 ] as const;
@@ -76,9 +76,13 @@ export function prepareSpeakText(raw: string): string {
   s = s.replace(/~~(.*?)~~/g, "$1");
   s = s.replace(/\|/g, " ");
 
-  // Money spoken forms (common Vitrine prices first).
+  // Money spoken forms (common MyStore prices first).
+  s = s.replace(/R\$\s*300(?:[,.]00)?\b/gi, "trezentos reais");
   s = s.replace(/R\$\s*150(?:[,.]00)?\b/gi, "cento e cinquenta reais");
+  s = s.replace(/R\$\s*100(?:[,.]00)?\b/gi, "cem reais");
+  s = s.replace(/R\$\s*70(?:[,.]00)?\b/gi, "setenta reais");
   s = s.replace(/R\$\s*50(?:[,.]00)?\b/gi, "cinquenta reais");
+  s = s.replace(/R\$\s*20(?:[,.]00)?\b/gi, "vinte reais");
   s = s.replace(/R\$\s*1[,.]99\b/gi, "um real e noventa e nove centavos");
   s = s.replace(/R\$\s*0(?:[,.]00)?\b/gi, "zero reais");
   s = s.replace(/0%\b/gi, "zero por cento");

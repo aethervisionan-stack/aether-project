@@ -1,9 +1,12 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
-/** Official spaced brand mark — visual lockup only (SEO/prose stay "Vitrine"). */
-export const VITRINE_MARK = "V I T R I N E";
-export const VITRINE_BRAND = "Vitrine";
+/** Official spaced brand mark — visual lockup only (SEO/prose stay "MyStore"). */
+export const VITRINE_MARK = "M Y S T O R E";
+export const VITRINE_BRAND = "MyStore";
+/** @deprecated use VITRINE_BRAND — kept for gradual rename */
+export const MYSTORE_BRAND = VITRINE_BRAND;
+export const MYSTORE_MARK = VITRINE_MARK;
 
 const SIZE: Record<"sm" | "md" | "lg", string> = {
   sm: "text-[11px] sm:text-[12px]",

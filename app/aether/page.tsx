@@ -1,6 +1,6 @@
-import { HomePage } from "@/components/HomePage";
+﻿import { HomePage } from "@/components/HomePage";
 
-/** Legacy /aether landing — brand voice follows Vitrine SaaS. */
+/** Legacy /aether landing — brand voice follows MyStore SaaS. */
 export default function AetherPage() {
   return <HomePage />;
 }

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   ArrowUpRight,
@@ -325,11 +325,11 @@ Site / cardápio: [LINK DA LOJA]
 Pix direto · sem taxa de aplicativo.
 Coloque este cartãozinho em TODA sacola.`;
 
-const SCRIPT_FECHAMENTO_CARTAOZINHO = `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. Na Vitrine você mantém os apps e soma o site próprio — hoje paga só a criação; R$ 70/mês só após 30 dias (hospedagem + suporte + TODAS as atualizações futuras), zero comissão por pedido.
+const SCRIPT_FECHAMENTO_CARTAOZINHO = `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. No MyStore você mantém os apps e soma o site próprio — hoje paga só a criação; R$ 70/mês só após 30 dias (hospedagem + suporte + TODAS as atualizações futuras), zero comissão por pedido.
 
 No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
 
-Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido via Vitrine Pix. Quer que eu monte a prévia e o texto do cartãozinho agora?`;
+Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido vio MyStore Pix. Quer que eu monte a prévia e o texto do cartãozinho agora?`;
 
 const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
 
@@ -381,7 +381,7 @@ Montei uma prévia digital da ${nome} em ${cidade} pra você ver no celular — 
 
 👉 ${linkPrevia}
 
-Na Vitrine: ${preco}. O cliente paga Pix direto na sua conta — sem taxa de aplicativo.
+No MyStore: ${preco}. O cliente paga Pix direto na sua conta — sem taxa de aplicativo.
 
 Se curtir, é só ativar. Qualquer dúvida me chama aqui!`;
 }
@@ -714,7 +714,7 @@ export function AfiliadosClient() {
   const whatsappConviteMsg = useMemo(() => {
     const link =
       conviteParceiroLink || "https://vitrine.app/parceiros?convite=CODIGO";
-    return `Oi! Quero te indicar como parceiro Vitrine. Você vende sites/lojas locais e ganha comissão por ativação. Eu ganho ${BONUS_INDICACAO_PCT}% (R$ ${(BONUS_INDICACAO_CENTAVOS / 100).toFixed(0)}) por cada conta que você ativar. Cadastre-se aqui: ${link}`;
+    return `Oi! Quero te indicar como parceiro MyStore. Você vende sites/lojas locais e ganha comissão por ativação. Eu ganho ${BONUS_INDICACAO_PCT}% (R$ ${(BONUS_INDICACAO_CENTAVOS / 100).toFixed(0)}) por cada conta que você ativar. Cadastre-se aqui: ${link}`;
   }, [conviteParceiroLink]);
 
   const whatsappConviteUrl = useMemo(() => {
@@ -2005,7 +2005,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               initialMode="criar"
               showModeSwitch
               nextPath="/parceiros"
-              title="Vitrine Partners"
+              title="MyStore Partners"
               subtitle="Google, e-mail + senha ou OTP. Seu código PARCEIRO-XXXX é gerado ao entrar."
               onAuthenticated={() => {
                 setLoggedIn(true);
@@ -4931,7 +4931,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           "Mantenha iFood e 99Food ligados — eles continuam trazendo cliente novo.",
                           "No site/WhatsApp próprio, ofereça 10% mais barato que no app.",
                           "Coloque o cartãozinho impresso em TODA sacola de entrega.",
-                          "Cliente chama no WhatsApp → fecha pedido na Vitrine com Pix (0% por pedido).",
+                          "Cliente chama no WhatsApp → fecha pedido No MyStore com Pix (0% por pedido).",
                         ],
                         highlight: true,
                       },

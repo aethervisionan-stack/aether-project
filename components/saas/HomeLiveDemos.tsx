@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -25,7 +25,7 @@ export function HomeLiveDemos() {
             Veja lojas reais por nicho — edite ao vivo
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
-            Abra a vitrine HD, teste o cardápio e troque fotos, nomes e
+            Abra o MyStore HD, teste o cardápio e troque fotos, nomes e
             descrições ao vivo. Depois monte a sua.
           </p>
         </div>

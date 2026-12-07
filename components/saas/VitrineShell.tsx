@@ -47,7 +47,7 @@ export const vt = {
 export type VitrineNavId = "criar" | "painel" | "afiliados";
 
 const NAV: { id: VitrineNavId; href: string; label: string }[] = [
-  { id: "criar", href: "/", label: "Vitrine" },
+  { id: "criar", href: "/", label: "MyStore" },
   { id: "painel", href: "/painel", label: "Área do Cliente" },
   { id: "afiliados", href: "/parceiros", label: "Parceiros" },
 ];
@@ -106,7 +106,7 @@ export function VitrineShellHeader({
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           <nav
-            aria-label="Navegação Vitrine"
+            aria-label="Navegação MyStore"
             className="flex items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1"
           >
             {NAV.map((item) => {
@@ -154,10 +154,10 @@ export function VitrineShellFooter() {
           <div className="space-y-2">
             <VitrineLogo size="sm" href="/" />
             <p className="text-[12px] leading-relaxed text-zinc-500">
-              © {year} V I T R I N E
+              © {year} M Y S T O R E
             </p>
             <p className="text-[12px] leading-relaxed text-zinc-500">
-              Razão social: Guilherme Camilo da Silva
+              Razão social: GUILHERME CAMILO DA SILVA
             </p>
             <p className="text-[12px] leading-relaxed text-zinc-500">
               CNPJ 58.581.666/0001-60

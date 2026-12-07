@@ -7,7 +7,7 @@ export const AJUDA = {
   tipoDominio:
     "Escolha o endereço grátis incluso (subdomínio) ou o domínio oficial .com.br exclusivo com registro de 1 ano.",
   siteVitrineVsLoja:
-    "No Site Vitrine o cliente escolhe e finaliza o pedido conversando com você no WhatsApp. Na Loja Completa ele paga direto no site via Pix e você já recebe o pedido pago.",
+    "No Site Catálogo o cliente escolhe e finaliza o pedido conversando com você no WhatsApp. Na Loja Completa ele paga direto no site via Pix e você já recebe o pedido pago.",
   chavePixCarteira:
     "É onde o dinheiro das suas vendas cai direto na sua conta bancária, sem passar pela nossa mão.",
   entrega99:

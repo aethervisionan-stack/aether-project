@@ -139,10 +139,16 @@ export async function createConnectExpressAccount(
   }
 
   const stripeClient = getStripe();
+  // Accounts v2-compatible create: no legacy `type`. Express dashboard +
+  // platform-owned fees; Stripe as losses collector (Managed Risk / live platforms).
   const account = await stripeClient.accounts.create({
-    type: "express",
     country: "BR",
     email,
+    controller: {
+      stripe_dashboard: { type: "express" },
+      fees: { payer: "application" },
+      losses: { payments: "stripe" },
+    },
     capabilities: {
       card_payments: { requested: true },
       transfers: { requested: true },
@@ -150,11 +156,11 @@ export async function createConnectExpressAccount(
     business_type: "individual",
     business_profile: {
       name: (input.businessName || "").trim() || undefined,
-      product_description: "Vendas da loja local (Vitrine)",
+      product_description: "Vendas da loja local (MyStore)",
     },
     metadata: {
       siteId: String(input.siteId || "").trim(),
-      origem: "vitrine_connect",
+      origem: "mystore_connect",
     },
   });
 

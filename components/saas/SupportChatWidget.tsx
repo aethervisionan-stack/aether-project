@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Loader2, MessageCircle, Pause, Send, Volume2, X } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -31,7 +31,7 @@ type StoredState = {
 };
 
 const WELCOME =
-  "Olá! Sou o assistente da Vitrine. Posso explicar Site vs Loja, preços (R$ 100 subdomínio ou R$ 300 .com.br + R$ 70/mês após 30 dias), Pix sem comissão e entrega 99.";
+  "Olá! Sou o assistente MyStore. Posso explicar Site vs Loja, preços (R$ 100 subdomínio ou R$ 300 .com.br + R$ 70/mês após 30 dias), Pix sem comissão e entrega 99.";
 
 function loadStored(): SupportChatMessage[] {
   if (typeof window === "undefined") return [];
@@ -461,11 +461,11 @@ export function SupportChatWidget() {
         <div
           className="pointer-events-auto flex w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0B1220] shadow-[0_24px_80px_-24px_rgba(0,0,0,0.75)]"
           role="dialog"
-          aria-label="Assistente Vitrine"
+          aria-label="Assistente MyStore"
         >
           <header className="flex items-center justify-between gap-2 border-b border-white/10 bg-gradient-to-r from-blue-600/30 to-emerald-500/20 px-4 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white">Assistente Vitrine</p>
+              <p className="text-sm font-semibold text-white">Assistente MyStore</p>
               <p className="text-[11px] text-slate-300">Vendas & suporte · pt-BR</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -594,7 +594,7 @@ export function SupportChatWidget() {
 
       <button
         type="button"
-        aria-label={open ? "Fechar assistente" : "Abrir assistente Vitrine"}
+        aria-label={open ? "Fechar assistente" : "Abrir Assistente MyStore"}
         onClick={() => {
           if (open) {
             closeChat();

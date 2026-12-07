@@ -8,6 +8,8 @@ type PreviaStickyCtaBarProps = {
   publishLabel: string;
   publishing?: boolean;
   showCustomize?: boolean;
+  /** Beauty niches: "Editar Serviços"; food: "Editar Cardápio" */
+  editLabel?: string;
   onCustomize?: () => void;
   onPublish: () => void;
   accent?: string;
@@ -23,6 +25,7 @@ export function PreviaStickyCtaBar({
   publishLabel,
   publishing = false,
   showCustomize = false,
+  editLabel = "Editar Cardápio",
   onCustomize,
   onPublish,
   accent,
@@ -109,9 +112,7 @@ export function PreviaStickyCtaBar({
               className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-[#FAFAFA] px-3 py-1.5 text-left text-[12px] font-semibold leading-snug text-[#18181B] transition hover:bg-white sm:w-auto sm:whitespace-normal"
             >
               <Pencil className="size-3.5 shrink-0" aria-hidden />
-              <span className="break-words">
-                Editar Cardápio
-              </span>
+              <span className="break-words">{editLabel}</span>
             </button>
           ) : null}
           <button
