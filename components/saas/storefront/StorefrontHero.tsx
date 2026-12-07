@@ -124,7 +124,7 @@ export function StorefrontHero({
           <img
             src={photoUrl}
             alt={`${nomeEmpresa} — capa`}
-            className="absolute inset-0 h-full w-full scale-105 object-cover motion-safe:animate-[previa-kenburns_18s_ease-in-out_infinite_alternate]"
+            className="absolute inset-0 h-full w-full scale-105 object-cover motion-safe:animate-[previa-kenburns_22s_ease-in-out_infinite_alternate]"
             onError={() => setPhotoUrl(NICHE_PHOTO_PLACEHOLDER)}
           />
         ) : (

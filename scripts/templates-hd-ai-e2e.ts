@@ -35,9 +35,9 @@ function fail(id: string, detail: string) {
   for (const id of ids) {
     const pack = getNichePhotoPack(id);
     const photos = photosForPreviaNicho(id);
-    if (!pack.heroUrl.includes("w=2400")) {
+    if (!/w=(2400|2560)/.test(pack.heroUrl)) {
       ok = false;
-      fail("N1", `${id} hero not HD w=2400`);
+      fail("N1", `${id} hero not HD w=2400/2560`);
       break;
     }
     if (photos.items.length < 4) {
@@ -127,17 +127,22 @@ function fail(id: string, detail: string) {
   }
 }
 
-// N5: AI photo route exists
+// N5: editor is upload-only (no 4K AI generate/transform UI)
 {
-  const route = fs.readFileSync("app/api/ia/gerar-foto-produto/route.ts", "utf8");
+  const editor = fs.readFileSync("components/saas/TestDriveEditor.tsx", "utf8");
+  const organizer = fs.readFileSync(
+    "components/saas/CategoryOrganizer.tsx",
+    "utf8",
+  );
   if (
-    route.includes("gerarFotoPratoIa") &&
-    route.includes("nome") &&
-    route.includes("nicho")
+    !editor.includes("MelhorarFotoStudio") &&
+    !editor.includes("Gerar Foto 4K") &&
+    !organizer.includes("MelhorarFotoStudio") &&
+    editor.includes("catalogoImagem_")
   ) {
-    pass("N5", "POST /api/ia/gerar-foto-produto wired");
+    pass("N5", "Test Drive / organizer: upload-only photos (no 4K AI UI)");
   } else {
-    fail("N5", "gerar-foto-produto incomplete");
+    fail("N5", "4K AI photo UI still present in editor");
   }
 }
 
@@ -174,19 +179,24 @@ function fail(id: string, detail: string) {
   }
 }
 
-// N9: parceiros UI no Ctrl+A/U paste
+// N9: parceiros UI opens edit mode + text-only niches
 {
   const ui = fs.readFileSync("components/saas/AfiliadosClient.tsx", "utf8");
+  const chips = fs.readFileSync("lib/saas/nicho-chips.ts", "utf8");
   if (
     ui.includes("Criar Site Modelo") &&
     ui.includes("Editar Cardápio") &&
+    ui.includes("withEditarParam") &&
+    ui.includes("Modelos por nicho") &&
+    chips.includes("NICHO_CHIP_GROUP_ORDER") &&
+    !chips.includes("🍔") &&
     !ui.includes("Ctrl+A") &&
     !ui.includes("Ctrl+U") &&
     !ui.includes("Clonar URL")
   ) {
-    pass("N9", "parceiros UI: modelo + editar, no scrape paste");
+    pass("N9", "parceiros UI: edit mode + text niches, no scrape");
   } else {
-    fail("N9", "parceiros UI still has scrape paste or missing CTAs");
+    fail("N9", "parceiros UI missing edit/nicho polish or still scrapes");
   }
 }
 

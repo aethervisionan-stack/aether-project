@@ -9,10 +9,6 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  MelhorarFotoStudio,
-  dataUrlToFile,
-} from "@/components/saas/MelhorarFotoStudio";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
   normalizeCatalogo,
@@ -104,6 +100,7 @@ export function TestDriveEditor({
   const [nome, setNome] = useState(site.nome_empresa);
   const [slogan, setSlogan] = useState(content.subheadline || "");
   const [whatsapp, setWhatsapp] = useState(site.whatsapp || "");
+  const [cidade, setCidade] = useState(site.cidade || "");
   const [paleta, setPaleta] = useState<PaletaPreset>(
     content.paletaPreset || "vermelho_apetite",
   );
@@ -134,6 +131,7 @@ export function TestDriveEditor({
     setNome(site.nome_empresa);
     setSlogan(content.subheadline || "");
     setWhatsapp(site.whatsapp || "");
+    setCidade(site.cidade || "");
     setPaleta(content.paletaPreset || "vermelho_apetite");
     setLogoPreview((site.imagens_urls || [])[0] || "");
     setBannerPreview(
@@ -226,7 +224,8 @@ export function TestDriveEditor({
           : { primary: content.corPrimaria, secondary: content.corSecundaria };
 
       const catalogo = draftsToCatalog(items);
-      const conteudo_json: Partial<ConteudoSite> = {
+      const conteudo_json: ConteudoSite = {
+        ...content,
         headline: nome.trim() || site.nome_empresa,
         subheadline: slogan.trim(),
         paletaPreset: paleta,
@@ -239,12 +238,13 @@ export function TestDriveEditor({
         hero_video_url: heroVideoUrl.trim(),
         previa_slug: content.previa_slug || routeSlug,
         is_previa: true,
+        nicho: content.nicho,
       };
 
       const form = new FormData();
       form.set("nome_empresa", nome.trim() || site.nome_empresa);
       form.set("whatsapp", whatsapp.trim());
-      form.set("cidade", site.cidade || "");
+      form.set("cidade", cidade.trim() || site.cidade || "");
       form.set("conteudo_json", JSON.stringify(conteudo_json));
       form.set("catalogo", JSON.stringify(catalogo));
       form.set(
@@ -354,6 +354,16 @@ export function TestDriveEditor({
                     onChange={(e) => setWhatsapp(e.target.value)}
                     inputMode="tel"
                     placeholder="11999999999"
+                    className="mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
+                  />
+                </label>
+                <label className="block text-[12px] font-medium text-zinc-500">
+                  Cidade
+                  <input
+                    value={cidade}
+                    onChange={(e) => setCidade(e.target.value)}
+                    placeholder="Ex.: Campinas, SP"
+                    autoComplete="address-level2"
                     className="mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
                   />
                 </label>
@@ -602,34 +612,8 @@ export function TestDriveEditor({
                             />
                           </label>
                           <p className="text-[11px] font-medium text-zinc-400">
-                            Foto do item · Estúdio 4K
+                            Toque na miniatura para enviar foto do item
                           </p>
-                          <MelhorarFotoStudio
-                            compact
-                            imageSrc={item.photoUrl || null}
-                            dishName={item.nome}
-                            category={item.categoria}
-                            descricao={item.descricao}
-                            nicho={String(content.nicho || "").trim() || undefined}
-                            disabled={saving}
-                            onApply={(dataUrl) => {
-                              const file = dataUrlToFile(
-                                dataUrl,
-                                `item-${item.id || index}-4k.jpg`,
-                              );
-                              setItems((prev) =>
-                                prev.map((row, i) =>
-                                  i === index
-                                    ? {
-                                        ...row,
-                                        photoUrl: dataUrl,
-                                        photoFile: file,
-                                      }
-                                    : row,
-                                ),
-                              );
-                            }}
-                          />
                         </div>
                         <button
                           type="button"

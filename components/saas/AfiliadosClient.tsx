@@ -101,7 +101,13 @@ import {
   parseNichoPreviaId,
   type NichoPreviaId,
 } from "@/lib/saas/previas";
-import { NICHO_CHIPS, nichoChipById } from "@/lib/saas/nicho-chips";
+import {
+  NICHO_CHIPS,
+  NICHO_CHIP_GROUP_LABELS,
+  NICHO_CHIP_GROUP_ORDER,
+  nichoChipById,
+  withEditarParam,
+} from "@/lib/saas/nicho-chips";
 import {
   PALETAS_ALTA_CONVERSAO,
   type PaletaPreset,
@@ -1094,6 +1100,31 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     return `${origin}${raw.startsWith("/") ? raw : `/${raw}`}`;
   }
 
+  function editMenuLink(path: string) {
+    return withEditarParam(absoluteLink(path));
+  }
+
+  function missingPreviaFields(): string[] {
+    const missing: string[] = [];
+    if (previaNome.trim().length < 2) missing.push("Nome da loja");
+    if (previaChipId === "outro" && previaNichoOutro.trim().length < 2) {
+      missing.push("Nicho (texto livre)");
+    } else if (!previaNicho) {
+      missing.push("Nicho");
+    }
+    if (previaCidade.trim().length < 2) missing.push("Cidade");
+    return missing;
+  }
+
+  function alertMissingPreviaFields(): boolean {
+    const missing = missingPreviaFields();
+    if (!missing.length) return false;
+    window.alert(
+      `Preencha os campos obrigatórios antes de gerar a prévia:\n• ${missing.join("\n• ")}`,
+    );
+    return true;
+  }
+
   const hunterClientKey = useCallback((c: RadarCliente, idx: number) => {
     return `${c.nome}-${c.latitude ?? "x"}-${c.longitude ?? "y"}-${idx}`;
   }, []);
@@ -1355,6 +1386,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   }
 
   async function criarPreviaRapida() {
+    if (alertMissingPreviaFields()) return;
     setPreviaCreating(true);
     setError(null);
     setNotice(null);
@@ -2349,8 +2381,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       },
                       {
                         n: "2",
-                        title: "Feche com Test Drive + Estúdio 4K",
-                        body: `Mostre a prévia, personalize fotos em 4K e publique a loja oficial (${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês).`,
+                        title: "Feche com Test Drive + upload de fotos",
+                        body: `Mostre a prévia, ajuste o cardápio com fotos enviadas e publique a loja oficial (${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês).`,
                         cta: () => goSection("estudio"),
                         ctaLabel: "Ver treinamento",
                       },
@@ -2432,28 +2464,40 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </label>
                     <div>
                       <p className="text-[13px] text-zinc-500">Nicho</p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {NICHO_CHIPS.map((chip) => {
-                          const selected = previaChipId === chip.id;
+                      <div className="mt-1.5 space-y-3">
+                        {NICHO_CHIP_GROUP_ORDER.map((group) => {
+                          const chips = NICHO_CHIPS.filter((c) => c.group === group);
+                          if (!chips.length) return null;
                           return (
-                            <button
-                              key={chip.id}
-                              type="button"
-                              onClick={() => {
-                                setPreviaChipId(chip.id);
-                                if (chip.id === "outro") return;
-                                setPreviaNicho(chip.id as NichoPreviaId);
-                                setPreviaNichoOutro("");
-                              }}
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium transition ${
-                                selected
-                                  ? "bg-[#18181B] text-white"
-                                  : "bg-[#F5F5F7] text-zinc-700 hover:bg-zinc-200"
-                              }`}
-                            >
-                              <span aria-hidden>{chip.icon}</span>
-                              {chip.label}
-                            </button>
+                            <div key={`manual-${group}`}>
+                              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                                {NICHO_CHIP_GROUP_LABELS[group]}
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {chips.map((chip) => {
+                                  const selected = previaChipId === chip.id;
+                                  return (
+                                    <button
+                                      key={chip.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setPreviaChipId(chip.id);
+                                        if (chip.id === "outro") return;
+                                        setPreviaNicho(chip.id as NichoPreviaId);
+                                        setPreviaNichoOutro("");
+                                      }}
+                                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-medium transition ${
+                                        selected
+                                          ? "bg-[#18181B] text-white"
+                                          : "bg-[#F5F5F7] text-zinc-700 hover:bg-zinc-200"
+                                      }`}
+                                    >
+                                      {chip.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           );
                         })}
                       </div>
@@ -2472,7 +2516,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       ) : null}
                     </div>
                     <label className="block text-[13px] text-zinc-500">
-                      Cidade
+                      Cidade *
                       <input
                         value={previaCidade}
                         onChange={(e) => setPreviaCidade(e.target.value)}
@@ -2485,8 +2529,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
                   <button
                     type="button"
-                    disabled={previaCreating || previaNome.trim().length < 2}
+                    disabled={previaCreating}
                     onClick={() => {
+                      if (alertMissingPreviaFields()) return;
                       setLastPrevia(null);
                       setPreviaModalOpen(true);
                     }}
@@ -2501,7 +2546,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     ) : (
                       <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
                     )}
-                    Gerar prévia
+                    Gerar Prévia
                   </button>
                 </div>
               </section>
@@ -2751,7 +2796,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 ) : (
                                   <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
                                 )}
-                                ⚡ Criar Site Modelo + WhatsApp
+                                Criar Site Modelo + WhatsApp
                               </button>
                             </div>
                           </li>
@@ -2945,32 +2990,46 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </div>
 
                   <div className="mt-3">
-                    <p className="text-[13px] text-zinc-500">Nicho</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {NICHO_CHIPS.map((chip) => {
-                        const selected = concNichoChipId === chip.id;
+                    <p className="text-[13px] text-zinc-500">
+                      Modelos por nicho
+                    </p>
+                    <div className="mt-1.5 space-y-3 rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 p-3">
+                      {NICHO_CHIP_GROUP_ORDER.map((group) => {
+                        const chips = NICHO_CHIPS.filter((c) => c.group === group);
+                        if (!chips.length) return null;
                         return (
-                          <button
-                            key={`conc-${chip.id}`}
-                            type="button"
-                            onClick={() => {
-                              setConcNichoChipId(chip.id);
-                              if (chip.id === "outro") {
-                                setConcNicho(concNichoOutro || "");
-                                return;
-                              }
-                              setConcNicho(chip.hunterQuery || chip.label);
-                              setConcNichoOutro("");
-                            }}
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium transition ${
-                              selected
-                                ? "bg-[#18181B] text-white"
-                                : "bg-[#F5F5F7] text-zinc-700 hover:bg-zinc-200"
-                            }`}
-                          >
-                            <span aria-hidden>{chip.icon}</span>
-                            {chip.label}
-                          </button>
+                          <div key={`hunter-${group}`}>
+                            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                              {NICHO_CHIP_GROUP_LABELS[group]}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {chips.map((chip) => {
+                                const selected = concNichoChipId === chip.id;
+                                return (
+                                  <button
+                                    key={`conc-${chip.id}`}
+                                    type="button"
+                                    onClick={() => {
+                                      setConcNichoChipId(chip.id);
+                                      if (chip.id === "outro") {
+                                        setConcNicho(concNichoOutro || "");
+                                        return;
+                                      }
+                                      setConcNicho(chip.hunterQuery || chip.label);
+                                      setConcNichoOutro("");
+                                    }}
+                                    className={`inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-medium transition ${
+                                      selected
+                                        ? "bg-[#18181B] text-white"
+                                        : "bg-white text-zinc-700 ring-1 ring-zinc-200/80 hover:bg-zinc-50"
+                                    }`}
+                                  >
+                                    {chip.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         );
                       })}
                     </div>
@@ -3013,18 +3072,19 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
                   <div className="mt-4 rounded-xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-600">
                     <p className="font-semibold text-zinc-900">
-                      Site modelo HD/4K · sem scraping
+                      Site modelo HD · sem scraping
                     </p>
                     <p className="mt-1">
                       Escolha o nicho acima, rode o scan e use{" "}
                       <strong className="font-semibold text-zinc-800">
-                        ⚡ Criar Site Modelo
+                        Criar Site Modelo
                       </strong>{" "}
                       +{" "}
                       <strong className="font-semibold text-zinc-800">
                         Editar Cardápio
                       </strong>{" "}
-                      na prévia. Fotos e copy únicos por nicho (beleza = serviços).
+                      (abre o editor completo). Fotos e copy únicos por nicho
+                      (beleza = serviços).
                     </p>
                   </div>
 
@@ -3056,7 +3116,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         <div className="flex flex-wrap items-center gap-2">
                           {[
                             { n: 1 as const, label: "1 · Template nicho" },
-                            { n: 2 as const, label: "2 · Fotos HD/4K" },
+                            { n: 2 as const, label: "2 · Fotos HD" },
                             { n: 3 as const, label: "3 · Site pronto" },
                           ].map((s) => (
                             <span
@@ -3185,13 +3245,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 aria-hidden
                               />
                             )}
-                            ⚡ Criar Site Modelo
+                            Criar Site Modelo
                           </button>
                           {cloneModal &&
                           concCloneKey === null &&
                           cloneModal.nomeEmpresa === opp.nome ? (
                             <a
-                              href={cloneModal.previewUrl}
+                              href={editMenuLink(cloneModal.previewUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className={`mt-2 w-full ${btnGhost}`}
@@ -3199,10 +3259,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               Editar Cardápio
                             </a>
                           ) : null}
-                          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-700">
-                            <span aria-hidden>
-                              {nichoChipById(concNichoChipId)?.icon || "✏️"}
-                            </span>
+                          <span className="mt-2 inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-700">
                             {nichoChipById(concNichoChipId)?.label ||
                               concNicho ||
                               "Nicho"}
@@ -3246,7 +3303,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       Escolha país + nicho e rode o scan profundo
                     </p>
                     <p className="max-w-md text-[13px] text-zinc-500">
-                      Escolha o nicho, rode o scan e toque em ⚡ Criar Site Modelo.
+                      Escolha o nicho, rode o scan e toque em Criar Site Modelo.
                     </p>
                   </div>
                 )}
@@ -3350,7 +3407,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           Copiar mensagem
                         </button>
                         <a
-                          href={cloneModal.previewUrl}
+                          href={editMenuLink(cloneModal.previewUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className={btnGhost}
@@ -3993,6 +4050,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               <Eye className="size-3.5" strokeWidth={1.5} aria-hidden />
                               Visualizar
                             </Link>
+                            <a
+                              href={editMenuLink(p.link_previa)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                            >
+                              Editar Cardápio
+                            </a>
                             <Link
                               href={p.link_wizard}
                               className="inline-flex min-h-9 items-center gap-1 rounded-full bg-zinc-900 px-3 text-[12px] font-medium text-white"
@@ -5033,13 +5098,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 className="mt-5 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (alertMissingPreviaFields()) return;
                   void criarPreviaRapida();
                 }}
               >
                 <label className="block space-y-1.5">
                   <span className={labelMuted}>Nome *</span>
                   <input
-                    required
                     value={previaNome}
                     onChange={(e) => setPreviaNome(e.target.value)}
                     className={inputApple}
@@ -5105,17 +5170,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   />
                 </label>
                 <label className="block space-y-1.5">
-                  <span className={labelMuted}>Cidade (opcional)</span>
+                  <span className={labelMuted}>Cidade *</span>
                   <input
                     value={previaCidade}
                     onChange={(e) => setPreviaCidade(e.target.value)}
                     className={inputApple}
                     placeholder="São Paulo"
+                    required
                   />
                 </label>
                 <button
                   type="submit"
-                  disabled={previaCreating || previaNome.trim().length < 2}
+                  disabled={previaCreating}
                   className={`w-full ${btnDark}`}
                 >
                   {previaCreating ? (
@@ -5123,7 +5189,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   ) : (
                     <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
                   )}
-                  Gerar prévia
+                  Gerar Prévia
                 </button>
               </form>
             )}

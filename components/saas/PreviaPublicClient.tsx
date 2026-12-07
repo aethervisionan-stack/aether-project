@@ -114,6 +114,13 @@ export function PreviaPublicClient({
   const [editorOpen, setEditorOpen] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
 
+  useEffect(() => {
+    const editar = String(search.get("editar") || "").trim().toLowerCase();
+    if (editar === "1" || editar === "true" || editar === "sim") {
+      setEditorOpen(true);
+    }
+  }, [search]);
+
   const content = useMemo(
     () =>
       withContentDefaults(site.conteudo_json, {

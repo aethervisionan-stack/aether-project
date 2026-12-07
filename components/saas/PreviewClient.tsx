@@ -103,6 +103,13 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   }, [saveToast]);
 
   useEffect(() => {
+    const editar = String(search.get("editar") || "").trim().toLowerCase();
+    if (editar === "1" || editar === "true" || editar === "sim") {
+      setTestDriveOpen(true);
+    }
+  }, [search]);
+
+  useEffect(() => {
     try {
       const supabase = createSupabaseBrowserClient();
       void supabase.auth.getSession().then(({ data }) => {

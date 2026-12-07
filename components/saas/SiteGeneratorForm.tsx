@@ -53,6 +53,9 @@ import {
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import { AjudaLabel } from "@/components/saas/AjudaTooltip";
+import { vt } from "@/components/saas/VitrineShell";
+
+const VITRINE_DEFAULT_LOGO_PATH = "/logo.png";
 import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
@@ -401,16 +404,30 @@ export function SiteGeneratorForm() {
         whatsapp.trim() &&
         cidade.trim() &&
         slugOk &&
-        logo &&
         chavePix.trim(),
     );
   }
 
+  async function resolveExpressLogo(): Promise<PreviewImage> {
+    if (logo) return logo;
+    const res = await fetch(VITRINE_DEFAULT_LOGO_PATH);
+    if (!res.ok) {
+      throw new Error("Logo padrão Vitrine indisponível. Envie uma logo.");
+    }
+    const blob = await res.blob();
+    const file = new File([blob], "vitrine-logo.png", {
+      type: blob.type || "image/png",
+    });
+    return {
+      id: "vitrine-default-logo",
+      file,
+      url: URL.createObjectURL(file),
+    };
+  }
+
   async function submitExpress() {
-    if (!logo) return;
     if (!canSubmitExpress()) {
-      if (!logo) setError("Envie a logo da empresa.");
-      else if (tipoDominio === "dominio_proprio" && checkingDomain)
+      if (tipoDominio === "dominio_proprio" && checkingDomain)
         setError("Aguarde a verificação do domínio no Registro.br.");
       else if (tipoDominio === "dominio_proprio" && !domainOk)
         setError(
@@ -426,6 +443,7 @@ export function SiteGeneratorForm() {
     setError(null);
     setLoading(true);
     try {
+      const resolvedLogo = await resolveExpressLogo();
       const autoDesc =
         descricao.trim() ||
         `Delivery de ${nomeEmpresa.trim()} em ${cidade.trim()} — pedidos rápidos pelo cardápio digital.`;
@@ -473,7 +491,7 @@ export function SiteGeneratorForm() {
             })),
         ),
       );
-      form.append("imagens", logo.file);
+      form.append("imagens", resolvedLogo.file);
       const named = catalogDrafts.filter((d) => d.nome.trim());
       for (let index = 0; index < named.length; index++) {
         const draft = named[index];
@@ -623,20 +641,20 @@ export function SiteGeneratorForm() {
 
   const loadingBlock = loading ? (
     <div
-      className="mb-5 rounded-2xl border border-slate-200/80 bg-slate-50 p-4"
+      className="mb-5 rounded-2xl border border-zinc-200/80 bg-zinc-50 p-4"
       role="status"
     >
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-slate-800">
+        <p className="text-sm font-medium text-zinc-800">
           {LOADING_STEPS[loadingStep]}
         </p>
-        <span className="text-xs tabular-nums text-slate-500">
+        <span className="text-xs tabular-nums text-zinc-500">
           {Math.round(progress)}%
         </span>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-slate-200">
+      <div className="h-1 overflow-hidden rounded-full bg-zinc-200">
         <div
-          className="h-full rounded-full bg-slate-900 transition-[width] duration-500"
+          className="h-full rounded-full bg-zinc-900 transition-[width] duration-500"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -645,8 +663,13 @@ export function SiteGeneratorForm() {
 
   const logoUploader = (
     <div>
-      <p className="mb-2 text-sm font-medium text-slate-700">
-        Logo <span className="text-red-500">*</span>
+      <p className="mb-2 text-sm font-medium text-zinc-700">
+        Logo{" "}
+        {creationMode === "express" ? (
+          <span className="font-normal text-zinc-400">(opcional)</span>
+        ) : (
+          <span className="text-red-500">*</span>
+        )}
       </p>
       <input
         ref={logoRef}
@@ -665,7 +688,7 @@ export function SiteGeneratorForm() {
         type="button"
         disabled={loading}
         onClick={() => logoRef.current?.click()}
-        className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-8 text-sm text-slate-600"
+        className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 bg-white px-4 py-8 text-sm text-zinc-600"
       >
         {logo ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -674,14 +697,30 @@ export function SiteGeneratorForm() {
             alt="Logo"
             className="size-24 rounded-2xl object-cover shadow-sm"
           />
+        ) : creationMode === "express" ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={VITRINE_DEFAULT_LOGO_PATH}
+            alt="Logo Vitrine padrão"
+            className="size-24 rounded-2xl object-contain bg-[#F5F5F7] p-3 shadow-sm"
+          />
         ) : (
-          <ImagePlus className="size-8 text-slate-400" />
+          <ImagePlus className="size-8 text-zinc-400" />
         )}
-        <span className="font-semibold text-slate-900">
-          {logo ? "Trocar logo" : "Enviar logo"}
+        <span className="font-semibold text-zinc-900">
+          {logo
+            ? "Trocar logo"
+            : creationMode === "express"
+              ? "Usar logo Vitrine (ou enviar a sua)"
+              : "Enviar logo"}
         </span>
+        {!logo && creationMode === "express" ? (
+          <span className="text-xs text-zinc-400">
+            Sem upload, usamos a marca Vitrine automaticamente.
+          </span>
+        ) : null}
         {extracting && creationMode !== "express" && (
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-zinc-400">
             Lendo as cores da logo…
           </span>
         )}
@@ -718,12 +757,12 @@ export function SiteGeneratorForm() {
         </div>
       </div>
     ) : (
-      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+      <div className="space-y-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4">
         <div>
-          <p className="text-sm font-semibold text-slate-900">
+          <p className="text-sm font-semibold text-zinc-900">
             Salve na Área do Cliente
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-zinc-500">
             Entre agora para vincular o site à sua conta — ou faça o claim
             depois em /preview.
           </p>
@@ -746,10 +785,10 @@ export function SiteGeneratorForm() {
     return (
       <div className="flex min-h-[22rem] flex-col gap-5">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
             Como deseja criar?
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-zinc-500">
             Escolha o caminho em 1 clique — Express ou personalização completa.
           </p>
         </div>
@@ -774,16 +813,16 @@ export function SiteGeneratorForm() {
           <button
             type="button"
             onClick={() => pickCreationMode("personalizada")}
-            className="rounded-2xl border border-slate-200/80 bg-slate-50/80 px-5 py-5 text-left transition hover:border-slate-300 hover:bg-white"
+            className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 px-5 py-5 text-left transition hover:border-zinc-300 hover:bg-white"
           >
-            <span className="mb-2 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <span className="mb-2 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
               <Wand2 className="size-3.5" aria-hidden />
               Completo
             </span>
-            <span className="block text-lg font-semibold tracking-tight text-slate-900">
+            <span className="block text-lg font-semibold tracking-tight text-zinc-900">
               Criação Personalizada
             </span>
-            <span className="mt-1 block text-sm text-slate-500">
+            <span className="mt-1 block text-sm text-zinc-500">
               Fluxo atual com modelo, identidade, paleta, estilo e cardápio
               organizado.
             </span>
@@ -804,15 +843,15 @@ export function SiteGeneratorForm() {
       >
         <div className="mb-5 flex items-start justify-between gap-3">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
               <Utensils className="size-3.5" aria-hidden />
-              Modo Express · Estilo iFood
+              Modo Express · Vitrine
             </p>
-            <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">
+            <h2 className="mt-1 text-xl font-semibold tracking-tight text-zinc-900">
               Loja delivery em 1 minuto
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Sem personalização de cores — visual neutro pronto para pedidos.
+            <p className={`mt-1 ${vt.subtitle}`}>
+              Visual limpo pronto para pedidos — logo Vitrine se você não enviar a sua.
             </p>
           </div>
           <button
@@ -822,7 +861,7 @@ export function SiteGeneratorForm() {
               setError(null);
               setCreationMode(null);
             }}
-            className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50"
+            className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-500 hover:bg-zinc-50"
           >
             Trocar modo
           </button>
@@ -920,11 +959,11 @@ export function SiteGeneratorForm() {
             />
           </Field>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
-            <p className="text-sm font-semibold text-slate-900">
+          <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-4">
+            <p className="text-sm font-semibold text-zinc-900">
               Dados Asaas (opcional agora)
             </p>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-zinc-500">
               CPF/CNPJ e e-mail do lojista para Pix com split — pode completar
               depois no painel.
             </p>
@@ -974,7 +1013,7 @@ export function SiteGeneratorForm() {
                 setError(null);
                 void submit();
               }}
-              className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 disabled:opacity-50"
+              className="mt-3 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-bold text-zinc-900 disabled:opacity-50"
             >
               Conectar Conta Bancária (Stripe Connect)
             </button>
@@ -983,10 +1022,10 @@ export function SiteGeneratorForm() {
           <div>
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-zinc-900">
                   Cardápio rápido
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-zinc-500">
                   Nome, descrição e valor. Foto e categoria opcionais (padrão:
                   Destaques).
                 </p>
@@ -1007,7 +1046,7 @@ export function SiteGeneratorForm() {
                     },
                   ])
                 }
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 shadow-sm"
               >
                 <Plus className="size-3.5" aria-hidden />
                 Item
@@ -1049,7 +1088,7 @@ export function SiteGeneratorForm() {
             />
             <div className="space-y-3">
               {catalogDrafts.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-sm text-slate-500">
+                <p className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/60 px-4 py-6 text-center text-sm text-zinc-500">
                   Nenhum item ainda — adicione pelo menos um se quiser cardápio
                   na prévia (opcional).
                 </p>
@@ -1057,7 +1096,7 @@ export function SiteGeneratorForm() {
               {catalogDrafts.map((draft, index) => (
                 <div
                   key={`express-item-${index}`}
-                  className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+                  className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm"
                 >
                   <div className="flex items-start gap-3">
                     <button
@@ -1067,7 +1106,7 @@ export function SiteGeneratorForm() {
                         setExpressPhotoTarget(index);
                         expressItemPhotoRef.current?.click();
                       }}
-                      className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50"
+                      className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-zinc-50"
                     >
                       {draft.imagemPreviewUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -1077,7 +1116,7 @@ export function SiteGeneratorForm() {
                           className="size-full object-cover"
                         />
                       ) : (
-                        <ImagePlus className="size-5 text-slate-400" />
+                        <ImagePlus className="size-5 text-zinc-400" />
                       )}
                     </button>
                     <div className="min-w-0 flex-1 space-y-2">
@@ -1158,7 +1197,7 @@ export function SiteGeneratorForm() {
                           return next;
                         });
                       }}
-                      className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      className="rounded-lg p-2 text-zinc-400 hover:bg-red-50 hover:text-red-600"
                       aria-label="Remover item"
                     >
                       <Trash2 className="size-4" aria-hidden />
@@ -1181,7 +1220,7 @@ export function SiteGeneratorForm() {
           </p>
         )}
 
-        <div className="sticky bottom-0 -mx-1 mt-8 border-t border-slate-100 bg-white/95 pt-4 backdrop-blur">
+        <div className="sticky bottom-0 -mx-1 mt-8 border-t border-zinc-100 bg-white/95 pt-4 backdrop-blur">
           <button
             type="submit"
             disabled={loading || !canSubmitExpress()}
@@ -1220,7 +1259,7 @@ export function SiteGeneratorForm() {
           </p>
         ) : null}
         <div className="mb-3 flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-zinc-500">
             Passo {step} de 4 · {STEPS[step - 1].label}
           </p>
           <div className="flex items-center gap-2">
@@ -1233,18 +1272,18 @@ export function SiteGeneratorForm() {
                 setModoDetalhada(false);
                 setStep(1);
               }}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+              className="text-xs font-semibold text-zinc-500 hover:text-zinc-800"
             >
               Trocar modo
             </button>
-            <p className="text-xs tabular-nums text-slate-400">
+            <p className="text-xs tabular-nums text-zinc-400">
               {Math.round(progressPct)}%
             </p>
           </div>
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
           <div
-            className="h-full rounded-full bg-slate-900 transition-[width] duration-500 ease-out"
+            className="h-full rounded-full bg-zinc-900 transition-[width] duration-500 ease-out"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -1256,12 +1295,12 @@ export function SiteGeneratorForm() {
         {step === 1 && (
           <>
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-slate-900">
+              <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
                 <AjudaLabel texto={AJUDA.siteVitrineVsLoja} light>
                   Site Vitrine vs. Loja Completa
                 </AjudaLabel>
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-zinc-500">
                 Escolha o tipo de presença e o estilo visual.
               </p>
             </div>
@@ -1281,19 +1320,19 @@ export function SiteGeneratorForm() {
                     aria-pressed={selected}
                     className={`relative rounded-2xl border px-5 py-5 text-left transition ${
                       selected
-                        ? "border-slate-900 bg-white shadow-sm"
-                        : "border-slate-200/80 bg-slate-50/80 hover:border-slate-300"
+                        ? "border-zinc-900 bg-white shadow-sm"
+                        : "border-zinc-200/80 bg-zinc-50/80 hover:border-zinc-300"
                     }`}
                   >
                     {t.id === "loja" && (
-                      <span className="absolute right-4 top-4 rounded-full bg-slate-900 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">
+                      <span className="absolute right-4 top-4 rounded-full bg-zinc-900 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">
                         Ideal para delivery
                       </span>
                     )}
-                    <span className="block text-lg font-semibold text-slate-900">
+                    <span className="block text-lg font-semibold text-zinc-900">
                       {t.title}
                     </span>
-                    <span className="mt-1 block text-sm leading-snug text-slate-500">
+                    <span className="mt-1 block text-sm leading-snug text-zinc-500">
                       {t.blurb}
                     </span>
                   </button>
@@ -1302,9 +1341,9 @@ export function SiteGeneratorForm() {
             </div>
 
             <div className="space-y-2 pt-1">
-              <p className="text-sm font-medium text-slate-700">
+              <p className="text-sm font-medium text-zinc-700">
                 Estilo visual <span className="text-red-500">*</span>{" "}
-                <span className="font-normal text-slate-400">
+                <span className="font-normal text-zinc-400">
                   (obrigatório)
                 </span>
               </p>
@@ -1318,19 +1357,19 @@ export function SiteGeneratorForm() {
                     onClick={() => setEstiloVisual(t.id)}
                     className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
                       selected
-                        ? "border-slate-900 bg-white shadow-sm"
-                        : "border-slate-200/80 bg-slate-50/80"
+                        ? "border-zinc-900 bg-white shadow-sm"
+                        : "border-zinc-200/80 bg-zinc-50/80"
                     }`}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">
+                      <span className="font-semibold text-zinc-900">
                         {t.title}
                       </span>
-                      <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                      <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                         {t.badge}
                       </span>
                     </span>
-                    <span className="mt-1 block text-xs text-slate-500">
+                    <span className="mt-1 block text-xs text-zinc-500">
                       {t.blurb}
                     </span>
                   </button>
@@ -1343,10 +1382,10 @@ export function SiteGeneratorForm() {
         {step === 2 && (
           <>
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-slate-900">
+              <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
                 Identidade da empresa
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-zinc-500">
                 A logo é obrigatória — usamos as cores dela na paleta do site.
               </p>
             </div>
@@ -1424,7 +1463,7 @@ export function SiteGeneratorForm() {
                 );
               }}
             />
-            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+            <p className="flex items-center gap-1.5 text-xs text-zinc-500">
               <AjudaLabel texto={AJUDA.sslSeguranca} light>
                 SSL / Cadeado de Segurança
               </AjudaLabel>
@@ -1448,7 +1487,7 @@ export function SiteGeneratorForm() {
                   type="button"
                   disabled={loading}
                   onClick={() => applyNiche(chip)}
-                  className="rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm"
+                  className="rounded-full border border-zinc-200/80 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 shadow-sm"
                 >
                   {chip}
                 </button>
@@ -1460,10 +1499,10 @@ export function SiteGeneratorForm() {
         {step === 3 && (
           <>
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-slate-900">
+              <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
                 Cores e fotos
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-zinc-500">
                 {modoDetalhada || useLogoPalette
                   ? "Paleta extraída da logo (primária, secundária e fundo). Hero harmonizado com o nicho."
                   : "Comece por uma paleta de alta conversão. Logo e cores manuais ficam em opções secundárias."}
@@ -1471,7 +1510,7 @@ export function SiteGeneratorForm() {
             </div>
 
             {(logoPalette || useLogoPalette) && (
-              <div className="overflow-hidden rounded-2xl border border-slate-200/80">
+              <div className="overflow-hidden rounded-2xl border border-zinc-200/80">
                 {(() => {
                   const primary =
                     useLogoPalette && logoPalette
@@ -1567,26 +1606,26 @@ export function SiteGeneratorForm() {
               }}
             />
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80">
+            <div className="overflow-hidden rounded-2xl border border-zinc-200/80">
               <button
                 type="button"
                 onClick={() => setSecondaryColorsOpen((v) => !v)}
-                className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-slate-800"
+                className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-zinc-800"
                 disabled={loading}
               >
                 Opções avançadas (logo e cores manuais)
-                <span className="text-xs font-medium text-slate-400">
+                <span className="text-xs font-medium text-zinc-400">
                   {secondaryColorsOpen ? "Recolher" : "Abrir"}
                 </span>
               </button>
               {secondaryColorsOpen && (
-                <div className="space-y-4 border-t border-slate-100 px-4 py-4">
+                <div className="space-y-4 border-t border-zinc-100 px-4 py-4">
                   {logoPalette ? (
                     <label
                       className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-3 ${
                         useLogoPalette
                           ? "border-emerald-500 bg-emerald-50/70"
-                          : "border-slate-200 bg-white"
+                          : "border-zinc-200 bg-white"
                       }`}
                     >
                       <input
@@ -1610,7 +1649,7 @@ export function SiteGeneratorForm() {
                       />
                       <span className="flex-1">
                         <span className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-900">
+                          <span className="text-sm font-semibold text-zinc-900">
                             Usar paleta extraída da logotipo
                           </span>
                         </span>
@@ -1627,7 +1666,7 @@ export function SiteGeneratorForm() {
                             className="size-7 rounded-full border border-white shadow-sm"
                             style={{ background: logoPalette.fundo }}
                           />
-                          <span className="text-xs text-slate-500">
+                          <span className="text-xs text-zinc-500">
                             {logoPalette.primary} · {logoPalette.secondary} ·{" "}
                             {logoPalette.fundo}
                           </span>
@@ -1635,18 +1674,18 @@ export function SiteGeneratorForm() {
                       </span>
                     </label>
                   ) : (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-zinc-500">
                       Envie a logo no passo Identidade para extrair cores
                       automaticamente.
                     </p>
                   )}
 
                   <div>
-                    <p className="mb-2 text-xs font-semibold text-slate-600">
+                    <p className="mb-2 text-xs font-semibold text-zinc-600">
                       Escolher outras cores manualmente
                     </p>
                     <div className="flex flex-wrap items-center gap-3">
-                      <label className="flex items-center gap-2 text-xs text-slate-600">
+                      <label className="flex items-center gap-2 text-xs text-zinc-600">
                         Primária
                         <input
                           type="color"
@@ -1657,10 +1696,10 @@ export function SiteGeneratorForm() {
                             setCorCustom(e.target.value);
                             setPaletaPreset("custom");
                           }}
-                          className="size-9 cursor-pointer overflow-hidden rounded-full border border-slate-200 bg-transparent p-0"
+                          className="size-9 cursor-pointer overflow-hidden rounded-full border border-zinc-200 bg-transparent p-0"
                         />
                       </label>
-                      <label className="flex items-center gap-2 text-xs text-slate-600">
+                      <label className="flex items-center gap-2 text-xs text-zinc-600">
                         Secundária
                         <input
                           type="color"
@@ -1671,7 +1710,7 @@ export function SiteGeneratorForm() {
                             setCorSecundaria(e.target.value);
                             setPaletaPreset("custom");
                           }}
-                          className="size-9 cursor-pointer overflow-hidden rounded-full border border-slate-200 bg-transparent p-0"
+                          className="size-9 cursor-pointer overflow-hidden rounded-full border border-zinc-200 bg-transparent p-0"
                         />
                       </label>
                     </div>
@@ -1681,7 +1720,7 @@ export function SiteGeneratorForm() {
             </div>
 
             <div>
-              <p className="mb-2 text-sm font-medium text-slate-700">
+              <p className="mb-2 text-sm font-medium text-zinc-700">
                 Fotos extras (opcional)
               </p>
               <input
@@ -1718,7 +1757,7 @@ export function SiteGeneratorForm() {
               />
               <label
                 htmlFor="extra-photos"
-                className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600"
+                className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 px-4 py-5 text-sm text-zinc-600"
               >
                 <ImagePlus className="size-5" /> Adicionar fotos
               </label>
@@ -1727,7 +1766,7 @@ export function SiteGeneratorForm() {
                   {extraImages.map((img) => (
                     <li
                       key={img.id}
-                      className="relative aspect-square overflow-hidden rounded-xl border border-slate-200"
+                      className="relative aspect-square overflow-hidden rounded-xl border border-zinc-200"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -1758,10 +1797,10 @@ export function SiteGeneratorForm() {
         {step === 4 && (
           <>
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-slate-900">
+              <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
                 Vendas e cardápio
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-zinc-500">
                 {modoPrincipal === "loja"
                   ? "Informe o Pix e organize os produtos por categoria."
                   : "Site institucional — sem carrinho de delivery."}
@@ -1786,17 +1825,17 @@ export function SiteGeneratorForm() {
                     disabled={loading}
                   />
                 </Field>
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
-                  <p className="text-sm font-semibold text-slate-900">
+                <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-4">
+                  <p className="text-sm font-semibold text-zinc-900">
                     <AjudaLabel texto={AJUDA.chavePixCarteira} light>
                       Stripe Connect
                     </AjudaLabel>
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-zinc-500">
                     Produtos vão para sua conta Stripe; frete 99 fica retido na
                     plataforma (application_fee). Comissão: 0%.
                   </p>
-                  <p className="mt-2 text-xs font-medium text-slate-600">
+                  <p className="mt-2 text-xs font-medium text-zinc-600">
                     <AjudaLabel texto={AJUDA.entrega99} light>
                       Entrega Automática 99Entrega
                     </AjudaLabel>
@@ -1843,7 +1882,7 @@ export function SiteGeneratorForm() {
                     type="button"
                     disabled={loading}
                     onClick={() => void goNext()}
-                    className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 disabled:opacity-50"
+                    className="mt-3 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-bold text-zinc-900 disabled:opacity-50"
                   >
                     Conectar Conta Bancária (Stripe Connect)
                   </button>
@@ -1859,7 +1898,7 @@ export function SiteGeneratorForm() {
             )}
 
             {modoPrincipal === "site" && (
-              <p className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+              <p className="rounded-2xl border border-zinc-200/80 bg-zinc-50 px-4 py-3 text-sm text-zinc-600">
                 Seu site terá páginas institucionais com WhatsApp. Sem carrinho
                 de delivery.
               </p>
@@ -1879,7 +1918,7 @@ export function SiteGeneratorForm() {
         </p>
       )}
 
-      <div className="sticky bottom-0 -mx-1 mt-8 flex items-center justify-between gap-3 border-t border-slate-100 bg-white/95 pt-4 backdrop-blur">
+      <div className="sticky bottom-0 -mx-1 mt-8 flex items-center justify-between gap-3 border-t border-zinc-100 bg-white/95 pt-4 backdrop-blur">
         <button
           type="button"
           disabled={loading || step === 1}
@@ -1887,7 +1926,7 @@ export function SiteGeneratorForm() {
             setError(null);
             setStep((s) => Math.max(1, s - 1));
           }}
-          className="inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"
+          className="inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-zinc-600 transition hover:bg-zinc-50 disabled:opacity-40"
         >
           <ArrowLeft className="size-4" aria-hidden />
           Voltar
@@ -1895,7 +1934,7 @@ export function SiteGeneratorForm() {
         <button
           type="submit"
           disabled={loading || !canContinue()}
-          className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-40"
+          className="inline-flex items-center gap-2 rounded-2xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 disabled:opacity-40"
         >
           {loading ? (
             <>
@@ -1928,7 +1967,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-slate-700">
+      <span className="mb-1.5 block text-sm font-medium text-zinc-700">
         {label}
       </span>
       {children}

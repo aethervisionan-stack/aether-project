@@ -1,6 +1,6 @@
 /**
  * Curated Unsplash photo bank for Prévia Rápida.
- * URLs use images.unsplash.com with auto=format&fit=crop&w=1200&q=85.
+ * Vivid HD heroes (w=2400, sat/con boost) + catalog shots per niche.
  */
 
 export type NicheAccentKind = "food" | "servicos" | "barbearia" | "beleza";
@@ -24,10 +24,15 @@ export type NichePhotoPack = {
   items: NichePhotoItem[];
 };
 
-/** Agency HD/4K Unsplash — unique hero + catalog shots per niche. */
-const U = (id: string) =>
-  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=2400&q=90&fm=jpg`;
+/** Vivid HD Unsplash — unique hero + catalog shots per niche (Ken Burns ready). */
+const U = (id: string, kind: "hero" | "item" = "item") => {
+  const w = kind === "hero" ? 2560 : 1600;
+  const q = kind === "hero" ? 92 : 88;
+  // imgix sat/con make banners punchier on storefront Ken Burns
+  return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=${q}&fm=jpg&sat=18&con=12`;
+};
 
+const H = (id: string) => U(id, "hero");
 /** Soft SVG placeholder when Unsplash fails (elegant, no neon). */
 export const NICHE_PHOTO_PLACEHOLDER =
   "data:image/svg+xml," +
@@ -59,7 +64,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Hamburgueria / Lanchonete",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: U("photo-1568901346375-23c9450c58cd"),
+    heroUrl: H("photo-1568901346375-23c9450c58cd"),
     heroAlt: "Hambúrguer artesanal em destaque",
     items: [
       {
@@ -110,7 +115,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Pizzaria",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: U("photo-1513104890138-7c749659a591"),
+    heroUrl: H("photo-1513104890138-7c749659a591"),
     heroAlt: "Pizza saindo do forno",
     items: [
       {
@@ -161,7 +166,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Restaurante / Marmitaria",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: U("photo-1414235077428-338989a2e8c0"),
+    heroUrl: H("photo-1414235077428-338989a2e8c0"),
     heroAlt: "Prato executivo completo",
     items: [
       {
@@ -212,7 +217,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Açaí / Sorveteria / Doceria",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: U("photo-1590301157890-4810ed352733"),
+    heroUrl: H("photo-1590301157890-4810ed352733"),
     heroAlt: "Tigela de açaí completa",
     items: [
       {
@@ -263,7 +268,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Sushi / Japonesa",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: U("photo-1579871494447-9811cf80d66c"),
+    heroUrl: H("photo-1579871494447-9811cf80d66c"),
     heroAlt: "Combinado de sushi e sashimi",
     items: [
       {
@@ -314,7 +319,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Barbearia",
     accent: "barbearia",
     accentHex: NICHE_ACCENT.barbearia,
-    heroUrl: U("photo-1585747860715-2ba37e788b70"),
+    heroUrl: H("photo-1585747860715-2ba37e788b70"),
     heroAlt: "Ambiente de barbearia premium",
     items: [
       {
@@ -365,7 +370,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Salão de beleza",
     accent: "beleza",
     accentHex: NICHE_ACCENT.beleza,
-    heroUrl: U("photo-1560066984-138dadb4c035"),
+    heroUrl: H("photo-1560066984-138dadb4c035"),
     heroAlt: "Salão de beleza com acabamento premium",
     items: [
       {
@@ -416,7 +421,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Unhas / Nail designer",
     accent: "beleza",
     accentHex: NICHE_ACCENT.beleza,
-    heroUrl: U("photo-1604654894610-df63bc536371"),
+    heroUrl: H("photo-1604654894610-df63bc536371"),
     heroAlt: "Unhas com esmaltação e nail art",
     items: [
       {
@@ -467,7 +472,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Sobrancelha / Brow",
     accent: "beleza",
     accentHex: NICHE_ACCENT.beleza,
-    heroUrl: U("photo-1516975080664-ed2fc6a32937"),
+    heroUrl: H("photo-1516975080664-ed2fc6a32937"),
     heroAlt: "Design de sobrancelha profissional",
     items: [
       {
@@ -518,7 +523,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Pet Shop / Vet / Serviços",
     accent: "servicos",
     accentHex: NICHE_ACCENT.servicos,
-    heroUrl: U("photo-1548199973-03cce0bbc87b"),
+    heroUrl: H("photo-1548199973-03cce0bbc87b"),
     heroAlt: "Ambiente acolhedor para pets",
     items: [
       {
@@ -569,7 +574,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Padaria / Confeitaria",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: U("photo-1509440159596-0249088772ff"),
+    heroUrl: H("photo-1509440159596-0249088772ff"),
     heroAlt: "Pães artesanais frescos na vitrine",
     items: [
       {
@@ -620,7 +625,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Café / Cafeteria",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: U("photo-1495474472287-4d71bcdd2085"),
+    heroUrl: H("photo-1495474472287-4d71bcdd2085"),
     heroAlt: "Café espresso em ambiente acolhedor",
     items: [
       {
@@ -671,7 +676,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Clínica Estética",
     accent: "beleza",
     accentHex: NICHE_ACCENT.beleza,
-    heroUrl: U("photo-1519823551278-64ac92714799"),
+    heroUrl: H("photo-1519823551278-64ac92714799"),
     heroAlt: "Tratamento estético profissional",
     items: [
       {
@@ -722,7 +727,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Loja / Varejo Local",
     accent: "servicos",
     accentHex: NICHE_ACCENT.servicos,
-    heroUrl: U("photo-1441986300917-64674bd600d8"),
+    heroUrl: H("photo-1441986300917-64674bd600d8"),
     heroAlt: "Vitrine de loja local premium",
     items: [
       {
@@ -773,7 +778,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Oficina / Serviços Técnicos",
     accent: "servicos",
     accentHex: NICHE_ACCENT.servicos,
-    heroUrl: U("photo-1486262715619-67b85e0b08d3"),
+    heroUrl: H("photo-1486262715619-67b85e0b08d3"),
     heroAlt: "Oficina técnica profissional",
     items: [
       {
@@ -824,7 +829,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Delivery / Multi-cozinha",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: U("photo-1526367790999-0150786686a2"),
+    heroUrl: H("photo-1526367790999-0150786686a2"),
     heroAlt: "Entrega rápida embalada com cuidado",
     items: [
       {
@@ -875,7 +880,7 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Comércio Local / Serviços Gerais",
     accent: "servicos",
     accentHex: NICHE_ACCENT.servicos,
-    heroUrl: U("photo-1441986300917-64674bd600d8"),
+    heroUrl: H("photo-1441986300917-64674bd600d8"),
     heroAlt: "Vitrine acolhedora de comércio local",
     items: [
       {

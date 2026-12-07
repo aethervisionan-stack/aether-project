@@ -261,10 +261,10 @@ html:has(.vitrine-shell) body {
 
 @keyframes previa-kenburns {
   from {
-    transform: scale(1.05) translate3d(0, 0, 0);
+    transform: scale(1.06) translate3d(0, 0, 0);
   }
   to {
-    transform: scale(1.14) translate3d(-1.5%, -1%, 0);
+    transform: scale(1.18) translate3d(-2.2%, -1.4%, 0);
   }
 }
 

@@ -1,9 +1,5 @@
 "use client";
 
-import {
-  MelhorarFotoStudio,
-  dataUrlToFile,
-} from "@/components/saas/MelhorarFotoStudio";
 import { CATEGORIA_PRESETS } from "@/lib/saas/estilo-visual";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
@@ -20,7 +16,7 @@ type Props = {
   drafts: ManualCatalogDraft[];
   onDraftsChange: (next: ManualCatalogDraft[]) => void;
   disabled?: boolean;
-  /** Niche for AI product photo generation */
+  /** Niche hint (kept for callers; upload-only photos) */
   nicho?: string;
 };
 
@@ -30,7 +26,7 @@ export function CategoryOrganizer({
   drafts,
   onDraftsChange,
   disabled,
-  nicho,
+  nicho: _nicho,
 }: Props) {
   const [newName, setNewName] = useState("");
   const [renameIndex, setRenameIndex] = useState<number | null>(null);
@@ -306,31 +302,6 @@ export function CategoryOrganizer({
                         className="size-9 rounded-lg object-cover"
                       />
                     )}
-                    <MelhorarFotoStudio
-                      compact
-                      imageSrc={d.imagemPreviewUrl || null}
-                      dishName={d.nome}
-                      category={d.categoria || cat}
-                      descricao={d.descricao}
-                      nicho={nicho}
-                      disabled={disabled}
-                      onApply={(dataUrl) => {
-                        if (
-                          d.imagemPreviewUrl &&
-                          d.imagemPreviewUrl.startsWith("blob:")
-                        ) {
-                          URL.revokeObjectURL(d.imagemPreviewUrl);
-                        }
-                        const file = dataUrlToFile(
-                          dataUrl,
-                          `produto-${i}-4k.jpg`,
-                        );
-                        updateDraft(i, {
-                          imagemFile: file,
-                          imagemPreviewUrl: dataUrl,
-                        });
-                      }}
-                    />
                     <button
                       type="button"
                       disabled={disabled}

@@ -656,7 +656,7 @@ export function TransactionPanel({
                 <img
                   src={banner}
                   alt=""
-                  className="size-full scale-105 object-cover opacity-90 motion-safe:animate-[previa-kenburns_18s_ease-in-out_infinite_alternate]"
+                  className="size-full scale-105 object-cover opacity-90 motion-safe:animate-[previa-kenburns_22s_ease-in-out_infinite_alternate]"
                 />
               ) : (
                 <div
