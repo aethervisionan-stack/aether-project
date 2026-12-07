@@ -53,8 +53,8 @@ const HunterGlobalMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="relative z-0 flex h-[520px] w-full items-center justify-center overflow-hidden rounded-2xl border border-zinc-800/80 bg-[#0B0F14] text-[13px] text-zinc-400">
-        Carregando mapa escuro…
+      <div className="relative z-0 flex h-[520px] w-full items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#FAFAFA] text-[13px] text-zinc-500">
+        Carregando mapa…
       </div>
     ),
   },
@@ -80,7 +80,6 @@ import {
   VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
   vipBannerStyle,
-  vipMeshTheme,
   type AffiliatePricingSnapshot,
   type AfiliadoClienteRow,
   type AfiliadoConvidadoRow,
@@ -604,6 +603,7 @@ export function AfiliadosClient() {
   const [concNicho, setConcNicho] = useState("pizza");
   const [concFiltro, setConcFiltro] = useState("");
   const [concUrlPaste, setConcUrlPaste] = useState("");
+  const [concCardapioPaste, setConcCardapioPaste] = useState("");
   const [concLoading, setConcLoading] = useState(false);
   const [concCloneKey, setConcCloneKey] = useState<string | null>(null);
   const [concSource, setConcSource] = useState<string | null>(null);
@@ -1560,6 +1560,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       nome?: string;
       cidade?: string;
       telefoneWhatsapp?: string;
+      cardapioTexto?: string;
     },
     key: string,
   ) {
@@ -1569,6 +1570,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setCloneStep(1);
     const stepTimer = window.setTimeout(() => setCloneStep(2), 900);
     try {
+      const cardapioTexto =
+        String(opp.cardapioTexto || concCardapioPaste || "").trim() ||
+        undefined;
       const res = await fetch("/api/afiliados/clonar-concorrente", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1581,6 +1585,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           whatsappTemplate: concWaTemplate.trim() || undefined,
           refCode: payload?.afiliado?.codigo,
           manterFotosReais: true,
+          cardapioTexto,
           ...pricingPayload(),
         }),
       });
@@ -2959,6 +2964,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               concorrenteUrl: concUrlPaste.trim(),
                               nome: undefined,
                               telefoneWhatsapp: "",
+                              cardapioTexto: concCardapioPaste.trim() || undefined,
                             },
                             "paste-url",
                           )
@@ -2982,6 +2988,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       </button>
                     </div>
                   </div>
+
+                  <label className="mt-3 block text-[13px] text-zinc-500">
+                    Cardápio colado (opcional · se o site bloquear)
+                    <textarea
+                      value={concCardapioPaste}
+                      onChange={(e) => setConcCardapioPaste(e.target.value)}
+                      rows={4}
+                      placeholder="Cole aqui nomes e preços do cardápio quando Jina/URL for bloqueada…"
+                      className={`mt-1.5 min-h-[96px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-4 py-3 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5`}
+                    />
+                  </label>
 
                   {concProgress || cloneStep > 0 ? (
                     <div
@@ -4113,7 +4130,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       nivelAtual.id,
                     );
                     const banner = vipBannerStyle(nivel.id);
-                    const mesh = vipMeshTheme(nivel.id);
                     return (
                       <div
                         key={nivel.id}
@@ -4126,15 +4142,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             : undefined
                         }
                       >
-                        <div
-                          aria-hidden
-                          className="pointer-events-none absolute inset-x-0 top-0 h-10"
-                          style={{
-                            background: mesh.gradient,
-                            backgroundImage: `${mesh.meshCss}, ${mesh.gradient}`,
-                            opacity: 0.95,
-                          }}
-                        />
                         <div className="flex items-start justify-between gap-1">
                           <div>
                             <p className={`text-[15px] font-semibold ${titleTight}`}>
@@ -4322,13 +4329,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* SECTION: Meu Perfil & Configurações */}
             {dashTab === "perfil" ? (
               <section className="space-y-4">
-                <VipEvolutionBadge
-                  variant="mesh"
-                  nivel={nivelAtual}
-                  className="w-full"
-                />
                 <div className="grid items-stretch gap-4 lg:grid-cols-2">
-                <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
+                <div className={`${card} flex h-full flex-col justify-between space-y-5 overflow-hidden p-0`}>
+                  <VipEvolutionBadge
+                    variant="mesh"
+                    nivel={nivelAtual}
+                    className="w-full rounded-none rounded-t-2xl"
+                  />
+                  <div className="space-y-5 px-6 pb-6 sm:px-8 sm:pb-8">
                   <div className="flex flex-wrap items-center gap-4">
                     <div
                       className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[22px] font-semibold text-zinc-700 ring-2"
@@ -4408,6 +4416,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           0}
                       </p>
                     </div>
+                  </div>
                   </div>
                 </div>
 

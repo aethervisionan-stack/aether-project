@@ -31,6 +31,9 @@ export async function POST(request: Request) {
       setupFee?: number | string;
       setup_fee?: number | string;
       customMonthlyPrice?: number | string;
+      /** Optional pasted menu when the live site blocks Jina. */
+      cardapioTexto?: string;
+      menuPaste?: string;
     };
 
     const concorrenteUrl = String(
@@ -60,6 +63,9 @@ export async function POST(request: Request) {
         manterFotosReais: body.manterFotosReais !== false,
         domainType: body.domainType,
         setupFee: body.setupFee ?? body.setup_fee,
+        cardapioTexto:
+          String(body.cardapioTexto || body.menuPaste || "").trim() ||
+          undefined,
       });
 
       return NextResponse.json({
@@ -96,6 +102,9 @@ export async function POST(request: Request) {
           refCode: String(body.refCode || "").trim() || undefined,
           domainType: body.domainType,
           setupFee: body.setupFee ?? body.setup_fee,
+          cardapioTexto:
+            String(body.cardapioTexto || body.menuPaste || "").trim() ||
+            undefined,
         });
         return NextResponse.json({
           ok: true,

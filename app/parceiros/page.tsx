@@ -17,7 +17,7 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#F5F5F7",
+  themeColor: "#FAFAFA",
   width: "device-width",
   initialScale: 1,
   colorScheme: "light",
@@ -67,6 +67,7 @@ export default function ParceirosPage() {
       fontClassName={`${sans.variable} font-[family-name:var(--font-afiliado-sans)]`}
       active="afiliados"
       withHeader={false}
+      cleanWorkspace
     >
       <Suspense fallback={null}>
         <AfiliadoRefCapture />

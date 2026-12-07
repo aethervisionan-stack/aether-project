@@ -6,10 +6,12 @@ import type { ReactNode } from "react";
 
 /** Shared Apple / Linear design tokens (aligned with home) */
 export const vt = {
-  page: "vitrine-shell relative isolate min-h-screen overflow-x-hidden bg-[#F5F5F7] text-zinc-900 antialiased",
+  page: "vitrine-shell relative isolate min-h-screen overflow-x-hidden bg-[#FAFAFA] text-zinc-900 antialiased",
   /** Soft luminous atmosphere behind content (home parity) */
   atmosphere:
-    "pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_55%_at_12%_8%,rgba(16,185,129,0.10),transparent_58%),radial-gradient(ellipse_55%_45%_at_88%_6%,rgba(245,158,11,0.08),transparent_55%),linear-gradient(180deg,#FAFAFA_0%,#F3F4F6_55%,#F5F5F7_100%)]",
+    "pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_55%_at_12%_8%,rgba(16,185,129,0.06),transparent_58%),radial-gradient(ellipse_55%_45%_at_88%_6%,rgba(245,158,11,0.04),transparent_55%),linear-gradient(180deg,#FAFAFA_0%,#FAFAFA_55%,#F5F5F7_100%)]",
+  /** Clean flat workspace (parceiros) */
+  atmosphereClean: "pointer-events-none absolute inset-0 -z-10 bg-[#FAFAFA]",
   /** Horizontal rhythm shared by header + main + footer */
   container: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0",
   main: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0 space-y-8 py-8 pb-36 sm:pb-40",
@@ -143,6 +145,8 @@ type ShellProps = {
   trailing?: ReactNode;
   /** When false, only wraps background (header rendered by caller) */
   withHeader?: boolean;
+  /** Flat #FAFAFA workspace (parceiros) instead of luminous atmosphere */
+  cleanWorkspace?: boolean;
 };
 
 /** Full-page light shell used by /, /painel, /parceiros */
@@ -152,10 +156,14 @@ export function VitrinePageShell({
   active,
   trailing,
   withHeader = true,
+  cleanWorkspace = false,
 }: ShellProps) {
   return (
     <div lang="pt-BR" className={`${fontClassName} ${vt.page}`}>
-      <div className={vt.atmosphere} aria-hidden />
+      <div
+        className={cleanWorkspace ? vt.atmosphereClean : vt.atmosphere}
+        aria-hidden
+      />
       {withHeader ? (
         <VitrineShellHeader active={active} trailing={trailing} />
       ) : null}

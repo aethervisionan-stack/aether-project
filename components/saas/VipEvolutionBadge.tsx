@@ -36,14 +36,18 @@ type EvolutionProps = {
   nivel: VipNivelId | number | Pick<VipNivel, "id" | "nome" | "metal">;
   className?: string;
   compact?: boolean;
-  /** Full mesh panel for perfil / parceiros ranking */
+  /**
+   * mesh = executive profile card only.
+   * header / chat / badge = discreet pills (no full mesh panel).
+   */
   variant?: "badge" | "header" | "chat" | "mesh";
   onClick?: () => void;
 };
 
 /**
- * Dynamic VIP 1–7 badge with 4K mesh themes.
- * Use on profile (mesh), header (icon), and chat (chip).
+ * VIP 1–7 badge.
+ * Full 4K mesh only on `variant="mesh"` (executive profile).
+ * Header + community chat use a discreet pill.
  */
 export function VipEvolutionBadge({
   nivel,
@@ -92,7 +96,7 @@ export function VipEvolutionBadge({
             style={{
               background: "rgba(255,255,255,0.16)",
               color: style.textOnBanner,
-              boxShadow: `inset 0 0 0 1px ${style.accentSoft}, 0 0 24px ${mesh.glow}`,
+              boxShadow: `inset 0 0 0 1px ${style.accentSoft}`,
             }}
           >
             <Icon
@@ -123,7 +127,7 @@ export function VipEvolutionBadge({
                 className="mt-0.5 truncate text-[12px] sm:text-[13px]"
                 style={{ color: style.mutedOnBanner }}
               >
-                {metal} · tema 4K mesh
+                {metal} · perfil executivo
               </p>
             ) : null}
           </div>
@@ -145,80 +149,43 @@ export function VipEvolutionBadge({
     );
   }
 
-  if (variant === "header") {
-    const sharedClass = `relative inline-flex size-8 items-center justify-center rounded-full text-white transition hover:opacity-90 ${className}`;
-    const sharedStyle = {
-      background: mesh.gradient,
-      boxShadow: `0 0 0 1.5px ${style.accentSoft}, 0 0 14px ${mesh.glow}`,
-    } as const;
-    const inner = (
-      <>
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-full opacity-50"
-          style={{ backgroundImage: mesh.meshCss }}
-        />
-        <Icon className="relative size-3.5" strokeWidth={1.75} aria-hidden />
-        <span
-          className="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full text-[8px] font-bold tabular-nums leading-none text-white ring-1 ring-white"
-          style={{ background: style.accent }}
-        >
-          {id}
-        </span>
-      </>
-    );
-    if (onClick) {
-      return (
-        <button
-          type="button"
-          onClick={onClick}
-          aria-label={`VIP ${id} · ${style.label}`}
-          title={`VIP ${id} · ${style.label}`}
-          className={sharedClass}
-          style={sharedStyle}
-        >
-          {inner}
-        </button>
-      );
-    }
-    return (
+  // Discreet pill — header / chat / badge (no mesh panel, no glow)
+  const sm = variant === "chat" || compact || variant === "header";
+  const pill = (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border border-zinc-200/90 bg-white font-semibold tracking-wide text-zinc-800 shadow-sm ${
+        sm ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
+      } ${className}`}
+      title={`VIP ${id} · ${style.label}`}
+      aria-label={`VIP ${id} · ${style.label}`}
+    >
       <span
-        aria-label={`VIP ${id} · ${style.label}`}
-        title={`VIP ${id} · ${style.label}`}
-        className={sharedClass}
-        style={sharedStyle}
+        className={`inline-flex shrink-0 items-center justify-center rounded-full ${
+          sm ? "size-3.5" : "size-4"
+        }`}
+        style={{ background: style.accent, color: "#FAFAFA" }}
+        aria-hidden
       >
-        {inner}
+        <Icon className={sm ? "size-2" : "size-2.5"} strokeWidth={2.25} />
       </span>
+      <span>VIP {id}</span>
+    </span>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="inline-flex rounded-full transition hover:opacity-90"
+        aria-label={`VIP ${id} · ${style.label}`}
+      >
+        {pill}
+      </button>
     );
   }
 
-  // badge | chat
-  const sm = variant === "chat" || compact;
-  return (
-    <span
-      className={`relative inline-flex items-center gap-1 overflow-hidden rounded-full font-semibold tracking-wide text-white ${
-        sm ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
-      } ${className}`}
-      style={{
-        background: mesh.gradient,
-        boxShadow: `0 0 10px ${mesh.glow}`,
-      }}
-      title={`VIP ${id} · ${style.label}`}
-    >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-40"
-        style={{ backgroundImage: mesh.meshCss }}
-      />
-      <Icon
-        className={`relative ${sm ? "size-2.5" : "size-3"}`}
-        strokeWidth={2}
-        aria-hidden
-      />
-      <span className="relative">VIP {id}</span>
-    </span>
-  );
+  return pill;
 }
 
 export default VipEvolutionBadge;

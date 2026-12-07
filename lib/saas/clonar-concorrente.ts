@@ -382,49 +382,31 @@ function scrapeCompetitorPage(html: string, pageUrl: string): ScrapedPage {
   };
 }
 
-/** Realistic desktop Chrome headers — many cardápio CDNs block bot UAs. */
-const BROWSER_FETCH_HEADERS: Record<string, string> = {
-  "User-Agent":
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  Accept:
-    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
-  "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
-  "Accept-Encoding": "gzip, deflate, br",
-  "Cache-Control": "no-cache",
-  Pragma: "no-cache",
-  "Sec-Ch-Ua":
-    '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
-  "Sec-Ch-Ua-Mobile": "?0",
-  "Sec-Ch-Ua-Platform": '"Windows"',
-  "Sec-Fetch-Dest": "document",
-  "Sec-Fetch-Mode": "navigate",
-  "Sec-Fetch-Site": "none",
-  "Sec-Fetch-User": "?1",
-  "Upgrade-Insecure-Requests": "1",
-};
-
-async function fetchCompetitorHtml(url: string): Promise<string> {
+/**
+ * JS-rendered pages via Jina Reader — returns markdown/text of the live DOM.
+ * `https://r.jina.ai/${encodeURIComponent(url)}` · 12s timeout.
+ */
+async function fetchCompetitorViaJina(url: string): Promise<string> {
+  const jinaUrl = `https://r.jina.ai/${encodeURIComponent(url)}`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await fetch(jinaUrl, {
       signal: ctrl.signal,
       redirect: "follow",
       headers: {
-        ...BROWSER_FETCH_HEADERS,
-        Referer: (() => {
-          try {
-            return new URL(url).origin + "/";
-          } catch {
-            return "https://www.google.com/";
-          }
-        })(),
+        Accept: "text/plain,text/markdown,text/html;q=0.8,*/*;q=0.5",
+        "User-Agent": "VitrineCloner/1.0 (+parceiros)",
+        "X-Return-Format": "markdown",
       },
     });
     if (!res.ok) {
-      throw new Error(`Falha ao baixar cardápio (${res.status}).`);
+      throw new Error(`Jina Reader falhou (${res.status}).`);
     }
     const text = await res.text();
+    if (!String(text || "").trim()) {
+      throw new Error("Jina Reader retornou vazio.");
+    }
     return text.slice(0, 220_000);
   } finally {
     clearTimeout(timer);
@@ -817,6 +799,11 @@ export async function clonarConcorrente(opts: {
   setupFee?: number | string;
   /** @deprecated ignored — monthly locked at 70 */
   customMonthlyPrice?: number | string;
+  /**
+   * Optional pasted cardápio text when the site blocks Jina/fetch
+   * (iFood SPA walls, CAPTCHA, geo-blocks, etc.).
+   */
+  cardapioTexto?: string;
 }): Promise<ClonarConcorrenteResult> {
   let url = String(opts.concorrenteUrl || "").trim();
   if (!url) throw new Error("Informe a URL do concorrente.");
@@ -831,6 +818,7 @@ export async function clonarConcorrente(opts: {
 
   const nomeHint =
     String(opts.nome || "").trim() || guessNomeFromUrl(url) || "Loja clonada";
+  const pastedMenu = String(opts.cardapioTexto || "").trim();
 
   let scraped: ScrapedPage = {
     title: "",
@@ -844,19 +832,42 @@ export async function clonarConcorrente(opts: {
   };
 
   try {
-    const html = await fetchCompetitorHtml(url);
-    scraped = scrapeCompetitorPage(html, url);
+    const raw = await fetchCompetitorViaJina(url);
+    // Jina returns markdown/text of the JS-rendered page; still try HTML scrape
+    // when the payload looks like markup, else treat as plain.
+    if (/<\/?[a-z][\s\S]*>/i.test(raw.slice(0, 4_000))) {
+      scraped = scrapeCompetitorPage(raw, url);
+    } else {
+      scraped = {
+        title: nomeHint,
+        description: "",
+        ogImage: "",
+        bannerUrl: "",
+        images: [],
+        ldItems: [],
+        nextDataSnippet: "",
+        plain: raw.slice(0, 40_000),
+      };
+    }
   } catch (err) {
     console.warn(
-      "[clonar-concorrente] fetch/scrape falhou, inferindo:",
+      "[clonar-concorrente] Jina fetch falhou, inferindo:",
       err instanceof Error ? err.message : err,
     );
+  }
+
+  if (pastedMenu) {
+    scraped = {
+      ...scraped,
+      plain: [pastedMenu, scraped.plain].filter(Boolean).join("\n\n").slice(0, 40_000),
+    };
   }
 
   const gemini =
     (await geminiExtractMenu({
       htmlOrText:
         scraped.plain ||
+        pastedMenu ||
         `URL: ${url} · loja ${nomeHint} · título ${scraped.title}`,
       url,
       nomeHint: scraped.title || nomeHint,
