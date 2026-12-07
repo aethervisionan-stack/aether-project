@@ -42,8 +42,8 @@ export type StoreBackground = {
   dark: boolean;
   overlay?: number;
   preview: string;
-  /** Gallery badge */
-  badge: "4K" | "Animado" | null;
+  /** Gallery badge — GIF = niche motion loops tab */
+  badge: "4K" | "Animado" | "GIF" | null;
 };
 
 export const STORE_BACKGROUND_GROUPS: {
@@ -158,6 +158,19 @@ function anim(
     ...partial,
     kind: "animated",
     badge: "Animado",
+  };
+}
+
+/** Niche-exclusive GIF / motion loops (CSS · SVG · canvas · light media). */
+function gif(
+  partial: Omit<StoreBackground, "kind" | "badge" | "preview" | "imageUrl"> & {
+    preview: string;
+  },
+): StoreBackground {
+  return {
+    ...partial,
+    kind: "animated",
+    badge: "GIF",
   };
 }
 
@@ -374,10 +387,10 @@ const HAMBURGUERIA_LANCHES: StoreBackground[] = [
     dark: true,
     overlay: 0.48,
   }),
-  anim({
+  gif({
     id: "anim_brasa_burger",
-    label: "Brasa Burger",
-    blurb: "Faíscas 60fps · food",
+    label: "Brasa & Faíscas",
+    blurb: "Loop leve 60fps · grelha",
     group: "hamburgueria_lanches",
     niches: ["hamburgueria", "lanches"],
     wash: "#1C0A00",
@@ -385,7 +398,7 @@ const HAMBURGUERIA_LANCHES: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 30% 80%,#F97316,transparent 40%),linear-gradient(180deg,#1C0A00,#431407)",
   }),
-  anim({
+  gif({
     id: "anim_vapor_burger",
     label: "Vapor Grill",
     blurb: "Névoa quente da chapa",
@@ -395,6 +408,28 @@ const HAMBURGUERIA_LANCHES: StoreBackground[] = [
     dark: true,
     preview:
       "radial-gradient(ellipse at 50% 100%,rgba(255,255,255,0.22),transparent 55%),linear-gradient(180deg,#44403C,#1C1917)",
+  }),
+  gif({
+    id: "anim_smoke_burger",
+    label: "Fumaça Soft",
+    blurb: "Fumaça CSS mobile-safe",
+    group: "hamburgueria_lanches",
+    niches: ["hamburgueria", "lanches"],
+    wash: "#0C0A09",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 40% 90%,rgba(214,211,209,0.28),transparent 50%),linear-gradient(180deg,#292524,#0C0A09)",
+  }),
+  gif({
+    id: "anim_ember_burger",
+    label: "Ember Pulse",
+    blurb: "Brasas pulsantes leves",
+    group: "hamburgueria_lanches",
+    niches: ["hamburgueria", "lanches", "burger"],
+    wash: "#1C0A00",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 55% 75%,#FB923C,transparent 38%),linear-gradient(165deg,#1C0A00,#9A3412)",
   }),
 ];
 
@@ -487,7 +522,7 @@ const PIZZARIA: StoreBackground[] = [
     dark: true,
     overlay: 0.48,
   }),
-  anim({
+  gif({
     id: "anim_brasa_pizza",
     label: "Forno Brasa",
     blurb: "Faíscas do forno 60fps",
@@ -498,7 +533,7 @@ const PIZZARIA: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 35% 85%,#FB923C,transparent 42%),linear-gradient(180deg,#1C0A00,#7C2D12)",
   }),
-  anim({
+  gif({
     id: "anim_brilho_pizza",
     label: "Queijo Dourado",
     blurb: "Brilho dourado derretido",
@@ -508,6 +543,28 @@ const PIZZARIA: StoreBackground[] = [
     dark: true,
     preview:
       "radial-gradient(circle at 60% 40%,#FBBF24,transparent 38%),linear-gradient(160deg,#292524,#92400E)",
+  }),
+  gif({
+    id: "anim_vapor_pizza",
+    label: "Farinha Drift",
+    blurb: "Névoa de farinha suave",
+    group: "pizzaria",
+    niches: ["pizzaria", "pizza"],
+    wash: "#1C1917",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 50% 100%,rgba(255,255,255,0.26),transparent 55%),linear-gradient(180deg,#44403C,#1C1917)",
+  }),
+  gif({
+    id: "anim_ember_pizza",
+    label: "Ember Oven",
+    blurb: "Brasas do forno a lenha",
+    group: "pizzaria",
+    niches: ["pizzaria", "pizza"],
+    wash: "#1C0A00",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 45% 80%,#F97316,transparent 40%),linear-gradient(170deg,#1C0A00,#9A3412)",
   }),
 ];
 
@@ -600,9 +657,9 @@ const ACAI: StoreBackground[] = [
     dark: true,
     overlay: 0.5,
   }),
-  anim({
+  gif({
     id: "anim_ondas_acai",
-    label: "Ondas Açaí",
+    label: "Ondas Roxas",
     blurb: "Roxo fluido 60fps",
     group: "acai",
     niches: ["acai"],
@@ -611,7 +668,7 @@ const ACAI: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 25% 55%,#C084FC,transparent 42%),linear-gradient(180deg,#2E1065,#701A75)",
   }),
-  anim({
+  gif({
     id: "anim_aurora_acai",
     label: "Aurora Berry",
     blurb: "Aurora roxa e magenta",
@@ -621,6 +678,28 @@ const ACAI: StoreBackground[] = [
     dark: true,
     preview:
       "linear-gradient(125deg,#3B0764,#6B21A8 45%,#9D174D 75%,#831843)",
+  }),
+  gif({
+    id: "anim_bubbles_acai",
+    label: "Bolhas Frost",
+    blurb: "Bolhas geladas leves",
+    group: "acai",
+    niches: ["acai", "sorvete"],
+    wash: "#3B0764",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 30% 40%,rgba(233,213,255,0.35),transparent 35%),linear-gradient(180deg,#3B0764,#701A75)",
+  }),
+  gif({
+    id: "anim_glitter_acai",
+    label: "Purple Shimmer",
+    blurb: "Brilho açaí mobile-safe",
+    group: "acai",
+    niches: ["acai", "doceria"],
+    wash: "#2E1065",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 70% 30%,#E879F9,transparent 38%),linear-gradient(150deg,#2E1065,#9D174D)",
   }),
 ];
 
@@ -713,7 +792,7 @@ const MARMITARIA_ESPETINHOS: StoreBackground[] = [
     dark: true,
     overlay: 0.42,
   }),
-  anim({
+  gif({
     id: "anim_brasa_grill",
     label: "Brasa Churras",
     blurb: "Faíscas de grelha 60fps",
@@ -724,7 +803,7 @@ const MARMITARIA_ESPETINHOS: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 40% 90%,#F97316,transparent 40%),linear-gradient(180deg,#1C0A00,#7C2D12)",
   }),
-  anim({
+  gif({
     id: "anim_vapor_grill",
     label: "Fumaça Grill",
     blurb: "Vapor suave da churrasqueira",
@@ -734,6 +813,28 @@ const MARMITARIA_ESPETINHOS: StoreBackground[] = [
     dark: true,
     preview:
       "radial-gradient(ellipse at 50% 110%,rgba(255,255,255,0.2),transparent 50%),linear-gradient(180deg,#44403C,#0C0A09)",
+  }),
+  gif({
+    id: "anim_smoke_grill",
+    label: "Heat Wave",
+    blurb: "Ondas de calor leves",
+    group: "marmitaria_espetinhos",
+    niches: ["espetinhos", "churrasco", "marmitaria"],
+    wash: "#0C0A09",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 50% 85%,rgba(251,146,60,0.28),transparent 52%),linear-gradient(180deg,#292524,#0C0A09)",
+  }),
+  gif({
+    id: "anim_ember_grill",
+    label: "Ember Skewer",
+    blurb: "Brasas de espeto",
+    group: "marmitaria_espetinhos",
+    niches: ["espetinhos", "churrasco"],
+    wash: "#1C0A00",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 60% 78%,#FB923C,transparent 40%),linear-gradient(165deg,#1C0A00,#9A3412)",
   }),
 ];
 
@@ -826,9 +927,9 @@ const SUSHI: StoreBackground[] = [
     dark: true,
     overlay: 0.55,
   }),
-  anim({
+  gif({
     id: "anim_mint_sushi",
-    label: "Zen Mint",
+    label: "Mint Wave",
     blurb: "Drift verde água 60fps",
     group: "sushi",
     niches: ["sushi"],
@@ -837,9 +938,9 @@ const SUSHI: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 65% 35%,#2DD4BF,transparent 42%),linear-gradient(180deg,#042F2E,#0F766E)",
   }),
-  anim({
+  gif({
     id: "anim_aurora_sushi",
-    label: "Aurora Orient",
+    label: "Aurora Zen",
     blurb: "Aurora teal e índigo",
     group: "sushi",
     niches: ["sushi"],
@@ -847,6 +948,28 @@ const SUSHI: StoreBackground[] = [
     dark: true,
     preview:
       "linear-gradient(120deg,#042F2E,#1E3A8A 45%,#312E81 75%,#0F172A)",
+  }),
+  gif({
+    id: "anim_vapor_sushi",
+    label: "Soft Fog",
+    blurb: "Névoa zen leve",
+    group: "sushi",
+    niches: ["sushi", "japonesa"],
+    wash: "#0F172A",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 50% 100%,rgba(165,243,252,0.22),transparent 55%),linear-gradient(180deg,#1E293B,#0F172A)",
+  }),
+  gif({
+    id: "anim_ondas_sushi",
+    label: "Ocean Drift",
+    blurb: "Ondas oceano soft",
+    group: "sushi",
+    niches: ["sushi"],
+    wash: "#042F2E",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 20% 55%,#2DD4BF,transparent 40%),linear-gradient(180deg,#042F2E,#164E63)",
   }),
 ];
 
@@ -939,9 +1062,9 @@ const CAFE: StoreBackground[] = [
     dark: true,
     overlay: 0.42,
   }),
-  anim({
+  gif({
     id: "anim_vapor_cafe",
-    label: "Vapor Café",
+    label: "Steam Rise",
     blurb: "Névoa quente 60fps",
     group: "cafe",
     niches: ["cafe", "padaria"],
@@ -950,9 +1073,9 @@ const CAFE: StoreBackground[] = [
     preview:
       "radial-gradient(ellipse at 50% 100%,rgba(253,230,138,0.25),transparent 55%),linear-gradient(180deg,#44403C,#1C1917)",
   }),
-  anim({
+  gif({
     id: "anim_brilho_cafe",
-    label: "Brilho Latte",
+    label: "Brilho Creme",
     blurb: "Partículas douradas café",
     group: "cafe",
     niches: ["cafe"],
@@ -960,6 +1083,28 @@ const CAFE: StoreBackground[] = [
     dark: true,
     preview:
       "radial-gradient(circle at 70% 30%,#FCD34D,transparent 35%),linear-gradient(160deg,#292524,#78350F)",
+  }),
+  gif({
+    id: "anim_ember_cafe",
+    label: "Amber Warm",
+    blurb: "Âmbar aconchegante",
+    group: "cafe",
+    niches: ["cafe", "padaria"],
+    wash: "#1C0A00",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 45% 70%,#F59E0B,transparent 40%),linear-gradient(165deg,#1C1917,#92400E)",
+  }),
+  gif({
+    id: "anim_smoke_cafe",
+    label: "Foam Soft",
+    blurb: "Espuma / vapor leve",
+    group: "cafe",
+    niches: ["cafe"],
+    wash: "#0C0A09",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 50% 90%,rgba(255,255,255,0.24),transparent 52%),linear-gradient(180deg,#44403C,#0C0A09)",
   }),
 ];
 
@@ -1052,9 +1197,9 @@ const SALAO: StoreBackground[] = [
     dark: true,
     overlay: 0.45,
   }),
-  anim({
+  gif({
     id: "anim_petal_salao",
-    label: "Pétalas Salão",
+    label: "Pétalas Soft",
     blurb: "Rosa champagne 60fps",
     group: "salao",
     niches: ["salao", "beleza"],
@@ -1063,9 +1208,9 @@ const SALAO: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 35% 40%,#FDA4AF,transparent 42%),linear-gradient(160deg,#4C0519,#9F1239)",
   }),
-  anim({
+  gif({
     id: "anim_brilho_salao",
-    label: "Brilho Beauty",
+    label: "Brilho Champagne",
     blurb: "Partículas douradas",
     group: "salao",
     niches: ["salao"],
@@ -1073,6 +1218,28 @@ const SALAO: StoreBackground[] = [
     dark: true,
     preview:
       "radial-gradient(circle at 70% 30%,#FBBF24,transparent 35%),linear-gradient(160deg,#292524,#78350F)",
+  }),
+  gif({
+    id: "anim_glitter_salao",
+    label: "Soft Bokeh",
+    blurb: "Bokeh beauty leve",
+    group: "salao",
+    niches: ["salao", "beleza"],
+    wash: "#4C0519",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 30% 30%,#FBCFE8,transparent 36%),linear-gradient(150deg,#4C0519,#BE123C)",
+  }),
+  gif({
+    id: "anim_spotlight_salao",
+    label: "Light Sweep",
+    blurb: "Varredura de luz soft",
+    group: "salao",
+    niches: ["salao"],
+    wash: "#1C1917",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 20% 0%,rgba(253,224,71,0.35),transparent 45%),linear-gradient(180deg,#292524,#0C0A09)",
   }),
 ];
 
@@ -1165,9 +1332,9 @@ const UNHAS_SOBRANCELHA: StoreBackground[] = [
     dark: true,
     overlay: 0.45,
   }),
-  anim({
+  gif({
     id: "anim_petal_nails",
-    label: "Pétalas Nails",
+    label: "Rose Petals",
     blurb: "Rosa soft 60fps",
     group: "unhas_sobrancelha",
     niches: ["unhas", "sobrancelha"],
@@ -1176,9 +1343,9 @@ const UNHAS_SOBRANCELHA: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 30% 45%,#FB7185,transparent 40%),linear-gradient(160deg,#4C0519,#BE123C)",
   }),
-  anim({
+  gif({
     id: "anim_brilho_nails",
-    label: "Brilho Gloss",
+    label: "Pink Sparkle",
     blurb: "Partículas champagne",
     group: "unhas_sobrancelha",
     niches: ["unhas", "sobrancelha"],
@@ -1186,6 +1353,28 @@ const UNHAS_SOBRANCELHA: StoreBackground[] = [
     dark: true,
     preview:
       "radial-gradient(circle at 65% 35%,#FDE68A,transparent 36%),linear-gradient(160deg,#292524,#9A3412)",
+  }),
+  gif({
+    id: "anim_glitter_nails",
+    label: "Soft Glitter",
+    blurb: "Glitter leve mobile-safe",
+    group: "unhas_sobrancelha",
+    niches: ["unhas", "manicure"],
+    wash: "#4C0519",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 40% 35%,#F9A8D4,transparent 38%),linear-gradient(150deg,#4C0519,#DB2777)",
+  }),
+  gif({
+    id: "anim_spotlight_nails",
+    label: "Champagne Drift",
+    blurb: "Luz champagne suave",
+    group: "unhas_sobrancelha",
+    niches: ["unhas", "sobrancelha"],
+    wash: "#292524",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 15% 10%,rgba(253,230,138,0.4),transparent 48%),linear-gradient(180deg,#44403C,#1C1917)",
   }),
 ];
 
@@ -1278,9 +1467,9 @@ const BARBEARIA: StoreBackground[] = [
     dark: true,
     overlay: 0.55,
   }),
-  anim({
+  gif({
     id: "anim_brilho_barber",
-    label: "Brilho Barber",
+    label: "Steel Sheen",
     blurb: "Dourado clássico 60fps",
     group: "barbearia",
     niches: ["barbearia"],
@@ -1289,9 +1478,9 @@ const BARBEARIA: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 70% 30%,#FBBF24,transparent 35%),linear-gradient(160deg,#292524,#78350F)",
   }),
-  anim({
+  gif({
     id: "anim_slate_barber",
-    label: "Slate Barber",
+    label: "Dark Grain",
     blurb: "Ardósia industrial",
     group: "barbearia",
     niches: ["barbearia"],
@@ -1299,6 +1488,28 @@ const BARBEARIA: StoreBackground[] = [
     dark: true,
     preview:
       "radial-gradient(circle at 40% 60%,#94A3B8,transparent 45%),linear-gradient(180deg,#0F172A,#334155)",
+  }),
+  gif({
+    id: "anim_smoke_barber",
+    label: "Smoke Soft",
+    blurb: "Fumaça leve de barbearia",
+    group: "barbearia",
+    niches: ["barbearia"],
+    wash: "#0C0A09",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 45% 90%,rgba(214,211,209,0.26),transparent 50%),linear-gradient(180deg,#292524,#0C0A09)",
+  }),
+  gif({
+    id: "anim_ember_barber",
+    label: "Ember Edge",
+    blurb: "Toque de brasa dark",
+    group: "barbearia",
+    niches: ["barbearia"],
+    wash: "#1C0A00",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 70% 80%,#F97316,transparent 38%),linear-gradient(165deg,#0C0A09,#7C2D12)",
   }),
 ];
 
@@ -1391,9 +1602,9 @@ const CLINICA: StoreBackground[] = [
     dark: false,
     overlay: 0.3,
   }),
-  anim({
+  gif({
     id: "anim_mint_clinica",
-    label: "Mint Clínica",
+    label: "Mint Calm",
     blurb: "Verde água calmo 60fps",
     group: "clinica",
     niches: ["clinica", "spa"],
@@ -1402,9 +1613,9 @@ const CLINICA: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 70% 30%,#5EEAD4,transparent 42%),linear-gradient(180deg,#042F2E,#134E4A)",
   }),
-  anim({
+  gif({
     id: "anim_aurora_clinica",
-    label: "Aurora Calm",
+    label: "Aurora Soft",
     blurb: "Aurora suave wellness",
     group: "clinica",
     niches: ["clinica"],
@@ -1412,6 +1623,28 @@ const CLINICA: StoreBackground[] = [
     dark: true,
     preview:
       "linear-gradient(120deg,#042F2E,#164E63 40%,#1E3A8A 70%,#312E81)",
+  }),
+  gif({
+    id: "anim_vapor_clinica",
+    label: "White Mist",
+    blurb: "Névoa spa leve",
+    group: "clinica",
+    niches: ["clinica", "spa"],
+    wash: "#0F172A",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 50% 100%,rgba(255,255,255,0.28),transparent 55%),linear-gradient(180deg,#1E293B,#0F172A)",
+  }),
+  gif({
+    id: "anim_spotlight_clinica",
+    label: "Calm Drift",
+    blurb: "Luz clínica suave",
+    group: "clinica",
+    niches: ["clinica"],
+    wash: "#0F172A",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 30% 0%,rgba(165,243,252,0.3),transparent 48%),linear-gradient(180deg,#0F172A,#164E63)",
   }),
 ];
 
@@ -1504,9 +1737,9 @@ const PET: StoreBackground[] = [
     dark: false,
     overlay: 0.28,
   }),
-  anim({
+  gif({
     id: "anim_mint_pet",
-    label: "Mint Pet",
+    label: "Mint Bounce",
     blurb: "Verde água amigável",
     group: "pet",
     niches: ["pet"],
@@ -1515,9 +1748,9 @@ const PET: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 60% 40%,#6EE7B7,transparent 42%),linear-gradient(180deg,#064E3B,#134E4A)",
   }),
-  anim({
+  gif({
     id: "anim_aurora_pet",
-    label: "Aurora Pet",
+    label: "Aurora Pastel",
     blurb: "Aurora suave pastel",
     group: "pet",
     niches: ["pet"],
@@ -1525,6 +1758,28 @@ const PET: StoreBackground[] = [
     dark: true,
     preview:
       "linear-gradient(120deg,#064E3B,#0369A1 40%,#7C3AED 70%,#DB2777)",
+  }),
+  gif({
+    id: "anim_bubbles_pet",
+    label: "Soft Bubbles",
+    blurb: "Bolhas pet leves",
+    group: "pet",
+    niches: ["pet", "petshop"],
+    wash: "#064E3B",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 35% 45%,rgba(167,243,208,0.35),transparent 38%),linear-gradient(180deg,#064E3B,#0F766E)",
+  }),
+  gif({
+    id: "anim_glitter_pet",
+    label: "Happy Bokeh",
+    blurb: "Bokeh alegre soft",
+    group: "pet",
+    niches: ["pet"],
+    wash: "#0F172A",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 65% 30%,#FDE68A,transparent 36%),linear-gradient(150deg,#0F172A,#0369A1)",
   }),
 ];
 
@@ -1617,9 +1872,9 @@ const LOJA: StoreBackground[] = [
     dark: false,
     overlay: 0.28,
   }),
-  anim({
+  gif({
     id: "anim_slate_loja",
-    label: "Slate Loja",
+    label: "Slate Soft",
     blurb: "Azul ardósia comercial",
     group: "loja",
     niches: ["loja", "varejo"],
@@ -1628,7 +1883,7 @@ const LOJA: StoreBackground[] = [
     preview:
       "radial-gradient(circle at 40% 60%,#64748B,transparent 45%),linear-gradient(180deg,#0F172A,#1E293B)",
   }),
-  anim({
+  gif({
     id: "anim_aurora_loja",
     label: "Aurora Retail",
     blurb: "Aurora comercial soft",
@@ -1638,6 +1893,28 @@ const LOJA: StoreBackground[] = [
     dark: true,
     preview:
       "linear-gradient(120deg,#0F172A,#1E3A8A 40%,#4C1D95 70%,#0F172A)",
+  }),
+  gif({
+    id: "anim_spotlight_loja",
+    label: "Spotlight Sweep",
+    blurb: "Holofote vitrine leve",
+    group: "loja",
+    niches: ["loja", "varejo"],
+    wash: "#0F172A",
+    dark: true,
+    preview:
+      "radial-gradient(ellipse at 15% 0%,rgba(248,250,252,0.35),transparent 45%),linear-gradient(180deg,#1E293B,#0F172A)",
+  }),
+  gif({
+    id: "anim_brilho_loja",
+    label: "Clean Pulse",
+    blurb: "Brilho retail soft",
+    group: "loja",
+    niches: ["loja", "comercio"],
+    wash: "#0F172A",
+    dark: true,
+    preview:
+      "radial-gradient(circle at 70% 30%,#94A3B8,transparent 38%),linear-gradient(160deg,#0F172A,#334155)",
   }),
 ];
 
@@ -1762,7 +2039,75 @@ export function resolveAnimatedEngineId(themeId: string): string {
   ) {
     return "anim_slate";
   }
+  if (
+    themeId === "anim_smoke" ||
+    themeId.startsWith("anim_smoke_")
+  ) {
+    return "anim_smoke";
+  }
+  if (
+    themeId === "anim_ember" ||
+    themeId.startsWith("anim_ember_")
+  ) {
+    return "anim_ember";
+  }
+  if (
+    themeId === "anim_bubbles" ||
+    themeId.startsWith("anim_bubbles_")
+  ) {
+    return "anim_bubbles";
+  }
+  if (
+    themeId === "anim_glitter" ||
+    themeId.startsWith("anim_glitter_")
+  ) {
+    return "anim_glitter";
+  }
+  if (
+    themeId === "anim_spotlight" ||
+    themeId.startsWith("anim_spotlight_")
+  ) {
+    return "anim_spotlight";
+  }
   return themeId;
+}
+
+/** Niche GIF / motion loops for the dedicated gallery tab (3–4 per group). */
+export function gifMotionBackgroundsForNiche(
+  nicho?: string | null,
+): StoreBackground[] {
+  const group = groupForNiche(nicho);
+  const nicheGifs = STORE_BACKGROUNDS.filter(
+    (t) => t.badge === "GIF" && t.group !== "universal",
+  );
+  if (group) {
+    const matched = nicheGifs.filter((t) => t.group === group);
+    if (matched.length) return matched;
+  }
+  const n = normalizeNicheKey(nicho);
+  if (n) {
+    const tagged = nicheGifs.filter((t) =>
+      t.niches.some((tag) => n.includes(tag) || tag.includes(n)),
+    );
+    if (tagged.length) return tagged;
+  }
+  // No niche → show one sample from each group (first GIF per group).
+  const seen = new Set<string>();
+  const samples: StoreBackground[] = [];
+  for (const t of nicheGifs) {
+    if (seen.has(t.group)) continue;
+    seen.add(t.group);
+    samples.push(t);
+  }
+  return samples;
+}
+
+export function isCustomGifThemeId(id: string | null | undefined): boolean {
+  return id === "custom_gif" || id === "custom_gif_video";
+}
+
+export function isLoopVideoThemeId(id: string | null | undefined): boolean {
+  return id === "custom_gif_video";
 }
 
 /** Every unique photo URL that should return HTTP 200 at w=2560. */

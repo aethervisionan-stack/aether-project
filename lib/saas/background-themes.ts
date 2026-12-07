@@ -8,6 +8,7 @@
 import {
   STORE_BACKGROUNDS,
   getStoreBackground,
+  gifMotionBackgroundsForNiche,
   isStoreBackgroundId,
   recommendedStoreBackgrounds,
   type StoreBackground,
@@ -29,7 +30,7 @@ export type BackgroundTheme = {
   dark: boolean;
   overlay?: number;
   preview: string;
-  badge?: "4K" | "Animado" | null;
+  badge?: "4K" | "Animado" | "GIF" | null;
 };
 
 function toTheme(b: StoreBackground): BackgroundTheme {
@@ -86,11 +87,22 @@ export function allBackgroundThemes(): BackgroundTheme[] {
 }
 
 export function storefrontCardClass(theme: BackgroundTheme): string {
-  // Readable glass cards over photo / animated / dark washes
-  if (theme.kind === "photo" || theme.kind === "animated" || theme.dark) {
+  // Readable glass cards over photo / animated / GIF / dark washes
+  if (
+    theme.kind === "photo" ||
+    theme.kind === "animated" ||
+    theme.badge === "GIF" ||
+    theme.dark
+  ) {
     return "border-white/50 bg-white/95 text-zinc-900 shadow-[0_12px_40px_-24px_rgba(24,24,27,0.45)] backdrop-blur-md";
   }
   return "border-zinc-200/70 bg-white text-zinc-900 shadow-[0_12px_40px_-24px_rgba(24,24,27,0.35)]";
+}
+
+export function themesGifMotionForNiche(
+  nicho?: string | null,
+): BackgroundTheme[] {
+  return gifMotionBackgroundsForNiche(nicho).map(toTheme);
 }
 
 export function storefrontPageTextClass(theme: BackgroundTheme): string {

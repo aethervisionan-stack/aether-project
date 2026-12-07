@@ -22,6 +22,11 @@ export function AnimatedPageBackground({
   if (engine === "anim_petal") return <PetalasSoft />;
   if (engine === "anim_mint") return <MintDrift />;
   if (engine === "anim_slate") return <SlateDrift />;
+  if (engine === "anim_smoke") return <SmokeSoft />;
+  if (engine === "anim_ember") return <EmberPulse />;
+  if (engine === "anim_bubbles") return <BubblesSoft />;
+  if (engine === "anim_glitter") return <GlitterSoft />;
+  if (engine === "anim_spotlight") return <SpotlightSweep />;
   return null;
 }
 
@@ -237,6 +242,131 @@ function SlateDrift() {
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#0F172A]"
     >
       <div className="studio-anim-slate absolute inset-[-15%]" />
+    </div>
+  );
+}
+
+function SmokeSoft() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#0C0A09]"
+    >
+      <div className="studio-anim-smoke absolute inset-0" />
+      <div className="studio-anim-smoke-b absolute inset-0" />
+    </div>
+  );
+}
+
+function EmberPulse() {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let raf = 0;
+    let running = true;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas!.width = Math.floor(w * dpr);
+      canvas!.height = Math.floor(h * dpr);
+      canvas!.style.width = `${w}px`;
+      canvas!.style.height = `${h}px`;
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    let t = 0;
+    function frame() {
+      if (!running) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      t += 0.016;
+      ctx!.clearRect(0, 0, w, h);
+      const g = ctx!.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "#1C0A00");
+      g.addColorStop(1, "#9A3412");
+      ctx!.fillStyle = g;
+      ctx!.fillRect(0, 0, w, h);
+      if (!reduce) {
+        const pulse = 0.35 + Math.sin(t * 1.4) * 0.12;
+        const rg = ctx!.createRadialGradient(
+          w * 0.5,
+          h * 0.78,
+          10,
+          w * 0.5,
+          h * 0.78,
+          Math.max(w, h) * 0.45,
+        );
+        rg.addColorStop(0, `rgba(251,146,60,${pulse})`);
+        rg.addColorStop(1, "rgba(251,146,60,0)");
+        ctx!.fillStyle = rg;
+        ctx!.fillRect(0, 0, w, h);
+      }
+      raf = requestAnimationFrame(frame);
+    }
+
+    if (reduce) {
+      frame();
+    } else {
+      raf = requestAnimationFrame(frame);
+    }
+
+    return () => {
+      running = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={ref}
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 h-full w-full"
+    />
+  );
+}
+
+function BubblesSoft() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#3B0764]"
+    >
+      <div className="studio-anim-bubbles absolute inset-0" />
+      <div className="studio-anim-bubbles-b absolute inset-0" />
+    </div>
+  );
+}
+
+function GlitterSoft() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#4C0519]"
+    >
+      <div className="studio-anim-glitter absolute inset-0" />
+      <div className="studio-anim-glitter-glow absolute inset-0" />
+    </div>
+  );
+}
+
+function SpotlightSweep() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#0F172A]"
+    >
+      <div className="studio-anim-spotlight absolute inset-0" />
     </div>
   );
 }

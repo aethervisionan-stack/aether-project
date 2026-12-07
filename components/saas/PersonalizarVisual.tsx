@@ -303,6 +303,15 @@ export function PersonalizarVisual({
     });
   }
 
+  function applyCustomGif(file: File, objectUrl: string) {
+    const isVideo =
+      file.type.startsWith("video/") || /\.mp4$/i.test(file.name);
+    markDirty({
+      background_theme: isVideo ? "custom_gif_video" : "custom_gif",
+      background_url: objectUrl,
+    });
+  }
+
   function catalogToDrafts(catalog: CatalogoProduto[]): ManualCatalogDraft[] {
     return catalog.map((c) => ({
       nome: c.nome,
@@ -531,6 +540,7 @@ export function PersonalizarVisual({
                     activeBackgroundUrl={content.background_url}
                     onSelectTheme={(theme) => applyBackgroundTheme(theme)}
                     onUploadBackground={applyCustomBackground}
+                    onUploadGif={applyCustomGif}
                   />
 
                   <ConversionPalettes

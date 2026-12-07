@@ -318,6 +318,20 @@ export function TestDriveEditor({
     });
   }
 
+  function applyCustomGif(file: File, objectUrl: string) {
+    const isVideo =
+      file.type.startsWith("video/") || /\.mp4$/i.test(file.name);
+    const themeId = isVideo ? "custom_gif_video" : "custom_gif";
+    setBackgroundTheme(themeId);
+    setBackgroundUrl(objectUrl);
+    emitLive({
+      content: {
+        background_theme: themeId,
+        background_url: objectUrl,
+      },
+    });
+  }
+
   function applyIaSuggestion(
     index: number,
     suggestion: { nome?: string; descricao?: string },
@@ -888,6 +902,7 @@ export function TestDriveEditor({
                     activeBackgroundUrl={backgroundUrl}
                     onSelectTheme={(theme) => applyTheme(theme)}
                     onUploadBackground={applyCustomBackground}
+                    onUploadGif={applyCustomGif}
                   />
                 </section>
               ) : null}
@@ -1346,6 +1361,17 @@ export function DemoLiveStudio({
                 void file;
                 patch({
                   backgroundTheme: "custom_upload",
+                  backgroundUrl: objectUrl,
+                });
+              }}
+              onUploadGif={(file, objectUrl) => {
+                const isVideo =
+                  file.type.startsWith("video/") ||
+                  /\.mp4$/i.test(file.name);
+                patch({
+                  backgroundTheme: isVideo
+                    ? "custom_gif_video"
+                    : "custom_gif",
                   backgroundUrl: objectUrl,
                 });
               }}

@@ -467,6 +467,61 @@ html:has(.vitrine-shell) body {
   animation: studio-aurora-flow 26s ease-in-out infinite alternate-reverse;
 }
 
+.studio-anim-smoke {
+  background:
+    radial-gradient(ellipse 55% 32% at 45% 100%, rgba(214, 211, 209, 0.28), transparent 55%),
+    radial-gradient(ellipse 40% 24% at 70% 90%, rgba(168, 162, 158, 0.18), transparent 50%),
+    linear-gradient(180deg, #292524 0%, #1c1917 55%, #0c0a09 100%);
+  animation: studio-vapor-rise 18s ease-in-out infinite alternate;
+}
+
+.studio-anim-smoke-b {
+  background:
+    radial-gradient(ellipse 48% 28% at 30% 95%, rgba(255, 255, 255, 0.14), transparent 55%);
+  animation: studio-vapor-rise 24s ease-in-out infinite alternate-reverse;
+}
+
+.studio-anim-bubbles {
+  background:
+    radial-gradient(circle at 20% 70%, rgba(233, 213, 255, 0.35) 0 8px, transparent 10px),
+    radial-gradient(circle at 55% 55%, rgba(216, 180, 254, 0.28) 0 6px, transparent 8px),
+    radial-gradient(circle at 80% 75%, rgba(192, 132, 252, 0.3) 0 10px, transparent 12px),
+    linear-gradient(180deg, #3b0764 0%, #6b21a8 55%, #701a75 100%);
+  background-size: 100% 100%;
+  animation: studio-bubbles-rise 16s ease-in-out infinite alternate;
+}
+
+.studio-anim-bubbles-b {
+  background:
+    radial-gradient(circle at 35% 80%, rgba(255, 255, 255, 0.22) 0 5px, transparent 7px),
+    radial-gradient(circle at 65% 65%, rgba(245, 208, 254, 0.25) 0 7px, transparent 9px);
+  animation: studio-bubbles-rise 20s ease-in-out infinite alternate-reverse;
+}
+
+.studio-anim-glitter {
+  background:
+    radial-gradient(circle at 25% 35%, rgba(251, 113, 133, 0.4), transparent 42%),
+    radial-gradient(circle at 75% 60%, rgba(244, 114, 182, 0.28), transparent 48%),
+    linear-gradient(160deg, #4c0519 0%, #9f1239 55%, #be123c 100%);
+  animation: studio-brilho-drift 18s ease-in-out infinite alternate;
+}
+
+.studio-anim-glitter-glow {
+  background-image:
+    radial-gradient(circle, rgba(253, 224, 71, 0.55) 0 1px, transparent 2px);
+  background-size: 42px 42px;
+  opacity: 0.32;
+  animation: studio-brilho-sparkle 9s linear infinite;
+}
+
+.studio-anim-spotlight {
+  background:
+    radial-gradient(ellipse 40% 30% at 10% -5%, rgba(248, 250, 252, 0.38), transparent 55%),
+    radial-gradient(ellipse 35% 25% at 85% 10%, rgba(253, 224, 71, 0.18), transparent 50%),
+    linear-gradient(180deg, #1e293b 0%, #0f172a 55%, #020617 100%);
+  animation: studio-spotlight-sweep 20s ease-in-out infinite alternate;
+}
+
 @keyframes studio-vapor-rise {
   from {
     transform: translate3d(0, 4%, 0) scale(1.02);
@@ -475,6 +530,26 @@ html:has(.vitrine-shell) body {
   to {
     transform: translate3d(0, -2%, 0) scale(1.08);
     opacity: 1;
+  }
+}
+
+@keyframes studio-bubbles-rise {
+  from {
+    transform: translate3d(0, 3%, 0);
+    opacity: 0.85;
+  }
+  to {
+    transform: translate3d(0, -4%, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes studio-spotlight-sweep {
+  from {
+    transform: translate3d(-4%, 0, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(6%, 1%, 0) scale(1.08);
   }
 }
 
@@ -495,7 +570,14 @@ html:has(.vitrine-shell) body {
   .studio-anim-petal,
   .studio-anim-petal-glow,
   .studio-anim-mint,
-  .studio-anim-slate {
+  .studio-anim-slate,
+  .studio-anim-smoke,
+  .studio-anim-smoke-b,
+  .studio-anim-bubbles,
+  .studio-anim-bubbles-b,
+  .studio-anim-glitter,
+  .studio-anim-glitter-glow,
+  .studio-anim-spotlight {
     animation: none;
   }
 }

@@ -4,6 +4,10 @@ import {
   getBackgroundTheme,
   type BackgroundTheme,
 } from "@/lib/saas/background-themes";
+import {
+  isCustomGifThemeId,
+  isLoopVideoThemeId,
+} from "@/lib/store-backgrounds";
 import { AnimatedPageBackground } from "./AnimatedPageBackground";
 
 type Props = {
@@ -13,17 +17,37 @@ type Props = {
   accent?: string;
 };
 
+function looksLikeVideoUrl(url: string): boolean {
+  return /\.(mp4|webm|mov)(\?|#|$)/i.test(url);
+}
+
 export function resolveStoreBackground(
   themeId?: string | null,
   backgroundUrl?: string | null,
-): BackgroundTheme & { resolvedUrl?: string } {
+): BackgroundTheme & { resolvedUrl?: string; loopVideo?: boolean } {
   const theme = getBackgroundTheme(themeId);
-  const custom =
-    themeId === "custom_upload" ||
-    (Boolean(backgroundUrl) && theme.kind !== "photo");
   const url = String(
     backgroundUrl || (theme.kind === "photo" ? theme.imageUrl : "") || "",
   ).trim();
+
+  if (isCustomGifThemeId(themeId) && url) {
+    const loopVideo =
+      isLoopVideoThemeId(themeId) || looksLikeVideoUrl(url);
+    return {
+      ...theme,
+      id: themeId || "custom_gif",
+      kind: "photo",
+      dark: true,
+      overlay: 0.5,
+      resolvedUrl: url,
+      loopVideo,
+      badge: "GIF",
+    };
+  }
+
+  const custom =
+    themeId === "custom_upload" ||
+    (Boolean(backgroundUrl) && theme.kind !== "photo");
   if (custom && url) {
     return {
       ...theme,
@@ -50,16 +74,28 @@ export function StorePageBackground({
 
   if (theme.kind === "photo" && theme.resolvedUrl) {
     const overlay = theme.overlay ?? 0.45;
+    const useVideo = Boolean(theme.loopVideo);
     return (
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={theme.resolvedUrl}
-          alt=""
-          className="h-full w-full object-cover"
-          loading="eager"
-          decoding="async"
-        />
+        {useVideo ? (
+          <video
+            src={theme.resolvedUrl}
+            className="h-full w-full object-cover"
+            autoPlay
+            muted
+            loop
+            playsInline
+          />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={theme.resolvedUrl}
+            alt=""
+            className="h-full w-full object-cover"
+            loading="eager"
+            decoding="async"
+          />
+        )}
         <div
           className="absolute inset-0"
           style={{
