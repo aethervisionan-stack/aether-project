@@ -55,7 +55,7 @@ export default function TermosPage() {
               <strong className="font-semibold text-zinc-900">
                 GUILHERME CAMILO DA SILVA
               </strong>
-              , CNPJ <strong className="font-semibold text-zinc-900">58.581.666/0001-XX</strong>{" "}
+              , CNPJ <strong className="font-semibold text-zinc-900">58.581.666/0001-60</strong>{" "}
               (últimos dígitos a confirmar), com sede em Bauru, SP — Brasil.
               Oferecemos ferramentas de criação e hospedagem de sites e lojas
               locais com IA, cobrança recorrente e integrações de pagamento
