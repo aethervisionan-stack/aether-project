@@ -1,26 +1,27 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { BackgroundThemeId } from "@/lib/saas/background-themes";
-
-type AnimId = Extract<
-  BackgroundThemeId,
-  "anim_brasa" | "anim_brilho" | "anim_ondas" | "anim_aurora"
->;
+import { resolveAnimatedEngineId } from "@/lib/store-backgrounds";
 
 /**
  * Mobile-safe ~60fps page atmospheres (CSS + light canvas).
  * Respects prefers-reduced-motion.
+ * Niche aliases (anim_brasa_burger, anim_mint_pet, …) map to base engines.
  */
 export function AnimatedPageBackground({
   themeId,
 }: {
-  themeId: AnimId | string;
+  themeId: string;
 }) {
-  if (themeId === "anim_brasa") return <BrasaFaiscas />;
-  if (themeId === "anim_brilho") return <BrilhoDourado />;
-  if (themeId === "anim_ondas") return <OndasRoxas />;
-  if (themeId === "anim_aurora") return <AuroraGradiente />;
+  const engine = resolveAnimatedEngineId(themeId);
+  if (engine === "anim_brasa") return <BrasaFaiscas />;
+  if (engine === "anim_brilho") return <BrilhoDourado />;
+  if (engine === "anim_ondas") return <OndasRoxas />;
+  if (engine === "anim_aurora") return <AuroraGradiente />;
+  if (engine === "anim_vapor") return <VaporSuave />;
+  if (engine === "anim_petal") return <PetalasSoft />;
+  if (engine === "anim_mint") return <MintDrift />;
+  if (engine === "anim_slate") return <SlateDrift />;
   return null;
 }
 
@@ -108,7 +109,6 @@ function BrasaFaiscas() {
     }
 
     if (reduce) {
-      // Static wash only
       const w = window.innerWidth;
       const h = window.innerHeight;
       const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -138,7 +138,10 @@ function BrasaFaiscas() {
 
 function BrilhoDourado() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#1C1917]">
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#1C1917]"
+    >
       <div className="studio-anim-brilho absolute inset-0" />
       <div className="studio-anim-brilho-glow absolute inset-0" />
     </div>
@@ -147,7 +150,10 @@ function BrilhoDourado() {
 
 function OndasRoxas() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#2E1065]">
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#2E1065]"
+    >
       <svg
         className="absolute inset-0 h-full w-full"
         viewBox="0 0 1440 900"
@@ -180,8 +186,57 @@ function OndasRoxas() {
 
 function AuroraGradiente() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#020617]">
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#020617]"
+    >
       <div className="studio-anim-aurora absolute inset-[-20%]" />
+    </div>
+  );
+}
+
+function VaporSuave() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#1C1917]"
+    >
+      <div className="studio-anim-vapor absolute inset-0" />
+      <div className="studio-anim-vapor-b absolute inset-0" />
+    </div>
+  );
+}
+
+function PetalasSoft() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#4C0519]"
+    >
+      <div className="studio-anim-petal absolute inset-0" />
+      <div className="studio-anim-petal-glow absolute inset-0" />
+    </div>
+  );
+}
+
+function MintDrift() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#042F2E]"
+    >
+      <div className="studio-anim-mint absolute inset-[-15%]" />
+    </div>
+  );
+}
+
+function SlateDrift() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#0F172A]"
+    >
+      <div className="studio-anim-slate absolute inset-[-15%]" />
     </div>
   );
 }

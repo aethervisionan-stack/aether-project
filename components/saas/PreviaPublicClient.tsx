@@ -26,6 +26,7 @@ import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
 import {
   getBackgroundTheme,
   storefrontCardClass,
+  storefrontHeaderClass,
   storefrontPageTextClass,
 } from "@/lib/saas/background-themes";
 import {
@@ -493,11 +494,9 @@ export function PreviaPublicClient({
 
       {/* Sticky category rail — sits under thin CTA when present */}
       <div
-        className={`sticky z-30 border-b backdrop-blur-xl ${
-          bgTheme.dark
-            ? "border-white/10 bg-black/35"
-            : "border-zinc-200/70 bg-[#FAFAFA]/92"
-        } ${stillPrevia ? "top-12" : "top-0"}`}
+        className={`sticky z-30 border-b ${storefrontHeaderClass(bgTheme)} ${
+          stillPrevia ? "top-12" : "top-0"
+        }`}
       >
         <div className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-5 py-3 sm:px-8 lg:px-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {categories.map((cat) => {

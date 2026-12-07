@@ -29,6 +29,8 @@ import { formatBRL } from "@/lib/saas/commerce";
 import {
   getBackgroundTheme,
   storefrontCardClass,
+  storefrontFooterClass,
+  storefrontHeaderClass,
   storefrontPageTextClass,
 } from "@/lib/saas/background-themes";
 import type { DemoNiche } from "@/lib/saas/demo-niches";
@@ -210,11 +212,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
 
       {/* Sticky ops bar — edit only */}
       <div
-        className={`sticky top-0 z-40 border-b backdrop-blur-xl ${
-          bgTheme.dark
-            ? "border-white/10 bg-black/40"
-            : "border-zinc-200/70 bg-white/90"
-        }`}
+        className={`sticky top-0 z-40 border-b ${storefrontHeaderClass(bgTheme)}`}
       >
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-8 lg:px-12">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -384,11 +382,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                     />
                   </div>
                   <div className="p-3">
-                    <p
-                      className={`line-clamp-2 text-[13px] font-semibold ${
-                        bgTheme.dark ? "text-white" : "text-zinc-900"
-                      }`}
-                    >
+                    <p className="line-clamp-2 text-[13px] font-semibold text-zinc-900">
                       {item.label}
                     </p>
                     <p
@@ -461,34 +455,18 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                   </div>
                   <div className="flex flex-1 flex-col gap-3 p-5">
                     {item.categoria ? (
-                      <p
-                        className={`text-[11px] font-medium uppercase tracking-[0.12em] ${
-                          bgTheme.dark ? "text-zinc-400" : "text-zinc-400"
-                        }`}
-                      >
+                      <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
                         {item.categoria}
                       </p>
                     ) : null}
-                    <h3
-                      className={`text-[17px] font-semibold leading-snug ${
-                        bgTheme.dark ? "text-white" : "text-zinc-900"
-                      }`}
-                    >
+                    <h3 className="text-[17px] font-semibold leading-snug text-zinc-900">
                       {item.label}
                     </h3>
-                    <p
-                      className={`line-clamp-2 text-[13px] leading-relaxed ${
-                        bgTheme.dark ? "text-zinc-300" : "text-zinc-500"
-                      }`}
-                    >
+                    <p className="line-clamp-2 text-[13px] leading-relaxed text-zinc-500">
                       {item.descricao}
                     </p>
                     <div className="mt-auto flex items-center justify-between gap-3">
-                      <p
-                        className={`text-[18px] font-semibold tabular-nums ${
-                          bgTheme.dark ? "text-white" : "text-zinc-900"
-                        }`}
-                      >
+                      <p className="text-[18px] font-semibold tabular-nums text-zinc-900">
                         {formatBRL(item.preco)}
                       </p>
                       <button
@@ -540,7 +518,9 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
       </main>
 
       {/* Bottom CTA — create only */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/80 bg-white/95 px-4 py-3 backdrop-blur-xl sm:px-8">
+      <div
+        className={`fixed inset-x-0 bottom-0 z-40 border-t px-4 py-3 sm:px-8 ${storefrontFooterClass(bgTheme)}`}
+      >
         <div className="mx-auto flex w-full max-w-6xl justify-center">
           <Link
             href="/#criar"

@@ -12,3 +12,4 @@ export {
   resolveStoreBackground,
 } from "./StorePageBackground";
 export { AnimatedPageBackground } from "./AnimatedPageBackground";
+export { BackgroundThemeGallery } from "./BackgroundThemeGallery";

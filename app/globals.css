@@ -421,6 +421,63 @@ html:has(.vitrine-shell) body {
   }
 }
 
+.studio-anim-vapor {
+  background:
+    radial-gradient(ellipse 60% 35% at 50% 100%, rgba(255, 255, 255, 0.28), transparent 55%),
+    radial-gradient(ellipse 40% 25% at 30% 85%, rgba(253, 230, 138, 0.18), transparent 50%),
+    linear-gradient(180deg, #292524 0%, #1c1917 55%, #0c0a09 100%);
+  animation: studio-vapor-rise 16s ease-in-out infinite alternate;
+}
+
+.studio-anim-vapor-b {
+  background:
+    radial-gradient(ellipse 50% 30% at 70% 95%, rgba(255, 255, 255, 0.16), transparent 55%);
+  animation: studio-vapor-rise 22s ease-in-out infinite alternate-reverse;
+}
+
+.studio-anim-petal {
+  background:
+    radial-gradient(circle at 25% 35%, rgba(251, 113, 133, 0.45), transparent 42%),
+    radial-gradient(circle at 75% 65%, rgba(244, 114, 182, 0.3), transparent 48%),
+    linear-gradient(160deg, #4c0519 0%, #9f1239 55%, #be123c 100%);
+  animation: studio-brilho-drift 20s ease-in-out infinite alternate;
+}
+
+.studio-anim-petal-glow {
+  background-image:
+    radial-gradient(circle, rgba(254, 205, 211, 0.55) 0 1px, transparent 2px);
+  background-size: 48px 48px;
+  opacity: 0.3;
+  animation: studio-brilho-sparkle 10s linear infinite;
+}
+
+.studio-anim-mint {
+  background:
+    radial-gradient(ellipse 50% 40% at 70% 30%, rgba(45, 212, 191, 0.4), transparent 55%),
+    radial-gradient(ellipse 45% 35% at 25% 70%, rgba(52, 211, 153, 0.28), transparent 50%),
+    linear-gradient(180deg, #042f2e 0%, #134e4a 55%, #0f766e 100%);
+  animation: studio-aurora-flow 24s ease-in-out infinite alternate;
+}
+
+.studio-anim-slate {
+  background:
+    radial-gradient(ellipse 50% 40% at 40% 55%, rgba(100, 116, 139, 0.4), transparent 55%),
+    radial-gradient(ellipse 40% 30% at 75% 25%, rgba(148, 163, 184, 0.25), transparent 50%),
+    linear-gradient(180deg, #0f172a 0%, #1e293b 55%, #334155 100%);
+  animation: studio-aurora-flow 26s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes studio-vapor-rise {
+  from {
+    transform: translate3d(0, 4%, 0) scale(1.02);
+    opacity: 0.85;
+  }
+  to {
+    transform: translate3d(0, -2%, 0) scale(1.08);
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .niche-hero-burger,
   .niche-hero-pizza,
@@ -432,7 +489,13 @@ html:has(.vitrine-shell) body {
   .studio-anim-brilho-glow,
   .studio-anim-onda-a,
   .studio-anim-onda-b,
-  .studio-anim-aurora {
+  .studio-anim-aurora,
+  .studio-anim-vapor,
+  .studio-anim-vapor-b,
+  .studio-anim-petal,
+  .studio-anim-petal-glow,
+  .studio-anim-mint,
+  .studio-anim-slate {
     animation: none;
   }
 }

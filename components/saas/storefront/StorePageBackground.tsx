@@ -18,7 +18,22 @@ export function resolveStoreBackground(
   backgroundUrl?: string | null,
 ): BackgroundTheme & { resolvedUrl?: string } {
   const theme = getBackgroundTheme(themeId);
-  const url = String(backgroundUrl || theme.imageUrl || "").trim();
+  const custom =
+    themeId === "custom_upload" ||
+    (Boolean(backgroundUrl) && theme.kind !== "photo");
+  const url = String(
+    backgroundUrl || (theme.kind === "photo" ? theme.imageUrl : "") || "",
+  ).trim();
+  if (custom && url) {
+    return {
+      ...theme,
+      id: themeId === "custom_upload" ? "custom_upload" : theme.id,
+      kind: "photo",
+      dark: true,
+      overlay: 0.48,
+      resolvedUrl: url,
+    };
+  }
   return { ...theme, resolvedUrl: url || undefined };
 }
 

@@ -25,11 +25,11 @@ import {
   type CatalogoProduto,
 } from "@/lib/saas/commerce";
 import {
-  BACKGROUND_THEMES,
   getBackgroundTheme,
-  themesForNiche,
+  type BackgroundTheme,
   type BackgroundThemeId,
 } from "@/lib/saas/background-themes";
+import { BackgroundThemeGallery } from "@/components/saas/storefront/BackgroundThemeGallery";
 import { getNichePhotoPack } from "@/lib/saas/niche-photos";
 import {
   PALETAS_ALTA_CONVERSAO,
@@ -187,13 +187,6 @@ export function TestDriveEditor({
     return Array.from(new Set(urls)).slice(0, 6);
   }, [nicho]);
 
-  const themeGallery = useMemo(() => {
-    const suggested = themesForNiche(nicho);
-    const ids = new Set(suggested.map((t) => t.id));
-    const rest = BACKGROUND_THEMES.filter((t) => !ids.has(t.id));
-    return [...suggested, ...rest];
-  }, [nicho]);
-
   useEffect(() => {
     if (!open) return;
     setTab(initialTab);
@@ -295,17 +288,32 @@ export function TestDriveEditor({
     }
   }
 
-  function applyTheme(id: BackgroundThemeId) {
-    const theme = getBackgroundTheme(id);
-    setBackgroundTheme(id);
+  function applyTheme(themeOrId: BackgroundTheme | BackgroundThemeId) {
+    const theme =
+      typeof themeOrId === "string"
+        ? getBackgroundTheme(themeOrId)
+        : themeOrId;
+    setBackgroundTheme(theme.id);
     const nextUrl =
       theme.kind === "photo" && theme.imageUrl ? theme.imageUrl : "";
     setBackgroundUrl(nextUrl);
     emitLive({
       content: {
-        background_theme: id,
+        background_theme: theme.id,
         background_url: nextUrl,
         corFundo: theme.wash,
+      },
+    });
+  }
+
+  function applyCustomBackground(file: File, objectUrl: string) {
+    void file;
+    setBackgroundTheme("custom_upload");
+    setBackgroundUrl(objectUrl);
+    emitLive({
+      content: {
+        background_theme: "custom_upload",
+        background_url: objectUrl,
       },
     });
   }
@@ -873,51 +881,14 @@ export function TestDriveEditor({
               ) : null}
 
               {tab === "tema" ? (
-                <section className="space-y-3">
-                  <div>
-                    <h3 className="text-[13px] font-semibold text-zinc-900">
-                      🎨 Tema & Fundo da Página
-                    </h3>
-                    <p className="mt-1 text-[12px] leading-relaxed text-zinc-500">
-                      Classic, Night, fundos fotográficos 4K do nicho e 4
-                      animações leves. Cards usam overlay + glassmorphism.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {themeGallery.map((theme) => {
-                      const active = backgroundTheme === theme.id;
-                      return (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          onClick={() => applyTheme(theme.id)}
-                          className={`overflow-hidden rounded-2xl border text-left transition ${
-                            active
-                              ? "border-zinc-900 shadow-md ring-2 ring-zinc-900/15"
-                              : "border-zinc-200 hover:border-zinc-300"
-                          }`}
-                        >
-                          <div
-                            className="aspect-[5/3] w-full"
-                            style={{ background: theme.preview }}
-                          />
-                          <div className="space-y-0.5 px-2.5 py-2">
-                            <p className="text-[12px] font-semibold text-zinc-900">
-                              {theme.label}
-                            </p>
-                            <p className="line-clamp-2 text-[10px] leading-snug text-zinc-500">
-                              {theme.blurb}
-                            </p>
-                            {theme.kind === "animated" ? (
-                              <span className="inline-flex rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-800">
-                                Animado
-                              </span>
-                            ) : null}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <section>
+                  <BackgroundThemeGallery
+                    nicho={nicho}
+                    activeThemeId={backgroundTheme}
+                    activeBackgroundUrl={backgroundUrl}
+                    onSelectTheme={(theme) => applyTheme(theme)}
+                    onUploadBackground={applyCustomBackground}
+                  />
                 </section>
               ) : null}
 
@@ -1162,12 +1133,6 @@ export function DemoLiveStudio({
   const [tab, setTab] = useState<StudioTab>("identidade");
   const bannerRef = useRef<HTMLInputElement>(null);
   const logoRef = useRef<HTMLInputElement>(null);
-  const themeGallery = useMemo(() => {
-    const suggested = themesForNiche(nicho);
-    const ids = new Set(suggested.map((t) => t.id));
-    const rest = BACKGROUND_THEMES.filter((t) => !ids.has(t.id));
-    return [...suggested, ...rest];
-  }, [nicho]);
   const bannerSuggestions = useMemo(() => {
     const pack = getNichePhotoPack(nicho);
     const urls = [
@@ -1365,37 +1330,26 @@ export function DemoLiveStudio({
           ) : null}
 
           {tab === "tema" ? (
-            <div className="grid grid-cols-2 gap-2.5">
-              {themeGallery.map((theme) => {
-                const active = state.backgroundTheme === theme.id;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() =>
-                      patch({
-                        backgroundTheme: theme.id,
-                        backgroundUrl:
-                          theme.kind === "photo" ? theme.imageUrl || "" : "",
-                      })
-                    }
-                    className={`overflow-hidden rounded-2xl border text-left ${
-                      active
-                        ? "border-zinc-900 ring-2 ring-zinc-900/15"
-                        : "border-zinc-200"
-                    }`}
-                  >
-                    <div
-                      className="aspect-[5/3]"
-                      style={{ background: theme.preview }}
-                    />
-                    <div className="px-2 py-1.5">
-                      <p className="text-[11px] font-semibold">{theme.label}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <BackgroundThemeGallery
+              nicho={nicho}
+              dense
+              activeThemeId={state.backgroundTheme}
+              activeBackgroundUrl={state.backgroundUrl}
+              onSelectTheme={(theme) =>
+                patch({
+                  backgroundTheme: theme.id,
+                  backgroundUrl:
+                    theme.kind === "photo" ? theme.imageUrl || "" : "",
+                })
+              }
+              onUploadBackground={(file, objectUrl) => {
+                void file;
+                patch({
+                  backgroundTheme: "custom_upload",
+                  backgroundUrl: objectUrl,
+                });
+              }}
+            />
           ) : null}
 
           {tab === "cardapio" ? (

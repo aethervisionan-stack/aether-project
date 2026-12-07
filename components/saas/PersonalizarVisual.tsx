@@ -16,11 +16,11 @@ import {
   type EstiloVisual,
 } from "@/lib/saas/estilo-visual";
 import {
-  BACKGROUND_THEMES,
   getBackgroundTheme,
-  themesForNiche,
+  type BackgroundTheme,
   type BackgroundThemeId,
 } from "@/lib/saas/background-themes";
+import { BackgroundThemeGallery } from "@/components/saas/storefront/BackgroundThemeGallery";
 import {
   paletteFromPreset,
   type PaletaPreset,
@@ -30,7 +30,7 @@ import { AjudaLabel } from "@/components/saas/AjudaTooltip";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
 import { Check, Loader2, Palette, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type EditStudioTab = "visual" | "textos" | "catalogo" | "fotos";
 
@@ -282,20 +282,24 @@ export function PersonalizarVisual({
   const [localDrafts, setLocalDrafts] = useState<ManualCatalogDraft[]>([]);
   const [localCats, setLocalCats] = useState<string[]>([]);
 
-  const themeGallery = useMemo(() => {
-    const suggested = themesForNiche(content.nicho);
-    const ids = new Set(suggested.map((t) => t.id));
-    const rest = BACKGROUND_THEMES.filter((t) => !ids.has(t.id));
-    return [...suggested, ...rest];
-  }, [content.nicho]);
-
-  function applyBackgroundTheme(id: BackgroundThemeId) {
-    const theme = getBackgroundTheme(id);
+  function applyBackgroundTheme(themeOrId: BackgroundTheme | BackgroundThemeId) {
+    const theme =
+      typeof themeOrId === "string"
+        ? getBackgroundTheme(themeOrId)
+        : themeOrId;
     markDirty({
-      background_theme: id,
+      background_theme: theme.id,
       background_url:
         theme.kind === "photo" ? theme.imageUrl || "" : "",
       corFundo: theme.wash,
+    });
+  }
+
+  function applyCustomBackground(file: File, objectUrl: string) {
+    void file;
+    markDirty({
+      background_theme: "custom_upload",
+      background_url: objectUrl,
     });
   }
 
@@ -518,40 +522,16 @@ export function PersonalizarVisual({
                     </div>
                   </div>
 
-                  <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-                      🎨 Tema & Fundo da Página
-                    </p>
-                    <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pr-1">
-                      {themeGallery.map((theme) => {
-                        const active =
-                          (content.background_theme || "classic_light") ===
-                          theme.id;
-                        return (
-                          <button
-                            key={theme.id}
-                            type="button"
-                            onClick={() => applyBackgroundTheme(theme.id)}
-                            className={`overflow-hidden rounded-xl border text-left ${
-                              active
-                                ? "border-slate-900 shadow-sm"
-                                : "border-slate-200/80"
-                            }`}
-                          >
-                            <div
-                              className="aspect-[5/3] w-full"
-                              style={{ background: theme.preview }}
-                            />
-                            <div className="px-2 py-1.5">
-                              <span className="text-[11px] font-semibold text-slate-900">
-                                {theme.label}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <BackgroundThemeGallery
+                    nicho={content.nicho}
+                    dense
+                    activeThemeId={
+                      content.background_theme || "classic_light"
+                    }
+                    activeBackgroundUrl={content.background_url}
+                    onSelectTheme={(theme) => applyBackgroundTheme(theme)}
+                    onUploadBackground={applyCustomBackground}
+                  />
 
                   <ConversionPalettes
                     selected={content.paletaPreset}
