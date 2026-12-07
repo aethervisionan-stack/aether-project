@@ -86,7 +86,10 @@ export function PersonalizarVisual({
     setSavedAt(null);
   }
 
-  async function persist(opts?: { silent?: boolean }) {
+  async function persist(
+    opts?: { silent?: boolean; conteudo?: ConteudoSite },
+  ) {
+    const payload = opts?.conteudo ?? content;
     setSaving(true);
     setError(null);
     try {
@@ -95,7 +98,7 @@ export function PersonalizarVisual({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: site.id,
-          conteudo_json: content,
+          conteudo_json: payload,
           imagens_urls: site.imagens_urls,
           nome_empresa: site.nome_empresa,
           whatsapp: site.whatsapp,
@@ -122,6 +125,35 @@ export function PersonalizarVisual({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function applyCatalogDiscount(
+    percentOff: 17 | 10 | 5,
+    label: string,
+  ) {
+    if (!content.catalogo.length) {
+      setError("Não há itens no cardápio para aplicar o desconto.");
+      return;
+    }
+    const ok = window.confirm(
+      `${label}\n\nRecalcular todos os preços atuais com −${percentOff}% e salvar no ar?`,
+    );
+    if (!ok) return;
+
+    const factor = 1 - percentOff / 100;
+    const nextCatalog = content.catalogo.map((item) => ({
+      ...item,
+      preco: Math.max(0, Math.round(item.preco * factor * 100) / 100),
+    }));
+    const nextContent: ConteudoSite = {
+      ...content,
+      catalogo: nextCatalog,
+    };
+    setLocalDrafts(catalogToDrafts(nextCatalog));
+    onChange({ catalogo: nextCatalog });
+    setDirty(true);
+    setSavedAt(null);
+    await persist({ conteudo: nextContent });
   }
 
   // Autosave when dirty
@@ -739,17 +771,69 @@ export function PersonalizarVisual({
                       O cardápio fica disponível no modo Loja.
                     </p>
                   ) : (
-                    <CategoryOrganizer
-                      categories={localCats}
-                      onCategoriesChange={(cats) => {
-                        setLocalCats(cats);
-                        markDirty({ categoriasOrdem: cats });
-                      }}
-                      drafts={localDrafts}
-                      onDraftsChange={applyCatalogDrafts}
-                      disabled={saving}
-                      nicho={content.nicho}
-                    />
+                    <>
+                      <div className="rounded-2xl border border-slate-200/80 bg-[#F8F8FA] p-3.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                          Escada de preços · 1 clique
+                        </p>
+                        <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
+                          Recalcula a partir dos preços atuais e salva no painel.
+                          Confirme antes de aplicar.
+                        </p>
+                        <div className="mt-3 flex flex-col gap-2">
+                          <button
+                            type="button"
+                            disabled={saving || !content.catalogo.length}
+                            onClick={() =>
+                              void applyCatalogDiscount(
+                                17,
+                                "Aplicar -17% (Fase Conquista — 6 meses)",
+                              )
+                            }
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-medium text-slate-900 transition hover:border-slate-300 disabled:opacity-50"
+                          >
+                            Aplicar -17% (Fase Conquista — 6 meses)
+                          </button>
+                          <button
+                            type="button"
+                            disabled={saving || !content.catalogo.length}
+                            onClick={() =>
+                              void applyCatalogDiscount(
+                                10,
+                                "Aplicar -10% (Margem Equilibrada)",
+                              )
+                            }
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-medium text-slate-900 transition hover:border-slate-300 disabled:opacity-50"
+                          >
+                            Aplicar -10% (Margem Equilibrada)
+                          </button>
+                          <button
+                            type="button"
+                            disabled={saving || !content.catalogo.length}
+                            onClick={() =>
+                              void applyCatalogDiscount(
+                                5,
+                                "Aplicar -5% (Desconto Eterno)",
+                              )
+                            }
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-medium text-slate-900 transition hover:border-slate-300 disabled:opacity-50"
+                          >
+                            Aplicar -5% (Desconto Eterno)
+                          </button>
+                        </div>
+                      </div>
+                      <CategoryOrganizer
+                        categories={localCats}
+                        onCategoriesChange={(cats) => {
+                          setLocalCats(cats);
+                          markDirty({ categoriasOrdem: cats });
+                        }}
+                        drafts={localDrafts}
+                        onDraftsChange={applyCatalogDrafts}
+                        disabled={saving}
+                        nicho={content.nicho}
+                      />
+                    </>
                   )}
                 </div>
               )}

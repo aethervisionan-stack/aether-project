@@ -365,20 +365,39 @@ export function LandingHome() {
               +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
             </p>
             <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
-              {[
-                "SEO Local / indexação Google GRÁTIS",
-                `Hospedagem, manutenção e todas as atualizações no R$ ${MYSTORE_MONTHLY}`,
-                "Pix na conta do lojista",
-                "0% de comissão",
-                "Garantia 30 dias",
-              ].map((item) => (
-                <li key={item} className="inline-flex items-center gap-1.5">
+              {(
+                [
+                  {
+                    text: "Plano Inteligente de Migração (Apps → Site Próprio) incluso",
+                    highlight: true,
+                  },
+                  {
+                    text: "SEO Local / indexação Google GRÁTIS",
+                    highlight: false,
+                  },
+                  {
+                    text: `Hospedagem, manutenção e todas as atualizações no R$ ${MYSTORE_MONTHLY}`,
+                    highlight: false,
+                  },
+                  { text: "Pix na conta do lojista", highlight: false },
+                  { text: "0% de comissão", highlight: false },
+                  { text: "Garantia 30 dias", highlight: false },
+                ] as const
+              ).map((item) => (
+                <li
+                  key={item.text}
+                  className={
+                    item.highlight
+                      ? "inline-flex items-start gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-900 ring-1 ring-emerald-500/20"
+                      : "inline-flex items-center gap-1.5"
+                  }
+                >
                   <Check
-                    className="size-3.5 shrink-0 text-emerald-600"
+                    className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
                     strokeWidth={2}
                     aria-hidden
                   />
-                  {item}
+                  {item.text}
                 </li>
               ))}
             </ul>
@@ -419,20 +438,39 @@ export function LandingHome() {
               +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
             </p>
             <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
-              {[
-                "SEO Local / indexação Google GRÁTIS",
-                `Hospedagem, manutenção e todas as atualizações no R$ ${MYSTORE_MONTHLY}`,
-                "Pix na conta do lojista",
-                "0% de comissão",
-                "Garantia 30 dias",
-              ].map((item) => (
-                <li key={item} className="inline-flex items-center gap-1.5">
+              {(
+                [
+                  {
+                    text: "Plano Inteligente de Migração (Apps → Site Próprio) incluso",
+                    highlight: true,
+                  },
+                  {
+                    text: "SEO Local / indexação Google GRÁTIS",
+                    highlight: false,
+                  },
+                  {
+                    text: `Hospedagem, manutenção e todas as atualizações no R$ ${MYSTORE_MONTHLY}`,
+                    highlight: false,
+                  },
+                  { text: "Pix na conta do lojista", highlight: false },
+                  { text: "0% de comissão", highlight: false },
+                  { text: "Garantia 30 dias", highlight: false },
+                ] as const
+              ).map((item) => (
+                <li
+                  key={item.text}
+                  className={
+                    item.highlight
+                      ? "inline-flex items-start gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-900 ring-1 ring-emerald-500/20"
+                      : "inline-flex items-center gap-1.5"
+                  }
+                >
                   <Check
-                    className="size-3.5 shrink-0 text-emerald-600"
+                    className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
                     strokeWidth={2}
                     aria-hidden
                   />
-                  {item}
+                  {item.text}
                 </li>
               ))}
             </ul>

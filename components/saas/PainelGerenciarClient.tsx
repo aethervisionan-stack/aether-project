@@ -729,6 +729,82 @@ export function PainelGerenciarClient() {
           </section>
         </div>
 
+        {/* Plano Recomendado — escada de preços / cartãozinho */}
+        <section className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
+          <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+            Playbook · margem própria
+          </p>
+          <h2 className="mt-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.25rem]">
+            🎯 Plano Recomendado: Como Transformar Clientes do iFood/99Food em
+            Clientes Fixos do Seu Site
+          </h2>
+          <ol className="mt-5 space-y-3.5 text-[14px] leading-relaxed text-zinc-600">
+            <li className="flex gap-3">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-semibold text-white">
+                1
+              </span>
+              <span>
+                Mantenha iFood e 99Food ligados como{" "}
+                <strong className="font-medium text-zinc-900">
+                  captura de clientes novos
+                </strong>{" "}
+                — não desligue os apps.
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-semibold text-white">
+                2
+              </span>
+              <span>
+                Coloque o{" "}
+                <strong className="font-medium text-zinc-900">cartãozinho</strong>{" "}
+                em toda sacola e o link do site na bio do Instagram/WhatsApp —
+                o cliente pede direto no seu canal.
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-semibold text-white">
+                3
+              </span>
+              <span>
+                Nos meses 1–6, deixe a escada visível: cardápio a{" "}
+                <strong className="font-medium text-zinc-900">−17%</strong> vs
+                apps — você ainda fica com cerca de{" "}
+                <strong className="font-medium text-zinc-900">+10% líquido</strong>{" "}
+                (apps ~27% de comissão).
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-semibold text-white">
+                4
+              </span>
+              <span>
+                Depois de 6 meses, suba para{" "}
+                <strong className="font-medium text-zinc-900">−10%</strong> ou{" "}
+                <strong className="font-medium text-zinc-900">−5%</strong> eterno —
+                margem líquida sobe para cerca de{" "}
+                <strong className="font-medium text-zinc-900">
+                  +17% a +22%
+                </strong>
+                .
+              </span>
+            </li>
+          </ol>
+          <p className="mt-5 rounded-xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-500">
+            Dica: se a conversão cair, volte ao{" "}
+            <strong className="font-medium text-zinc-800">−17%</strong>{" "}
+            temporariamente. Aplique a escada em 1 clique no editor de Cardápio /
+            Produtos.
+          </p>
+          <button
+            type="button"
+            onClick={() => openStudio("catalogo")}
+            className={`mt-4 ${vt.btnGhost}`}
+          >
+            Abrir editor de preços
+          </button>
+        </section>
+
         {/* Middle: 2×2 actions */}
         <section className="space-y-4">
           <div>
