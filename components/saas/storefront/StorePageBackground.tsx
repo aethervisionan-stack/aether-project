@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   getBackgroundTheme,
   type BackgroundTheme,
@@ -24,10 +25,17 @@ function looksLikeVideoUrl(url: string): boolean {
 export function resolveStoreBackground(
   themeId?: string | null,
   backgroundUrl?: string | null,
-): BackgroundTheme & { resolvedUrl?: string; loopVideo?: boolean } {
+): BackgroundTheme & {
+  resolvedUrl?: string;
+  loopVideo?: boolean;
+  posterUrl?: string;
+} {
   const theme = getBackgroundTheme(themeId);
   const url = String(
-    backgroundUrl || (theme.kind === "photo" ? theme.imageUrl : "") || "",
+    backgroundUrl ||
+      (theme.kind === "video" ? theme.videoUrl : "") ||
+      (theme.kind === "photo" ? theme.imageUrl : "") ||
+      "",
   ).trim();
 
   if (isCustomGifThemeId(themeId) && url) {
@@ -36,12 +44,24 @@ export function resolveStoreBackground(
     return {
       ...theme,
       id: themeId || "custom_gif",
-      kind: "photo",
+      kind: loopVideo ? "video" : "photo",
       dark: true,
-      overlay: 0.5,
+      overlay: 0.35,
       resolvedUrl: url,
       loopVideo,
+      posterUrl: loopVideo ? undefined : url,
       badge: "GIF",
+    };
+  }
+
+  if (theme.kind === "video") {
+    const videoSrc = url || theme.videoUrl || "";
+    return {
+      ...theme,
+      resolvedUrl: videoSrc || undefined,
+      loopVideo: Boolean(videoSrc),
+      posterUrl: theme.imageUrl,
+      overlay: theme.overlay ?? 0.35,
     };
   }
 
@@ -61,6 +81,47 @@ export function resolveStoreBackground(
   return { ...theme, resolvedUrl: url || undefined };
 }
 
+function LoopVideoBackground({
+  src,
+  poster,
+}: {
+  src: string;
+  poster?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-black">
+      {failed || !src ? (
+        poster ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={poster}
+            alt=""
+            className="h-full w-full scale-105 object-cover motion-safe:animate-[previa-kenburns_22s_ease-in-out_infinite_alternate]"
+            loading="eager"
+            decoding="async"
+          />
+        ) : null
+      ) : (
+        <video
+          key={src}
+          src={src}
+          poster={poster}
+          className="h-full w-full object-cover"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          onError={() => setFailed(true)}
+        />
+      )}
+      <div className="absolute inset-0 bg-black/35" />
+    </div>
+  );
+}
+
 export function StorePageBackground({
   themeId,
   backgroundUrl,
@@ -72,30 +133,30 @@ export function StorePageBackground({
     return <AnimatedPageBackground themeId={theme.id} />;
   }
 
+  if (
+    (theme.kind === "video" || theme.loopVideo) &&
+    theme.resolvedUrl
+  ) {
+    return (
+      <LoopVideoBackground
+        src={theme.resolvedUrl}
+        poster={theme.posterUrl || theme.imageUrl}
+      />
+    );
+  }
+
   if (theme.kind === "photo" && theme.resolvedUrl) {
     const overlay = theme.overlay ?? 0.45;
-    const useVideo = Boolean(theme.loopVideo);
     return (
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-        {useVideo ? (
-          <video
-            src={theme.resolvedUrl}
-            className="h-full w-full object-cover"
-            autoPlay
-            muted
-            loop
-            playsInline
-          />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={theme.resolvedUrl}
-            alt=""
-            className="h-full w-full object-cover"
-            loading="eager"
-            decoding="async"
-          />
-        )}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={theme.resolvedUrl}
+          alt=""
+          className="h-full w-full object-cover"
+          loading="eager"
+          decoding="async"
+        />
         <div
           className="absolute inset-0"
           style={{

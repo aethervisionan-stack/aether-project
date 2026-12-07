@@ -34,12 +34,13 @@ type Props = {
 const TABS: { id: BackgroundGalleryTab; label: string }[] = [
   { id: "recomendados", label: "Recomendados" },
   { id: "todos", label: "Todos" },
-  { id: "gifs", label: "🎞️ GIFs & Movimento (Por Nicho)" },
+  { id: "gifs", label: "🎞️ GIFs & Vídeos Reais 4K" },
   { id: "upload", label: "Upload próprio" },
 ];
 
 function badgeFor(theme: BackgroundTheme): "4K" | "Animado" | "GIF" | null {
   if (theme.badge) return theme.badge;
+  if (theme.kind === "video") return "GIF";
   if (theme.kind === "photo") return "4K";
   if (theme.kind === "animated") return "Animado";
   return null;
@@ -105,7 +106,7 @@ export function BackgroundThemeGallery({
           🎨 Tema & Fundo da Página
         </h3>
         <p className="mt-1 text-[12px] leading-relaxed text-zinc-500">
-          Classic, Night, fundos 4K do nicho e GIFs/movimento exclusivos.
+          Classic, Night, fundos 4K do nicho e vídeos reais 4K em loop.
           Aplicação instantânea · cards legíveis com glass.
         </p>
       </div>
@@ -189,10 +190,10 @@ export function BackgroundThemeGallery({
               📤
             </span>
             <span className="text-[13px] font-semibold text-zinc-800">
-              📤 Enviar Meu Próprio GIF
+              📤 Enviar Meu Próprio GIF / MP4
             </span>
             <span className="text-[11px] text-zinc-500">
-              .gif ou .mp4 curto · loop leve · mobile-safe
+              .gif ou .mp4 curto · loop real · mobile-safe
             </span>
           </button>
           <input

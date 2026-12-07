@@ -14,7 +14,7 @@ import {
   type StoreBackground,
 } from "@/lib/store-backgrounds";
 
-export type BackgroundThemeKind = "solid" | "photo" | "animated";
+export type BackgroundThemeKind = "solid" | "photo" | "animated" | "video";
 
 /** Theme ids are catalog keys from store-backgrounds. */
 export type BackgroundThemeId = string;
@@ -27,6 +27,7 @@ export type BackgroundTheme = {
   niches: string[];
   wash: string;
   imageUrl?: string;
+  videoUrl?: string;
   dark: boolean;
   overlay?: number;
   preview: string;
@@ -42,6 +43,7 @@ function toTheme(b: StoreBackground): BackgroundTheme {
     niches: b.niches,
     wash: b.wash,
     imageUrl: b.imageUrl,
+    videoUrl: b.videoUrl,
     dark: b.dark,
     overlay: b.overlay,
     preview: b.preview,
@@ -87,10 +89,11 @@ export function allBackgroundThemes(): BackgroundTheme[] {
 }
 
 export function storefrontCardClass(theme: BackgroundTheme): string {
-  // Readable glass cards over photo / animated / GIF / dark washes
+  // Readable glass cards over photo / animated / video / GIF / dark washes
   if (
     theme.kind === "photo" ||
     theme.kind === "animated" ||
+    theme.kind === "video" ||
     theme.badge === "GIF" ||
     theme.dark
   ) {

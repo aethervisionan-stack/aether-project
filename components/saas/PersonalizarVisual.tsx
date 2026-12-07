@@ -290,7 +290,11 @@ export function PersonalizarVisual({
     markDirty({
       background_theme: theme.id,
       background_url:
-        theme.kind === "photo" ? theme.imageUrl || "" : "",
+        theme.kind === "video"
+          ? theme.videoUrl || ""
+          : theme.kind === "photo"
+            ? theme.imageUrl || ""
+            : "",
       corFundo: theme.wash,
     });
   }

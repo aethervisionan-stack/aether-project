@@ -295,7 +295,11 @@ export function TestDriveEditor({
         : themeOrId;
     setBackgroundTheme(theme.id);
     const nextUrl =
-      theme.kind === "photo" && theme.imageUrl ? theme.imageUrl : "";
+      theme.kind === "video" && theme.videoUrl
+        ? theme.videoUrl
+        : theme.kind === "photo" && theme.imageUrl
+          ? theme.imageUrl
+          : "";
     setBackgroundUrl(nextUrl);
     emitLive({
       content: {
@@ -1354,7 +1358,11 @@ export function DemoLiveStudio({
                 patch({
                   backgroundTheme: theme.id,
                   backgroundUrl:
-                    theme.kind === "photo" ? theme.imageUrl || "" : "",
+                    theme.kind === "video"
+                      ? theme.videoUrl || ""
+                      : theme.kind === "photo"
+                        ? theme.imageUrl || ""
+                        : "",
                 })
               }
               onUploadBackground={(file, objectUrl) => {
