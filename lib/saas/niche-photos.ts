@@ -521,6 +521,202 @@ function normalizeNichoKey(raw: string): string {
     .replace(/\s+/g, " ");
 }
 
+/** Normalize accents, lowercase, strip punctuation for dish label matching. */
+export function normalizeDishLabel(raw: string): string {
+  return String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+function keyAsDishLabel(key: string): string {
+  return String(key || "").replace(/-/g, " ");
+}
+
+/**
+ * Common free-text aliases → canonical dish forms (pack key/label space).
+ * Applied after normalizeDishLabel.
+ */
+const DISH_LABEL_ALIASES: Record<string, string> = {
+  marguerita: "margherita",
+  margarita: "margherita",
+  "pizza marguerita": "margherita",
+  "pizza margherita": "margherita",
+  "pizza calabresa": "calabresa",
+  "calabresa acebolada": "calabresa",
+  "pizza portuguesa": "portuguesa",
+  "pizza quatro queijos": "quatro queijos",
+  "pizza 4 queijos": "quatro queijos",
+  "4 queijos": "quatro queijos",
+  "quatroqueijos": "quatro queijos",
+  "4queijos": "quatro queijos",
+  coca: "refrigerante",
+  "coca cola": "refrigerante",
+  guarana: "refrigerante",
+  "guarana antarctica": "refrigerante",
+  soda: "refrigerante",
+  refri: "refrigerante",
+  "refrigerante lata": "refrigerante",
+  xbacon: "x bacon",
+};
+
+/** Categories whose items are mutually exclusive flavors (never cross-assign). */
+const EXCLUSIVE_FLAVOR_CATEGORIES: Record<string, string[]> = {
+  pizzaria: ["Pizzas"],
+};
+
+function applyDishAliases(normalized: string): string {
+  const v = String(normalized || "").trim();
+  if (!v) return v;
+  if (DISH_LABEL_ALIASES[v]) return DISH_LABEL_ALIASES[v];
+  let out = v;
+  const entries = Object.entries(DISH_LABEL_ALIASES).sort(
+    (a, b) => b[0].length - a[0].length,
+  );
+  for (const [from, to] of entries) {
+    if (from.length < 3) continue;
+    if (
+      out === from ||
+      out.includes(` ${from} `) ||
+      out.startsWith(`${from} `) ||
+      out.endsWith(` ${from}`)
+    ) {
+      out = out.split(from).join(to);
+    }
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+export type ExactDishPhotoHit = {
+  item: NichePhotoItem;
+  photoUrl: string;
+  match: "exact-key" | "exact-label" | "alias" | "family";
+};
+
+export function isFoodNiche(nicho: string | null | undefined): boolean {
+  return getNichePhotoPack(nicho).accent === "food";
+}
+
+/**
+ * Strict dish photo match against NichePhotoPack items.
+ * Prefer exact key/label; fuzzy only within the same dish family.
+ * NEVER cross-assigns exclusive flavors (Calabresa must not get Margherita).
+ */
+export function matchExactDishPhoto(
+  itemLabel: string,
+  nicho: string | null | undefined,
+): ExactDishPhotoHit | null {
+  const pack = getNichePhotoPack(nicho);
+  const needleRaw = normalizeDishLabel(itemLabel);
+  if (!needleRaw) return null;
+  const needle = applyDishAliases(needleRaw);
+
+  const identityOf = (item: NichePhotoItem) => {
+    const labelN = normalizeDishLabel(item.label);
+    const keyN = normalizeDishLabel(keyAsDishLabel(item.key));
+    return { labelN, keyN, aliases: applyDishAliases(labelN) };
+  };
+
+  // 1) Exact key / label (raw or alias-expanded)
+  for (const item of pack.items) {
+    const { labelN, keyN } = identityOf(item);
+    if (needle === labelN || needleRaw === labelN) {
+      return { item, photoUrl: item.photoUrl, match: "exact-label" };
+    }
+    if (
+      needle === keyN ||
+      needleRaw === keyN ||
+      needleRaw === item.key ||
+      needle === normalizeDishLabel(item.key)
+    ) {
+      return { item, photoUrl: item.photoUrl, match: "exact-key" };
+    }
+  }
+
+  // 2) Alias canonical equals pack identity
+  for (const item of pack.items) {
+    const { labelN, keyN, aliases } = identityOf(item);
+    if (needle === aliases || needle === labelN || needle === keyN) {
+      return { item, photoUrl: item.photoUrl, match: "alias" };
+    }
+  }
+
+  // Exclusive flavor tokens (e.g. pizza flavors) — only assign when named
+  const exclusiveCats = EXCLUSIVE_FLAVOR_CATEGORIES[pack.id] || [];
+  const exclusiveItems = pack.items.filter((it) =>
+    exclusiveCats.includes(it.categoria),
+  );
+  const exclusiveKeys = new Set(exclusiveItems.map((it) => it.key));
+
+  type ExclusiveHit = { item: NichePhotoItem; tokenLen: number };
+  const mentioned: ExclusiveHit[] = [];
+  for (const item of exclusiveItems) {
+    const { labelN, keyN } = identityOf(item);
+    const tokens = [labelN, keyN].filter(Boolean);
+    for (const t of tokens) {
+      if (!t) continue;
+      if (
+        needle === t ||
+        needleRaw === t ||
+        needle.includes(t) ||
+        needleRaw.includes(t)
+      ) {
+        mentioned.push({ item, tokenLen: t.length });
+        break;
+      }
+    }
+  }
+  if (mentioned.length === 1) {
+    const hit = mentioned[0].item;
+    return { item: hit, photoUrl: hit.photoUrl, match: "family" };
+  }
+  if (mentioned.length > 1) {
+    mentioned.sort((a, b) => b.tokenLen - a.tokenLen);
+    const hit = mentioned[0].item;
+    return { item: hit, photoUrl: hit.photoUrl, match: "family" };
+  }
+
+  // 3) Family fuzzy for non-exclusive items only (never invent a pizza flavor)
+  let best: { item: NichePhotoItem; score: number } | null = null;
+  for (const item of pack.items) {
+    if (exclusiveKeys.has(item.key)) continue;
+    const { labelN, keyN } = identityOf(item);
+    let score = 0;
+    if (labelN.length >= 4 && needle.includes(labelN)) score = Math.max(score, 80);
+    if (keyN.length >= 4 && needle.includes(keyN)) score = Math.max(score, 78);
+    if (needle.length >= 5 && labelN.includes(needle)) score = Math.max(score, 70);
+    const keyTokens = keyN.split(" ").filter((t) => t.length >= 3);
+    if (keyTokens.length > 0 && keyTokens.every((t) => needle.includes(t))) {
+      score = Math.max(score, 65);
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { item, score };
+    }
+  }
+  if (best && best.score >= 65) {
+    return {
+      item: best.item,
+      photoUrl: best.item.photoUrl,
+      match: "family",
+    };
+  }
+
+  return null;
+}
+
+/** Exact pack photo or niche placeholder — never a wrong dish. */
+export function photoUrlForDishLabel(
+  itemLabel: string,
+  nicho: string | null | undefined,
+): string {
+  return (
+    matchExactDishPhoto(itemLabel, nicho)?.photoUrl || NICHE_PHOTO_PLACEHOLDER
+  );
+}
+
 export function resolveNichePhotoPackId(nicho: string | null | undefined): string {
   const v = normalizeNichoKey(nicho || "");
   if (!v) return "restaurante";
@@ -602,36 +798,20 @@ export function photosForPreviaNicho(nicho: string | null | undefined): {
   };
 }
 
+/**
+ * Map menu labels → pack photos via strict matching only.
+ * Unmatched labels get NICHE_PHOTO_PLACEHOLDER — never a different dish/pizza.
+ * Duplicate labels may reuse the same exact dish photo.
+ */
 export function assignUniquePhotosToLabels(
   nicho: string | null | undefined,
   labels: string[],
 ): string[] {
-  const { items, heroUrl } = photosForPreviaNicho(nicho);
-  const used = new Set<string>();
-  return labels.map((label, index) => {
-    const needle = normalizeNichoKey(label);
-    const byLabel = items.find(
-      (it) =>
-        !used.has(it.photoUrl) &&
-        (normalizeNichoKey(it.label) === needle ||
-          normalizeNichoKey(it.label).includes(needle) ||
-          needle.includes(normalizeNichoKey(it.label))),
-    );
-    if (byLabel) {
-      used.add(byLabel.photoUrl);
-      return byLabel.photoUrl;
-    }
-    const next = items.find((it) => !used.has(it.photoUrl));
-    if (next) {
-      used.add(next.photoUrl);
-      return next.photoUrl;
-    }
-    // Exhausted unique item photos — use hero only if not already used.
-    if (!used.has(heroUrl)) {
-      used.add(heroUrl);
-      return heroUrl;
-    }
-    // Last resort: pack item by index (may repeat across huge catalogs).
-    return items[index % Math.max(items.length, 1)]?.photoUrl || heroUrl;
+  const usedExact = new Set<string>();
+  return labels.map((label) => {
+    const hit = matchExactDishPhoto(label, nicho);
+    if (!hit) return NICHE_PHOTO_PLACEHOLDER;
+    if (!usedExact.has(hit.photoUrl)) usedExact.add(hit.photoUrl);
+    return hit.photoUrl;
   });
 }

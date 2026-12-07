@@ -32,6 +32,7 @@ import {
 import { formatBRL } from "@/lib/saas/commerce";
 import {
   getNichePhotoPack,
+  matchExactDishPhoto,
   NICHE_PHOTO_PLACEHOLDER,
   photosForPreviaNicho,
 } from "@/lib/saas/niche-photos";
@@ -187,12 +188,16 @@ export function PreviaPublicClient({
           imagemUrl?: string;
           photoUrl?: string;
         };
+        const nome = String(row.nome || "Item");
         let photoUrl = String(row.photoUrl || row.imagemUrl || "").trim();
+        // Strict dish match only — never fill Calabresa with Margherita/etc.
         if (!photoUrl || used.has(photoUrl)) {
-          const next = bank.find((b) => !used.has(b.photoUrl));
-          photoUrl = next?.photoUrl || heroUrl;
+          const exact = matchExactDishPhoto(nome, nichoKey);
+          photoUrl = exact?.photoUrl || NICHE_PHOTO_PLACEHOLDER;
         }
-        if (photoUrl) used.add(photoUrl);
+        if (photoUrl && photoUrl !== NICHE_PHOTO_PLACEHOLDER) {
+          used.add(photoUrl);
+        }
         const adicionais = Array.isArray(
           (row as { adicionais?: CatalogAddon[] }).adicionais,
         )
@@ -200,7 +205,7 @@ export function PreviaPublicClient({
           : undefined;
         return {
           id: String(row.id || `item-${i + 1}`),
-          nome: String(row.nome || "Item"),
+          nome,
           descricao: String(row.descricao || ""),
           preco: Number(row.preco) || 0,
           categoria: String(row.categoria || ""),
