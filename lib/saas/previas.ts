@@ -158,7 +158,8 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Calabresa",
         preco: 54.9,
         categoria: "Pizzas",
-        descricao: "Calabresa fatiada, cebola e orégano no ponto.",
+        descricao:
+          "Fatias de calabresa crocante, mussarela derretida e molho de tomate.",
       },
       {
         nome: "Margherita",
@@ -170,13 +171,15 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Quatro Queijos",
         preco: 59.9,
         categoria: "Pizzas",
-        descricao: "Mussarela, gorgonzola, parmesão e provolone.",
+        descricao:
+          "Mussarela generosa, molho, tomate cereja e manjericão fresco.",
       },
       {
         nome: "Portuguesa",
         preco: 57.9,
         categoria: "Pizzas",
-        descricao: "Presunto, ovos, cebola, ervilha, azeitona e mussarela.",
+        descricao:
+          "Presunto fatiado, mussarela derretida e orégano — clássico da casa.",
       },
       {
         nome: "Refrigerante",
@@ -230,7 +233,8 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Strogonoff",
         preco: 36.9,
         categoria: "Pratos",
-        descricao: "Cremoso de frango com batata palha e arroz.",
+        descricao:
+          "Carne ao molho cremoso com arroz soltinho e legumes no prato.",
       },
       {
         nome: "Parmegiana",
@@ -365,7 +369,8 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Hot Roll",
         preco: 32.9,
         categoria: "Hot",
-        descricao: "Enrolado empanado, cream cheese e tarê.",
+        descricao:
+          "Hot roll empanado dourado com cream cheese, salmão e tarê.",
       },
       {
         nome: "Yakisoba",
@@ -483,25 +488,25 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Espeto de Frango",
         preco: 12.9,
         categoria: "Espetos",
-        descricao: "Cubos de frango temperados na brasa.",
+        descricao: "Cubos de frango temperados na brasa, fogo vivo.",
       },
       {
         nome: "Espeto de Linguiça",
         preco: 14.9,
         categoria: "Espetos",
-        descricao: "Linguiça artesanal grelhada.",
+        descricao: "Linguiça artesanal grelhada com tomate e ervas.",
       },
       {
         nome: "Porção de Mandioca",
         preco: 24.9,
         categoria: "Porções",
-        descricao: "Mandioca frita crocante com molho.",
+        descricao: "Mandioca frita crocante com ervas e molho da casa.",
       },
       {
         nome: "Combo Churrasco",
         preco: 59.9,
         categoria: "Combos",
-        descricao: "3 espetos + mandioca + refrigerante.",
+        descricao: "Espetos na brasa + porção + refrigerante.",
       },
     ],
     cta: "Pedir no WhatsApp",
@@ -551,19 +556,19 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Sobrancelha",
         preco: 25,
         categoria: "Estética",
-        descricao: "Design alinhado ao formato do rosto.",
+        descricao: "Design alinhado ao formato do rosto — fios definidos.",
       },
       {
         nome: "Limpeza de Pele",
         preco: 89,
         categoria: "Estética",
-        descricao: "Limpeza profunda com máscara e finalização.",
+        descricao: "Limpeza profunda com algodão, máscara e finalização.",
       },
       {
         nome: "Pacote VIP",
         preco: 110,
         categoria: "Pacotes",
-        descricao: "Corte + barba + sobrancelha + bebida cortesia.",
+        descricao: "Corte + barba + sobrancelha no ambiente da barbearia.",
       },
     ],
     cta: "Agendar no WhatsApp",
@@ -625,7 +630,8 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Design de Sobrancelha",
         preco: 45,
         categoria: "Estética",
-        descricao: "Alinhamento e preenchimento sob medida.",
+        descricao:
+          "Alinhamento e preenchimento sob medida — olhar em evidência.",
       },
     ],
     cta: "Agendar horário",
@@ -681,7 +687,8 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Blindagem / Banho de Gel",
         preco: 90,
         categoria: "Tratamentos",
-        descricao: "Proteção e brilho com banho de gel.",
+        descricao:
+          "Preparação e banho de gel com lâmpada LED — proteção e brilho.",
       },
       {
         nome: "Nail Art",
@@ -725,31 +732,33 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Design de Sobrancelha",
         preco: 45,
         categoria: "Sobrancelha",
-        descricao: "Mapeamento facial + pinça/linha e finalização.",
+        descricao: "Mapeamento facial + pinça/linha e finalização do arco.",
       },
       {
         nome: "Design com Henna",
         preco: 65,
         categoria: "Sobrancelha",
-        descricao: "Design + henna para preenchimento e cor.",
+        descricao:
+          "Design com preenchimento e cor suave — fios definidos e naturais.",
       },
       {
         nome: "Brow Lamination",
         preco: 120,
         categoria: "Brow",
-        descricao: "Alinhamento dos fios com nutrição e fixação.",
+        descricao:
+          "Alinhamento e nutrição dos fios para um olhar limpo e marcado.",
       },
       {
         nome: "Buço",
         preco: 25,
         categoria: "Depilação",
-        descricao: "Depilação delicada da região do buço.",
+        descricao: "Depilação delicada da região do buço e contorno facial.",
       },
       {
         nome: "Pacote Brow VIP",
         preco: 160,
         categoria: "Pacotes",
-        descricao: "Design + henna + brow lamination.",
+        descricao: "Design + henna + lamination — pacote completo do olhar.",
       },
     ],
     cta: "Agendar brow",
@@ -867,7 +876,8 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
         nome: "Ração Premium",
         preco: 89.9,
         categoria: "Produtos",
-        descricao: "Linha selecionada — consulte portes e sabores.",
+        descricao:
+          "Ração seca premium no pote — linha selecionada por porte e sabor.",
       },
       {
         nome: "Combo Banho + Tosa",

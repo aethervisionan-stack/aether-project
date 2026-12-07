@@ -153,7 +153,7 @@ function ConnectStripeButton({
       if (!res.ok || !(data.accountId || data.stripeAccountId)) {
         throw new Error(
           [data.error, data.hint].filter(Boolean).join(" — ") ||
-            "Falha no onboarding Stripe Connect",
+            "Falha ao conectar conta bancária",
         );
       }
       const accountId = String(data.accountId || data.stripeAccountId || "");
@@ -165,11 +165,13 @@ function ConnectStripeButton({
       }
       setMsg(
         data.simulated
-          ? `Conta Connect simulada: ${accountId}`
-          : `Conta Connect: ${accountId}`,
+          ? "Conta bancária simulada — ambiente de teste."
+          : "Conta bancária vinculada.",
       );
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Erro no Stripe Connect");
+      setMsg(
+        err instanceof Error ? err.message : "Erro ao conectar conta bancária",
+      );
     } finally {
       setBusy(false);
     }
@@ -187,98 +189,11 @@ function ConnectStripeButton({
           <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
         ) : null}
         {enabled
-          ? "Reabrir onboarding Stripe Connect"
+          ? "🏦 Gerenciar Conta Bancária"
           : alreadyLinked
-            ? "Continuar cadastro Stripe Connect"
-            : "Conectar Stripe Connect (receber 100%)"}
+            ? "🏦 Continuar Conexão Bancária"
+            : "🏦 Conectar Minha Conta Bancária Agora"}
       </button>
-      {enabled && !msg ? (
-        <p className="text-[12px] text-emerald-700">
-          Stripe Connect ativo — pedidos no cartão/Pix vão 100% para sua conta.
-        </p>
-      ) : alreadyLinked && !enabled && !msg ? (
-        <p className="text-[12px] text-amber-700">
-          Conta criada — finalize o cadastro Stripe para liberar cobranças.
-        </p>
-      ) : null}
-      {msg ? <p className="text-[12px] text-zinc-500">{msg}</p> : null}
-    </div>
-  );
-}
-
-function CreateAsaasWalletButton({
-  siteId,
-  email,
-  businessName,
-  cpfCnpj,
-  alreadyCreated,
-  onCreated,
-}: {
-  siteId: string;
-  email: string;
-  businessName: string;
-  cpfCnpj: string;
-  alreadyCreated?: boolean;
-  onCreated?: (walletId: string) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-
-  async function createWallet() {
-    setBusy(true);
-    setMsg(null);
-    try {
-      const res = await fetch("/api/asaas/create-subaccount", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          siteId,
-          email,
-          nomeRazaoSocial: businessName,
-          cpfCnpj,
-        }),
-      });
-      const data = (await res.json()) as {
-        walletId?: string;
-        simulated?: boolean;
-        error?: string;
-      };
-      if (!res.ok || !data.walletId) {
-        throw new Error(data.error || "Falha ao criar carteira Asaas");
-      }
-      onCreated?.(data.walletId);
-      setMsg(
-        data.simulated
-          ? `Carteira simulada: ${data.walletId}`
-          : `Carteira Asaas: ${data.walletId}`,
-      );
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Erro na carteira Asaas");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="mt-4 space-y-2">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void createWallet()}
-        className={vt.btnGhost}
-      >
-        {busy ? (
-          <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
-        ) : null}
-        {alreadyCreated
-          ? "Recriar / atualizar carteira Asaas (legado)"
-          : "Criar carteira Asaas legada (Pix + Split)"}
-      </button>
-      {alreadyCreated && !msg ? (
-        <p className="text-[12px] text-emerald-700">
-          Carteira Asaas já vinculada — clique para atualizar.
-        </p>
-      ) : null}
       {msg ? <p className="text-[12px] text-zinc-500">{msg}</p> : null}
     </div>
   );
@@ -392,10 +307,10 @@ export function PainelGerenciarClient() {
         });
         setPortalMsg(
           data.stripe_connect_enabled
-            ? "Stripe Connect ativo — você já pode receber 100% dos pedidos."
+            ? "✓ Conta Bancária Conectada — Recebimentos Ativos"
             : flag === "refresh"
-              ? "Onboarding Stripe incompleto — continue o cadastro."
-              : "Conta Stripe salva — finalize a verificação se ainda pendente.",
+              ? "Aguardando conexão bancária — continue o cadastro."
+              : "Aguardando conexão bancária — finalize a verificação se ainda pendente.",
         );
       } catch {
         /* ignore soft status failures */
@@ -851,55 +766,23 @@ export function PainelGerenciarClient() {
             <div className={vt.card}>
               <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
                 <WalletCards className="size-4" strokeWidth={1.5} aria-hidden />
-                Stripe Connect (receber 100%)
+                Receba Pedidos Online (Pix e Cartão Direto na Sua Conta)
                 <AjudaTooltip texto={AJUDA.chavePixCarteira} />
               </h3>
               <p className={`mt-1 ${vt.subtitle}`}>
-                Conta Express Brasil. Pedidos de /loja e /previa usam Destination
-                Charges com <code className="text-zinc-700">application_fee_amount: 0</code>.
-                Sem Connect, o cliente ainda pede pelo WhatsApp.
+                100% das vendas (0% comissão MyStore). Enquanto a conta bancária
+                não estiver conectada, os pedidos seguem pelo WhatsApp.
               </p>
-              <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className={vt.label}>Documento</dt>
-                  <dd className="mt-1 font-mono tabular-nums text-zinc-900">
-                    {content.lojista_cpf_cnpj || "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={vt.label}>E-mail</dt>
-                  <dd className="mt-1 text-zinc-900">
-                    {content.lojista_email || "—"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className={vt.label}>Razão social</dt>
-                  <dd className="mt-1 text-zinc-900">
-                    {content.lojista_razao_social || "—"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className={vt.label}>stripe_account_id</dt>
-                  <dd className="mt-1 break-all font-mono text-sm text-zinc-900">
-                    {content.stripe_account_id || "ainda não conectado"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={vt.label}>stripe_connect_enabled</dt>
-                  <dd className="mt-1 font-medium tabular-nums text-zinc-900">
-                    {content.stripe_connect_enabled ? "sim" : "não"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={vt.label}>Comissão da plataforma</dt>
-                  <dd className="mt-1 font-medium tabular-nums text-zinc-900">0%</dd>
-                </div>
-              </dl>
-              <p className="mt-4 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-500">
-                Você recebe{" "}
-                <strong className="font-medium text-zinc-800">100% do pedido</strong>{" "}
-                (produtos + frete, se houver). Cartão e Pix no Checkout Stripe;
-                se Pix ainda não estiver liberado na conta Connect, cai para cartão.
+              <p
+                className={`mt-4 rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
+                  content.stripe_connect_enabled
+                    ? "bg-emerald-50 text-emerald-800"
+                    : "bg-[#F5F5F7] text-zinc-600"
+                }`}
+              >
+                {content.stripe_connect_enabled
+                  ? "✓ Conta Bancária Conectada — Recebimentos Ativos"
+                  : "Aguardando conexão bancária"}
               </p>
               <ConnectStripeButton
                 siteId={site.id}
@@ -919,32 +802,6 @@ export function PainelGerenciarClient() {
                         stripe_account_id: accountId,
                         stripe_connect_enabled: enabled,
                         asaas_wallet_id: "",
-                      },
-                      { cidade: prev.cidade, estilo: prev.estilo },
-                    );
-                    const next = { ...prev, conteudo_json: nextContent };
-                    setSites((list) =>
-                      list.map((s) => (s.id === next.id ? next : s)),
-                    );
-                    return next;
-                  });
-                }}
-              />
-              <CreateAsaasWalletButton
-                siteId={site.id}
-                email={content.lojista_email}
-                businessName={
-                  content.lojista_razao_social || site.nome_empresa
-                }
-                cpfCnpj={content.lojista_cpf_cnpj}
-                alreadyCreated={Boolean(content.asaas_wallet_id)}
-                onCreated={(walletId) => {
-                  setSite((prev) => {
-                    if (!prev) return prev;
-                    const nextContent = withContentDefaults(
-                      {
-                        ...prev.conteudo_json,
-                        asaas_wallet_id: walletId,
                       },
                       { cidade: prev.cidade, estilo: prev.estilo },
                     );
