@@ -446,6 +446,56 @@ export async function loadPreviaById(id: string): Promise<SiteRecord | null> {
   };
 }
 
+/** Hard-delete a prévia that belongs to the afiliado (preview/previa only). */
+export async function deletePreviaDoAfiliado(
+  codigo: string,
+  siteId: string,
+  afiliadoId?: string,
+): Promise<{ ok: true }> {
+  const ref = normalizeAfiliadoCodigo(codigo);
+  const id = String(siteId || "").trim();
+  if (!ref || !id) {
+    throw new Error("Parâmetros inválidos.");
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("sites")
+    .select("id, status_pagamento, conteudo_json")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message || "Falha ao buscar prévia.");
+  }
+  if (!data) {
+    throw new Error("Prévia não encontrada.");
+  }
+  if (!isStatusPrevia((data as SiteRow).status_pagamento)) {
+    throw new Error("Só é possível excluir prévias em status preview.");
+  }
+
+  const row = data as SiteRow;
+  const c = withContentDefaults(
+    row.conteudo_json as Partial<ConteudoSite>,
+    {},
+  );
+  const raw = (row.conteudo_json || {}) as Record<string, unknown>;
+  const rowRef = normalizeAfiliadoCodigo(c.afiliado_ref);
+  const rowAid = String(raw.afiliado_id || c.afiliado_id || "");
+  const owned =
+    rowRef === ref || Boolean(afiliadoId && rowAid && rowAid === afiliadoId);
+  if (!owned) {
+    throw new Error("Prévia não pertence a este afiliado.");
+  }
+
+  const del = await supabase.from("sites").delete().eq("id", id);
+  if (del.error) {
+    throw new Error(del.error.message || "Falha ao excluir prévia.");
+  }
+  return { ok: true };
+}
+
 /** Promote preview → pendente after wizard completes (ready for Stripe). */
 export async function completarPreviaWizard(opts: {
   siteId: string;

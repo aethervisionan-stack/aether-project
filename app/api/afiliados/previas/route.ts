@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   createPreviaRapida,
+  deletePreviaDoAfiliado,
   listPreviasDoAfiliado,
 } from "@/lib/saas/previas-server";
 import { ensureAfiliadoForUser } from "@/lib/saas/afiliados-server";
@@ -27,6 +28,44 @@ export async function GET() {
     const message =
       err instanceof Error ? err.message : "Falha ao listar prévias.";
     return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSupabaseAuthUser();
+    if (!user) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const body = (await request.json().catch(() => ({}))) as { id?: string };
+    const id = String(body.id || "").trim();
+    if (!id) {
+      return NextResponse.json(
+        { error: "Informe o id da prévia." },
+        { status: 400 },
+      );
+    }
+
+    const { afiliado } = await ensureAfiliadoForUser({
+      userId: user.id,
+      email: user.email || "",
+    });
+
+    await deletePreviaDoAfiliado(afiliado.codigo, id, afiliado.id);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Falha ao excluir prévia.";
+    const status =
+      /não autenticado|não pertence|só é possível|não encontrada|parâmetros/i.test(
+        message,
+      )
+        ? message.toLowerCase().includes("não autenticado")
+          ? 401
+          : 400
+        : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }
 

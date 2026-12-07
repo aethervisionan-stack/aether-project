@@ -179,11 +179,12 @@ export function AffiliatePricingSelector({
           className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
         />
         <p className="text-[11px] text-zinc-500">
-          1º pagamento = R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS} + implantação
+          Hoje o lojista paga só a criação do site (implantação
           {domainType === "paid"
-            ? ` (mín. R$ ${PLATFORM_FLOOR_MENSAL_REAIS + SETUP_FLOOR_PAID_REAIS})`
-            : ""}
-          . Mês 2+ sempre R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS}.
+            ? ` mín. R$ ${SETUP_FLOOR_PAID_REAIS}`
+            : " a partir de R$ 0"}
+          ). A mensalidade R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS} começa após 30
+          dias (R$&nbsp;{COMISSAO_MENSAL_RECORRENTE_REAIS} eternos pra você).
         </p>
       </label>
 
@@ -191,12 +192,12 @@ export function AffiliatePricingSelector({
         className={`mt-4 grid gap-2 ${compact ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
       >
         <div className="rounded-xl bg-zinc-50 px-3 py-2.5">
-          <p className="text-[11px] text-zinc-500">Lojista no 1º mês</p>
+          <p className="text-[11px] text-zinc-500">Hoje (só criação)</p>
           <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-zinc-900">
             {formatBRLFromCentavos(pricing.firstMonthCentavos)}
             <span className="text-[11px] font-normal text-zinc-500">
               {" "}
-              → {formatBRLFromCentavos(pricing.monthlyCentavos)}/mês
+              → {formatBRLFromCentavos(pricing.monthlyCentavos)}/mês após 30d
             </span>
           </p>
         </div>

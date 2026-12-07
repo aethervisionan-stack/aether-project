@@ -2,9 +2,12 @@
 
 import { GoogleGenAI } from "@google/genai";
 import {
-  assignUniquePhotosToLabels,
+  isFoodNiche,
+  matchExactDishPhoto,
+  NICHE_PHOTO_PLACEHOLDER,
   photosForPreviaNicho,
 } from "@/lib/saas/niche-photos";
+import { gerarFotoPratoIa } from "@/lib/saas/melhorar-foto";
 import {
   formatAffiliatePricingWhatsApp,
   resolveAffiliateCustomPricing,
@@ -658,21 +661,28 @@ function waDigits(phone: string): string {
   return d.startsWith("55") ? d : `55${d}`;
 }
 
-function applyGastronomicFallbacks(
+/** Cap Gemini dish generations per clone so missing items stay fast. */
+const GEMINI_DISH_PHOTO_LIMIT = 5;
+
+async function applyGastronomicFallbacks(
   itens: MenuItemExtraido[],
   nicho: string,
   pageImages: string[],
   manterFotosReais = true,
-): MenuItemExtraido[] {
-  const labels = itens.map((i) => i.nome);
-  const unsplash = assignUniquePhotosToLabels(nicho, labels);
+): Promise<MenuItemExtraido[]> {
   let pageIdx = 0;
-  return itens.map((item, i) => {
+  let geminiBudget = GEMINI_DISH_PHOTO_LIMIT;
+  const out: MenuItemExtraido[] = [];
+
+  for (const item of itens) {
     let imagemUrl = String(item.imagemUrl || "").trim();
+
     // Keep real scraped/Gemini photos — never replace a valid http(s) URL.
     if (manterFotosReais && /^https?:\/\//i.test(imagemUrl)) {
-      return { ...item, imagemUrl };
+      out.push({ ...item, imagemUrl });
+      continue;
     }
+
     if (!/^https?:\/\//i.test(imagemUrl)) {
       while (pageIdx < pageImages.length) {
         const candidate = pageImages[pageIdx++];
@@ -686,11 +696,33 @@ function applyGastronomicFallbacks(
         }
       }
     }
+
     if (!/^https?:\/\//i.test(imagemUrl)) {
-      imagemUrl = unsplash[i] || "";
+      // Strict pack match only — never assign a different pizza/dish photo.
+      const exact = matchExactDishPhoto(item.nome, nicho);
+      if (exact) {
+        imagemUrl = exact.photoUrl;
+      } else if (isFoodNiche(nicho) && geminiBudget > 0) {
+        geminiBudget -= 1;
+        try {
+          const gen = await gerarFotoPratoIa({
+            dishName: item.nome,
+            category: item.categoria,
+            niche: nicho,
+          });
+          imagemUrl = gen.ok ? gen.dataUrl : NICHE_PHOTO_PLACEHOLDER;
+        } catch {
+          imagemUrl = NICHE_PHOTO_PLACEHOLDER;
+        }
+      } else {
+        imagemUrl = NICHE_PHOTO_PLACEHOLDER;
+      }
     }
-    return { ...item, imagemUrl: imagemUrl || undefined };
-  });
+
+    out.push({ ...item, imagemUrl: imagemUrl || NICHE_PHOTO_PLACEHOLDER });
+  }
+
+  return out;
 }
 
 /**
@@ -794,7 +826,7 @@ export async function clonarConcorrente(opts: {
   const nichoId: NichoPreviaId = parseNichoPreviaId(
     opts.nicho || gemini?.nicho || inferred.nicho || "restaurante",
   );
-  itens = applyGastronomicFallbacks(
+  itens = await applyGastronomicFallbacks(
     itens,
     nichoId,
     scraped.images,

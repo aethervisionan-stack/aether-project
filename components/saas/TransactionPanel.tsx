@@ -31,6 +31,7 @@ import {
   LiveOrderToast,
   ProductBadgePill,
   ProductDetailModal,
+  ScrollReveal,
   cartPulseClass,
 } from "@/components/saas/storefront";
 import {
@@ -860,8 +861,10 @@ export function TransactionPanel({
                 </h2>
                 <div className="grid gap-3 md:grid-cols-2">
                   {section.items.map((item, index) => (
-                    <article
+                    <ScrollReveal
                       key={item.id}
+                      as="article"
+                      delayMs={Math.min(index, 6) * 40}
                       className="relative flex gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
                     >
                       <button
@@ -956,7 +959,7 @@ export function TransactionPanel({
                           <Plus className="size-4" strokeWidth={2.5} />
                         </button>
                       </div>
-                    </article>
+                    </ScrollReveal>
                   ))}
                 </div>
               </section>

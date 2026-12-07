@@ -12,6 +12,7 @@ import {
   Marker,
   NavigationControl,
 } from "maplibre-gl";
+import type { StyleSpecification } from "maplibre-gl";
 import type { RadarCliente } from "@/lib/saas/radar-clientes";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -26,15 +27,39 @@ type Props = {
 
 const EMERALD = "#059669";
 const GRAPHITE = "#3F3F46";
+const INDICATOR_SIZE = 22;
+const ACTIVE_INDICATOR_SIZE = 28;
 const MAP_HEIGHT_CLASS =
-  "relative z-0 h-[460px] w-full overflow-hidden rounded-2xl border border-zinc-200 lg:h-[560px]";
-const CARTO_VOYAGER_STYLE =
-  "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json";
-const DEMO_STYLE = "https://demotiles.maplibre.org/style.json";
+  "relative z-0 h-[520px] w-full overflow-hidden rounded-2xl border border-zinc-200";
 const CASCADE_MS = 120;
 
+/** Inline MapLibre style: OSM raster tiles (avoids blue-screen from unreachable vector styles). */
+const OSM_RASTER_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: [
+        "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      ],
+      tileSize: 256,
+      attribution: "© OpenStreetMap",
+      maxzoom: 19,
+    },
+  },
+  layers: [
+    {
+      id: "osm",
+      type: "raster",
+      source: "osm",
+    },
+  ],
+};
+
 function pinSvg(color: string, active: boolean) {
-  const size = active ? 28 : 22;
+  const size = active ? ACTIVE_INDICATOR_SIZE : INDICATOR_SIZE;
   return {
     size,
     html: `<img src="data:image/svg+xml,${encodeURIComponent(
@@ -121,59 +146,33 @@ export default function HunterGlobalMap({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     let cancelled = false;
-    let map: MapLibreMap | null = null;
 
-    const boot = async () => {
-      const el = containerRef.current;
-      if (!el) return;
+    const el = containerRef.current;
+    const map = new MapLibreMap({
+      container: el,
+      style: OSM_RASTER_STYLE,
+      center,
+      zoom: 4.2,
+      attributionControl: { compact: true },
+    });
+
+    map.addControl(
+      new NavigationControl({ visualizePitch: false }),
+      "top-left",
+    );
+    mapRef.current = map;
+
+    const onLoad = () => {
+      if (cancelled) return;
+      setMapReady(true);
       try {
-        map = new MapLibreMap({
-          container: el,
-          style: CARTO_VOYAGER_STYLE,
-          center,
-          zoom: 4.2,
-          attributionControl: { compact: true },
-        });
+        map.resize();
       } catch {
-        map = new MapLibreMap({
-          container: el,
-          style: DEMO_STYLE,
-          center,
-          zoom: 4.2,
-          attributionControl: { compact: true },
-        });
+        /* disposed */
       }
-
-      const live = map;
-      live.addControl(
-        new NavigationControl({ visualizePitch: false }),
-        "top-left",
-      );
-      mapRef.current = live;
-
-      const onLoad = () => {
-        if (cancelled) return;
-        setMapReady(true);
-        try {
-          live.resize();
-        } catch {
-          /* disposed */
-        }
-      };
-
-      live.on("load", onLoad);
-      live.on("error", () => {
-        // Style fetch failure → demotiles fallback once
-        if (cancelled) return;
-        try {
-          live.setStyle(DEMO_STYLE);
-        } catch {
-          /* ignore */
-        }
-      });
     };
 
-    void boot();
+    map.on("load", onLoad);
 
     return () => {
       cancelled = true;
@@ -237,7 +236,11 @@ export default function HunterGlobalMap({
         e.stopPropagation();
         onSelect(p.key);
       });
-      const marker = new Marker({ element: el, anchor: "center" })
+      const marker = new Marker({
+        element: el,
+        anchor: "center",
+        offset: [0, 0],
+      })
         .setLngLat([p.lng, p.lat])
         .addTo(map);
       markersRef.current.push(marker);

@@ -41,23 +41,30 @@ function metaDominio(obj: { metadata?: Stripe.Metadata | null }): string {
 }
 
 /**
- * One-time setup portion of an invoice in centavos (excludes recurring R$70).
+ * One-time setup portion of an invoice in centavos.
+ * With trial_period_days, day-0 invoices are setup-only (no R$70 yet).
  */
 function setupFeePaidCentavos(invoice: Stripe.Invoice): number {
   const lines = invoice.lines?.data || [];
   let oneTimeCentavos = 0;
+  let recurringCentavos = 0;
   for (const line of lines) {
     const amount = Number(line.amount) || 0;
     const recurring = Boolean(
       (line as { price?: { recurring?: unknown } | null }).price?.recurring ||
         (line as { plan?: unknown }).plan,
     );
-    if (!recurring && amount > 0) oneTimeCentavos += amount;
+    if (recurring) recurringCentavos += amount;
+    else if (amount > 0) oneTimeCentavos += amount;
   }
   if (oneTimeCentavos > 0) return oneTimeCentavos;
-  // Fallback: amount_paid − 7000 when first invoice bundled setup
+  // Legacy fallback: bundled first invoice = paid − 7000
   const paid = Number(invoice.amount_paid) || 0;
-  if (paid > PRECO_MENSAL_CENTAVOS) return paid - PRECO_MENSAL_CENTAVOS;
+  if (recurringCentavos > 0 && paid > PRECO_MENSAL_CENTAVOS) {
+    return paid - PRECO_MENSAL_CENTAVOS;
+  }
+  // Trial day-0: whole paid amount is setup (no recurring yet)
+  if (recurringCentavos <= 0 && paid > 0) return paid;
   return 0;
 }
 
@@ -239,7 +246,8 @@ export async function POST(request: Request) {
 
         const result = await activateSiteAfterPayment({ siteId: fromSub });
 
-        // +R$20 every paid recurring invoice + setup profit on first invoice.
+        // Day-0 (subscription_create / trial): credit setup profit only.
+        // After trial (subscription_cycle): credit R$20 eternal.
         // Idempotent via partner_commissions UNIQUE(invoice_id).
         let commission:
           | Awaited<ReturnType<typeof creditComissaoMensalRecorrente>>
@@ -247,10 +255,9 @@ export async function POST(request: Request) {
           | null = null;
         const billingReason = String(invoice.billing_reason || "");
         const amountPaid = Number(invoice.amount_paid) || 0;
-        const isSubscriptionInvoice =
-          billingReason === "subscription_cycle" ||
-          billingReason === "subscription_create";
-        const isFirstInvoice = billingReason === "subscription_create";
+        const isSetupInvoice = billingReason === "subscription_create";
+        const isRecurringInvoice = billingReason === "subscription_cycle";
+        const isSubscriptionInvoice = isSetupInvoice || isRecurringInvoice;
 
         let setupProfitCentavos = 0;
         let domainTypeMeta = parseAffiliateDomainType(
@@ -301,7 +308,7 @@ export async function POST(request: Request) {
           }
         }
 
-        if (isFirstInvoice) {
+        if (isSetupInvoice) {
           if (Number.isFinite(setupProfitMeta) && setupProfitMeta > 0) {
             setupProfitCentavos = Math.round(setupProfitMeta * 100);
           } else if (Number.isFinite(setupFeeMeta) && setupFeeMeta > 0) {
@@ -320,9 +327,12 @@ export async function POST(request: Request) {
           }
         }
 
-        const comissaoCentavos =
-          COMISSAO_MENSAL_RECORRENTE_CENTAVOS +
-          (isFirstInvoice ? Math.max(0, setupProfitCentavos) : 0);
+        // Setup invoice → setup profit only; recurring after trial → R$20 only.
+        const comissaoCentavos = isRecurringInvoice
+          ? COMISSAO_MENSAL_RECORRENTE_CENTAVOS
+          : isSetupInvoice
+            ? Math.max(0, setupProfitCentavos)
+            : 0;
 
         if (
           isSubscriptionInvoice &&
@@ -352,10 +362,13 @@ export async function POST(request: Request) {
           siteId: fromSub,
           status_pagamento: result.site.status_pagamento,
           ref_code: refCode || undefined,
-          affiliate_monthly_profit: COMISSAO_MENSAL_RECORRENTE_REAIS,
-          affiliate_setup_profit: isFirstInvoice
+          affiliate_monthly_profit: isRecurringInvoice
+            ? COMISSAO_MENSAL_RECORRENTE_REAIS
+            : 0,
+          affiliate_setup_profit: isSetupInvoice
             ? setupProfitCentavos / 100
             : 0,
+          billing_reason: billingReason,
           commission_centavos: comissaoCentavos,
           commission,
         });

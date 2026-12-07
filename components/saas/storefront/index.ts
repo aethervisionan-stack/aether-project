@@ -6,3 +6,4 @@ export {
   cartPulseClass,
 } from "./FreeDeliveryProgress";
 export { ProductBadgePill } from "./ProductBadges";
+export { ScrollReveal } from "./ScrollReveal";

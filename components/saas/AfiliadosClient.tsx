@@ -21,6 +21,7 @@ import {
   Share2,
   Target,
   Settings,
+  Trash2,
   Trophy,
   User,
   Users,
@@ -38,6 +39,7 @@ import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSele
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
+import { VipBanner, VipHeaderIcon, VipLevelBadge } from "@/components/saas/VipBanner";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
   ESTRATEGIAS_ESTUDIO,
@@ -50,7 +52,7 @@ const HunterGlobalMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="relative z-0 flex h-[460px] w-full items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#F5F5F7] text-[13px] text-zinc-500 lg:h-[560px]">
+      <div className="relative z-0 flex h-[520px] w-full items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#F5F5F7] text-[13px] text-zinc-500">
         Carregando mapa…
       </div>
     ),
@@ -76,6 +78,7 @@ import {
   SCRIPTS_VENDA,
   VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
+  vipBannerStyle,
   type AffiliatePricingSnapshot,
   type AfiliadoClienteRow,
   type AfiliadoConvidadoRow,
@@ -113,6 +116,7 @@ import {
 } from "@/lib/saas/fila-turbo";
 import {
   RADAR_PAISES,
+  RADAR_POLOS,
   type RadarCliente,
   type RadarPaisCode,
 } from "@/lib/saas/radar-clientes";
@@ -213,13 +217,14 @@ type DashTab =
   | "concorrencia"
   | "hunter"
   | "estudio"
+  | "previas"
   | "ganhos"
   | "ranking"
   | "perfil";
 
 const DEFAULT_WHATSAPP_CLONE_TEMPLATE = `Oi, {{nome}}! Tudo bem?
 
-Vi que vocês usam iFood/99Food/cardápio de terceiros. Montei uma prévia própria da {{nome}} em {{cidade}} — preços ~10% menores, Pix direto, mensalidade R$ 70 (0% por pedido vs ~27% nos apps).
+Vi que vocês usam iFood/99Food/cardápio de terceiros. Montei uma prévia própria da {{nome}} em {{cidade}} — preços ~10% menores, Pix direto, cartãozinho na sacola. Hoje você paga só a criação do site; R$ 70/mês só após 30 dias (0% por pedido vs ~27% nos apps). Mantém iFood + site próprio.
 
 👉 {{link}}
 
@@ -275,6 +280,12 @@ const DASH_TABS: {
     Icon: Wand2,
   },
   {
+    id: "previas",
+    label: "Minhas Prévias & Clientes",
+    shortLabel: "Prévias",
+    Icon: Store,
+  },
+  {
     id: "ganhos",
     label: "Meus Ganhos & Saque Pix",
     shortLabel: "Ganhos",
@@ -303,9 +314,9 @@ Site / cardápio: [LINK DA LOJA]
 Pix direto · sem taxa de aplicativo.
 Coloque este cartãozinho em TODA sacola.`;
 
-const SCRIPT_FECHAMENTO_CARTAOZINHO = `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. Na Vitrine a mensalidade é R$ 70 fixos — zero comissão por pedido.
+const SCRIPT_FECHAMENTO_CARTAOZINHO = `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. Na Vitrine você mantém os apps e soma o site próprio — hoje paga só a criação; R$ 70/mês só após 30 dias, zero comissão por pedido.
 
-Você mantém os apps como vitrine e, no site próprio, oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
+No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
 
 Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido via Vitrine Pix. Quer que eu monte a prévia e o texto do cartãozinho agora?`;
 
@@ -430,7 +441,10 @@ function statusClienteLabel(
   row: AfiliadoClienteRow,
   comissaoLabel: string,
 ): string {
-  if (row.status_pagamento === "ativo") {
+  const status = String(row.status_pagamento || "")
+    .trim()
+    .toLowerCase();
+  if (status === "ativo") {
     if (row.comissao_status === "solicitado") {
       return "Ativo · Saque solicitado";
     }
@@ -439,7 +453,13 @@ function statusClienteLabel(
     }
     return `Ativo · ${comissaoLabel} liberados`;
   }
-  return "Em negociação (prévia)";
+  if (status.includes("cancel") || status.includes("churn")) {
+    return "Cancelado / churn";
+  }
+  if (status === "pendente") {
+    return "Pendente";
+  }
+  return "Em negociação";
 }
 
 type TimelineItem = {
@@ -557,6 +577,7 @@ export function AfiliadosClient() {
   const [previaWhatsapp, setPreviaWhatsapp] = useState("");
   const [previaCidade, setPreviaCidade] = useState("");
   const [lastPrevia, setLastPrevia] = useState<PreviaListItem | null>(null);
+  const [previaDeletingId, setPreviaDeletingId] = useState<string | null>(null);
   const [dashTab, setDashTab] = useState<DashTab>("visao");
   const [radarPais, setRadarPais] = useState<RadarPaisCode>("BR");
   const [radarCidade, setRadarCidade] = useState("");
@@ -565,6 +586,7 @@ export function AfiliadosClient() {
     useState<NichoPreviaId>("restaurante");
   const [radarNichoLivre, setRadarNichoLivre] = useState("");
   const [radarLoading, setRadarLoading] = useState(false);
+  const [radarProgress, setRadarProgress] = useState<string | null>(null);
   const [radarClientes, setRadarClientes] = useState<RadarCliente[]>([]);
   const [radarSource, setRadarSource] = useState<string | null>(null);
   const [radarActionKey, setRadarActionKey] = useState<string | null>(null);
@@ -1223,6 +1245,49 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     });
   }
 
+  function churnRecoveryMsg(row: AfiliadoClienteRow) {
+    const empresa = row.nome_empresa || "sua loja";
+    const link = absoluteLink(`/preview/${row.id}`);
+    return `Oi ${empresa}! Notei que a loja ${empresa} saiu do ar. Posso reativar em 2 min — hoje você paga só a criação do site; R$ 70/mês só após 30 dias, 0% por pedido. Link: ${link}`;
+  }
+
+  function churnRecoveryWaUrl(row: AfiliadoClienteRow) {
+    return `https://wa.me/?text=${encodeURIComponent(churnRecoveryMsg(row))}`;
+  }
+
+  function isClienteChurnStatus(status: string) {
+    const s = String(status || "")
+      .trim()
+      .toLowerCase();
+    if (!s || s === "ativo") return false;
+    // Qualquer status não-ativo (pendente, cancelado, churn, etc.)
+    return true;
+  }
+
+  async function excluirPrevia(id: string) {
+    setPreviaDeletingId(id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/afiliados/previas", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || "Falha ao excluir prévia.");
+      }
+      setNotice("Prévia excluída.");
+      if (lastPrevia?.id === id) setLastPrevia(null);
+      await loadMe();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao excluir prévia.");
+    } finally {
+      setPreviaDeletingId(null);
+    }
+  }
+
   function pricingPayload() {
     return {
       domainType: affiliatePricing.domainType,
@@ -1279,8 +1344,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setError(null);
     setNotice(null);
     setHunterSelectedKey(null);
+    const nacional = radarCidade.trim().length < 2;
+    const polos = RADAR_POLOS[radarPais] || [];
+    const totalPoles = nacional
+      ? Math.max(10, Math.min(14, polos.length || 10))
+      : 1;
+    let polesShown = 0;
+    setRadarProgress(`Mapeando polos… 0/${totalPoles}`);
+    const progressTick = window.setInterval(() => {
+      polesShown = Math.min(polesShown + 1, Math.max(totalPoles - 1, 0));
+      setRadarProgress(`Mapeando polos… ${polesShown}/${totalPoles}`);
+    }, 2200);
     try {
-      const nacional = radarCidade.trim().length < 2;
       const res = await fetch("/api/afiliados/radar-clientes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1296,6 +1371,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         error?: string;
         source?: string;
         clientes?: RadarCliente[];
+        progress?: string;
       };
       if (!res.ok) {
         throw new Error(data.error || "Falha no Hunter Global.");
@@ -1303,6 +1379,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       const list = data.clientes || [];
       setRadarClientes(list);
       setRadarSource(data.source || null);
+      setRadarProgress(
+        data.progress || `Mapeando polos… ${totalPoles}/${totalPoles}`,
+      );
       if (list.length > 0) {
         setHunterSelectedKey(hunterClientKey(list[0], 0));
       }
@@ -1318,8 +1397,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       setError(
         err instanceof Error ? err.message : "Falha no Hunter Global.",
       );
+      setRadarProgress(null);
     } finally {
+      window.clearInterval(progressTick);
       setRadarLoading(false);
+      window.setTimeout(() => setRadarProgress(null), 1800);
     }
   }
 
@@ -1580,7 +1662,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       setLastPrevia(previa);
       setNotice(`Prévia de ${previa.nome_empresa} criada.`);
       await loadMe();
-      setDashTab("ganhos");
+      setDashTab("previas");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao criar prévia.");
     } finally {
@@ -1621,6 +1703,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   );
   const headerAvatar =
     perfilAvatarUrl || payload?.afiliado?.avatar_url || "";
+  const headerVipNivel = (payload?.vip?.nivel?.id || 1) as VipNivelId;
 
   const trailing = loggedIn ? (
     <div className="flex items-center gap-1.5">
@@ -1631,6 +1714,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       >
         {headerDisplayName}
       </button>
+      <VipHeaderIcon
+        nivel={headerVipNivel}
+        onClick={() => setDashTab("ranking")}
+      />
       <button
         type="button"
         onClick={() => setDashTab("ganhos")}
@@ -1948,10 +2035,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           {copiedKey === "codigo" ? "Copiado" : "Copiar"}
                         </button>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-[12px] font-semibold text-white">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white"
+                        style={{
+                          background: vipBannerStyle(nivelAtual.id).accent,
+                        }}
+                      >
                         {vipDisplayName(nivelAtual)}
-                        <span className="font-normal text-white/55">
-                          · {nivelAtual.metal}
+                        <span className="font-normal text-white/70">
+                          · {vipBannerStyle(nivelAtual.id).label}
                         </span>
                       </span>
                     </div>
@@ -2161,7 +2253,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       {
                         n: "3",
                         title: `Receba ${formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))} eternos e saque Pix`,
-                        body: "Cada renovação Stripe credita R$ 20 eternos (+ lucro da implantação no 1º pagamento). Cadastre Pix e saque pelo painel Asaas.",
+                        body: "Implantação no dia 0; R$ 20 só quando a mensalidade começar após 30 dias. Cadastre Pix e saque pelo painel Asaas.",
                         cta: () => goSection("ganhos"),
                         ctaLabel: "Meus ganhos",
                       },
@@ -2405,6 +2497,29 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         ? "Buscar na cidade"
                         : "Scan nacional no mapa"}
                   </button>
+
+                  {radarProgress ? (
+                    <div
+                      className="mt-3 flex items-center gap-2 rounded-xl border border-zinc-200/80 bg-[#F5F5F7] px-3.5 py-2.5 text-[13px] text-zinc-700"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {radarLoading ? (
+                        <Loader2
+                          className="size-3.5 shrink-0 animate-spin text-zinc-500"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      ) : (
+                        <Radar
+                          className="size-3.5 shrink-0 text-zinc-500"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      )}
+                      <span className="font-medium">{radarProgress}</span>
+                    </div>
+                  ) : null}
                 </div>
 
                 {radarClientes.length > 0 ? (
@@ -3213,7 +3328,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-            {/* TAB: Minhas Prévias & Clientes */}
+            {/* TAB: Meus Ganhos & Saque Pix (finance only) */}
             {dashTab === "ganhos" ? (
               <section className="space-y-4">
                 <div className="grid items-stretch gap-3 sm:grid-cols-3">
@@ -3263,198 +3378,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </div>
                 </div>
 
-                <div className={`${card} overflow-hidden`}>
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-3.5">
-                    <div>
-                      <p className={`text-[16px] font-semibold ${titleTight}`}>
-                        Minhas Prévias
-                      </p>
-                      <p className="mt-0.5 text-[12px] text-zinc-500">
-                        Status PREVIEW · comissão e ref preservados
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLastPrevia(null);
-                        setPreviaModalOpen(true);
-                      }}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[13px] font-medium text-white"
-                    >
-                      <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
-                      Nova prévia
-                    </button>
-                  </div>
-                  {previas.length === 0 ? (
-                    <p className="px-5 py-8 text-center text-[14px] text-zinc-500">
-                      Nenhuma prévia ainda. Monte em segundos e envie no WhatsApp.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-black/[0.04]">
-                      {previas.map((p) => (
-                        <li
-                          key={p.id}
-                          className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span
-                                className="size-2.5 shrink-0 rounded-full"
-                                style={{ background: p.corPrimaria || "#18181B" }}
-                                aria-hidden
-                              />
-                              <p className="truncate font-medium text-zinc-900">
-                                {p.nome_empresa}
-                              </p>
-                            </div>
-                            <p className="mt-1 text-[12px] text-zinc-500">
-                              {p.nichoLabel}
-                              {p.cidade ? ` · ${p.cidade}` : ""} · {p.created_label}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void copyText(
-                                  `previa-${p.id}`,
-                                  absoluteLink(p.link_previa),
-                                )
-                              }
-                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
-                            >
-                              {copiedKey === `previa-${p.id}` ? (
-                                <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              ) : (
-                                <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              )}
-                              Copiar link
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void copyText(
-                                  `wa-${p.id}`,
-                                  whatsappMsgForPrevia(p),
-                                )
-                              }
-                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
-                            >
-                              {copiedKey === `wa-${p.id}` ? (
-                                <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              ) : (
-                                <MessageCircle className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              )}
-                              Copiar WhatsApp
-                            </button>
-                            <Link
-                              href={p.link_previa}
-                              target="_blank"
-                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
-                            >
-                              <Eye className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              Visualizar
-                            </Link>
-                            <Link
-                              href={p.link_wizard}
-                              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-zinc-900 px-3 text-[12px] font-medium text-white"
-                            >
-                              Preencher passo a passo
-                            </Link>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void copyText(
-                                  `ativar-${p.id}`,
-                                  absoluteLink(p.link_ativar),
-                                )
-                              }
-                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
-                            >
-                              {copiedKey === `ativar-${p.id}` ? (
-                                <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              ) : (
-                                <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden />
-                              )}
-                              Enviar link cliente finalizar
-                            </button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <div className={`${card} overflow-hidden`}>
-                  <div className="border-b border-black/[0.06] px-5 py-3.5">
-                    <p className={`text-[16px] font-semibold ${titleTight}`}>
-                      Carteira de indicados
-                    </p>
-                  </div>
-                  <div className={vt.tableWrap}>
-                    <table className="min-w-full text-left text-[14px]">
-                      <thead>
-                        <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
-                          <th className="px-5 py-3 text-left">Empresa</th>
-                          <th className="px-5 py-3 text-left">Domínio</th>
-                          <th className="px-5 py-3 text-left">Status</th>
-                          <th className="px-5 py-3 text-left">Preview</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(payload?.clientes || []).length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="px-5 py-8 text-center text-zinc-500"
-                            >
-                              Nenhum indicado ainda. Use o WhatsApp ou crie a prévia.
-                            </td>
-                          </tr>
-                        ) : (
-                          payload!.clientes.map((row) => (
-                            <tr
-                              key={row.id}
-                              className="border-b border-black/[0.04] text-zinc-900"
-                            >
-                              <td className="px-5 py-3.5 font-medium">
-                                {row.nome_empresa}
-                              </td>
-                              <td className="px-5 py-3.5 text-zinc-500">
-                                {row.dominio}
-                              </td>
-                              <td className="px-5 py-3.5">
-                                <span
-                                  className={`text-[13px] ${
-                                    row.status_pagamento === "ativo"
-                                      ? "text-zinc-900"
-                                      : "text-zinc-500"
-                                  }`}
-                                >
-                                  {statusClienteLabel(row, comissaoLabel)}
-                                </span>
-                              </td>
-                              <td className="px-5 py-3.5">
-                                <Link
-                                  href={`/preview/${row.id}`}
-                                  className="text-zinc-900 underline-offset-2 hover:underline"
-                                >
-                                  Abrir
-                                </Link>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </section>
-            ) : null}
-
-            {/* TAB: Convidar (folded into Comissões — kept for content reuse) */}
-            {dashTab === "ganhos" ? (
-              <section className="space-y-4">
                 <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
                   <p className={labelMuted}>Link ?ref= · comissão R$ 20/mês eterno</p>
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -3666,6 +3589,287 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
+            {/* TAB: Minhas Prévias & Clientes */}
+            {dashTab === "previas" ? (
+              <section className="space-y-4">
+                <div className="grid items-stretch gap-3 sm:grid-cols-2">
+                  <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
+                    <p className={labelMuted}>Lojas online</p>
+                    <p className={`mt-2 text-[28px] font-semibold tabular-nums ${titleTight}`}>
+                      {(payload?.clientes || []).filter(
+                        (c) => c.status_pagamento === "ativo",
+                      ).length}
+                    </p>
+                    <p className="mt-2 text-[12px] text-zinc-500">
+                      Indicados com status ativo
+                    </p>
+                  </div>
+                  <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
+                    <p className={labelMuted}>Prévias abertas</p>
+                    <p className={`mt-2 text-[28px] font-semibold tabular-nums ${titleTight}`}>
+                      {previas.length}
+                    </p>
+                    <p className="mt-2 text-[12px] text-zinc-500">
+                      Status PREVIEW · comissão e ref preservados
+                    </p>
+                  </div>
+                </div>
+
+                <div className={`${card} overflow-hidden`}>
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-3.5">
+                    <div>
+                      <p className={`text-[16px] font-semibold ${titleTight}`}>
+                        Minhas Prévias
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-zinc-500">
+                        Abrir, copiar ou excluir prévias em andamento
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLastPrevia(null);
+                        setPreviaModalOpen(true);
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[13px] font-medium text-white"
+                    >
+                      <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
+                      Nova prévia
+                    </button>
+                  </div>
+                  {previas.length === 0 ? (
+                    <p className="px-5 py-8 text-center text-[14px] text-zinc-500">
+                      Nenhuma prévia ainda. Monte em segundos e envie no WhatsApp.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-black/[0.04]">
+                      {previas.map((p) => (
+                        <li
+                          key={p.id}
+                          className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="size-2.5 shrink-0 rounded-full"
+                                style={{ background: p.corPrimaria || "#18181B" }}
+                                aria-hidden
+                              />
+                              <p className="truncate font-medium text-zinc-900">
+                                {p.nome_empresa}
+                              </p>
+                            </div>
+                            <p className="mt-1 text-[12px] text-zinc-500">
+                              {p.nichoLabel}
+                              {p.cidade ? ` · ${p.cidade}` : ""} · {p.created_label}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyText(
+                                  `previa-${p.id}`,
+                                  absoluteLink(p.link_previa),
+                                )
+                              }
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                            >
+                              {copiedKey === `previa-${p.id}` ? (
+                                <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              ) : (
+                                <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              )}
+                              Copiar link
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyText(
+                                  `wa-${p.id}`,
+                                  whatsappMsgForPrevia(p),
+                                )
+                              }
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                            >
+                              {copiedKey === `wa-${p.id}` ? (
+                                <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              ) : (
+                                <MessageCircle className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              )}
+                              Copiar WhatsApp
+                            </button>
+                            <Link
+                              href={p.link_previa}
+                              target="_blank"
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                            >
+                              <Eye className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              Visualizar
+                            </Link>
+                            <Link
+                              href={p.link_wizard}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-zinc-900 px-3 text-[12px] font-medium text-white"
+                            >
+                              Preencher passo a passo
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyText(
+                                  `ativar-${p.id}`,
+                                  absoluteLink(p.link_ativar),
+                                )
+                              }
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700"
+                            >
+                              {copiedKey === `ativar-${p.id}` ? (
+                                <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              ) : (
+                                <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              )}
+                              Enviar link cliente finalizar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={previaDeletingId === p.id}
+                              onClick={() => void excluirPrevia(p.id)}
+                              aria-label={`Excluir prévia ${p.nome_empresa}`}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-zinc-200 px-3 text-[12px] font-medium text-zinc-700 hover:border-red-200 hover:text-red-700 disabled:opacity-40"
+                            >
+                              {previaDeletingId === p.id ? (
+                                <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} aria-hidden />
+                              ) : (
+                                <Trash2 className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              )}
+                              Excluir
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className={`${card} overflow-hidden`}>
+                  <div className="border-b border-black/[0.06] px-5 py-3.5">
+                    <p className={`text-[16px] font-semibold ${titleTight}`}>
+                      Carteira de indicados
+                    </p>
+                  </div>
+                  <div className={vt.tableWrap}>
+                    <table className="min-w-full text-left text-[14px]">
+                      <thead>
+                        <tr className="border-b border-black/[0.06] text-[12px] font-medium text-zinc-500">
+                          <th className="px-5 py-3 text-left">Empresa</th>
+                          <th className="px-5 py-3 text-left">Domínio</th>
+                          <th className="px-5 py-3 text-left">Status</th>
+                          <th className="px-5 py-3 text-left">Preview</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(payload?.clientes || []).length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={4}
+                              className="px-5 py-8 text-center text-zinc-500"
+                            >
+                              Nenhum indicado ainda. Use o WhatsApp ou crie a prévia.
+                            </td>
+                          </tr>
+                        ) : (
+                          payload!.clientes.map((row) => (
+                            <tr
+                              key={row.id}
+                              className="border-b border-black/[0.04] text-zinc-900"
+                            >
+                              <td className="px-5 py-3.5 font-medium">
+                                {row.nome_empresa}
+                              </td>
+                              <td className="px-5 py-3.5 text-zinc-500">
+                                {row.dominio}
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <span
+                                  className={`text-[13px] ${
+                                    row.status_pagamento === "ativo"
+                                      ? "text-zinc-900"
+                                      : "text-zinc-500"
+                                  }`}
+                                >
+                                  {statusClienteLabel(row, comissaoLabel)}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <Link
+                                  href={`/preview/${row.id}`}
+                                  className="text-zinc-900 underline-offset-2 hover:underline"
+                                >
+                                  Abrir
+                                </Link>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className={`${card} overflow-hidden`}>
+                  <div className="border-b border-black/[0.06] px-5 py-3.5">
+                    <p className={`text-[16px] font-semibold ${titleTight}`}>
+                      Recuperar churn
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-zinc-500">
+                      Lojas não ativas · reative com WhatsApp (carência 30 dias)
+                    </p>
+                  </div>
+                  {(() => {
+                    const churnRows = (payload?.clientes || []).filter((row) =>
+                      isClienteChurnStatus(row.status_pagamento),
+                    );
+                    if (churnRows.length === 0) {
+                      return (
+                        <p className="px-5 py-8 text-center text-[14px] text-zinc-500">
+                          Nenhuma loja pendente ou cancelada para recuperar.
+                        </p>
+                      );
+                    }
+                    return (
+                      <ul className="divide-y divide-black/[0.04]">
+                        {churnRows.map((row) => (
+                          <li
+                            key={`churn-${row.id}`}
+                            className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-zinc-900">
+                                {row.nome_empresa}
+                              </p>
+                              <p className="mt-1 text-[12px] text-zinc-500">
+                                {row.dominio || "sem domínio"} ·{" "}
+                                {statusClienteLabel(row, comissaoLabel)}
+                              </p>
+                            </div>
+                            <a
+                              href={churnRecoveryWaUrl(row)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white"
+                            >
+                              <MessageCircle className="size-3.5" strokeWidth={1.5} aria-hidden />
+                              WhatsApp recuperar
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    );
+                  })()}
+                </div>
+              </section>
+            ) : null}
+
             {/* SECTION: Ranking Top 10 & VIP */}
             {dashTab === "ranking" ? (
               <section className="space-y-4">
@@ -3686,20 +3890,31 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       vendasAtivadas,
                       nivelAtual.id,
                     );
+                    const banner = vipBannerStyle(nivel.id);
                     return (
                       <div
                         key={nivel.id}
-                        className={`${card} flex h-full flex-col justify-between p-6 sm:p-8 ${
-                          current ? "ring-2 ring-zinc-900/20" : ""
+                        className={`${card} relative flex h-full flex-col justify-between overflow-hidden p-6 sm:p-8 ${
+                          current ? "ring-2" : ""
                         }`}
+                        style={
+                          current
+                            ? { boxShadow: `0 0 0 2px ${banner.accentSoft}` }
+                            : undefined
+                        }
                       >
+                        <div
+                          aria-hidden
+                          className="pointer-events-none absolute inset-x-0 top-0 h-1.5"
+                          style={{ background: banner.gradient }}
+                        />
                         <div className="flex items-start justify-between gap-1">
                           <div>
                             <p className={`text-[15px] font-semibold ${titleTight}`}>
                               {vipDisplayName(nivel)}
                             </p>
                             <p className="mt-0.5 text-[11px] text-zinc-500">
-                              {nivel.metal}
+                              {banner.label} · {nivel.metal}
                             </p>
                           </div>
                           {claimed ? (
@@ -3707,15 +3922,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               Resgatado
                             </span>
                           ) : unlocked ? (
-                            <span className="rounded-full bg-black/[0.04] px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
+                            <span
+                              className="rounded-full px-1.5 py-0.5 text-[10px] font-medium text-white"
+                              style={{ background: banner.accent }}
+                            >
                               Ativo
                             </span>
                           ) : null}
                         </div>
                         <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
                           <div
-                            className="h-full rounded-full bg-[#18181B] transition-[width] duration-500"
-                            style={{ width: `${pct}%` }}
+                            className="h-full rounded-full transition-[width] duration-500"
+                            style={{
+                              width: `${pct}%`,
+                              background: banner.accent,
+                            }}
                           />
                         </div>
                         <dl className="mt-3 space-y-1.5 text-[12px]">
@@ -3853,9 +4074,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-[13px] text-zinc-900">
-                                {/^VIP/i.test(row.vipLabel)
-                                  ? row.vipLabel
-                                  : `VIP ${row.vipNivel}`}
+                                <VipLevelBadge nivel={row.vipNivel} />
                               </td>
                               <td className="px-4 py-3 text-right tabular-nums text-zinc-900">
                                 {row.sitesVendidos}
@@ -3875,10 +4094,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
             {/* SECTION: Meu Perfil & Configurações */}
             {dashTab === "perfil" ? (
-              <section className="grid items-stretch gap-4 lg:grid-cols-2">
+              <section className="space-y-4">
+                <VipBanner nivel={nivelAtual} className="w-full" />
+                <div className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[22px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80">
+                    <div
+                      className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[22px] font-semibold text-zinc-700 ring-2"
+                      style={{
+                        boxShadow: `0 0 0 2px ${vipBannerStyle(nivelAtual.id).accentSoft}`,
+                      }}
+                    >
                       {headerAvatar ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -3897,10 +4123,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <p className="mt-1 font-mono text-[13px] text-zinc-500">
                         {codigo}
                       </p>
-                      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1 text-[12px] font-semibold text-white">
+                      <span
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold text-white"
+                        style={{
+                          background: vipBannerStyle(nivelAtual.id).accent,
+                        }}
+                      >
                         {vipDisplayName(nivelAtual)}
-                        <span className="font-normal text-white/55">
-                          · {nivelAtual.metal}
+                        <span className="font-normal text-white/70">
+                          · {vipBannerStyle(nivelAtual.id).label}
                         </span>
                       </span>
                     </div>
@@ -4072,6 +4303,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     )}
                     Salvar Perfil
                   </button>
+                </div>
                 </div>
               </section>
             ) : null}
@@ -4388,7 +4620,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           </div>
         </main>
 
-        {/* Mobile bottom nav — 8 exclusive sections, scrollable */}
+        {/* Mobile bottom nav — exclusive sections, scrollable */}
         <nav
           aria-label="Navegação mobile do portal"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"

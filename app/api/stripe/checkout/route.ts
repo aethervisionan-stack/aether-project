@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
   PRECO_MENSAL_CENTAVOS,
+  TRIAL_PERIOD_DAYS,
   affiliateSetupProfitCentavos,
   normalizeAfiliadoCodigo,
   parseAffiliateDomainType,
@@ -257,12 +258,16 @@ export async function POST(request: Request) {
           ]
         : [monthlyLineItem];
 
+    const setupLabel = finalPricing.setupFee.toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
     const firstChargeLabel =
       finalPricing.setupFee > 0
-        ? `Hoje: ${finalPricing.firstMonthPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} (mensalidade R$ 70 + implantação R$ ${finalPricing.setupFee.toFixed(0)}). Depois R$ 70,00/mês.`
-        : `Mensalidade R$ 70,00/mês${
+        ? `Hoje você paga só a criação do site (${setupLabel} de implantação). A mensalidade R$ 70,00 começa após ${TRIAL_PERIOD_DAYS} dias.`
+        : `Hoje você paga só a criação do site (R$ 0,00${
             finalPricing.domainType === "free" ? " no subdomínio grátis" : ""
-          }.`;
+          }). A mensalidade R$ 70,00 começa após ${TRIAL_PERIOD_DAYS} dias.`;
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
@@ -272,6 +277,7 @@ export async function POST(request: Request) {
       client_reference_id: siteId,
       metadata,
       subscription_data: {
+        trial_period_days: TRIAL_PERIOD_DAYS,
         metadata: {
           siteId,
           dominio,
@@ -279,6 +285,7 @@ export async function POST(request: Request) {
           domain_type: finalPricing.domainType,
           setup_fee: String(finalPricing.setupFee),
           custom_monthly_price: "70",
+          trial_period_days: String(TRIAL_PERIOD_DAYS),
           affiliate_monthly_profit: String(finalPricing.affiliateMonthlyProfit),
           affiliate_setup_profit: String(finalPricing.affiliateSetupProfit),
           ...(afiliadoRef

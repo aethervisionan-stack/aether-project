@@ -1,10 +1,13 @@
 /**
- * Live Stripe smoke: locked R$70 recurring + optional one-time setup.
+ * Live Stripe smoke: day-0 setup only + R$70 recurring with 30-day trial.
  */
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import Stripe from "stripe";
-import { resolveAffiliateCustomPricing } from "../lib/saas/afiliados.ts";
+import {
+  resolveAffiliateCustomPricing,
+  TRIAL_PERIOD_DAYS,
+} from "../lib/saas/afiliados.ts";
 
 function loadEnv() {
   for (const f of [".env.local", ".env"]) {
@@ -78,6 +81,7 @@ async function createSession(domainType, setupFee) {
       custom_monthly_price: "70",
     },
     subscription_data: {
+      trial_period_days: TRIAL_PERIOD_DAYS,
       metadata: {
         ref_code: "SMOKE-TEST",
         domain_type: pricing.domainType,
@@ -85,6 +89,7 @@ async function createSession(domainType, setupFee) {
         affiliate_monthly_profit: String(pricing.affiliateMonthlyProfit),
         affiliate_setup_profit: String(pricing.affiliateSetupProfit),
         custom_monthly_price: "70",
+        trial_period_days: String(TRIAL_PERIOD_DAYS),
       },
     },
     success_url: "https://example.com/success",
@@ -104,8 +109,10 @@ async function createSession(domainType, setupFee) {
   return {
     domainType: pricing.domainType,
     setupFee: pricing.setupFee,
+    firstMonthPrice: pricing.firstMonthPrice,
     affiliateMonthlyProfit: pricing.affiliateMonthlyProfit,
     affiliateSetupProfit: pricing.affiliateSetupProfit,
+    trialPeriodDays: TRIAL_PERIOD_DAYS,
     sessionId: session.id,
     url: Boolean(session.url),
     lineItemCount: line_items.length,
@@ -124,15 +131,19 @@ const ok =
   free.lineItemCount === 1 &&
   free.hasRecurring &&
   !free.hasOneTime &&
+  free.firstMonthPrice === 0 &&
   free.affiliateMonthlyProfit === 20 &&
   free.affiliateSetupProfit === 0 &&
+  free.trialPeriodDays === 30 &&
   paid.lineItemCount === 2 &&
   paid.hasRecurring &&
   paid.hasOneTime &&
+  paid.firstMonthPrice === 150 &&
   paid.amounts.includes(15000) &&
   (paid.amounts.includes(7000) || Boolean(stripePriceId)) &&
   paid.affiliateMonthlyProfit === 20 &&
   paid.affiliateSetupProfit === 100 &&
+  paid.trialPeriodDays === 30 &&
   free.url &&
   paid.url;
 

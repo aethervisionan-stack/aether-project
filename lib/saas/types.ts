@@ -162,7 +162,7 @@ export type ConteudoSite = {
   setup_fee: number;
   /** Locked mensalidade in reais (always 70) */
   custom_monthly_price: number;
-  /** First payment = 70 + setup_fee */
+  /** Day-0 charge = setup_fee only (R$70 starts after 30-day trial) */
   first_month_price: number;
   /** Affiliate keeps this of the setup fee (reais) */
   affiliate_setup_profit: number;

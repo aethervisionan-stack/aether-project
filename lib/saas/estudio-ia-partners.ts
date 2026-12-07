@@ -88,7 +88,8 @@ export function buildEstudioPrompt(opts: {
     : `/previa/SLUG?ref=${ref}`;
 
   const baseFacts = `Fatos oficiais (não invente preços):
-- Mensalidade do comerciante: ${mensal}/mês após trial.
+- Dia 0: só a criação do site (implantação). A mensalidade ${mensal} começa após 30 dias.
+- Dual iFood/99Food: loja mantém os apps + site próprio com cardápio ~10% mais barato e cartãozinho na sacola.
 - Comissão do parceiro: ${comissao}/mês ETERNA por loja ativa indicada.
 - Zero comissão por pedido / 0% sobre vendas da loja.
 - Pagamento Pix via Asaas (saque do parceiro).
@@ -111,13 +112,13 @@ Responda só com o texto final pronto para copiar (sem markdown, sem título).`;
 
   const intents: Record<Exclude<EstudioMaterialType, "prompt_custom">, string> =
     {
-      whatsapp_primeira: `Escreva a PRIMEIRA mensagem de WhatsApp para o dono de "${nome}" (${nicho} em ${cidade}). Tom parceiro Vitrine, Apple/premium, CTA para ver a prévia. Mencione ${mensal}/mês, zero taxa por pedido e Pix. Máx. 120 palavras.`,
-      follow_up: `Escreva um FOLLOW-UP educado (24h depois) para "${nome}" (${nicho}, ${cidade}) que ainda não respondeu. Relembre a prévia, reforçe ${mensal}/mês + 0% por pedido. Máx. 90 palavras.`,
-      objecao_ifood: `O dono de "${nome}" (${nicho} em ${cidade}) disse que já usa iFood/99Food. Monte a resposta que rebate com economia vs ~27% de comissão, canal próprio (WhatsApp/Pix), ${mensal}/mês previsível, 10% off no cardápio próprio e zero taxa por pedido na Vitrine. Máx. 130 palavras.`,
-      tiktok_script: `Roteiro curto TikTok/Reels (gancho → problema → solução Vitrine → CTA "QUERO"/WhatsApp) para prospectar "${nome}" ou negócios iguais (${nicho} em ${cidade}). Inclua ${mensal}/mês e renda eterna do parceiro (${comissao}/loja). Formato falado, 45–60s.`,
-      operacao_resgate: `Monte o script "Operação Resgate" para "${nome}" (${nicho} em ${cidade}): como tirar pedidos do iFood/99Food para o site próprio com cardápio 10% mais barato, Pix Asaas e ${mensal}/mês. Inclua frases prontas pra WhatsApp e sacola. Máx. 160 palavras.`,
+      whatsapp_primeira: `Escreva a PRIMEIRA mensagem de WhatsApp para o dono de "${nome}" (${nicho} em ${cidade}). Tom parceiro Vitrine, Apple/premium, CTA para ver a prévia. Mencione: hoje só a criação do site; ${mensal}/mês após 30 dias; dual iFood + site próprio; 10% off no cardápio; cartãozinho; zero taxa por pedido e Pix. Máx. 120 palavras.`,
+      follow_up: `Escreva um FOLLOW-UP educado (24h depois) para "${nome}" (${nicho}, ${cidade}) que ainda não respondeu. Relembre a prévia, reforçe carência de 30 dias (hoje só criação; ${mensal} depois), 0% por pedido e dual iFood. Máx. 90 palavras.`,
+      objecao_ifood: `O dono de "${nome}" (${nicho} em ${cidade}) disse que já usa iFood/99Food. Monte a resposta que rebate com economia vs ~27% de comissão, dual (mantém apps + canal próprio WhatsApp/Pix), ${mensal}/mês só após 30 dias, 10% off no cardápio próprio, cartãozinho na sacola e zero taxa por pedido na Vitrine. Máx. 130 palavras.`,
+      tiktok_script: `Roteiro curto TikTok/Reels (gancho → problema → solução Vitrine → CTA "QUERO"/WhatsApp) para prospectar "${nome}" ou negócios iguais (${nicho} em ${cidade}). Inclua carência 30 dias (hoje só criação), ${mensal}/mês depois, dual iFood, -10% e renda eterna do parceiro (${comissao}/loja). Formato falado, 45–60s.`,
+      operacao_resgate: `Monte o script "Operação Resgate" para "${nome}" (${nicho} em ${cidade}): como tirar pedidos do iFood/99Food para o site próprio com cardápio 10% mais barato, cartãozinho, Pix Asaas e ${mensal}/mês só após 30 dias (hoje só criação). Inclua frases prontas pra WhatsApp e sacola. Máx. 160 palavras.`,
       cartaozinho_10: `Escreva o texto de CARTÃOZINHO impresso (sacola) para "${nome}" (${nicho} em ${cidade}): "Peça pelo WhatsApp e ganhe 10% OFF — mais barato que iFood/99Food". Inclua placeholders [NÚMERO] e [LINK]. Tom direto, 40–70 palavras.`,
-      objecao_preco: `O dono de "${nome}" acha ${mensal}/mês caro. Compare com 1 mês de comissão de app (~27%), mostre economia e ${comissao}/mês eterno pro parceiro. Máx. 110 palavras.`,
+      objecao_preco: `O dono de "${nome}" acha ${mensal}/mês caro. Explique que no dia 0 paga só a criação; a mensalidade começa após 30 dias. Compare com 1 mês de comissão de app (~27%), mostre dual iFood + -10% + cartãozinho, e ${comissao}/mês eterno pro parceiro. Máx. 110 palavras.`,
     };
 
   return `${baseFacts}
@@ -172,7 +173,7 @@ Fluxo 1 clique:
 ⚡ Gerar Prévia + Chamar no WhatsApp
 → link /previa/[slug]?ref=CODIGO
 
-Pitch: “Montei uma prévia do seu negócio em 30s. ${mensal}/mês, zero comissão por pedido, Pix na conta.”`,
+Pitch: “Montei uma prévia do seu negócio em 30s. Hoje só a criação; ${mensal}/mês após 30 dias, dual iFood, -10% no cardápio, cartãozinho e 0% por pedido.”`,
   },
   {
     id: "whatsapp-balcao",
@@ -181,7 +182,7 @@ Pitch: “Montei uma prévia do seu negócio em 30s. ${mensal}/mês, zero comiss
     texto: `No balcão: abra Prévia Rápida, digite o nome da loja e mostre no celular.
 
 Fala:
-“Em 30 segundos eu deixo o site do seu negócio no ar pra você ver. Se curtir, ativa com cartão — ${mensal}/mês depois de 30 dias, sem taxa por pedido.”
+“Em 30 segundos eu deixo o site do seu negócio no ar pra você ver. Se curtir, ativa com cartão — hoje só a criação; ${mensal}/mês depois de 30 dias, dual iFood, 10% off e cartãozinho, sem taxa por pedido.”
 
 Feche com o link ?ref= e peça o WhatsApp pra mandar a prévia.`,
   },
@@ -190,7 +191,7 @@ Feche com o link ?ref= e peça o WhatsApp pra mandar a prévia.`,
     titulo: "Objeção “está caro”",
     resumo: "Compare com marketplace",
     texto: `Resposta:
-“Um mês de comissão do iFood/99 costuma passar de ${mensal}. Na Vitrine você tem presença própria + WhatsApp/Pix com 0% por pedido. Mensalidade previsível de ${mensal} — e eu te ajudo a montar a prévia agora.”
+“Um mês de comissão do iFood/99 costuma passar de ${mensal}. Na Vitrine você mantém os apps e soma presença própria + WhatsApp/Pix com 0% por pedido. Hoje paga só a criação; a mensalidade ${mensal} começa após 30 dias — e eu te ajudo a montar a prévia agora.”
 
 Ofereça subdomínio grátis no trial e mostre o simulador de economia.`,
   },
@@ -199,9 +200,9 @@ Ofereça subdomínio grátis no trial e mostre o simulador de economia.`,
     titulo: "Follow-up 24h",
     resumo: "Não deixar esfriar",
     texto: `Template:
-“Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular? Se quiser, ajusto as cores com a logo de vocês hoje ainda. Fica ${mensal}/mês depois do trial, sem taxa por pedido.”
+“Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular? Se quiser, ajusto as cores com a logo de vocês hoje ainda. Hoje só a criação do site; ${mensal}/mês depois de 30 dias, sem taxa por pedido.”
 
-Anexe de novo /previa/…?ref=CODIGO. Se não responder em 3 dias, mude o ângulo pra economia vs iFood.`,
+Anexe de novo /previa/…?ref=CODIGO. Se não responder em 3 dias, mude o ângulo pra economia vs iFood + dual + cartãozinho.`,
   },
   {
     id: "conteudo-organico",
@@ -210,7 +211,7 @@ Anexe de novo /previa/…?ref=CODIGO. Se não responder em 3 dias, mude o ângul
     texto: `Roteiro 40s:
 1) Gancho: “Negócio sem site em 2026?”
 2) Problema: depende só de iFood/Instagram.
-3) Solução: Vitrine monta prévia em minutos · ${mensal}/mês · 0% por pedido.
+3) Solução: Vitrine monta prévia em minutos · hoje só criação · ${mensal}/mês após 30 dias · dual iFood · -10% · cartãozinho · 0% por pedido.
 4) CTA: comenta QUERO / link na bio com ?ref=.
 
 Poste 1 Reels/dia na sua cidade + nicho. Responda QUERO com Prévia Rápida no mesmo dia.`,

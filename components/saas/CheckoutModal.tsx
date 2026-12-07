@@ -30,7 +30,7 @@ export function CheckoutModal({
   siteId,
   dominio,
   ativacaoLabel = "R$ 150",
-  ativacaoDetalhe = `1º mês + registro do domínio — depois ${MENSAL_LABEL}`,
+  ativacaoDetalhe = `Hoje só a criação do site — ${MENSAL_LABEL} após 30 dias`,
   onClose,
   onPublished,
 }: Props) {

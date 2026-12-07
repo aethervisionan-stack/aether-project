@@ -140,18 +140,19 @@ export function affiliateSetupProfitCentavos(
 }
 
 /**
- * First payment = 70 + setup.
- * Free floor setup 0 → first ≥ 70.
- * Paid floor setup 50 → first ≥ 120.
+ * Day-0 charge = setup only (mensalidade R$70 starts after 30-day trial).
+ * Free floor setup 0 → today R$0.
+ * Paid floor setup 50 → today ≥ R$50.
  */
 export function firstMonthPriceReais(
   setupFee: unknown,
   domainType: AffiliateDomainType,
 ): number {
-  return (
-    PLATFORM_FLOOR_MENSAL_REAIS + normalizeSetupFee(setupFee, domainType)
-  );
+  return normalizeSetupFee(setupFee, domainType);
 }
+
+/** Stripe subscription trial before first R$70 invoice. */
+export const TRIAL_PERIOD_DAYS = 30;
 
 export function parseAffiliateDomainType(raw: unknown): AffiliateDomainType {
   const v = String(raw || "")
@@ -194,7 +195,7 @@ export type AffiliatePricingSnapshot = {
   setupFee: number;
   /** Locked mensalidade in reais (always 70) */
   customMonthlyPrice: number;
-  /** First payment = 70 + setup */
+  /** Day-0 charge = setup only (R$70 deferred 30 days) */
   firstMonthPrice: number;
   /** Merchant monthly charge (70) */
   platformFloorReais: number;
@@ -210,6 +211,8 @@ export type AffiliatePricingSnapshot = {
   setupFeeCentavos: number;
   /** Alias of setupFeeCentavos (Stripe one-time line) */
   domainFeeCentavos: number;
+  /** Days before first R$70 invoice */
+  trialPeriodDays: number;
 };
 
 export function resolveAffiliateCustomPricing(opts: {
@@ -232,7 +235,7 @@ export function resolveAffiliateCustomPricing(opts: {
       : DEFAULT_SETUP_FEE_FREE_REAIS);
   const setupFee = normalizeSetupFee(setupRaw, domainType);
   const customMonthlyPrice = PLATFORM_FLOOR_MENSAL_REAIS;
-  const firstMonthPrice = customMonthlyPrice + setupFee;
+  const firstMonthPrice = firstMonthPriceReais(setupFee, domainType);
   const affiliateMonthlyProfit = COMISSAO_MENSAL_RECORRENTE_REAIS;
   const affiliateSetupProfit = affiliateSetupProfitReais(setupFee, domainType);
   const setupFeeCentavos = Math.round(setupFee * 100);
@@ -250,6 +253,7 @@ export function resolveAffiliateCustomPricing(opts: {
     firstMonthCentavos: Math.round(firstMonthPrice * 100),
     setupFeeCentavos,
     domainFeeCentavos: setupFeeCentavos,
+    trialPeriodDays: TRIAL_PERIOD_DAYS,
   };
 }
 
@@ -257,17 +261,17 @@ export function formatAffiliatePricingWhatsApp(
   pricing: AffiliatePricingSnapshot,
 ): string {
   const mensal = formatBRLFromCentavos(pricing.monthlyCentavos);
+  const dias = pricing.trialPeriodDays || TRIAL_PERIOD_DAYS;
   if (pricing.setupFee <= 0) {
     return pricing.domainType === "paid"
-      ? `primeiro mês ${formatBRLFromCentavos(pricing.firstMonthCentavos)} (mensalidade ${mensal} + implantação mínima R$ 50), depois ${mensal}/mês · 0% por pedido`
-      : `mensalidade ${mensal}/mês no subdomínio grátis · 0% por pedido`;
+      ? `hoje só a criação do site (implantação mínima R$ 50); ${mensal}/mês começa após ${dias} dias · 0% por pedido`
+      : `hoje só a criação do site (R$ 0 no subdomínio grátis); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
   }
-  const first = formatBRLFromCentavos(pricing.firstMonthCentavos);
   const setup = formatBRLFromCentavos(pricing.setupFeeCentavos);
   if (pricing.domainType === "paid") {
-    return `primeiro mês ${first} (mensalidade ${mensal} + implantação ${setup}), depois ${mensal}/mês · 0% por pedido`;
+    return `hoje só a criação do site (${setup} de implantação); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
   }
-  return `primeiro mês ${first} (${mensal} + implantação ${setup}), depois ${mensal}/mês no subdomínio grátis · 0% por pedido`;
+  return `hoje só a criação do site (${setup} de implantação no subdomínio grátis); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
 }
 
 export type AfiliadoPricingPrefs = {
@@ -359,7 +363,7 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     maxVendas: 5,
     comissaoCentavos: 15_000,
     recompensa: "Kit Pro + Gerador IA",
-    accent: "#0071E3",
+    accent: "#6B7280",
   },
   {
     id: 2,
@@ -369,7 +373,7 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     maxVendas: 15,
     comissaoCentavos: 15_000,
     recompensa: "Bonificação +R$ 250",
-    accent: "#0071E3",
+    accent: "#B87333",
   },
   {
     id: 3,
@@ -379,7 +383,7 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     maxVendas: 30,
     comissaoCentavos: 15_500,
     recompensa: "+R$ 600 + 1 licença vitalícia",
-    accent: "#0071E3",
+    accent: "#8E9AAF",
   },
   {
     id: 4,
@@ -389,7 +393,7 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     maxVendas: 60,
     comissaoCentavos: 16_000,
     recompensa: "Bonificação +R$ 1.500",
-    accent: "#0071E3",
+    accent: "#C9A227",
   },
   {
     id: 5,
@@ -399,7 +403,7 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     maxVendas: 120,
     comissaoCentavos: 16_500,
     recompensa: "Bonificação +R$ 3.500",
-    accent: "#0071E3",
+    accent: "#7B8CDE",
   },
   {
     id: 6,
@@ -409,7 +413,7 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     maxVendas: 250,
     comissaoCentavos: 17_000,
     recompensa: "Bonificação +R$ 8.000",
-    accent: "#0071E3",
+    accent: "#059669",
   },
   {
     id: 7,
@@ -419,9 +423,104 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     maxVendas: null,
     comissaoCentavos: 18_000,
     recompensa: "Bonificação +R$ 20.000",
-    accent: "#0071E3",
+    accent: "#1C1917",
   },
 ] as const;
+
+/** Visual banner tokens per VIP level — distinct gradients, not shared blue. */
+export type VipBannerStyle = {
+  gradient: string;
+  accent: string;
+  /** Soft wash for chips / progress bars */
+  accentSoft: string;
+  label: string;
+  textOnBanner: string;
+  mutedOnBanner: string;
+  icon: "hexagon" | "shield" | "medal" | "star" | "gem" | "leaf" | "crown";
+};
+
+const VIP_BANNER_STYLES: Record<VipNivelId, VipBannerStyle> = {
+  1: {
+    label: "Graphite",
+    accent: "#6B7280",
+    accentSoft: "rgba(107,114,128,0.16)",
+    gradient:
+      "linear-gradient(135deg, #3F3F46 0%, #52525B 42%, #71717A 72%, #A1A1AA 100%)",
+    textOnBanner: "#FAFAFA",
+    mutedOnBanner: "rgba(250,250,250,0.68)",
+    icon: "hexagon",
+  },
+  2: {
+    label: "Bronze",
+    accent: "#B87333",
+    accentSoft: "rgba(184,115,51,0.18)",
+    gradient:
+      "linear-gradient(135deg, #5C3A1E 0%, #8B5A2B 38%, #C48A4A 70%, #E8C39E 100%)",
+    textOnBanner: "#FFF8F1",
+    mutedOnBanner: "rgba(255,248,241,0.7)",
+    icon: "shield",
+  },
+  3: {
+    label: "Silver",
+    accent: "#8E9AAF",
+    accentSoft: "rgba(142,154,175,0.2)",
+    gradient:
+      "linear-gradient(135deg, #4B5563 0%, #6B7280 28%, #9CA3AF 58%, #E5E7EB 88%, #F8FAFC 100%)",
+    textOnBanner: "#111827",
+    mutedOnBanner: "rgba(17,24,39,0.58)",
+    icon: "medal",
+  },
+  4: {
+    label: "Gold",
+    accent: "#C9A227",
+    accentSoft: "rgba(201,162,39,0.2)",
+    gradient:
+      "linear-gradient(135deg, #7A5A10 0%, #B8860B 36%, #E0B84A 68%, #F5E6A8 100%)",
+    textOnBanner: "#1C1408",
+    mutedOnBanner: "rgba(28,20,8,0.62)",
+    icon: "star",
+  },
+  5: {
+    label: "Platinum",
+    accent: "#7B8CDE",
+    accentSoft: "rgba(123,140,222,0.2)",
+    gradient:
+      "linear-gradient(135deg, #2A3348 0%, #4A5568 32%, #8B9DC3 62%, #D7DEEA 88%, #F4F7FB 100%)",
+    textOnBanner: "#0F172A",
+    mutedOnBanner: "rgba(15,23,42,0.58)",
+    icon: "gem",
+  },
+  6: {
+    label: "Emerald",
+    accent: "#059669",
+    accentSoft: "rgba(5,150,105,0.18)",
+    gradient:
+      "linear-gradient(135deg, #064E3B 0%, #047857 40%, #10B981 72%, #A7F3D0 100%)",
+    textOnBanner: "#ECFDF5",
+    mutedOnBanner: "rgba(236,253,245,0.7)",
+    icon: "leaf",
+  },
+  7: {
+    label: "Obsidian",
+    accent: "#1C1917",
+    accentSoft: "rgba(28,25,23,0.2)",
+    gradient:
+      "linear-gradient(135deg, #0A0A0B 0%, #1C1917 38%, #292524 68%, #44403C 100%)",
+    textOnBanner: "#FAFAF9",
+    mutedOnBanner: "rgba(250,250,249,0.62)",
+    icon: "crown",
+  },
+};
+
+export function normalizeVipNivelId(raw: unknown): VipNivelId {
+  const n = Math.min(7, Math.max(1, Math.round(Number(raw) || 1)));
+  return n as VipNivelId;
+}
+
+/** CSS/visual tokens for VIP 1–7 banners, badges, and chat chips. */
+export function vipBannerStyle(nivelId: unknown): VipBannerStyle {
+  return VIP_BANNER_STYLES[normalizeVipNivelId(nivelId)];
+}
 
 /** Bonus amounts in centavos for VIP 2–7 (VIP 1 is Kit Pro). */
 export const VIP_BONUS_CENTAVOS: Record<VipNivelId, number | null> = {

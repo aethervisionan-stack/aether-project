@@ -223,12 +223,12 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   });
   const priceBarLabel =
     affiliatePricing.setupFee > 0
-      ? `1º mês ${formatBRLFromCentavos(affiliatePricing.firstMonthCentavos)} · depois ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês · 0% por pedido`
-      : `${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês · 0% de Comissão por Pedido`;
+      ? `Hoje só a criação (${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}) · ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês após 30 dias · 0% por pedido`
+      : `Hoje só a criação (R$ 0) · ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês após 30 dias · 0% por pedido`;
   const ctaPriceLabel =
     affiliatePricing.setupFee > 0
-      ? `🚀 Publicar Loja Oficial (${formatBRLFromCentavos(affiliatePricing.firstMonthCentavos)} no 1º mês)`
-      : `🚀 Publicar Loja Oficial e Ativar Pix (${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês)`;
+      ? `🚀 Publicar Loja Oficial (hoje só ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70 após 30 dias)`
+      : `🚀 Publicar Loja Oficial (hoje R$ 0 · R$ 70/mês após 30 dias)`;
 
   async function startStripeCheckout() {
     setStripeLoading(true);

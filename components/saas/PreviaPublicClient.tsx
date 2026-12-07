@@ -15,6 +15,7 @@ import {
   LiveOrderToast,
   ProductBadgePill,
   ProductDetailModal,
+  ScrollReveal,
   StorefrontHero,
   cartPulseClass,
 } from "@/components/saas/storefront";
@@ -32,6 +33,7 @@ import {
 import { formatBRL } from "@/lib/saas/commerce";
 import {
   getNichePhotoPack,
+  matchExactDishPhoto,
   NICHE_PHOTO_PLACEHOLDER,
   photosForPreviaNicho,
 } from "@/lib/saas/niche-photos";
@@ -135,17 +137,17 @@ export function PreviaPublicClient({
   const priceBarLabel = useMemo(() => {
     const mensal = formatBRLFromCentavos(affiliatePricing.monthlyCentavos);
     if (affiliatePricing.setupFee > 0) {
-      const first = formatBRLFromCentavos(affiliatePricing.firstMonthCentavos);
-      return `1º mês ${first} · depois ${mensal}/mês · 0% por pedido`;
+      const setup = formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
+      return `Hoje só a criação (${setup}) · ${mensal}/mês após 30 dias · 0% por pedido`;
     }
-    return `${mensal}/mês · 0% de Comissão por Pedido`;
+    return `Hoje só a criação (R$ 0) · ${mensal}/mês após 30 dias · 0% por pedido`;
   }, [affiliatePricing]);
 
   const ctaPriceLabel = useMemo(() => {
     if (affiliatePricing.setupFee > 0) {
-      return `🚀 Publicar Loja Oficial (${formatBRLFromCentavos(affiliatePricing.firstMonthCentavos)} no 1º mês)`;
+      return `🚀 Publicar Loja Oficial (hoje só ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70 após 30 dias)`;
     }
-    return `🚀 Publicar Loja Oficial e Ativar Pix (${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês)`;
+    return `🚀 Publicar Loja Oficial (hoje R$ 0 · R$ 70/mês após 30 dias)`;
   }, [affiliatePricing]);
 
   useEffect(() => {
@@ -187,12 +189,16 @@ export function PreviaPublicClient({
           imagemUrl?: string;
           photoUrl?: string;
         };
+        const nome = String(row.nome || "Item");
         let photoUrl = String(row.photoUrl || row.imagemUrl || "").trim();
+        // Strict dish match only — never fill Calabresa with Margherita/etc.
         if (!photoUrl || used.has(photoUrl)) {
-          const next = bank.find((b) => !used.has(b.photoUrl));
-          photoUrl = next?.photoUrl || heroUrl;
+          const exact = matchExactDishPhoto(nome, nichoKey);
+          photoUrl = exact?.photoUrl || NICHE_PHOTO_PLACEHOLDER;
         }
-        if (photoUrl) used.add(photoUrl);
+        if (photoUrl && photoUrl !== NICHE_PHOTO_PLACEHOLDER) {
+          used.add(photoUrl);
+        }
         const adicionais = Array.isArray(
           (row as { adicionais?: CatalogAddon[] }).adicionais,
         )
@@ -200,7 +206,7 @@ export function PreviaPublicClient({
           : undefined;
         return {
           id: String(row.id || `item-${i + 1}`),
-          nome: String(row.nome || "Item"),
+          nome,
           descricao: String(row.descricao || ""),
           preco: Number(row.preco) || 0,
           categoria: String(row.categoria || ""),
@@ -509,8 +515,10 @@ export function PreviaPublicClient({
             );
             const justAdded = addedId === item.id;
             return (
-              <li
+              <ScrollReveal
                 key={item.id}
+                as="li"
+                delayMs={Math.min(index, 8) * 45}
                 className="group flex h-full flex-col justify-between overflow-hidden rounded-[1.35rem] border border-zinc-200/70 bg-white shadow-[0_12px_40px_-24px_rgba(24,24,27,0.35)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_50px_-20px_rgba(24,24,27,0.4)]"
               >
                 <button
@@ -589,12 +597,15 @@ export function PreviaPublicClient({
                     </button>
                   </div>
                 </div>
-              </li>
+              </ScrollReveal>
             );
           })}
         </ul>
 
-        <section className="mt-10 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm sm:p-8">
+        <ScrollReveal
+          as="section"
+          className="mt-10 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm sm:p-8"
+        >
           <h2 className="font-[family-name:var(--font-vt-display)] text-[1.2rem] font-semibold text-[#18181B]">
             Por que este site converte
           </h2>
@@ -617,7 +628,7 @@ export function PreviaPublicClient({
             {content.sobreNos ||
               `Prévia demonstrativa de ${site.nome_empresa}. Ative o domínio oficial e publique de verdade.`}
           </p>
-        </section>
+        </ScrollReveal>
         </div>
       </main>
 
