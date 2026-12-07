@@ -25,6 +25,7 @@ import {
   paletteFromPreset,
   type PaletaPreset,
 } from "@/lib/saas/personalization";
+import { isAfiliadoCodigoAtivo } from "@/lib/saas/afiliados";
 import { getNichoPrevia } from "@/lib/saas/previas";
 import type { SiteRecord } from "@/lib/saas/types";
 
@@ -216,7 +217,7 @@ export function PreviaCompletarWizard({
               </label>
               <DomainTipoSelector
                 value={tipoDominio}
-                showAfiliadoEconomics
+                showAfiliadoEconomics={isAfiliadoCodigoAtivo(afiliadoRef)}
                 onChange={(tipo) => {
                   setTipoDominio(tipo);
                   setDomainOk(tipo === "subdominio_gratis");

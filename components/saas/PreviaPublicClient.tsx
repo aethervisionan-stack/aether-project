@@ -29,6 +29,7 @@ import {
   persistAfiliadoRefClient,
   readAfiliadoRefClient,
   resolveAffiliateCustomPricing,
+  resolveOfficialDirectPricing,
   tipoDominioToDomainType,
 } from "@/lib/saas/afiliados";
 import { formatBRL } from "@/lib/saas/commerce";
@@ -143,31 +144,53 @@ export function PreviaPublicClient({
     [site],
   );
 
-  const affiliatePricing = useMemo(
-    () =>
-      resolveAffiliateCustomPricing({
-        domainType:
-          content.domain_type ||
-          tipoDominioToDomainType(content.tipo_dominio),
-        setupFee: content.setup_fee,
-      }),
-    [content.domain_type, content.tipo_dominio, content.setup_fee],
+  const refFromSite = normalizeAfiliadoCodigo(content.afiliado_ref);
+  const refFromQuery = normalizeAfiliadoCodigo(
+    search.get("ref") || search.get("afiliado") || "",
   );
+  const [clientAfiliadoRef, setClientAfiliadoRef] = useState("");
+
+  useEffect(() => {
+    const codigo =
+      (isAfiliadoCodigoAtivo(refFromQuery) && refFromQuery) ||
+      (isAfiliadoCodigoAtivo(refFromSite) && refFromSite) ||
+      "";
+    if (codigo) persistAfiliadoRefClient(codigo);
+    setClientAfiliadoRef(readAfiliadoRefClient());
+  }, [refFromQuery, refFromSite]);
+
+  const afiliadoRef =
+    (isAfiliadoCodigoAtivo(refFromQuery) && refFromQuery) ||
+    (isAfiliadoCodigoAtivo(refFromSite) && refFromSite) ||
+    clientAfiliadoRef;
+  const hasAfiliadoRef = isAfiliadoCodigoAtivo(afiliadoRef);
+
+  const affiliatePricing = useMemo(() => {
+    const domainType =
+      content.domain_type || tipoDominioToDomainType(content.tipo_dominio);
+    // Direct lojista locks R$150 / R$200; partner keeps adjustable implant.
+    if (hasAfiliadoRef) {
+      return resolveAffiliateCustomPricing({
+        domainType,
+        setupFee: content.setup_fee,
+      });
+    }
+    return resolveOfficialDirectPricing({ domainType });
+  }, [
+    content.domain_type,
+    content.tipo_dominio,
+    content.setup_fee,
+    hasAfiliadoRef,
+  ]);
 
   const priceBarLabel = useMemo(() => {
     const mensal = formatBRLFromCentavos(affiliatePricing.monthlyCentavos);
-    if (affiliatePricing.setupFee > 0) {
-      const setup = formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
-      return `Hoje só a criação (${setup}) · ${mensal}/mês após 30 dias · 0% por pedido`;
-    }
-    return `Hoje só a criação (R$ 0) · ${mensal}/mês após 30 dias · 0% por pedido`;
+    const setup = formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
+    return `Hoje só a criação (${setup}) · ${mensal}/mês após 30 dias · SEO Local GRÁTIS · 0% comissão`;
   }, [affiliatePricing]);
 
   const ctaPriceLabel = useMemo(() => {
-    if (affiliatePricing.setupFee > 0) {
-      return `🚀 Publicar Loja Oficial (hoje só ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70 após 30 dias)`;
-    }
-    return `🚀 Publicar Loja Oficial (hoje R$ 0 · R$ 70/mês após 30 dias)`;
+    return `🚀 Publicar Loja Oficial (hoje ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70/mês após 30 dias)`;
   }, [affiliatePricing]);
 
   useEffect(() => {
@@ -249,23 +272,6 @@ export function PreviaPublicClient({
     }));
   }, [content.catalogo, heroUrl, nichoKey]);
 
-  const refFromSite = normalizeAfiliadoCodigo(content.afiliado_ref);
-  const refFromQuery = normalizeAfiliadoCodigo(
-    search.get("ref") || search.get("afiliado") || "",
-  );
-
-  useEffect(() => {
-    const codigo =
-      (isAfiliadoCodigoAtivo(refFromQuery) && refFromQuery) ||
-      (isAfiliadoCodigoAtivo(refFromSite) && refFromSite) ||
-      "";
-    if (codigo) persistAfiliadoRefClient(codigo);
-  }, [refFromQuery, refFromSite]);
-
-  const afiliadoRef =
-    (isAfiliadoCodigoAtivo(refFromQuery) && refFromQuery) ||
-    (isAfiliadoCodigoAtivo(refFromSite) && refFromSite) ||
-    readAfiliadoRefClient();
   const stillPrevia = isStatusPrevia(site.status_pagamento);
 
   useEffect(() => {

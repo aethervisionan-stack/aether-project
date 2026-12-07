@@ -4,6 +4,8 @@ import { Check } from "lucide-react";
 import type { TipoDominio } from "@/lib/saas/domain";
 import {
   COMISSAO_SUBDOMINIO_PISO_CENTAVOS,
+  OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS,
+  OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS,
   PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,
   PISO_ATIVACAO_SUBDOMINIO_CENTAVOS,
   PRECO_MENSAL_CENTAVOS,
@@ -12,24 +14,32 @@ import {
   formatBRLFromCentavos,
 } from "@/lib/saas/afiliados";
 
-const MENSAL_APOS_30 =
-  `+ ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`;
+const MENSAL_LABEL = formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS);
+const MENSAL_APOS_30 = `+ ${MENSAL_LABEL}/mês após 30 dias`;
+
+const SHARED_DIRECT_BULLETS = [
+  "SEO Local / indexação Google GRÁTIS",
+  `Hospedagem, manutenção e todas as atualizações futuras inclusas no ${MENSAL_LABEL}`,
+  "0% de comissão",
+] as const;
 
 type Props = {
   value: TipoDominio;
   onChange: (tipo: TipoDominio) => void;
   disabled?: boolean;
-  /** Show affiliate floor/retention copy */
+  /** Partner /parceiros path: show adjustable implant floors */
   showAfiliadoEconomics?: boolean;
   className?: string;
 };
 
-const OPTIONS: {
+type OptionCard = {
   id: TipoDominio;
   title: string;
   example: string;
   bullets: string[];
-}[] = [
+};
+
+const AFFILIATE_OPTIONS: OptionCard[] = [
   {
     id: "subdominio_gratis",
     title: "Endereço Gratuito Incluso",
@@ -52,6 +62,27 @@ const OPTIONS: {
   },
 ];
 
+const DIRECT_OPTIONS: OptionCard[] = [
+  {
+    id: "subdominio_gratis",
+    title: "Opção A · Subdomínio",
+    example: "sualoja.vitrineapp.com.br",
+    bullets: [
+      `R$ ${OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS} hoje + ${MENSAL_LABEL}/mês após 30 dias`,
+      ...SHARED_DIRECT_BULLETS,
+    ],
+  },
+  {
+    id: "dominio_proprio",
+    title: "Opção B · Domínio próprio",
+    example: "sualoja.com.br",
+    bullets: [
+      `R$ ${OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS} hoje + ${MENSAL_LABEL}/mês após 30 dias`,
+      ...SHARED_DIRECT_BULLETS,
+    ],
+  },
+];
+
 export function DomainTipoSelector({
   value,
   onChange,
@@ -59,13 +90,15 @@ export function DomainTipoSelector({
   showAfiliadoEconomics = false,
   className,
 }: Props) {
+  const options = showAfiliadoEconomics ? AFFILIATE_OPTIONS : DIRECT_OPTIONS;
+
   return (
     <div className={className}>
       <p className="mb-2 text-sm font-medium text-slate-700">
         Tipo de endereço
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {OPTIONS.map((opt) => {
+        {options.map((opt) => {
           const selected = value === opt.id;
           return (
             <button

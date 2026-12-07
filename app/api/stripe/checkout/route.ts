@@ -273,10 +273,10 @@ export async function POST(request: Request) {
     });
     const firstChargeLabel =
       finalPricing.setupFee > 0
-        ? `Hoje você paga só a criação do site (${setupLabel} de implantação). A mensalidade R$ 70,00 começa após ${TRIAL_PERIOD_DAYS} dias e inclui hospedagem, suporte e TODAS as atualizações futuras.`
+        ? `Hoje você paga só a criação do site (${setupLabel} de implantação). A mensalidade R$ 70,00 começa após ${TRIAL_PERIOD_DAYS} dias e inclui hospedagem, manutenção, suporte, TODAS as atualizações futuras e SEO Local / indexação Google GRÁTIS. 0% de comissão.`
         : `Hoje você paga só a criação do site (R$ 0,00${
             finalPricing.domainType === "free" ? " no subdomínio grátis" : ""
-          }). A mensalidade R$ 70,00 começa após ${TRIAL_PERIOD_DAYS} dias e inclui hospedagem, suporte e TODAS as atualizações futuras.`;
+          }). A mensalidade R$ 70,00 começa após ${TRIAL_PERIOD_DAYS} dias e inclui hospedagem, manutenção, suporte, TODAS as atualizações futuras e SEO Local / indexação Google GRÁTIS. 0% de comissão.`;
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",

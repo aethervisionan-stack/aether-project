@@ -59,7 +59,10 @@ import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityFie
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
-import { readAfiliadoRefClient } from "@/lib/saas/afiliados";
+import {
+  isAfiliadoCodigoAtivo,
+  readAfiliadoRefClient,
+} from "@/lib/saas/afiliados";
 
 /** Official spaced mark as Express fallback asset (SVG wordmark). */
 const VITRINE_DEFAULT_LOGO_PATH = "/vitrine-logo.svg";
@@ -118,6 +121,8 @@ export function SiteGeneratorForm() {
   const [dominio, setDominio] = useState("");
   const [tipoDominio, setTipoDominio] =
     useState<TipoDominio>("subdominio_gratis");
+  const [afiliadoRefAtivo, setAfiliadoRefAtivo] = useState("");
+  const hasAfiliadoRef = isAfiliadoCodigoAtivo(afiliadoRefAtivo);
   const [descricao, setDescricao] = useState("");
   const [objetivo, setObjetivo] = useState<ObjetivoSite>("catalogo");
   const [modoPrincipal, setModoPrincipal] = useState<ModoPrincipal>("loja");
@@ -171,6 +176,10 @@ export function SiteGeneratorForm() {
       setStep(1);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    setAfiliadoRefAtivo(readAfiliadoRefClient());
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -904,7 +913,7 @@ export function SiteGeneratorForm() {
           <DomainTipoSelector
             value={tipoDominio}
             disabled={loading}
-            showAfiliadoEconomics
+            showAfiliadoEconomics={hasAfiliadoRef}
             onChange={(tipo) => {
               setTipoDominio(tipo);
               setDomainOk(tipo === "subdominio_gratis");
@@ -1425,7 +1434,7 @@ export function SiteGeneratorForm() {
             <DomainTipoSelector
               value={tipoDominio}
               disabled={loading}
-              showAfiliadoEconomics
+              showAfiliadoEconomics={hasAfiliadoRef}
               onChange={(tipo) => {
                 setTipoDominio(tipo);
                 setDomainOk(tipo === "subdominio_gratis");

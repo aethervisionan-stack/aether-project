@@ -352,14 +352,14 @@ export function LandingHome() {
                 </span>
               </p>
               <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
-                Ativação no subdomínio · depois R$&nbsp;{VITRINE_MONTHLY}/mês
-                após 30 dias de carência.
+                R$&nbsp;{PLANO1_HOJE} de ativação · depois R$&nbsp;
+                {VITRINE_MONTHLY}/mês após 30 dias de carência.
               </p>
               <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
                 {[
-                  "0% comissão por pedido",
-                  "Pix na conta do lojista",
-                  "Atualizações inclusas",
+                  "SEO Local / indexação Google GRÁTIS",
+                  `Hospedagem, manutenção e todas as atualizações no R$ ${VITRINE_MONTHLY}`,
+                  "0% de comissão",
                 ].map((item) => (
                   <li key={item} className="inline-flex items-center gap-1.5">
                     <Check
@@ -401,15 +401,14 @@ export function LandingHome() {
                 </span>
               </p>
               <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
-                R$&nbsp;150 de ativação + R$&nbsp;50 do domínio · depois R$&nbsp;
-                {VITRINE_MONTHLY}/mês após 30 dias · indexação no Google
-                inclusa.
+                R$&nbsp;{PLANO2_HOJE} de ativação (R$&nbsp;150 + R$&nbsp;50 do
+                domínio) · depois R$&nbsp;{VITRINE_MONTHLY}/mês após 30 dias.
               </p>
               <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
                 {[
-                  "Domínio .com.br (1º ano)",
-                  "SEO / indexação Google grátis",
-                  "0% comissão · Pix · atualizações",
+                  "SEO Local / indexação Google GRÁTIS",
+                  `Hospedagem, manutenção e todas as atualizações no R$ ${VITRINE_MONTHLY}`,
+                  "0% de comissão",
                 ].map((item) => (
                   <li key={item} className="inline-flex items-center gap-1.5">
                     <Check

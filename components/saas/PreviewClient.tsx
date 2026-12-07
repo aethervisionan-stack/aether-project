@@ -16,9 +16,11 @@ import { vt } from "@/components/saas/VitrineShell";
 import { PreviaStickyCtaBar } from "@/components/saas/PreviaStickyCtaBar";
 import {
   formatBRLFromCentavos,
+  isAfiliadoCodigoAtivo,
   pricingForAfiliadoRef,
   readAfiliadoRefClient,
   resolveAffiliateCustomPricing,
+  resolveOfficialDirectPricing,
   tipoDominioToDomainType,
 } from "@/lib/saas/afiliados";
 import {
@@ -224,6 +226,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
   const afiliadoRefAtivo =
     site.conteudo_json?.afiliado_ref || readAfiliadoRefClient();
+  const hasAfiliadoRef = isAfiliadoCodigoAtivo(afiliadoRefAtivo);
   const tipoDominioAtivo: TipoDominio =
     liveContent.tipo_dominio ||
     tipoDominio ||
@@ -233,20 +236,19 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     0,
     tipoDominioAtivo,
   );
-  const affiliatePricing = resolveAffiliateCustomPricing({
-    domainType:
-      liveContent.domain_type ||
-      tipoDominioToDomainType(tipoDominioAtivo),
-    setupFee: liveContent.setup_fee,
-  });
-  const priceBarLabel =
-    affiliatePricing.setupFee > 0
-      ? `Hoje só a criação (${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}) · ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês após 30 dias · 0% por pedido`
-      : `Hoje só a criação (R$ 0) · ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês após 30 dias · 0% por pedido`;
-  const ctaPriceLabel =
-    affiliatePricing.setupFee > 0
-      ? `🚀 Publicar Loja Oficial (hoje só ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70 após 30 dias)`
-      : `🚀 Publicar Loja Oficial (hoje R$ 0 · R$ 70/mês após 30 dias)`;
+  const domainTypeForPricing =
+    liveContent.domain_type || tipoDominioToDomainType(tipoDominioAtivo);
+  // Direct lojista: lock R$150 / R$200. Partner path keeps adjustable implant.
+  const affiliatePricing = hasAfiliadoRef
+    ? resolveAffiliateCustomPricing({
+        domainType: domainTypeForPricing,
+        setupFee: liveContent.setup_fee,
+      })
+    : resolveOfficialDirectPricing({
+        domainType: domainTypeForPricing,
+      });
+  const priceBarLabel = `Hoje só a criação (${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}) · ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês após 30 dias · SEO Local GRÁTIS · 0% comissão`;
+  const ctaPriceLabel = `🚀 Publicar Loja Oficial (hoje ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70/mês após 30 dias)`;
 
   async function startStripeCheckout() {
     setStripeLoading(true);
