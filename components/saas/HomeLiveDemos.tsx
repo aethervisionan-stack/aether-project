@@ -25,8 +25,8 @@ export function HomeLiveDemos() {
             Veja lojas reais por nicho — edite ao vivo
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
-            Abra a vitrine HD, teste o cardápio e troque fotos, preços e
-            descrições. Depois monte a sua.
+            Abra a vitrine HD, teste o cardápio e troque fotos, nomes e
+            descrições ao vivo. Depois monte a sua.
           </p>
         </div>
 

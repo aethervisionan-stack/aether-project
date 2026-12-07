@@ -75,6 +75,10 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
   const accent = pack.accentHex;
   const freeDeliveryMin = freeDeliveryMinForNiche(demo.packId);
 
+  const [storeName, setStoreName] = useState(demo.storeName);
+  const [slogan, setSlogan] = useState(
+    `${demo.nicheLabel} · peça no Pix sem taxa de app · edição ao vivo nesta demo`,
+  );
   const [items, setItems] = useState<CatalogItem[]>(() =>
     pack.items.map((item, i) => ({
       ...item,
@@ -183,7 +187,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         }}
       />
 
-      {/* Sticky ops bar */}
+      {/* Sticky ops bar — edit only */}
       <div className="sticky top-0 z-40 border-b border-zinc-200/70 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-8 lg:px-12">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -197,7 +201,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
               ·
             </span>
             <span className="truncate text-[13px] font-semibold text-zinc-900">
-              {demo.storeName}
+              {storeName}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
               <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -212,34 +216,29 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
               {demo.eta}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setEditing((v) => !v)}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
-                editing
-                  ? "bg-amber-500 text-white"
-                  : "border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50"
-              }`}
-            >
-              <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden />
-              {editing ? "Saindo da edição" : "Testar Edição"}
-            </button>
-            <Link
-              href="/#criar"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[12px] font-semibold text-white transition hover:bg-black"
-            >
-              Criar conta
-              <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-            </Link>
-          </div>
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            className={`inline-flex h-10 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition sm:text-[13px] ${
+              editing
+                ? "bg-amber-500 text-white"
+                : "border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50"
+            }`}
+          >
+            <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span className="truncate">
+              {editing
+                ? "Saindo da edição"
+                : "✏️ Editar Esta Loja Agora (Teste o Poder de Edição)"}
+            </span>
+          </button>
         </div>
       </div>
 
       <StorefrontHero
-        nomeEmpresa={demo.storeName}
+        nomeEmpresa={storeName}
         cidade={demo.cidade}
-        subheadline={`${demo.nicheLabel} · peça no Pix sem taxa de app · edição ao vivo nesta demo`}
+        subheadline={slogan}
         nicho={demo.packId}
         heroPhotoUrl={pack.heroUrl}
         nicheLabel={demo.nicheLabel}
@@ -274,15 +273,31 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-28 pt-8 sm:px-8 lg:px-12">
+      <main className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-36 pt-8 sm:px-8 lg:px-12">
         {editing ? (
-          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-[13px] leading-relaxed text-amber-950">
-            Modo <strong>Testar Edição</strong> ativo — troque foto, nome, preço
-            e descrição. Nada é publicado; para a loja oficial,{" "}
-            <Link href="/#criar" className="font-semibold underline underline-offset-2">
-              crie sua conta
-            </Link>
-            .
+          <div className="space-y-4 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-4 text-[13px] leading-relaxed text-amber-950 sm:px-5">
+            <p>
+              Modo <strong>edição ao vivo</strong> — altere nome, slogan, fotos e
+              itens. Nada é publicado nesta demo.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-[12px] font-medium text-amber-900/80">
+                Nome da loja
+                <input
+                  value={storeName}
+                  onChange={(e) => setStoreName(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-amber-200/80 bg-white px-3 py-2 text-[15px] font-semibold text-zinc-900 outline-none focus:border-amber-400"
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-amber-900/80">
+                Slogan
+                <input
+                  value={slogan}
+                  onChange={(e) => setSlogan(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-amber-200/80 bg-white px-3 py-2 text-[14px] text-zinc-800 outline-none focus:border-amber-400"
+                />
+              </label>
+            </div>
           </div>
         ) : null}
 
@@ -435,7 +450,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                           className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-[13px] text-zinc-600 outline-none focus:border-zinc-400"
                         />
                         <label className="text-[12px] font-medium text-zinc-500">
-                          Preço (R$)
+                          Preço do item (demo)
                           <input
                             type="number"
                             step="0.01"
@@ -509,33 +524,20 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
             Pedidos e reservas simulados · mesma dinâmica da loja oficial.
           </p>
         </section>
-
-        {/* CTA create account */}
-        <section className="rounded-2xl border border-zinc-900 bg-[#18181B] p-6 text-white sm:p-8">
-          <h2 className="text-[1.25rem] font-semibold tracking-tight">
-            Gostou da {demo.storeName}?
-          </h2>
-          <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-white/70">
-            Crie sua conta e monte a vitrine do seu negócio em minutos. Hoje só
-            a criação · R$&nbsp;70/mês após 30 dias · 0% por pedido.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link
-              href="/#criar"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-[14px] font-semibold text-[#18181B] transition hover:bg-white/90"
-            >
-              Criar minha vitrine
-              <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-            </Link>
-            <Link
-              href="/painel"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/25 px-5 text-[14px] font-semibold text-white transition hover:bg-white/10"
-            >
-              Já tenho conta
-            </Link>
-          </div>
-        </section>
       </main>
+
+      {/* Bottom CTA — create only */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/80 bg-white/95 px-4 py-3 backdrop-blur-xl sm:px-8">
+        <div className="mx-auto flex w-full max-w-6xl justify-center">
+          <Link
+            href="/#criar"
+            className="inline-flex h-12 w-full max-w-xl items-center justify-center gap-2 rounded-full bg-[#18181B] px-5 text-[14px] font-semibold text-white transition hover:bg-black sm:text-[15px]"
+          >
+            Criar minha loja oficial agora
+            <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+          </Link>
+        </div>
+      </div>
 
       {/* Cart drawer */}
       {cartOpen ? (
@@ -615,10 +617,10 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                 className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white"
                 style={{ background: accent }}
               >
-                Criar conta e publicar loja
+                Criar minha loja oficial agora
               </Link>
               <p className="mt-2 text-center text-[11px] text-zinc-400">
-                Pedido demonstrativo · R$ 70/mês após 30 dias
+                Pedido demonstrativo · nada é cobrado nesta demo
               </p>
             </div>
           </aside>
@@ -631,14 +633,14 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         accent={accent}
       />
 
-      <footer className="border-t border-zinc-200/70 bg-white/90 px-4 py-10 sm:px-8 lg:px-12">
+      <footer className="border-t border-zinc-200/70 bg-white/90 px-4 py-10 pb-28 sm:px-8 lg:px-12">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 text-center">
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-400">
             Powered by
           </p>
           <VitrineLogo size="sm" href="/" />
           <p className="mt-1 text-[12px] text-zinc-500">
-            Demo {demo.nicheLabel} · {demo.storeName} · Bauru
+            Demo {demo.nicheLabel} · {storeName} · Bauru
           </p>
         </div>
       </footer>

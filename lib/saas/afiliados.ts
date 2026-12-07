@@ -15,6 +15,17 @@ export const PRECO_ATIVACAO_DIRETO_CENTAVOS = 15_000;
  */
 export const PRECO_ATIVACAO_AFILIADO_CENTAVOS = 20_000;
 
+/**
+ * Official Home/direct lojista setup (no affiliate custom implant):
+ * Plano 1 subdomain R$150 · Plano 2 domain R$200 (R$150 + R$50).
+ */
+export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS = 150;
+export const OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS = 200;
+export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_CENTAVOS =
+  OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS * 100;
+export const OFFICIAL_DIRECT_SETUP_DOMAIN_CENTAVOS =
+  OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS * 100;
+
 /** Base partner commission on paid .com.br (VIP1–VIP2): R$ 150,00 */
 export const COMISSAO_AFILIADO_CENTAVOS = 15_000;
 
@@ -255,6 +266,27 @@ export function resolveAffiliateCustomPricing(opts: {
     domainFeeCentavos: setupFeeCentavos,
     trialPeriodDays: TRIAL_PERIOD_DAYS,
   };
+}
+
+/**
+ * Official direct lojista pricing (Home / no affiliate ref).
+ * Ignores partner-adjustable implant — always R$150 subdomain or R$200 domain.
+ */
+export function resolveOfficialDirectPricing(opts: {
+  domainType?: unknown;
+  domain_type?: unknown;
+}): AffiliatePricingSnapshot {
+  const domainType = parseAffiliateDomainType(
+    opts.domainType ?? opts.domain_type,
+  );
+  const setupFee =
+    domainType === "paid"
+      ? OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS
+      : OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS;
+  return resolveAffiliateCustomPricing({
+    domainType,
+    setupFee,
+  });
 }
 
 export function formatAffiliatePricingWhatsApp(

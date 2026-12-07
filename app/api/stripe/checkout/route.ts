@@ -7,6 +7,7 @@ import {
   normalizeAfiliadoCodigo,
   parseAffiliateDomainType,
   resolveAffiliateCustomPricing,
+  resolveOfficialDirectPricing,
   tipoDominioToDomainType,
 } from "@/lib/saas/afiliados";
 import {
@@ -84,10 +85,16 @@ export async function POST(request: Request) {
       body.setup_fee ??
       (conteudo.setup_fee >= 0 ? conteudo.setup_fee : undefined);
 
-    const pricing = resolveAffiliateCustomPricing({
-      domainType: domainTypeRaw,
-      setupFee: setupRaw,
-    });
+    // Direct lojista (no affiliate): lock official R$150 / R$200.
+    // Partner /parceiros path keeps adjustable implant via setupFee.
+    const pricing = afiliadoRef
+      ? resolveAffiliateCustomPricing({
+          domainType: domainTypeRaw,
+          setupFee: setupRaw,
+        })
+      : resolveOfficialDirectPricing({
+          domainType: domainTypeRaw,
+        });
 
     const tipoDominio: TipoDominio = parseTipoDominio(
       body.tipo_dominio || pricing.tipoDominio,
@@ -97,10 +104,12 @@ export async function POST(request: Request) {
     );
     const finalPricing =
       domainType !== pricing.domainType
-        ? resolveAffiliateCustomPricing({
-            domainType,
-            setupFee: pricing.setupFee,
-          })
+        ? afiliadoRef
+          ? resolveAffiliateCustomPricing({
+              domainType,
+              setupFee: pricing.setupFee,
+            })
+          : resolveOfficialDirectPricing({ domainType })
         : pricing;
 
     const affiliateMonthlyCentavos = COMISSAO_MENSAL_RECORRENTE_CENTAVOS;
