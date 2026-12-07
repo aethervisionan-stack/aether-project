@@ -44,7 +44,7 @@ export type CreateOrderInput = {
 };
 
 const FILE_PATH = process.env.VERCEL
-  ? join("/tmp", "aether-orders.json")
+  ? join("/tmp", "vitrine-orders.json")
   : join(process.cwd(), ".data", "orders.json");
 
 function nowIso() {

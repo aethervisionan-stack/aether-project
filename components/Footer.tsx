@@ -1,35 +1,27 @@
 "use client";
 
+import { VitrineLogo } from "@/components/VitrineLogo";
 import { TrustBadges } from "@/components/TrustBadges";
 import { useI18n } from "@/lib/i18n";
-import { Mail, X } from "lucide-react";
+import { Mail } from "lucide-react";
 
-const X_URL = "https://x.com/VISIONAETH";
-const SUPPORT_EMAIL = "aethervision.an@gmail.com";
+const SUPPORT_EMAIL = "contato@vitrine.local";
 
 export function Footer() {
   const { t } = useI18n();
+  const year = new Date().getFullYear();
 
   return (
     <footer className="relative z-10 border-t border-white/10">
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-14 md:flex-row md:items-start md:justify-between">
         <div>
-          <p className="font-display text-[13px] tracking-[0.34em] text-cyan">
-            AETHER
+          <VitrineLogo size="sm" href="/" inverted />
+          <p className="mt-3 max-w-sm text-sm text-muted">
+            © {year} Vitrine. {t.footer.rights}
           </p>
-          <p className="mt-3 max-w-sm text-sm text-muted">{t.footer.rights}</p>
           <TrustBadges className="mt-5" />
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-6">
-          <a
-            href={X_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 text-sm text-muted transition-colors duration-300 hover:text-cyan"
-          >
-            <X size={15} />
-            @VISIONAETH
-          </a>
           <a
             href={`mailto:${SUPPORT_EMAIL}`}
             className="inline-flex items-center gap-2 text-sm text-muted transition-colors duration-300 hover:text-cyan"

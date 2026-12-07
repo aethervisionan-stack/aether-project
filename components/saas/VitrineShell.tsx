@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { VitrineLogo } from "@/components/VitrineLogo";
 
 /** Shared Apple / Linear design tokens (aligned with home) */
 export const vt = {
@@ -91,12 +92,7 @@ export function VitrineShellHeader({
         className={`${vt.container} flex h-16 items-center justify-between gap-3`}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <Link
-            href="/"
-            className="shrink-0 text-[17px] font-semibold tracking-tight text-zinc-900"
-          >
-            Vitrine
-          </Link>
+          <VitrineLogo size="md" href="/" />
           <span
             className="hidden truncate text-[13px] text-zinc-500 sm:inline"
             aria-hidden
@@ -149,6 +145,22 @@ type ShellProps = {
   cleanWorkspace?: boolean;
 };
 
+export function VitrineShellFooter() {
+  const year = new Date().getFullYear();
+  return (
+    <footer className="mt-auto border-t border-zinc-200/70 bg-white/70 backdrop-blur-xl">
+      <div
+        className={`${vt.footer} flex flex-col gap-3 py-8 sm:flex-row sm:items-center sm:justify-between`}
+      >
+        <VitrineLogo size="sm" href="/" />
+        <p className="text-[12px] text-zinc-500">
+          © {year} Vitrine · Sites e lojas locais com IA
+        </p>
+      </div>
+    </footer>
+  );
+}
+
 /** Full-page light shell used by /, /painel, /parceiros */
 export function VitrinePageShell({
   children,
@@ -159,7 +171,7 @@ export function VitrinePageShell({
   cleanWorkspace = false,
 }: ShellProps) {
   return (
-    <div lang="pt-BR" className={`${fontClassName} ${vt.page}`}>
+    <div lang="pt-BR" className={`${fontClassName} ${vt.page} flex flex-col`}>
       <div
         className={cleanWorkspace ? vt.atmosphereClean : vt.atmosphere}
         aria-hidden
@@ -167,7 +179,8 @@ export function VitrinePageShell({
       {withHeader ? (
         <VitrineShellHeader active={active} trailing={trailing} />
       ) : null}
-      {children}
+      <div className="flex-1">{children}</div>
+      <VitrineShellFooter />
     </div>
   );
 }

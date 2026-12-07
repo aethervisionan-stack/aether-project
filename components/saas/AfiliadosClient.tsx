@@ -40,6 +40,7 @@ import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidg
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
 import { VipEvolutionBadge } from "@/components/saas/VipEvolutionBadge";
+import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
   ESTRATEGIAS_ESTUDIO,
@@ -2126,9 +2127,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         {/* Desktop fixed left sidebar */}
         <aside className="fixed bottom-0 left-0 top-16 z-30 hidden w-64 shrink-0 flex-col border-r border-zinc-200/80 bg-white/90 backdrop-blur-xl lg:flex">
           <div className="border-b border-zinc-200/70 px-4 py-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-              Vitrine Partners
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <VitrineLogo size="sm" href={false} className="text-zinc-500" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                Partners
+              </span>
+            </div>
             <p className="mt-1 truncate text-[14px] font-semibold text-zinc-900">
               {headerDisplayName}
             </p>
@@ -2157,9 +2161,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           <div className="mx-auto max-w-7xl space-y-6 px-5 py-6 pb-28 sm:px-8 sm:py-8 lg:px-10 lg:pb-10">
             <div className="flex flex-wrap items-start justify-between gap-3 lg:hidden">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                  Vitrine Partners
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <VitrineLogo size="sm" href={false} className="text-zinc-500" />
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                    Partners
+                  </span>
+                </div>
                 <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-zinc-900">
                   {activeSectionLabel}
                 </h1>

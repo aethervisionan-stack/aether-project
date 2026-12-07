@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Smartphone } from "lucide-react";
 import { Suspense } from "react";
+import { VitrineLogo } from "@/components/VitrineLogo";
 import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
 import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
 import { vt } from "@/components/saas/VitrineShell";
@@ -204,9 +205,11 @@ export function LandingHome() {
 
             <div className="flex h-full flex-col justify-between rounded-2xl border border-emerald-200/70 bg-gradient-to-br from-white to-emerald-50/60 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] ring-1 ring-amber-200/30 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(16,185,129,0.25)] sm:p-8">
               <div>
-                <p className="text-[12px] font-medium text-emerald-700">
-                  Vitrine
-                </p>
+                <VitrineLogo
+                  size="sm"
+                  href={false}
+                  className="text-emerald-800"
+                />
                 <p className="mt-2 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
                   R$&nbsp;{VITRINE_MONTHLY}
                 </p>

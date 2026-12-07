@@ -253,7 +253,7 @@ function buildSimulatedPixPayload(total: number, orderId: string): string {
     `${txid}`,
     "520400005303986540",
     total.toFixed(2).padStart(6, "0"),
-    "5802BR5925AETHER LOJA SPLIT DEMO6009SAO PAULO62070503***6304ABCD",
+    "5802BR5922VITRINE LOJA SPLIT DEMO6009SAO PAULO62070503***6304ABCD",
   ].join("");
 }
 
@@ -309,7 +309,7 @@ export async function createSplitPixPayment(
   const buyerName = input.buyer.name.trim() || "Cliente Loja";
   const buyerEmail =
     (input.buyer.email || "").trim().toLowerCase() ||
-    `cliente+${input.orderId.slice(0, 8)}@aether.local`;
+    `cliente+${input.orderId.slice(0, 8)}@vitrine.local`;
   const cpf = (input.buyer.cpfCnpj || "").replace(/\D+/g, "");
 
   const customerBody: Record<string, unknown> = {

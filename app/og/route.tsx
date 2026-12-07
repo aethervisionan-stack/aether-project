@@ -4,10 +4,8 @@ export const runtime = "nodejs";
 
 const SIZE = { width: 1200, height: 630 };
 
-/** Dynamic Vitrine OG — replaces legacy Aether Vision branding. */
-export async function GET(request: Request) {
-  const { origin } = new URL(request.url);
-
+/** Dynamic Vitrine OG — official spaced V I T R I N E brand mark. */
+export async function GET() {
   return new ImageResponse(
     (
       <div
@@ -31,44 +29,30 @@ export async function GET(request: Request) {
             position: "absolute",
             inset: 0,
             backgroundImage:
-              "radial-gradient(ellipse at 85% 15%, rgba(24,24,27,0.06), transparent 45%), radial-gradient(ellipse at 10% 90%, rgba(220,38,38,0.08), transparent 40%)",
+              "radial-gradient(ellipse at 85% 15%, rgba(24,24,27,0.06), transparent 45%), radial-gradient(ellipse at 10% 90%, rgba(16,185,129,0.08), transparent 40%)",
           }}
         />
 
-        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          {/* next/og ImageResponse requires <img>; next/image is not supported here */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`${origin}/logo.png`}
-            width={72}
-            height={72}
-            alt=""
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div
             style={{
-              borderRadius: 18,
-              boxShadow: "0 12px 32px rgba(24,24,27,0.12)",
+              fontSize: 16,
+              letterSpacing: "0.28em",
+              color: "#71717A",
+              textTransform: "uppercase",
             }}
-          />
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div
-              style={{
-                fontSize: 16,
-                letterSpacing: "0.28em",
-                color: "#71717A",
-                textTransform: "uppercase",
-              }}
-            >
-              SaaS local
-            </div>
-            <div
-              style={{
-                fontSize: 34,
-                letterSpacing: "-0.04em",
-                marginTop: 2,
-                fontWeight: 650,
-              }}
-            >
-              Vitrine
-            </div>
+          >
+            SaaS local
+          </div>
+          <div
+            style={{
+              fontSize: 36,
+              letterSpacing: "0.35em",
+              fontWeight: 600,
+              textTransform: "uppercase",
+            }}
+          >
+            V I T R I N E
           </div>
         </div>
 
@@ -125,11 +109,13 @@ export async function GET(request: Request) {
           <div
             style={{
               color: "#71717A",
-              fontSize: 16,
-              letterSpacing: "0.04em",
+              fontSize: 14,
+              letterSpacing: "0.35em",
+              fontWeight: 600,
+              textTransform: "uppercase",
             }}
           >
-            vitrine
+            V I T R I N E
           </div>
         </div>
       </div>

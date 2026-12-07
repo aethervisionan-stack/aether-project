@@ -23,6 +23,7 @@ import {
   PersonalizarVisual,
   type EditStudioTab,
 } from "@/components/saas/PersonalizarVisual";
+import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
 import { VITRINEAPP_ROOT_DOMAIN } from "@/lib/saas/domain";
@@ -449,9 +450,11 @@ export function PainelGerenciarClient() {
         <div className="space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className={vt.label}>
-                {authMode === "demo" ? "Demo" : "Painel"} · Vitrine
-              </p>
+              <div className={`flex flex-wrap items-center gap-2 ${vt.label}`}>
+                <span>{authMode === "demo" ? "Demo" : "Painel"}</span>
+                <span aria-hidden>·</span>
+                <VitrineLogo size="sm" href={false} className="text-zinc-500" />
+              </div>
               <h1 className={`mt-1 ${vt.title}`}>{site.nome_empresa}</h1>
               <p className={`mt-1 ${vt.subtitle}`}>
                 Modo {isLoja ? "Loja Completa" : "Site Vitrine"}

@@ -16,7 +16,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import "@solana/wallet-adapter-react-ui/styles.css";
 
-/** Wallet stack only for the Aether Vision presale pages. */
+/** Wallet stack for the legacy /aether route group. */
 export function AetherProviders({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 

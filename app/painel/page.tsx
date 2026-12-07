@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { VitrineLogo } from "@/components/VitrineLogo";
 import { PainelLoginClient } from "@/components/saas/PainelLoginClient";
 import { VitrinePageShell, vt } from "@/components/saas/VitrineShell";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
@@ -38,9 +39,7 @@ export default async function PainelLoginPage() {
     >
       <main className={vt.main}>
         <div>
-          <p className="text-[13px] font-semibold tracking-[0.14em] text-zinc-500 uppercase">
-            Vitrine
-          </p>
+          <VitrineLogo size="sm" href={false} className="text-zinc-500" />
           <h1 className={`mt-2 ${vt.title}`}>Área do Cliente</h1>
           <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
             Entre para gerenciar domínio, catálogo, identidade visual e

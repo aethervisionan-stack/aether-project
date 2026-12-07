@@ -1,17 +1,16 @@
 {
-  "name": "Aether Vision",
-  "symbol": "VISION",
-  "description": "Aether Vision — decentralized AI hardware on Solana. $VISION powers the Vision 1.0–4.0 line, App Bridge and ecosystem rewards.",
-  "image": "https://aether-project-eight.vercel.app/logo.png",
-  "external_url": "https://aether-project-eight.vercel.app",
-  "seller_fee_basis_points": 0,
+  "name": "Vitrine",
+  "symbol": "VITRINE",
+  "description": "Vitrine — sites e lojas locais com IA. Cardápio, pedidos e Pix com 0% de comissão por pedido.",
+  "image": "https://saas-fawn-nine-85.vercel.app/vitrine-logo.svg",
+  "external_url": "https://saas-fawn-nine-85.vercel.app",
   "properties": {
-    "category": "fungible",
     "files": [
       {
-        "uri": "https://aether-project-eight.vercel.app/logo.png",
-        "type": "image/png"
+        "uri": "https://saas-fawn-nine-85.vercel.app/vitrine-logo.svg",
+        "type": "image/svg+xml"
       }
-    ]
+    ],
+    "category": "image"
   }
 }

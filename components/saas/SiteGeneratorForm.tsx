@@ -53,14 +53,16 @@ import {
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import { AjudaLabel } from "@/components/saas/AjudaTooltip";
-import { vt } from "@/components/saas/VitrineShell";
-
-const VITRINE_DEFAULT_LOGO_PATH = "/logo.png";
 import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
+import { VitrineLogo } from "@/components/VitrineLogo";
+import { vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
 import { readAfiliadoRefClient } from "@/lib/saas/afiliados";
+
+/** Official spaced mark as Express fallback asset (SVG wordmark). */
+const VITRINE_DEFAULT_LOGO_PATH = "/vitrine-logo.svg";
 
 type CreationMode = "express" | "personalizada";
 
@@ -415,8 +417,8 @@ export function SiteGeneratorForm() {
       throw new Error("Logo padrão Vitrine indisponível. Envie uma logo.");
     }
     const blob = await res.blob();
-    const file = new File([blob], "vitrine-logo.png", {
-      type: blob.type || "image/png",
+    const file = new File([blob], "vitrine-logo.svg", {
+      type: blob.type || "image/svg+xml",
     });
     return {
       id: "vitrine-default-logo",
@@ -698,12 +700,9 @@ export function SiteGeneratorForm() {
             className="size-24 rounded-2xl object-cover shadow-sm"
           />
         ) : creationMode === "express" ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={VITRINE_DEFAULT_LOGO_PATH}
-            alt="Logo Vitrine padrão"
-            className="size-24 rounded-2xl object-contain bg-[#F5F5F7] p-3 shadow-sm"
-          />
+          <div className="flex h-24 w-full max-w-xs items-center justify-center rounded-2xl bg-[#F5F5F7] px-4 shadow-sm">
+            <VitrineLogo size="sm" href={false} />
+          </div>
         ) : (
           <ImagePlus className="size-8 text-zinc-400" />
         )}
@@ -711,12 +710,12 @@ export function SiteGeneratorForm() {
           {logo
             ? "Trocar logo"
             : creationMode === "express"
-              ? "Usar logo Vitrine (ou enviar a sua)"
+              ? "Usar marca V I T R I N E (ou enviar a sua)"
               : "Enviar logo"}
         </span>
         {!logo && creationMode === "express" ? (
           <span className="text-xs text-zinc-400">
-            Sem upload, usamos a marca Vitrine automaticamente.
+            Sem upload, usamos a marca oficial V I T R I N E automaticamente.
           </span>
         ) : null}
         {extracting && creationMode !== "express" && (

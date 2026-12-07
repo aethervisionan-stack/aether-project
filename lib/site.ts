@@ -37,12 +37,10 @@ export const AFILIADOS_TITLE =
 export const AFILIADOS_DESCRIPTION =
   "Plataforma de renda online para parceiros: crie sites e lojas para comércios locais usando nossa IA e receba R$ 150,00 via Pix por cada ativação.";
 
-/** Preserved for /aether pages (do not use on Vitrine SaaS routes). */
-export const AETHER_SITE_NAME = "Aether Vision";
-export const AETHER_SITE_TITLE =
-  "Aether Vision — Vision 1.0 to 4.0 | DePIN hardware presale on Solana";
-export const AETHER_SITE_DESCRIPTION =
-  "Presale for Vision 1.0 through Vision 4.0 tactical HUD hardware. Contribute SOL to the receiving treasury. The utility token $VISION and $AETH settle app access, App Bridge, and real-time Edge AI on Solana.";
+/** Legacy /aether route metadata — redirects brand voice to Vitrine SaaS. */
+export const AETHER_SITE_NAME = SITE_NAME;
+export const AETHER_SITE_TITLE = SITE_TITLE;
+export const AETHER_SITE_DESCRIPTION = SITE_DESCRIPTION;
 
 export const PHANTOM_DOWNLOAD = "https://phantom.app/download";
 export const BACKPACK_DOWNLOAD = "https://www.backpack.app/";

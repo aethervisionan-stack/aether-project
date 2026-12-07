@@ -1,13 +1,12 @@
 "use client";
 
+import { VitrineLogo } from "@/components/VitrineLogo";
 import { useI18n } from "@/lib/i18n";
 import { Mail, Menu, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import Image from "next/image";
 import { useMemo, useState } from "react";
 
-const X_URL = "https://x.com/VISIONAETH";
-const SUPPORT_EMAIL = "aethervision.an@gmail.com";
+const SUPPORT_EMAIL = "contato@vitrine.local";
 
 export function Header() {
   const { t } = useI18n();
@@ -27,25 +26,12 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#030305]/72 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
-        <a
-          href="#topo"
-          className="group inline-flex items-center gap-2.5"
-          aria-label="Aether Vision"
-        >
-          <Image
-            src="/logo.png"
-            alt=""
-            width={80}
-            height={36}
-            priority
-            className="h-9 w-auto object-contain transition duration-500 ease-out group-hover:brightness-110 group-hover:drop-shadow-[0_0_14px_rgba(34,211,238,0.55)]"
-          />
-          <span className="font-display text-[13px] font-semibold tracking-[0.34em] bg-gradient-to-r from-cyan via-neon to-violet bg-clip-text text-transparent">
-            AETHER
-          </span>
-        </a>
+        <VitrineLogo size="md" href="#topo" inverted />
 
-        <nav className="hidden items-center gap-8 lg:flex" aria-label={t.nav.primary}>
+        <nav
+          className="hidden items-center gap-8 lg:flex"
+          aria-label={t.nav.primary}
+        >
           {nav.map((item) => (
             <a
               key={item.href}
@@ -58,15 +44,6 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <a
-            href={X_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="hidden rounded-full border border-white/10 p-2 text-muted transition duration-300 hover:border-cyan/40 hover:text-cyan sm:inline-flex"
-            aria-label="X @VISIONAETH"
-          >
-            <X size={14} />
-          </a>
           <a
             href={`mailto:${SUPPORT_EMAIL}`}
             className="hidden rounded-full border border-white/10 p-2 text-muted transition duration-300 hover:border-cyan/40 hover:text-cyan sm:inline-flex"

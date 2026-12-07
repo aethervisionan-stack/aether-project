@@ -22,9 +22,9 @@ export function buildPixCopyPaste(input: {
   txid: string;
 }): string {
   const key = input.pixKey.trim();
-  const name = input.merchantName.trim().slice(0, 25) || "AETHER VISION";
+  const name = input.merchantName.trim().slice(0, 25) || "VITRINE";
   const city = input.merchantCity.trim().slice(0, 15) || "SAO PAULO";
-  const txid = input.txid.replace(/[^a-zA-Z0-9]/g, "").slice(0, 25) || "VISION";
+  const txid = input.txid.replace(/[^a-zA-Z0-9]/g, "").slice(0, 25) || "VITRINE";
   const amount = Math.max(0.01, input.amountBrl).toFixed(2);
 
   const merchantAccount = emv(
@@ -49,8 +49,8 @@ export function buildPixCopyPaste(input: {
 
 export function pixConfig() {
   return {
-    key: process.env.PIX_KEY?.trim() || "pix@aethervision.local",
-    merchantName: process.env.PIX_MERCHANT_NAME?.trim() || "AETHER VISION",
+    key: process.env.PIX_KEY?.trim() || "pix@vitrine.local",
+    merchantName: process.env.PIX_MERCHANT_NAME?.trim() || "VITRINE",
     merchantCity: process.env.PIX_MERCHANT_CITY?.trim() || "SAO PAULO",
     webhookSecret: process.env.PIX_WEBHOOK_SECRET?.trim() || "",
     // Never enable mock pay in production. Local/dev only when explicitly opted in.

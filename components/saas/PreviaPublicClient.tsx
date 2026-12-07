@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { VitrineLogo } from "@/components/VitrineLogo";
 import {
   FreeDeliveryProgress,
   LiveOrderToast,
@@ -800,6 +801,15 @@ export function PreviaPublicClient({
           </div>
         </div>
       ) : null}
+
+      <footer className="border-t border-zinc-200/70 bg-white/80 px-5 py-8 sm:px-8 lg:px-12">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 text-center">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-400">
+            Feito com
+          </p>
+          <VitrineLogo size="sm" href="/" />
+        </div>
+      </footer>
 
       <ProductDetailModal
         item={detailItem}

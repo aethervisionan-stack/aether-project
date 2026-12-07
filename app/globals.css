@@ -138,7 +138,7 @@ input[type="range"].sol-slider::-moz-range-thumb {
 }
 
 /* ——— Vitrine SaaS (minimal Apple / Linear wizard) ——— */
-/* Root layout is dark (Aether). When the SaaS shell is present, force a
+/* Root layout may be dark (legacy routes). When the SaaS shell is present, force a
    stable light canvas so remounts/HMR do not flash onyx → slate. */
 html:has(.vitrine-shell),
 html:has(.vitrine-shell) body {
