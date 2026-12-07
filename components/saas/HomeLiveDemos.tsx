@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowRight, Minus, Plus, ShoppingBag } from "lucide-react";
-import Link from "next/link";
+import { Minus, Plus, ShoppingBag } from "lucide-react";
 import { useMemo, useState } from "react";
 import { formatBRL } from "@/lib/saas/commerce";
 import {
@@ -9,9 +8,6 @@ import {
   NICHE_PHOTO_PLACEHOLDER,
 } from "@/lib/saas/niche-photos";
 import { vt } from "@/components/saas/VitrineShell";
-
-/** Client Express vs personalizada selector on home. */
-const CLIENT_CREATE_HREF = "/#criar";
 
 type DemoId = "burger" | "sushi";
 
@@ -239,16 +235,6 @@ export function HomeLiveDemos() {
           {DEMOS.map((demo) => (
             <DemoStore key={demo.id} {...demo} />
           ))}
-        </div>
-
-        <div className="mt-10 flex justify-center">
-          <Link
-            href={CLIENT_CREATE_HREF}
-            className={`${vt.btnDark} min-h-12 px-6 text-[15px]`}
-          >
-            Criar minha loja igual a essas agora
-            <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-          </Link>
         </div>
       </div>
     </section>
