@@ -7,6 +7,8 @@ import {
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import {
+  matchExactDishPhoto,
+  NICHE_PHOTO_PLACEHOLDER,
   photosForPreviaNicho,
   resolveNichePhotoPackId,
 } from "@/lib/saas/niche-photos";
@@ -1075,11 +1077,15 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
   const usedPhotos = new Set<string>();
   const catalogo = sourceCatalog.map((item, i) => {
     let photoUrl = String(item.photoUrl || "").trim();
+    // Keep an explicit unique photo; otherwise strict label match only.
+    // Never hand out a different pizza/dish just to fill the slot.
     if (!photoUrl || usedPhotos.has(photoUrl)) {
-      const next = bankItems.find((b) => !usedPhotos.has(b.photoUrl));
-      photoUrl = next?.photoUrl || "";
+      const exact = matchExactDishPhoto(item.nome, nicho.id);
+      photoUrl = exact?.photoUrl || NICHE_PHOTO_PLACEHOLDER;
     }
-    if (photoUrl) usedPhotos.add(photoUrl);
+    if (photoUrl && photoUrl !== NICHE_PHOTO_PLACEHOLDER) {
+      usedPhotos.add(photoUrl);
+    }
     return {
       id: `previa-${nicho.id}-${i + 1}`,
       nome: item.nome,

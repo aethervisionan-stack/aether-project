@@ -266,6 +266,119 @@ async function tryGeminiStudio(
   return null;
 }
 
+function generateDishFromScratchPrompt(
+  dishName: string,
+  category: string,
+  niche?: string,
+): string {
+  const dish = dishName || "prato";
+  const cat = category || "comida";
+  const nicheHint = niche ? `\nCuisine/niche: ${niche}` : "";
+  return `Generate a premium photorealistic studio food photograph for a restaurant digital menu.
+
+Dish name: ${dish}
+Category: ${cat}${nicheHint}
+
+Requirements:
+- Show ONLY this exact dish — do not substitute a different pizza flavor, burger, or plate
+- Soft professional studio lighting, shallow depth of field
+- Clean neutral backdrop (no clutter, no text, no logos, no watermarks)
+- Appetizing color, crisp texture, high-end food photography
+- Square-ish composition suitable for a digital menu card
+Return ONLY the image.`;
+}
+
+/**
+ * Text-to-image dish photo when the niche pack has no exact match.
+ * Prefer Gemini/Imagen; caller should fall back to NICHE_PHOTO_PLACEHOLDER on failure.
+ */
+export async function gerarFotoPratoIa(opts: {
+  dishName: string;
+  category?: string;
+  niche?: string;
+}): Promise<
+  | { ok: true; dataUrl: string; mimeType: string; model?: string }
+  | { ok: false; reason: string }
+> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (isPlaceholderKey(apiKey)) {
+    return { ok: false, reason: "missing_api_key" };
+  }
+
+  const dishName = String(opts.dishName || "").trim() || "Prato";
+  const category = String(opts.category || "").trim() || "Cardápio";
+  const niche = String(opts.niche || "").trim() || undefined;
+  const prompt = generateDishFromScratchPrompt(dishName, category, niche);
+  const ai = new GoogleGenAI({ apiKey: apiKey! });
+
+  // Imagen text→image first (true generation, not edit)
+  try {
+    const response = await ai.models.generateImages({
+      model: "imagen-4.0-generate-001",
+      prompt,
+      config: { numberOfImages: 1 },
+    });
+    const bytes = response?.generatedImages?.[0]?.image?.imageBytes;
+    if (bytes) {
+      const buffer = Buffer.from(bytes, "base64");
+      try {
+        const polished = await sharpHdStudioPipeline(buffer, {
+          dishName,
+          category,
+          preferWebp: true,
+        });
+        return {
+          ok: true,
+          dataUrl: `data:${polished.mimeType};base64,${polished.buffer.toString("base64")}`,
+          mimeType: polished.mimeType,
+          model: "imagen-4.0-generate-001",
+        };
+      } catch {
+        return {
+          ok: true,
+          dataUrl: `data:image/png;base64,${bytes}`,
+          mimeType: "image/png",
+          model: "imagen-4.0-generate-001",
+        };
+      }
+    }
+  } catch (err) {
+    console.warn(
+      "[gerar-foto-prato] Imagen failed:",
+      err instanceof Error ? err.message : err,
+    );
+  }
+
+  // Gemini image models with text-only content
+  for (const model of IMAGE_MODELS) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseModalities: ["TEXT", "IMAGE"],
+        },
+      });
+      const img = extractInlineImage(response);
+      if (img?.base64) {
+        return {
+          ok: true,
+          dataUrl: `data:${img.mime};base64,${img.base64}`,
+          mimeType: img.mime || "image/png",
+          model,
+        };
+      }
+    } catch (err) {
+      console.warn(
+        `[gerar-foto-prato] Gemini model ${model} failed:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
+  return { ok: false, reason: "generation_failed" };
+}
+
 /** Enhance a dish photo to studio 4K look. Never fails if input is readable. */
 export async function melhorarFotoPrato(
   input: MelhorarFotoInput,
