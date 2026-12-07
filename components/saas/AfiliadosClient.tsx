@@ -38,6 +38,7 @@ import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSele
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
+import { VipBanner, VipHeaderIcon, VipLevelBadge } from "@/components/saas/VipBanner";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
   ESTRATEGIAS_ESTUDIO,
@@ -76,6 +77,7 @@ import {
   SCRIPTS_VENDA,
   VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
+  vipBannerStyle,
   type AffiliatePricingSnapshot,
   type AfiliadoClienteRow,
   type AfiliadoConvidadoRow,
@@ -1948,10 +1950,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           {copiedKey === "codigo" ? "Copiado" : "Copiar"}
                         </button>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-[12px] font-semibold text-white">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white"
+                        style={{
+                          background: vipBannerStyle(nivelAtual.id).accent,
+                        }}
+                      >
                         {vipDisplayName(nivelAtual)}
-                        <span className="font-normal text-white/55">
-                          · {nivelAtual.metal}
+                        <span className="font-normal text-white/70">
+                          · {vipBannerStyle(nivelAtual.id).label}
                         </span>
                       </span>
                     </div>
@@ -3686,20 +3693,31 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       vendasAtivadas,
                       nivelAtual.id,
                     );
+                    const banner = vipBannerStyle(nivel.id);
                     return (
                       <div
                         key={nivel.id}
-                        className={`${card} flex h-full flex-col justify-between p-6 sm:p-8 ${
-                          current ? "ring-2 ring-zinc-900/20" : ""
+                        className={`${card} relative flex h-full flex-col justify-between overflow-hidden p-6 sm:p-8 ${
+                          current ? "ring-2" : ""
                         }`}
+                        style={
+                          current
+                            ? { boxShadow: `0 0 0 2px ${banner.accentSoft}` }
+                            : undefined
+                        }
                       >
+                        <div
+                          aria-hidden
+                          className="pointer-events-none absolute inset-x-0 top-0 h-1.5"
+                          style={{ background: banner.gradient }}
+                        />
                         <div className="flex items-start justify-between gap-1">
                           <div>
                             <p className={`text-[15px] font-semibold ${titleTight}`}>
                               {vipDisplayName(nivel)}
                             </p>
                             <p className="mt-0.5 text-[11px] text-zinc-500">
-                              {nivel.metal}
+                              {banner.label} · {nivel.metal}
                             </p>
                           </div>
                           {claimed ? (
@@ -3707,15 +3725,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               Resgatado
                             </span>
                           ) : unlocked ? (
-                            <span className="rounded-full bg-black/[0.04] px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
+                            <span
+                              className="rounded-full px-1.5 py-0.5 text-[10px] font-medium text-white"
+                              style={{ background: banner.accent }}
+                            >
                               Ativo
                             </span>
                           ) : null}
                         </div>
                         <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
                           <div
-                            className="h-full rounded-full bg-[#18181B] transition-[width] duration-500"
-                            style={{ width: `${pct}%` }}
+                            className="h-full rounded-full transition-[width] duration-500"
+                            style={{
+                              width: `${pct}%`,
+                              background: banner.accent,
+                            }}
                           />
                         </div>
                         <dl className="mt-3 space-y-1.5 text-[12px]">
@@ -3853,9 +3877,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-[13px] text-zinc-900">
-                                {/^VIP/i.test(row.vipLabel)
-                                  ? row.vipLabel
-                                  : `VIP ${row.vipNivel}`}
+                                <VipLevelBadge nivel={row.vipNivel} />
                               </td>
                               <td className="px-4 py-3 text-right tabular-nums text-zinc-900">
                                 {row.sitesVendidos}
@@ -3875,10 +3897,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
             {/* SECTION: Meu Perfil & Configurações */}
             {dashTab === "perfil" ? (
-              <section className="grid items-stretch gap-4 lg:grid-cols-2">
+              <section className="space-y-4">
+                <VipBanner nivel={nivelAtual} className="w-full" />
+                <div className="grid items-stretch gap-4 lg:grid-cols-2">
                 <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[22px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80">
+                    <div
+                      className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[22px] font-semibold text-zinc-700 ring-2"
+                      style={{
+                        boxShadow: `0 0 0 2px ${vipBannerStyle(nivelAtual.id).accentSoft}`,
+                      }}
+                    >
                       {headerAvatar ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -3897,10 +3926,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <p className="mt-1 font-mono text-[13px] text-zinc-500">
                         {codigo}
                       </p>
-                      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1 text-[12px] font-semibold text-white">
+                      <span
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold text-white"
+                        style={{
+                          background: vipBannerStyle(nivelAtual.id).accent,
+                        }}
+                      >
                         {vipDisplayName(nivelAtual)}
-                        <span className="font-normal text-white/55">
-                          · {nivelAtual.metal}
+                        <span className="font-normal text-white/70">
+                          · {vipBannerStyle(nivelAtual.id).label}
                         </span>
                       </span>
                     </div>
@@ -4072,6 +4106,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     )}
                     Salvar Perfil
                   </button>
+                </div>
                 </div>
               </section>
             ) : null}

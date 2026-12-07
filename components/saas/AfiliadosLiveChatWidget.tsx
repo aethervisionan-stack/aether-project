@@ -10,7 +10,12 @@ import {
   type KeyboardEvent,
 } from "react";
 import { vt } from "@/components/saas/VitrineShell";
-import { iniciaisNome, type VipNivelId } from "@/lib/saas/afiliados";
+import { VipLevelBadge } from "@/components/saas/VipBanner";
+import {
+  iniciaisNome,
+  vipBannerStyle,
+  type VipNivelId,
+} from "@/lib/saas/afiliados";
 
 export type ChatMensagem = {
   id: string;
@@ -82,29 +87,28 @@ function writeSeenId(id: string) {
 }
 
 function VipBadge({ nivel }: { nivel: number }) {
-  const n = Math.min(7, Math.max(1, Math.round(nivel) || 1));
-  return (
-    <span className="inline-flex items-center rounded-full bg-[#18181B] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white">
-      VIP {n}
-    </span>
-  );
+  return <VipLevelBadge nivel={nivel} />;
 }
 
 function AvatarBubble({
   nome,
   avatarUrl,
+  nivelVip,
   onOpen,
 }: {
   nome: string;
   avatarUrl?: string;
+  nivelVip?: number;
   onOpen: () => void;
 }) {
+  const accent = vipBannerStyle(nivelVip ?? 1).accent;
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-label={`Ver perfil de ${nome}`}
-      className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80 transition hover:ring-zinc-400"
+      className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700 ring-2 transition hover:opacity-90"
+      style={{ boxShadow: `0 0 0 1.5px ${accent}33` }}
     >
       {avatarUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -186,6 +190,7 @@ function MessageBubble({
       <AvatarBubble
         nome={m.autor_nome}
         avatarUrl={m.avatar_url}
+        nivelVip={Number(m.nivel_vip)}
         onOpen={() => onOpenProfile(m)}
       />
       <div className="min-w-0 flex-1">
@@ -195,7 +200,7 @@ function MessageBubble({
             onClick={() => onOpenProfile(m)}
             className="text-[13px] font-semibold tracking-tight text-zinc-900 transition hover:underline"
           >
-            {m.autor_nome}
+            {m.autor_nome || m.nome || "Parceiro"}
           </button>
           <VipBadge nivel={Number(m.nivel_vip)} />
           <span className="text-[10px] tabular-nums text-zinc-400">
