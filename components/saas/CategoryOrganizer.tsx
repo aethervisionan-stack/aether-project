@@ -20,6 +20,8 @@ type Props = {
   drafts: ManualCatalogDraft[];
   onDraftsChange: (next: ManualCatalogDraft[]) => void;
   disabled?: boolean;
+  /** Niche for AI product photo generation */
+  nicho?: string;
 };
 
 export function CategoryOrganizer({
@@ -28,6 +30,7 @@ export function CategoryOrganizer({
   drafts,
   onDraftsChange,
   disabled,
+  nicho,
 }: Props) {
   const [newName, setNewName] = useState("");
   const [renameIndex, setRenameIndex] = useState<number | null>(null);
@@ -308,6 +311,8 @@ export function CategoryOrganizer({
                       imageSrc={d.imagemPreviewUrl || null}
                       dishName={d.nome}
                       category={d.categoria || cat}
+                      descricao={d.descricao}
+                      nicho={nicho}
                       disabled={disabled}
                       onApply={(dataUrl) => {
                         if (

@@ -3,7 +3,6 @@ import {
   formatAffiliatePricingWhatsApp,
   resolveAffiliateCustomPricing,
 } from "@/lib/saas/afiliados";
-import { clonarConcorrente } from "@/lib/saas/clonar-concorrente";
 import {
   absolutePreviaUrl,
   buildFilaTurboMessage,
@@ -26,8 +25,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 /**
- * Batch-generate prévias / clones for Fila Turbo (max 15).
- * Unique WhatsApp variants per store (27% savings / R$ 70). No WA Business API.
+ * Batch-generate niche template sites for Fila Turbo (max 15).
+ * No external scraping/cloning — HD/4K niche templates only.
  */
 export async function POST(request: Request) {
   try {
@@ -88,65 +87,26 @@ export async function POST(request: Request) {
         String(raw.cidade || "").trim() || cidadePadrao || undefined;
       const telefone = String(raw.telefone || "").trim();
       const nicho = String(raw.nicho || "").trim() || nichoPadrao;
-      const concorrenteUrl = String(raw.concorrenteUrl || "").trim();
-
       try {
         let previewUrl = "";
         let previaSlug = "";
         let nomeEmpresa = nome;
         let phoneOut = telefone;
 
-        if (source === "concorrencia" && concorrenteUrl) {
-          try {
-            const cloned = await clonarConcorrente({
-              userId: user.id,
-              email: user.email || "",
-              concorrenteUrl,
-              nome,
-              cidade,
-              telefoneWhatsapp: telefone || undefined,
-              nicho: nicho || undefined,
-              refCode,
-            });
-            previewUrl = cloned.previewUrl;
-            previaSlug = cloned.previaSlug;
-            nomeEmpresa = cloned.nomeEmpresa || nome;
-          } catch (cloneErr) {
-            console.warn(
-              "[fila-turbo] clone soft-fail → prévia rápida:",
-              cloneErr instanceof Error ? cloneErr.message : cloneErr,
-            );
-            const previa = await createHunterPrevia({
-              userId: user.id,
-              email: user.email || "",
-              nome,
-              cidade,
-              telefone,
-              nicho,
-              domainType: pricing.domainType,
-              setupFee: pricing.setupFee,
-            });
-            previewUrl = absolutePreviaUrl(previa.link_previa, origin);
-            previaSlug = previa.slug;
-            nomeEmpresa = previa.nome_empresa;
-            phoneOut = telefone || previa.whatsapp || "";
-          }
-        } else {
-          const previa = await createHunterPrevia({
-            userId: user.id,
-            email: user.email || "",
-            nome,
-            cidade,
-            telefone,
-            nicho,
-            domainType: pricing.domainType,
-            setupFee: pricing.setupFee,
-          });
-          previewUrl = absolutePreviaUrl(previa.link_previa, origin);
-          previaSlug = previa.slug;
-          nomeEmpresa = previa.nome_empresa;
-          phoneOut = telefone || previa.whatsapp || "";
-        }
+        const previa = await createHunterPrevia({
+          userId: user.id,
+          email: user.email || "",
+          nome,
+          cidade,
+          telefone,
+          nicho,
+          domainType: pricing.domainType,
+          setupFee: pricing.setupFee,
+        });
+        previewUrl = absolutePreviaUrl(previa.link_previa, origin);
+        previaSlug = previa.slug;
+        nomeEmpresa = previa.nome_empresa;
+        phoneOut = telefone || previa.whatsapp || "";
 
         if (!previewUrl.startsWith("http")) {
           previewUrl = absolutePreviaUrl(previewUrl, origin);

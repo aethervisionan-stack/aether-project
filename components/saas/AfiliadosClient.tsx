@@ -101,7 +101,7 @@ import {
   parseNichoPreviaId,
   type NichoPreviaId,
 } from "@/lib/saas/previas";
-import { NICHO_CHIPS } from "@/lib/saas/nicho-chips";
+import { NICHO_CHIPS, nichoChipById } from "@/lib/saas/nicho-chips";
 import {
   PALETAS_ALTA_CONVERSAO,
   type PaletaPreset,
@@ -226,9 +226,9 @@ type DashTab =
   | "ranking"
   | "perfil";
 
-const DEFAULT_WHATSAPP_CLONE_TEMPLATE = `Oi, {{nome}}! Tudo bem?
+const DEFAULT_WHATSAPP_MODELO_TEMPLATE = `Oi, {{nome}}! Tudo bem?
 
-Vi que vocês usam iFood/99Food/cardápio de terceiros. Montei uma prévia própria da {{nome}} em {{cidade}} — preços ~10% menores, Pix direto, cartãozinho na sacola. Hoje você paga só a criação do site; R$ 70/mês só após 30 dias (hospedagem, suporte e TODAS as atualizações futuras inclusas · 0% por pedido vs ~27% nos apps). Mantém iFood + site próprio.
+Montei um site modelo da {{nome}} em {{cidade}} — cardápio HD, pedidos e Pix direto. Hoje você paga só a criação do site; R$ 70/mês só após 30 dias (hospedagem, suporte e TODAS as atualizações · 0% por pedido vs ~27% nos apps).
 
 👉 {{link}}
 
@@ -609,13 +609,6 @@ export function AfiliadosClient() {
   const [concNichoChipId, setConcNichoChipId] = useState<string>("pizzaria");
   const [concNichoOutro, setConcNichoOutro] = useState("");
   const [concFiltro, setConcFiltro] = useState("");
-  const [concUrlPaste, setConcUrlPaste] = useState("");
-  const [concCardapioPaste, setConcCardapioPaste] = useState("");
-  const [concHtmlPaste, setConcHtmlPaste] = useState("");
-  /** A Texto Ctrl+A · B HTML Ctrl+U · link opcional */
-  const [concCloneMode, setConcCloneMode] = useState<"text" | "html" | "link">(
-    "text",
-  );
   const [concLoading, setConcLoading] = useState(false);
   const [concCloneKey, setConcCloneKey] = useState<string | null>(null);
   const [concSource, setConcSource] = useState<string | null>(null);
@@ -627,7 +620,7 @@ export function AfiliadosClient() {
   const [concFilterEstado, setConcFilterEstado] = useState("");
   const [concFilterCidade, setConcFilterCidade] = useState("");
   const [concWaTemplate, setConcWaTemplate] = useState(
-    DEFAULT_WHATSAPP_CLONE_TEMPLATE,
+    DEFAULT_WHATSAPP_MODELO_TEMPLATE,
   );
   const [cloneModal, setCloneModal] = useState<{
     previewUrl: string;
@@ -1550,7 +1543,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       setNotice(
         merged.length > 0
           ? `Scan profundo · ${merged.length} loja(s) reais em ${paisLabel}${append ? " (+50 carregadas)" : ""}.`
-          : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho/plataforma ou cole a URL.`,
+          : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho/plataforma e tente de novo.`,
       );
     } catch (err) {
       setError(
@@ -1566,16 +1559,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     }
   }
 
-  async function clonarConcorrenteOpp(
+  async function criarSiteModeloOpp(
     opp: {
-      concorrenteUrl?: string;
       nome?: string;
       cidade?: string;
       telefoneWhatsapp?: string;
-      cardapioTexto?: string;
-      rawMenuText?: string;
-      rawHtml?: string;
-      htmlPaste?: string;
+      nicho?: string;
     },
     key: string,
   ) {
@@ -1583,93 +1572,70 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setError(null);
     setNotice(null);
     setCloneStep(1);
-    const stepTimer = window.setTimeout(() => setCloneStep(2), 900);
+    const stepTimer = window.setTimeout(() => setCloneStep(2), 600);
     try {
-      const rawMenuText =
-        String(
-          opp.rawMenuText ||
-            opp.cardapioTexto ||
-            concCardapioPaste ||
-            "",
-        ).trim() || undefined;
-      const rawHtml =
-        String(opp.rawHtml || opp.htmlPaste || concHtmlPaste || "").trim() ||
-        undefined;
-      const res = await fetch("/api/afiliados/clonar-concorrente", {
+      const nichoId = parseNichoPreviaId(opp.nicho || concNicho.trim());
+      const nicheMeta = NICHOS_PREVIA.find((n) => n.id === nichoId);
+      const palette =
+        PALETAS_ALTA_CONVERSAO.find((p) => p.id === nicheMeta?.paletaPreset) ||
+        PALETAS_ALTA_CONVERSAO[0];
+      const res = await fetch("/api/afiliados/previas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          concorrenteUrl: opp.concorrenteUrl || undefined,
-          nome: opp.nome,
+          nomeEmpresa: String(opp.nome || "").trim() || "Loja Modelo",
+          nichoId,
+          paletaPreset: palette?.id,
+          corPrimaria: palette?.primary,
+          corSecundaria: palette?.secondary,
+          whatsapp: opp.telefoneWhatsapp || undefined,
           cidade: opp.cidade || concCidade.trim() || undefined,
-          telefoneWhatsapp: opp.telefoneWhatsapp || undefined,
-          nicho: concNicho.trim() || undefined,
-          whatsappTemplate: concWaTemplate.trim() || undefined,
-          refCode: payload?.afiliado?.codigo,
-          manterFotosReais: true,
-          cardapioTexto: rawHtml ? undefined : rawMenuText,
-          rawMenuText: rawHtml ? undefined : rawMenuText,
-          rawHtml,
-          htmlPaste: rawHtml,
-          mode: rawHtml ? "html" : rawMenuText ? "text" : "link",
           ...pricingPayload(),
         }),
       });
       setCloneStep(2);
       const data = (await res.json()) as {
-        ok?: boolean;
         error?: string;
-        warning?: string;
-        previewUrl?: string;
-        whatsappLink?: string;
-        itensExtraidosCount?: number;
-        nomeEmpresa?: string;
-        needsPaste?: boolean;
-        pasteHint?: string | null;
-        importSummary?: {
-          fonte?: string;
-          comFotoReal?: number;
-          comFotoGerada?: number;
-          bannerOk?: boolean;
-          grounded?: boolean;
-        } | null;
+        previa?: PreviaListItem;
       };
-      if (data.needsPaste && !rawMenuText && !rawHtml) {
-        setConcCloneMode("text");
-        setNotice(
-          data.pasteHint ||
-            "Site bloqueou (403/CAPTCHA). Use Seção A (texto) ou Seção B (HTML).",
-        );
+      if (!res.ok || !data.previa) {
+        throw new Error(data.error || "Falha ao criar site modelo.");
       }
-      if (!data.previewUrl || !data.whatsappLink) {
-        if (data.needsPaste) {
-          setConcCloneMode("text");
-        }
-        throw new Error(
-          data.pasteHint ||
-            data.error ||
-            "Falha ao clonar concorrente.",
-        );
-      }
+      const previa = data.previa;
+      setLastPrevia(previa);
+      const previewUrl = absoluteLink(previa.link_previa);
+      const msg = concWaTemplate
+        .replace(/\{\{nome\}\}/gi, previa.nome_empresa)
+        .replace(
+          /\{\{cidade\}\}/gi,
+          String(previa.cidade || opp.cidade || concCidade || "sua cidade"),
+        )
+        .replace(/\{\{link\}\}/gi, previewUrl);
+      const phone = waDigits(opp.telefoneWhatsapp || "");
+      const whatsappLink = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
       setCloneStep(3);
       setCloneModal({
-        previewUrl: data.previewUrl,
-        whatsappLink: data.whatsappLink,
-        itensExtraidosCount: data.itensExtraidosCount || 0,
-        nomeEmpresa: data.nomeEmpresa || opp.nome || "Prévia",
-        importSummary: data.importSummary || null,
+        previewUrl,
+        whatsappLink,
+        itensExtraidosCount: nicheMeta?.catalogo?.length || 5,
+        nomeEmpresa: previa.nome_empresa,
+        importSummary: {
+          fonte: "template-nicho",
+          comFotoReal: 0,
+          comFotoGerada: nicheMeta?.catalogo?.length || 5,
+          bannerOk: true,
+          grounded: false,
+        },
       });
       setNotice(
-        data.needsPaste && !rawMenuText && !rawHtml
-          ? `${data.pasteHint || "Cardápio parcial — cole texto (A) ou HTML (B)."} · ${data.itensExtraidosCount || 0} itens.`
-          : data.warning
-            ? `Prévia gerada com fallback · ${data.itensExtraidosCount || 0} itens · pronta para WhatsApp.`
-            : `Prévia clonada · ${data.itensExtraidosCount || 0} itens · pronta para WhatsApp.`,
+        `Site modelo pronto · nicho ${nicheMeta?.label || nichoId} · edite o cardápio na prévia.`,
       );
       await loadMe();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Falha ao clonar concorrente.",
+        err instanceof Error ? err.message : "Falha ao criar site modelo.",
       );
       setCloneStep(0);
     } finally {
@@ -2785,7 +2751,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 ) : (
                                   <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
                                 )}
-                                ⚡ Gerar Prévia + Chamar no WhatsApp
+                                ⚡ Criar Site Modelo + WhatsApp
                               </button>
                             </div>
                           </li>
@@ -3045,294 +3011,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </button>
                   </div>
 
-                  <div className="mt-4 overflow-hidden rounded-xl border border-zinc-200 bg-white">
-                    <div
-                      className="flex flex-wrap border-b border-zinc-200 bg-[#F5F5F7]"
-                      role="tablist"
-                      aria-label="Modo de clone"
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={concCloneMode === "text"}
-                        onClick={() => setConcCloneMode("text")}
-                        className={`flex-1 min-w-[8rem] px-3 py-2.5 text-[13px] font-semibold transition ${
-                          concCloneMode === "text"
-                            ? "bg-white text-zinc-900 shadow-[0_-1px_0_#fff]"
-                            : "text-zinc-500 hover:text-zinc-800"
-                        }`}
-                      >
-                        A · Texto Ctrl+A
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={concCloneMode === "html"}
-                        onClick={() => setConcCloneMode("html")}
-                        className={`flex-1 min-w-[8rem] px-3 py-2.5 text-[13px] font-semibold transition ${
-                          concCloneMode === "html"
-                            ? "bg-white text-zinc-900 shadow-[0_-1px_0_#fff]"
-                            : "text-zinc-500 hover:text-zinc-800"
-                        }`}
-                      >
-                        B · HTML Ctrl+U
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={concCloneMode === "link"}
-                        onClick={() => setConcCloneMode("link")}
-                        className={`flex-1 min-w-[8rem] px-3 py-2.5 text-[13px] font-semibold transition ${
-                          concCloneMode === "link"
-                            ? "bg-white text-zinc-900 shadow-[0_-1px_0_#fff]"
-                            : "text-zinc-500 hover:text-zinc-800"
-                        }`}
-                      >
-                        🔗 Link
-                      </button>
-                    </div>
-
-                    {concCloneMode === "text" ? (
-                      <div className="space-y-3 p-4" role="tabpanel">
-                        <ol className="space-y-2 rounded-xl bg-[#F5F5F7] px-3.5 py-3 text-[13px] text-zinc-700">
-                          <li className="flex gap-2">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-bold text-white">
-                              1
-                            </span>
-                            <span>
-                              Abra o cardápio/serviços no navegador (iFood,
-                              salão, nail…).
-                            </span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-bold text-white">
-                              2
-                            </span>
-                            <span>
-                              <kbd className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold">
-                                Ctrl+A
-                              </kbd>{" "}
-                              →{" "}
-                              <kbd className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold">
-                                Ctrl+C
-                              </kbd>{" "}
-                              e cole abaixo.
-                            </span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-bold text-white">
-                              3
-                            </span>
-                            <span>
-                              Clique em{" "}
-                              <strong className="font-semibold text-zinc-900">
-                                Gerar Loja Completa
-                              </strong>
-                              .
-                            </span>
-                          </li>
-                        </ol>
-                        <label className="block text-[13px] text-zinc-500">
-                          Texto do cardápio / serviços (Ctrl+V)
-                          <textarea
-                            value={concCardapioPaste}
-                            onChange={(e) =>
-                              setConcCardapioPaste(e.target.value)
-                            }
-                            rows={8}
-                            placeholder="Cole aqui nomes, preços e categorias (delivery ou beleza)…"
-                            className="mt-1.5 min-h-[160px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-4 py-3 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
-                          />
-                        </label>
-                        <p className="text-[12px] text-zinc-500">
-                          Remove ruído de UI · chunks ~3k em paralelo (Gemini
-                          Flash) · fotos HD de prato/serviço.
-                          {concCardapioPaste.trim().length > 0
-                            ? ` · ${concCardapioPaste.trim().length.toLocaleString("pt-BR")} chars`
-                            : ""}
-                        </p>
-                        <button
-                          type="button"
-                          disabled={
-                            Boolean(concCloneKey) ||
-                            concCardapioPaste.trim().length < 40
-                          }
-                          onClick={() =>
-                            void clonarConcorrenteOpp(
-                              {
-                                concorrenteUrl:
-                                  concUrlPaste.trim() || undefined,
-                                nome: undefined,
-                                telefoneWhatsapp: "",
-                                rawMenuText: concCardapioPaste.trim(),
-                              },
-                              "paste-menu",
-                            )
-                          }
-                          className={`${btnBlue} disabled:opacity-50`}
-                        >
-                          {concCloneKey === "paste-menu" ? (
-                            <Loader2
-                              className="size-3.5 animate-spin"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                          ) : (
-                            <Store
-                              className="size-3.5"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                          )}
-                          Gerar Loja Completa
-                        </button>
-                      </div>
-                    ) : concCloneMode === "html" ? (
-                      <div className="space-y-3 p-4" role="tabpanel">
-                        <ol className="space-y-2 rounded-xl bg-[#F5F5F7] px-3.5 py-3 text-[13px] text-zinc-700">
-                          <li className="flex gap-2">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-bold text-white">
-                              1
-                            </span>
-                            <span>
-                              Abra a página do concorrente e pressione{" "}
-                              <kbd className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold">
-                                Ctrl+U
-                              </kbd>{" "}
-                              (código-fonte).
-                            </span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-bold text-white">
-                              2
-                            </span>
-                            <span>
-                              <kbd className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold">
-                                Ctrl+A
-                              </kbd>{" "}
-                              →{" "}
-                              <kbd className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold">
-                                Ctrl+C
-                              </kbd>{" "}
-                              no HTML e cole abaixo.
-                            </span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-bold text-white">
-                              3
-                            </span>
-                            <span>
-                              Clique em{" "}
-                              <strong className="font-semibold text-zinc-900">
-                                Clonar Loja+Fotos Originais
-                              </strong>
-                              .
-                            </span>
-                          </li>
-                        </ol>
-                        <label className="block text-[13px] text-zinc-500">
-                          HTML da página (View Source)
-                          <textarea
-                            value={concHtmlPaste}
-                            onChange={(e) => setConcHtmlPaste(e.target.value)}
-                            rows={8}
-                            placeholder="Cole o HTML completo (__NEXT_DATA__, ld+json, img…)…"
-                            className="mt-1.5 min-h-[160px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-4 py-3 font-mono text-[12px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
-                          />
-                        </label>
-                        <p className="text-[12px] text-zinc-500">
-                          Parse __NEXT_DATA__ / ld+json / img · download + sharp
-                          + Supabase · fallback HD.
-                          {concHtmlPaste.trim().length > 0
-                            ? ` · ${concHtmlPaste.trim().length.toLocaleString("pt-BR")} chars`
-                            : ""}
-                        </p>
-                        <button
-                          type="button"
-                          disabled={
-                            Boolean(concCloneKey) ||
-                            concHtmlPaste.trim().length < 80
-                          }
-                          onClick={() =>
-                            void clonarConcorrenteOpp(
-                              {
-                                concorrenteUrl:
-                                  concUrlPaste.trim() || undefined,
-                                nome: undefined,
-                                telefoneWhatsapp: "",
-                                rawHtml: concHtmlPaste.trim(),
-                              },
-                              "paste-html",
-                            )
-                          }
-                          className={`${btnBlue} disabled:opacity-50`}
-                        >
-                          {concCloneKey === "paste-html" ? (
-                            <Loader2
-                              className="size-3.5 animate-spin"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                          ) : (
-                            <Zap
-                              className="size-3.5"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                          )}
-                          Clonar Loja+Fotos Originais
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-3 p-4" role="tabpanel">
-                        <label className="block text-[13px] text-zinc-500">
-                          URL do cardápio
-                          <input
-                            value={concUrlPaste}
-                            onChange={(e) => setConcUrlPaste(e.target.value)}
-                            placeholder="https://…anota.ai / goomer.app / ifood…"
-                            className={`mt-1.5 ${inputApple}`}
-                          />
-                        </label>
-                        <p className="text-[12px] leading-relaxed text-zinc-500">
-                          Se 403 / CAPTCHA, use Seção A (texto) ou Seção B
-                          (HTML).
-                        </p>
-                        <button
-                          type="button"
-                          disabled={
-                            Boolean(concCloneKey) ||
-                            concUrlPaste.trim().length < 8
-                          }
-                          onClick={() =>
-                            void clonarConcorrenteOpp(
-                              {
-                                concorrenteUrl: concUrlPaste.trim(),
-                                nome: undefined,
-                                telefoneWhatsapp: "",
-                              },
-                              "paste-url",
-                            )
-                          }
-                          className={`${btnBlue} disabled:opacity-50`}
-                        >
-                          {concCloneKey === "paste-url" ? (
-                            <Loader2
-                              className="size-3.5 animate-spin"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                          ) : (
-                            <Zap
-                              className="size-3.5"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                          )}
-                          Clonar URL
-                        </button>
-                      </div>
-                    )}
+                  <div className="mt-4 rounded-xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-600">
+                    <p className="font-semibold text-zinc-900">
+                      Site modelo HD/4K · sem scraping
+                    </p>
+                    <p className="mt-1">
+                      Escolha o nicho acima, rode o scan e use{" "}
+                      <strong className="font-semibold text-zinc-800">
+                        ⚡ Criar Site Modelo
+                      </strong>{" "}
+                      +{" "}
+                      <strong className="font-semibold text-zinc-800">
+                        Editar Cardápio
+                      </strong>{" "}
+                      na prévia. Fotos e copy únicos por nicho (beleza = serviços).
+                    </p>
                   </div>
 
                   {concProgress || cloneStep > 0 ? (
@@ -3362,9 +3055,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       {cloneStep > 0 ? (
                         <div className="flex flex-wrap items-center gap-2">
                           {[
-                            { n: 1 as const, label: "1 · Buscar HTML" },
-                            { n: 2 as const, label: "2 · Extrair + grounding" },
-                            { n: 3 as const, label: "3 · Importar prévia" },
+                            { n: 1 as const, label: "1 · Template nicho" },
+                            { n: 2 as const, label: "2 · Fotos HD/4K" },
+                            { n: 3 as const, label: "3 · Site pronto" },
                           ].map((s) => (
                             <span
                               key={s.n}
@@ -3476,7 +3169,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           <button
                             type="button"
                             disabled={busy || Boolean(concCloneKey)}
-                            onClick={() => void clonarConcorrenteOpp(opp, key)}
+                            onClick={() => void criarSiteModeloOpp(opp, key)}
                             className={`mt-3 w-full ${btnBlue} disabled:opacity-50`}
                           >
                             {busy ? (
@@ -3492,8 +3185,28 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 aria-hidden
                               />
                             )}
-                            Clonar cardápio → Prévia
+                            ⚡ Criar Site Modelo
                           </button>
+                          {cloneModal &&
+                          concCloneKey === null &&
+                          cloneModal.nomeEmpresa === opp.nome ? (
+                            <a
+                              href={cloneModal.previewUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`mt-2 w-full ${btnGhost}`}
+                            >
+                              Editar Cardápio
+                            </a>
+                          ) : null}
+                          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-700">
+                            <span aria-hidden>
+                              {nichoChipById(concNichoChipId)?.icon || "✏️"}
+                            </span>
+                            {nichoChipById(concNichoChipId)?.label ||
+                              concNicho ||
+                              "Nicho"}
+                          </span>
                             </div>
                           </div>
                         </li>
@@ -3533,8 +3246,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       Escolha país + nicho e rode o scan profundo
                     </p>
                     <p className="max-w-md text-[13px] text-zinc-500">
-                      Ou use A · Texto Ctrl+A / B · HTML Ctrl+U / 🔗 Link
-                      para gerar a loja com fotos HD.
+                      Escolha o nicho, rode o scan e toque em ⚡ Criar Site Modelo.
                     </p>
                   </div>
                 )}
@@ -3544,7 +3256,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
                     role="dialog"
                     aria-modal="true"
-                    aria-label="Prévia clonada"
+                    aria-label="Site modelo pronto"
                   >
                     <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
                       <div className="flex items-start justify-between gap-3">
@@ -3558,8 +3270,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             {cloneModal.nomeEmpresa}
                           </h3>
                           <p className="mt-1 text-[13px] text-zinc-500">
-                            {cloneModal.itensExtraidosCount} itens extraídos do
-                            cardápio concorrente.
+                            {cloneModal.itensExtraidosCount} itens do template de nicho · edite na prévia.
                           </p>
                           {cloneModal.importSummary ? (
                             <ul className="mt-2 space-y-0.5 text-[12px] text-zinc-600">
@@ -3649,7 +3360,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             strokeWidth={1.5}
                             aria-hidden
                           />
-                          Ver prévia
+                          Editar Cardápio
                         </a>
                       </div>
                     </div>

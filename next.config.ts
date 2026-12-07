@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
   // Next 16 defaults to Turbopack; keep empty turbopack block so webpack
   // watchOptions below remain valid when building with --webpack.
   turbopack: {},
-  // Ctrl+U HTML pastes for cloner can exceed default ~1MB.
+  // Large JSON/image payloads (AI photo / catalog uploads).
   experimental: {
     serverActions: {
       bodySizeLimit: "10mb",

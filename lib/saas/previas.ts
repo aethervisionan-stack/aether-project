@@ -1093,6 +1093,12 @@ export function parseNichoPreviaId(raw: unknown): NichoPreviaId {
   if (fromPack) return fromPack.id;
 
   if (packId === "comercio") return "loja";
+  if (packId === "padaria") return "padaria";
+  if (packId === "cafe") return "cafe";
+  if (packId === "clinica") return "clinica";
+  if (packId === "oficina") return "oficina";
+  if (packId === "delivery") return "delivery";
+  if (packId === "loja") return "loja";
   return "restaurante";
 }
 
@@ -1284,11 +1290,10 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
           resposta: (() => {
             const mensal = 70;
             const setup = Number(input.setupFee) || 0;
-            const first = Number(input.firstMonthPrice) || mensal + setup;
             if (setup > 0) {
-              return `Toque em ativar para concluir. 1º mês R$ ${first.toFixed(0)} (mensalidade R$ ${mensal} + implantação R$ ${setup.toFixed(0)}), depois R$ ${mensal}/mês · 0% por pedido.`;
+              return `Toque em ativar: hoje você paga só a criação do site (R$ ${setup.toFixed(0)} de implantação). A mensalidade R$ ${mensal}/mês começa após 30 dias · 0% por pedido.`;
             }
-            return `Toque em ativar para concluir. Mensalidade R$ ${mensal}/mês · 0% de comissão por pedido.`;
+            return `Toque em ativar: hoje só a criação do site; a mensalidade R$ ${mensal}/mês começa após 30 dias · 0% de comissão por pedido.`;
           })(),
         },
       ],

@@ -82,7 +82,7 @@ export function absolutePreviaUrl(linkPrevia: string, origin?: string): string {
 
 /**
  * Unique WhatsApp message variants per store.
- * Every variant cites ~27% marketplace savings vs Vitrine R$ 70/mês.
+ * Day-0 = setup only; R$70/mês after 30 days; ~27% marketplace contrast.
  */
 const MESSAGE_VARIANTS: Array<
   (opts: { nome: string; cidade: string; link: string }) => string
@@ -90,125 +90,125 @@ const MESSAGE_VARIANTS: Array<
   ({ nome, cidade, link }) =>
     `Oi, ${nome}! Tudo bem?
 
-Vi o potencial da ${nome} em ${cidade}. Montei uma prévia própria pra vocês verem no celular.
+Vi o potencial da ${nome} em ${cidade}. Montei um site modelo pra vocês verem no celular.
 
 👉 ${link}
 
-Nos apps a taxa costuma ficar perto de 27% por pedido. Na Vitrine é R$ 70/mês fixos, 0% de comissão. Quer que eu te mostre agora?`,
+Hoje você paga só a criação do site; R$ 70/mês começa após 30 dias (0% por pedido vs ~27% nos apps). Quer que eu te mostre agora?`,
 
   ({ nome, cidade, link }) =>
     `Olá, ${nome}!
 
-Preparei uma prévia digital da loja em ${cidade} — cardápio, pedidos e Pix direto.
+Preparei um site modelo da loja em ${cidade} — cardápio, pedidos e Pix direto.
 
 ${link}
 
-Comparando: ~27% nos marketplaces vs R$ 70/mês na Vitrine (zero por pedido). Faz sentido conversarmos 2 minutos?`,
+Dia 0: só a implantação. Depois de 30 dias: R$ 70/mês fixos (zero por pedido vs ~27% nos marketplaces). Faz sentido 2 minutos?`,
 
   ({ nome, cidade, link }) =>
     `${nome}, tudo certo?
 
-Montei uma prévia da ${nome} (${cidade}) no estilo Vitrine:
+Montei o site modelo da ${nome} (${cidade}) no estilo Vitrine:
 
 👉 ${link}
 
-Economia real: em vez de ~27% por venda, fica R$ 70/mês. Cliente paga Pix na conta de vocês. Posso te explicar no WhatsApp?`,
+Economia real: em vez de ~27% por venda, fica R$ 70/mês só após 30 dias. Cliente paga Pix na conta de vocês. Posso explicar no WhatsApp?`,
 
   ({ nome, cidade, link }) =>
-    `Oi! Sou parceiro Vitrine e montei uma prévia da ${nome} em ${cidade}.
+    `Oi! Sou parceiro Vitrine e montei um site modelo da ${nome} em ${cidade}.
 
 ${link}
 
-A conta fecha assim: apps ~27% · Vitrine R$ 70/mês com 0% por pedido. Quer ver no celular juntos?`,
+Hoje só a criação; R$ 70/mês após 30 dias com 0% por pedido (apps ~27%). Quer ver no celular juntos?`,
 
   ({ nome, cidade, link }) =>
     `E aí, ${nome}?
 
-Criei uma prévia rápida do site/loja de vocês em ${cidade}:
+Criei um site modelo de vocês em ${cidade}:
 
 👉 ${link}
 
-Se o ticket médio for alto, 27% de comissão dói. Na Vitrine a mensalidade é R$ 70 e pronto. Topa dar uma olhada?`,
+Se o ticket médio for alto, 27% de comissão dói. Na Vitrine: setup hoje, R$ 70/mês só depois de 30 dias. Topa dar uma olhada?`,
 
   ({ nome, cidade, link }) =>
     `Oi, time da ${nome}!
 
-Prévia pronta pra ${cidade}:
+Site modelo pronto pra ${cidade}:
 
 ${link}
 
-Proposta direta: sair dos ~27% dos apps e ficar em R$ 70/mês (0% por pedido, Pix na conta). Quer que eu ajuste cores/logo?`,
+Proposta: sair dos ~27% dos apps. Hoje só a criação; R$ 70/mês após 30 dias (0% por pedido, Pix na conta). Quer que eu ajuste cores/logo?`,
 
   ({ nome, cidade, link }) =>
     `${nome}, montei algo pra vocês em ${cidade}.
 
 👉 ${link}
 
-Mensalidade R$ 70 · zero comissão por pedido. Nos apps a média fica perto de 27%. Vale 1 minuto no celular?`,
+Hoje só a criação do site · R$ 70/mês após 30 dias · zero comissão por pedido. Nos apps a média fica perto de 27%. Vale 1 minuto no celular?`,
 
   ({ nome, cidade, link }) =>
-    `Olá! Prévia da ${nome} (${cidade}) já está no ar:
+    `Olá! Site modelo da ${nome} (${cidade}) já está no ar:
 
 ${link}
 
-Diferença prática: ~27% de taxa vs R$ 70 fixos na Vitrine. Quer que eu te guie na ativação?`,
+Diferença prática: ~27% de taxa vs setup hoje + R$ 70/mês só após 30 dias. Quer que eu te guie na ativação?`,
 
   ({ nome, cidade, link }) =>
-    `Oi, ${nome}! Fiz uma prévia sob medida em ${cidade}.
+    `Oi, ${nome}! Fiz um site modelo sob medida em ${cidade}.
 
 👉 ${link}
 
-Vocês podem manter os apps como vitrine e vender no próprio site com R$ 70/mês — sem os ~27% por pedido. Te mostro?`,
+Vocês podem manter os apps e vender no próprio site: hoje só a criação; R$ 70/mês após 30 dias — sem os ~27% por pedido. Te mostro?`,
 
   ({ nome, cidade, link }) =>
     `${nome} · ${cidade}
 
-Prévia Vitrine pronta:
+Site modelo Vitrine pronto:
 
 ${link}
 
-Pitch curto: R$ 70/mês, 0% por pedido, Pix direto. Nos marketplaces a conta costuma chegar a ~27%. Combinado um print no celular?`,
+Pitch curto: setup no dia 0, R$ 70/mês após 30 dias, 0% por pedido, Pix direto. Nos marketplaces a conta costuma chegar a ~27%. Combinado um print no celular?`,
 
   ({ nome, cidade, link }) =>
     `Fala, ${nome}!
 
-Montei a prévia de vocês em ${cidade} pra comparar com o cardápio atual:
+Montei o site modelo de vocês em ${cidade}:
 
 👉 ${link}
 
-Na Vitrine fica R$ 70/mês. Nos apps, ~27% come a margem. Quer ver o link agora?`,
+Na Vitrine: criação hoje, R$ 70/mês só após 30 dias. Nos apps, ~27% come a margem. Quer ver o link agora?`,
 
   ({ nome, cidade, link }) =>
-    `Oi! Prévia da ${nome} em ${cidade}:
+    `Oi! Site modelo da ${nome} em ${cidade}:
 
 ${link}
 
-Se vocês faturam bem no delivery, trocar ~27% de comissão por R$ 70/mês muda o mês. Posso te mostrar em 30 segundos?`,
+Se vocês faturam bem no delivery, trocar ~27% por setup hoje + R$ 70/mês após 30 dias muda o mês. Posso te mostrar em 30 segundos?`,
 
   ({ nome, cidade, link }) =>
-    `${nome}, preparei uma prévia própria (não é marketplace) pra ${cidade}.
+    `${nome}, preparei um site modelo (não é marketplace) pra ${cidade}.
 
 👉 ${link}
 
-Vitrine = R$ 70/mês + 0% por pedido. Apps ≈ 27%. Quer que eu mande o passo a passo de ativação?`,
+Vitrine = criação no dia 0 + R$ 70/mês após 30 dias + 0% por pedido. Apps ≈ 27%. Quer o passo a passo de ativação?`,
 
   ({ nome, cidade, link }) =>
     `Olá, ${nome}! Tudo bem por aí em ${cidade}?
 
-Segue a prévia que montei:
+Segue o site modelo que montei:
 
 ${link}
 
-Comparativo sincero: ~27% nos apps × R$ 70/mês na Vitrine. Se curtir, ativamos no cartão. Combinado?`,
+Comparativo: ~27% nos apps × setup hoje e R$ 70/mês só após 30 dias. Se curtir, ativamos. Combinado?`,
 
   ({ nome, cidade, link }) =>
     `Oi, ${nome}!
 
-Prévia digital da loja em ${cidade} — pedidos + Pix:
+Site modelo da loja em ${cidade} — pedidos + Pix:
 
 👉 ${link}
 
-A ideia é simples: menos ~27% de taxa, mais margem, mensalidade R$ 70. Quer que eu abra com vocês agora?`,
+A ideia é simples: menos ~27% de taxa, mais margem. Hoje só a criação; R$ 70/mês após 30 dias. Quer que eu abra com vocês agora?`,
 ];
 
 export function buildFilaTurboMessage(opts: {

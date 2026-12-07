@@ -609,6 +609,8 @@ export function TestDriveEditor({
                             imageSrc={item.photoUrl || null}
                             dishName={item.nome}
                             category={item.categoria}
+                            descricao={item.descricao}
+                            nicho={String(content.nicho || "").trim() || undefined}
                             disabled={saving}
                             onApply={(dataUrl) => {
                               const file = dataUrlToFile(

@@ -8,6 +8,10 @@ type Props = {
   imageSrc?: string | null;
   dishName?: string;
   category?: string;
+  /** Optional item description for AI generation */
+  descricao?: string;
+  /** Niche hint — beauty niches generate services, not food */
+  nicho?: string;
   disabled?: boolean;
   className?: string;
   /** Compact button for dense editors */
@@ -43,6 +47,8 @@ export function MelhorarFotoStudio({
   imageSrc,
   dishName,
   category,
+  descricao,
+  nicho,
   disabled,
   className = "",
   compact,
@@ -66,17 +72,43 @@ export function MelhorarFotoStudio({
     }
     setLoading(true);
     try {
-      const payload = hasImage
-        ? await srcToPayload(imageSrc!.trim())
-        : { generate: true as const };
+      if (!hasImage) {
+        const res = await fetch("/api/ia/gerar-foto-produto", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nome: dishName,
+            descricao: descricao || category || undefined,
+            nicho: nicho || undefined,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          dataUrl?: string;
+          imageUrl?: string;
+          error?: string;
+          model?: string | null;
+        };
+        const url = data.dataUrl || data.imageUrl;
+        if (!res.ok || !url) {
+          throw new Error(data.error || "Falha ao gerar foto do produto.");
+        }
+        setAntes(null);
+        setDepois(url);
+        setVia(data.model || "gemini");
+        setOpen(true);
+        return;
+      }
+
+      const payload = await srcToPayload(imageSrc!.trim());
       const res = await fetch("/api/ia/melhorar-foto", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...payload,
-          generate: !hasImage,
           dishName: dishName || undefined,
           category: category || undefined,
+          niche: nicho || undefined,
         }),
       });
       const data = (await res.json()) as {

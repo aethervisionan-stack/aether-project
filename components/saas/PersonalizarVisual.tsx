@@ -748,6 +748,7 @@ export function PersonalizarVisual({
                       drafts={localDrafts}
                       onDraftsChange={applyCatalogDrafts}
                       disabled={saving}
+                      nicho={content.nicho}
                     />
                   )}
                 </div>

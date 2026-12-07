@@ -24,8 +24,9 @@ export type NichePhotoPack = {
   items: NichePhotoItem[];
 };
 
+/** Agency HD/4K Unsplash — unique hero + catalog shots per niche. */
 const U = (id: string) =>
-  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1200&q=85`;
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=2400&q=90&fm=jpg`;
 
 /** Soft SVG placeholder when Unsplash fails (elegant, no neon). */
 export const NICHE_PHOTO_PLACEHOLDER =
@@ -563,6 +564,312 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     ],
   },
 
+  padaria: {
+    id: "padaria",
+    label: "Padaria / Confeitaria",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: U("photo-1509440159596-0249088772ff"),
+    heroAlt: "Pães artesanais frescos na vitrine",
+    items: [
+      {
+        key: "pao-frances",
+        label: "Pão Francês",
+        descricao: "Fornada quentinha — crocante por fora, macio por dentro.",
+        preco: 0.9,
+        categoria: "Pães",
+        photoUrl: U("photo-1549931319-a545dcf3bc73"),
+      },
+      {
+        key: "croissant",
+        label: "Croissant",
+        descricao: "Manteiga em camadas, folhado no ponto.",
+        preco: 12.9,
+        categoria: "Folhados",
+        photoUrl: U("photo-1555507036-ab1f4038808a"),
+      },
+      {
+        key: "bolo-caseiro",
+        label: "Bolo Caseiro",
+        descricao: "Fatia generosa — chocolate, cenoura ou fubá.",
+        preco: 9.9,
+        categoria: "Doces",
+        photoUrl: U("photo-1578985545062-69928b1d9587"),
+      },
+      {
+        key: "kit-cafe-da-manha",
+        label: "Kit Café da Manhã",
+        descricao: "Pães, frios, suco e café — monte o combo.",
+        preco: 39.9,
+        categoria: "Combos",
+        photoUrl: U("photo-1495474472287-4d71bcdd2085"),
+      },
+      {
+        key: "sonho-recheado",
+        label: "Sonho Recheado",
+        descricao: "Massa fofa com creme ou doce de leite.",
+        preco: 8.9,
+        categoria: "Doces",
+        photoUrl: U("photo-1486427944299-d1955d23e34d"),
+      },
+    ],
+  },
+
+  cafe: {
+    id: "cafe",
+    label: "Café / Cafeteria",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: U("photo-1495474472287-4d71bcdd2085"),
+    heroAlt: "Café espresso em ambiente acolhedor",
+    items: [
+      {
+        key: "espresso",
+        label: "Espresso",
+        descricao: "Extração curta, crema dourada, grãos selecionados.",
+        preco: 8.9,
+        categoria: "Cafés",
+        photoUrl: U("photo-1514432324607-a09d9b4aefdd"),
+      },
+      {
+        key: "cappuccino",
+        label: "Cappuccino",
+        descricao: "Espuma aveludada, toque de cacau.",
+        preco: 14.9,
+        categoria: "Cafés",
+        photoUrl: U("photo-1572442388796-11668a67e53d"),
+      },
+      {
+        key: "cold-brew",
+        label: "Cold Brew",
+        descricao: "Extração a frio, suave e gelado.",
+        preco: 16.9,
+        categoria: "Gelados",
+        photoUrl: U("photo-1461023058943-07fcbe16d735"),
+      },
+      {
+        key: "brunch-plate",
+        label: "Brunch Plate",
+        descricao: "Ovos, pão artesanal, greens e acompanhamento.",
+        preco: 42.9,
+        categoria: "Brunch",
+        photoUrl: U("photo-1525351484163-7529414344d8"),
+      },
+      {
+        key: "cheesecake",
+        label: "Cheesecake",
+        descricao: "Fatia cremosa com calda da casa.",
+        preco: 18.9,
+        categoria: "Doces",
+        photoUrl: U("photo-1524351199678-941a58a3df50"),
+      },
+    ],
+  },
+
+  clinica: {
+    id: "clinica",
+    label: "Clínica Estética",
+    accent: "beleza",
+    accentHex: NICHE_ACCENT.beleza,
+    heroUrl: U("photo-1519823551278-64ac92714799"),
+    heroAlt: "Tratamento estético profissional",
+    items: [
+      {
+        key: "limpeza-de-pele",
+        label: "Limpeza de Pele",
+        descricao: "Protocolo completo com extração e máscara calmante.",
+        preco: 180,
+        categoria: "Facial",
+        photoUrl: U("photo-1570172619644-dfd03ed5d881"),
+      },
+      {
+        key: "peeling",
+        label: "Peeling Químico",
+        descricao: "Renovação celular com ácidos selecionados.",
+        preco: 250,
+        categoria: "Facial",
+        photoUrl: U("photo-1616394584738-fc6e612e71b9"),
+      },
+      {
+        key: "massagem-relax",
+        label: "Massagem Relax",
+        descricao: "60 min de alívio muscular e bem-estar.",
+        preco: 160,
+        categoria: "Corporal",
+        photoUrl: U("photo-1544161515-4ab6ce6db874"),
+      },
+      {
+        key: "drenagem",
+        label: "Drenagem Linfática",
+        descricao: "Técnica suave para desinchar e tonificar.",
+        preco: 140,
+        categoria: "Corporal",
+        photoUrl: U("photo-1515377905703-c4788e51af15"),
+      },
+      {
+        key: "pacote-glow",
+        label: "Pacote Glow VIP",
+        descricao: "Limpeza + hidratação + LED terapia.",
+        preco: 320,
+        categoria: "Pacotes",
+        photoUrl: U("photo-1487412947147-5cebf100ffc2"),
+      },
+    ],
+  },
+
+  loja: {
+    id: "loja",
+    label: "Loja / Varejo Local",
+    accent: "servicos",
+    accentHex: NICHE_ACCENT.servicos,
+    heroUrl: U("photo-1441986300917-64674bd600d8"),
+    heroAlt: "Vitrine de loja local premium",
+    items: [
+      {
+        key: "produto-destaque",
+        label: "Produto Destaque",
+        descricao: "O mais pedido da semana — estoque local.",
+        preco: 79.9,
+        categoria: "Destaques",
+        photoUrl: U("photo-1472851294608-062f824d29cc"),
+      },
+      {
+        key: "kit-promocao",
+        label: "Kit Promoção",
+        descricao: "Combo com economia para levar mais.",
+        preco: 129.9,
+        categoria: "Kits",
+        photoUrl: U("photo-1607083206869-4c7672e72a8a"),
+      },
+      {
+        key: "encomenda",
+        label: "Encomenda Sob Medida",
+        descricao: "Reserve, personalize e retire na loja.",
+        preco: 99.9,
+        categoria: "Encomendas",
+        photoUrl: U("photo-1556742049-0cfed4f6a45d"),
+      },
+      {
+        key: "lancamento",
+        label: "Lançamento",
+        descricao: "Novidade da semana com preço de lançamento.",
+        preco: 89.9,
+        categoria: "Novidades",
+        photoUrl: U("photo-1556740738-b6a63e27c4df"),
+      },
+      {
+        key: "gift-card",
+        label: "Vale Presente",
+        descricao: "Cartão presente digital — valor à escolha.",
+        preco: 50,
+        categoria: "Presentes",
+        photoUrl: U("photo-1513201099705-a9746e1e201f"),
+      },
+    ],
+  },
+
+  oficina: {
+    id: "oficina",
+    label: "Oficina / Serviços Técnicos",
+    accent: "servicos",
+    accentHex: NICHE_ACCENT.servicos,
+    heroUrl: U("photo-1486262715619-67b85e0b08d3"),
+    heroAlt: "Oficina técnica profissional",
+    items: [
+      {
+        key: "diagnostico",
+        label: "Diagnóstico",
+        descricao: "Avaliação completa com orçamento no WhatsApp.",
+        preco: 80,
+        categoria: "Avaliação",
+        photoUrl: U("photo-1581092160562-40aa08e78837"),
+      },
+      {
+        key: "revisao",
+        label: "Revisão Completa",
+        descricao: "Checklist técnico + relatório fotográfico.",
+        preco: 220,
+        categoria: "Manutenção",
+        photoUrl: U("photo-1619642751034-765dfdf7c58e"),
+      },
+      {
+        key: "troca-pecas",
+        label: "Troca de Peças",
+        descricao: "Peças originais ou equivalentes homologados.",
+        preco: 150,
+        categoria: "Reparos",
+        photoUrl: U("photo-1487754180451-c456f719a1fc"),
+      },
+      {
+        key: "servico-express",
+        label: "Serviço Express",
+        descricao: "Atendimento ágil — prioridade no mesmo dia.",
+        preco: 99,
+        categoria: "Express",
+        photoUrl: U("photo-1521791136064-7986c2920216"),
+      },
+      {
+        key: "pacote-frota",
+        label: "Pacote Frota",
+        descricao: "Manutenção recorrente para 2+ veículos.",
+        preco: 450,
+        categoria: "Pacotes",
+        photoUrl: U("photo-1492144534655-ae79c964c9d7"),
+      },
+    ],
+  },
+
+  delivery: {
+    id: "delivery",
+    label: "Delivery / Multi-cozinha",
+    accent: "food",
+    accentHex: NICHE_ACCENT.food,
+    heroUrl: U("photo-1526367790999-0150786686a2"),
+    heroAlt: "Entrega rápida embalada com cuidado",
+    items: [
+      {
+        key: "combo-delivery",
+        label: "Combo Delivery",
+        descricao: "Prato + bebida + sobremesa — taxa zero no site.",
+        preco: 44.9,
+        categoria: "Combos",
+        photoUrl: U("photo-1565299585323-38d6b0865b47"),
+      },
+      {
+        key: "marmita-executiva",
+        label: "Marmita Executiva",
+        descricao: "Proteína, arroz, salada e acompanhamento.",
+        preco: 28.9,
+        categoria: "Marmitas",
+        photoUrl: U("photo-1546069901-ba9599a7e63c"),
+      },
+      {
+        key: "lanche-rapido",
+        label: "Lanche Rápido",
+        descricao: "Sanduíche artesanal embalado para entrega.",
+        preco: 22.9,
+        categoria: "Lanches",
+        photoUrl: U("photo-1550547660-d9450f859349"),
+      },
+      {
+        key: "sobremesa-entrega",
+        label: "Sobremesa do Dia",
+        descricao: "Doce da casa — peça junto e economize frete.",
+        preco: 14.9,
+        categoria: "Sobremesas",
+        photoUrl: U("photo-1551024506-0bccd828d307"),
+      },
+      {
+        key: "bebida-gelada",
+        label: "Bebida Gelada",
+        descricao: "Refrigerante, suco ou água — gelada na entrega.",
+        preco: 7.9,
+        categoria: "Bebidas",
+        photoUrl: U("photo-1629203851122-3726ecdf080e"),
+      },
+    ],
+  },
+
   comercio: {
     id: "comercio",
     label: "Comércio Local / Serviços Gerais",
@@ -622,7 +929,7 @@ const NICHE_ALIASES: Record<string, string> = {
   burger: "hamburgueria",
   lanchonete: "hamburgueria",
   lanches: "hamburgueria",
-  delivery: "hamburgueria",
+  delivery: "delivery",
   pizzaria: "pizzaria",
   pizza: "pizzaria",
   restaurante: "restaurante",
@@ -631,14 +938,14 @@ const NICHE_ALIASES: Record<string, string> = {
   comida: "restaurante",
   brasileira: "restaurante",
   churrascaria: "restaurante",
-  padaria: "acai",
-  cafe: "acai",
-  cafeteria: "acai",
+  padaria: "padaria",
+  confeitaria: "padaria",
+  cafe: "cafe",
+  cafeteria: "cafe",
   acai: "acai",
   acaí: "acai",
   sorveteria: "acai",
   doceria: "acai",
-  confeitaria: "acai",
   sushi: "sushi",
   japonesa: "sushi",
   japones: "sushi",
@@ -657,17 +964,17 @@ const NICHE_ALIASES: Record<string, string> = {
   sobrancelha: "sobrancelha",
   brow: "sobrancelha",
   "design de sobrancelha": "sobrancelha",
-  clinica: "salao",
-  "clinica estetica": "salao",
-  estetica: "salao",
+  clinica: "clinica",
+  "clinica estetica": "clinica",
+  estetica: "clinica",
   pet: "pet",
   "pet shop": "pet",
   petshop: "pet",
   vet: "pet",
   veterinaria: "pet",
   veterinário: "pet",
-  oficina: "comercio",
-  loja: "comercio",
+  oficina: "oficina",
+  loja: "loja",
   comercio: "comercio",
   "comercio local": "comercio",
   servicos: "comercio",
@@ -899,13 +1206,9 @@ export function resolveNichePhotoPackId(nicho: string | null | undefined): strin
   if (v.includes("pizz")) return "pizzaria";
   if (v.includes("sushi") || v.includes("japon") || v.includes("temaki"))
     return "sushi";
-  if (
-    v.includes("acai") ||
-    v.includes("sorvete") ||
-    v.includes("doce") ||
-    v.includes("padar") ||
-    v.includes("cafe")
-  )
+  if (v.includes("padar") || v.includes("confeit")) return "padaria";
+  if (v.includes("cafe") || v.includes("cafeter")) return "cafe";
+  if (v.includes("acai") || v.includes("sorvete") || v.includes("doce"))
     return "acai";
   if (v.includes("barbe")) return "barbearia";
   if (
@@ -917,13 +1220,8 @@ export function resolveNichePhotoPackId(nicho: string | null | undefined): strin
     return "unhas";
   if (v.includes("sobrancel") || v.includes("brow") || v.includes("henna"))
     return "sobrancelha";
-  if (
-    v.includes("salao") ||
-    v.includes("estetic") ||
-    v.includes("beleza") ||
-    v.includes("clinic")
-  )
-    return "salao";
+  if (v.includes("clinic") || v.includes("estetic")) return "clinica";
+  if (v.includes("salao") || v.includes("beleza")) return "salao";
   if (v.includes("pet") || v.includes("vet")) return "pet";
   if (
     v.includes("marmit") ||
@@ -932,14 +1230,10 @@ export function resolveNichePhotoPackId(nicho: string | null | undefined): strin
     v.includes("churras")
   )
     return "restaurante";
-  if (
-    v.includes("loja") ||
-    v.includes("comerc") ||
-    v.includes("oficin") ||
-    v.includes("servic") ||
-    v.includes("deliver")
-  )
-    return v.includes("deliver") ? "hamburgueria" : "comercio";
+  if (v.includes("deliver")) return "delivery";
+  if (v.includes("oficin")) return "oficina";
+  if (v.includes("loja") || v.includes("comerc") || v.includes("servic"))
+    return v.includes("loja") ? "loja" : "comercio";
 
   return "restaurante";
 }
