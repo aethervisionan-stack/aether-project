@@ -17,14 +17,53 @@ export type RadarCliente = {
 export type RadarClientesResult = {
   source: "google_places" | "overpass_gemini" | "gemini";
   clientes: RadarCliente[];
+  /** Human-readable pole scan status, e.g. "Mapeando polos… 3/14". */
+  progress?: string;
 };
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
 /** National radar: 60–100 stores across 10+ regions with real lat/lng. */
 const MIN_RESULTS = 60;
 const MAX_RESULTS = 100;
+const FETCH_TIMEOUT_MS = 6000;
+const CACHE_TTL_MS = 7 * 60 * 1000; // ~7 min
 const GEMINI_MODEL =
   process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
+
+type RadarCacheEntry = {
+  expires: number;
+  result: RadarClientesResult;
+};
+
+/** Simple in-memory cache keyed by pais+nicho+query. */
+const radarCache = new Map<string, RadarCacheEntry>();
+
+function radarCacheKey(pais: string, nicho: string, query: string): string {
+  return `${pais}|${nicho}|${query}`.toLowerCase().trim();
+}
+
+function readRadarCache(key: string): RadarClientesResult | null {
+  const hit = radarCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expires) {
+    radarCache.delete(key);
+    return null;
+  }
+  return hit.result;
+}
+
+function writeRadarCache(key: string, result: RadarClientesResult): void {
+  radarCache.set(key, { expires: Date.now() + CACHE_TTL_MS, result });
+  // Soft cap so the Map cannot grow unbounded in long-lived Node processes
+  if (radarCache.size > 80) {
+    const oldest = radarCache.keys().next().value;
+    if (oldest) radarCache.delete(oldest);
+  }
+}
+
+function fetchTimeoutSignal(): AbortSignal {
+  return AbortSignal.timeout(FETCH_TIMEOUT_MS);
+}
 
 /** City poles with real WGS84 centers — never collapse to SP-only. */
 export const RADAR_POLOS: Record<
@@ -367,6 +406,7 @@ async function searchGooglePlaces(
         languageCode: "pt-BR",
         maxResultCount: Math.min(20, MAX_RESULTS),
       }),
+      signal: fetchTimeoutSignal(),
     },
   );
 
@@ -416,6 +456,7 @@ async function nominatimGeocode(
         Accept: "application/json",
         "User-Agent": "VitrineHunterGlobal/1.0 (parceiros; contact@vitrine.local)",
       },
+      signal: fetchTimeoutSignal(),
     },
   );
   if (!res.ok) return null;
@@ -472,6 +513,7 @@ async function overpassSearch(
       "User-Agent": "VitrineHunterGlobal/1.0 (parceiros; contact@vitrine.local)",
     },
     body: `data=${encodeURIComponent(query)}`,
+    signal: fetchTimeoutSignal(),
   });
 
   if (!res.ok) {
@@ -701,11 +743,16 @@ async function searchOnePole(
 /**
  * National / city prospecting — country search returns 60–100 stores
  * across 10+ regions with real lat/lng (not all SP).
+ * Slow/failing poles are skipped via Promise.allSettled + AbortSignal.timeout.
  */
 export async function searchRadarClientes(
   localidadeRaw: string,
   nichoRaw: string,
-  opts?: { pais?: string; nacional?: boolean },
+  opts?: {
+    pais?: string;
+    nacional?: boolean;
+    onProgress?: (progress: string) => void;
+  },
 ): Promise<RadarClientesResult> {
   const nicho = String(nichoRaw || "").trim();
   if (!nicho) throw new Error("Informe o nicho.");
@@ -713,6 +760,17 @@ export async function searchRadarClientes(
   const paisMeta = resolveRadarPais(opts?.pais);
   const cidade = String(localidadeRaw || "").trim();
   const nacional = Boolean(opts?.nacional) || !cidade;
+  const queryKey = nacional ? "nacional" : cidade;
+  const cacheKey = radarCacheKey(paisMeta.code, nicho, queryKey);
+
+  const cached = readRadarCache(cacheKey);
+  if (cached) {
+    const progress =
+      cached.progress ||
+      `Cache · ${cached.clientes.length} cliente(s)`;
+    opts?.onProgress?.(progress);
+    return { ...cached, progress };
+  }
 
   const polos = RADAR_POLOS[paisMeta.code] || [];
   const poleBatch = nacional
@@ -725,26 +783,48 @@ export async function searchRadarClientes(
         },
       ];
 
+  const totalPoles = poleBatch.length;
+  let polesDone = 0;
+  const emitProgress = () => {
+    const progress = `Mapeando polos… ${polesDone}/${totalPoles}`;
+    opts?.onProgress?.(progress);
+    return progress;
+  };
+  emitProgress();
+
   // Parallel regional poles (cap concurrency via chunks of 4)
   const merged: RadarCliente[] = [];
   let source: RadarClientesResult["source"] = "gemini";
   const chunkSize = 4;
   for (let i = 0; i < poleBatch.length; i += chunkSize) {
     const chunk = poleBatch.slice(i, i + chunkSize);
-    const results = await Promise.all(
+    const settled = await Promise.allSettled(
       chunk.map((pole) =>
         searchOnePole(pole.label, nicho, { lat: pole.lat, lon: pole.lon }),
       ),
     );
-    for (const r of results) {
-      if (r.clientes.length > 0) {
-        merged.push(...r.clientes);
-        source = r.source;
+    for (const r of settled) {
+      polesDone += 1;
+      emitProgress();
+      if (r.status !== "fulfilled") {
+        console.warn(
+          "[radar-clientes] polo rejeitado:",
+          r.reason instanceof Error ? r.reason.message : r.reason,
+        );
+        continue;
+      }
+      if (r.value.clientes.length > 0) {
+        merged.push(...r.value.clientes);
+        source = r.value.source;
       }
     }
-    if (merged.length >= MAX_RESULTS) break;
+    if (merged.length >= MAX_RESULTS) {
+      polesDone = totalPoles;
+      break;
+    }
   }
 
+  const progress = emitProgress();
   const clientes = rankClientes(dedupeClientes(merged, MAX_RESULTS)).slice(
     0,
     MAX_RESULTS,
@@ -757,5 +837,7 @@ export async function searchRadarClientes(
 
   // Prefer returning at least MIN_RESULTS when national; still OK if fewer
   void MIN_RESULTS;
-  return { source, clientes };
+  const result: RadarClientesResult = { source, clientes, progress };
+  writeRadarCache(cacheKey, result);
+  return result;
 }

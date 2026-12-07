@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       pais: paisMeta.code,
       nacional,
       clientes: result.clientes,
+      progress: result.progress || undefined,
     });
   } catch (err) {
     const message =
