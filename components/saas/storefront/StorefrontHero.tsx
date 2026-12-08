@@ -26,6 +26,8 @@ type StorefrontHeroProps = {
   logoUrl?: string | null;
   nicheLabel?: string | null;
   openBadge?: boolean;
+  /** Manual-service niches: atendimento / duração / pagamento local */
+  serviceMode?: boolean;
   className?: string;
   minHeightClassName?: string;
   topRightSlot?: ReactNode;
@@ -42,6 +44,7 @@ export function StorefrontHero({
   logoUrl,
   nicheLabel,
   openBadge = true,
+  serviceMode = false,
   className = "",
   minHeightClassName = "min-h-[72vh] sm:min-h-[78vh] md:min-h-[70vh]",
   topRightSlot,
@@ -178,23 +181,47 @@ export function StorefrontHero({
           <div className="mx-auto w-full max-w-3xl">
             {openBadge ? (
               <div className="mb-4 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/95 px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm ring-1 ring-emerald-400/40">
-                  <span className="relative flex size-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
-                    <span className="relative inline-flex size-2 rounded-full bg-white" />
-                  </span>
-                  Aberto agora · Entrega Rápida
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[12px] font-semibold text-[#18181B] shadow-sm">
-                  <Star
-                    className="size-3.5 fill-amber-400 text-amber-400"
-                    aria-hidden
-                  />
-                  4.9 · Pedido Direto Sem Taxas
-                </span>
-                <span className="inline-flex items-center rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm ring-1 ring-white/15">
-                  Pix · WhatsApp · 25–40 min
-                </span>
+                {serviceMode ? (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/95 px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm ring-1 ring-emerald-400/40">
+                      <span className="relative flex size-2">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+                        <span className="relative inline-flex size-2 rounded-full bg-white" />
+                      </span>
+                      Atendimento · Com hora marcada
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[12px] font-semibold text-[#18181B] shadow-sm">
+                      <Star
+                        className="size-3.5 fill-amber-400 text-amber-400"
+                        aria-hidden
+                      />
+                      Duração média · 30 min a 1h30
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm ring-1 ring-white/15">
+                      Pagamento · No local via Pix, Cartão ou Dinheiro
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/95 px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm ring-1 ring-emerald-400/40">
+                      <span className="relative flex size-2">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+                        <span className="relative inline-flex size-2 rounded-full bg-white" />
+                      </span>
+                      Aberto agora · Entrega Rápida
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[12px] font-semibold text-[#18181B] shadow-sm">
+                      <Star
+                        className="size-3.5 fill-amber-400 text-amber-400"
+                        aria-hidden
+                      />
+                      4.9 · Pedido Direto Sem Taxas
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm ring-1 ring-white/15">
+                      Pix · WhatsApp · 25–40 min
+                    </span>
+                  </>
+                )}
               </div>
             ) : null}
 
