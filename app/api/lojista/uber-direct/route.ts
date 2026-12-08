@@ -218,7 +218,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Informe endereço completo e telefone de coleta para Uber Automático ou Híbrido.",
+            "Informe o Endereço de Retirada da Loja e o telefone para Entrega Automática via Uber ou Uber + Entrega Própria.",
         },
         { status: 400 },
       );

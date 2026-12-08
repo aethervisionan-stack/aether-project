@@ -149,13 +149,15 @@ export function previewFlexibleDeliveryDefaults(): {
 }
 
 export function deliveryModeLabel(mode: StoreDeliveryMode): string {
-  if (mode === "uber_auto") return "Uber Automático";
+  if (mode === "uber_auto") return "Entrega Automática via Uber";
   if (mode === "own_delivery") return "Entrega Própria";
-  return "Híbrido";
+  return "Uber + Entrega Própria (O cliente escolhe)";
 }
 
 export function checkoutDeliveryOptionLabel(
   option: CheckoutDeliveryOption,
 ): string {
-  return option === "uber" ? "Uber Direct" : "Entrega da loja";
+  return option === "uber"
+    ? "Entrega Automática via Uber"
+    : "Entrega da loja";
 }

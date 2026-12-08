@@ -541,8 +541,8 @@ export async function testUberDirectConnection(
       ok: true,
       authUrl: UBER_DIRECT_AUTH_URL,
       message: token.cached
-        ? "Conexão OK — token central em cache."
-        : "Conexão OK — token central via https://auth.uber.com/oauth/v2/token",
+        ? "Conexão OK — autenticação MyStore em cache."
+        : "Conexão OK — autenticação MyStore ativa.",
       expires_in: token.expires_in,
       cached: token.cached,
     };
@@ -583,7 +583,8 @@ export async function createQuote(
       currency: "BRL",
       quote_expires_at: defaultQuoteExpiresAt(),
       fee_mode: feeMode,
-      message: "Uber Direct não está disponível para esta loja.",
+      message:
+        "Entrega Automática via Uber não está disponível para esta loja.",
     };
   }
 
@@ -792,7 +793,8 @@ export async function dispatchUberDirectAfterPayment(
         demo: quote.demo,
         delivery_id: "",
         status: "error",
-        message: quote.message || "Cotação Uber indisponível para despacho.",
+        message:
+          quote.message || "Cálculo Automático indisponível para a entrega.",
       },
     };
   }
@@ -957,7 +959,7 @@ export async function cancelDelivery(
       demo: false,
       delivery_id: id,
       status: "error",
-      message: "Chaves Uber Direct ausentes para cancelar.",
+      message: "Entrega Automática via Uber indisponível para cancelar.",
     };
   }
 

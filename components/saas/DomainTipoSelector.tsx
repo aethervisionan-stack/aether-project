@@ -17,12 +17,12 @@ const MENSAL_LABEL = formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS);
 const MENSAL_APOS_30 = `+ ${MENSAL_LABEL}/mês após 30 dias`;
 
 const FLEXIBLE_DELIVERY_BENEFIT =
-  "Entrega Inteligente Flexível: Escolha entre entregadores Uber chamados 100% no automático (pagos pelo próprio cliente no checkout) ou usar sua equipe própria de entrega";
+  "Escolha como você quer entregar seus pedidos: Entrega Automática via Uber (paga pelo cliente) ou sua equipe própria";
 
 const SHARED_DIRECT_BULLETS = [
   FLEXIBLE_DELIVERY_BENEFIT,
   "+27% de lucro mensal sobre o faturamento total",
-  "SEO Local / indexação Google GRÁTIS",
+  "Sua loja aparecendo nas buscas do Google da sua cidade (Grátis)",
   `Hospedagem, manutenção e todas as atualizações futuras inclusas no ${MENSAL_LABEL}`,
   "Pix na conta do lojista",
   "0% de comissão",
@@ -70,8 +70,8 @@ const AFFILIATE_OPTIONS: OptionCard[] = [
 const DIRECT_OPTIONS: OptionCard[] = [
   {
     id: "subdominio_gratis",
-    title: "Opção A · Subdomínio",
-    example: "sualoja.vitrineapp.com.br",
+    title: "Opção A · Endereço gratuito da sua loja",
+    example: "sualoja.mystore.com.br",
     bullets: [
       `R$ ${OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS} hoje + ${MENSAL_LABEL}/mês após 30 dias`,
       ...SHARED_DIRECT_BULLETS,

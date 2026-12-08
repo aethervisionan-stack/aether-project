@@ -626,11 +626,13 @@ export function TransactionPanel({
       if (res.status === 409 || data.whatsappFallback) {
         throw new Error(
           data.message ||
-            "Stripe Connect ainda não está pronto. Envie o pedido pelo WhatsApp.",
+            "Recebimento online ainda não está pronto. Envie o pedido pelo WhatsApp.",
         );
       }
       if (!res.ok) {
-        throw new Error(data.error || data.message || "Falha no checkout Stripe");
+        throw new Error(
+          data.error || data.message || "Falha ao abrir a tela de pagamento",
+        );
       }
       if (data.url) {
         window.location.href = data.url;
@@ -638,17 +640,17 @@ export function TransactionPanel({
       }
       if (data.simulated) {
         window.alert(
-          "Checkout Connect simulado (sem STRIPE_SECRET_KEY). Use WhatsApp em produção sem chave.",
+          "Pagamento em simulação (ambiente de teste). Use WhatsApp em produção.",
         );
         return;
       }
-      throw new Error("Stripe não retornou URL de checkout.");
+      throw new Error("Não foi possível abrir a tela de pagamento.");
     } catch (err) {
       console.error(err);
       window.alert(
         err instanceof Error
           ? err.message
-          : "Não foi possível abrir o checkout Stripe Connect.",
+          : "Não foi possível abrir a tela de pagamento.",
       );
     } finally {
       setSplitBusy(false);
@@ -698,7 +700,7 @@ export function TransactionPanel({
         error?: string;
       };
       if (!res.ok || !data.orderId || !data.pixCopiaCola) {
-        throw new Error(data.error || "Falha no checkout split");
+        throw new Error(data.error || "Falha ao gerar o Pix");
       }
       setSplitCheckout({
         orderId: data.orderId,
@@ -1684,7 +1686,7 @@ export function TransactionPanel({
                               }`}
                             >
                               <p className="text-xs font-semibold text-slate-900">
-                                Uber Direct
+                                Entrega Automática via Uber
                               </p>
                               <p className="mt-0.5 text-[11px] text-slate-500">
                                 {uberQuoteBusy
@@ -1745,19 +1747,19 @@ export function TransactionPanel({
                       {hasSplitWallet ? (
                         !splitCheckout ? (
                           <p className="text-xs text-slate-600">
-                            Checkout split Asaas: lojista recebe produtos − R$
-                            1,99 (taxa Pix); master retém frete
+                            Ao finalizar o pedido: você recebe o valor dos
+                            produtos (− R$ 1,99 da taxa Pix); o frete
                             {valorFrete > 0
                               ? ` ${formatBRL(valorFrete)}`
                               : ""}{" "}
-                            + R$ 1,99. Comissão da plataforma: 0%.
+                            + R$ 1,99 fica com a plataforma. Comissão MyStore:
+                            0%.
                           </p>
                         ) : (
                           <>
                             {splitCheckout.simulated && (
                               <p className="mb-2 text-[11px] font-semibold text-amber-700">
-                                Pix simulado (ASAAS_API_KEY ausente ou
-                                fallback)
+                                Pix em simulação (ambiente de teste)
                               </p>
                             )}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1850,8 +1852,8 @@ export function TransactionPanel({
                   <span>
                     {deliveryOption === "uber" && uberEnabled
                       ? uberQuoteBusy
-                        ? "Frete Uber Direct…"
-                        : "Frete Uber Direct"
+                        ? "Cálculo Automático…"
+                        : "Entrega Automática via Uber"
                       : deliveryOption === "own" && ownEnabled
                         ? `Entrega da loja (~${ownEtaMinutes} min)`
                         : "Frete 99"}
@@ -1907,7 +1909,7 @@ export function TransactionPanel({
                   className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
                   style={{ background: primary, color: onPrimary }}
                 >
-                  {splitBusy ? "Gerando Pix split…" : "Gerar Pix (split Asaas)"}
+                  {splitBusy ? "Gerando Pix…" : "Gerar Pix para pagar"}
                 </button>
               ) : payMethod === "pix" && hasSplitWallet && splitCheckout ? (
                 <button

@@ -241,7 +241,7 @@ export const RECURSOS_VENDAS: {
 }[] = [
   {
     id: "loja",
-    title: "Loja Virtual / Cardápio Digital com Carrinho e Checkout",
+    title: "Loja Virtual / Cardápio Digital com Carrinho e Finalizar Pedido",
     blurb: "Catálogo, carrinho, entrega/retirada e Pix ou WhatsApp.",
   },
   {

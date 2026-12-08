@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       "";
     if (!resolvedEmail.includes("@") && !existingAccountId) {
       return NextResponse.json(
-        { error: "Informe o e-mail do lojista para Stripe Connect." },
+        { error: "Informe o e-mail do lojista para conectar a conta bancária." },
         { status: 400 },
       );
     }

@@ -85,7 +85,7 @@ export function UberDirectTracking({
       aria-live="polite"
     >
       <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
-        Uber Direct
+        Acompanhar Entrega no Mapa
       </p>
       <p className="mt-1 text-[15px] font-semibold text-zinc-900">{status}</p>
       {demo ? (
@@ -132,13 +132,9 @@ export function UberDirectTracking({
           rel="noreferrer"
           className="mt-3 inline-flex text-[13px] font-semibold text-zinc-900 underline underline-offset-2"
         >
-          Abrir rastreio ao vivo
+          Link de Rastreio em Tempo Real
         </a>
       ) : null}
-      <p className="mt-3 font-mono text-[11px] text-zinc-400">
-        {deliveryId.slice(0, 28)}
-        {deliveryId.length > 28 ? "…" : ""}
-      </p>
     </div>
   );
 }

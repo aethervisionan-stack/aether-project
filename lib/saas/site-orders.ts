@@ -125,7 +125,7 @@ export function buildOwnerTicket(order: Omit<SiteOrder, "ticketMessage">): strin
   if (order.fulfillment === "delivery") {
     msg += `*Endereço:* ${order.address || "—"}\n`;
     if (order.delivery_option === "uber") {
-      msg += `*Entrega:* Uber Direct\n`;
+      msg += `*Entrega:* Entrega Automática via Uber\n`;
     } else if (order.delivery_option === "own") {
       msg += `*Entrega:* Própria (lojista)\n`;
     }

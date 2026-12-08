@@ -2313,7 +2313,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             )}
 
             {loading && !payload ? (
-              <div className="space-y-8" aria-busy="true" aria-label="Carregando dashboard">
+              <div className="space-y-8" aria-busy="true" aria-label="Carregando painel">
                 <div className="grid items-stretch gap-3 sm:grid-cols-3">
                   <div className={`${vt.skeleton} h-28`} />
                   <div className={`${vt.skeleton} h-28`} />

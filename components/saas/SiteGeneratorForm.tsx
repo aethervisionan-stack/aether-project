@@ -933,7 +933,7 @@ export function SiteGeneratorForm() {
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
               <Utensils className="size-3.5" aria-hidden />
-              Modo Express · MyStore
+              Passo a Passo de Criação · MyStore
             </p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-zinc-900">
               Loja delivery em 1 minuto
@@ -1094,7 +1094,7 @@ export function SiteGeneratorForm() {
               onClick={() => {
                 if (!lojistaEmail.trim().includes("@")) {
                   setError(
-                    "Informe o e-mail do lojista para o Stripe Connect.",
+                    "Informe o e-mail do lojista para conectar a conta bancária.",
                   );
                   return;
                 }
@@ -1103,7 +1103,7 @@ export function SiteGeneratorForm() {
               }}
               className="mt-3 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-bold text-zinc-900 disabled:opacity-50"
             >
-              Conectar Conta Bancária (Stripe Connect)
+              Conectar Conta Bancária
             </button>
           </div>
 
@@ -2006,12 +2006,12 @@ export function SiteGeneratorForm() {
                 <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-4">
                   <p className="text-sm font-semibold text-zinc-900">
                     <AjudaLabel texto={AJUDA.chavePixCarteira} light>
-                      Stripe Connect
+                      Conta bancária para receber
                     </AjudaLabel>
                   </p>
                   <p className="mt-0.5 text-xs text-zinc-500">
-                    Produtos vão para sua conta Stripe; frete 99 fica retido na
-                    plataforma (application_fee). Comissão: 0%.
+                    O valor dos produtos vai para sua conta; o frete de entrega
+                    fica com a plataforma. Comissão MyStore: 0%.
                   </p>
                   <p className="mt-2 text-xs font-medium text-zinc-600">
                     <AjudaLabel texto={AJUDA.entrega99} light>
@@ -2025,26 +2025,27 @@ export function SiteGeneratorForm() {
                       </AjudaLabel>
                     </p>
                     <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                      Entrega Inteligente Flexível. Uber Direct usa a conta
-                      central MyStore — sem chaves de API.
+                      Escolha como você quer entregar seus pedidos. Entrega
+                      Automática via Uber pela conta MyStore — sem configuração
+                      técnica.
                     </p>
                     <div className="mt-3 grid gap-2">
                       {(
                         [
                           [
                             "uber_auto",
-                            "Uber Automático",
-                            "Recomendado · corrida no checkout",
+                            "Entrega Automática via Uber",
+                            "Recomendado · corrida ao finalizar o pedido",
                           ],
                           [
                             "own_delivery",
                             "Entrega Própria",
-                            "Seus entregadores · taxa + ETA",
+                            "Seus entregadores · taxa + tempo",
                           ],
                           [
                             "both",
-                            "Híbrido",
-                            "Cliente escolhe no checkout",
+                            "Uber + Entrega Própria (O cliente escolhe)",
+                            "Cliente escolhe na tela de pagamento",
                           ],
                         ] as const
                       ).map(([id, title, desc]) => (
@@ -2074,7 +2075,7 @@ export function SiteGeneratorForm() {
                           onChange={(e) =>
                             setUberPickupAddress(e.target.value)
                           }
-                          placeholder="Endereço completo de coleta"
+                          placeholder="Endereço de Retirada da Loja"
                           className="wiz-input"
                           disabled={loading}
                           required
@@ -2082,7 +2083,7 @@ export function SiteGeneratorForm() {
                         <input
                           value={uberPickupPhone}
                           onChange={(e) => setUberPickupPhone(e.target.value)}
-                          placeholder="Telefone de coleta +55…"
+                          placeholder="Telefone da loja +55…"
                           className="wiz-input"
                           disabled={loading}
                           required
@@ -2174,7 +2175,7 @@ export function SiteGeneratorForm() {
                     onClick={() => void goNext()}
                     className="mt-3 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-bold text-zinc-900 disabled:opacity-50"
                   >
-                    Conectar Conta Bancária (Stripe Connect)
+                    Conectar Conta Bancária
                   </button>
                 </div>
                 <CategoryOrganizer

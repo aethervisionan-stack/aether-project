@@ -5,7 +5,7 @@ export const UBER_DIRECT_API_BASE = "https://api.uber.com";
 export const UBER_DIRECT_SCOPE = "eats.deliveries";
 
 export const UBER_DEMO_NOTICE =
-  "Modo demonstração: cálculo e rastreio simulados do Uber Direct";
+  "Simulação de Entrega: cálculo automático e acompanhamento em tempo real";
 
 export const UBER_DEMO_TRACKING_STEPS = [
   "Buscando entregador",

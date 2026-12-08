@@ -13,7 +13,7 @@ export function HomeLiveDemos() {
   return (
     <section
       id="demos"
-      aria-label="Demos por nicho"
+      aria-label="Prévia ao vivo por nicho"
       className="scroll-mt-24 border-b border-zinc-200/70 bg-white"
     >
       <div className={`${vt.container} py-12 sm:py-16`}>

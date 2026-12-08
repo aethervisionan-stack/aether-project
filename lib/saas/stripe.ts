@@ -254,7 +254,8 @@ export async function createDestinationCheckoutSession(
   /** Platform retains Uber Direct ride cost; merchant receives the rest. */
   const applicationFeeAmount = uberFeeCents;
   const totalCents = brlToCents(breakdown.total);
-  const freightLabel = uberFeeCents > 0 ? "Frete Uber Direct" : "Frete 99 Entrega";
+  const freightLabel =
+    uberFeeCents > 0 ? "Entrega Automática via Uber" : "Frete 99 Entrega";
 
   if (
     !hasStripeSecretKey() ||

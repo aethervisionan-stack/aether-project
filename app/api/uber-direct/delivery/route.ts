@@ -35,7 +35,7 @@ export async function POST(request: Request) {
         demo: false,
         delivery_id: deliveryId,
         status: String(body.status || "pending"),
-        message: "Consulte o webhook Uber Direct para status em produção.",
+        message: "Acompanhar Entrega no Mapa em tempo real quando disponível.",
       });
     }
 

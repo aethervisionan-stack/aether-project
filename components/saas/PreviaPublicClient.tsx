@@ -214,7 +214,7 @@ export function PreviaPublicClient({
     const setup = hasAfiliadoRef
       ? formatAffiliateActivationPriceLabel(affiliatePricing)
       : formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
-    return `Hoje só a criação (${setup}) · ${mensal}/mês após 30 dias · SEO Local GRÁTIS · 0% comissão`;
+    return `Hoje só a criação (${setup}) · ${mensal}/mês após 30 dias · Google da sua cidade (Grátis) · 0% comissão`;
   }, [affiliatePricing, hasAfiliadoRef]);
 
   const ctaPriceLabel = useMemo(() => {
@@ -885,7 +885,7 @@ export function PreviaPublicClient({
                     className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50"
                     style={{ background: accent }}
                   >
-                    Checkout Pix · ativar loja
+                    Pix · ativar loja
                   </button>
                 )}
                 <button

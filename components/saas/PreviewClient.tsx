@@ -201,7 +201,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           if (!cancelled) {
             setActivationBanner(
               data.error ||
-                "Pagamento registrado — se o status ainda estiver pendente, aguarde o webhook ou atualize a página.",
+                "Pagamento registrado — se o status ainda estiver pendente, aguarde alguns segundos ou atualize a página.",
             );
           }
         } else if (!cancelled) {
@@ -247,7 +247,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     : resolveOfficialDirectPricing({
         domainType: domainTypeForPricing,
       });
-  const priceBarLabel = `Hoje só a criação (${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}) · ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês após 30 dias · SEO Local GRÁTIS · 0% comissão`;
+  const priceBarLabel = `Hoje só a criação (${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}) · ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês após 30 dias · Google da sua cidade (Grátis) · 0% comissão`;
   const ctaPriceLabel = `🚀 Publicar Loja Oficial (hoje ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70/mês após 30 dias)`;
 
   async function startStripeCheckout() {
@@ -278,7 +278,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       if (!res.ok || !data.url) {
         throw new Error(
           data.error ||
-            "Não foi possível abrir o checkout Stripe. Confira STRIPE_SECRET_KEY.",
+            "Não foi possível abrir a tela de pagamento. Tente de novo.",
         );
       }
       window.location.href = data.url;

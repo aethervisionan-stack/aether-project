@@ -735,7 +735,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
             <div className="border-t border-zinc-200/80 p-5">
               {!isService && uberFreight > 0 ? (
                 <div className="mb-2 flex items-center justify-between text-[13px] text-zinc-500">
-                  <span>Frete Uber Direct</span>
+                  <span>Entrega Automática via Uber</span>
                   <span className="tabular-nums">{formatBRL(uberFreight)}</span>
                 </div>
               ) : null}

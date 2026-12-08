@@ -71,7 +71,7 @@ export async function POST(request: Request) {
         {
           error: "stripe_connect_required",
           message:
-            "Loja ainda não vinculou Stripe Connect. Use WhatsApp para pedidos.",
+            "Loja ainda não conectou a conta bancária. Use WhatsApp para pedidos.",
           whatsappFallback: true,
           stripe_connect_enabled: Boolean(content.stripe_connect_enabled),
           stripe_account_id: stripeAccountId || "",

@@ -332,7 +332,7 @@ export function formatAffiliatePricingWhatsApp(
   if (pricing.setupFee <= 0) {
     return pricing.domainType === "paid"
       ? `hoje só a criação do site (R$ 50 domínio incluso); ${mensal}/mês começa após ${dias} dias · 0% por pedido`
-      : `hoje só a criação do site (R$ 0 Grátis no subdomínio); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
+      : `hoje só a criação do site (R$ 0 Grátis no endereço gratuito); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
   }
   const setup = formatBRLFromCentavos(pricing.setupFeeCentavos);
   if (
@@ -344,7 +344,7 @@ export function formatAffiliatePricingWhatsApp(
   if (pricing.domainType === "paid") {
     return `hoje só a criação do site (${setup} de implantação · domínio .com.br); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
   }
-  return `hoje só a criação do site (${setup} de implantação no subdomínio); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
+  return `hoje só a criação do site (${setup} de implantação no endereço gratuito); ${mensal}/mês começa após ${dias} dias · 0% por pedido`;
 }
 
 export type AfiliadoPricingPrefs = {
@@ -995,8 +995,8 @@ export function pricingForAfiliadoRef(
         vipNivel: vip,
         ativacaoLabel:
           "Ativação + Endereço Gratuito Incluso (sualoja.vitrineapp.com.br) + SSL",
-        ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} no subdomínio grátis (plataforma retém R$ 15; você ${lucro}) e ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias (você ganha ${formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}/mês enquanto a loja estiver ativa).`,
-        checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço grátis incluso + SSL). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
+        ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} no endereço gratuito da loja (plataforma retém R$ 15; você ${lucro}) e ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias (você ganha ${formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}/mês enquanto a loja estiver ativa).`,
+        checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço gratuito incluso + SSL). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
         bannerHtmlParts: {
           preco,
           detalhe: `Endereço Gratuito Incluso (*.vitrineapp.com.br) + SSL · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
@@ -1047,8 +1047,8 @@ export function pricingForAfiliadoRef(
       retencaoPlataformaCentavos: RETENCAO_SUBDOMINIO_CENTAVOS,
       vipNivel: null,
       ativacaoLabel: "Ativação + endereço grátis incluso",
-      ativacaoDescricao: `Ativação ${preco} no subdomínio grátis (SSL incluso) e + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias.`,
-      checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço grátis). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
+      ativacaoDescricao: `Ativação ${preco} no endereço gratuito da loja (SSL incluso) e + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias.`,
+      checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço gratuito). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
       bannerHtmlParts: {
         preco,
         detalhe: `Endereço grátis *.vitrineapp.com.br + SSL · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,

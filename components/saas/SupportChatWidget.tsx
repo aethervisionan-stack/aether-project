@@ -31,7 +31,7 @@ type StoredState = {
 };
 
 const WELCOME =
-  "Olá! Sou o assistente MyStore. Posso explicar Site vs Loja, preços (R$ 100 subdomínio ou R$ 300 .com.br + R$ 70/mês após 30 dias), Pix sem comissão e entrega 99.";
+  "Olá! Sou o assistente MyStore. Posso explicar Site vs Loja, preços (R$ 100 no endereço gratuito ou R$ 300 .com.br + R$ 70/mês após 30 dias), Pix sem comissão e entrega 99.";
 
 function loadStored(): SupportChatMessage[] {
   if (typeof window === "undefined") return [];

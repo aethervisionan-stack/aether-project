@@ -114,7 +114,7 @@ export function AffiliatePricingSelector({
           [
             {
               id: "free" as const,
-              title: "A · Subdomínio grátis",
+              title: "A · Endereço gratuito da loja",
               detail: `Implantação a partir de R$ 0 · você fica com 100%`,
             },
             {

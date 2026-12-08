@@ -50,7 +50,7 @@ const FEATURES: {
   },
   {
     title: ".com.br no Google",
-    body: "Domínio próprio e SEO local para o cliente te achar antes do concorrente no app.",
+    body: "Domínio próprio e sua loja aparecendo nas buscas do Google da sua cidade — o cliente te acha antes do concorrente no app.",
     icon: <Globe2 className="size-5" strokeWidth={1.75} aria-hidden />,
   },
   {
@@ -294,7 +294,7 @@ export function LandingHome() {
               Plano 1
             </p>
             <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
-              Subdomínio MyStore
+              Endereço gratuito da sua loja (mystore.com.br)
             </h3>
             <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
               R$&nbsp;{PLANO1_HOJE}
@@ -313,7 +313,7 @@ export function LandingHome() {
               {(
                 [
                   {
-                    text: "Entrega Inteligente Flexível: Escolha entre entregadores Uber chamados 100% no automático (pagos pelo próprio cliente no checkout) ou usar sua equipe própria de entrega",
+                    text: "Escolha como você quer entregar seus pedidos: Entrega Automática via Uber (paga pelo cliente) ou sua equipe própria",
                     highlight: true,
                   },
                   {
@@ -325,7 +325,7 @@ export function LandingHome() {
                     highlight: false,
                   },
                   {
-                    text: "SEO Local / indexação Google GRÁTIS",
+                    text: "Sua loja aparecendo nas buscas do Google da sua cidade (Grátis)",
                     highlight: false,
                   },
                   {
@@ -375,7 +375,7 @@ export function LandingHome() {
               Plano 2 · Recomendado
             </p>
             <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
-              Domínio .com.br + SEO Google
+              Domínio .com.br + Google da sua cidade
             </h3>
             <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
               R$&nbsp;{PLANO2_HOJE}
@@ -394,7 +394,7 @@ export function LandingHome() {
               {(
                 [
                   {
-                    text: "Entrega Inteligente Flexível: Escolha entre entregadores Uber chamados 100% no automático (pagos pelo próprio cliente no checkout) ou usar sua equipe própria de entrega",
+                    text: "Escolha como você quer entregar seus pedidos: Entrega Automática via Uber (paga pelo cliente) ou sua equipe própria",
                     highlight: true,
                   },
                   {
@@ -406,7 +406,7 @@ export function LandingHome() {
                     highlight: false,
                   },
                   {
-                    text: "SEO Local / indexação Google GRÁTIS",
+                    text: "Sua loja aparecendo nas buscas do Google da sua cidade (Grátis)",
                     highlight: false,
                   },
                   {

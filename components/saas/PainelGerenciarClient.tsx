@@ -435,7 +435,7 @@ export function PainelGerenciarClient() {
       if (!res.ok || !data.url) {
         throw new Error(
           data.error ||
-            "Não foi possível abrir o checkout Stripe. Tente de novo.",
+            "Não foi possível abrir a tela de pagamento. Tente de novo.",
         );
       }
       window.location.href = data.url;
@@ -563,7 +563,11 @@ export function PainelGerenciarClient() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className={`flex flex-wrap items-center gap-2 ${vt.label}`}>
-                <span>{authMode === "demo" ? "Demo" : "Painel"}</span>
+                <span>
+                  {authMode === "demo"
+                    ? "Simulação"
+                    : "Painel da Sua Loja"}
+                </span>
                 <span aria-hidden>·</span>
                 <VitrineLogo size="sm" href={false} className="text-zinc-500" />
               </div>
@@ -1000,40 +1004,40 @@ export function PainelGerenciarClient() {
           />
         ) : null}
 
-        {/* SEO Local — discreet, always-on notice */}
+        {/* Google da cidade — discreet, always-on notice */}
         <section className="rounded-2xl border border-zinc-200/70 bg-[#F8F8FA] px-5 py-4 sm:px-6">
           <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
-            SEO Local
+            Sua loja no Google
           </p>
           <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-600">
-            Ativado automaticamente — sua loja já publica nome, cidade, telefone
-            e cardápio em dados estruturados (Schema.org) para o Google.
+            Sua loja aparecendo nas buscas do Google da sua cidade (Grátis) —
+            nome, cidade, telefone e cardápio já vão automaticamente.
           </p>
           {isActive && isOwnedComBrDomain(current.dominio) ? (
             <div className="mt-3 border-t border-zinc-200/80 pt-3">
               <p className="text-[12px] font-medium text-zinc-700">
-                Google Search Console · domínio .com.br
+                Ferramenta do Google · domínio .com.br
               </p>
               <ol className="mt-2 list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-zinc-500">
                 <li>
-                  Abra{" "}
+                  Abra a{" "}
                   <a
                     href="https://search.google.com/search-console"
                     target="_blank"
                     rel="noreferrer"
                     className="underline underline-offset-2 hover:text-zinc-800"
                   >
-                    Search Console
+                    ferramenta do Google
                   </a>{" "}
-                  e adicione a propriedade{" "}
+                  e adicione o site{" "}
                   <span className="font-mono text-zinc-700">
                     {current.dominio}
                   </span>
                   .
                 </li>
-                <li>Verifique por DNS (Registro.br) ou meta tag HTML.</li>
+                <li>Confirme a propriedade no Registro.br ou no site.</li>
                 <li>
-                  Em Sitemaps, envie{" "}
+                  Envie o mapa do site{" "}
                   <span className="font-mono text-zinc-700">/sitemap.xml</span>{" "}
                   do domínio da plataforma.
                 </li>

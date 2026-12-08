@@ -40,9 +40,9 @@ const MODE_CARDS: {
 }[] = [
   {
     id: "uber_auto",
-    title: "Uber Automático",
+    title: "Entrega Automática via Uber",
     badge: "Recomendado",
-    desc: "Entregador automático após o pagamento. O cliente paga a corrida no checkout.",
+    desc: "Entregador automático após o pagamento. O cliente paga a corrida ao finalizar o pedido.",
     icon: Sparkles,
   },
   {
@@ -53,8 +53,8 @@ const MODE_CARDS: {
   },
   {
     id: "both",
-    title: "Híbrido",
-    desc: "No checkout o cliente escolhe entre entrega da loja ou Uber Direct.",
+    title: "Uber + Entrega Própria (O cliente escolhe)",
+    desc: "Na tela de pagamento o cliente escolhe entre entrega da loja ou Entrega Automática via Uber.",
     icon: Users,
   },
 ];
@@ -122,7 +122,7 @@ export function UberDirectSettingsPanel({
     setMessage(null);
     if (needsUberPickup && (!pickupAddress.trim() || !pickupPhone.trim())) {
       setError(
-        "Para Uber Automático ou Híbrido, informe endereço completo e telefone de coleta.",
+        "Para Entrega Automática via Uber ou Uber + Entrega Própria, informe o Endereço de Retirada da Loja e o telefone.",
       );
       setSaving(false);
       return;
@@ -155,7 +155,7 @@ export function UberDirectSettingsPanel({
       if (data.uber) onSaved?.(data.uber);
       setMessage(
         data.warning ||
-          "Configurações de entrega salvas. Uber Direct roda pela conta central MyStore quando aplicável.",
+          "Configurações de entrega salvas. Entrega Automática via Uber pela conta MyStore quando aplicável.",
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao salvar");
@@ -176,8 +176,8 @@ export function UberDirectSettingsPanel({
             Configurações de Entrega
           </h2>
           <p className="mt-1 max-w-xl text-[13px] text-zinc-500">
-            Entrega Inteligente Flexível — escolha como sua loja entrega. Uber
-            Direct usa a conta central MyStore (sem chaves de API).
+            Escolha como você quer entregar seus pedidos. Entrega Automática via
+            Uber pela conta MyStore — sem configuração técnica.
           </p>
         </div>
       </div>
@@ -223,10 +223,10 @@ export function UberDirectSettingsPanel({
       {needsUberPickup ? (
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <p className="sm:col-span-2 text-[12px] font-medium text-zinc-700">
-            Coleta Uber Direct (pickup)
+            Endereço de Retirada da Loja
           </p>
           <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
-            Nome no pickup
+            Nome da loja para o entregador
             <input
               value={pickupName}
               onChange={(e) => setPickupName(e.target.value)}
@@ -235,7 +235,7 @@ export function UberDirectSettingsPanel({
             />
           </label>
           <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
-            Endereço completo de coleta
+            Endereço de Retirada da Loja
             <input
               value={pickupAddress}
               onChange={(e) => setPickupAddress(e.target.value)}
@@ -244,7 +244,7 @@ export function UberDirectSettingsPanel({
             />
           </label>
           <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
-            Telefone de coleta (+55…)
+            Telefone da loja (+55…)
             <input
               value={pickupPhone}
               onChange={(e) => setPickupPhone(e.target.value)}
