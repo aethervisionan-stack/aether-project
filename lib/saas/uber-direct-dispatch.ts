@@ -25,6 +25,17 @@ export async function triggerUberDirectDispatch(
   if (order.status !== "paid") {
     return { skipped: true, reason: "not_paid" };
   }
+  if (order.delivery_option === "own") {
+    patchSiteOrder(order.id, {
+      fulfillment_status: "awaiting_own_delivery",
+    });
+    return {
+      skipped: true,
+      reason: "own_delivery",
+      fulfillment_status: "awaiting_own_delivery",
+      message: "Aguardando envio próprio",
+    };
+  }
 
   try {
     const supabase = getSupabaseAdmin();
@@ -64,6 +75,7 @@ export async function triggerUberDirectDispatch(
     });
 
     const patch: Partial<SiteOrder> = {
+      delivery_option: order.delivery_option || "uber",
       quote_id: result.quote.quote_id || order.quote_id,
       quote_expires_at:
         result.quote.quote_expires_at || order.quote_expires_at,
@@ -76,6 +88,7 @@ export async function triggerUberDirectDispatch(
       uberDirectStatus: result.delivery.status || order.uberDirectStatus,
       uberTrackingUrl:
         result.delivery.tracking_url || order.uberTrackingUrl,
+      fulfillment_status: result.ok ? "uber_dispatched" : order.fulfillment_status,
     };
     patchSiteOrder(order.id, patch);
 

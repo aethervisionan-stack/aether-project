@@ -56,6 +56,13 @@ import {
   type CatalogAddon,
 } from "@/lib/saas/niche-themes";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
+import {
+  getOwnDeliveryEstimatedMinutes,
+  getOwnDeliveryFeeBrl,
+  offersOwnDelivery,
+  offersUberDelivery,
+  type CheckoutDeliveryOption,
+} from "@/lib/saas/flexible-delivery";
 import { UBER_DEMO_NOTICE } from "@/lib/saas/uber-direct-constants";
 import { UberDirectTracking } from "@/components/saas/UberDirectTracking";
 import { waLink } from "@/components/saas/layouts/shared";
@@ -64,12 +71,18 @@ import { MediaPlaceholder } from "@/components/saas/layouts/placeholders";
 const FRETE_FALLBACK_BRL = 12.9;
 
 function canShowUberFreight(content: ConteudoSite): boolean {
-  if (!content.uber_direct_enabled) return false;
+  if (!offersUberDelivery(content) && !content.uber_direct_enabled) {
+    return false;
+  }
+  if (content.delivery_mode === "own_delivery") return false;
   if (content.uber_direct_mode === "demo") return true;
-  // Production: enabled + pickup; platform uses central Uber env credentials
   return Boolean(
     content.uber_pickup_address?.trim() && content.uber_pickup_phone?.trim(),
   );
+}
+
+function canShowOwnFreight(content: ConteudoSite): boolean {
+  return offersOwnDelivery(content);
 }
 
 type CartLine = {
@@ -186,6 +199,16 @@ export function TransactionPanel({
   const [uberDeliveryId, setUberDeliveryId] = useState<string | null>(null);
   const [uberTrackingUrl, setUberTrackingUrl] = useState<string | null>(null);
   const uberEnabled = canShowUberFreight(content);
+  const ownEnabled = canShowOwnFreight(content);
+  const [deliveryOption, setDeliveryOption] =
+    useState<CheckoutDeliveryOption>(() =>
+      uberEnabled ? "uber" : ownEnabled ? "own" : "uber",
+    );
+
+  useEffect(() => {
+    if (uberEnabled && !ownEnabled) setDeliveryOption("uber");
+    else if (ownEnabled && !uberEnabled) setDeliveryOption("own");
+  }, [uberEnabled, ownEnabled]);
 
   const [svc, setSvc] = useState(content.servicos[0]?.titulo || "");
   const [day, setDay] = useState(() => {
@@ -296,7 +319,11 @@ export function TransactionPanel({
   }, 0);
 
   useEffect(() => {
-    if (!uberEnabled || fulfillment !== "delivery") {
+    if (
+      !uberEnabled ||
+      fulfillment !== "delivery" ||
+      deliveryOption !== "uber"
+    ) {
       setUberFee(null);
       setUberQuoteId(null);
       setUberQuoteExpiresAt(null);
@@ -367,14 +394,18 @@ export function TransactionPanel({
     address,
     uberEnabled,
     fulfillment,
+    deliveryOption,
     site.id,
     content.uber_direct_mode,
     valorProdutos,
   ]);
 
   const freteGratisUnlocked = valorProdutos >= freeDeliveryMin;
+  const ownFeeBrl = getOwnDeliveryFeeBrl(content);
+  const ownEtaMinutes = getOwnDeliveryEstimatedMinutes(content);
   const valorFreteUber =
     uberEnabled &&
+    deliveryOption === "uber" &&
     fulfillment === "delivery" &&
     valorProdutos > 0 &&
     !freteGratisUnlocked
@@ -382,14 +413,28 @@ export function TransactionPanel({
         ? uberFee
         : FRETE_FALLBACK_BRL
       : 0;
+  const valorFreteOwn =
+    ownEnabled &&
+    deliveryOption === "own" &&
+    fulfillment === "delivery" &&
+    valorProdutos > 0 &&
+    !freteGratisUnlocked
+      ? ownFeeBrl
+      : 0;
   const valorFrete99 =
     !uberEnabled &&
+    !ownEnabled &&
     fulfillment === "delivery" &&
     valorProdutos > 0 &&
     !freteGratisUnlocked
       ? FRETE_FALLBACK_BRL
       : 0;
-  const valorFrete = valorFreteUber > 0 ? valorFreteUber : valorFrete99;
+  const valorFrete =
+    valorFreteUber > 0
+      ? valorFreteUber
+      : valorFreteOwn > 0 || (ownEnabled && deliveryOption === "own")
+        ? valorFreteOwn
+        : valorFrete99;
   const total = Number(
     (
       (Number.isFinite(valorProdutos) ? valorProdutos : 0) +
@@ -535,11 +580,28 @@ export function TransactionPanel({
           valorProdutos,
           valorFrete99: valorFrete,
           valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
-          uberQuoteId: uberQuoteId || undefined,
-          quote_id: uberQuoteId || undefined,
-          quote_expires_at: uberQuoteExpiresAt || undefined,
-          uber_fee_cents: uberFeeCents ?? undefined,
-          customer_fee_cents: customerFeeCents ?? undefined,
+          delivery_option:
+            fulfillment === "delivery"
+              ? deliveryOption === "uber" && uberEnabled
+                ? "uber"
+                : ownEnabled
+                  ? "own"
+                  : undefined
+              : undefined,
+          uberQuoteId:
+            deliveryOption === "uber" ? uberQuoteId || undefined : undefined,
+          quote_id:
+            deliveryOption === "uber" ? uberQuoteId || undefined : undefined,
+          quote_expires_at:
+            deliveryOption === "uber"
+              ? uberQuoteExpiresAt || undefined
+              : undefined,
+          uber_fee_cents:
+            deliveryOption === "uber" ? uberFeeCents ?? undefined : undefined,
+          customer_fee_cents:
+            deliveryOption === "uber"
+              ? customerFeeCents ?? undefined
+              : undefined,
           buyer: {
             name: customerName,
             phone: site.whatsapp,
@@ -735,10 +797,26 @@ export function TransactionPanel({
           valorProdutos,
           valorFrete99: valorFrete,
           valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
-          quote_id: uberQuoteId || undefined,
-          quote_expires_at: uberQuoteExpiresAt || undefined,
-          uber_fee_cents: uberFeeCents ?? undefined,
-          customer_fee_cents: customerFeeCents ?? undefined,
+          delivery_option:
+            fulfillment === "delivery"
+              ? deliveryOption === "uber" && uberEnabled
+                ? "uber"
+                : ownEnabled
+                  ? "own"
+                  : undefined
+              : undefined,
+          quote_id:
+            deliveryOption === "uber" ? uberQuoteId || undefined : undefined,
+          quote_expires_at:
+            deliveryOption === "uber"
+              ? uberQuoteExpiresAt || undefined
+              : undefined,
+          uber_fee_cents:
+            deliveryOption === "uber" ? uberFeeCents ?? undefined : undefined,
+          customer_fee_cents:
+            deliveryOption === "uber"
+              ? customerFeeCents ?? undefined
+              : undefined,
           pixPayload: payMethod === "pix" ? pixPayload : undefined,
           lines: lines.map((l) => ({
             product: l.product,
@@ -1561,6 +1639,68 @@ export function TransactionPanel({
                       className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
                     />
                   )}
+                  {fulfillment === "delivery" &&
+                    (uberEnabled || ownEnabled) && (
+                      <div className="grid gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+                          Opção de entrega
+                        </p>
+                        <div
+                          className={`grid gap-2 ${
+                            uberEnabled && ownEnabled
+                              ? "grid-cols-1 sm:grid-cols-2"
+                              : "grid-cols-1"
+                          }`}
+                        >
+                          {ownEnabled ? (
+                            <button
+                              type="button"
+                              onClick={() => setDeliveryOption("own")}
+                              className={`rounded-xl border px-3 py-2.5 text-left ${
+                                deliveryOption === "own"
+                                  ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900"
+                                  : "border-slate-200"
+                              }`}
+                            >
+                              <p className="text-xs font-semibold text-slate-900">
+                                Entrega da loja
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-slate-500">
+                                {ownFeeBrl > 0
+                                  ? formatBRL(ownFeeBrl)
+                                  : "Grátis"}{" "}
+                                · ~{ownEtaMinutes} min
+                              </p>
+                            </button>
+                          ) : null}
+                          {uberEnabled ? (
+                            <button
+                              type="button"
+                              onClick={() => setDeliveryOption("uber")}
+                              className={`rounded-xl border px-3 py-2.5 text-left ${
+                                deliveryOption === "uber"
+                                  ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900"
+                                  : "border-slate-200"
+                              }`}
+                            >
+                              <p className="text-xs font-semibold text-slate-900">
+                                Uber Direct
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-slate-500">
+                                {uberQuoteBusy
+                                  ? "Calculando…"
+                                  : valorFreteUber > 0
+                                    ? formatBRL(valorFreteUber)
+                                    : address.trim().length < 8
+                                      ? "Informe o endereço"
+                                      : formatBRL(FRETE_FALLBACK_BRL)}{" "}
+                                · sob demanda
+                              </p>
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    )}
                   <textarea
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
@@ -1702,20 +1842,28 @@ export function TransactionPanel({
                 <span>{isService ? "Serviços" : "Produtos"}</span>
                 <span>{formatBRL(valorProdutos)}</span>
               </div>
-              {!isService && valorFrete > 0 && (
+              {!isService &&
+                fulfillment === "delivery" &&
+                (valorFrete > 0 ||
+                  (deliveryOption === "own" && ownEnabled)) && (
                 <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
                   <span>
-                    {uberEnabled
+                    {deliveryOption === "uber" && uberEnabled
                       ? uberQuoteBusy
                         ? "Frete Uber Direct…"
                         : "Frete Uber Direct"
-                      : "Frete 99"}
+                      : deliveryOption === "own" && ownEnabled
+                        ? `Entrega da loja (~${ownEtaMinutes} min)`
+                        : "Frete 99"}
                   </span>
-                  <span>{formatBRL(valorFrete)}</span>
+                  <span>
+                    {valorFrete > 0 ? formatBRL(valorFrete) : "Grátis"}
+                  </span>
                 </div>
               )}
               {!isService &&
                 uberEnabled &&
+                deliveryOption === "uber" &&
                 content.uber_direct_mode === "demo" &&
                 fulfillment === "delivery" && (
                   <p className="mb-2 text-[10px] leading-snug text-slate-400">

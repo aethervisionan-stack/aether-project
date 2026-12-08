@@ -11,6 +11,11 @@ import {
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { withContentDefaults } from "@/lib/saas/types";
 import {
+  getOwnDeliveryFeeBrl,
+  offersOwnDelivery,
+  offersUberDelivery,
+} from "@/lib/saas/flexible-delivery";
+import {
   canOfferUberDirectFreight,
   ensureFreshUberQuote,
   storeFromSiteRow,
@@ -118,6 +123,31 @@ export async function POST(request: Request) {
     );
     const address = String(body.address || "").trim();
 
+    const store = storeFromSiteRow(site as Record<string, unknown>);
+    const rawDeliveryOption = String(
+      body.delivery_option || body.deliveryOption || "",
+    )
+      .trim()
+      .toLowerCase();
+    let delivery_option:
+      | "uber"
+      | "own"
+      | undefined =
+      rawDeliveryOption === "uber" || rawDeliveryOption === "own"
+        ? rawDeliveryOption
+        : undefined;
+    if (fulfillment === "delivery" && !delivery_option) {
+      if (offersUberDelivery(store) && !offersOwnDelivery(store)) {
+        delivery_option = "uber";
+      } else if (offersOwnDelivery(store) && !offersUberDelivery(store)) {
+        delivery_option = "own";
+      } else if (canOfferUberDirectFreight(store)) {
+        delivery_option = "uber";
+      } else if (offersOwnDelivery(store)) {
+        delivery_option = "own";
+      }
+    }
+
     let valorFrete99 =
       fulfillment === "delivery"
         ? Math.max(0, Number(body.valorFrete99 ?? body.frete99 ?? 0) || 0)
@@ -134,9 +164,8 @@ export async function POST(request: Request) {
       Number(body.valorFreteUber) || undefined;
 
     // Before creating payment: refresh Uber quote if expired / apply pass-through
-    if (fulfillment === "delivery") {
+    if (fulfillment === "delivery" && delivery_option === "uber") {
       try {
-        const store = storeFromSiteRow(site as Record<string, unknown>);
         if (canOfferUberDirectFreight(store) && address) {
           const quote = await ensureFreshUberQuote(store, {
             dropoffAddress: address,
@@ -157,6 +186,14 @@ export async function POST(request: Request) {
       } catch (err) {
         console.warn("[checkout/loja] uber quote refresh failed", err);
       }
+    } else if (fulfillment === "delivery" && delivery_option === "own") {
+      const ownFee = getOwnDeliveryFeeBrl(store);
+      valorFrete99 = ownFee;
+      valorFreteUber = undefined;
+      quote_id = undefined;
+      quote_expires_at = undefined;
+      uber_fee_cents = undefined;
+      customer_fee_cents = undefined;
     }
 
     const total = Number((valorProdutos + valorFrete99).toFixed(2));
@@ -188,10 +225,13 @@ export async function POST(request: Request) {
           ? Number(valorFreteUber.toFixed(2))
           : Number(valorFrete99.toFixed(2)),
       buyerEmail,
-      quote_id,
-      quote_expires_at,
-      uber_fee_cents,
-      customer_fee_cents,
+      quote_id: delivery_option === "uber" ? quote_id : undefined,
+      quote_expires_at:
+        delivery_option === "uber" ? quote_expires_at : undefined,
+      uber_fee_cents: delivery_option === "uber" ? uber_fee_cents : undefined,
+      customer_fee_cents:
+        delivery_option === "uber" ? customer_fee_cents : undefined,
+      delivery_option,
     };
 
     const order = createSiteOrder(orderInput);
@@ -215,8 +255,11 @@ export async function POST(request: Request) {
       stripeAccountId,
       valorProdutos: orderInput.valorProdutos!,
       valorFrete99: orderInput.valorFrete99!,
-      uberFeeCents: orderInput.uber_fee_cents || uber_fee_cents || 0,
-      quoteId: orderInput.quote_id || quote_id,
+      uberFeeCents:
+        delivery_option === "uber"
+          ? orderInput.uber_fee_cents || uber_fee_cents || 0
+          : 0,
+      quoteId: delivery_option === "uber" ? orderInput.quote_id || quote_id : undefined,
       successUrl,
       cancelUrl,
       customerEmail: buyerEmail || undefined,

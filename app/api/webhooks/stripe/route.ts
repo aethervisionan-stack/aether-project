@@ -113,8 +113,11 @@ async function handlePedidoLojaPaid(
     );
   }
 
-  // Refresh Uber quote before completing payment if expired
-  if (order.fulfillment === "delivery") {
+  // Refresh Uber quote before completing payment if expired (Uber option only)
+  if (
+    order.fulfillment === "delivery" &&
+    order.delivery_option !== "own"
+  ) {
     try {
       const supabase = getSupabaseAdmin();
       const { data: siteRow } = await supabase
@@ -155,8 +158,17 @@ async function handlePedidoLojaPaid(
 
   const origin = new URL(request.url).origin;
   const uberDispatch = await triggerUberDirectDispatch(order.id);
-  const dispatch =
-    (uberDispatch as { ok?: boolean })?.ok
+  const ownDelivery =
+    order.delivery_option === "own" ||
+    (uberDispatch as { reason?: string })?.reason === "own_delivery";
+  const dispatch = ownDelivery
+    ? {
+        skipped: true,
+        reason: "own_delivery",
+        fulfillment_status: "awaiting_own_delivery",
+        message: "Aguardando envio próprio",
+      }
+    : (uberDispatch as { ok?: boolean })?.ok
       ? { skipped: true, reason: "uber_direct", uberDispatch }
       : await dispatch99(origin, order.id);
 

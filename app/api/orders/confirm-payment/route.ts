@@ -106,7 +106,10 @@ export async function POST(request: Request) {
           : "";
     if (orderId && !body.items && !body.lines && !body.cart) {
       const existing = getSiteOrder(orderId);
-      if (existing?.fulfillment === "delivery") {
+      if (
+        existing?.fulfillment === "delivery" &&
+        existing.delivery_option !== "own"
+      ) {
         const refreshed = await refreshUberQuoteBeforePay({
           siteId: existing.siteId,
           address: existing.address,
@@ -136,9 +139,17 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "order_not_found" }, { status: 404 });
       }
       const uberDispatch = await triggerUberDirectDispatch(paid.id);
-      const dispatch99 =
-        (uberDispatch as { ok?: boolean; skipped?: boolean })?.ok ||
-        (uberDispatch as { delivery?: { ok?: boolean } })?.delivery?.ok
+      const ownDelivery =
+        paid.delivery_option === "own" ||
+        (uberDispatch as { reason?: string })?.reason === "own_delivery";
+      const dispatch99 = ownDelivery
+        ? {
+            skipped: true,
+            reason: "own_delivery",
+            message: "Aguardando envio próprio",
+          }
+        : (uberDispatch as { ok?: boolean; skipped?: boolean })?.ok ||
+            (uberDispatch as { delivery?: { ok?: boolean } })?.delivery?.ok
           ? { skipped: true, reason: "uber_direct" }
           : await trigger99Dispatch(request, paid);
       return NextResponse.json({
@@ -203,6 +214,16 @@ export async function POST(request: Request) {
       lines.reduce((sum, l) => sum + l.subtotal, 0);
     const address = String(body.address || "").trim();
 
+    const rawDeliveryOption = String(
+      body.delivery_option || body.deliveryOption || "",
+    )
+      .trim()
+      .toLowerCase();
+    const delivery_option: "uber" | "own" | undefined =
+      rawDeliveryOption === "uber" || rawDeliveryOption === "own"
+        ? rawDeliveryOption
+        : undefined;
+
     let quote_id = String(body.quote_id || body.uberQuoteId || "").trim() || undefined;
     let quote_expires_at =
       String(body.quote_expires_at || body.quoteExpiresAt || "").trim() ||
@@ -214,7 +235,7 @@ export async function POST(request: Request) {
     let valorFreteUber =
       Number(body.valorFreteUber ?? body.valorFrete99 ?? 0) || 0;
 
-    if (fulfillment === "delivery") {
+    if (fulfillment === "delivery" && delivery_option !== "own") {
       const refreshed = await refreshUberQuoteBeforePay({
         siteId,
         address,
@@ -256,19 +277,33 @@ export async function POST(request: Request) {
         typeof body.pixPayload === "string" ? body.pixPayload : undefined,
       valorProdutos: Number(valorProdutos.toFixed(2)),
       valorFrete99: Number(valorFreteUber.toFixed(2)),
-      valorFreteUber: Number(valorFreteUber.toFixed(2)),
-      quote_id,
-      quote_expires_at,
-      uber_fee_cents,
-      customer_fee_cents,
+      valorFreteUber:
+        delivery_option === "own"
+          ? undefined
+          : Number(valorFreteUber.toFixed(2)),
+      quote_id: delivery_option === "own" ? undefined : quote_id,
+      quote_expires_at:
+        delivery_option === "own" ? undefined : quote_expires_at,
+      uber_fee_cents: delivery_option === "own" ? undefined : uber_fee_cents,
+      customer_fee_cents:
+        delivery_option === "own" ? undefined : customer_fee_cents,
+      delivery_option,
     });
 
     // Immediate confirm (local/demo) + webhook-compatible paid state
     const paid = markSiteOrderPaid(order.id);
     const finalOrder = paid ?? order;
     const uberDispatch = await triggerUberDirectDispatch(finalOrder.id);
-    const dispatch99 =
-      (uberDispatch as { ok?: boolean })?.ok
+    const ownDelivery =
+      delivery_option === "own" ||
+      (uberDispatch as { reason?: string })?.reason === "own_delivery";
+    const dispatch99 = ownDelivery
+      ? {
+          skipped: true,
+          reason: "own_delivery",
+          message: "Aguardando envio próprio",
+        }
+      : (uberDispatch as { ok?: boolean })?.ok
         ? { skipped: true, reason: "uber_direct" }
         : await trigger99Dispatch(request, finalOrder);
 
@@ -300,7 +335,10 @@ export async function GET(request: Request) {
     if (!existing) {
       return NextResponse.json({ error: "order_not_found" }, { status: 404 });
     }
-    if (existing.fulfillment === "delivery") {
+    if (
+      existing.fulfillment === "delivery" &&
+      existing.delivery_option !== "own"
+    ) {
       const refreshed = await refreshUberQuoteBeforePay({
         siteId: existing.siteId,
         address: existing.address,
@@ -322,7 +360,19 @@ export async function GET(request: Request) {
     const paid = markSiteOrderPaid(orderId)!;
     const uberDispatch = await triggerUberDirectDispatch(paid.id);
     let dispatch: unknown = null;
-    if (!(uberDispatch as { ok?: boolean })?.ok && paid.fulfillment === "delivery") {
+    if (
+      paid.delivery_option === "own" ||
+      (uberDispatch as { reason?: string })?.reason === "own_delivery"
+    ) {
+      dispatch = {
+        skipped: true,
+        reason: "own_delivery",
+        message: "Aguardando envio próprio",
+      };
+    } else if (
+      !(uberDispatch as { ok?: boolean })?.ok &&
+      paid.fulfillment === "delivery"
+    ) {
       const origin = new URL(request.url).origin;
       try {
         const res = await fetch(`${origin}/api/delivery/99-dispatch`, {

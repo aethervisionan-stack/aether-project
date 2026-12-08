@@ -204,7 +204,7 @@ export type ConteudoSite = {
   background_url: string;
   /** Minimum order value in BRL (0 = no minimum) */
   pedido_minimo: number;
-  /** Uber Direct BYOA — mirrored from sites columns for storefront/painel */
+  /** Uber Direct — mirrored from sites columns for storefront/painel */
   uber_direct_enabled: boolean;
   uber_direct_mode: "demo" | "production";
   uber_customer_id: string;
@@ -224,6 +224,12 @@ export type ConteudoSite = {
   uber_fee_margin_type: "fixed" | "percent";
   /** Min products BRL for free_shipping_above (0 = unset) */
   uber_free_shipping_min_order: number;
+  /** Entrega Inteligente Flexível */
+  delivery_mode: "uber_auto" | "own_delivery" | "both" | "";
+  own_delivery_fee_type: "fixed" | "by_neighborhood" | "free";
+  /** Own delivery fixed fee in cents */
+  own_delivery_fixed_fee: number;
+  own_delivery_estimated_minutes: number;
 };
 
 export type SiteRecord = {
@@ -256,6 +262,10 @@ export type SiteRecord = {
   uber_fee_margin?: number | null;
   uber_fee_margin_type?: "fixed" | "percent" | null;
   uber_free_shipping_min_order?: number | null;
+  delivery_mode?: "uber_auto" | "own_delivery" | "both" | null;
+  own_delivery_fee_type?: "fixed" | "by_neighborhood" | "free" | null;
+  own_delivery_fixed_fee?: number | null;
+  own_delivery_estimated_minutes?: number | null;
 };
 
 export const ESTILOS: EstiloSite[] = [
@@ -879,6 +889,43 @@ export function withContentDefaults(
       );
       if (!Number.isFinite(n) || n <= 0) return 0;
       return Math.round(n * 100) / 100;
+    })(),
+    delivery_mode: (() => {
+      const v = String(
+        (raw as { delivery_mode?: unknown } | null | undefined)
+          ?.delivery_mode || "",
+      )
+        .trim()
+        .toLowerCase();
+      if (v === "uber_auto" || v === "own_delivery" || v === "both") return v;
+      return "" as const;
+    })(),
+    own_delivery_fee_type: (() => {
+      const v = String(
+        (raw as { own_delivery_fee_type?: unknown } | null | undefined)
+          ?.own_delivery_fee_type || "fixed",
+      )
+        .trim()
+        .toLowerCase();
+      if (v === "by_neighborhood" || v === "free") return v;
+      return "fixed" as const;
+    })(),
+    own_delivery_fixed_fee: (() => {
+      const n = Number(
+        (raw as { own_delivery_fixed_fee?: unknown } | null | undefined)
+          ?.own_delivery_fixed_fee,
+      );
+      if (!Number.isFinite(n) || n < 0) return 0;
+      return Math.round(n);
+    })(),
+    own_delivery_estimated_minutes: (() => {
+      const n = Number(
+        (
+          raw as { own_delivery_estimated_minutes?: unknown } | null | undefined
+        )?.own_delivery_estimated_minutes,
+      );
+      if (!Number.isFinite(n) || n <= 0) return 40;
+      return Math.max(5, Math.min(240, Math.round(n)));
     })(),
   };
 }

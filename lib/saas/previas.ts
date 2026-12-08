@@ -1408,10 +1408,15 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       enderecoSugestao: cidade !== "sua cidade" ? cidade : "",
       horarioFuncionamento: "Seg–Sáb · 09h–19h",
       urgenciaTexto: "Prévia demonstrativa — ative para publicar de verdade.",
+      delivery_mode: "both",
+      own_delivery_fee_type: "fixed",
+      own_delivery_fixed_fee: 899,
+      own_delivery_estimated_minutes: 40,
       uber_direct_enabled: true,
       uber_direct_mode: "demo",
       uber_pickup_name: nome,
       uber_pickup_address: cidade !== "sua cidade" ? cidade : "",
+      uber_pickup_phone: "+5511999999999",
       depoimentos: [
         {
           nome: "Cliente local",
@@ -1473,6 +1478,10 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
     hero_photo_url: heroUrl,
     corPrimaria: accentHex,
     corFundo: "#FAFAFA",
+    delivery_mode: "both" as const,
+    own_delivery_fee_type: "fixed" as const,
+    own_delivery_fixed_fee: 899,
+    own_delivery_estimated_minutes: 40,
     uber_direct_enabled: true,
     uber_direct_mode: "demo" as const,
   } as ConteudoSite & {

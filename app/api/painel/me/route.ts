@@ -46,6 +46,10 @@ function mapSite(row: Record<string, unknown>): SiteRecord {
     uber_pickup_address: store.uber_pickup_address,
     uber_pickup_phone: store.uber_pickup_phone,
     uber_pickup_name: store.uber_pickup_name,
+    delivery_mode: (conteudo.delivery_mode || null) as SiteRecord["delivery_mode"],
+    own_delivery_fee_type: conteudo.own_delivery_fee_type,
+    own_delivery_fixed_fee: conteudo.own_delivery_fixed_fee,
+    own_delivery_estimated_minutes: conteudo.own_delivery_estimated_minutes,
     conteudo_json: conteudo,
   };
 }

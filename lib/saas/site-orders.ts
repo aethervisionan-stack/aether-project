@@ -47,6 +47,15 @@ export type SiteOrder = {
   uber_fee_cents?: number;
   /** Customer-facing Uber fee in cents after pass-through */
   customer_fee_cents?: number;
+  /** Customer choice at checkout when hybrid / single mode */
+  delivery_option?: "uber" | "own";
+  /** Lojista fulfillment: own riders wait here after pay */
+  fulfillment_status?:
+    | "awaiting_own_delivery"
+    | "uber_dispatched"
+    | "out_for_delivery"
+    | "delivered"
+    | string;
 };
 
 export type CreateSiteOrderInput = {
@@ -72,6 +81,8 @@ export type CreateSiteOrderInput = {
   quote_expires_at?: string;
   uber_fee_cents?: number;
   customer_fee_cents?: number;
+  delivery_option?: "uber" | "own";
+  fulfillment_status?: SiteOrder["fulfillment_status"];
 };
 
 const g = globalThis as typeof globalThis & {
@@ -113,6 +124,11 @@ export function buildOwnerTicket(order: Omit<SiteOrder, "ticketMessage">): strin
     `*Modalidade:* ${fulfillmentLabel}\n`;
   if (order.fulfillment === "delivery") {
     msg += `*Endereço:* ${order.address || "—"}\n`;
+    if (order.delivery_option === "uber") {
+      msg += `*Entrega:* Uber Direct\n`;
+    } else if (order.delivery_option === "own") {
+      msg += `*Entrega:* Própria (lojista)\n`;
+    }
   }
   msg +=
     `\n*Itens:*\n${itemsText}\n\n` +
@@ -122,11 +138,17 @@ export function buildOwnerTicket(order: Omit<SiteOrder, "ticketMessage">): strin
   if (order.payMethod === "pix" && order.pixPayload) {
     msg += `\n*Pix copia-e-cola:*\n${order.pixPayload}\n`;
   }
+  const awaitingOwn =
+    order.status === "paid" &&
+    (order.fulfillment_status === "awaiting_own_delivery" ||
+      order.delivery_option === "own");
   msg +=
     `━━━━━━━━━━━━━━\n` +
-    (order.status === "paid"
-      ? "Produzir agora e avisar o cliente."
-      : "Aguardando confirmação de pagamento.");
+    (awaitingOwn
+      ? "Aguardando envio próprio."
+      : order.status === "paid"
+        ? "Produzir agora e avisar o cliente."
+        : "Aguardando confirmação de pagamento.");
   return msg;
 }
 
@@ -164,6 +186,8 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     quote_expires_at: input.quote_expires_at,
     uber_fee_cents: input.uber_fee_cents,
     customer_fee_cents: input.customer_fee_cents,
+    delivery_option: input.delivery_option,
+    fulfillment_status: input.fulfillment_status,
     createdAt: new Date().toISOString(),
   };
   const order: SiteOrder = {

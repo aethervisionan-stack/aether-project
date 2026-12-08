@@ -147,7 +147,14 @@ export function SiteGeneratorForm() {
   const [lojistaCpfCnpj, setLojistaCpfCnpj] = useState("");
   const [lojistaRazaoSocial, setLojistaRazaoSocial] = useState("");
   const [lojistaEmail, setLojistaEmail] = useState("");
-  const [uberDirectOptIn, setUberDirectOptIn] = useState(false);
+  const [deliveryMode, setDeliveryMode] = useState<
+    "uber_auto" | "own_delivery" | "both" | ""
+  >("uber_auto");
+  const [ownFeeType, setOwnFeeType] = useState<
+    "fixed" | "by_neighborhood" | "free"
+  >("fixed");
+  const [ownFeeBrl, setOwnFeeBrl] = useState("8.99");
+  const [ownEta, setOwnEta] = useState("40");
   const [uberPickupAddress, setUberPickupAddress] = useState("");
   const [uberPickupPhone, setUberPickupPhone] = useState("");
   const [categories, setCategories] = useState<string[]>([
@@ -495,14 +502,28 @@ export function SiteGeneratorForm() {
       form.set("lojistaCpfCnpj", lojistaCpfCnpj.replace(/\D+/g, ""));
       form.set("lojistaRazaoSocial", lojistaRazaoSocial.trim());
       form.set("lojistaEmail", lojistaEmail.trim().toLowerCase());
-      form.set("uberDirectOptIn", uberDirectOptIn ? "1" : "0");
+      form.set("delivery_mode", deliveryMode || "uber_auto");
+      form.set(
+        "uberDirectOptIn",
+        deliveryMode === "uber_auto" || deliveryMode === "both" ? "1" : "0",
+      );
+      form.set("own_delivery_fee_type", ownFeeType);
+      form.set(
+        "own_delivery_fixed_fee",
+        String(Math.round((Number(ownFeeBrl) || 0) * 100)),
+      );
+      form.set("own_delivery_estimated_minutes", ownEta || "40");
       form.set(
         "uber_pickup_address",
-        uberDirectOptIn ? uberPickupAddress.trim() : "",
+        deliveryMode === "uber_auto" || deliveryMode === "both"
+          ? uberPickupAddress.trim()
+          : "",
       );
       form.set(
         "uber_pickup_phone",
-        uberDirectOptIn ? uberPickupPhone.trim() : "",
+        deliveryMode === "uber_auto" || deliveryMode === "both"
+          ? uberPickupPhone.trim()
+          : "",
       );
       form.set("tokenGateway", "");
       form.set("tokenWhatsappApi", "");
@@ -610,18 +631,41 @@ export function SiteGeneratorForm() {
         modoPrincipal === "loja" ? lojistaEmail.trim().toLowerCase() : "",
       );
       form.set(
+        "delivery_mode",
+        modoPrincipal === "loja" ? deliveryMode || "uber_auto" : "",
+      );
+      form.set(
         "uberDirectOptIn",
-        modoPrincipal === "loja" && uberDirectOptIn ? "1" : "0",
+        modoPrincipal === "loja" &&
+          (deliveryMode === "uber_auto" || deliveryMode === "both")
+          ? "1"
+          : "0",
+      );
+      form.set(
+        "own_delivery_fee_type",
+        modoPrincipal === "loja" ? ownFeeType : "fixed",
+      );
+      form.set(
+        "own_delivery_fixed_fee",
+        modoPrincipal === "loja"
+          ? String(Math.round((Number(ownFeeBrl) || 0) * 100))
+          : "0",
+      );
+      form.set(
+        "own_delivery_estimated_minutes",
+        modoPrincipal === "loja" ? ownEta || "40" : "40",
       );
       form.set(
         "uber_pickup_address",
-        modoPrincipal === "loja" && uberDirectOptIn
+        modoPrincipal === "loja" &&
+          (deliveryMode === "uber_auto" || deliveryMode === "both")
           ? uberPickupAddress.trim()
           : "",
       );
       form.set(
         "uber_pickup_phone",
-        modoPrincipal === "loja" && uberDirectOptIn
+        modoPrincipal === "loja" &&
+          (deliveryMode === "uber_auto" || deliveryMode === "both")
           ? uberPickupPhone.trim()
           : "",
       );
@@ -1975,25 +2019,55 @@ export function SiteGeneratorForm() {
                     </AjudaLabel>
                   </p>
                   <div className="mt-4 border-t border-zinc-200/80 pt-4">
-                    <label className="flex cursor-pointer items-start gap-2.5 text-sm font-semibold text-zinc-900">
-                      <input
-                        type="checkbox"
-                        checked={uberDirectOptIn}
-                        onChange={(e) => setUberDirectOptIn(e.target.checked)}
-                        className="mt-0.5 size-4 rounded border-zinc-300"
-                        disabled={loading}
-                      />
-                      <span>
-                        <AjudaLabel texto={AJUDA.uberDirect} light>
-                          Ativar Entregas Sob Demanda (Uber Direct)
-                        </AjudaLabel>
-                      </span>
-                    </label>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
-                      Entrega sob demanda via conta central MyStore — sem criar
-                      conta Uber nem colar chaves de API.
+                    <p className="text-sm font-semibold text-zinc-900">
+                      <AjudaLabel texto={AJUDA.uberDirect} light>
+                        Configurações de Entrega
+                      </AjudaLabel>
                     </p>
-                    {uberDirectOptIn ? (
+                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                      Entrega Inteligente Flexível. Uber Direct usa a conta
+                      central MyStore — sem chaves de API.
+                    </p>
+                    <div className="mt-3 grid gap-2">
+                      {(
+                        [
+                          [
+                            "uber_auto",
+                            "Uber Automático",
+                            "Recomendado · corrida no checkout",
+                          ],
+                          [
+                            "own_delivery",
+                            "Entrega Própria",
+                            "Seus entregadores · taxa + ETA",
+                          ],
+                          [
+                            "both",
+                            "Híbrido",
+                            "Cliente escolhe no checkout",
+                          ],
+                        ] as const
+                      ).map(([id, title, desc]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          disabled={loading}
+                          onClick={() => setDeliveryMode(id)}
+                          className={`rounded-xl border px-3 py-2.5 text-left ${
+                            deliveryMode === id
+                              ? "border-zinc-900 bg-white ring-1 ring-zinc-900"
+                              : "border-zinc-200 bg-white/70"
+                          }`}
+                        >
+                          <p className="text-sm font-semibold text-zinc-900">
+                            {title}
+                          </p>
+                          <p className="text-[11px] text-zinc-500">{desc}</p>
+                        </button>
+                      ))}
+                    </div>
+                    {(deliveryMode === "uber_auto" ||
+                      deliveryMode === "both") && (
                       <div className="mt-3 grid gap-2">
                         <input
                           value={uberPickupAddress}
@@ -2014,7 +2088,47 @@ export function SiteGeneratorForm() {
                           required
                         />
                       </div>
-                    ) : null}
+                    )}
+                    {(deliveryMode === "own_delivery" ||
+                      deliveryMode === "both") && (
+                      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                        <select
+                          value={ownFeeType}
+                          onChange={(e) =>
+                            setOwnFeeType(
+                              e.target.value as
+                                | "fixed"
+                                | "by_neighborhood"
+                                | "free",
+                            )
+                          }
+                          className="wiz-input sm:col-span-1"
+                          disabled={loading}
+                        >
+                          <option value="fixed">Taxa fixa</option>
+                          <option value="by_neighborhood">Por bairro</option>
+                          <option value="free">Grátis</option>
+                        </select>
+                        {ownFeeType !== "free" ? (
+                          <input
+                            value={ownFeeBrl}
+                            onChange={(e) => setOwnFeeBrl(e.target.value)}
+                            placeholder="Taxa R$"
+                            className="wiz-input"
+                            disabled={loading}
+                            inputMode="decimal"
+                          />
+                        ) : null}
+                        <input
+                          value={ownEta}
+                          onChange={(e) => setOwnEta(e.target.value)}
+                          placeholder="ETA min"
+                          className="wiz-input"
+                          disabled={loading}
+                          inputMode="numeric"
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <Field label="CPF ou CNPJ">

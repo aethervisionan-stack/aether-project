@@ -49,6 +49,10 @@ export type UberDirectStore = {
   uber_fee_margin?: number | string | null;
   uber_fee_margin_type?: UberFeeMarginType | string | null;
   uber_free_shipping_min_order?: number | string | null;
+  delivery_mode?: "uber_auto" | "own_delivery" | "both" | string | null;
+  own_delivery_fee_type?: "fixed" | "by_neighborhood" | "free" | string | null;
+  own_delivery_fixed_fee?: number | string | null;
+  own_delivery_estimated_minutes?: number | string | null;
   conteudo_json?: Record<string, unknown> | null;
 };
 
@@ -247,7 +251,14 @@ export function hasUberPickupReady(store: UberDirectStore): boolean {
 
 /** Checkout may show Uber Direct freight. */
 export function canOfferUberDirectFreight(store: UberDirectStore): boolean {
-  if (!isUberDirectEnabled(store)) return false;
+  const deliveryMode = str(store.delivery_mode).toLowerCase()
+    || fromContent(store, "delivery_mode").toLowerCase();
+  if (deliveryMode === "own_delivery") return false;
+  if (deliveryMode === "uber_auto" || deliveryMode === "both") {
+    /* ok */
+  } else if (!isUberDirectEnabled(store)) {
+    return false;
+  }
   const mode = resolveUberDirectMode(store);
   if (mode === "demo") return true;
   return hasCentralUberCredentials() && hasUberPickupReady(store);
@@ -1093,6 +1104,24 @@ export function storeFromSiteRow(
         : conteudo.uber_free_shipping_min_order != null
           ? Number(conteudo.uber_free_shipping_min_order)
           : null,
+    delivery_mode:
+      str(row.delivery_mode) || str(conteudo.delivery_mode) || null,
+    own_delivery_fee_type:
+      str(row.own_delivery_fee_type) ||
+      str(conteudo.own_delivery_fee_type) ||
+      "fixed",
+    own_delivery_fixed_fee:
+      row.own_delivery_fixed_fee != null
+        ? Number(row.own_delivery_fixed_fee)
+        : conteudo.own_delivery_fixed_fee != null
+          ? Number(conteudo.own_delivery_fixed_fee)
+          : 0,
+    own_delivery_estimated_minutes:
+      row.own_delivery_estimated_minutes != null
+        ? Number(row.own_delivery_estimated_minutes)
+        : conteudo.own_delivery_estimated_minutes != null
+          ? Number(conteudo.own_delivery_estimated_minutes)
+          : 40,
     conteudo_json: conteudo,
   };
 }

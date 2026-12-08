@@ -965,6 +965,12 @@ export function PainelGerenciarClient() {
                     uber_pickup_address: uber.uber_pickup_address,
                     uber_pickup_phone: uber.uber_pickup_phone,
                     uber_pickup_name: uber.uber_pickup_name,
+                    delivery_mode: uber.delivery_mode || "",
+                    own_delivery_fee_type:
+                      uber.own_delivery_fee_type || "fixed",
+                    own_delivery_fixed_fee: uber.own_delivery_fixed_fee || 0,
+                    own_delivery_estimated_minutes:
+                      uber.own_delivery_estimated_minutes || 40,
                     uber_customer_id: "",
                     uber_client_id: "",
                     uber_client_secret: "",
@@ -979,6 +985,11 @@ export function PainelGerenciarClient() {
                   uber_pickup_address: uber.uber_pickup_address,
                   uber_pickup_phone: uber.uber_pickup_phone,
                   uber_pickup_name: uber.uber_pickup_name,
+                  delivery_mode: uber.delivery_mode || null,
+                  own_delivery_fee_type: uber.own_delivery_fee_type || "fixed",
+                  own_delivery_fixed_fee: uber.own_delivery_fixed_fee || 0,
+                  own_delivery_estimated_minutes:
+                    uber.own_delivery_estimated_minutes || 40,
                 };
                 setSites((list) =>
                   list.map((s) => (s.id === next.id ? next : s)),

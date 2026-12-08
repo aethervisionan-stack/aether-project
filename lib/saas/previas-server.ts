@@ -192,10 +192,15 @@ export async function createPreviaRapida(opts: {
     setup_fee: pricing.setupFee,
     custom_monthly_price: pricing.customMonthlyPrice,
     first_month_price: pricing.firstMonthPrice,
+    delivery_mode: "both",
+    own_delivery_fee_type: "fixed",
+    own_delivery_fixed_fee: 899,
+    own_delivery_estimated_minutes: 40,
     uber_direct_enabled: true,
     uber_direct_mode: "demo",
     uber_pickup_name: nomeEmpresa,
     uber_pickup_address: built.cidade || null,
+    uber_pickup_phone: "+5511999999999",
   };
 
   // Soft affiliate (no table) still gets preview rows; affiliateId stays in JSON.
@@ -228,6 +233,11 @@ export async function createPreviaRapida(opts: {
         uber_direct_mode: _um,
         uber_pickup_name: _upn,
         uber_pickup_address: _upa,
+        uber_pickup_phone: _upp,
+        delivery_mode: _dm,
+        own_delivery_fee_type: _oft,
+        own_delivery_fixed_fee: _off,
+        own_delivery_estimated_minutes: _oem,
         ...withoutCols
       } = baseInsert;
       void _dt;
@@ -237,6 +247,11 @@ export async function createPreviaRapida(opts: {
       void _ue;
       void _um;
       void _upn;
+      void _upp;
+      void _dm;
+      void _oft;
+      void _off;
+      void _oem;
       void _upa;
       const retry = await supabase
         .from("sites")

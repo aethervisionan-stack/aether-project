@@ -1,5 +1,15 @@
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 import {
+  getOwnDeliveryEstimatedMinutes,
+  getOwnDeliveryFixedFeeCents,
+  offersOwnDelivery,
+  offersUberDelivery,
+  resolveDeliveryMode,
+  resolveOwnDeliveryFeeType,
+  type OwnDeliveryFeeType,
+  type StoreDeliveryMode,
+} from "@/lib/saas/flexible-delivery";
+import {
   canOfferUberDirectFreight,
   getUberFeeMargin,
   getUberFeeMarginType,
@@ -30,14 +40,21 @@ export type UberPublicFields = {
   uber_customer_id: string;
   uber_client_id: string;
   uber_client_secret: string;
+  delivery_mode: StoreDeliveryMode | "";
+  own_delivery_fee_type: OwnDeliveryFeeType;
+  own_delivery_fixed_fee: number;
+  own_delivery_estimated_minutes: number;
+  offers_uber: boolean;
+  offers_own: boolean;
 };
 
 /** Strip secrets — central model never returns API keys to the browser. */
 export function publicUberFieldsFromStore(
   store: UberDirectStore,
 ): UberPublicFields {
+  const mode = resolveDeliveryMode(store);
   return {
-    uber_direct_enabled: isUberDirectEnabled(store),
+    uber_direct_enabled: isUberDirectEnabled(store) || offersUberDelivery(store),
     uber_direct_mode: resolveUberDirectMode(store),
     uber_pickup_address: String(store.uber_pickup_address || "").trim(),
     uber_pickup_phone: String(store.uber_pickup_phone || "").trim(),
@@ -51,6 +68,12 @@ export function publicUberFieldsFromStore(
     uber_customer_id: "",
     uber_client_id: "",
     uber_client_secret: "",
+    delivery_mode: mode || "",
+    own_delivery_fee_type: resolveOwnDeliveryFeeType(store),
+    own_delivery_fixed_fee: getOwnDeliveryFixedFeeCents(store),
+    own_delivery_estimated_minutes: getOwnDeliveryEstimatedMinutes(store),
+    offers_uber: offersUberDelivery(store),
+    offers_own: offersOwnDelivery(store),
   };
 }
 
@@ -73,6 +96,10 @@ export function mergeUberIntoConteudo(
     uber_fee_margin: pub.uber_fee_margin,
     uber_fee_margin_type: pub.uber_fee_margin_type,
     uber_free_shipping_min_order: pub.uber_free_shipping_min_order,
+    delivery_mode: pub.delivery_mode,
+    own_delivery_fee_type: pub.own_delivery_fee_type,
+    own_delivery_fixed_fee: pub.own_delivery_fixed_fee,
+    own_delivery_estimated_minutes: pub.own_delivery_estimated_minutes,
   };
 }
 
@@ -112,6 +139,10 @@ export function siteRecordWithUber(row: Record<string, unknown>): SiteRecord {
     uber_fee_margin: pub.uber_fee_margin,
     uber_fee_margin_type: pub.uber_fee_margin_type,
     uber_free_shipping_min_order: pub.uber_free_shipping_min_order,
+    delivery_mode: pub.delivery_mode || null,
+    own_delivery_fee_type: pub.own_delivery_fee_type,
+    own_delivery_fixed_fee: pub.own_delivery_fixed_fee,
+    own_delivery_estimated_minutes: pub.own_delivery_estimated_minutes,
     conteudo_json: content,
   };
 }

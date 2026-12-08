@@ -5,6 +5,12 @@ import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 import { publicUberFieldsFromStore } from "@/lib/saas/uber-direct-public";
 import {
+  parseDeliveryMode,
+  parseOwnFeeType,
+  syncUberEnabledFromMode,
+  type StoreDeliveryMode,
+} from "@/lib/saas/flexible-delivery";
+import {
   hasCentralUberCredentials,
   resolveUberDirectMode,
   storeFromSiteRow,
@@ -143,16 +149,63 @@ export async function POST(request: Request) {
     }
 
     const current = storeFromSiteRow(existing as Record<string, unknown>);
-    const enabled =
-      body.uber_direct_enabled === true ||
-      body.uber_direct_enabled === "true" ||
-      body.uber_direct_enabled === 1;
+
+    let deliveryMode: StoreDeliveryMode | null = parseDeliveryMode(
+      body.delivery_mode,
+    );
+    if (!deliveryMode) {
+      // Legacy toggle → map to uber_auto / clear
+      const legacyEnabled =
+        body.uber_direct_enabled === true ||
+        body.uber_direct_enabled === "true" ||
+        body.uber_direct_enabled === 1;
+      if (body.uber_direct_enabled != null) {
+        deliveryMode = legacyEnabled ? "uber_auto" : null;
+      } else {
+        deliveryMode = parseDeliveryMode(current.delivery_mode) ||
+          (current.uber_direct_enabled ? "uber_auto" : null);
+      }
+    }
+
+    const enabled = syncUberEnabledFromMode(deliveryMode);
+    const ownFeeType = parseOwnFeeType(
+      body.own_delivery_fee_type ?? current.own_delivery_fee_type,
+    );
+    const ownFeeCents = Math.max(
+      0,
+      Math.round(
+        Number(
+          body.own_delivery_fixed_fee ?? current.own_delivery_fixed_fee ?? 0,
+        ) || 0,
+      ),
+    );
+    const ownEta = Math.max(
+      5,
+      Math.min(
+        240,
+        Math.round(
+          Number(
+            body.own_delivery_estimated_minutes ??
+              current.own_delivery_estimated_minutes ??
+              40,
+          ) || 40,
+        ),
+      ),
+    );
 
     const pickupAddress = String(
-      body.uber_pickup_address ?? current.uber_pickup_address ?? "",
+      body.uber_pickup_address ??
+        body.pickup_address ??
+        current.uber_pickup_address ??
+        "",
     ).trim();
     const pickupPhone = sanitizePhone(
-      String(body.uber_pickup_phone ?? current.uber_pickup_phone ?? ""),
+      String(
+        body.uber_pickup_phone ??
+          body.pickup_phone ??
+          current.uber_pickup_phone ??
+          "",
+      ),
     );
     const pickupName = String(
       body.uber_pickup_name ??
@@ -165,7 +218,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Informe endereço completo e telefone de coleta para ativar o Uber Direct.",
+            "Informe endereço completo e telefone de coleta para Uber Automático ou Híbrido.",
         },
         { status: 400 },
       );
@@ -191,12 +244,15 @@ export async function POST(request: Request) {
 
     const nextContent: ConteudoSite = {
       ...content,
+      delivery_mode: deliveryMode || "",
+      own_delivery_fee_type: ownFeeType,
+      own_delivery_fixed_fee: ownFeeCents,
+      own_delivery_estimated_minutes: ownEta,
       uber_direct_enabled: enabled,
       uber_direct_mode: mode,
       uber_pickup_address: pickupAddress,
       uber_pickup_phone: pickupPhone,
       uber_pickup_name: pickupName,
-      // Clear any legacy per-store secrets from JSON (unused in central model)
       uber_customer_id: "",
       uber_client_id: "",
       uber_client_secret: "",
@@ -204,6 +260,10 @@ export async function POST(request: Request) {
     };
 
     const patch: Record<string, unknown> = {
+      delivery_mode: deliveryMode,
+      own_delivery_fee_type: ownFeeType,
+      own_delivery_fixed_fee: ownFeeCents,
+      own_delivery_estimated_minutes: ownEta,
       uber_direct_enabled: enabled,
       uber_direct_mode: mode,
       uber_pickup_address: pickupAddress || null,

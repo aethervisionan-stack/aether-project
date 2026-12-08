@@ -124,15 +124,47 @@ export async function POST(request: Request) {
     );
     const tokenGateway = String(form.get("tokenGateway") || "").trim();
     const tokenWhatsappApi = String(form.get("tokenWhatsappApi") || "").trim();
-    const uberDirectOptIn =
-      String(form.get("uberDirectOptIn") || "") === "1" ||
-      String(form.get("uberDirectOptIn") || "") === "true";
+    const deliveryModeRaw = String(form.get("delivery_mode") || "")
+      .trim()
+      .toLowerCase();
+    const deliveryMode: "uber_auto" | "own_delivery" | "both" | null =
+      deliveryModeRaw === "uber_auto" ||
+      deliveryModeRaw === "own_delivery" ||
+      deliveryModeRaw === "both"
+        ? deliveryModeRaw
+        : String(form.get("uberDirectOptIn") || "") === "1" ||
+            String(form.get("uberDirectOptIn") || "") === "true"
+          ? "uber_auto"
+          : null;
     const uberPickupAddress = String(
-      form.get("uber_pickup_address") || "",
+      form.get("uber_pickup_address") ||
+        form.get("pickup_address") ||
+        "",
     ).trim();
-    const uberPickupPhone = String(form.get("uber_pickup_phone") || "").trim();
+    const uberPickupPhone = String(
+      form.get("uber_pickup_phone") || form.get("pickup_phone") || "",
+    ).trim();
+    const ownFeeTypeRaw = String(form.get("own_delivery_fee_type") || "fixed")
+      .trim()
+      .toLowerCase();
+    const ownFeeType: "fixed" | "by_neighborhood" | "free" =
+      ownFeeTypeRaw === "by_neighborhood" || ownFeeTypeRaw === "free"
+        ? ownFeeTypeRaw
+        : "fixed";
+    const ownFeeCents = Math.max(
+      0,
+      Math.round(Number(form.get("own_delivery_fixed_fee") || 899) || 899),
+    );
+    const ownEta = Math.max(
+      5,
+      Math.min(
+        240,
+        Math.round(Number(form.get("own_delivery_estimated_minutes") || 40) || 40),
+      ),
+    );
     const uberEnabled =
-      uberDirectOptIn && Boolean(uberPickupAddress && uberPickupPhone);
+      (deliveryMode === "uber_auto" || deliveryMode === "both") &&
+      Boolean(uberPickupAddress && uberPickupPhone);
 
     let modulosParsed: unknown = [];
     let recursosParsed: unknown = [];
@@ -435,6 +467,14 @@ export async function POST(request: Request) {
           : "",
       tokenGateway: modoPrincipal === "loja" ? tokenGateway : "",
       tokenWhatsappApi: modoPrincipal === "loja" ? tokenWhatsappApi : "",
+      delivery_mode: (modoPrincipal === "loja" && deliveryMode
+        ? deliveryMode
+        : "") as "" | "uber_auto" | "own_delivery" | "both",
+      own_delivery_fee_type: (modoPrincipal === "loja"
+        ? ownFeeType
+        : "fixed") as "fixed" | "by_neighborhood" | "free",
+      own_delivery_fixed_fee: modoPrincipal === "loja" ? ownFeeCents : 0,
+      own_delivery_estimated_minutes: modoPrincipal === "loja" ? ownEta : 40,
       uber_direct_enabled: modoPrincipal === "loja" ? uberEnabled : false,
       uber_direct_mode: "production" as const,
       uber_customer_id: "",
@@ -543,6 +583,11 @@ export async function POST(request: Request) {
       conteudo_json: conteudoOwned,
       imagens_urls: imagensUrls,
       status_pagamento: "pendente",
+      delivery_mode: conteudoOwned.delivery_mode || null,
+      own_delivery_fee_type: conteudoOwned.own_delivery_fee_type || "fixed",
+      own_delivery_fixed_fee: conteudoOwned.own_delivery_fixed_fee || 0,
+      own_delivery_estimated_minutes:
+        conteudoOwned.own_delivery_estimated_minutes || 40,
       uber_direct_enabled: conteudoOwned.uber_direct_enabled,
       uber_direct_mode: conteudoOwned.uber_direct_mode,
       uber_pickup_address: conteudoOwned.uber_pickup_address || null,
@@ -585,6 +630,10 @@ export async function POST(request: Request) {
         uber_pickup_address: _upa,
         uber_pickup_phone: _upp,
         uber_pickup_name: _upn,
+        delivery_mode: _dm,
+        own_delivery_fee_type: _oft,
+        own_delivery_fixed_fee: _off,
+        own_delivery_estimated_minutes: _oem,
         ...withoutUber
       } = baseInsert;
       void _ue;
@@ -592,6 +641,10 @@ export async function POST(request: Request) {
       void _upa;
       void _upp;
       void _upn;
+      void _dm;
+      void _oft;
+      void _off;
+      void _oem;
       ({ data, error } = await supabase
         .from("sites")
         .insert(withoutUber)
