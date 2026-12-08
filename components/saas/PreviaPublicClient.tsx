@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CalendarDays,
   MessageCircle,
   Minus,
   Plus,
@@ -11,6 +12,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { VitrineLogo } from "@/components/VitrineLogo";
+import { AppointmentBookingModal } from "@/components/saas/AppointmentBookingModal";
 import {
   FreeDeliveryProgress,
   LiveOrderToast,
@@ -42,8 +44,11 @@ import {
 } from "@/lib/saas/afiliados";
 import { formatBRL } from "@/lib/saas/commerce";
 import {
+  isManualServiceNiche,
+  SERVICE_BOOKING_COPY,
+} from "@/lib/saas/manual-service";
+import {
   getNichePhotoPack,
-  isBeautyServiceNiche,
   matchExactDishPhoto,
   nichePhotoFallback,
   NICHE_PHOTO_PLACEHOLDER,
@@ -131,6 +136,8 @@ export function PreviaPublicClient({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [addedId, setAddedId] = useState<string | null>(null);
   const [cartPulse, setCartPulse] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [bookingSeed, setBookingSeed] = useState<CartLine[] | null>(null);
   const [detailItem, setDetailItem] = useState<CatalogItem | null>(null);
   const [detailIndex, setDetailIndex] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -226,7 +233,7 @@ export function PreviaPublicClient({
   const nichoKey = String(content.nicho || "restaurante");
   const photoPack = getNichePhotoPack(nichoKey);
   const nicheTheme = getNicheTheme(nichoKey);
-  const isBeauty = isBeautyServiceNiche(nichoKey);
+  const isService = isManualServiceNiche(nichoKey);
   const accent =
     String(content.corPrimaria || "").trim() ||
     nicheTheme.primary ||
@@ -386,6 +393,32 @@ export function PreviaPublicClient({
     window.setTimeout(() => setAddedId(null), 900);
   }
 
+  function openBooking(lines?: CartLine[]) {
+    const seed =
+      lines && lines.length > 0
+        ? lines
+        : cart.length > 0
+          ? cart
+          : null;
+    if (!seed || seed.length === 0) {
+      setCartOpen(true);
+      return;
+    }
+    setBookingSeed(seed);
+    setBookingOpen(true);
+  }
+
+  function scheduleItem(item: CatalogItem) {
+    const line: CartLine = {
+      id: item.id,
+      nome: item.nome,
+      preco: item.preco,
+      qty: 1,
+    };
+    addToCart(item);
+    openBooking([line]);
+  }
+
   function changeQty(id: string, delta: number) {
     setCart((prev) =>
       prev
@@ -480,7 +513,7 @@ export function PreviaPublicClient({
         cidade={cidadeLabel !== "sua cidade" ? cidadeLabel : null}
         subheadline={
           content.subheadline ||
-          (isBeauty
+          (isService
             ? "Tabela de serviços pronta — agende direto no WhatsApp."
             : "Cardápio digital pronto — peça direto no Pix, sem taxa de aplicativo.")
         }
@@ -489,6 +522,7 @@ export function PreviaPublicClient({
         heroVideoUrl={heroVideoUrl}
         logoUrl={logoUrl || null}
         nicheLabel={photoPack.label}
+        serviceMode={isService}
         topRightSlot={null}
       />
 
@@ -528,14 +562,14 @@ export function PreviaPublicClient({
           <div>
             <h2 className="font-[family-name:var(--font-vt-display)] text-[1.35rem] font-semibold tracking-tight text-[#18181B]">
               {activeCat === "Todas"
-                ? isBeauty
-                  ? "Tabela de Serviços"
+                ? isService
+                  ? SERVICE_BOOKING_COPY.catalogTitle
                   : "Cardápio irresistível"
                 : activeCat}
             </h2>
             <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-500">
-              {isBeauty
-                ? "Toque em Agendar · finalize no WhatsApp."
+              {isService
+                ? SERVICE_BOOKING_COPY.catalogHint
                 : "Toque em Adicionar · finalize no Pix ou WhatsApp."}
             </p>
           </div>
@@ -544,8 +578,12 @@ export function PreviaPublicClient({
             onClick={() => setCartOpen(true)}
             className={`relative inline-flex h-11 items-center gap-2 rounded-xl border border-zinc-200/80 bg-white px-3 text-[13px] font-semibold text-[#18181B] shadow-sm transition hover:bg-zinc-50 ${cartPulseClass(cartPulse)}`}
           >
-            <ShoppingBag className="size-4" strokeWidth={1.75} aria-hidden />
-            Carrinho
+            {isService ? (
+              <CalendarDays className="size-4" strokeWidth={1.75} aria-hidden />
+            ) : (
+              <ShoppingBag className="size-4" strokeWidth={1.75} aria-hidden />
+            )}
+            {isService ? SERVICE_BOOKING_COPY.bagLabel : "Carrinho"}
             {cartCount > 0 ? (
               <span
                 className="absolute -right-1.5 -top-1.5 inline-flex size-5 items-center justify-center rounded-full text-[11px] font-bold text-white"
@@ -557,13 +595,38 @@ export function PreviaPublicClient({
           </button>
         </div>
 
-        {cartCount > 0 ? (
+        {cartCount > 0 && !isService ? (
           <div className="mb-5 rounded-2xl border border-zinc-200/80 bg-white p-3.5 shadow-sm">
             <FreeDeliveryProgress
               cartTotal={cartTotal}
               threshold={freeDeliveryMin}
               accent={accent}
             />
+          </div>
+        ) : null}
+
+        {isService ? (
+          <div
+            className={`mb-5 grid gap-2 rounded-2xl border p-3.5 text-[12px] font-semibold sm:grid-cols-3 ${cardClass}`}
+          >
+            <p>
+              Atendimento{" "}
+              <span className="font-medium text-zinc-500">
+                ({SERVICE_BOOKING_COPY.infoAtendimento})
+              </span>
+            </p>
+            <p>
+              Duração média{" "}
+              <span className="font-medium text-zinc-500">
+                ({SERVICE_BOOKING_COPY.infoDuracao})
+              </span>
+            </p>
+            <p>
+              Pagamento{" "}
+              <span className="font-medium text-zinc-500">
+                ({SERVICE_BOOKING_COPY.infoPagamento})
+              </span>
+            </p>
           </div>
         ) : null}
 
@@ -635,13 +698,19 @@ export function PreviaPublicClient({
                     <button
                       type="button"
                       onClick={() => {
+                        if (isService) {
+                          scheduleItem(item);
+                          return;
+                        }
                         setDetailItem(item);
                         setDetailIndex(index);
                       }}
                       className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
                       style={{ background: accent }}
                     >
-                      {justAdded ? (
+                      {isService ? (
+                        SERVICE_BOOKING_COPY.ctaAgendar
+                      ) : justAdded ? (
                         "Adicionado"
                       ) : (
                         <>
@@ -692,19 +761,21 @@ export function PreviaPublicClient({
         </div>
       </main>
 
-      {/* Cart drawer */}
+      {/* Cart / agenda drawer */}
       {cartOpen ? (
         <div className="fixed inset-0 z-50 flex justify-end">
           <button
             type="button"
-            aria-label="Fechar carrinho"
+            aria-label={isService ? "Fechar agenda" : "Fechar carrinho"}
             className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
             onClick={() => setCartOpen(false)}
           />
           <aside className="relative flex h-full w-full max-w-md flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-zinc-200/80 px-6 py-3">
               <h2 className="text-[15px] font-semibold text-[#18181B]">
-                Seu pedido ({cartCount})
+                {isService
+                  ? `${SERVICE_BOOKING_COPY.bagLabel} (${cartCount})`
+                  : `Seu pedido (${cartCount})`}
               </h2>
               <button
                 type="button"
@@ -717,7 +788,9 @@ export function PreviaPublicClient({
             <div className="flex-1 overflow-y-auto px-6 py-3">
               {cart.length === 0 ? (
                 <p className="py-10 text-center text-[14px] leading-relaxed text-zinc-500">
-                  Carrinho vazio — adicione itens do cardápio.
+                  {isService
+                    ? SERVICE_BOOKING_COPY.bagEmpty
+                    : "Carrinho vazio — adicione itens do cardápio."}
                 </p>
               ) : (
                 <ul className="space-y-3">
@@ -759,7 +832,7 @@ export function PreviaPublicClient({
               )}
             </div>
             <div className="border-t border-zinc-200/80 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8">
-              {cart.length > 0 ? (
+              {cart.length > 0 && !isService ? (
                 <FreeDeliveryProgress
                   cartTotal={cartTotal}
                   threshold={freeDeliveryMin}
@@ -768,13 +841,30 @@ export function PreviaPublicClient({
                 />
               ) : null}
               <div className="mb-3 flex items-center justify-between text-[14px]">
-                <span className="text-zinc-500">Total · Pix direto</span>
+                <span className="text-zinc-500">
+                  {isService
+                    ? SERVICE_BOOKING_COPY.fulfillmentLocal
+                    : "Total · Pix direto"}
+                </span>
                 <span className="font-semibold tabular-nums text-[#18181B]">
                   {formatBRL(cartTotal)}
                 </span>
               </div>
               <div className="space-y-2">
-                {whatsappCheckoutHref ? (
+                {isService ? (
+                  <button
+                    type="button"
+                    disabled={cart.length === 0}
+                    onClick={() => {
+                      setCartOpen(false);
+                      openBooking(cart);
+                    }}
+                    className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50"
+                    style={{ background: accent }}
+                  >
+                    {SERVICE_BOOKING_COPY.ctaAgendar}
+                  </button>
+                ) : whatsappCheckoutHref ? (
                   <a
                     href={whatsappCheckoutHref}
                     target="_blank"
@@ -811,7 +901,9 @@ export function PreviaPublicClient({
                 </button>
               </div>
               <p className="mt-2 text-center text-[11px] leading-relaxed text-zinc-400">
-                Pedido demonstrativo · Pix/WhatsApp sem taxa de app
+                {isService
+                  ? "Agendamento demonstrativo · confirmação no WhatsApp"
+                  : "Pedido demonstrativo · Pix/WhatsApp sem taxa de app"}
               </p>
             </div>
           </aside>
@@ -863,10 +955,30 @@ export function PreviaPublicClient({
         }
       />
 
+      <AppointmentBookingModal
+        open={bookingOpen}
+        onClose={() => {
+          setBookingOpen(false);
+          setBookingSeed(null);
+        }}
+        services={(bookingSeed || cart).map((l) => ({
+          id: l.id,
+          nome: l.nome,
+          qty: l.qty,
+          preco: l.preco,
+        }))}
+        empresa={site.nome_empresa}
+        ownerWhatsapp={site.whatsapp}
+        siteId={site.id || previaSlug}
+        accent={accent}
+        demoMode={false}
+      />
+
       <LiveOrderToast
         items={catalog}
         cidade={cidadeLabel}
         accent={accent}
+        enabled={!isService}
       />
 
       <TestDriveEditor

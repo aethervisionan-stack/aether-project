@@ -26,6 +26,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
+import { AppointmentBookingModal } from "@/components/saas/AppointmentBookingModal";
 import {
   FreeDeliveryProgress,
   LiveOrderToast,
@@ -43,6 +44,10 @@ import {
 } from "@/lib/saas/commerce";
 import { buildPixCopyPaste } from "@/lib/pix";
 import { inkOnBackground } from "@/lib/saas/personalization";
+import {
+  isManualServiceNiche,
+  SERVICE_BOOKING_COPY,
+} from "@/lib/saas/manual-service";
 import {
   freeDeliveryMinForNiche,
   getNicheTheme,
@@ -82,7 +87,9 @@ export function TransactionPanel({
   const lojaOn =
     content.modoPrincipal === "loja" ||
     content.recursosVendas.includes("loja");
+  const isService = isManualServiceNiche(content.nicho);
   const scheduleOn =
+    !isService &&
     content.modoPrincipal !== "loja" &&
     content.recursosVendas.includes("agendamento_online");
   const theme =
@@ -154,6 +161,7 @@ export function TransactionPanel({
     orderId: string;
     ticketMessage: string;
   } | null>(null);
+  const [bookingOpen, setBookingOpen] = useState(false);
 
   const [svc, setSvc] = useState(content.servicos[0]?.titulo || "");
   const [day, setDay] = useState(() => {
@@ -366,6 +374,9 @@ export function TransactionPanel({
     if (isCompleto) {
       bumpList(setCart, lineId, payload.qty, payload.notes, extras);
       pulseCart();
+      if (isService) {
+        setDrawerOpen(true);
+      }
     } else {
       bumpList(setInterest, lineId, payload.qty, payload.notes, extras);
     }
@@ -796,21 +807,42 @@ export function TransactionPanel({
                       {site.cidade} · {content.horarioFuncionamento}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
-                        <span className="relative flex size-1.5">
-                          <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                          <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-                        </span>
-                        Aberto agora
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">
-                        <Star className="size-3 fill-amber-500 text-amber-500" />
-                        {rating}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
-                        <Clock3 className="size-3" />
-                        {etaMinutes}–{etaMinutes + 15} min
-                      </span>
+                      {isService ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                            <span className="relative flex size-1.5">
+                              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                              <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+                            </span>
+                            Atendimento · {SERVICE_BOOKING_COPY.infoAtendimento}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">
+                            <Clock3 className="size-3" />
+                            Duração · {SERVICE_BOOKING_COPY.infoDuracao}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
+                            Pagamento · {SERVICE_BOOKING_COPY.infoPagamento}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                            <span className="relative flex size-1.5">
+                              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                              <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+                            </span>
+                            Aberto agora
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">
+                            <Star className="size-3 fill-amber-500 text-amber-500" />
+                            {rating}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
+                            <Clock3 className="size-3" />
+                            {etaMinutes}–{etaMinutes + 15} min
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -844,7 +876,11 @@ export function TransactionPanel({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar no cardápio…"
+                placeholder={
+                  isService
+                    ? SERVICE_BOOKING_COPY.searchPlaceholder
+                    : "Buscar no cardápio…"
+                }
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-slate-300 focus:bg-white"
               />
             </div>
@@ -878,7 +914,7 @@ export function TransactionPanel({
               <section>
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-base font-bold text-slate-900">
-                    Mais Pedidos
+                    {isService ? "Mais agendados" : "Mais Pedidos"}
                   </h2>
                   <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
                     Destaques
@@ -1034,12 +1070,20 @@ export function TransactionPanel({
                         />
                         <button
                           type="button"
-                          aria-label={`Adicionar ${item.nome}`}
+                          aria-label={
+                            isService
+                              ? `${SERVICE_BOOKING_COPY.ctaAgendar} ${item.nome}`
+                              : `Adicionar ${item.nome}`
+                          }
                           onClick={() => openDetail(item, index)}
                           className="absolute -bottom-2 -right-2 inline-flex size-9 items-center justify-center rounded-full shadow-md"
                           style={{ background: primary, color: onPrimary }}
                         >
-                          <Plus className="size-4" strokeWidth={2.5} />
+                          {isService ? (
+                            <CalendarDays className="size-4" strokeWidth={2.5} />
+                          ) : (
+                            <Plus className="size-4" strokeWidth={2.5} />
+                          )}
                         </button>
                       </div>
                     </ScrollReveal>
@@ -1187,24 +1231,44 @@ export function TransactionPanel({
         nicho={content.nicho}
         accent={primary}
         onAdd={addFromModal}
+        addLabel={isService ? SERVICE_BOOKING_COPY.ctaAgendar : undefined}
       />
 
       <LiveOrderToast
         items={catalog}
         cidade={site.cidade}
         accent={primary}
-        enabled={lojaOn}
+        enabled={lojaOn && !isService}
       />
 
-      {/* Mobile fixed bag bar */}
+      <AppointmentBookingModal
+        open={bookingOpen}
+        onClose={() => setBookingOpen(false)}
+        services={lines.map((l) => ({
+          id: l.lineId,
+          nome: l.product.nome,
+          qty: l.qty,
+          preco: l.product.preco,
+        }))}
+        empresa={site.nome_empresa}
+        ownerWhatsapp={site.whatsapp}
+        siteId={site.id}
+        accent={primary}
+        onPrimary={onPrimary}
+        demoMode={false}
+      />
+
+      {/* Mobile fixed bag / agenda bar */}
       {isCompleto && lojaOn && cartCount > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur sm:px-6">
           <div className="mx-auto max-w-3xl space-y-2">
-            <FreeDeliveryProgress
-              cartTotal={valorProdutos}
-              threshold={freeDeliveryMin}
-              accent={primary}
-            />
+            {!isService ? (
+              <FreeDeliveryProgress
+                cartTotal={valorProdutos}
+                threshold={freeDeliveryMin}
+                accent={primary}
+              />
+            ) : null}
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -1212,9 +1276,16 @@ export function TransactionPanel({
               style={{ background: primary, color: onPrimary }}
             >
               <span className="inline-flex items-center gap-2">
-                <ShoppingBag className="size-4" />
-                Ver sacola · {cartCount}{" "}
-                {cartCount === 1 ? "item" : "itens"}
+                {isService ? (
+                  <CalendarDays className="size-4" />
+                ) : (
+                  <ShoppingBag className="size-4" />
+                )}
+                {isService
+                  ? `${SERVICE_BOOKING_COPY.bagLabel} · ${cartCount}`
+                  : `Ver sacola · ${cartCount} ${
+                      cartCount === 1 ? "item" : "itens"
+                    }`}
               </span>
               <span>{formatBRL(total)}</span>
             </button>
@@ -1222,7 +1293,7 @@ export function TransactionPanel({
         </div>
       )}
 
-      {/* Checkout drawer */}
+      {/* Checkout / agenda drawer */}
       {isCompleto && lojaOn && drawerOpen && (
         <div
           className="fixed inset-0 z-[75] flex justify-end bg-black/45"
@@ -1233,7 +1304,11 @@ export function TransactionPanel({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4">
-              <h3 className="text-base font-semibold">Sua sacola</h3>
+              <h3 className="text-base font-semibold">
+                {isService
+                  ? SERVICE_BOOKING_COPY.bagLabel
+                  : "Sua sacola"}
+              </h3>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
@@ -1247,7 +1322,9 @@ export function TransactionPanel({
             <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
               {lines.length === 0 && (
                 <p className="text-sm text-slate-500">
-                  Sua sacola está vazia. Adicione itens do cardápio.
+                  {isService
+                    ? SERVICE_BOOKING_COPY.bagEmpty
+                    : "Sua sacola está vazia. Adicione itens do cardápio."}
                 </p>
               )}
               {lines.map((l) => (
@@ -1295,7 +1372,7 @@ export function TransactionPanel({
                 </div>
               ))}
 
-              {lines.length > 0 ? (
+              {lines.length > 0 && !isService ? (
                 <FreeDeliveryProgress
                   cartTotal={valorProdutos}
                   threshold={freeDeliveryMin}
@@ -1304,105 +1381,159 @@ export function TransactionPanel({
                 />
               ) : null}
 
-              <div className="grid gap-2 pt-2">
-                <div className="inline-flex rounded-full border border-slate-200 p-1">
-                  {(["delivery", "pickup"] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => setFulfillment(mode)}
-                      className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                        fulfillment === mode
-                          ? "bg-slate-900 text-white"
-                          : "text-slate-600"
-                      }`}
-                    >
-                      {mode === "delivery" ? "Entrega" : "Retirada"}
-                    </button>
-                  ))}
+              {isService ? (
+                <div className="grid gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold text-slate-600">
+                  <p>
+                    Atendimento · {SERVICE_BOOKING_COPY.infoAtendimento}
+                  </p>
+                  <p>Duração média · {SERVICE_BOOKING_COPY.infoDuracao}</p>
+                  <p>Pagamento · {SERVICE_BOOKING_COPY.infoPagamento}</p>
+                  <p className="font-medium text-slate-500">
+                    {SERVICE_BOOKING_COPY.fulfillmentLocal}
+                  </p>
                 </div>
-                <input
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Seu nome"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
-                {fulfillment === "delivery" && (
+              ) : (
+                <div className="grid gap-2 pt-2">
+                  <div className="inline-flex rounded-full border border-slate-200 p-1">
+                    {(["delivery", "pickup"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setFulfillment(mode)}
+                        className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                          fulfillment === mode
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-600"
+                        }`}
+                      >
+                        {mode === "delivery" ? "Entrega" : "Retirada"}
+                      </button>
+                    ))}
+                  </div>
                   <input
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Endereço completo"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Seu nome"
                     className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
-                )}
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Observações do pedido"
-                  className="min-h-[70px] rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
+                  {fulfillment === "delivery" && (
+                    <input
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="Endereço completo"
+                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  )}
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Observações do pedido"
+                    className="min-h-[70px] rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  />
 
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
-                  Pagamento
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["pix", "Pix Instantâneo"],
-                      ["card", "Cartão"],
-                      ["on_delivery", "Na entrega"],
-                      ["link", "Link"],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setPayMethod(id)}
-                      className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-                        payMethod === id
-                          ? "border-transparent"
-                          : "border-slate-200"
-                      }`}
-                      style={
-                        payMethod === id
-                          ? { background: primary, color: onPrimary }
-                          : undefined
-                      }
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+                    Pagamento
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        ["pix", "Pix Instantâneo"],
+                        ["card", "Cartão"],
+                        ["on_delivery", "Na entrega"],
+                        ["link", "Link"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setPayMethod(id)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                          payMethod === id
+                            ? "border-transparent"
+                            : "border-slate-200"
+                        }`}
+                        style={
+                          payMethod === id
+                            ? { background: primary, color: onPrimary }
+                            : undefined
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
 
-                {payMethod === "pix" && (
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                    {hasSplitWallet ? (
-                      !splitCheckout ? (
-                        <p className="text-xs text-slate-600">
-                          Checkout split Asaas: lojista recebe produtos − R$
-                          1,99 (taxa Pix); master retém frete
-                          {valorFrete99 > 0 ? ` ${formatBRL(valorFrete99)}` : ""}{" "}
-                          + R$ 1,99. Comissão da plataforma: 0%.
+                  {payMethod === "pix" && (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                      {hasSplitWallet ? (
+                        !splitCheckout ? (
+                          <p className="text-xs text-slate-600">
+                            Checkout split Asaas: lojista recebe produtos − R$
+                            1,99 (taxa Pix); master retém frete
+                            {valorFrete99 > 0
+                              ? ` ${formatBRL(valorFrete99)}`
+                              : ""}{" "}
+                            + R$ 1,99. Comissão da plataforma: 0%.
+                          </p>
+                        ) : (
+                          <>
+                            {splitCheckout.simulated && (
+                              <p className="mb-2 text-[11px] font-semibold text-amber-700">
+                                Pix simulado (ASAAS_API_KEY ausente ou
+                                fallback)
+                              </p>
+                            )}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={
+                                splitCheckout.qrCodeImage.startsWith("data:")
+                                  ? splitCheckout.qrCodeImage
+                                  : `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(splitCheckout.pixCopiaCola)}`
+                              }
+                              alt="QR Code Pix"
+                              className="mx-auto size-44 rounded-xl bg-white p-2"
+                            />
+                            <p className="mt-2 break-all rounded-lg bg-white p-2 font-mono text-[10px] leading-relaxed text-slate-600">
+                              {splitCheckout.pixCopiaCola}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={copyPix}
+                              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
+                            >
+                              {copied ? (
+                                <>
+                                  <Check className="size-3.5 text-emerald-600" />
+                                  Copiado
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="size-3.5" />
+                                  Copiar código Pix
+                                </>
+                              )}
+                            </button>
+                          </>
+                        )
+                      ) : !content.chavePix ? (
+                        <p className="text-xs text-amber-700">
+                          Defina a chave Pix ou crie a carteira split Asaas na
+                          edição do dono / painel.
+                        </p>
+                      ) : total <= 0 ? (
+                        <p className="text-xs text-slate-500">
+                          Adicione itens para gerar o Pix.
                         </p>
                       ) : (
                         <>
-                          {splitCheckout.simulated && (
-                            <p className="mb-2 text-[11px] font-semibold text-amber-700">
-                              Pix simulado (ASAAS_API_KEY ausente ou fallback)
-                            </p>
-                          )}
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={
-                              splitCheckout.qrCodeImage.startsWith("data:")
-                                ? splitCheckout.qrCodeImage
-                                : `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(splitCheckout.pixCopiaCola)}`
-                            }
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(pixPayload)}`}
                             alt="QR Code Pix"
                             className="mx-auto size-44 rounded-xl bg-white p-2"
                           />
                           <p className="mt-2 break-all rounded-lg bg-white p-2 font-mono text-[10px] leading-relaxed text-slate-600">
-                            {splitCheckout.pixCopiaCola}
+                            {pixPayload}
                           </p>
                           <button
                             type="button"
@@ -1422,67 +1553,44 @@ export function TransactionPanel({
                             )}
                           </button>
                         </>
-                      )
-                    ) : !content.chavePix ? (
-                      <p className="text-xs text-amber-700">
-                        Defina a chave Pix ou crie a carteira split Asaas na
-                        edição do dono / painel.
-                      </p>
-                    ) : total <= 0 ? (
-                      <p className="text-xs text-slate-500">
-                        Adicione itens para gerar o Pix.
-                      </p>
-                    ) : (
-                      <>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(pixPayload)}`}
-                          alt="QR Code Pix"
-                          className="mx-auto size-44 rounded-xl bg-white p-2"
-                        />
-                        <p className="mt-2 break-all rounded-lg bg-white p-2 font-mono text-[10px] leading-relaxed text-slate-600">
-                          {pixPayload}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={copyPix}
-                          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
-                        >
-                          {copied ? (
-                            <>
-                              <Check className="size-3.5 text-emerald-600" />
-                              Copiado
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="size-3.5" />
-                              Copiar código Pix
-                            </>
-                          )}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="border-t border-slate-200 p-4">
               <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
-                <span>Produtos</span>
+                <span>{isService ? "Serviços" : "Produtos"}</span>
                 <span>{formatBRL(valorProdutos)}</span>
               </div>
-              {valorFrete99 > 0 && (
+              {!isService && valorFrete99 > 0 && (
                 <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
                   <span>Frete 99</span>
                   <span>{formatBRL(valorFrete99)}</span>
                 </div>
               )}
               <div className="mb-3 flex items-center justify-between text-sm">
-                <span className="text-slate-600">Total</span>
+                <span className="text-slate-600">
+                  {isService ? "Valor estimado" : "Total"}
+                </span>
                 <span className="text-lg font-bold">{formatBRL(total)}</span>
               </div>
-              {payMethod === "pix" && hasSplitWallet && !splitCheckout ? (
+              {isService ? (
+                <button
+                  type="button"
+                  disabled={lines.length === 0}
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setBookingOpen(true);
+                  }}
+                  className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
+                  style={{ background: primary, color: onPrimary }}
+                >
+                  {SERVICE_BOOKING_COPY.ctaAgendar}
+                </button>
+              ) : payMethod === "pix" && hasSplitWallet && !splitCheckout ? (
                 <button
                   type="button"
                   disabled={lines.length === 0 || splitBusy}

@@ -57,6 +57,18 @@ type MeResponse = {
   error?: string;
 };
 
+type PainelAppointment = {
+  id: string;
+  status: string;
+  dateLabel: string;
+  timeSlot: string;
+  customerName: string;
+  customerWhatsapp: string;
+  total: number;
+  services: { nome: string; qty: number }[];
+  createdAt: string;
+};
+
 type ActionTile = {
   id: string;
   title: string;
@@ -215,6 +227,7 @@ export function PainelGerenciarClient() {
   const [saveFlash, setSaveFlash] = useState(false);
   const [stripeLoading, setStripeLoading] = useState(false);
   const [stripeError, setStripeError] = useState<string | null>(null);
+  const [appointments, setAppointments] = useState<PainelAppointment[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -266,6 +279,37 @@ export function PainelGerenciarClient() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const siteId = site?.id;
+    if (!siteId) {
+      setAppointments([]);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/appointments?siteId=${encodeURIComponent(siteId)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          appointments?: PainelAppointment[];
+        };
+        if (!cancelled) {
+          setAppointments(
+            Array.isArray(data.appointments) ? data.appointments : [],
+          );
+        }
+      } catch {
+        if (!cancelled) setAppointments([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [site?.id]);
 
   // After Stripe Connect Account Link return/refresh, sync charges_enabled.
   useEffect(() => {
@@ -716,6 +760,68 @@ export function PainelGerenciarClient() {
           >
             Abrir editor de preços
           </button>
+        </section>
+
+        {/* Agenda — appointments from storefront booking */}
+        <section className="space-y-4">
+          <div>
+            <h2 className={vt.sectionTitle}>
+              <span className="inline-flex items-center gap-2">
+                <CalendarClock className="size-5" strokeWidth={1.5} aria-hidden />
+                Agenda & agendamentos
+              </span>
+            </h2>
+            <p className={`mt-1 ${vt.subtitle}`}>
+              Solicitações enviadas pela loja (serviços com hora marcada). Confirme
+              no WhatsApp do cliente — sem pré-pagamento obrigatório.
+            </p>
+          </div>
+          {appointments.length === 0 ? (
+            <div className={vt.card}>
+              <p className="text-[14px] text-zinc-600">
+                Nenhum agendamento recente. Quando um cliente confirmar horário na
+                loja, o registro aparece aqui.
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {appointments.slice(0, 12).map((appt) => {
+                const lista = appt.services
+                  .map((s) => (s.qty > 1 ? `${s.qty}× ${s.nome}` : s.nome))
+                  .join(", ");
+                return (
+                  <li key={appt.id} className={vt.card}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-semibold text-zinc-900">
+                          {appt.customerName}
+                        </p>
+                        <p className="mt-0.5 text-[13px] text-zinc-500">
+                          {appt.dateLabel} às {appt.timeSlot}
+                          {" · "}
+                          <span className="tabular-nums">
+                            {appt.customerWhatsapp}
+                          </span>
+                        </p>
+                        <p className="mt-2 text-[13px] text-zinc-700">{lista}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-700">
+                          Aguardando
+                        </p>
+                        <p className="mt-1 text-[14px] font-semibold tabular-nums text-zinc-900">
+                          {new Intl.NumberFormat("pt-BR", {
+                            style: "currency",
+                            currency: "BRL",
+                          }).format(appt.total)}
+                        </p>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
         {/* Middle: 2×2 actions */}

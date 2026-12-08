@@ -19,14 +19,14 @@ export function HomeLiveDemos() {
       <div className={`${vt.container} py-12 sm:py-16`}>
         <div className="mx-auto max-w-3xl text-center">
           <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-            Prévia interativa
+            Experimente antes de decidir
           </p>
           <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
-            Veja lojas reais por nicho — edite ao vivo
+            Abra uma loja real do seu nicho — e edite ao vivo
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
-            Abra o MyStore HD, teste o cardápio e troque fotos, nomes e
-            descrições ao vivo. Depois monte a sua.
+            Sinta o cardápio, a agenda e o visual HD na pele. Troque fotos e
+            textos agora — só depois escolha o plano.
           </p>
         </div>
 
@@ -72,7 +72,7 @@ export function HomeLiveDemos() {
                       href={`/demo/${demo.slug}`}
                       className="mt-auto inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#18181B] px-5 text-[14px] font-semibold text-white transition hover:bg-black"
                     >
-                      Ver Prévia Interativa
+                      Quero testar este nicho agora
                       <ArrowUpRight
                         className="size-4"
                         strokeWidth={1.75}

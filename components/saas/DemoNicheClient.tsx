@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  CalendarDays,
   Clock3,
   Pencil,
   Plus,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { VitrineLogo } from "@/components/VitrineLogo";
+import { AppointmentBookingModal } from "@/components/saas/AppointmentBookingModal";
 import {
   FreeDeliveryProgress,
   LiveOrderToast,
@@ -36,9 +38,12 @@ import {
 import type { DemoNiche } from "@/lib/saas/demo-niches";
 import {
   getNichePhotoPack,
-  isBeautyServiceNiche,
   nichePhotoFallback,
 } from "@/lib/saas/niche-photos";
+import {
+  isManualServiceNiche,
+  SERVICE_BOOKING_COPY,
+} from "@/lib/saas/manual-service";
 import { freeDeliveryMinForNiche } from "@/lib/saas/niche-themes";
 
 type CatalogItem = {
@@ -135,6 +140,8 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartPulse, setCartPulse] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [bookingSeed, setBookingSeed] = useState<CartLine[] | null>(null);
   const [proofIdx, setProofIdx] = useState(0);
 
   useEffect(() => {
@@ -165,7 +172,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
 
   const cartCount = cart.reduce((n, l) => n + l.qty, 0);
   const cartTotal = cart.reduce((n, l) => n + l.preco * l.qty, 0);
-  const isBeauty = isBeautyServiceNiche(demo.packId);
+  const isService = isManualServiceNiche(demo.packId);
 
   function pulseCart() {
     setCartPulse(true);
@@ -183,6 +190,32 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
       return [...prev, { id: item.id, nome: item.label, preco: item.preco, qty: 1 }];
     });
     pulseCart();
+  }
+
+  function openBooking(lines?: CartLine[]) {
+    const seed =
+      lines && lines.length > 0
+        ? lines
+        : cart.length > 0
+          ? cart
+          : null;
+    if (!seed || seed.length === 0) {
+      setCartOpen(true);
+      return;
+    }
+    setBookingSeed(seed);
+    setBookingOpen(true);
+  }
+
+  function scheduleItem(item: CatalogItem) {
+    const line: CartLine = {
+      id: item.id,
+      nome: item.label,
+      preco: item.preco,
+      qty: 1,
+    };
+    addToCart(item);
+    openBooking([line]);
   }
 
   function changeQty(id: string, delta: number) {
@@ -252,8 +285,21 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
               }`}
             >
               <Clock3 className="size-3" aria-hidden />
-              {studio.horario || demo.eta}
+              {isService
+                ? SERVICE_BOOKING_COPY.infoDuracao
+                : studio.horario || demo.eta}
             </span>
+            {isService ? (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  bgTheme.dark
+                    ? "bg-white/10 text-zinc-200"
+                    : "bg-zinc-100 text-zinc-600"
+                }`}
+              >
+                {SERVICE_BOOKING_COPY.infoAtendimento}
+              </span>
+            ) : null}
           </div>
           <button
             type="button"
@@ -282,6 +328,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         heroPhotoUrl={studio.bannerPreview || pack.heroUrl}
         logoUrl={studio.logoPreview || null}
         nicheLabel={demo.nicheLabel}
+        serviceMode={isService}
         minHeightClassName="min-h-[52vh] sm:min-h-[58vh]"
         topRightSlot={
           <span className="rounded-full border border-white/30 bg-black/35 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md">
@@ -332,14 +379,16 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                     bgTheme.dark ? "text-white" : "text-zinc-900"
                   }`}
                 >
-                  Mais pedidos
+                  {isService ? "Mais agendados" : "Mais pedidos"}
                 </h2>
                 <p
                   className={`text-[13px] ${
                     bgTheme.dark ? "text-zinc-300" : "text-zinc-500"
                   }`}
                 >
-                  Carrossel de destaques · estilo Gordo Burguer
+                  {isService
+                    ? "Procedimentos em destaque · agende no WhatsApp"
+                    : "Carrossel de destaques · estilo Gordo Burguer"}
                 </p>
               </div>
               <button
@@ -347,8 +396,12 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                 onClick={() => setCartOpen(true)}
                 className={`relative inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-[13px] font-semibold shadow-sm ${cardClass} ${cartPulseClass(cartPulse)}`}
               >
-                <ShoppingBag className="size-4" strokeWidth={1.75} aria-hidden />
-                Carrinho
+                {isService ? (
+                  <CalendarDays className="size-4" strokeWidth={1.75} aria-hidden />
+                ) : (
+                  <ShoppingBag className="size-4" strokeWidth={1.75} aria-hidden />
+                )}
+                {isService ? SERVICE_BOOKING_COPY.bagLabel : "Carrinho"}
                 {cartCount > 0 ? (
                   <span
                     className="absolute -right-1.5 -top-1.5 inline-flex size-5 items-center justify-center rounded-full text-[11px] font-bold text-white"
@@ -364,7 +417,9 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                 <button
                   key={`pop-${item.id}`}
                   type="button"
-                  onClick={() => addToCart(item)}
+                  onClick={() =>
+                    isService ? scheduleItem(item) : addToCart(item)
+                  }
                   className={`relative w-44 shrink-0 overflow-hidden rounded-2xl border text-left transition hover:-translate-y-0.5 ${cardClass}`}
                 >
                   <div className="relative">
@@ -398,12 +453,37 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
           </section>
         ) : null}
 
-        {cartCount > 0 ? (
+        {cartCount > 0 && !isService ? (
           <FreeDeliveryProgress
             cartTotal={cartTotal}
             threshold={freeDeliveryMin}
             accent={accent}
           />
+        ) : null}
+
+        {isService ? (
+          <div
+            className={`grid gap-2 rounded-2xl border p-3.5 text-[12px] font-semibold sm:grid-cols-3 ${cardClass}`}
+          >
+            <p>
+              Atendimento{" "}
+              <span className="font-medium text-zinc-500">
+                ({SERVICE_BOOKING_COPY.infoAtendimento})
+              </span>
+            </p>
+            <p>
+              Duração média{" "}
+              <span className="font-medium text-zinc-500">
+                ({SERVICE_BOOKING_COPY.infoDuracao})
+              </span>
+            </p>
+            <p>
+              Pagamento{" "}
+              <span className="font-medium text-zinc-500">
+                ({SERVICE_BOOKING_COPY.infoPagamento})
+              </span>
+            </p>
+          </div>
         ) : null}
 
         {/* Catalog grid */}
@@ -414,8 +494,8 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
             }`}
           >
             {activeCat === "Todas"
-              ? isBeauty
-                ? "Tabela de Serviços"
+              ? isService
+                ? SERVICE_BOOKING_COPY.catalogTitle
                 : "Cardápio completo"
               : activeCat}
           </h2>
@@ -424,8 +504,8 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
               bgTheme.dark ? "text-zinc-300" : "text-zinc-500"
             }`}
           >
-            {isBeauty
-              ? "Toque em Agendar · finalize no WhatsApp (demo)."
+            {isService
+              ? `${SERVICE_BOOKING_COPY.catalogHint} (demo).`
               : "Toque em Adicionar · finalize no Pix (demo)."}
           </p>
 
@@ -471,17 +551,29 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                       </p>
                       <button
                         type="button"
-                        onClick={() => addToCart(item)}
+                        onClick={() =>
+                          isService ? scheduleItem(item) : addToCart(item)
+                        }
                         className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-110"
                         style={{ background: accent }}
                       >
-                        <Plus className="size-4" strokeWidth={2} aria-hidden />
-                        Adicionar
-                        {inCart ? (
-                          <span className="ml-0.5 rounded-md bg-white/20 px-1.5 py-0.5 text-[11px]">
-                            {inCart.qty}
-                          </span>
-                        ) : null}
+                        {isService ? (
+                          <>{SERVICE_BOOKING_COPY.ctaAgendar}</>
+                        ) : (
+                          <>
+                            <Plus
+                              className="size-4"
+                              strokeWidth={2}
+                              aria-hidden
+                            />
+                            Adicionar
+                            {inCart ? (
+                              <span className="ml-0.5 rounded-md bg-white/20 px-1.5 py-0.5 text-[11px]">
+                                {inCart.qty}
+                              </span>
+                            ) : null}
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
@@ -532,19 +624,23 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         </div>
       </div>
 
-      {/* Cart drawer */}
+      {/* Cart / agenda drawer */}
       {cartOpen ? (
         <div className="fixed inset-0 z-50 flex justify-end">
           <button
             type="button"
-            aria-label="Fechar carrinho"
+            aria-label={
+              isService ? "Fechar agenda" : "Fechar carrinho"
+            }
             className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
             onClick={() => setCartOpen(false)}
           />
           <aside className="relative flex h-full w-full max-w-md flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-zinc-200/80 px-5 py-3">
               <h2 className="text-[15px] font-semibold">
-                Seu pedido ({cartCount})
+                {isService
+                  ? `${SERVICE_BOOKING_COPY.bagLabel} (${cartCount})`
+                  : `Seu pedido (${cartCount})`}
               </h2>
               <button
                 type="button"
@@ -557,7 +653,9 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
             <div className="flex-1 overflow-y-auto px-5 py-3">
               {cart.length === 0 ? (
                 <p className="py-10 text-center text-[14px] text-zinc-500">
-                  Carrinho vazio — adicione itens do cardápio.
+                  {isService
+                    ? SERVICE_BOOKING_COPY.bagEmpty
+                    : "Carrinho vazio — adicione itens do cardápio."}
                 </p>
               ) : (
                 <ul className="space-y-3">
@@ -600,30 +698,70 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
             </div>
             <div className="border-t border-zinc-200/80 p-5">
               <div className="mb-3 flex items-center justify-between text-[14px]">
-                <span className="text-zinc-500">Total · Pix direto</span>
+                <span className="text-zinc-500">
+                  {isService
+                    ? SERVICE_BOOKING_COPY.fulfillmentLocal
+                    : "Total · Pix direto"}
+                </span>
                 <span className="font-semibold tabular-nums">
                   {formatBRL(cartTotal)}
                 </span>
               </div>
-              <Link
-                href="/#criar"
-                className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white"
-                style={{ background: accent }}
-              >
-                Criar minha loja oficial agora
-              </Link>
+              {isService ? (
+                <button
+                  type="button"
+                  disabled={cart.length === 0}
+                  onClick={() => {
+                    setCartOpen(false);
+                    openBooking(cart);
+                  }}
+                  className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white disabled:opacity-50"
+                  style={{ background: accent }}
+                >
+                  {SERVICE_BOOKING_COPY.ctaAgendar}
+                </button>
+              ) : (
+                <Link
+                  href="/#criar"
+                  className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white"
+                  style={{ background: accent }}
+                >
+                  Criar minha loja oficial agora
+                </Link>
+              )}
               <p className="mt-2 text-center text-[11px] text-zinc-400">
-                Pedido demonstrativo · nada é cobrado nesta demo
+                {isService
+                  ? "Agendamento demonstrativo · confirmação no WhatsApp"
+                  : "Pedido demonstrativo · nada é cobrado nesta demo"}
               </p>
             </div>
           </aside>
         </div>
       ) : null}
 
+      <AppointmentBookingModal
+        open={bookingOpen}
+        onClose={() => {
+          setBookingOpen(false);
+          setBookingSeed(null);
+        }}
+        services={(bookingSeed || cart).map((l) => ({
+          id: l.id,
+          nome: l.nome,
+          qty: l.qty,
+          preco: l.preco,
+        }))}
+        empresa={storeName}
+        ownerWhatsapp={studio.whatsapp || "14999999999"}
+        accent={accent}
+        demoMode
+      />
+
       <LiveOrderToast
         items={toastItems}
         cidade={demo.cidade}
         accent={accent}
+        enabled={!isService}
       />
 
       <DemoLiveStudio

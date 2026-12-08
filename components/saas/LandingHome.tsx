@@ -3,17 +3,17 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  CalendarDays,
   Check,
   Globe2,
+  ImageIcon,
   MessageCircle,
-  Pencil,
-  Smartphone,
   Sparkles,
-  Truck,
   Wallet,
 } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import { VitrineLogo } from "@/components/VitrineLogo";
+import { HomeBurgerMiniPreview } from "@/components/saas/HomeBurgerMiniPreview";
 import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
 import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
 import { vt } from "@/components/saas/VitrineShell";
@@ -22,15 +22,6 @@ const APP_FEE_PCT = 27;
 const MYSTORE_MONTHLY = 70;
 const PLANO1_HOJE = 100;
 const PLANO2_HOJE = 300;
-const SAMPLE_FAT = 10_000;
-const SAMPLE_APP_FEE = Math.round(SAMPLE_FAT * (APP_FEE_PCT / 100));
-const SAMPLE_SAVE = SAMPLE_APP_FEE - MYSTORE_MONTHLY;
-
-const brl = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-  maximumFractionDigits: 0,
-});
 
 const FEATURES: {
   title: string;
@@ -38,52 +29,52 @@ const FEATURES: {
   icon: ReactNode;
 }[] = [
   {
-    title: "Lucro líquido seu",
-    body: "Zero comissão de 27%. Pedidos no WhatsApp e Pix direto na sua conta — liberdade de vender sem app.",
+    title: "Pix direto na sua conta",
+    body: "Cliente paga e o dinheiro cai no seu Pix — sem app intermediário comendo a margem.",
     icon: <Wallet className="size-5" strokeWidth={1.75} aria-hidden />,
   },
   {
-    title: "IA em 2 minutos",
-    body: "Digite o nome do negócio — a IA monta site ou loja delivery pronta para vender.",
+    title: "Agenda automática para serviços",
+    body: "Salão, manicure, barbearia, estética e pet: cliente escolhe horário e confirma no WhatsApp.",
+    icon: <CalendarDays className="size-5" strokeWidth={1.75} aria-hidden />,
+  },
+  {
+    title: "Fotos com IA Vision",
+    body: "Envie a foto do prato ou do procedimento — a IA nomeia, descreve e deixa a vitrine irresistível.",
     icon: <Sparkles className="size-5" strokeWidth={1.75} aria-hidden />,
   },
   {
-    title: "Edição no celular",
-    body: "Troque fotos, nomes e descrições na hora, direto do WhatsApp ou do painel.",
-    icon: <Pencil className="size-5" strokeWidth={1.75} aria-hidden />,
+    title: "Fundos em motion 4K",
+    body: "Sua loja respira com vídeos e atmosferas reais — não parece template genérico.",
+    icon: <ImageIcon className="size-5" strokeWidth={1.75} aria-hidden />,
   },
   {
-    title: "Pix na conta",
-    body: "Cliente paga Pix e o valor cai na conta do lojista — sem intermediário de app.",
-    icon: <MessageCircle className="size-5" strokeWidth={1.75} aria-hidden />,
-  },
-  {
-    title: ".com.br + SEO",
-    body: "Domínio .com.br incluso e estrutura pensada para aparecer no Google local.",
+    title: ".com.br no Google",
+    body: "Domínio próprio e SEO local para o cliente te achar antes do concorrente no app.",
     icon: <Globe2 className="size-5" strokeWidth={1.75} aria-hidden />,
   },
   {
-    title: "Entrega 99",
-    body: "Pedidos com entrega disparam motoqueiro parceiro da 99 de forma automática.",
-    icon: <Truck className="size-5" strokeWidth={1.75} aria-hidden />,
+    title: "Pedidos e reservas no WhatsApp",
+    body: "Tudo fecha onde você já atende — ticket limpo, confirmação rápida, zero comissão por pedido.",
+    icon: <MessageCircle className="size-5" strokeWidth={1.75} aria-hidden />,
   },
 ];
 
 const STEPS = [
   {
     n: "1",
-    title: "Conte quem você é",
-    body: "Nome do negócio, nicho e cidade. Leva menos de um minuto.",
+    title: "Diga o nome do negócio",
+    body: "Nicho e cidade. Menos de um minuto — sem briefing eterno.",
   },
   {
     n: "2",
-    title: "A IA monta a loja",
-    body: "Cardápio ou tabela HD, cores, textos e layout prontos — edite no celular se quiser.",
+    title: "A IA monta a vitrine",
+    body: "Cardápio ou tabela de serviços HD, cores e layout prontos para editar no celular.",
   },
   {
     n: "3",
-    title: "Publique e venda",
-    body: "Ative Pix, WhatsApp e entrega 99. Pedidos sem comissão de aplicativo.",
+    title: "Primeira venda ou agenda",
+    body: "Ative WhatsApp + Pix. Em minutos o cliente já pede ou marca horário com você.",
   },
 ];
 
@@ -116,11 +107,12 @@ export function LandingHome() {
         >
           <div className="min-w-0">
             <h1 className="text-[2rem] font-semibold tracking-tight text-zinc-900 sm:text-[2.75rem] sm:leading-[1.12]">
-              Seu site ou loja profissional para vendas automáticas em minutos
+              Pare de perder cerca de 1/3 do faturamento para os apps
             </h1>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-500 sm:text-[16px]">
-              Lucro líquido na sua conta: zero comissão de {APP_FEE_PCT}%, Pix
-              direto, pedidos no WhatsApp e liberdade de vender sem app.
+              Tenha um site e uma agenda que impressionam na hora. Pedidos e
+              reservas no WhatsApp, Pix direto na sua conta — a marca MyStore
+              trabalha para você, não contra a sua margem.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -132,15 +124,15 @@ export function LandingHome() {
                 Criar minha loja
                 <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
               </button>
-              <Link href="/parceiros" className={vt.btnGhost}>
-                Sou parceiro
+              <Link href="/demo/hamburgueria" className={vt.btnGhost}>
+                Ver prévia ao vivo
               </Link>
             </div>
 
             <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-zinc-500">
               {[
                 "Pix direto na conta",
-                "Zero comissão de 27%",
+                "Agenda automática",
                 "Pedidos no WhatsApp",
               ].map((item) => (
                 <li key={item} className="inline-flex items-center gap-1.5">
@@ -155,54 +147,7 @@ export function LandingHome() {
             </ul>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[22rem] lg:max-w-none">
-            <div className="relative mx-auto w-[min(100%,17.5rem)]">
-              <div className="rounded-[2.25rem] border border-zinc-900/90 bg-zinc-900 p-2.5 shadow-[0_28px_60px_-18px_rgba(24,24,27,0.45)]">
-                <div className="overflow-hidden rounded-[1.75rem] bg-white">
-                  <div className="flex items-center justify-between bg-zinc-50 px-4 py-2.5">
-                    <span className="text-[11px] font-semibold text-zinc-800">
-                      Gordo Burguer
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                      <span className="size-1.5 rounded-full bg-emerald-500" />
-                      Aberto
-                    </span>
-                  </div>
-                  <div className="space-y-2.5 p-3.5">
-                    {[
-                      { nome: "Combo Smash", tag: "Mais pedido" },
-                      { nome: "X-Bacon", tag: "Clássico" },
-                      { nome: "Milkshake", tag: "Sobremesa" },
-                    ].map((row) => (
-                      <div
-                        key={row.nome}
-                        className="flex items-center gap-2.5 rounded-xl border border-zinc-100 bg-zinc-50/80 px-2.5 py-2"
-                      >
-                        <div className="size-9 shrink-0 rounded-lg bg-gradient-to-br from-amber-100 to-emerald-100" />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12px] font-semibold text-zinc-800">
-                            {row.nome}
-                          </p>
-                          <p className="text-[11px] text-zinc-500">{row.tag}</p>
-                        </div>
-                        <span className="rounded-lg bg-zinc-900 px-2 py-1 text-[10px] font-semibold text-white">
-                          +
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="border-t border-zinc-100 bg-zinc-50 px-3.5 py-2.5 text-center text-[10px] font-medium text-zinc-500">
-                    Pedido via Pix · 0% taxa
-                  </div>
-                </div>
-              </div>
-              <Smartphone
-                className="pointer-events-none absolute -right-3 -top-3 size-8 rotate-12 text-zinc-300"
-                strokeWidth={1.25}
-                aria-hidden
-              />
-            </div>
-          </div>
+          <HomeBurgerMiniPreview />
         </div>
       </section>
 
@@ -214,7 +159,7 @@ export function LandingHome() {
               Por que MyStore
             </p>
             <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
-              Operação completa sem comissão de aplicativo
+              Tudo que o app promete — sem entregar sua margem
             </h2>
           </div>
           <ul className="mx-auto mt-8 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -246,7 +191,7 @@ export function LandingHome() {
               Como funciona
             </p>
             <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
-              Três passos até a primeira venda
+              Do zero à primeira venda ou agenda — em minutos
             </h2>
           </div>
           <ol className="mx-auto mt-8 grid max-w-5xl gap-4 sm:grid-cols-3">
@@ -284,11 +229,11 @@ export function LandingHome() {
               Comparativo
             </p>
             <h2 className="mt-2 text-[1.35rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.6rem]">
-              Apps {APP_FEE_PCT}% por pedido · MyStore mensalidade fixa
+              Apps comem cerca de 1/3 · MyStore fica do seu lado
             </h2>
             <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
-              Nos apps a taxa come o ticket. No MyStore você ativa a loja, paga
-              mensalidade fixa depois de 30 dias e fica com 100% das vendas.
+              Nos apps a comissão sobe com cada pedido. No MyStore você fica com
+              100% das vendas — e só vê valores na hora de escolher o plano.
             </p>
           </div>
 
@@ -298,16 +243,15 @@ export function LandingHome() {
                 <p className="text-[12px] font-medium text-zinc-500">
                   iFood / 99Food
                 </p>
-                <p className="mt-2 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
-                  {APP_FEE_PCT}%
+                <p className="mt-2 text-[2rem] font-semibold tracking-tight text-zinc-900">
+                  ~1/3
                 </p>
                 <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                  Comissão típica por pedido — sobe com o faturamento.
+                  Do faturamento some em comissão — e sobe com o volume.
                 </p>
               </div>
-              <p className="mt-5 text-[13px] font-medium tabular-nums text-zinc-700">
-                Ex.: {brl.format(SAMPLE_FAT)} → {brl.format(SAMPLE_APP_FEE)}
-                /mês
+              <p className="mt-5 text-[13px] font-medium text-zinc-700">
+                Quanto mais vende, mais o app lucra em cima de você
               </p>
             </div>
 
@@ -318,15 +262,15 @@ export function LandingHome() {
                   href={false}
                   className="text-emerald-800"
                 />
-                <p className="mt-2 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
-                  0%
+                <p className="mt-2 text-[2rem] font-semibold tracking-tight text-zinc-900">
+                  100%
                 </p>
                 <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                  Comissão por pedido · lucro líquido na sua conta.
+                  Das vendas na sua conta · pedidos e agendas no WhatsApp.
                 </p>
               </div>
               <p className="mt-5 text-[13px] font-medium text-emerald-800">
-                Economia ~{brl.format(SAMPLE_SAVE)}/mês neste exemplo
+                Sua marca, seu cliente, sua margem
               </p>
             </div>
           </div>
@@ -336,10 +280,10 @@ export function LandingHome() {
       {/* 7 · Monte em minutos — ÚNICOS preços de ativação */}
       <main id="criar" className={`${vt.main} scroll-mt-24`}>
         <div>
-          <h2 className={vt.title}>Monte em minutos</h2>
+          <h2 className={vt.title}>Escolha o plano e monte em minutos</h2>
           <p className={`mt-2 max-w-2xl ${vt.subtitle}`}>
-            Digite o nome do negócio — a IA monta site ou loja delivery pronta
-            para ativar. Escolha criação rápida ou detalhada.
+            Aqui entram os valores. Ative a loja ou a agenda, publique e comece
+            a vender — a IA monta tudo a partir do nome do negócio.
           </p>
         </div>
 
