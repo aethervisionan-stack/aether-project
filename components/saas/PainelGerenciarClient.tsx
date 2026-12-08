@@ -967,6 +967,11 @@ export function PainelGerenciarClient() {
                     uber_pickup_address: uber.uber_pickup_address,
                     uber_pickup_phone: uber.uber_pickup_phone,
                     uber_pickup_name: uber.uber_pickup_name,
+                    uber_fee_mode: uber.uber_fee_mode,
+                    uber_fee_margin: uber.uber_fee_margin,
+                    uber_fee_margin_type: uber.uber_fee_margin_type,
+                    uber_free_shipping_min_order:
+                      uber.uber_free_shipping_min_order,
                   },
                   { cidade: prev.cidade, estilo: prev.estilo },
                 );
@@ -981,6 +986,11 @@ export function PainelGerenciarClient() {
                   uber_pickup_address: uber.uber_pickup_address,
                   uber_pickup_phone: uber.uber_pickup_phone,
                   uber_pickup_name: uber.uber_pickup_name,
+                  uber_fee_mode: uber.uber_fee_mode,
+                  uber_fee_margin: uber.uber_fee_margin,
+                  uber_fee_margin_type: uber.uber_fee_margin_type,
+                  uber_free_shipping_min_order:
+                    uber.uber_free_shipping_min_order,
                 };
                 setSites((list) =>
                   list.map((s) => (s.id === next.id ? next : s)),

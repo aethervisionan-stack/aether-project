@@ -3,9 +3,17 @@ import {
   createSiteOrder,
   getSiteOrder,
   markSiteOrderPaid,
+  patchSiteOrder,
   type CreateSiteOrderInput,
   type SiteOrder,
 } from "@/lib/saas/site-orders";
+import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { triggerUberDirectDispatch } from "@/lib/saas/uber-direct-dispatch";
+import {
+  canOfferUberDirectFreight,
+  ensureFreshUberQuote,
+  storeFromSiteRow,
+} from "@/services/uberDirect";
 
 export const runtime = "nodejs";
 
@@ -28,11 +36,62 @@ async function trigger99Dispatch(
   }
 }
 
+async function refreshUberQuoteBeforePay(
+  orderLike: {
+    siteId: string;
+    address: string;
+    valorProdutos?: number;
+    quote_id?: string;
+    quote_expires_at?: string;
+    uber_fee_cents?: number;
+  },
+): Promise<{
+  quote_id?: string;
+  quote_expires_at?: string;
+  uber_fee_cents?: number;
+  customer_fee_cents?: number;
+  valorFreteUber?: number;
+  refreshed?: boolean;
+} | null> {
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data } = await supabase
+      .from("sites")
+      .select("*")
+      .eq("id", orderLike.siteId)
+      .maybeSingle();
+    if (!data) return null;
+    const store = storeFromSiteRow(data as Record<string, unknown>);
+    if (!canOfferUberDirectFreight(store)) return null;
+    if (!orderLike.address.trim()) return null;
+
+    const quote = await ensureFreshUberQuote(store, {
+      dropoffAddress: orderLike.address,
+      orderProductsBrl: orderLike.valorProdutos,
+      quoteId: orderLike.quote_id,
+      quoteExpiresAt: orderLike.quote_expires_at,
+      uberFeeCents: orderLike.uber_fee_cents,
+    });
+    if (!quote.ok) return null;
+    return {
+      quote_id: quote.quote_id,
+      quote_expires_at: quote.quote_expires_at,
+      uber_fee_cents: quote.uber_fee_cents,
+      customer_fee_cents: quote.customer_fee_cents,
+      valorFreteUber: quote.fee,
+      refreshed: quote.refreshed,
+    };
+  } catch (err) {
+    console.warn("[confirm-payment] uber quote refresh failed", err);
+    return null;
+  }
+}
+
 /**
  * Completo checkout:
  * - POST body with order payload → creates order and immediately confirms (demo/local)
  * - POST/GET with { orderId } or ?orderId= → webhook-style confirm of an existing order
- * - On paid + delivery → hooks /api/delivery/99-dispatch (Plano B)
+ * - On paid + delivery → Uber Direct dispatch (post-pay) + 99 fallback hook
  */
 export async function POST(request: Request) {
   try {
@@ -46,18 +105,50 @@ export async function POST(request: Request) {
           ? body.id
           : "";
     if (orderId && !body.items && !body.lines && !body.cart) {
+      const existing = getSiteOrder(orderId);
+      if (existing?.fulfillment === "delivery") {
+        const refreshed = await refreshUberQuoteBeforePay({
+          siteId: existing.siteId,
+          address: existing.address,
+          valorProdutos: existing.valorProdutos,
+          quote_id: existing.quote_id,
+          quote_expires_at: existing.quote_expires_at,
+          uber_fee_cents: existing.uber_fee_cents,
+        });
+        if (refreshed) {
+          patchSiteOrder(orderId, {
+            quote_id: refreshed.quote_id,
+            quote_expires_at: refreshed.quote_expires_at,
+            uber_fee_cents: refreshed.uber_fee_cents,
+            customer_fee_cents: refreshed.customer_fee_cents,
+            valorFreteUber: refreshed.valorFreteUber,
+            total: Number(
+              (
+                (existing.valorProdutos || 0) + (refreshed.valorFreteUber || 0)
+              ).toFixed(2),
+            ),
+          });
+        }
+      }
+
       const paid = markSiteOrderPaid(orderId);
       if (!paid) {
         return NextResponse.json({ error: "order_not_found" }, { status: 404 });
       }
-      const dispatch = await trigger99Dispatch(request, paid);
+      const uberDispatch = await triggerUberDirectDispatch(paid.id);
+      const dispatch99 =
+        (uberDispatch as { ok?: boolean; skipped?: boolean })?.ok ||
+        (uberDispatch as { delivery?: { ok?: boolean } })?.delivery?.ok
+          ? { skipped: true, reason: "uber_direct" }
+          : await trigger99Dispatch(request, paid);
       return NextResponse.json({
         status: paid.status,
-        order: paid,
+        order: getSiteOrder(paid.id) || paid,
         confirmed: true,
         source: body.simulate ? "simulate" : "webhook",
-        dispatch,
-        ticketMessage: paid.ticketMessage,
+        uberDispatch,
+        dispatch: dispatch99,
+        ticketMessage: (getSiteOrder(paid.id) || paid).ticketMessage,
       });
     }
 
@@ -107,9 +198,43 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "items required" }, { status: 400 });
     }
 
+    const valorProdutos =
+      Number(body.valorProdutos) ||
+      lines.reduce((sum, l) => sum + l.subtotal, 0);
+    const address = String(body.address || "").trim();
+
+    let quote_id = String(body.quote_id || body.uberQuoteId || "").trim() || undefined;
+    let quote_expires_at =
+      String(body.quote_expires_at || body.quoteExpiresAt || "").trim() ||
+      undefined;
+    let uber_fee_cents =
+      Number(body.uber_fee_cents ?? body.uberFeeCents) || undefined;
+    let customer_fee_cents =
+      Number(body.customer_fee_cents ?? body.customerFeeCents) || undefined;
+    let valorFreteUber =
+      Number(body.valorFreteUber ?? body.valorFrete99 ?? 0) || 0;
+
+    if (fulfillment === "delivery") {
+      const refreshed = await refreshUberQuoteBeforePay({
+        siteId,
+        address,
+        valorProdutos,
+        quote_id,
+        quote_expires_at,
+        uber_fee_cents,
+      });
+      if (refreshed) {
+        quote_id = refreshed.quote_id;
+        quote_expires_at = refreshed.quote_expires_at;
+        uber_fee_cents = refreshed.uber_fee_cents;
+        customer_fee_cents = refreshed.customer_fee_cents;
+        valorFreteUber = refreshed.valorFreteUber || 0;
+      }
+    }
+
     const total =
       Number(body.total) ||
-      lines.reduce((sum, l) => sum + l.subtotal, 0);
+      Number((valorProdutos + valorFreteUber).toFixed(2));
 
     const order = createSiteOrder({
       siteId,
@@ -123,26 +248,39 @@ export async function POST(request: Request) {
           : "pix",
       fulfillment: fulfillment === "delivery" ? "delivery" : "pickup",
       customerName: String(body.customerName || "").trim(),
-      address: String(body.address || "").trim(),
+      address,
       notes: String(body.notes || "").trim(),
       lines,
       total,
       pixPayload:
         typeof body.pixPayload === "string" ? body.pixPayload : undefined,
+      valorProdutos: Number(valorProdutos.toFixed(2)),
+      valorFrete99: Number(valorFreteUber.toFixed(2)),
+      valorFreteUber: Number(valorFreteUber.toFixed(2)),
+      quote_id,
+      quote_expires_at,
+      uber_fee_cents,
+      customer_fee_cents,
     });
 
     // Immediate confirm (local/demo) + webhook-compatible paid state
     const paid = markSiteOrderPaid(order.id);
-
     const finalOrder = paid ?? order;
-    const dispatch = await trigger99Dispatch(request, finalOrder);
+    const uberDispatch = await triggerUberDirectDispatch(finalOrder.id);
+    const dispatch99 =
+      (uberDispatch as { ok?: boolean })?.ok
+        ? { skipped: true, reason: "uber_direct" }
+        : await trigger99Dispatch(request, finalOrder);
+
+    const latest = getSiteOrder(finalOrder.id) || finalOrder;
     return NextResponse.json({
-      status: finalOrder.status,
-      order: finalOrder,
-      confirmed: finalOrder.status === "paid",
+      status: latest.status,
+      order: latest,
+      confirmed: latest.status === "paid",
       source: "immediate",
-      ticketMessage: finalOrder.ticketMessage,
-      dispatch,
+      ticketMessage: latest.ticketMessage,
+      uberDispatch,
+      dispatch: dispatch99,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "confirm_failed";
@@ -162,10 +300,30 @@ export async function GET(request: Request) {
     if (!existing) {
       return NextResponse.json({ error: "order_not_found" }, { status: 404 });
     }
+    if (existing.fulfillment === "delivery") {
+      const refreshed = await refreshUberQuoteBeforePay({
+        siteId: existing.siteId,
+        address: existing.address,
+        valorProdutos: existing.valorProdutos,
+        quote_id: existing.quote_id,
+        quote_expires_at: existing.quote_expires_at,
+        uber_fee_cents: existing.uber_fee_cents,
+      });
+      if (refreshed) {
+        patchSiteOrder(orderId, {
+          quote_id: refreshed.quote_id,
+          quote_expires_at: refreshed.quote_expires_at,
+          uber_fee_cents: refreshed.uber_fee_cents,
+          customer_fee_cents: refreshed.customer_fee_cents,
+          valorFreteUber: refreshed.valorFreteUber,
+        });
+      }
+    }
     const paid = markSiteOrderPaid(orderId)!;
-    const origin = new URL(request.url).origin;
+    const uberDispatch = await triggerUberDirectDispatch(paid.id);
     let dispatch: unknown = null;
-    if (paid.fulfillment === "delivery") {
+    if (!(uberDispatch as { ok?: boolean })?.ok && paid.fulfillment === "delivery") {
+      const origin = new URL(request.url).origin;
       try {
         const res = await fetch(`${origin}/api/delivery/99-dispatch`, {
           method: "POST",
@@ -179,9 +337,10 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({
       status: paid.status,
-      order: paid,
+      order: getSiteOrder(paid.id) || paid,
       confirmed: true,
       source: "webhook",
+      uberDispatch,
       dispatch,
     });
   } catch (err) {

@@ -18,9 +18,16 @@ import {
   findSiteOrderByStripeSessionId,
   getSiteOrder,
   markSiteOrderPaid,
+  patchSiteOrder,
 } from "@/lib/saas/site-orders";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { withContentDefaults } from "@/lib/saas/types";
+import { triggerUberDirectDispatch } from "@/lib/saas/uber-direct-dispatch";
+import {
+  canOfferUberDirectFreight,
+  ensureFreshUberQuote,
+  storeFromSiteRow,
+} from "@/services/uberDirect";
 
 export const runtime = "nodejs";
 
@@ -106,18 +113,59 @@ async function handlePedidoLojaPaid(
     );
   }
 
+  // Refresh Uber quote before completing payment if expired
+  if (order.fulfillment === "delivery") {
+    try {
+      const supabase = getSupabaseAdmin();
+      const { data: siteRow } = await supabase
+        .from("sites")
+        .select("*")
+        .eq("id", order.siteId)
+        .maybeSingle();
+      if (siteRow) {
+        const store = storeFromSiteRow(siteRow as Record<string, unknown>);
+        if (canOfferUberDirectFreight(store) && order.address) {
+          const quote = await ensureFreshUberQuote(store, {
+            dropoffAddress: order.address,
+            orderProductsBrl: order.valorProdutos,
+            quoteId: order.quote_id,
+            quoteExpiresAt: order.quote_expires_at,
+            uberFeeCents: order.uber_fee_cents,
+          });
+          if (quote.ok) {
+            order =
+              patchSiteOrder(order.id, {
+                quote_id: quote.quote_id,
+                quote_expires_at: quote.quote_expires_at,
+                uber_fee_cents: quote.uber_fee_cents,
+                customer_fee_cents: quote.customer_fee_cents,
+                valorFreteUber: quote.fee,
+              }) || order;
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[stripe webhook] uber quote refresh failed", err);
+    }
+  }
+
   if (order.status !== "paid") {
     order = markSiteOrderPaid(order.id) || order;
   }
 
   const origin = new URL(request.url).origin;
-  const dispatch = await dispatch99(origin, order.id);
+  const uberDispatch = await triggerUberDirectDispatch(order.id);
+  const dispatch =
+    (uberDispatch as { ok?: boolean })?.ok
+      ? { skipped: true, reason: "uber_direct", uberDispatch }
+      : await dispatch99(origin, order.id);
 
   return NextResponse.json({
     received: true,
     tipo: "pedido_loja",
     orderId: order.id,
     status: order.status,
+    uberDispatch,
     dispatch,
   });
 }

@@ -64,6 +64,14 @@ export async function POST(request: Request) {
 
     if (order.status !== "paid") {
       order = markSiteOrderPaid(order.id) || order;
+      try {
+        const { triggerUberDirectDispatch } = await import(
+          "@/lib/saas/uber-direct-dispatch"
+        );
+        await triggerUberDirectDispatch(order.id);
+      } catch (err) {
+        console.warn("[asaas webhook] uber dispatch failed", err);
+      }
     }
 
     // Internal dispatch + WhatsApp (same origin)

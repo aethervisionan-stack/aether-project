@@ -27,6 +27,13 @@ export {
 
 export type UberDirectMode = "demo" | "production";
 
+export type UberFeeMode =
+  | "customer_pays_exact"
+  | "customer_pays_with_margin"
+  | "free_shipping_above";
+
+export type UberFeeMarginType = "fixed" | "percent";
+
 /** Store-shaped config — sites table columns and/or conteudo_json. */
 export type UberDirectStore = {
   id: string;
@@ -39,8 +46,17 @@ export type UberDirectStore = {
   uber_pickup_address?: string | null;
   uber_pickup_phone?: string | null;
   uber_pickup_name?: string | null;
+  uber_fee_mode?: UberFeeMode | string | null;
+  uber_fee_margin?: number | string | null;
+  uber_fee_margin_type?: UberFeeMarginType | string | null;
+  uber_free_shipping_min_order?: number | string | null;
   conteudo_json?: Record<string, unknown> | null;
 };
+
+/** Default Uber Direct quote TTL when API omits expires (15 min). */
+export const UBER_QUOTE_TTL_MS = 15 * 60 * 1000;
+/** Refresh buffer before hard expiry. */
+export const UBER_QUOTE_REFRESH_BUFFER_MS = 30_000;
 
 export type UberAccessToken = {
   access_token: string;
@@ -55,12 +71,27 @@ export type UberQuoteResult = {
   ok: boolean;
   demo: boolean;
   quote_id: string;
+  /** Raw Uber fee in cents (what Uber charges the merchant). */
+  uber_fee_cents: number;
+  /** Customer-facing fee in cents after store pass-through rules. */
+  customer_fee_cents: number;
+  /** Customer-facing fee in BRL (customer_fee_cents / 100). */
   fee: number;
   currency: string;
+  quote_expires_at: string;
+  fee_mode: UberFeeMode;
   duration?: number;
   dropoff_eta?: string;
   message?: string;
   raw?: Record<string, unknown>;
+};
+
+export type UberFeePassThroughResult = {
+  uber_fee_cents: number;
+  customer_fee_cents: number;
+  customer_fee_brl: number;
+  free: boolean;
+  fee_mode: UberFeeMode;
 };
 
 export type UberDeliveryResult = {
@@ -205,6 +236,131 @@ export function canOfferUberDirectFreight(store: UberDirectStore): boolean {
   const mode = resolveUberDirectMode(store);
   if (mode === "demo") return true;
   return hasUberProductionKeys(store);
+}
+
+export function resolveUberFeeMode(store: UberDirectStore): UberFeeMode {
+  const top = str(store.uber_fee_mode).toLowerCase();
+  if (
+    top === "customer_pays_exact" ||
+    top === "customer_pays_with_margin" ||
+    top === "free_shipping_above"
+  ) {
+    return top;
+  }
+  const nested = fromContent(store, "uber_fee_mode").toLowerCase();
+  if (
+    nested === "customer_pays_exact" ||
+    nested === "customer_pays_with_margin" ||
+    nested === "free_shipping_above"
+  ) {
+    return nested;
+  }
+  return "customer_pays_exact";
+}
+
+export function getUberFeeMargin(store: UberDirectStore): number {
+  const raw =
+    store.uber_fee_margin != null && store.uber_fee_margin !== ""
+      ? Number(store.uber_fee_margin)
+      : Number(fromContent(store, "uber_fee_margin") || 0);
+  if (!Number.isFinite(raw) || raw < 0) return 0;
+  return raw;
+}
+
+export function getUberFeeMarginType(store: UberDirectStore): UberFeeMarginType {
+  const top = str(store.uber_fee_margin_type).toLowerCase();
+  if (top === "percent" || top === "fixed") return top;
+  const nested = fromContent(store, "uber_fee_margin_type").toLowerCase();
+  if (nested === "percent" || nested === "fixed") return nested;
+  return "fixed";
+}
+
+export function getUberFreeShippingMinOrder(store: UberDirectStore): number {
+  const raw =
+    store.uber_free_shipping_min_order != null &&
+    store.uber_free_shipping_min_order !== ""
+      ? Number(store.uber_free_shipping_min_order)
+      : Number(fromContent(store, "uber_free_shipping_min_order") || 0);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  return Math.round(raw * 100) / 100;
+}
+
+/**
+ * Apply store fee pass-through on Uber's raw fee (cents).
+ * customer_pays_exact → customer pays Uber fee
+ * customer_pays_with_margin → Uber fee + fixed BRL or %
+ * free_shipping_above → 0 when products >= min order, else exact
+ */
+export function applyUberFeePassThrough(opts: {
+  uberFeeCents: number;
+  feeMode: UberFeeMode;
+  margin?: number;
+  marginType?: UberFeeMarginType;
+  freeShippingMinOrder?: number;
+  orderProductsBrl?: number;
+}): UberFeePassThroughResult {
+  const uber = Math.max(0, Math.round(opts.uberFeeCents) || 0);
+  const mode = opts.feeMode || "customer_pays_exact";
+  const margin = Math.max(0, Number(opts.margin) || 0);
+  const marginType = opts.marginType === "percent" ? "percent" : "fixed";
+  const products = Math.max(0, Number(opts.orderProductsBrl) || 0);
+  const freeMin = Math.max(0, Number(opts.freeShippingMinOrder) || 0);
+
+  if (mode === "free_shipping_above" && freeMin > 0 && products >= freeMin) {
+    return {
+      uber_fee_cents: uber,
+      customer_fee_cents: 0,
+      customer_fee_brl: 0,
+      free: true,
+      fee_mode: mode,
+    };
+  }
+
+  let customer = uber;
+  if (mode === "customer_pays_with_margin" && margin > 0) {
+    if (marginType === "percent") {
+      customer = Math.round(uber * (1 + margin / 100));
+    } else {
+      customer = uber + Math.round(margin * 100);
+    }
+  }
+
+  return {
+    uber_fee_cents: uber,
+    customer_fee_cents: Math.max(0, customer),
+    customer_fee_brl: Math.round(customer) / 100,
+    free: false,
+    fee_mode: mode,
+  };
+}
+
+export function isUberQuoteExpired(
+  quoteExpiresAt: string | null | undefined,
+  nowMs = Date.now(),
+): boolean {
+  const raw = str(quoteExpiresAt);
+  if (!raw) return true;
+  const ts = Date.parse(raw);
+  if (!Number.isFinite(ts)) return true;
+  return ts <= nowMs + UBER_QUOTE_REFRESH_BUFFER_MS;
+}
+
+export function defaultQuoteExpiresAt(fromMs = Date.now()): string {
+  return new Date(fromMs + UBER_QUOTE_TTL_MS).toISOString();
+}
+
+function parseUberFeeCents(data: Record<string, unknown>, fallbackBrl = 0): number {
+  // Uber Deliveries API returns fee in cents.
+  if (data.fee != null && Number.isFinite(Number(data.fee))) {
+    return Math.max(0, Math.round(Number(data.fee)));
+  }
+  if (data.amount != null && Number.isFinite(Number(data.amount))) {
+    const n = Number(data.amount);
+    // Heuristic: large integers are cents; small floats are currency units.
+    if (Number.isInteger(n) && n >= 100) return Math.round(n);
+    return Math.round(n * 100);
+  }
+  return Math.max(0, Math.round(fallbackBrl * 100));
 }
 
 function cacheKey(store: UberDirectStore): string {
@@ -378,15 +534,21 @@ export async function createQuote(
     dropoffAddress: string;
     dropoffCep?: string;
     pickupAddress?: string;
+    orderProductsBrl?: number;
   },
 ): Promise<UberQuoteResult> {
+  const feeMode = resolveUberFeeMode(store);
   if (!canOfferUberDirectFreight(store)) {
     return {
       ok: false,
       demo: false,
       quote_id: "",
+      uber_fee_cents: 0,
+      customer_fee_cents: 0,
       fee: 0,
       currency: "BRL",
+      quote_expires_at: defaultQuoteExpiresAt(),
+      fee_mode: feeMode,
       message: "Uber Direct não está disponível para esta loja.",
     };
   }
@@ -396,24 +558,53 @@ export async function createQuote(
     input.pickupAddress || getUberPickupAddress(store),
   );
   const dropoff = asAddressJsonOrString(input.dropoffAddress);
+  const applyPassThrough = (uberFeeCents: number, expiresAt: string, extra?: {
+    demo?: boolean;
+    quote_id?: string;
+    duration?: number;
+    dropoff_eta?: string;
+    message?: string;
+    raw?: Record<string, unknown>;
+  }): UberQuoteResult => {
+    const passed = applyUberFeePassThrough({
+      uberFeeCents,
+      feeMode,
+      margin: getUberFeeMargin(store),
+      marginType: getUberFeeMarginType(store),
+      freeShippingMinOrder: getUberFreeShippingMinOrder(store),
+      orderProductsBrl: input.orderProductsBrl,
+    });
+    return {
+      ok: true,
+      demo: Boolean(extra?.demo),
+      quote_id: extra?.quote_id || "",
+      uber_fee_cents: passed.uber_fee_cents,
+      customer_fee_cents: passed.customer_fee_cents,
+      fee: passed.customer_fee_brl,
+      currency: "BRL",
+      quote_expires_at: expiresAt,
+      fee_mode: passed.fee_mode,
+      duration: extra?.duration,
+      dropoff_eta: extra?.dropoff_eta,
+      message: extra?.message,
+      raw: extra?.raw,
+    };
+  };
 
   if (mode === "demo" || !hasUberProductionKeys(store)) {
-    const fee = estimateDemoFreightBrl({
+    const feeBrl = estimateDemoFreightBrl({
       pickupAddress: pickup,
       dropoffAddress: dropoff,
       dropoffCep: input.dropoffCep,
     });
     const quote_id = `dqt_demo_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
-    return {
-      ok: true,
+    return applyPassThrough(Math.round(feeBrl * 100), defaultQuoteExpiresAt(), {
       demo: true,
       quote_id,
-      fee,
-      currency: "BRL",
       duration: 35,
       message: UBER_DEMO_NOTICE,
-      raw: { pickup, dropoff, mode: "demo" },
-    };
+      raw: { pickup, dropoff, mode: "demo", fee_mode: feeMode },
+    });
   }
 
   const customerId = getUberCustomerId(store);
@@ -445,8 +636,12 @@ export async function createQuote(
       ok: false,
       demo: false,
       quote_id: "",
+      uber_fee_cents: 0,
+      customer_fee_cents: 0,
       fee: 0,
       currency: "BRL",
+      quote_expires_at: defaultQuoteExpiresAt(),
+      fee_mode: feeMode,
       message:
         str(data.message) ||
         str((data as { error?: { message?: string } }).error?.message) ||
@@ -455,24 +650,133 @@ export async function createQuote(
     };
   }
 
-  const feeCents = Number(data.fee ?? data.amount ?? 0);
-  const fee =
-    feeCents > 1000
-      ? Math.round(feeCents) / 100
-      : Number.isFinite(feeCents)
-        ? feeCents
-        : 0;
+  const uberFeeCents = parseUberFeeCents(data);
+  const expiresRaw =
+    str(data.expires) ||
+    str(data.expires_at) ||
+    str(data.quote_expires_at) ||
+    defaultQuoteExpiresAt();
+  const expiresAt = Number.isFinite(Date.parse(expiresRaw))
+    ? new Date(expiresRaw).toISOString()
+    : defaultQuoteExpiresAt();
 
-  return {
-    ok: true,
+  return applyPassThrough(uberFeeCents, expiresAt, {
     demo: false,
     quote_id: str(data.id || data.quote_id),
-    fee,
-    currency: str(data.currency) || "BRL",
     duration: Number(data.duration) || undefined,
     dropoff_eta: str(data.dropoff_eta) || undefined,
     raw: data,
-  };
+  });
+}
+
+/** Refresh quote when expired / missing — used before payment and before dispatch. */
+export async function ensureFreshUberQuote(
+  store: UberDirectStore,
+  input: {
+    dropoffAddress: string;
+    dropoffCep?: string;
+    pickupAddress?: string;
+    orderProductsBrl?: number;
+    quoteId?: string | null;
+    quoteExpiresAt?: string | null;
+    uberFeeCents?: number | null;
+  },
+): Promise<UberQuoteResult & { refreshed: boolean }> {
+  const hasQuote = Boolean(str(input.quoteId));
+  const expired = isUberQuoteExpired(input.quoteExpiresAt);
+  const cachedFee = Math.max(0, Math.round(Number(input.uberFeeCents) || 0));
+  if (hasQuote && !expired && cachedFee > 0) {
+    const passed = applyUberFeePassThrough({
+      uberFeeCents: cachedFee,
+      feeMode: resolveUberFeeMode(store),
+      margin: getUberFeeMargin(store),
+      marginType: getUberFeeMarginType(store),
+      freeShippingMinOrder: getUberFreeShippingMinOrder(store),
+      orderProductsBrl: input.orderProductsBrl,
+    });
+    return {
+      ok: true,
+      demo: resolveUberDirectMode(store) === "demo",
+      quote_id: str(input.quoteId),
+      uber_fee_cents: passed.uber_fee_cents,
+      customer_fee_cents: passed.customer_fee_cents,
+      fee: passed.customer_fee_brl,
+      currency: "BRL",
+      quote_expires_at: str(input.quoteExpiresAt),
+      fee_mode: passed.fee_mode,
+      refreshed: false,
+      message: "quote_still_valid",
+    };
+  }
+  const quote = await createQuote(store, {
+    dropoffAddress: input.dropoffAddress,
+    dropoffCep: input.dropoffCep,
+    pickupAddress: input.pickupAddress,
+    orderProductsBrl: input.orderProductsBrl,
+  });
+  return { ...quote, refreshed: true };
+}
+
+/**
+ * Create Uber delivery ONLY after payment.
+ * If quote expired between pay and dispatch, auto-request a new quote first.
+ */
+export async function dispatchUberDirectAfterPayment(
+  store: UberDirectStore,
+  order: {
+    id: string;
+    address?: string;
+    customerName?: string;
+    whatsapp?: string;
+    notes?: string;
+    valorProdutos?: number;
+    quote_id?: string | null;
+    quote_expires_at?: string | null;
+    uber_fee_cents?: number | null;
+    items?: { nome: string; qty: number }[];
+  },
+): Promise<{
+  ok: boolean;
+  quote: UberQuoteResult & { refreshed: boolean };
+  delivery: UberDeliveryResult;
+}> {
+  const dropoffAddress = str(order.address);
+  const quote = await ensureFreshUberQuote(store, {
+    dropoffAddress,
+    orderProductsBrl: order.valorProdutos,
+    quoteId: order.quote_id,
+    quoteExpiresAt: order.quote_expires_at,
+    uberFeeCents: order.uber_fee_cents,
+  });
+
+  if (!quote.ok || !quote.quote_id) {
+    return {
+      ok: false,
+      quote,
+      delivery: {
+        ok: false,
+        demo: quote.demo,
+        delivery_id: "",
+        status: "error",
+        message: quote.message || "Cotação Uber indisponível para despacho.",
+      },
+    };
+  }
+
+  const delivery = await createDelivery(store, {
+    quoteId: quote.quote_id,
+    dropoffAddress,
+    dropoffName: order.customerName,
+    dropoffPhone: order.whatsapp,
+    dropoffNotes: order.notes,
+    orderId: order.id,
+    manifestItems: (order.items || []).map((i) => ({
+      name: i.nome,
+      quantity: i.qty,
+    })),
+  });
+
+  return { ok: delivery.ok, quote, delivery };
 }
 
 export async function createDelivery(
@@ -748,6 +1052,24 @@ export function storeFromSiteRow(
       str(row.uber_pickup_phone) || str(conteudo.uber_pickup_phone) || null,
     uber_pickup_name:
       str(row.uber_pickup_name) || str(conteudo.uber_pickup_name) || null,
+    uber_fee_mode:
+      str(row.uber_fee_mode) || str(conteudo.uber_fee_mode) || "customer_pays_exact",
+    uber_fee_margin:
+      row.uber_fee_margin != null
+        ? Number(row.uber_fee_margin)
+        : conteudo.uber_fee_margin != null
+          ? Number(conteudo.uber_fee_margin)
+          : 0,
+    uber_fee_margin_type:
+      str(row.uber_fee_margin_type) ||
+      str(conteudo.uber_fee_margin_type) ||
+      "fixed",
+    uber_free_shipping_min_order:
+      row.uber_free_shipping_min_order != null
+        ? Number(row.uber_free_shipping_min_order)
+        : conteudo.uber_free_shipping_min_order != null
+          ? Number(conteudo.uber_free_shipping_min_order)
+          : null,
     conteudo_json: conteudo,
   };
 }

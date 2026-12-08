@@ -5,6 +5,11 @@ import { useEffect, useState } from "react";
 import { UBER_DIRECT_AUTH_URL } from "@/lib/saas/uber-direct-constants";
 import type { ConteudoSite } from "@/lib/saas/types";
 
+type UberFeeMode =
+  | "customer_pays_exact"
+  | "customer_pays_with_margin"
+  | "free_shipping_above";
+
 type UberPublic = {
   uber_direct_enabled: boolean;
   uber_direct_mode: "demo" | "production";
@@ -14,6 +19,10 @@ type UberPublic = {
   uber_pickup_address: string;
   uber_pickup_phone: string;
   uber_pickup_name: string;
+  uber_fee_mode?: UberFeeMode;
+  uber_fee_margin?: number;
+  uber_fee_margin_type?: "fixed" | "percent";
+  uber_free_shipping_min_order?: number;
   can_offer_freight?: boolean;
 };
 
@@ -42,6 +51,20 @@ export function UberDirectSettingsPanel({ siteId, content, onSaved }: Props) {
   const [pickupName, setPickupName] = useState(
     content.uber_pickup_name || "",
   );
+  const [feeMode, setFeeMode] = useState<UberFeeMode>(
+    content.uber_fee_mode || "customer_pays_exact",
+  );
+  const [feeMargin, setFeeMargin] = useState(
+    String(content.uber_fee_margin ?? 0),
+  );
+  const [feeMarginType, setFeeMarginType] = useState<"fixed" | "percent">(
+    content.uber_fee_margin_type === "percent" ? "percent" : "fixed",
+  );
+  const [freeMinOrder, setFreeMinOrder] = useState(
+    content.uber_free_shipping_min_order
+      ? String(content.uber_free_shipping_min_order)
+      : "",
+  );
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -59,6 +82,16 @@ export function UberDirectSettingsPanel({ siteId, content, onSaved }: Props) {
     );
     setPickupPhone(content.uber_pickup_phone || "");
     setPickupName(content.uber_pickup_name || "");
+    setFeeMode(content.uber_fee_mode || "customer_pays_exact");
+    setFeeMargin(String(content.uber_fee_margin ?? 0));
+    setFeeMarginType(
+      content.uber_fee_margin_type === "percent" ? "percent" : "fixed",
+    );
+    setFreeMinOrder(
+      content.uber_free_shipping_min_order
+        ? String(content.uber_free_shipping_min_order)
+        : "",
+    );
   }, [content]);
 
   async function save() {
@@ -80,6 +113,13 @@ export function UberDirectSettingsPanel({ siteId, content, onSaved }: Props) {
           uber_pickup_address: pickupAddress,
           uber_pickup_phone: pickupPhone,
           uber_pickup_name: pickupName,
+          uber_fee_mode: feeMode,
+          uber_fee_margin: Number(feeMargin) || 0,
+          uber_fee_margin_type: feeMarginType,
+          uber_free_shipping_min_order:
+            feeMode === "free_shipping_above"
+              ? Number(freeMinOrder) || 0
+              : 0,
         }),
       });
       const data = (await res.json()) as {
@@ -283,6 +323,77 @@ export function UberDirectSettingsPanel({ siteId, content, onSaved }: Props) {
             className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
           />
         </label>
+      </div>
+
+      <div className="mt-5 rounded-xl border border-zinc-200/80 bg-[#F8F8FA] p-4">
+        <p className="text-[13px] font-semibold text-zinc-900">
+          Frete no checkout (pass-through)
+        </p>
+        <p className="mt-1 text-[12px] text-zinc-500">
+          A cotação Uber entra no total Pix/Cartão. O despacho real só ocorre
+          depois do pagamento confirmado.
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
+            Quem paga o frete Uber
+            <select
+              value={feeMode}
+              onChange={(e) => setFeeMode(e.target.value as UberFeeMode)}
+              className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-[14px] text-zinc-900"
+            >
+              <option value="customer_pays_exact">
+                Cliente paga o frete exato da Uber
+              </option>
+              <option value="customer_pays_with_margin">
+                Cliente paga frete + margem da loja
+              </option>
+              <option value="free_shipping_above">
+                Frete grátis acima de um valor
+              </option>
+            </select>
+          </label>
+          {feeMode === "customer_pays_with_margin" ? (
+            <>
+              <label className="block text-[12px] font-medium text-zinc-600">
+                Tipo de margem
+                <select
+                  value={feeMarginType}
+                  onChange={(e) =>
+                    setFeeMarginType(
+                      e.target.value === "percent" ? "percent" : "fixed",
+                    )
+                  }
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-[14px]"
+                >
+                  <option value="fixed">Valor fixo (R$)</option>
+                  <option value="percent">Percentual (%)</option>
+                </select>
+              </label>
+              <label className="block text-[12px] font-medium text-zinc-600">
+                Margem {feeMarginType === "percent" ? "(%)" : "(R$)"}
+                <input
+                  value={feeMargin}
+                  onChange={(e) => setFeeMargin(e.target.value)}
+                  inputMode="decimal"
+                  placeholder={feeMarginType === "percent" ? "10" : "2.00"}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+                />
+              </label>
+            </>
+          ) : null}
+          {feeMode === "free_shipping_above" ? (
+            <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
+              Pedido mínimo p/ frete grátis (R$)
+              <input
+                value={freeMinOrder}
+                onChange={(e) => setFreeMinOrder(e.target.value)}
+                inputMode="decimal"
+                placeholder="80"
+                className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+              />
+            </label>
+          ) : null}
+        </div>
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">

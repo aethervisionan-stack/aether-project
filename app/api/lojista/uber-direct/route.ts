@@ -14,6 +14,8 @@ import {
   testUberDirectConnection,
   UBER_DIRECT_AUTH_URL,
   type UberDirectMode,
+  type UberFeeMarginType,
+  type UberFeeMode,
 } from "@/services/uberDirect";
 
 export const runtime = "nodejs";
@@ -208,6 +210,39 @@ export async function POST(request: Request) {
       body.uber_pickup_name ?? current.uber_pickup_name ?? "",
     ).trim();
 
+    const feeModeRaw = String(
+      body.uber_fee_mode ?? current.uber_fee_mode ?? "customer_pays_exact",
+    )
+      .trim()
+      .toLowerCase();
+    const feeMode: UberFeeMode =
+      feeModeRaw === "customer_pays_with_margin" ||
+      feeModeRaw === "free_shipping_above"
+        ? feeModeRaw
+        : "customer_pays_exact";
+    const feeMargin = Math.max(
+      0,
+      Number(
+        body.uber_fee_margin ?? current.uber_fee_margin ?? 0,
+      ) || 0,
+    );
+    const marginTypeRaw = String(
+      body.uber_fee_margin_type ?? current.uber_fee_margin_type ?? "fixed",
+    )
+      .trim()
+      .toLowerCase();
+    const feeMarginType: UberFeeMarginType =
+      marginTypeRaw === "percent" ? "percent" : "fixed";
+    const freeMinRaw = Number(
+      body.uber_free_shipping_min_order ??
+        current.uber_free_shipping_min_order ??
+        0,
+    );
+    const freeShippingMin =
+      Number.isFinite(freeMinRaw) && freeMinRaw > 0
+        ? Math.round(freeMinRaw * 100) / 100
+        : 0;
+
     // Configure later: leave disabled until keys are set
     const configureLater =
       body.configure_later === true || body.configure_later === "true";
@@ -247,6 +282,10 @@ export async function POST(request: Request) {
       uber_pickup_address: pickupAddress,
       uber_pickup_phone: pickupPhone,
       uber_pickup_name: pickupName,
+      uber_fee_mode: feeMode,
+      uber_fee_margin: Math.round(feeMargin * 100) / 100,
+      uber_fee_margin_type: feeMarginType,
+      uber_free_shipping_min_order: freeShippingMin,
       enderecoSugestao: pickupAddress || content.enderecoSugestao,
     };
 
@@ -259,6 +298,10 @@ export async function POST(request: Request) {
       uber_pickup_address: pickupAddress || null,
       uber_pickup_phone: pickupPhone || null,
       uber_pickup_name: pickupName || null,
+      uber_fee_mode: feeMode,
+      uber_fee_margin: Math.round(feeMargin * 100) / 100,
+      uber_fee_margin_type: feeMarginType,
+      uber_free_shipping_min_order: freeShippingMin > 0 ? freeShippingMin : null,
       conteudo_json: nextContent,
     };
 

@@ -177,6 +177,11 @@ export function TransactionPanel({
   } | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [uberQuoteId, setUberQuoteId] = useState<string | null>(null);
+  const [uberQuoteExpiresAt, setUberQuoteExpiresAt] = useState<string | null>(
+    null,
+  );
+  const [uberFeeCents, setUberFeeCents] = useState<number | null>(null);
+  const [customerFeeCents, setCustomerFeeCents] = useState<number | null>(null);
   const [uberFee, setUberFee] = useState<number | null>(null);
   const [uberQuoteBusy, setUberQuoteBusy] = useState(false);
   const [uberDeliveryId, setUberDeliveryId] = useState<string | null>(null);
@@ -199,61 +204,6 @@ export function TransactionPanel({
   useEffect(() => {
     setSplitCheckout(null);
   }, [fulfillment, cart, payMethod]);
-
-  useEffect(() => {
-    if (!uberEnabled || fulfillment !== "delivery") {
-      setUberFee(null);
-      setUberQuoteId(null);
-      return;
-    }
-    const addr = address.trim();
-    if (addr.length < 8) {
-      setUberFee(null);
-      setUberQuoteId(null);
-      return;
-    }
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        setUberQuoteBusy(true);
-        try {
-          const res = await fetch("/api/uber-direct/quote", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              siteId: site.id,
-              dropoffAddress: addr,
-              demo: content.uber_direct_mode === "demo" ? "true" : undefined,
-            }),
-          });
-          const data = (await res.json()) as {
-            ok?: boolean;
-            fee?: number;
-            quote_id?: string;
-          };
-          if (cancelled) return;
-          if (data.ok && typeof data.fee === "number") {
-            setUberFee(data.fee);
-            setUberQuoteId(data.quote_id || null);
-          }
-        } catch {
-          if (!cancelled) setUberFee(FRETE_FALLBACK_BRL);
-        } finally {
-          if (!cancelled) setUberQuoteBusy(false);
-        }
-      })();
-    }, 450);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [
-    address,
-    uberEnabled,
-    fulfillment,
-    site.id,
-    content.uber_direct_mode,
-  ]);
 
   useEffect(() => {
     const el = heroVideoRef.current;
@@ -344,6 +294,84 @@ export function TransactionPanel({
     const part = Number.isFinite(l.subtotal) ? l.subtotal : 0;
     return sum + (Number.isFinite(part) ? part : 0);
   }, 0);
+
+  useEffect(() => {
+    if (!uberEnabled || fulfillment !== "delivery") {
+      setUberFee(null);
+      setUberQuoteId(null);
+      setUberQuoteExpiresAt(null);
+      setUberFeeCents(null);
+      setCustomerFeeCents(null);
+      return;
+    }
+    const addr = address.trim();
+    if (addr.length < 8) {
+      setUberFee(null);
+      setUberQuoteId(null);
+      setUberQuoteExpiresAt(null);
+      setUberFeeCents(null);
+      setCustomerFeeCents(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        setUberQuoteBusy(true);
+        try {
+          const res = await fetch("/api/uber-direct/quote", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              siteId: site.id,
+              dropoffAddress: addr,
+              orderProductsBrl: valorProdutos,
+              demo: content.uber_direct_mode === "demo" ? "true" : undefined,
+            }),
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            fee?: number;
+            quote_id?: string;
+            quote_expires_at?: string;
+            uber_fee_cents?: number;
+            customer_fee_cents?: number;
+          };
+          if (cancelled) return;
+          if (data.ok && typeof data.fee === "number") {
+            setUberFee(data.fee);
+            setUberQuoteId(data.quote_id || null);
+            setUberQuoteExpiresAt(data.quote_expires_at || null);
+            setUberFeeCents(
+              typeof data.uber_fee_cents === "number"
+                ? data.uber_fee_cents
+                : null,
+            );
+            setCustomerFeeCents(
+              typeof data.customer_fee_cents === "number"
+                ? data.customer_fee_cents
+                : null,
+            );
+          }
+        } catch {
+          if (!cancelled) setUberFee(FRETE_FALLBACK_BRL);
+        } finally {
+          if (!cancelled) setUberQuoteBusy(false);
+        }
+      })();
+    }, 450);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    address,
+    uberEnabled,
+    fulfillment,
+    site.id,
+    content.uber_direct_mode,
+    valorProdutos,
+  ]);
+
   const freteGratisUnlocked = valorProdutos >= freeDeliveryMin;
   const valorFreteUber =
     uberEnabled &&
@@ -508,6 +536,10 @@ export function TransactionPanel({
           valorFrete99: valorFrete,
           valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
           uberQuoteId: uberQuoteId || undefined,
+          quote_id: uberQuoteId || undefined,
+          quote_expires_at: uberQuoteExpiresAt || undefined,
+          uber_fee_cents: uberFeeCents ?? undefined,
+          customer_fee_cents: customerFeeCents ?? undefined,
           buyer: {
             name: customerName,
             phone: site.whatsapp,
@@ -703,6 +735,10 @@ export function TransactionPanel({
           valorProdutos,
           valorFrete99: valorFrete,
           valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
+          quote_id: uberQuoteId || undefined,
+          quote_expires_at: uberQuoteExpiresAt || undefined,
+          uber_fee_cents: uberFeeCents ?? undefined,
+          customer_fee_cents: customerFeeCents ?? undefined,
           pixPayload: payMethod === "pix" ? pixPayload : undefined,
           lines: lines.map((l) => ({
             product: l.product,
@@ -717,6 +753,9 @@ export function TransactionPanel({
         ticketMessage?: string;
         order?: { id: string; ticketMessage: string; status: string };
         error?: string;
+        uberDispatch?: {
+          delivery?: { ok?: boolean; delivery_id?: string };
+        };
       };
       if (!res.ok || !data.order) {
         throw new Error(
@@ -727,30 +766,8 @@ export function TransactionPanel({
       const ticket = data.ticketMessage || data.order.ticketMessage;
       if (data.confirmed || data.order.status === "paid") {
         setPaidBanner({ orderId: data.order.id, ticketMessage: ticket });
-        if (uberEnabled && fulfillment === "delivery" && uberQuoteId) {
-          try {
-            const delRes = await fetch("/api/uber-direct/delivery", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                siteId: site.id,
-                quoteId: uberQuoteId,
-                dropoffAddress: address,
-                dropoffName: customerName,
-                orderId: data.order.id,
-                demo:
-                  content.uber_direct_mode === "demo" ? "true" : undefined,
-              }),
-            });
-            const del = (await delRes.json()) as {
-              ok?: boolean;
-              delivery_id?: string;
-            };
-            if (del.ok && del.delivery_id) setUberDeliveryId(del.delivery_id);
-          } catch {
-            /* tracking optional */
-          }
-        }
+        const deliveryId = data.uberDispatch?.delivery?.delivery_id;
+        if (deliveryId) setUberDeliveryId(deliveryId);
       }
       window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
       setCart([]);

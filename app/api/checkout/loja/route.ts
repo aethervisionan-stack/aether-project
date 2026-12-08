@@ -10,6 +10,11 @@ import {
 } from "@/lib/saas/site-orders";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { withContentDefaults } from "@/lib/saas/types";
+import {
+  canOfferUberDirectFreight,
+  ensureFreshUberQuote,
+  storeFromSiteRow,
+} from "@/services/uberDirect";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +42,7 @@ export async function POST(request: Request) {
     const supabase = getSupabaseAdmin();
     const { data: site, error: siteErr } = await supabase
       .from("sites")
-      .select("id, nome_empresa, dominio, whatsapp, conteudo_json, cidade, estilo")
+      .select("*")
       .eq("id", siteId)
       .maybeSingle();
     if (siteErr) throw siteErr;
@@ -111,10 +116,49 @@ export async function POST(request: Request) {
       body.valorProdutos ??
         lines.reduce((sum, l) => sum + l.subtotal, 0),
     );
-    const valorFrete99 =
+    const address = String(body.address || "").trim();
+
+    let valorFrete99 =
       fulfillment === "delivery"
         ? Math.max(0, Number(body.valorFrete99 ?? body.frete99 ?? 0) || 0)
         : 0;
+    let quote_id = String(body.quote_id || body.uberQuoteId || "").trim() || undefined;
+    let quote_expires_at =
+      String(body.quote_expires_at || body.quoteExpiresAt || "").trim() ||
+      undefined;
+    let uber_fee_cents =
+      Number(body.uber_fee_cents ?? body.uberFeeCents) || undefined;
+    let customer_fee_cents =
+      Number(body.customer_fee_cents ?? body.customerFeeCents) || undefined;
+    let valorFreteUber =
+      Number(body.valorFreteUber) || undefined;
+
+    // Before creating payment: refresh Uber quote if expired / apply pass-through
+    if (fulfillment === "delivery") {
+      try {
+        const store = storeFromSiteRow(site as Record<string, unknown>);
+        if (canOfferUberDirectFreight(store) && address) {
+          const quote = await ensureFreshUberQuote(store, {
+            dropoffAddress: address,
+            orderProductsBrl: valorProdutos,
+            quoteId: quote_id,
+            quoteExpiresAt: quote_expires_at,
+            uberFeeCents: uber_fee_cents,
+          });
+          if (quote.ok) {
+            quote_id = quote.quote_id;
+            quote_expires_at = quote.quote_expires_at;
+            uber_fee_cents = quote.uber_fee_cents;
+            customer_fee_cents = quote.customer_fee_cents;
+            valorFreteUber = quote.fee;
+            valorFrete99 = quote.fee;
+          }
+        }
+      } catch (err) {
+        console.warn("[checkout/loja] uber quote refresh failed", err);
+      }
+    }
+
     const total = Number((valorProdutos + valorFrete99).toFixed(2));
 
     const buyer =
@@ -133,13 +177,21 @@ export async function POST(request: Request) {
       payMethod: "card",
       fulfillment,
       customerName,
-      address: String(body.address || "").trim(),
+      address,
       notes: String(body.notes || "").trim(),
       lines,
       total,
       valorProdutos: Number(valorProdutos.toFixed(2)),
       valorFrete99: Number(valorFrete99.toFixed(2)),
+      valorFreteUber:
+        valorFreteUber != null
+          ? Number(valorFreteUber.toFixed(2))
+          : Number(valorFrete99.toFixed(2)),
       buyerEmail,
+      quote_id,
+      quote_expires_at,
+      uber_fee_cents,
+      customer_fee_cents,
     };
 
     const order = createSiteOrder(orderInput);

@@ -39,6 +39,13 @@ export type SiteOrder = {
   dispatch99Status?: string;
   uberDirectId?: string;
   uberDirectStatus?: string;
+  /** Uber Direct quote id used for checkout / dispatch */
+  quote_id?: string;
+  quote_expires_at?: string;
+  /** Raw Uber fee in cents (merchant cost) */
+  uber_fee_cents?: number;
+  /** Customer-facing Uber fee in cents after pass-through */
+  customer_fee_cents?: number;
 };
 
 export type CreateSiteOrderInput = {
@@ -60,6 +67,10 @@ export type CreateSiteOrderInput = {
   valorFrete99?: number;
   valorFreteUber?: number;
   buyerEmail?: string;
+  quote_id?: string;
+  quote_expires_at?: string;
+  uber_fee_cents?: number;
+  customer_fee_cents?: number;
 };
 
 const g = globalThis as typeof globalThis & {
@@ -148,6 +159,10 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     valorFrete99: input.valorFrete99,
     valorFreteUber: input.valorFreteUber,
     buyerEmail: input.buyerEmail,
+    quote_id: input.quote_id,
+    quote_expires_at: input.quote_expires_at,
+    uber_fee_cents: input.uber_fee_cents,
+    customer_fee_cents: input.customer_fee_cents,
     createdAt: new Date().toISOString(),
   };
   const order: SiteOrder = {

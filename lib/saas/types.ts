@@ -214,6 +214,16 @@ export type ConteudoSite = {
   uber_pickup_address: string;
   uber_pickup_phone: string;
   uber_pickup_name: string;
+  /** Customer freight rule for Uber Direct pass-through */
+  uber_fee_mode:
+    | "customer_pays_exact"
+    | "customer_pays_with_margin"
+    | "free_shipping_above";
+  /** Extra margin: BRL (fixed) or percent points */
+  uber_fee_margin: number;
+  uber_fee_margin_type: "fixed" | "percent";
+  /** Min products BRL for free_shipping_above (0 = unset) */
+  uber_free_shipping_min_order: number;
 };
 
 export type SiteRecord = {
@@ -238,6 +248,14 @@ export type SiteRecord = {
   uber_pickup_address?: string | null;
   uber_pickup_phone?: string | null;
   uber_pickup_name?: string | null;
+  uber_fee_mode?:
+    | "customer_pays_exact"
+    | "customer_pays_with_margin"
+    | "free_shipping_above"
+    | null;
+  uber_fee_margin?: number | null;
+  uber_fee_margin_type?: "fixed" | "percent" | null;
+  uber_free_shipping_min_order?: number | null;
 };
 
 export const ESTILOS: EstiloSite[] = [
@@ -821,5 +839,46 @@ export function withContentDefaults(
       (raw as { uber_pickup_name?: unknown } | null | undefined)
         ?.uber_pickup_name || "",
     ).trim(),
+    uber_fee_mode: (() => {
+      const v = String(
+        (raw as { uber_fee_mode?: unknown } | null | undefined)?.uber_fee_mode ||
+          "customer_pays_exact",
+      )
+        .trim()
+        .toLowerCase();
+      if (
+        v === "customer_pays_with_margin" ||
+        v === "free_shipping_above" ||
+        v === "customer_pays_exact"
+      ) {
+        return v;
+      }
+      return "customer_pays_exact" as const;
+    })(),
+    uber_fee_margin: (() => {
+      const n = Number(
+        (raw as { uber_fee_margin?: unknown } | null | undefined)
+          ?.uber_fee_margin,
+      );
+      if (!Number.isFinite(n) || n < 0) return 0;
+      return Math.round(n * 100) / 100;
+    })(),
+    uber_fee_margin_type: (() => {
+      const v = String(
+        (raw as { uber_fee_margin_type?: unknown } | null | undefined)
+          ?.uber_fee_margin_type || "fixed",
+      )
+        .trim()
+        .toLowerCase();
+      return v === "percent" ? ("percent" as const) : ("fixed" as const);
+    })(),
+    uber_free_shipping_min_order: (() => {
+      const n = Number(
+        (raw as { uber_free_shipping_min_order?: unknown } | null | undefined)
+          ?.uber_free_shipping_min_order,
+      );
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      return Math.round(n * 100) / 100;
+    })(),
   };
 }
