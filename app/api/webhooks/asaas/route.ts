@@ -64,29 +64,36 @@ export async function POST(request: Request) {
 
     if (order.status !== "paid") {
       order = markSiteOrderPaid(order.id) || order;
-      try {
-        const { triggerUberDirectDispatch } = await import(
-          "@/lib/saas/uber-direct-dispatch"
-        );
-        await triggerUberDirectDispatch(order.id);
-      } catch (err) {
-        console.warn("[asaas webhook] uber dispatch failed", err);
-      }
     }
 
-    // Internal dispatch + WhatsApp (same origin)
+    let uberDispatch: unknown = null;
+    try {
+      const { triggerUberDirectDispatch } = await import(
+        "@/lib/saas/uber-direct-dispatch"
+      );
+      uberDispatch = await triggerUberDirectDispatch(order.id);
+    } catch (err) {
+      console.warn("[asaas webhook] uber dispatch failed", err);
+      uberDispatch = { error: "uber_dispatch_failed" };
+    }
+
+    // Internal dispatch + WhatsApp (same origin) — skip 99 when Uber succeeded
     const origin = new URL(request.url).origin;
     let dispatch: unknown = null;
-    try {
-      const res = await fetch(`${origin}/api/delivery/99-dispatch`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: order.id }),
-      });
-      dispatch = await res.json();
-    } catch (err) {
-      console.warn("[asaas webhook] 99-dispatch failed", err);
-      dispatch = { error: "dispatch_call_failed" };
+    if ((uberDispatch as { ok?: boolean } | null)?.ok) {
+      dispatch = { skipped: true, reason: "uber_direct" };
+    } else {
+      try {
+        const res = await fetch(`${origin}/api/delivery/99-dispatch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: order.id }),
+        });
+        dispatch = await res.json();
+      } catch (err) {
+        console.warn("[asaas webhook] 99-dispatch failed", err);
+        dispatch = { error: "dispatch_call_failed" };
+      }
     }
 
     return NextResponse.json({
@@ -94,6 +101,7 @@ export async function POST(request: Request) {
       event,
       orderId: order.id,
       status: order.status,
+      uberDispatch,
       dispatch,
     });
   } catch (err) {
