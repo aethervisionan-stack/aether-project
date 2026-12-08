@@ -11,6 +11,7 @@ type Props = {
   deliveryId: string;
   siteId?: string;
   demo?: boolean;
+  trackingUrl?: string | null;
   initialStepIndex?: number;
   className?: string;
   /** Auto-advance interval for local demo UI (ms). */
@@ -21,6 +22,7 @@ export function UberDirectTracking({
   deliveryId,
   siteId,
   demo = true,
+  trackingUrl,
   initialStepIndex = 0,
   className = "",
   intervalMs = 4000,
@@ -123,6 +125,16 @@ export function UberDirectTracking({
           );
         })}
       </ol>
+      {trackingUrl ? (
+        <a
+          href={trackingUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 inline-flex text-[13px] font-semibold text-zinc-900 underline underline-offset-2"
+        >
+          Abrir rastreio ao vivo
+        </a>
+      ) : null}
       <p className="mt-3 font-mono text-[11px] text-zinc-400">
         {deliveryId.slice(0, 28)}
         {deliveryId.length > 28 ? "…" : ""}

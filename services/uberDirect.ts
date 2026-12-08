@@ -1,12 +1,11 @@
 /**
- * Uber Direct (Deliveries API v1) — multi-tenant BYOA.
+ * Uber Direct (Deliveries API v1) — central MyStore account.
  * Auth: POST https://auth.uber.com/oauth/v2/token (client_credentials, scope=eats.deliveries)
- * Quotes/Deliveries: https://api.uber.com/v1/customers/{customer_id}/...
- * No global .env Uber credentials for production stores — only per-store keys.
+ * Production uses ONLY env: UBER_CLIENT_ID, UBER_CLIENT_SECRET, UBER_CUSTOMER_ID.
+ * Per-store keys (if present in DB) are ignored. Demo mode stays simulated.
  */
 
 import { randomUUID } from "node:crypto";
-import { decryptSecret } from "@/lib/saas/crypto-secret";
 import {
   UBER_DEMO_NOTICE,
   UBER_DEMO_TRACKING_STEPS,
@@ -159,14 +158,16 @@ function boolFromContent(store: UberDirectStore, key: string): boolean | null {
 }
 
 export function resolveUberDirectMode(store: UberDirectStore): UberDirectMode {
+  const isPrevia =
+    boolFromContent(store, "is_previa") === true ||
+    Boolean(fromContent(store, "previa_slug"));
+  if (isPrevia) return "demo";
   const top = str(store.uber_direct_mode).toLowerCase();
   if (top === "production" || top === "demo") return top;
   const nested = fromContent(store, "uber_direct_mode").toLowerCase();
   if (nested === "production" || nested === "demo") return nested;
-  const isPrevia =
-    boolFromContent(store, "is_previa") === true ||
-    Boolean(fromContent(store, "previa_slug"));
-  return isPrevia ? "demo" : "demo";
+  // Real stores: production when central env is set, else demo fallback
+  return hasCentralUberCredentials() ? "production" : "demo";
 }
 
 export function isUberDirectEnabled(store: UberDirectStore): boolean {
@@ -178,23 +179,37 @@ export function isUberDirectEnabled(store: UberDirectStore): boolean {
   return boolFromContent(store, "uber_direct_enabled") === true;
 }
 
-export function getUberCustomerId(store: UberDirectStore): string {
-  return str(store.uber_customer_id) || fromContent(store, "uber_customer_id");
+/** Central MyStore Uber Direct credentials (production). */
+export function getCentralUberCredentials(): {
+  clientId: string;
+  clientSecret: string;
+  customerId: string;
+} {
+  return {
+    clientId: String(process.env.UBER_CLIENT_ID || "").trim(),
+    clientSecret: String(process.env.UBER_CLIENT_SECRET || "").trim(),
+    customerId: String(process.env.UBER_CUSTOMER_ID || "").trim(),
+  };
 }
 
-export function getUberClientId(store: UberDirectStore): string {
-  return str(store.uber_client_id) || fromContent(store, "uber_client_id");
+export function hasCentralUberCredentials(): boolean {
+  const c = getCentralUberCredentials();
+  return Boolean(c.clientId && c.clientSecret && c.customerId);
 }
 
-export function getUberClientSecret(store: UberDirectStore): string {
-  const raw =
-    str(store.uber_client_secret) || fromContent(store, "uber_client_secret");
-  if (!raw) return "";
-  try {
-    return decryptSecret(raw);
-  } catch {
-    return raw;
-  }
+/** @deprecated Per-store keys unused — central env only. Kept for compat. */
+export function getUberCustomerId(_store?: UberDirectStore): string {
+  return getCentralUberCredentials().customerId;
+}
+
+/** @deprecated Per-store keys unused — central env only. */
+export function getUberClientId(_store?: UberDirectStore): string {
+  return getCentralUberCredentials().clientId;
+}
+
+/** @deprecated Per-store keys unused — central env only. */
+export function getUberClientSecret(_store?: UberDirectStore): string {
+  return getCentralUberCredentials().clientSecret;
 }
 
 export function getUberPickupAddress(store: UberDirectStore): string {
@@ -222,12 +237,12 @@ export function getUberPickupName(store: UberDirectStore): string {
   );
 }
 
-export function hasUberProductionKeys(store: UberDirectStore): boolean {
-  return Boolean(
-    getUberCustomerId(store) &&
-      getUberClientId(store) &&
-      getUberClientSecret(store),
-  );
+export function hasUberProductionKeys(_store?: UberDirectStore): boolean {
+  return hasCentralUberCredentials();
+}
+
+export function hasUberPickupReady(store: UberDirectStore): boolean {
+  return Boolean(getUberPickupAddress(store) && getUberPickupPhone(store));
 }
 
 /** Checkout may show Uber Direct freight. */
@@ -235,7 +250,7 @@ export function canOfferUberDirectFreight(store: UberDirectStore): boolean {
   if (!isUberDirectEnabled(store)) return false;
   const mode = resolveUberDirectMode(store);
   if (mode === "demo") return true;
-  return hasUberProductionKeys(store);
+  return hasCentralUberCredentials() && hasUberPickupReady(store);
 }
 
 export function resolveUberFeeMode(store: UberDirectStore): UberFeeMode {
@@ -363,8 +378,9 @@ function parseUberFeeCents(data: Record<string, unknown>, fallbackBrl = 0): numb
   return Math.max(0, Math.round(fallbackBrl * 100));
 }
 
-function cacheKey(store: UberDirectStore): string {
-  return `${store.id}:${getUberClientId(store) || "no-client"}`;
+function cacheKey(_store?: UberDirectStore): string {
+  const c = getCentralUberCredentials();
+  return `central:${c.clientId || "no-client"}`;
 }
 
 function digitsFromCepOrAddress(input: string): string {
@@ -413,13 +429,12 @@ export function estimateDemoFreightBrl(opts: {
 }
 
 export async function getAccessToken(
-  store: UberDirectStore,
+  store?: UberDirectStore,
 ): Promise<UberAccessToken> {
-  const clientId = getUberClientId(store);
-  const clientSecret = getUberClientSecret(store);
+  const { clientId, clientSecret } = getCentralUberCredentials();
   if (!clientId || !clientSecret) {
     throw new Error(
-      "Client ID e Client Secret da Uber Direct são obrigatórios para autenticar.",
+      "Configure UBER_CLIENT_ID e UBER_CLIENT_SECRET no ambiente da plataforma.",
     );
   }
 
@@ -491,9 +506,9 @@ export async function getAccessToken(
   };
 }
 
-/** Real auth smoke-test with merchant keys (no token shared across tenants). */
+/** Platform smoke-test against central Uber Direct env credentials. */
 export async function testUberDirectConnection(
-  store: UberDirectStore,
+  store?: UberDirectStore,
 ): Promise<{
   ok: boolean;
   authUrl: string;
@@ -502,13 +517,21 @@ export async function testUberDirectConnection(
   cached?: boolean;
 }> {
   try {
+    if (!hasCentralUberCredentials()) {
+      return {
+        ok: false,
+        authUrl: UBER_DIRECT_AUTH_URL,
+        message:
+          "Defina UBER_CLIENT_ID, UBER_CLIENT_SECRET e UBER_CUSTOMER_ID no ambiente.",
+      };
+    }
     const token = await getAccessToken(store);
     return {
       ok: true,
       authUrl: UBER_DIRECT_AUTH_URL,
       message: token.cached
-        ? "Conexão OK — token em cache para esta loja."
-        : "Conexão OK — token obtido em https://auth.uber.com/oauth/v2/token",
+        ? "Conexão OK — token central em cache."
+        : "Conexão OK — token central via https://auth.uber.com/oauth/v2/token",
       expires_in: token.expires_in,
       cached: token.cached,
     };

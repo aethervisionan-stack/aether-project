@@ -953,6 +953,7 @@ export function PainelGerenciarClient() {
           <UberDirectSettingsPanel
             siteId={site.id}
             content={content}
+            storeName={site.nome_empresa}
             onSaved={(uber) => {
               setSite((prev) => {
                 if (!prev) return prev;
@@ -961,17 +962,12 @@ export function PainelGerenciarClient() {
                     ...prev.conteudo_json,
                     uber_direct_enabled: uber.uber_direct_enabled,
                     uber_direct_mode: uber.uber_direct_mode,
-                    uber_customer_id: uber.uber_customer_id,
-                    uber_client_id: uber.uber_client_id,
-                    uber_client_secret: uber.uber_client_secret,
                     uber_pickup_address: uber.uber_pickup_address,
                     uber_pickup_phone: uber.uber_pickup_phone,
                     uber_pickup_name: uber.uber_pickup_name,
-                    uber_fee_mode: uber.uber_fee_mode,
-                    uber_fee_margin: uber.uber_fee_margin,
-                    uber_fee_margin_type: uber.uber_fee_margin_type,
-                    uber_free_shipping_min_order:
-                      uber.uber_free_shipping_min_order,
+                    uber_customer_id: "",
+                    uber_client_id: "",
+                    uber_client_secret: "",
                   },
                   { cidade: prev.cidade, estilo: prev.estilo },
                 );
@@ -980,17 +976,9 @@ export function PainelGerenciarClient() {
                   conteudo_json: nextContent,
                   uber_direct_enabled: uber.uber_direct_enabled,
                   uber_direct_mode: uber.uber_direct_mode,
-                  uber_customer_id: uber.uber_customer_id,
-                  uber_client_id: uber.uber_client_id,
-                  uber_client_secret: uber.uber_client_secret,
                   uber_pickup_address: uber.uber_pickup_address,
                   uber_pickup_phone: uber.uber_pickup_phone,
                   uber_pickup_name: uber.uber_pickup_name,
-                  uber_fee_mode: uber.uber_fee_mode,
-                  uber_fee_margin: uber.uber_fee_margin,
-                  uber_fee_margin_type: uber.uber_fee_margin_type,
-                  uber_free_shipping_min_order:
-                    uber.uber_free_shipping_min_order,
                 };
                 setSites((list) =>
                   list.map((s) => (s.id === next.id ? next : s)),

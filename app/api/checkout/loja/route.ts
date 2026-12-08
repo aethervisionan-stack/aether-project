@@ -215,6 +215,8 @@ export async function POST(request: Request) {
       stripeAccountId,
       valorProdutos: orderInput.valorProdutos!,
       valorFrete99: orderInput.valorFrete99!,
+      uberFeeCents: orderInput.uber_fee_cents || uber_fee_cents || 0,
+      quoteId: orderInput.quote_id || quote_id,
       successUrl,
       cancelUrl,
       customerEmail: buyerEmail || undefined,

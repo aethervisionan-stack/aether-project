@@ -1,10 +1,10 @@
-import { maskSecret } from "@/lib/saas/crypto-secret";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 import {
   canOfferUberDirectFreight,
   getUberFeeMargin,
   getUberFeeMarginType,
   getUberFreeShippingMinOrder,
+  hasCentralUberCredentials,
   isUberDirectEnabled,
   resolveUberDirectMode,
   resolveUberFeeMode,
@@ -17,9 +17,6 @@ import {
 export type UberPublicFields = {
   uber_direct_enabled: boolean;
   uber_direct_mode: "demo" | "production";
-  uber_customer_id: string;
-  uber_client_id: string;
-  uber_client_secret: string;
   uber_pickup_address: string;
   uber_pickup_phone: string;
   uber_pickup_name: string;
@@ -28,18 +25,20 @@ export type UberPublicFields = {
   uber_fee_margin_type: UberFeeMarginType;
   uber_free_shipping_min_order: number;
   can_offer_freight: boolean;
+  platform_ready: boolean;
+  /** Legacy empty — central model does not expose keys */
+  uber_customer_id: string;
+  uber_client_id: string;
+  uber_client_secret: string;
 };
 
-/** Strip/mask secrets before sending store Uber fields to the browser. */
+/** Strip secrets — central model never returns API keys to the browser. */
 export function publicUberFieldsFromStore(
   store: UberDirectStore,
 ): UberPublicFields {
   return {
     uber_direct_enabled: isUberDirectEnabled(store),
     uber_direct_mode: resolveUberDirectMode(store),
-    uber_customer_id: String(store.uber_customer_id || "").trim(),
-    uber_client_id: String(store.uber_client_id || "").trim(),
-    uber_client_secret: maskSecret(store.uber_client_secret),
     uber_pickup_address: String(store.uber_pickup_address || "").trim(),
     uber_pickup_phone: String(store.uber_pickup_phone || "").trim(),
     uber_pickup_name: String(store.uber_pickup_name || "").trim(),
@@ -48,6 +47,10 @@ export function publicUberFieldsFromStore(
     uber_fee_margin_type: getUberFeeMarginType(store),
     uber_free_shipping_min_order: getUberFreeShippingMinOrder(store),
     can_offer_freight: canOfferUberDirectFreight(store),
+    platform_ready: hasCentralUberCredentials(),
+    uber_customer_id: "",
+    uber_client_id: "",
+    uber_client_secret: "",
   };
 }
 
@@ -60,9 +63,9 @@ export function mergeUberIntoConteudo(
     ...content,
     uber_direct_enabled: pub.uber_direct_enabled,
     uber_direct_mode: pub.uber_direct_mode,
-    uber_customer_id: pub.uber_customer_id,
-    uber_client_id: pub.uber_client_id,
-    uber_client_secret: pub.uber_client_secret,
+    uber_customer_id: "",
+    uber_client_id: "",
+    uber_client_secret: "",
     uber_pickup_address: pub.uber_pickup_address,
     uber_pickup_phone: pub.uber_pickup_phone,
     uber_pickup_name: pub.uber_pickup_name,
@@ -99,9 +102,9 @@ export function siteRecordWithUber(row: Record<string, unknown>): SiteRecord {
     owner_phone: (row.owner_phone as string) || null,
     uber_direct_enabled: store.uber_direct_enabled,
     uber_direct_mode: resolveUberDirectMode(store),
-    uber_customer_id: store.uber_customer_id,
-    uber_client_id: store.uber_client_id,
-    uber_client_secret: maskSecret(store.uber_client_secret),
+    uber_customer_id: null,
+    uber_client_id: null,
+    uber_client_secret: null,
     uber_pickup_address: store.uber_pickup_address,
     uber_pickup_phone: store.uber_pickup_phone,
     uber_pickup_name: store.uber_pickup_name,

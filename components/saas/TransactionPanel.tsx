@@ -66,10 +66,9 @@ const FRETE_FALLBACK_BRL = 12.9;
 function canShowUberFreight(content: ConteudoSite): boolean {
   if (!content.uber_direct_enabled) return false;
   if (content.uber_direct_mode === "demo") return true;
+  // Production: enabled + pickup; platform uses central Uber env credentials
   return Boolean(
-    content.uber_customer_id?.trim() &&
-      content.uber_client_id?.trim() &&
-      content.uber_client_secret?.trim(),
+    content.uber_pickup_address?.trim() && content.uber_pickup_phone?.trim(),
   );
 }
 
@@ -185,6 +184,7 @@ export function TransactionPanel({
   const [uberFee, setUberFee] = useState<number | null>(null);
   const [uberQuoteBusy, setUberQuoteBusy] = useState(false);
   const [uberDeliveryId, setUberDeliveryId] = useState<string | null>(null);
+  const [uberTrackingUrl, setUberTrackingUrl] = useState<string | null>(null);
   const uberEnabled = canShowUberFreight(content);
 
   const [svc, setSvc] = useState(content.servicos[0]?.titulo || "");
@@ -754,7 +754,11 @@ export function TransactionPanel({
         order?: { id: string; ticketMessage: string; status: string };
         error?: string;
         uberDispatch?: {
-          delivery?: { ok?: boolean; delivery_id?: string };
+          delivery?: {
+            ok?: boolean;
+            delivery_id?: string;
+            tracking_url?: string;
+          };
         };
       };
       if (!res.ok || !data.order) {
@@ -768,6 +772,8 @@ export function TransactionPanel({
         setPaidBanner({ orderId: data.order.id, ticketMessage: ticket });
         const deliveryId = data.uberDispatch?.delivery?.delivery_id;
         if (deliveryId) setUberDeliveryId(deliveryId);
+        const track = data.uberDispatch?.delivery?.tracking_url;
+        if (track) setUberTrackingUrl(track);
       }
       window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
       setCart([]);
@@ -1722,6 +1728,7 @@ export function TransactionPanel({
                     deliveryId={uberDeliveryId}
                     siteId={site.id}
                     demo={content.uber_direct_mode === "demo"}
+                    trackingUrl={uberTrackingUrl}
                   />
                 </div>
               ) : null}

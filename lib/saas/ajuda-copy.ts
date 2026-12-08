@@ -13,7 +13,7 @@ export const AJUDA = {
   entrega99:
     "Quando seu cliente paga o pedido com entrega, o frete já é cobrado dele e o sistema chama um motoqueiro parceiro da 99 até a sua loja sem custo para você.",
   uberDirect:
-    "Cada loja usa as próprias chaves Uber Direct (Customer ID, Client ID e Client Secret). Em demo o frete e o rastreio são simulados; em produção a autenticação vai para auth.uber.com.",
+    "Ative entregas sob demanda com um clique. A MyStore opera a conta Uber Direct central — informe só o endereço e telefone de coleta da loja.",
   paletaConversao:
     "Cores testadas psicologicamente para despertar apetite e aumentar o número de clientes que fecham o pedido.",
   sslSeguranca:

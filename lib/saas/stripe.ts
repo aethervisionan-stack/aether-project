@@ -85,24 +85,27 @@ export type DestinationSplitBreakdown = {
 
 /**
  * Destination Charges for /loja end-customer checkout:
- * - 100% of the charge goes to the connected merchant
- *   (application_fee_amount = 0; transfer_data.destination = stripe_account_id)
- * - Frete 99 (if any) is included in the total paid to the merchant
+ * - Products go to the connected merchant via transfer_data.destination
+ * - Uber Direct fee (if any) is retained by the platform as application_fee_amount
+ *   so MyStore can pay the central Uber ride cost
  */
 export function computeDestinationSplit(
   valorProdutosRaw: number,
   valorFrete99Raw: number,
+  uberFeeCentsRaw = 0,
 ): DestinationSplitBreakdown {
   const valorProdutos = Math.max(0, Number(valorProdutosRaw) || 0);
   const valorFrete99 = Math.max(0, Number(valorFrete99Raw) || 0);
+  const uberFeeCents = Math.max(0, Math.round(Number(uberFeeCentsRaw) || 0));
   const total = Number((valorProdutos + valorFrete99).toFixed(2));
-  const applicationFee = 0;
-  const lojistaNet = total;
+  const applicationFee = uberFeeCents / 100;
+  // Merchant receives total − Uber fee retained by platform
+  const lojistaNet = Number((total - applicationFee).toFixed(2));
   return {
     valorProdutos: Number(valorProdutos.toFixed(2)),
     valorFrete99: Number(valorFrete99.toFixed(2)),
-    lojistaNet,
-    applicationFee,
+    lojistaNet: Math.max(0, lojistaNet),
+    applicationFee: Number(applicationFee.toFixed(2)),
     total,
   };
 }
@@ -206,6 +209,9 @@ export type DestinationCheckoutInput = {
   stripeAccountId: string;
   valorProdutos: number;
   valorFrete99: number;
+  /** Uber Direct fee in cents retained as application_fee_amount */
+  uberFeeCents?: number;
+  quoteId?: string;
   successUrl: string;
   cancelUrl: string;
   customerEmail?: string;
@@ -231,9 +237,11 @@ export type DestinationCheckoutResult = {
 export async function createDestinationCheckoutSession(
   input: DestinationCheckoutInput,
 ): Promise<DestinationCheckoutResult> {
+  const uberFeeCents = Math.max(0, Math.round(Number(input.uberFeeCents) || 0));
   const breakdown = computeDestinationSplit(
     input.valorProdutos,
     input.valorFrete99,
+    uberFeeCents,
   );
   const destination = String(input.stripeAccountId || "").trim();
   if (!destination) {
@@ -243,9 +251,10 @@ export async function createDestinationCheckoutSession(
     throw new Error("Total do pedido deve ser maior que zero");
   }
 
-  /** Official merchant checkout: 100% to connected account. */
-  const applicationFeeAmount = 0;
+  /** Platform retains Uber Direct ride cost; merchant receives the rest. */
+  const applicationFeeAmount = uberFeeCents;
   const totalCents = brlToCents(breakdown.total);
+  const freightLabel = uberFeeCents > 0 ? "Frete Uber Direct" : "Frete 99 Entrega";
 
   if (
     !hasStripeSecretKey() ||
@@ -259,7 +268,7 @@ export async function createDestinationCheckoutSession(
       valorProdutos: breakdown.valorProdutos,
       valorFrete99: breakdown.valorFrete99,
       lojistaNet: breakdown.lojistaNet,
-      applicationFee: 0,
+      applicationFee: breakdown.applicationFee,
       applicationFeeAmount,
       simulated: true,
     };
@@ -288,7 +297,7 @@ export async function createDestinationCheckoutSession(
                 name: `Pedido ${input.empresa}`.slice(0, 120),
                 description:
                   breakdown.valorFrete99 > 0
-                    ? `Produtos + frete 99 (${breakdown.valorFrete99.toFixed(2)})`
+                    ? `Produtos + ${freightLabel.toLowerCase()} (${breakdown.valorFrete99.toFixed(2)})`
                     : "Produtos",
               },
             },
@@ -302,7 +311,7 @@ export async function createDestinationCheckoutSession(
       price_data: {
         currency: "brl",
         unit_amount: brlToCents(breakdown.valorFrete99),
-        product_data: { name: "Frete 99 Entrega" },
+        product_data: { name: freightLabel },
       },
     });
   }
@@ -321,7 +330,9 @@ export async function createDestinationCheckoutSession(
       stripe_account_id: destination,
       valorProdutos: String(breakdown.valorProdutos),
       valorFrete99: String(breakdown.valorFrete99),
-      application_fee_amount: "0",
+      uber_fee_cents: String(uberFeeCents),
+      quote_id: String(input.quoteId || ""),
+      application_fee_amount: String(applicationFeeAmount),
     },
     payment_intent_data: {
       application_fee_amount: applicationFeeAmount,
@@ -332,6 +343,8 @@ export async function createDestinationCheckoutSession(
         tipo: "pedido_loja",
         orderId: input.orderId,
         siteId: input.siteId,
+        uber_fee_cents: String(uberFeeCents),
+        quote_id: String(input.quoteId || ""),
       },
     },
   };
@@ -361,7 +374,7 @@ export async function createDestinationCheckoutSession(
     valorProdutos: breakdown.valorProdutos,
     valorFrete99: breakdown.valorFrete99,
     lojistaNet: breakdown.lojistaNet,
-    applicationFee: 0,
+    applicationFee: breakdown.applicationFee,
     applicationFeeAmount,
     simulated: false,
   };

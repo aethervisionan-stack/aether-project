@@ -74,6 +74,8 @@ export async function triggerUberDirectDispatch(
       valorFreteUber: result.quote.fee ?? order.valorFreteUber,
       uberDirectId: result.delivery.delivery_id || order.uberDirectId,
       uberDirectStatus: result.delivery.status || order.uberDirectStatus,
+      uberTrackingUrl:
+        result.delivery.tracking_url || order.uberTrackingUrl,
     };
     patchSiteOrder(order.id, patch);
 

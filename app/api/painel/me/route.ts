@@ -13,7 +13,6 @@ import {
   resolveUberDirectMode,
   storeFromSiteRow,
 } from "@/services/uberDirect";
-import { maskSecret } from "@/lib/saas/crypto-secret";
 
 export const runtime = "nodejs";
 
@@ -41,9 +40,9 @@ function mapSite(row: Record<string, unknown>): SiteRecord {
     owner_phone: (row.owner_phone as string) || conteudo.owner_phone || null,
     uber_direct_enabled: Boolean(store.uber_direct_enabled),
     uber_direct_mode: resolveUberDirectMode(store),
-    uber_customer_id: store.uber_customer_id,
-    uber_client_id: store.uber_client_id,
-    uber_client_secret: maskSecret(store.uber_client_secret),
+    uber_customer_id: null,
+    uber_client_id: null,
+    uber_client_secret: null,
     uber_pickup_address: store.uber_pickup_address,
     uber_pickup_phone: store.uber_pickup_phone,
     uber_pickup_name: store.uber_pickup_name,

@@ -39,10 +39,11 @@ export type SiteOrder = {
   dispatch99Status?: string;
   uberDirectId?: string;
   uberDirectStatus?: string;
+  uberTrackingUrl?: string;
   /** Uber Direct quote id used for checkout / dispatch */
   quote_id?: string;
   quote_expires_at?: string;
-  /** Raw Uber fee in cents (merchant cost) */
+  /** Raw Uber fee in cents (platform-retained ride cost) */
   uber_fee_cents?: number;
   /** Customer-facing Uber fee in cents after pass-through */
   customer_fee_cents?: number;

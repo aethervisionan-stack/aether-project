@@ -1,21 +1,13 @@
 import { NextResponse } from "next/server";
-import {
-  encryptSecret,
-  isMaskedSecretPlaceholder,
-  maskSecret,
-} from "@/lib/saas/crypto-secret";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 import { publicUberFieldsFromStore } from "@/lib/saas/uber-direct-public";
 import {
+  hasCentralUberCredentials,
+  resolveUberDirectMode,
   storeFromSiteRow,
-  testUberDirectConnection,
-  UBER_DIRECT_AUTH_URL,
-  type UberDirectMode,
-  type UberFeeMarginType,
-  type UberFeeMode,
 } from "@/services/uberDirect";
 
 export const runtime = "nodejs";
@@ -114,7 +106,7 @@ export async function GET(request: Request) {
     const store = storeFromSiteRow(data as Record<string, unknown>);
     return NextResponse.json({
       ok: true,
-      authUrl: UBER_DIRECT_AUTH_URL,
+      platformReady: hasCentralUberCredentials(),
       uber: publicUberFieldsFromStore(store),
     });
   } catch (err) {
@@ -126,7 +118,6 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const action = String(body.action || "save").trim().toLowerCase();
     const resolved = await resolveOwnerSiteId(
       String(body.siteId || body.id || "").trim() || undefined,
     );
@@ -152,53 +143,10 @@ export async function POST(request: Request) {
     }
 
     const current = storeFromSiteRow(existing as Record<string, unknown>);
-
-    if (action === "test") {
-      const clientId =
-        String(body.uber_client_id || "").trim() || current.uber_client_id || "";
-      const customerId =
-        String(body.uber_customer_id || "").trim() ||
-        current.uber_customer_id ||
-        "";
-      let clientSecret = String(body.uber_client_secret || "").trim();
-      if (!clientSecret || isMaskedSecretPlaceholder(clientSecret)) {
-        clientSecret = current.uber_client_secret || "";
-      }
-      const testStore = {
-        ...current,
-        uber_customer_id: customerId,
-        uber_client_id: clientId,
-        uber_client_secret: clientSecret,
-      };
-      const result = await testUberDirectConnection(testStore);
-      return NextResponse.json({
-        ...result,
-        authUrl: UBER_DIRECT_AUTH_URL,
-      });
-    }
-
-    const modeRaw = String(body.uber_direct_mode || current.uber_direct_mode || "demo")
-      .trim()
-      .toLowerCase();
-    const mode: UberDirectMode =
-      modeRaw === "production" ? "production" : "demo";
-
-    let enabled =
+    const enabled =
       body.uber_direct_enabled === true ||
       body.uber_direct_enabled === "true" ||
       body.uber_direct_enabled === 1;
-
-    const customerId = String(
-      body.uber_customer_id ?? current.uber_customer_id ?? "",
-    ).trim();
-    const clientId = String(
-      body.uber_client_id ?? current.uber_client_id ?? "",
-    ).trim();
-    let clientSecretInput = String(body.uber_client_secret ?? "").trim();
-    let nextSecret = current.uber_client_secret || "";
-    if (clientSecretInput && !isMaskedSecretPlaceholder(clientSecretInput)) {
-      nextSecret = encryptSecret(clientSecretInput);
-    }
 
     const pickupAddress = String(
       body.uber_pickup_address ?? current.uber_pickup_address ?? "",
@@ -207,61 +155,20 @@ export async function POST(request: Request) {
       String(body.uber_pickup_phone ?? current.uber_pickup_phone ?? ""),
     );
     const pickupName = String(
-      body.uber_pickup_name ?? current.uber_pickup_name ?? "",
+      body.uber_pickup_name ??
+        current.uber_pickup_name ??
+        existing.nome_empresa ??
+        "",
     ).trim();
 
-    const feeModeRaw = String(
-      body.uber_fee_mode ?? current.uber_fee_mode ?? "customer_pays_exact",
-    )
-      .trim()
-      .toLowerCase();
-    const feeMode: UberFeeMode =
-      feeModeRaw === "customer_pays_with_margin" ||
-      feeModeRaw === "free_shipping_above"
-        ? feeModeRaw
-        : "customer_pays_exact";
-    const feeMargin = Math.max(
-      0,
-      Number(
-        body.uber_fee_margin ?? current.uber_fee_margin ?? 0,
-      ) || 0,
-    );
-    const marginTypeRaw = String(
-      body.uber_fee_margin_type ?? current.uber_fee_margin_type ?? "fixed",
-    )
-      .trim()
-      .toLowerCase();
-    const feeMarginType: UberFeeMarginType =
-      marginTypeRaw === "percent" ? "percent" : "fixed";
-    const freeMinRaw = Number(
-      body.uber_free_shipping_min_order ??
-        current.uber_free_shipping_min_order ??
-        0,
-    );
-    const freeShippingMin =
-      Number.isFinite(freeMinRaw) && freeMinRaw > 0
-        ? Math.round(freeMinRaw * 100) / 100
-        : 0;
-
-    // Configure later: leave disabled until keys are set
-    const configureLater =
-      body.configure_later === true || body.configure_later === "true";
-    if (configureLater) {
-      enabled = false;
-    }
-
-    // Production enable requires all 3 keys
-    if (enabled && mode === "production") {
-      const secretOk = Boolean(nextSecret);
-      if (!customerId || !clientId || !secretOk) {
-        return NextResponse.json(
-          {
-            error:
-              "Para modo produção, informe Customer ID, Client ID e Client Secret.",
-          },
-          { status: 400 },
-        );
-      }
+    if (enabled && (!pickupAddress || !pickupPhone)) {
+      return NextResponse.json(
+        {
+          error:
+            "Informe endereço completo e telefone de coleta para ativar o Uber Direct.",
+        },
+        { status: 400 },
+      );
     }
 
     const content = withContentDefaults(
@@ -272,36 +179,36 @@ export async function POST(request: Request) {
       },
     );
 
+    const mode = resolveUberDirectMode({
+      ...current,
+      uber_direct_enabled: enabled,
+      conteudo_json: {
+        ...content,
+        is_previa: content.is_previa,
+        previa_slug: content.previa_slug,
+      },
+    });
+
     const nextContent: ConteudoSite = {
       ...content,
       uber_direct_enabled: enabled,
       uber_direct_mode: mode,
-      uber_customer_id: customerId,
-      uber_client_id: clientId,
-      uber_client_secret: maskSecret(nextSecret),
       uber_pickup_address: pickupAddress,
       uber_pickup_phone: pickupPhone,
       uber_pickup_name: pickupName,
-      uber_fee_mode: feeMode,
-      uber_fee_margin: Math.round(feeMargin * 100) / 100,
-      uber_fee_margin_type: feeMarginType,
-      uber_free_shipping_min_order: freeShippingMin,
+      // Clear any legacy per-store secrets from JSON (unused in central model)
+      uber_customer_id: "",
+      uber_client_id: "",
+      uber_client_secret: "",
       enderecoSugestao: pickupAddress || content.enderecoSugestao,
     };
 
     const patch: Record<string, unknown> = {
       uber_direct_enabled: enabled,
       uber_direct_mode: mode,
-      uber_customer_id: customerId || null,
-      uber_client_id: clientId || null,
-      uber_client_secret: nextSecret || null,
       uber_pickup_address: pickupAddress || null,
       uber_pickup_phone: pickupPhone || null,
       uber_pickup_name: pickupName || null,
-      uber_fee_mode: feeMode,
-      uber_fee_margin: Math.round(feeMargin * 100) / 100,
-      uber_fee_margin_type: feeMarginType,
-      uber_free_shipping_min_order: freeShippingMin > 0 ? freeShippingMin : null,
       conteudo_json: nextContent,
     };
 
@@ -313,7 +220,6 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (error || !data) {
-      // Columns may not exist yet — fall back to conteudo_json only
       const fallback = await supabase
         .from("sites")
         .update({ conteudo_json: nextContent })
@@ -326,7 +232,7 @@ export async function POST(request: Request) {
             error:
               error?.message ||
               fallback.error?.message ||
-              "Não foi possível salvar. Rode a migration SQL do Uber Direct no Supabase.",
+              "Não foi possível salvar.",
           },
           { status: 500 },
         );
@@ -334,18 +240,16 @@ export async function POST(request: Request) {
       const store = storeFromSiteRow(fallback.data as Record<string, unknown>);
       return NextResponse.json({
         ok: true,
-        warning:
-          "Salvo em conteudo_json. Rode a migration 20260401_uber_direct_byoa.sql para colunas dedicadas.",
+        platformReady: hasCentralUberCredentials(),
         uber: publicUberFieldsFromStore(store),
-        authUrl: UBER_DIRECT_AUTH_URL,
       });
     }
 
     const store = storeFromSiteRow(data as Record<string, unknown>);
     return NextResponse.json({
       ok: true,
+      platformReady: hasCentralUberCredentials(),
       uber: publicUberFieldsFromStore(store),
-      authUrl: UBER_DIRECT_AUTH_URL,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao salvar";
