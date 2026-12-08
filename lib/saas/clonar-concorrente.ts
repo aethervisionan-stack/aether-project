@@ -21,6 +21,11 @@ import {
   ensureSiteImagesBucket,
   resolveImageUrl,
 } from "@/lib/saas/site-images";
+import {
+  OFFICIAL_APP_URL,
+  isDeadVercelAppUrl,
+  isUsablePublicAppUrl,
+} from "@/lib/site";
 
 export type MenuItemExtraido = {
   nome: string;
@@ -65,7 +70,6 @@ const FETCH_TIMEOUT_MS = 12_000;
 const MAX_ITENS = 500;
 const GEMINI_MODEL =
   process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
-const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
 const PHOTO_EDGE_TARGET = 1920;
 const PHOTO_EDGE_MAX = 2048;
 const PHOTO_QUALITY = 96;
@@ -91,20 +95,11 @@ export function resolveAppOrigin(): string {
   const fromEnv = String(process.env.NEXT_PUBLIC_APP_URL || "")
     .trim()
     .replace(/\/$/, "");
-  if (fromEnv.startsWith("http")) {
-    try {
-      const u = new URL(fromEnv);
-      if (
-        u.hostname === "localhost" ||
-        u.hostname === "127.0.0.1" ||
-        u.hostname === "0.0.0.0" ||
-        u.hostname.endsWith(".local")
-      ) {
-        return OFFICIAL_APP_URL;
-      }
-    } catch {
-      return OFFICIAL_APP_URL;
-    }
+  if (
+    fromEnv.startsWith("http") &&
+    isUsablePublicAppUrl(fromEnv) &&
+    !isDeadVercelAppUrl(fromEnv)
+  ) {
     return fromEnv;
   }
   return OFFICIAL_APP_URL;

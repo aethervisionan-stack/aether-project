@@ -1,5 +1,12 @@
 /** InfinitePay Checkout Integrado — oferta arquetipos */
 
+import {
+  OFFICIAL_APP_URL,
+  isDeadVercelAppUrl,
+  isLocalHostUrl,
+  isUsablePublicAppUrl,
+} from "@/lib/site";
+
 export type InfinitePayTier = "result" | "mentor_upgrade" | "combo";
 
 export const INFINITEPAY_TIERS: Record<
@@ -112,11 +119,20 @@ export function appPublicUrl(request?: Request): string {
   const fromEnv = (process.env.NEXT_PUBLIC_APP_URL ?? "")
     .trim()
     .replace(/\/$/, "");
-  if (fromEnv) return fromEnv;
-  if (process.env.VERCEL_URL) {
+  if (
+    fromEnv &&
+    !isDeadVercelAppUrl(fromEnv) &&
+    (isLocalHostUrl(fromEnv) || isUsablePublicAppUrl(fromEnv))
+  ) {
+    return fromEnv;
+  }
+  if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL) {
     return `https://${process.env.VERCEL_URL.replace(/\/$/, "")}`;
   }
-  return "http://localhost:3010";
+  if (process.env.NODE_ENV !== "production") {
+    return "http://localhost:3010";
+  }
+  return OFFICIAL_APP_URL;
 }
 
 export function parseInfinitePayTier(raw: unknown): InfinitePayTier | null {

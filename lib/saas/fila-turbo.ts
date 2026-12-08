@@ -1,7 +1,14 @@
 /** Fila Turbo — unique WhatsApp variants + app origin for partner outreach. */
 
+import {
+  OFFICIAL_APP_URL,
+  isDeadVercelAppUrl,
+  isLocalHostUrl,
+  isUsablePublicAppUrl,
+} from "@/lib/site";
+
 export const FILA_TURBO_MAX = 15;
-export const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
+export { OFFICIAL_APP_URL };
 
 export type FilaTurboLeadInput = {
   key: string;
@@ -27,21 +34,7 @@ export type FilaTurboItem = {
   error?: string;
 };
 
-function isLocalHostUrl(url: string): boolean {
-  try {
-    const u = new URL(url);
-    return (
-      u.hostname === "localhost" ||
-      u.hostname === "127.0.0.1" ||
-      u.hostname === "0.0.0.0" ||
-      u.hostname.endsWith(".local")
-    );
-  } catch {
-    return /localhost|127\.0\.0\.1/i.test(url);
-  }
-}
-
-/** APP_URL || NEXT_PUBLIC_APP_URL || saas-fawn canonical — never localhost in share URLs. */
+/** APP_URL || NEXT_PUBLIC_APP_URL || saas-fawn canonical — never localhost / dead aliases. */
 export function resolveFilaTurboOrigin(): string {
   const candidates = [
     process.env.APP_URL,
@@ -51,7 +44,10 @@ export function resolveFilaTurboOrigin(): string {
     const v = String(raw || "")
       .trim()
       .replace(/\/$/, "");
-    if (v.startsWith("http") && !isLocalHostUrl(v)) return v;
+    if (!v.startsWith("http") || isLocalHostUrl(v) || isDeadVercelAppUrl(v)) {
+      continue;
+    }
+    if (isUsablePublicAppUrl(v)) return v;
   }
   return OFFICIAL_APP_URL;
 }
@@ -67,7 +63,7 @@ export function absolutePreviaUrl(linkPrevia: string, origin?: string): string {
   const path = String(linkPrevia || "").trim();
   if (!path) return base;
   if (path.startsWith("http")) {
-    if (isLocalHostUrl(path)) {
+    if (isLocalHostUrl(path) || isDeadVercelAppUrl(path)) {
       try {
         const u = new URL(path);
         return `${base}${u.pathname}${u.search}${u.hash}`;

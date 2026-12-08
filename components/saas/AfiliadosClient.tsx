@@ -134,6 +134,12 @@ import {
   type RadarPaisCode,
 } from "@/lib/saas/radar-clientes";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
+import {
+  OFFICIAL_APP_URL,
+  isDeadVercelAppUrl,
+  isLocalHostUrl,
+  isUsablePublicAppUrl,
+} from "@/lib/site";
 
 type PreviaListItem = {
   id: string;
@@ -336,31 +342,22 @@ No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca
 
 Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido vio MyStore Pix. Quer que eu monte a prévia e o texto do cartãozinho agora?`;
 
-const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
-
-function isLocalHostUrl(url: string): boolean {
-  try {
-    const u = new URL(url);
-    return (
-      u.hostname === "localhost" ||
-      u.hostname === "127.0.0.1" ||
-      u.hostname === "0.0.0.0" ||
-      u.hostname.endsWith(".local")
-    );
-  } catch {
-    return /localhost|127\.0\.0\.1/i.test(url);
-  }
-}
-
 /**
  * Canonical host for prévia / partner / WhatsApp share links.
- * Prefer NEXT_PUBLIC_APP_URL when it is a public https host — never localhost.
+ * Prefer NEXT_PUBLIC_APP_URL when it is a public https host — never localhost / dead aliases.
+ * UI nav itself must stay relative (/parceiros, /painel).
  */
 function resolveClientAppOrigin(): string {
   const fromEnv = String(process.env.NEXT_PUBLIC_APP_URL || "")
     .trim()
     .replace(/\/$/, "");
-  if (fromEnv.startsWith("http") && !isLocalHostUrl(fromEnv)) return fromEnv;
+  if (
+    fromEnv.startsWith("http") &&
+    isUsablePublicAppUrl(fromEnv) &&
+    !isDeadVercelAppUrl(fromEnv)
+  ) {
+    return fromEnv;
+  }
   return OFFICIAL_APP_URL;
 }
 

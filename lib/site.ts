@@ -1,17 +1,68 @@
+/** Stable production alias — never a per-deployment *.vercel.app hostname. */
+export const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
+
+/** Retired / non-canonical Vercel project aliases that return DEPLOYMENT_NOT_FOUND. */
+const DEAD_VERCEL_HOST_RE =
+  /(?:^|\.)(saas-az5i|saas-77iq|saas-novo|aether-project-eight)(?:\.vercel\.app)?$/i;
+
+export function isLocalHostUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.hostname === "localhost" ||
+      u.hostname === "127.0.0.1" ||
+      u.hostname === "0.0.0.0" ||
+      u.hostname.endsWith(".local")
+    );
+  } catch {
+    return /localhost|127\.0\.0\.1/i.test(url);
+  }
+}
+
+export function isDeadVercelAppUrl(url: string): boolean {
+  try {
+    return DEAD_VERCEL_HOST_RE.test(new URL(url).hostname);
+  } catch {
+    return DEAD_VERCEL_HOST_RE.test(url);
+  }
+}
+
+/** Public https host suitable for canonical / share URLs (not localhost, not dead aliases). */
+export function isUsablePublicAppUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return false;
+    if (isLocalHostUrl(url) || isDeadVercelAppUrl(url)) return false;
+    return Boolean(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function resolveSiteUrl(): string {
   const explicit =
     process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
     process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (explicit) return explicit.replace(/\/$/, "");
-  const vercel = process.env.VERCEL_URL?.trim();
-  if (vercel) {
-    return (vercel.startsWith("http") ? vercel : `https://${vercel}`).replace(
-      /\/$/,
-      "",
-    );
+  if (explicit) {
+    const cleaned = explicit.replace(/\/$/, "");
+    // Local docs/dev may set http://localhost:3010 — keep that for local metadata.
+    if (isLocalHostUrl(cleaned)) return cleaned;
+    if (isUsablePublicAppUrl(cleaned)) return cleaned;
+    // Bad/dead NEXT_PUBLIC_* must not poison canonical URLs (DEPLOYMENT_NOT_FOUND).
   }
-  // Live Vercel deployment (canonical until custom domain is wired).
-  return "https://saas-fawn-nine-85.vercel.app";
+  // Preview deployments may use the ephemeral host for OG/canonical.
+  if (process.env.VERCEL_ENV === "preview") {
+    const vercel = process.env.VERCEL_URL?.trim();
+    if (vercel) {
+      const host = vercel.startsWith("http") ? vercel : `https://${vercel}`;
+      const cleaned = host.replace(/\/$/, "");
+      if (isUsablePublicAppUrl(cleaned) || cleaned.includes(".vercel.app")) {
+        return cleaned;
+      }
+    }
+  }
+  // Production / unset: stable alias only — never raw VERCEL_URL (dies with the deploy).
+  return OFFICIAL_APP_URL;
 }
 
 export const SITE_URL = resolveSiteUrl();

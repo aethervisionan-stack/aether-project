@@ -2,6 +2,12 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  OFFICIAL_APP_URL,
+  isDeadVercelAppUrl,
+  isLocalHostUrl,
+  isUsablePublicAppUrl,
+} from "@/lib/site";
 
 let browser: SupabaseClient | null = null;
 
@@ -19,19 +25,32 @@ export function createSupabaseBrowserClient(): SupabaseClient {
 }
 
 export function authRedirectTo(path = "/auth/callback"): string {
+  // Prefer the browser host so auth never jumps to a dead *.vercel.app alias.
   if (typeof window !== "undefined" && window.location?.origin) {
     return `${window.location.origin}${path}`;
   }
-  const vercel = String(process.env.VERCEL_URL || "").trim();
-  if (vercel) {
-    const host = vercel.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-    return `https://${host}${path}`;
+  const candidates = [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
+  ];
+  for (const raw of candidates) {
+    const base = String(raw || "")
+      .trim()
+      .replace(/\/$/, "");
+    if (!base) continue;
+    if (isDeadVercelAppUrl(base)) continue;
+    if (isLocalHostUrl(base) || isUsablePublicAppUrl(base)) {
+      return `${base}${path}`;
+    }
   }
-  const base =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    "http://localhost:3010";
-  return `${base.replace(/\/$/, "")}${path}`;
+  if (process.env.VERCEL_ENV === "preview") {
+    const vercel = String(process.env.VERCEL_URL || "").trim();
+    if (vercel) {
+      const host = vercel.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+      return `https://${host}${path}`;
+    }
+  }
+  return `${OFFICIAL_APP_URL}${path}`;
 }
 
 /** Normalize BR WhatsApp / phone to E.164 (+55…). */

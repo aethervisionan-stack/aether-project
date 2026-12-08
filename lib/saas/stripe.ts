@@ -1,5 +1,11 @@
 import { randomUUID } from "crypto";
 import Stripe from "stripe";
+import {
+  OFFICIAL_APP_URL,
+  isDeadVercelAppUrl,
+  isLocalHostUrl,
+  isUsablePublicAppUrl,
+} from "@/lib/site";
 
 let stripe: Stripe | null = null;
 
@@ -50,23 +56,35 @@ export function appBaseUrl(request?: Request): string {
   if (request) {
     try {
       const origin = new URL(request.url).origin;
-      if (origin && /^https?:\/\//i.test(origin)) {
+      if (
+        origin &&
+        /^https?:\/\//i.test(origin) &&
+        !isDeadVercelAppUrl(origin)
+      ) {
         return origin.replace(/\/$/, "");
       }
     } catch {
       /* ignore */
     }
   }
-  const vercel = String(process.env.VERCEL_URL || "").trim();
-  if (vercel) {
-    const host = vercel.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-    return `https://${host}`;
+  for (const raw of [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
+  ]) {
+    const base = String(raw || "")
+      .trim()
+      .replace(/\/$/, "");
+    if (!base || isDeadVercelAppUrl(base)) continue;
+    if (isLocalHostUrl(base) || isUsablePublicAppUrl(base)) return base;
   }
-  return (
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    "http://localhost:3010"
-  ).replace(/\/$/, "");
+  if (process.env.VERCEL_ENV === "preview") {
+    const vercel = String(process.env.VERCEL_URL || "").trim();
+    if (vercel) {
+      const host = vercel.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+      return `https://${host}`;
+    }
+  }
+  return OFFICIAL_APP_URL;
 }
 
 export function brlToCents(brl: number): number {

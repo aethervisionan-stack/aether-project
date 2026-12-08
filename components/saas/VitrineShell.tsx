@@ -46,10 +46,11 @@ export const vt = {
 
 export type VitrineNavId = "criar" | "painel" | "afiliados";
 
+/** UI chrome must stay relative — never absolute *.vercel.app (DEPLOYMENT_NOT_FOUND). */
 const NAV: { id: VitrineNavId; href: string; label: string }[] = [
   { id: "criar", href: "/", label: "MyStore" },
   { id: "painel", href: "/painel", label: "Área do Cliente" },
-  { id: "afiliados", href: "/parceiros", label: "Parceiros" },
+  { id: "afiliados", href: "/parceiros", label: "Área do Parceiro" },
 ];
 
 function resolveActive(pathname: string | null): VitrineNavId {
