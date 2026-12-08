@@ -8,13 +8,22 @@ import {
   type ConteudoSite,
   type SiteRecord,
 } from "@/lib/saas/types";
+import { mergeUberIntoConteudo } from "@/lib/saas/uber-direct-public";
+import {
+  resolveUberDirectMode,
+  storeFromSiteRow,
+} from "@/services/uberDirect";
+import { maskSecret } from "@/lib/saas/crypto-secret";
 
 export const runtime = "nodejs";
 
 function mapSite(row: Record<string, unknown>): SiteRecord {
-  const conteudo = withContentDefaults(
-    row.conteudo_json as Partial<ConteudoSite>,
-    { cidade: String(row.cidade || "") },
+  const store = storeFromSiteRow(row);
+  const conteudo = mergeUberIntoConteudo(
+    withContentDefaults(row.conteudo_json as Partial<ConteudoSite>, {
+      cidade: String(row.cidade || ""),
+    }),
+    store,
   );
   return {
     id: String(row.id),
@@ -30,6 +39,14 @@ function mapSite(row: Record<string, unknown>): SiteRecord {
     owner_id: (row.owner_id as string) || conteudo.owner_id || null,
     owner_email: (row.owner_email as string) || conteudo.owner_email || null,
     owner_phone: (row.owner_phone as string) || conteudo.owner_phone || null,
+    uber_direct_enabled: Boolean(store.uber_direct_enabled),
+    uber_direct_mode: resolveUberDirectMode(store),
+    uber_customer_id: store.uber_customer_id,
+    uber_client_id: store.uber_client_id,
+    uber_client_secret: maskSecret(store.uber_client_secret),
+    uber_pickup_address: store.uber_pickup_address,
+    uber_pickup_phone: store.uber_pickup_phone,
+    uber_pickup_name: store.uber_pickup_name,
     conteudo_json: conteudo,
   };
 }

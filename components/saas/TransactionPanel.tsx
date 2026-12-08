@@ -56,8 +56,22 @@ import {
   type CatalogAddon,
 } from "@/lib/saas/niche-themes";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
+import { UBER_DEMO_NOTICE } from "@/lib/saas/uber-direct-constants";
+import { UberDirectTracking } from "@/components/saas/UberDirectTracking";
 import { waLink } from "@/components/saas/layouts/shared";
 import { MediaPlaceholder } from "@/components/saas/layouts/placeholders";
+
+const FRETE_FALLBACK_BRL = 12.9;
+
+function canShowUberFreight(content: ConteudoSite): boolean {
+  if (!content.uber_direct_enabled) return false;
+  if (content.uber_direct_mode === "demo") return true;
+  return Boolean(
+    content.uber_customer_id?.trim() &&
+      content.uber_client_id?.trim() &&
+      content.uber_client_secret?.trim(),
+  );
+}
 
 type CartLine = {
   id: string;
@@ -162,6 +176,11 @@ export function TransactionPanel({
     ticketMessage: string;
   } | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [uberQuoteId, setUberQuoteId] = useState<string | null>(null);
+  const [uberFee, setUberFee] = useState<number | null>(null);
+  const [uberQuoteBusy, setUberQuoteBusy] = useState(false);
+  const [uberDeliveryId, setUberDeliveryId] = useState<string | null>(null);
+  const uberEnabled = canShowUberFreight(content);
 
   const [svc, setSvc] = useState(content.servicos[0]?.titulo || "");
   const [day, setDay] = useState(() => {
@@ -180,6 +199,61 @@ export function TransactionPanel({
   useEffect(() => {
     setSplitCheckout(null);
   }, [fulfillment, cart, payMethod]);
+
+  useEffect(() => {
+    if (!uberEnabled || fulfillment !== "delivery") {
+      setUberFee(null);
+      setUberQuoteId(null);
+      return;
+    }
+    const addr = address.trim();
+    if (addr.length < 8) {
+      setUberFee(null);
+      setUberQuoteId(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        setUberQuoteBusy(true);
+        try {
+          const res = await fetch("/api/uber-direct/quote", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              siteId: site.id,
+              dropoffAddress: addr,
+              demo: content.uber_direct_mode === "demo" ? "true" : undefined,
+            }),
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            fee?: number;
+            quote_id?: string;
+          };
+          if (cancelled) return;
+          if (data.ok && typeof data.fee === "number") {
+            setUberFee(data.fee);
+            setUberQuoteId(data.quote_id || null);
+          }
+        } catch {
+          if (!cancelled) setUberFee(FRETE_FALLBACK_BRL);
+        } finally {
+          if (!cancelled) setUberQuoteBusy(false);
+        }
+      })();
+    }, 450);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    address,
+    uberEnabled,
+    fulfillment,
+    site.id,
+    content.uber_direct_mode,
+  ]);
 
   useEffect(() => {
     const el = heroVideoRef.current;
@@ -270,16 +344,28 @@ export function TransactionPanel({
     const part = Number.isFinite(l.subtotal) ? l.subtotal : 0;
     return sum + (Number.isFinite(part) ? part : 0);
   }, 0);
-  const FRETE_99_PADRAO = 12.9;
   const freteGratisUnlocked = valorProdutos >= freeDeliveryMin;
-  const valorFrete99 =
-    fulfillment === "delivery" && valorProdutos > 0 && !freteGratisUnlocked
-      ? FRETE_99_PADRAO
+  const valorFreteUber =
+    uberEnabled &&
+    fulfillment === "delivery" &&
+    valorProdutos > 0 &&
+    !freteGratisUnlocked
+      ? uberFee != null
+        ? uberFee
+        : FRETE_FALLBACK_BRL
       : 0;
+  const valorFrete99 =
+    !uberEnabled &&
+    fulfillment === "delivery" &&
+    valorProdutos > 0 &&
+    !freteGratisUnlocked
+      ? FRETE_FALLBACK_BRL
+      : 0;
+  const valorFrete = valorFreteUber > 0 ? valorFreteUber : valorFrete99;
   const total = Number(
     (
       (Number.isFinite(valorProdutos) ? valorProdutos : 0) +
-      (Number.isFinite(valorFrete99) ? valorFrete99 : 0)
+      (Number.isFinite(valorFrete) ? valorFrete : 0)
     ).toFixed(2),
   );
   const cartCount = cart.reduce(
@@ -419,7 +505,9 @@ export function TransactionPanel({
           address,
           notes,
           valorProdutos,
-          valorFrete99,
+          valorFrete99: valorFrete,
+          valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
+          uberQuoteId: uberQuoteId || undefined,
           buyer: {
             name: customerName,
             phone: site.whatsapp,
@@ -491,7 +579,8 @@ export function TransactionPanel({
           address,
           notes,
           valorProdutos,
-          valorFrete99,
+          valorFrete99: valorFrete,
+          valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
           buyer: {
             name: customerName,
             phone: site.whatsapp,
@@ -522,7 +611,7 @@ export function TransactionPanel({
         pixCopiaCola: data.pixCopiaCola,
         qrCodeImage: data.qrCodeImage || data.pixCopiaCola,
         valorProdutos: data.valorProdutos ?? valorProdutos,
-        valorFrete99: data.valorFrete99 ?? valorFrete99,
+        valorFrete99: data.valorFrete99 ?? valorFrete,
         total: data.total ?? total,
         simulated: Boolean(data.simulated),
       });
@@ -612,7 +701,8 @@ export function TransactionPanel({
           notes,
           total,
           valorProdutos,
-          valorFrete99,
+          valorFrete99: valorFrete,
+          valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
           pixPayload: payMethod === "pix" ? pixPayload : undefined,
           lines: lines.map((l) => ({
             product: l.product,
@@ -637,6 +727,30 @@ export function TransactionPanel({
       const ticket = data.ticketMessage || data.order.ticketMessage;
       if (data.confirmed || data.order.status === "paid") {
         setPaidBanner({ orderId: data.order.id, ticketMessage: ticket });
+        if (uberEnabled && fulfillment === "delivery" && uberQuoteId) {
+          try {
+            const delRes = await fetch("/api/uber-direct/delivery", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                siteId: site.id,
+                quoteId: uberQuoteId,
+                dropoffAddress: address,
+                dropoffName: customerName,
+                orderId: data.order.id,
+                demo:
+                  content.uber_direct_mode === "demo" ? "true" : undefined,
+              }),
+            });
+            const del = (await delRes.json()) as {
+              ok?: boolean;
+              delivery_id?: string;
+            };
+            if (del.ok && del.delivery_id) setUberDeliveryId(del.delivery_id);
+          } catch {
+            /* tracking optional */
+          }
+        }
       }
       window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
       setCart([]);
@@ -1470,8 +1584,8 @@ export function TransactionPanel({
                           <p className="text-xs text-slate-600">
                             Checkout split Asaas: lojista recebe produtos − R$
                             1,99 (taxa Pix); master retém frete
-                            {valorFrete99 > 0
-                              ? ` ${formatBRL(valorFrete99)}`
+                            {valorFrete > 0
+                              ? ` ${formatBRL(valorFrete)}`
                               : ""}{" "}
                             + R$ 1,99. Comissão da plataforma: 0%.
                           </p>
@@ -1565,12 +1679,35 @@ export function TransactionPanel({
                 <span>{isService ? "Serviços" : "Produtos"}</span>
                 <span>{formatBRL(valorProdutos)}</span>
               </div>
-              {!isService && valorFrete99 > 0 && (
+              {!isService && valorFrete > 0 && (
                 <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
-                  <span>Frete 99</span>
-                  <span>{formatBRL(valorFrete99)}</span>
+                  <span>
+                    {uberEnabled
+                      ? uberQuoteBusy
+                        ? "Frete Uber Direct…"
+                        : "Frete Uber Direct"
+                      : "Frete 99"}
+                  </span>
+                  <span>{formatBRL(valorFrete)}</span>
                 </div>
               )}
+              {!isService &&
+                uberEnabled &&
+                content.uber_direct_mode === "demo" &&
+                fulfillment === "delivery" && (
+                  <p className="mb-2 text-[10px] leading-snug text-slate-400">
+                    {UBER_DEMO_NOTICE}
+                  </p>
+                )}
+              {uberDeliveryId ? (
+                <div className="mb-3">
+                  <UberDirectTracking
+                    deliveryId={uberDeliveryId}
+                    siteId={site.id}
+                    demo={content.uber_direct_mode === "demo"}
+                  />
+                </div>
+              ) : null}
               <div className="mb-3 flex items-center justify-between text-sm">
                 <span className="text-slate-600">
                   {isService ? "Valor estimado" : "Total"}

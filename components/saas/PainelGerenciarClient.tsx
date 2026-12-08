@@ -23,6 +23,7 @@ import {
   PersonalizarVisual,
   type EditStudioTab,
 } from "@/components/saas/PersonalizarVisual";
+import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
@@ -947,6 +948,48 @@ export function PainelGerenciarClient() {
             </button>
           </div>
         </section>
+
+        {isLoja ? (
+          <UberDirectSettingsPanel
+            siteId={site.id}
+            content={content}
+            onSaved={(uber) => {
+              setSite((prev) => {
+                if (!prev) return prev;
+                const nextContent = withContentDefaults(
+                  {
+                    ...prev.conteudo_json,
+                    uber_direct_enabled: uber.uber_direct_enabled,
+                    uber_direct_mode: uber.uber_direct_mode,
+                    uber_customer_id: uber.uber_customer_id,
+                    uber_client_id: uber.uber_client_id,
+                    uber_client_secret: uber.uber_client_secret,
+                    uber_pickup_address: uber.uber_pickup_address,
+                    uber_pickup_phone: uber.uber_pickup_phone,
+                    uber_pickup_name: uber.uber_pickup_name,
+                  },
+                  { cidade: prev.cidade, estilo: prev.estilo },
+                );
+                const next = {
+                  ...prev,
+                  conteudo_json: nextContent,
+                  uber_direct_enabled: uber.uber_direct_enabled,
+                  uber_direct_mode: uber.uber_direct_mode,
+                  uber_customer_id: uber.uber_customer_id,
+                  uber_client_id: uber.uber_client_id,
+                  uber_client_secret: uber.uber_client_secret,
+                  uber_pickup_address: uber.uber_pickup_address,
+                  uber_pickup_phone: uber.uber_pickup_phone,
+                  uber_pickup_name: uber.uber_pickup_name,
+                };
+                setSites((list) =>
+                  list.map((s) => (s.id === next.id ? next : s)),
+                );
+                return next;
+              });
+            }}
+          />
+        ) : null}
 
         {/* SEO Local — discreet, always-on notice */}
         <section className="rounded-2xl border border-zinc-200/70 bg-[#F8F8FA] px-5 py-4 sm:px-6">

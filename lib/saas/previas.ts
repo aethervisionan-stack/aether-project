@@ -1408,6 +1408,10 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       enderecoSugestao: cidade !== "sua cidade" ? cidade : "",
       horarioFuncionamento: "Seg–Sáb · 09h–19h",
       urgenciaTexto: "Prévia demonstrativa — ative para publicar de verdade.",
+      uber_direct_enabled: true,
+      uber_direct_mode: "demo",
+      uber_pickup_name: nome,
+      uber_pickup_address: cidade !== "sua cidade" ? cidade : "",
       depoimentos: [
         {
           nome: "Cliente local",
@@ -1469,6 +1473,8 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
     hero_photo_url: heroUrl,
     corPrimaria: accentHex,
     corFundo: "#FAFAFA",
+    uber_direct_enabled: true,
+    uber_direct_mode: "demo" as const,
   } as ConteudoSite & {
     afiliado_id: string;
     is_previa: boolean;

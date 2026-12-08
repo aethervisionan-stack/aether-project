@@ -33,9 +33,12 @@ export type SiteOrder = {
   lojistaWalletId?: string;
   valorProdutos?: number;
   valorFrete99?: number;
+  valorFreteUber?: number;
   buyerEmail?: string;
   dispatch99Id?: string;
   dispatch99Status?: string;
+  uberDirectId?: string;
+  uberDirectStatus?: string;
 };
 
 export type CreateSiteOrderInput = {
@@ -55,6 +58,7 @@ export type CreateSiteOrderInput = {
   lojistaWalletId?: string;
   valorProdutos?: number;
   valorFrete99?: number;
+  valorFreteUber?: number;
   buyerEmail?: string;
 };
 
@@ -142,6 +146,7 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     lojistaWalletId: input.lojistaWalletId,
     valorProdutos: input.valorProdutos,
     valorFrete99: input.valorFrete99,
+    valorFreteUber: input.valorFreteUber,
     buyerEmail: input.buyerEmail,
     createdAt: new Date().toISOString(),
   };
@@ -175,6 +180,17 @@ export function findSiteOrderByStripeSessionId(
   if (!id) return null;
   for (const order of store().values()) {
     if (order.stripeSessionId === id) return order;
+  }
+  return null;
+}
+
+export function findSiteOrderByUberDirectId(
+  deliveryId: string,
+): SiteOrder | null {
+  const id = String(deliveryId || "").trim();
+  if (!id) return null;
+  for (const order of store().values()) {
+    if (order.uberDirectId === id) return order;
   }
   return null;
 }

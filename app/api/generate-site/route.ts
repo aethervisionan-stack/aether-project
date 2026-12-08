@@ -36,6 +36,7 @@ import {
   normalizeAfiliadoCodigo,
   pricingForAfiliadoRef,
 } from "@/lib/saas/afiliados";
+import { encryptSecret, maskSecret } from "@/lib/saas/crypto-secret";
 import {
   parseTipoDominio,
   resolveDominioFqdn,
@@ -124,6 +125,29 @@ export async function POST(request: Request) {
     );
     const tokenGateway = String(form.get("tokenGateway") || "").trim();
     const tokenWhatsappApi = String(form.get("tokenWhatsappApi") || "").trim();
+    const uberDirectOptIn =
+      String(form.get("uberDirectOptIn") || "") === "1" ||
+      String(form.get("uberDirectOptIn") || "") === "true";
+    const uberConfigureLater =
+      String(form.get("uberConfigureLater") || "") === "1" ||
+      String(form.get("uberConfigureLater") || "") === "true";
+    const uberCustomerId = String(form.get("uber_customer_id") || "").trim();
+    const uberClientId = String(form.get("uber_client_id") || "").trim();
+    const uberClientSecretRaw = String(
+      form.get("uber_client_secret") || "",
+    ).trim();
+    const uberPickupAddress = String(
+      form.get("uber_pickup_address") || "",
+    ).trim();
+    const uberPickupPhone = String(form.get("uber_pickup_phone") || "").trim();
+    const uberKeysNow =
+      uberDirectOptIn &&
+      !uberConfigureLater &&
+      Boolean(uberCustomerId && uberClientId && uberClientSecretRaw);
+    const uberEnabled = uberKeysNow;
+    const uberSecretEncrypted = uberKeysNow
+      ? encryptSecret(uberClientSecretRaw)
+      : "";
 
     let modulosParsed: unknown = [];
     let recursosParsed: unknown = [];
@@ -426,6 +450,19 @@ export async function POST(request: Request) {
           : "",
       tokenGateway: modoPrincipal === "loja" ? tokenGateway : "",
       tokenWhatsappApi: modoPrincipal === "loja" ? tokenWhatsappApi : "",
+      uber_direct_enabled: modoPrincipal === "loja" ? uberEnabled : false,
+      uber_direct_mode: "demo" as const,
+      uber_customer_id: modoPrincipal === "loja" && uberKeysNow ? uberCustomerId : "",
+      uber_client_id: modoPrincipal === "loja" && uberKeysNow ? uberClientId : "",
+      uber_client_secret:
+        modoPrincipal === "loja" && uberKeysNow
+          ? maskSecret(uberSecretEncrypted)
+          : "",
+      uber_pickup_address:
+        modoPrincipal === "loja" && uberKeysNow ? uberPickupAddress : "",
+      uber_pickup_phone:
+        modoPrincipal === "loja" && uberKeysNow ? uberPickupPhone : "",
+      uber_pickup_name: modoPrincipal === "loja" ? nomeEmpresa : "",
       recursosVendas,
       // Site mode: no store catalog surface
       catalogo:
@@ -524,6 +561,14 @@ export async function POST(request: Request) {
       conteudo_json: conteudoOwned,
       imagens_urls: imagensUrls,
       status_pagamento: "pendente",
+      uber_direct_enabled: conteudoOwned.uber_direct_enabled,
+      uber_direct_mode: conteudoOwned.uber_direct_mode,
+      uber_customer_id: conteudoOwned.uber_customer_id || null,
+      uber_client_id: conteudoOwned.uber_client_id || null,
+      uber_client_secret: uberSecretEncrypted || null,
+      uber_pickup_address: conteudoOwned.uber_pickup_address || null,
+      uber_pickup_phone: conteudoOwned.uber_pickup_phone || null,
+      uber_pickup_name: conteudoOwned.uber_pickup_name || null,
     };
 
     const insertWithOwner = owner_id
@@ -549,6 +594,34 @@ export async function POST(request: Request) {
       ({ data, error } = await supabase
         .from("sites")
         .insert(baseInsert)
+        .select("id")
+        .single());
+    }
+
+    if (error) {
+      // Schema may lack uber_* columns — retry without them (conteudo_json keeps flags).
+      const {
+        uber_direct_enabled: _ue,
+        uber_direct_mode: _um,
+        uber_customer_id: _uc,
+        uber_client_id: _uci,
+        uber_client_secret: _ucs,
+        uber_pickup_address: _upa,
+        uber_pickup_phone: _upp,
+        uber_pickup_name: _upn,
+        ...withoutUber
+      } = baseInsert;
+      void _ue;
+      void _um;
+      void _uc;
+      void _uci;
+      void _ucs;
+      void _upa;
+      void _upp;
+      void _upn;
+      ({ data, error } = await supabase
+        .from("sites")
+        .insert(withoutUber)
         .select("id")
         .single());
     }

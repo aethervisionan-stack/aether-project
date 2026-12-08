@@ -204,6 +204,16 @@ export type ConteudoSite = {
   background_url: string;
   /** Minimum order value in BRL (0 = no minimum) */
   pedido_minimo: number;
+  /** Uber Direct BYOA — mirrored from sites columns for storefront/painel */
+  uber_direct_enabled: boolean;
+  uber_direct_mode: "demo" | "production";
+  uber_customer_id: string;
+  uber_client_id: string;
+  /** Masked or empty on frontend; never return full secret after save */
+  uber_client_secret: string;
+  uber_pickup_address: string;
+  uber_pickup_phone: string;
+  uber_pickup_name: string;
 };
 
 export type SiteRecord = {
@@ -220,6 +230,14 @@ export type SiteRecord = {
   owner_id?: string | null;
   owner_email?: string | null;
   owner_phone?: string | null;
+  uber_direct_enabled?: boolean | null;
+  uber_direct_mode?: "demo" | "production" | null;
+  uber_customer_id?: string | null;
+  uber_client_id?: string | null;
+  uber_client_secret?: string | null;
+  uber_pickup_address?: string | null;
+  uber_pickup_phone?: string | null;
+  uber_pickup_name?: string | null;
 };
 
 export const ESTILOS: EstiloSite[] = [
@@ -765,5 +783,43 @@ export function withContentDefaults(
       if (!Number.isFinite(n) || n < 0) return 0;
       return Math.round(n * 100) / 100;
     })(),
+    uber_direct_enabled: (() => {
+      const v = (raw as { uber_direct_enabled?: unknown } | null | undefined)
+        ?.uber_direct_enabled;
+      return v === true || v === "true" || v === 1;
+    })(),
+    uber_direct_mode: (() => {
+      const v = String(
+        (raw as { uber_direct_mode?: unknown } | null | undefined)
+          ?.uber_direct_mode || "demo",
+      )
+        .trim()
+        .toLowerCase();
+      return v === "production" ? ("production" as const) : ("demo" as const);
+    })(),
+    uber_customer_id: String(
+      (raw as { uber_customer_id?: unknown } | null | undefined)
+        ?.uber_customer_id || "",
+    ).trim(),
+    uber_client_id: String(
+      (raw as { uber_client_id?: unknown } | null | undefined)?.uber_client_id ||
+        "",
+    ).trim(),
+    uber_client_secret: String(
+      (raw as { uber_client_secret?: unknown } | null | undefined)
+        ?.uber_client_secret || "",
+    ).trim(),
+    uber_pickup_address: String(
+      (raw as { uber_pickup_address?: unknown } | null | undefined)
+        ?.uber_pickup_address || "",
+    ).trim(),
+    uber_pickup_phone: String(
+      (raw as { uber_pickup_phone?: unknown } | null | undefined)
+        ?.uber_pickup_phone || "",
+    ).trim(),
+    uber_pickup_name: String(
+      (raw as { uber_pickup_name?: unknown } | null | undefined)
+        ?.uber_pickup_name || "",
+    ).trim(),
   };
 }

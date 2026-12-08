@@ -45,6 +45,8 @@ import {
   SERVICE_BOOKING_COPY,
 } from "@/lib/saas/manual-service";
 import { freeDeliveryMinForNiche } from "@/lib/saas/niche-themes";
+import { UBER_DEMO_NOTICE } from "@/lib/saas/uber-direct-constants";
+import { UberDirectTracking } from "@/components/saas/UberDirectTracking";
 
 type CatalogItem = {
   id: string;
@@ -143,6 +145,8 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingSeed, setBookingSeed] = useState<CartLine[] | null>(null);
   const [proofIdx, setProofIdx] = useState(0);
+  const [demoDeliveryId, setDemoDeliveryId] = useState<string | null>(null);
+  const [demoUberFee, setDemoUberFee] = useState(12.9);
 
   useEffect(() => {
     if (demo.socialProof.length < 2) return;
@@ -171,8 +175,40 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
   }, [items, activeCat]);
 
   const cartCount = cart.reduce((n, l) => n + l.qty, 0);
-  const cartTotal = cart.reduce((n, l) => n + l.preco * l.qty, 0);
+  const productsTotal = cart.reduce((n, l) => n + l.preco * l.qty, 0);
   const isService = isManualServiceNiche(demo.packId);
+  const freteGratisUnlocked = productsTotal >= freeDeliveryMin;
+  const uberFreight =
+    !isService && productsTotal > 0 && !freteGratisUnlocked ? demoUberFee : 0;
+  const cartTotal = productsTotal + uberFreight;
+
+  useEffect(() => {
+    if (isService || productsTotal <= 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/uber-direct/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            siteId: `demo-${demo.slug}`,
+            demo: "true",
+            dropoffAddress: `${demo.cidade}, SP`,
+            dropoffCep: "17010000",
+          }),
+        });
+        const data = (await res.json()) as { ok?: boolean; fee?: number };
+        if (!cancelled && data.ok && typeof data.fee === "number") {
+          setDemoUberFee(data.fee);
+        }
+      } catch {
+        /* keep default fee */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [demo.cidade, demo.slug, isService, productsTotal]);
 
   function pulseCart() {
     setCartPulse(true);
@@ -455,7 +491,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
 
         {cartCount > 0 && !isService ? (
           <FreeDeliveryProgress
-            cartTotal={cartTotal}
+            cartTotal={productsTotal}
             threshold={freeDeliveryMin}
             accent={accent}
           />
@@ -697,6 +733,12 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
               )}
             </div>
             <div className="border-t border-zinc-200/80 p-5">
+              {!isService && uberFreight > 0 ? (
+                <div className="mb-2 flex items-center justify-between text-[13px] text-zinc-500">
+                  <span>Frete Uber Direct</span>
+                  <span className="tabular-nums">{formatBRL(uberFreight)}</span>
+                </div>
+              ) : null}
               <div className="mb-3 flex items-center justify-between text-[14px]">
                 <span className="text-zinc-500">
                   {isService
@@ -707,6 +749,20 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                   {formatBRL(cartTotal)}
                 </span>
               </div>
+              {!isService ? (
+                <p className="mb-3 text-[11px] leading-relaxed text-zinc-400">
+                  {UBER_DEMO_NOTICE}
+                </p>
+              ) : null}
+              {demoDeliveryId ? (
+                <div className="mb-3">
+                  <UberDirectTracking
+                    deliveryId={demoDeliveryId}
+                    siteId={`demo-${demo.slug}`}
+                    demo
+                  />
+                </div>
+              ) : null}
               {isService ? (
                 <button
                   type="button"
@@ -721,19 +777,68 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                   {SERVICE_BOOKING_COPY.ctaAgendar}
                 </button>
               ) : (
-                <Link
-                  href="/#criar"
-                  className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white"
+                <button
+                  type="button"
+                  disabled={cart.length === 0}
+                  onClick={() => {
+                    void (async () => {
+                      try {
+                        const q = await fetch("/api/uber-direct/quote", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            siteId: `demo-${demo.slug}`,
+                            demo: "true",
+                            dropoffAddress: `${demo.cidade}, SP`,
+                            dropoffCep: "17010000",
+                          }),
+                        });
+                        const quote = (await q.json()) as {
+                          ok?: boolean;
+                          quote_id?: string;
+                        };
+                        if (!quote.ok || !quote.quote_id) return;
+                        const d = await fetch("/api/uber-direct/delivery", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            siteId: `demo-${demo.slug}`,
+                            demo: "true",
+                            quoteId: quote.quote_id,
+                            dropoffAddress: `${demo.cidade}, SP`,
+                          }),
+                        });
+                        const del = (await d.json()) as {
+                          ok?: boolean;
+                          delivery_id?: string;
+                        };
+                        if (del.ok && del.delivery_id) {
+                          setDemoDeliveryId(del.delivery_id);
+                        }
+                      } catch {
+                        /* ignore */
+                      }
+                    })();
+                  }}
+                  className="flex h-12 w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white disabled:opacity-50"
                   style={{ background: accent }}
                 >
-                  Criar minha loja oficial agora
-                </Link>
+                  Simular pedido + rastreio Uber
+                </button>
               )}
               <p className="mt-2 text-center text-[11px] text-zinc-400">
                 {isService
                   ? "Agendamento demonstrativo · confirmação no WhatsApp"
                   : "Pedido demonstrativo · nada é cobrado nesta demo"}
               </p>
+              {!isService ? (
+                <Link
+                  href="/#criar"
+                  className="mt-2 flex h-11 w-full items-center justify-center rounded-xl border border-zinc-200 text-[13px] font-semibold text-zinc-800"
+                >
+                  Criar minha loja oficial agora
+                </Link>
+              ) : null}
             </div>
           </aside>
         </div>

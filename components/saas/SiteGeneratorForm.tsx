@@ -147,6 +147,13 @@ export function SiteGeneratorForm() {
   const [lojistaCpfCnpj, setLojistaCpfCnpj] = useState("");
   const [lojistaRazaoSocial, setLojistaRazaoSocial] = useState("");
   const [lojistaEmail, setLojistaEmail] = useState("");
+  const [uberDirectOptIn, setUberDirectOptIn] = useState(false);
+  const [uberConfigureNow, setUberConfigureNow] = useState(false);
+  const [uberCustomerId, setUberCustomerId] = useState("");
+  const [uberClientId, setUberClientId] = useState("");
+  const [uberClientSecret, setUberClientSecret] = useState("");
+  const [uberPickupAddress, setUberPickupAddress] = useState("");
+  const [uberPickupPhone, setUberPickupPhone] = useState("");
   const [categories, setCategories] = useState<string[]>([
     "Lanches",
     "Bebidas",
@@ -492,6 +499,25 @@ export function SiteGeneratorForm() {
       form.set("lojistaCpfCnpj", lojistaCpfCnpj.replace(/\D+/g, ""));
       form.set("lojistaRazaoSocial", lojistaRazaoSocial.trim());
       form.set("lojistaEmail", lojistaEmail.trim().toLowerCase());
+      form.set("uberDirectOptIn", uberDirectOptIn ? "1" : "0");
+      form.set(
+        "uberConfigureLater",
+        uberDirectOptIn && !uberConfigureNow ? "1" : "0",
+      );
+      form.set("uber_customer_id", uberConfigureNow ? uberCustomerId.trim() : "");
+      form.set("uber_client_id", uberConfigureNow ? uberClientId.trim() : "");
+      form.set(
+        "uber_client_secret",
+        uberConfigureNow ? uberClientSecret.trim() : "",
+      );
+      form.set(
+        "uber_pickup_address",
+        uberConfigureNow ? uberPickupAddress.trim() : "",
+      );
+      form.set(
+        "uber_pickup_phone",
+        uberConfigureNow ? uberPickupPhone.trim() : "",
+      );
       form.set("tokenGateway", "");
       form.set("tokenWhatsappApi", "");
       const afiliadoRef = readAfiliadoRefClient();
@@ -596,6 +622,44 @@ export function SiteGeneratorForm() {
       form.set(
         "lojistaEmail",
         modoPrincipal === "loja" ? lojistaEmail.trim().toLowerCase() : "",
+      );
+      form.set(
+        "uberDirectOptIn",
+        modoPrincipal === "loja" && uberDirectOptIn ? "1" : "0",
+      );
+      form.set(
+        "uberConfigureLater",
+        modoPrincipal === "loja" && uberDirectOptIn && !uberConfigureNow
+          ? "1"
+          : "0",
+      );
+      form.set(
+        "uber_customer_id",
+        modoPrincipal === "loja" && uberConfigureNow
+          ? uberCustomerId.trim()
+          : "",
+      );
+      form.set(
+        "uber_client_id",
+        modoPrincipal === "loja" && uberConfigureNow ? uberClientId.trim() : "",
+      );
+      form.set(
+        "uber_client_secret",
+        modoPrincipal === "loja" && uberConfigureNow
+          ? uberClientSecret.trim()
+          : "",
+      );
+      form.set(
+        "uber_pickup_address",
+        modoPrincipal === "loja" && uberConfigureNow
+          ? uberPickupAddress.trim()
+          : "",
+      );
+      form.set(
+        "uber_pickup_phone",
+        modoPrincipal === "loja" && uberConfigureNow
+          ? uberPickupPhone.trim()
+          : "",
       );
       form.set("tokenGateway", "");
       form.set("tokenWhatsappApi", "");
@@ -1946,6 +2010,101 @@ export function SiteGeneratorForm() {
                       Entrega Automática 99Entrega
                     </AjudaLabel>
                   </p>
+                  <div className="mt-4 border-t border-zinc-200/80 pt-4">
+                    <label className="flex cursor-pointer items-start gap-2.5 text-sm font-semibold text-zinc-900">
+                      <input
+                        type="checkbox"
+                        checked={uberDirectOptIn}
+                        onChange={(e) => {
+                          setUberDirectOptIn(e.target.checked);
+                          if (!e.target.checked) setUberConfigureNow(false);
+                        }}
+                        className="mt-0.5 size-4 rounded border-zinc-300"
+                        disabled={loading}
+                      />
+                      <span>
+                        <AjudaLabel texto={AJUDA.uberDirect} light>
+                          Ativar entregas sob demanda com Uber Direct
+                        </AjudaLabel>
+                      </span>
+                    </label>
+                    {uberDirectOptIn ? (
+                      <div className="mt-3 space-y-3">
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700">
+                          <input
+                            type="radio"
+                            name="uber-config-timing"
+                            checked={uberConfigureNow}
+                            onChange={() => setUberConfigureNow(true)}
+                            disabled={loading}
+                          />
+                          Configurar minhas chaves agora
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700">
+                          <input
+                            type="radio"
+                            name="uber-config-timing"
+                            checked={!uberConfigureNow}
+                            onChange={() => setUberConfigureNow(false)}
+                            disabled={loading}
+                          />
+                          Configurar minhas chaves da Uber depois no painel
+                        </label>
+                        {uberConfigureNow ? (
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            <input
+                              value={uberCustomerId}
+                              onChange={(e) => setUberCustomerId(e.target.value)}
+                              placeholder="Customer ID"
+                              className="wiz-input"
+                              disabled={loading}
+                            />
+                            <input
+                              value={uberClientId}
+                              onChange={(e) => setUberClientId(e.target.value)}
+                              placeholder="Client ID"
+                              className="wiz-input"
+                              disabled={loading}
+                            />
+                            <input
+                              type="password"
+                              value={uberClientSecret}
+                              onChange={(e) =>
+                                setUberClientSecret(e.target.value)
+                              }
+                              placeholder="Client Secret"
+                              className="wiz-input sm:col-span-2"
+                              disabled={loading}
+                              autoComplete="new-password"
+                            />
+                            <input
+                              value={uberPickupAddress}
+                              onChange={(e) =>
+                                setUberPickupAddress(e.target.value)
+                              }
+                              placeholder="Endereço de coleta"
+                              className="wiz-input sm:col-span-2"
+                              disabled={loading}
+                            />
+                            <input
+                              value={uberPickupPhone}
+                              onChange={(e) =>
+                                setUberPickupPhone(e.target.value)
+                              }
+                              placeholder="Telefone +55…"
+                              className="wiz-input sm:col-span-2"
+                              disabled={loading}
+                            />
+                          </div>
+                        ) : (
+                          <p className="text-[11px] leading-relaxed text-zinc-500">
+                            Uber Direct fica desligado até você salvar as chaves
+                            em Configurações → Entregas Uber Direct no painel.
+                          </p>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <Field label="CPF ou CNPJ">
                       <input
