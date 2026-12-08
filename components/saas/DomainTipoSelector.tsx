@@ -16,7 +16,11 @@ import {
 const MENSAL_LABEL = formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS);
 const MENSAL_APOS_30 = `+ ${MENSAL_LABEL}/mês após 30 dias`;
 
+const FLEXIBLE_DELIVERY_BENEFIT =
+  "Entrega Inteligente Flexível: Escolha entre entregadores Uber chamados 100% no automático (pagos pelo próprio cliente no checkout) ou usar sua equipe própria de entrega";
+
 const SHARED_DIRECT_BULLETS = [
+  FLEXIBLE_DELIVERY_BENEFIT,
   "+27% de lucro mensal sobre o faturamento total",
   "SEO Local / indexação Google GRÁTIS",
   `Hospedagem, manutenção e todas as atualizações futuras inclusas no ${MENSAL_LABEL}`,
@@ -137,9 +141,23 @@ export function DomainTipoSelector({
                   selected ? "text-white/70" : "text-slate-500"
                 }`}
               >
-                {opt.bullets.map((b) => (
-                  <li key={b}>· {b}</li>
-                ))}
+                {opt.bullets.map((b) => {
+                  const isHighlighted = b === FLEXIBLE_DELIVERY_BENEFIT;
+                  return (
+                    <li
+                      key={b}
+                      className={
+                        isHighlighted
+                          ? selected
+                            ? "rounded-md bg-emerald-400/20 px-1.5 py-1 font-semibold text-emerald-50"
+                            : "rounded-md bg-emerald-500/10 px-1.5 py-1 font-semibold text-emerald-900 ring-1 ring-emerald-500/20"
+                          : undefined
+                      }
+                    >
+                      · {b}
+                    </li>
+                  );
+                })}
               </ul>
               {showAfiliadoEconomics ? (
                 <p

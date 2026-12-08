@@ -313,6 +313,10 @@ export function LandingHome() {
               {(
                 [
                   {
+                    text: "Entrega Inteligente Flexível: Escolha entre entregadores Uber chamados 100% no automático (pagos pelo próprio cliente no checkout) ou usar sua equipe própria de entrega",
+                    highlight: true,
+                  },
+                  {
                     text: "Plano Inteligente de Migração (Apps → Site Próprio) incluso",
                     highlight: true,
                   },
@@ -389,6 +393,10 @@ export function LandingHome() {
             <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
               {(
                 [
+                  {
+                    text: "Entrega Inteligente Flexível: Escolha entre entregadores Uber chamados 100% no automático (pagos pelo próprio cliente no checkout) ou usar sua equipe própria de entrega",
+                    highlight: true,
+                  },
                   {
                     text: "Plano Inteligente de Migração (Apps → Site Próprio) incluso",
                     highlight: true,
