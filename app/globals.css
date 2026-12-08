@@ -10,6 +10,14 @@
   --color-ink: #f4f4f5;
   --color-muted: #a1a1aa;
   --color-line: rgba(255, 255, 255, 0.1);
+  /* Apple MyStore premium tokens */
+  --color-apple-page: #ffffff;
+  --color-apple-section: #f5f5f7;
+  --color-apple-ink: #1d1d1f;
+  --color-apple-secondary: #6e6e73;
+  --color-apple-blue: #0071e3;
+  --color-apple-blue-hover: #0077ed;
+  --color-apple-success: #10b981;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display",
     "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
@@ -142,51 +150,119 @@ input[type="range"].sol-slider::-moz-range-thumb {
    stable light canvas so remounts/HMR do not flash onyx → slate. */
 html:has(.vitrine-shell),
 html:has(.vitrine-shell) body {
-  background: #f3f4f6 !important;
-  color: #18181b;
+  background: #f5f5f7 !important;
+  color: #1d1d1f;
   color-scheme: light;
   overflow-x: hidden;
 }
 
 .vitrine-shell {
-  --vt-ink: #18181b;
-  --vt-muted: #71717a;
-  --vt-line: rgba(24, 24, 27, 0.1);
-  --vt-field: #ffffff;
+  --vt-ink: #1d1d1f;
+  --vt-muted: #6e6e73;
+  --vt-line: rgba(0, 0, 0, 0.05);
+  --vt-field: #f5f5f7;
   --vt-panel: #ffffff;
-  --vt-accent: #18181b;
-  --vt-accent-soft: rgba(24, 24, 27, 0.06);
-  --vt-accent-strong: #09090b;
+  --vt-accent: #0071e3;
+  --vt-accent-soft: rgba(0, 113, 227, 0.08);
+  --vt-accent-strong: #1d1d1f;
+  --vt-blue: #0071e3;
+  --vt-blue-hover: #0077ed;
+  --vt-success: #10b981;
+  --vt-section: #f5f5f7;
+  --vt-shadow: 0 8px 30px rgb(0, 0, 0, 0.04);
   position: relative;
   isolation: isolate;
   min-height: 100vh;
   overflow-x: hidden;
   color: var(--vt-ink);
-  background: linear-gradient(180deg, #fafafa 0%, #f3f4f6 42%, #f5f5f7 100%);
+  background: #f5f5f7;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Shared Apple surface utilities (mystore) */
+.apple-nav {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.apple-card {
+  border-radius: 1.5rem;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  background: #ffffff;
+  box-shadow: 0 8px 30px rgb(0, 0, 0, 0.04);
+}
+
+.apple-select-card {
+  border-radius: 1.25rem;
+  border: 1.5px solid rgba(0, 0, 0, 0.08);
+  background: #ffffff;
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 200ms ease;
+}
+
+.apple-select-card[aria-pressed="true"],
+.apple-select-card.is-selected {
+  border-color: #0071e3;
+  box-shadow: 0 0 0 1px #0071e3;
+}
+
+.apple-progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.apple-progress > span,
+.apple-progress-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #0071e3;
+  transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.apple-ios-toast {
+  border-radius: 1.25rem;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.8) inset;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 .wiz-input {
   width: 100%;
-  height: 2.75rem;
+  height: 3rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(24, 24, 27, 0.12);
-  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  background: #f5f5f7;
   padding: 0 1rem;
-  color: #18181b;
+  color: #1d1d1f;
   font-size: 0.9375rem;
   outline: none;
   transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease;
 }
 
 .wiz-input::placeholder {
-  color: #a1a1aa;
+  color: #6e6e73;
 }
 
 .wiz-input:focus {
-  border-color: #18181b;
-  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08);
+  border-color: #0071e3;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.2);
 }
 
 .wizard-step {
@@ -196,17 +272,23 @@ html:has(.vitrine-shell) body {
 
 .vitrine-input {
   width: 100%;
-  border-radius: 1rem;
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  background: #ffffff;
-  padding: 0.75rem 0.95rem;
-  color: #0f172a;
+  height: 3rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  background: #f5f5f7;
+  padding: 0 1rem;
+  color: #1d1d1f;
   outline: none;
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease;
 }
 
 .vitrine-input:focus {
-  border-color: #0f172a;
-  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+  border-color: #0071e3;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.2);
 }
 
 .agency-glass {

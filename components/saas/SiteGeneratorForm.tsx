@@ -732,20 +732,20 @@ export function SiteGeneratorForm() {
 
   const loadingBlock = loading ? (
     <div
-      className="mb-5 rounded-2xl border border-zinc-200/80 bg-zinc-50 p-4"
+      className="mb-5 rounded-3xl border border-black/5 bg-[#F5F5F7] p-4"
       role="status"
     >
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-zinc-800">
+        <p className="text-sm font-semibold text-[#1D1D1F]">
           {LOADING_STEPS[loadingStep]}
         </p>
-        <span className="text-xs tabular-nums text-zinc-500">
+        <span className="text-xs tabular-nums text-[#6E6E73]">
           {Math.round(progress)}%
         </span>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-zinc-200">
+      <div className="apple-progress">
         <div
-          className="h-full rounded-full bg-zinc-900 transition-[width] duration-500"
+          className="apple-progress-bar"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -1437,7 +1437,7 @@ export function SiteGeneratorForm() {
           </p>
         ) : null}
         <div className="mb-3 flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-zinc-500">
+          <p className="text-xs font-medium text-[#6E6E73]">
             Passo {step} de 4 · {STEPS[step - 1].label}
           </p>
           <div className="flex items-center gap-2">
@@ -1450,18 +1450,18 @@ export function SiteGeneratorForm() {
                 setModoDetalhada(false);
                 setStep(1);
               }}
-              className="text-xs font-semibold text-zinc-500 hover:text-zinc-800"
+              className="text-xs font-semibold text-[#6E6E73] hover:text-[#1D1D1F]"
             >
               Trocar modo
             </button>
-            <p className="text-xs tabular-nums text-zinc-400">
+            <p className="text-xs tabular-nums text-[#6E6E73]">
               {Math.round(progressPct)}%
             </p>
           </div>
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
+        <div className="apple-progress">
           <div
-            className="h-full rounded-full bg-zinc-900 transition-[width] duration-500 ease-out"
+            className="apple-progress-bar"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -1496,21 +1496,21 @@ export function SiteGeneratorForm() {
                       else setObjetivo("orcamentos");
                     }}
                     aria-pressed={selected}
-                    className={`relative rounded-2xl border px-5 py-5 text-left transition ${
+                    className={`apple-select-card relative rounded-2xl border px-5 py-5 text-left transition-all duration-200 ${
                       selected
-                        ? "border-zinc-900 bg-white shadow-sm"
-                        : "border-zinc-200/80 bg-zinc-50/80 hover:border-zinc-300"
+                        ? "is-selected border-[#0071E3] bg-white shadow-[0_0_0_1px_#0071E3]"
+                        : "border-black/5 bg-[#F5F5F7]/80 hover:border-black/10"
                     }`}
                   >
                     {t.id === "loja" && (
-                      <span className="absolute right-4 top-4 rounded-full bg-zinc-900 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">
+                      <span className="absolute right-4 top-4 rounded-full bg-[#0071E3] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">
                         Ideal para delivery
                       </span>
                     )}
-                    <span className="block text-lg font-semibold text-zinc-900">
+                    <span className="block text-lg font-semibold tracking-tight text-[#1D1D1F]">
                       {t.title}
                     </span>
-                    <span className="mt-1 block text-sm leading-snug text-zinc-500">
+                    <span className="mt-1 block text-sm leading-snug text-[#6E6E73]">
                       {t.blurb}
                     </span>
                   </button>
@@ -1533,10 +1533,10 @@ export function SiteGeneratorForm() {
                     type="button"
                     disabled={loading}
                     onClick={() => setEstiloVisual(t.id)}
-                    className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                    className={`apple-select-card w-full rounded-2xl border px-4 py-3 text-left transition-all duration-200 ${
                       selected
-                        ? "border-zinc-900 bg-white shadow-sm"
-                        : "border-zinc-200/80 bg-zinc-50/80"
+                        ? "is-selected border-[#0071E3] bg-white shadow-[0_0_0_1px_#0071E3]"
+                        : "border-black/5 bg-[#F5F5F7]/80"
                     }`}
                   >
                     <span className="flex items-center justify-between gap-2">
@@ -2029,7 +2029,7 @@ export function SiteGeneratorForm() {
                       Automática via Uber pela conta MyStore — sem configuração
                       técnica.
                     </p>
-                    <div className="mt-3 grid gap-2">
+                    <div className="mt-3 grid gap-3">
                       {(
                         [
                           [
@@ -2054,16 +2054,19 @@ export function SiteGeneratorForm() {
                           type="button"
                           disabled={loading}
                           onClick={() => setDeliveryMode(id)}
-                          className={`rounded-xl border px-3 py-2.5 text-left ${
+                          aria-pressed={deliveryMode === id}
+                          className={`apple-select-card rounded-2xl border px-4 py-4 text-left transition-all duration-200 ${
                             deliveryMode === id
-                              ? "border-zinc-900 bg-white ring-1 ring-zinc-900"
-                              : "border-zinc-200 bg-white/70"
+                              ? "is-selected border-[#0071E3] bg-white shadow-[0_0_0_1px_#0071E3]"
+                              : "border-black/5 bg-white hover:border-black/10"
                           }`}
                         >
-                          <p className="text-sm font-semibold text-zinc-900">
+                          <p className="text-[15px] font-semibold tracking-tight text-[#1D1D1F]">
                             {title}
                           </p>
-                          <p className="text-[11px] text-zinc-500">{desc}</p>
+                          <p className="mt-0.5 text-[12px] text-[#6E6E73]">
+                            {desc}
+                          </p>
                         </button>
                       ))}
                     </div>

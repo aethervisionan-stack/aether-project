@@ -165,17 +165,17 @@ export function UberDirectSettingsPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
+    <section className="rounded-3xl border border-black/5 bg-[#F5F5F7] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+          <p className="text-[12px] font-semibold tracking-tight text-[#6E6E73]">
             Configurações · Entrega
           </p>
-          <h2 className="mt-1 flex items-center gap-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900">
-            <Truck className="size-5" strokeWidth={1.5} aria-hidden />
+          <h2 className="mt-1 flex items-center gap-2 text-[1.15rem] font-semibold tracking-tight text-[#1D1D1F]">
+            <Truck className="size-5" strokeWidth={1.75} aria-hidden />
             Configurações de Entrega
           </h2>
-          <p className="mt-1 max-w-xl text-[13px] text-zinc-500">
+          <p className="mt-1 max-w-xl text-[13px] text-[#6E6E73]">
             Escolha como você quer entregar seus pedidos. Entrega Automática via
             Uber pela conta MyStore — sem configuração técnica.
           </p>
@@ -191,28 +191,29 @@ export function UberDirectSettingsPanel({
               key={card.id}
               type="button"
               onClick={() => setMode(card.id)}
-              className={`rounded-2xl border p-4 text-left transition ${
+              aria-pressed={selected}
+              className={`apple-select-card rounded-2xl border p-4 text-left transition-all duration-200 ${
                 selected
-                  ? "border-zinc-900 bg-zinc-50 shadow-sm ring-1 ring-zinc-900"
-                  : "border-zinc-200 bg-white hover:border-zinc-300"
+                  ? "is-selected border-[#0071E3] bg-white shadow-[0_0_0_1px_#0071E3]"
+                  : "border-black/5 bg-white hover:border-black/10"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <Icon
-                  className="size-5 text-zinc-800"
-                  strokeWidth={1.5}
+                  className="size-5 text-[#1D1D1F]"
+                  strokeWidth={1.75}
                   aria-hidden
                 />
                 {card.badge ? (
-                  <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-500/20">
                     {card.badge}
                   </span>
                 ) : null}
               </div>
-              <p className="mt-3 text-[14px] font-semibold text-zinc-900">
+              <p className="mt-3 text-[14px] font-semibold tracking-tight text-[#1D1D1F]">
                 {card.title}
               </p>
-              <p className="mt-1 text-[12px] leading-snug text-zinc-500">
+              <p className="mt-1 text-[12px] leading-snug text-[#6E6E73]">
                 {card.desc}
               </p>
             </button>
@@ -231,7 +232,7 @@ export function UberDirectSettingsPanel({
               value={pickupName}
               onChange={(e) => setPickupName(e.target.value)}
               placeholder="Nome da loja para o entregador"
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+              className="wiz-input mt-1"
             />
           </label>
           <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
@@ -240,7 +241,7 @@ export function UberDirectSettingsPanel({
               value={pickupAddress}
               onChange={(e) => setPickupAddress(e.target.value)}
               placeholder="Rua, número, bairro, cidade, CEP"
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+              className="wiz-input mt-1"
             />
           </label>
           <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
@@ -249,7 +250,7 @@ export function UberDirectSettingsPanel({
               value={pickupPhone}
               onChange={(e) => setPickupPhone(e.target.value)}
               placeholder="+5514999999999"
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+              className="wiz-input mt-1"
             />
           </label>
         </div>
@@ -267,7 +268,7 @@ export function UberDirectSettingsPanel({
               onChange={(e) =>
                 setOwnFeeType(e.target.value as OwnDeliveryFeeType)
               }
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+              className="wiz-input mt-1"
             >
               <option value="fixed">Taxa fixa</option>
               <option value="by_neighborhood">Por bairro</option>
@@ -288,7 +289,7 @@ export function UberDirectSettingsPanel({
                     Number.isFinite(brl) ? Math.round(brl * 100) : 0,
                   );
                 }}
-                className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+                className="wiz-input mt-1"
               />
               <span className="mt-1 block text-[11px] text-zinc-400">
                 {ownFeeType === "by_neighborhood"
@@ -305,7 +306,7 @@ export function UberDirectSettingsPanel({
               max={240}
               value={ownEta}
               onChange={(e) => setOwnEta(Number(e.target.value) || 40)}
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+              className="wiz-input mt-1"
             />
           </label>
         </div>

@@ -5,43 +5,49 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { VitrineLogo } from "@/components/VitrineLogo";
 
-/** Shared Apple / Linear design tokens (aligned with home) */
+/** Shared Apple premium design tokens (MyStore) */
 export const vt = {
-  page: "vitrine-shell relative isolate min-h-screen overflow-x-hidden bg-[#FAFAFA] text-zinc-900 antialiased",
+  page: "vitrine-shell relative isolate min-h-screen overflow-x-hidden bg-[#F5F5F7] text-[#1D1D1F] font-sans antialiased",
   /** Soft luminous atmosphere behind content (home parity) */
   atmosphere:
-    "pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_55%_at_12%_8%,rgba(16,185,129,0.06),transparent_58%),radial-gradient(ellipse_55%_45%_at_88%_6%,rgba(245,158,11,0.04),transparent_55%),linear-gradient(180deg,#FAFAFA_0%,#FAFAFA_55%,#F5F5F7_100%)]",
+    "pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_55%_at_12%_8%,rgba(0,113,227,0.05),transparent_58%),radial-gradient(ellipse_55%_45%_at_88%_6%,rgba(16,185,129,0.04),transparent_55%),linear-gradient(180deg,#FFFFFF_0%,#F5F5F7_55%,#F5F5F7_100%)]",
   /** Clean flat workspace (parceiros) */
-  atmosphereClean: "pointer-events-none absolute inset-0 -z-10 bg-[#FAFAFA]",
+  atmosphereClean: "pointer-events-none absolute inset-0 -z-10 bg-[#F5F5F7]",
   /** Horizontal rhythm shared by header + main + footer */
   container: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0",
   main: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0 space-y-8 py-8 pb-36 sm:pb-40",
   footer: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0",
   card:
-    "rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-8",
+    "rounded-3xl border border-black/5 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_40px_rgba(0,0,0,0.08)] sm:p-8",
   cardFlush:
-    "rounded-2xl border border-zinc-200/80 bg-white/90 shadow-[0_2px_20px_rgba(0,0,0,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)]",
+    "rounded-3xl border border-black/5 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_40px_rgba(0,0,0,0.08)]",
   cardSub:
-    "rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-8",
-  hero: "rounded-2xl bg-[#18181B] p-6 text-white sm:p-8",
-  tableWrap: "overflow-x-auto rounded-2xl border border-zinc-200/80",
+    "rounded-3xl border border-black/5 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_40px_rgba(0,0,0,0.08)] sm:p-8",
+  hero: "rounded-3xl bg-[#1D1D1F] p-6 text-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-8",
+  tableWrap: "overflow-x-auto rounded-3xl border border-black/5",
   tabsScroll:
     "relative overflow-x-hidden -mx-1 px-1 md:mx-0 md:px-0",
-  skeleton: "animate-pulse rounded-2xl bg-zinc-100",
-  title: "text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl",
-  subtitle: "text-sm leading-relaxed text-zinc-500 sm:text-base",
-  sectionTitle: "text-lg font-semibold tracking-tight text-zinc-900",
-  label: "text-[13px] font-medium leading-relaxed text-zinc-500",
+  skeleton: "animate-pulse rounded-2xl bg-[#F5F5F7]",
+  title: "text-2xl font-semibold tracking-tight text-[#1D1D1F] sm:text-3xl",
+  subtitle: "text-sm leading-relaxed text-[#6E6E73] sm:text-base",
+  sectionTitle: "text-lg font-semibold tracking-tight text-[#1D1D1F]",
+  label: "text-[13px] font-medium leading-relaxed text-[#6E6E73]",
   input:
-    "h-11 w-full rounded-xl border border-zinc-200 bg-white px-4 text-[15px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5",
+    "h-12 w-full rounded-xl border border-black/5 bg-[#F5F5F7] px-4 text-[15px] text-[#1D1D1F] outline-none transition-all duration-200 placeholder:text-[#6E6E73]/80 focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/20",
   btn:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold transition-all duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40",
   btnDark:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#18181B] px-5 text-[15px] font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1D1D1F] px-6 text-[15px] font-semibold text-white transition-all duration-200 hover:bg-black active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40",
+  btnBlue:
+    "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#0071E3] px-6 text-[15px] font-semibold text-white transition-all duration-200 hover:bg-[#0077ED] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40",
   btnGhost:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-200 bg-white px-5 text-[15px] font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-12 items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-6 text-[15px] font-semibold text-[#1D1D1F] transition-all duration-200 hover:bg-[#F5F5F7] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40",
   btnLight:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-medium text-[#18181B] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold text-[#1D1D1F] transition-all duration-200 hover:bg-white/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40",
+  selectCard:
+    "apple-select-card relative w-full rounded-2xl border border-black/5 bg-white px-5 py-5 text-left transition-all duration-200 hover:border-black/10",
+  selectCardActive:
+    "apple-select-card is-selected relative w-full rounded-2xl border-[#0071E3] bg-white px-5 py-5 text-left shadow-[0_0_0_1px_#0071E3] transition-all duration-200",
 } as const;
 
 export type VitrineNavId = "criar" | "painel" | "afiliados";
@@ -86,20 +92,20 @@ export function VitrineShellHeader({
     <header
       className={`${
         sticky ? "sticky top-0 z-40" : ""
-      } border-b border-zinc-200/70 bg-white/80 backdrop-blur-xl`}
+      } apple-nav border-b border-black/5 bg-white/80 backdrop-blur-xl`}
     >
       <div
-        className={`${vt.container} flex h-16 items-center justify-between gap-3`}
+        className={`${vt.container} flex h-14 items-center justify-between gap-3 sm:h-16`}
       >
         <div className="flex min-w-0 items-center gap-3">
           <VitrineLogo size="md" href="/" />
           <span
-            className="hidden truncate text-[13px] text-zinc-500 sm:inline"
+            className="hidden truncate text-[13px] text-[#6E6E73] sm:inline"
             aria-hidden
           >
             ·
           </span>
-          <span className="hidden truncate text-[13px] text-zinc-500 sm:inline">
+          <span className="hidden truncate text-[13px] text-[#6E6E73] sm:inline">
             {CONTEXT[current]}
           </span>
         </div>
@@ -107,7 +113,7 @@ export function VitrineShellHeader({
         <div className="flex items-center gap-1.5 sm:gap-2">
           <nav
             aria-label="Navegação MyStore"
-            className="flex items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1"
+            className="flex items-center gap-1 rounded-full border border-black/5 bg-[#F5F5F7]/90 p-1"
           >
             {NAV.map((item) => {
               const isActive = item.id === current;
@@ -116,10 +122,10 @@ export function VitrineShellHeader({
                   key={item.id}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition sm:px-3 sm:text-[13px] ${
+                  className={`rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition-all duration-200 sm:px-3 sm:text-[13px] ${
                     isActive
-                      ? "bg-[#18181B] text-white shadow-sm"
-                      : "text-zinc-600 hover:text-zinc-900"
+                      ? "bg-[#1D1D1F] text-white shadow-sm"
+                      : "text-[#6E6E73] hover:text-[#1D1D1F]"
                   }`}
                 >
                   {item.label}
@@ -148,21 +154,21 @@ type ShellProps = {
 export function VitrineShellFooter() {
   const year = new Date().getFullYear();
   return (
-    <footer className="mt-auto border-t border-zinc-200/70 bg-white/70 backdrop-blur-xl">
+    <footer className="mt-auto border-t border-black/5 bg-white/80 backdrop-blur-xl">
       <div className={`${vt.footer} flex flex-col gap-5 py-10`}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2">
             <VitrineLogo size="sm" href="/" />
-            <p className="text-[12px] leading-relaxed text-zinc-500">
+            <p className="text-[12px] leading-relaxed text-[#6E6E73]">
               © {year} M Y S T O R E
             </p>
-            <p className="text-[12px] leading-relaxed text-zinc-500">
+            <p className="text-[12px] leading-relaxed text-[#6E6E73]">
               Razão social: GUILHERME CAMILO DA SILVA
             </p>
-            <p className="text-[12px] leading-relaxed text-zinc-500">
+            <p className="text-[12px] leading-relaxed text-[#6E6E73]">
               CNPJ 58.581.666/0001-60
             </p>
-            <p className="text-[12px] leading-relaxed text-zinc-500">
+            <p className="text-[12px] leading-relaxed text-[#6E6E73]">
               Bauru, SP — Brasil
             </p>
           </div>
@@ -172,13 +178,13 @@ export function VitrineShellFooter() {
           >
             <Link
               href="/termos"
-              className="text-[13px] font-medium text-zinc-600 transition hover:text-zinc-900"
+              className="text-[13px] font-medium text-[#6E6E73] transition hover:text-[#1D1D1F]"
             >
               Termos
             </Link>
             <Link
               href="/privacidade"
-              className="text-[13px] font-medium text-zinc-600 transition hover:text-zinc-900"
+              className="text-[13px] font-medium text-[#6E6E73] transition hover:text-[#1D1D1F]"
             >
               Privacidade
             </Link>

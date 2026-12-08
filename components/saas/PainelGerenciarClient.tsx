@@ -1,18 +1,23 @@
 ﻿"use client";
 
 import {
+  Bike,
   CalendarClock,
   Check,
   Clock3,
   Copy,
+  CreditCard,
   ExternalLink,
+  Home,
   ImageIcon,
+  LayoutDashboard,
   Loader2,
   LogOut,
   MapPin,
   MessageCircle,
   Palette,
   ShoppingBag,
+  Sparkles,
   WalletCards,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +29,7 @@ import {
   type EditStudioTab,
 } from "@/components/saas/PersonalizarVisual";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
+import { Badge } from "@/components/saas/ui";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
@@ -33,6 +39,13 @@ import {
   withContentDefaults,
   type SiteRecord,
 } from "@/lib/saas/types";
+
+type PainelNavId =
+  | "resumo"
+  | "agenda"
+  | "acoes"
+  | "entrega"
+  | "assinatura";
 
 function isOwnedComBrDomain(dominio: string): boolean {
   const host = String(dominio || "")
@@ -110,6 +123,18 @@ const ACTION_TILES: ActionTile[] = [
     tab: "textos",
     icon: MapPin,
   },
+];
+
+const PAINEL_NAV: {
+  id: PainelNavId;
+  label: string;
+  icon: typeof LayoutDashboard;
+}[] = [
+  { id: "resumo", label: "Resumo", icon: LayoutDashboard },
+  { id: "agenda", label: "Agenda", icon: CalendarClock },
+  { id: "acoes", label: "Loja", icon: ShoppingBag },
+  { id: "entrega", label: "Entrega", icon: Bike },
+  { id: "assinatura", label: "Plano", icon: CreditCard },
 ];
 
 function formatDateBR(iso: string | undefined): string {
@@ -229,6 +254,7 @@ export function PainelGerenciarClient() {
   const [stripeLoading, setStripeLoading] = useState(false);
   const [stripeError, setStripeError] = useState<string | null>(null);
   const [appointments, setAppointments] = useState<PainelAppointment[]>([]);
+  const [painelNav, setPainelNav] = useState<PainelNavId>("resumo");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -557,9 +583,49 @@ export function PainelGerenciarClient() {
 
       <VitrineShellHeader active="painel" trailing={logoutBtn} />
 
-      <main className={vt.main}>
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-0 px-0 lg:flex-row lg:gap-0">
+        {/* Sidebar */}
+        <aside className="shrink-0 border-b border-black/5 bg-[#F5F5F7] lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:w-56 lg:border-b-0 lg:border-r lg:border-black/5">
+          <nav
+            aria-label="Menu do painel"
+            className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-col lg:overflow-visible lg:px-3 lg:py-6"
+          >
+            {PAINEL_NAV.map((item) => {
+              const Icon = item.icon;
+              const active = painelNav === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setPainelNav(item.id);
+                    const el = document.getElementById(`painel-${item.id}`);
+                    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-all duration-200 ${
+                    active
+                      ? "bg-white text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]"
+                      : "text-[#6E6E73] hover:bg-white/70 hover:text-[#1D1D1F]"
+                  }`}
+                >
+                  <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  {item.label}
+                </button>
+              );
+            })}
+            <Link
+              href="/"
+              className="mt-auto hidden items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[#6E6E73] transition hover:bg-white/70 hover:text-[#1D1D1F] lg:inline-flex"
+            >
+              <Home className="size-4" strokeWidth={1.75} aria-hidden />
+              Criar outra loja
+            </Link>
+          </nav>
+        </aside>
+
+      <main className="min-w-0 flex-1 space-y-8 bg-white px-5 py-8 pb-36 sm:px-8 sm:pb-40 lg:px-10">
         {/* Top: title + hero */}
-        <div className="space-y-6">
+        <div id="painel-resumo" className="scroll-mt-24 space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className={`flex flex-wrap items-center gap-2 ${vt.label}`}>
@@ -569,7 +635,7 @@ export function PainelGerenciarClient() {
                     : "Painel da Sua Loja"}
                 </span>
                 <span aria-hidden>·</span>
-                <VitrineLogo size="sm" href={false} className="text-zinc-500" />
+                <VitrineLogo size="sm" href={false} className="text-[#6E6E73]" />
               </div>
               <h1 className={`mt-1 ${vt.title}`}>{site.nome_empresa}</h1>
               <p className={`mt-1 ${vt.subtitle}`}>
@@ -689,11 +755,68 @@ export function PainelGerenciarClient() {
               </div>
             </div>
           </section>
+
+          {/* Big sales metric cards */}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="rounded-3xl border border-black/5 bg-[#F5F5F7] p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-6">
+              <p className="text-[12px] font-semibold text-[#6E6E73]">
+                Vendas do mês
+              </p>
+              <p className="mt-2 text-[2rem] font-semibold tracking-tight tabular-nums text-[#1D1D1F]">
+                R$&nbsp;0
+              </p>
+              <p className="mt-1 text-[12px] text-[#6E6E73]">
+                100% na sua conta · 0% de comissão
+              </p>
+            </div>
+            <div className="rounded-3xl border border-black/5 bg-[#F5F5F7] p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-6">
+              <p className="text-[12px] font-semibold text-[#6E6E73]">
+                Pedidos
+              </p>
+              <p className="mt-2 text-[2rem] font-semibold tracking-tight tabular-nums text-[#1D1D1F]">
+                {appointments.length}
+              </p>
+              <Badge tone="success" className="mt-2" dot>
+                Ativo
+              </Badge>
+            </div>
+            <div className="rounded-3xl border border-black/5 bg-[#F5F5F7] p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-6">
+              <p className="text-[12px] font-semibold text-[#6E6E73]">
+                Lucro vs apps
+              </p>
+              <p className="mt-2 text-[2rem] font-semibold tracking-tight tabular-nums text-emerald-600">
+                +27%
+              </p>
+              <p className="mt-1 text-[12px] text-[#6E6E73]">
+                Margem que os apps levavam
+              </p>
+            </div>
+          </div>
+
+          {/* macOS/iOS-style order alert */}
+          <div className="apple-ios-toast flex items-start gap-3 p-4">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#1D1D1F] text-white">
+              <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6E6E73]">
+                Alerta da loja
+              </p>
+              <p className="text-[14px] font-semibold tracking-tight text-[#1D1D1F]">
+                {appointments[0]
+                  ? `${appointments[0].customerName} agendou · ${appointments[0].dateLabel}`
+                  : "Quando chegar um pedido ou agenda, o aviso aparece aqui."}
+              </p>
+              <p className="mt-0.5 text-[12px] text-[#6E6E73]">
+                Confirme no WhatsApp · sem comissão por pedido
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Plano Recomendado — escada de preços / cartãozinho */}
-        <section className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
-          <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+        <section className="rounded-3xl border border-black/5 bg-[#F5F5F7] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-8">
+          <p className="text-[12px] font-semibold tracking-tight text-[#6E6E73]">
             Playbook · margem própria
           </p>
           <h2 className="mt-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.25rem]">
@@ -768,11 +891,11 @@ export function PainelGerenciarClient() {
         </section>
 
         {/* Agenda — appointments from storefront booking */}
-        <section className="space-y-4">
+        <section id="painel-agenda" className="scroll-mt-24 space-y-4">
           <div>
             <h2 className={vt.sectionTitle}>
               <span className="inline-flex items-center gap-2">
-                <CalendarClock className="size-5" strokeWidth={1.5} aria-hidden />
+                <CalendarClock className="size-5" strokeWidth={1.75} aria-hidden />
                 Agenda & agendamentos
               </span>
             </h2>
@@ -830,7 +953,7 @@ export function PainelGerenciarClient() {
         </section>
 
         {/* Middle: 2×2 actions */}
-        <section className="space-y-4">
+        <section id="painel-acoes" className="scroll-mt-24 space-y-4">
           <div>
             <h2 className={vt.sectionTitle}>Ações rápidas</h2>
             <p className={`mt-1 ${vt.subtitle}`}>
@@ -854,8 +977,8 @@ export function PainelGerenciarClient() {
                   }}
                   className={`${vt.card} flex h-full min-h-[5.5rem] cursor-pointer items-center justify-between gap-4 text-left transition hover:border-zinc-300 active:scale-[0.99]`}
                 >
-                  <span className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] p-3 text-zinc-700">
-                    <Icon className="size-5" strokeWidth={1.5} aria-hidden />
+                  <span className="rounded-2xl border border-black/5 bg-[#F5F5F7] p-3 text-[#1D1D1F]">
+                    <Icon className="size-5" strokeWidth={1.75} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 text-[15px] font-semibold text-zinc-900">
@@ -954,6 +1077,7 @@ export function PainelGerenciarClient() {
         </section>
 
         {isLoja ? (
+          <div id="painel-entrega" className="scroll-mt-24">
           <UberDirectSettingsPanel
             siteId={site.id}
             content={content}
@@ -1002,11 +1126,12 @@ export function PainelGerenciarClient() {
               });
             }}
           />
+          </div>
         ) : null}
 
         {/* Google da cidade — discreet, always-on notice */}
-        <section className="rounded-2xl border border-zinc-200/70 bg-[#F8F8FA] px-5 py-4 sm:px-6">
-          <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
+        <section className="rounded-3xl border border-black/5 bg-[#F5F5F7] px-5 py-4 sm:px-6">
+          <p className="text-[12px] font-semibold tracking-tight text-[#6E6E73]">
             Sua loja no Google
           </p>
           <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-600">
@@ -1047,21 +1172,21 @@ export function PainelGerenciarClient() {
         </section>
 
         {/* Base: assinatura / domínio */}
-        <section className={vt.card}>
+        <section id="painel-assinatura" className={`${vt.card} scroll-mt-24`}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 className={`flex items-center gap-2 ${vt.sectionTitle}`}>
                 Assinatura &amp; Domínio
                 <AjudaTooltip texto={AJUDA.dominioComBr} />
               </h2>
-              <p className="mt-3 flex items-center gap-2 text-sm text-zinc-600">
-                <CalendarClock className="size-4 text-zinc-400" strokeWidth={1.5} aria-hidden />
+              <p className="mt-3 flex items-center gap-2 text-sm text-[#6E6E73]">
+                <CalendarClock className="size-4 text-[#6E6E73]" strokeWidth={1.75} aria-hidden />
                 Próxima cobrança de R$ 70:{" "}
-                <strong className="font-medium tabular-nums text-zinc-900">
+                <strong className="font-medium tabular-nums text-[#1D1D1F]">
                   {formatDateBR(content.assinatura_proxima_cobranca)}
                 </strong>
               </p>
-              <p className="mt-1 text-[13px] text-zinc-500">
+              <p className="mt-1 text-[13px] text-[#6E6E73]">
                 Status:{" "}
                 {content.assinatura_status || (isActive ? "ativa" : "pendente")} ·
                 Domínio{" "}
@@ -1122,6 +1247,7 @@ export function PainelGerenciarClient() {
           </div>
         </section>
       </main>
+      </div>
 
       <PersonalizarVisual
         site={site}

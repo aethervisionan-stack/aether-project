@@ -6,6 +6,7 @@ import {
   UBER_DEMO_TRACKING_STEPS,
   type UberDemoTrackingStep,
 } from "@/lib/saas/uber-direct-constants";
+import { Badge } from "@/components/saas/ui";
 
 type Props = {
   deliveryId: string;
@@ -16,6 +17,8 @@ type Props = {
   className?: string;
   /** Auto-advance interval for local demo UI (ms). */
   intervalMs?: number;
+  /** Label for own-fleet vs Uber */
+  mode?: "uber" | "own";
 };
 
 export function UberDirectTracking({
@@ -26,6 +29,7 @@ export function UberDirectTracking({
   initialStepIndex = 0,
   className = "",
   intervalMs = 4000,
+  mode = "uber",
 }: Props) {
   const [stepIndex, setStepIndex] = useState(initialStepIndex);
   const [status, setStatus] = useState<string>(
@@ -77,47 +81,73 @@ export function UberDirectTracking({
   }, [deliveryId, demo, intervalMs, siteId]);
 
   const done = stepIndex >= UBER_DEMO_TRACKING_STEPS.length - 1;
+  const progressPct =
+    ((stepIndex + (done ? 1 : 0.35)) / UBER_DEMO_TRACKING_STEPS.length) * 100;
 
   return (
     <div
-      className={`rounded-2xl border border-zinc-200/80 bg-white p-4 ${className}`}
+      className={`rounded-3xl border border-black/5 bg-white p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] ${className}`}
       role="status"
       aria-live="polite"
     >
-      <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
-        Acompanhar Entrega no Mapa
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[12px] font-semibold tracking-tight text-[#6E6E73]">
+          Acompanhar entrega
+        </p>
+        <Badge tone={done ? "success" : "blue"} dot>
+          {mode === "own" ? "Entrega própria" : "Entrega automática"}
+        </Badge>
+      </div>
+      <p className="mt-2 text-[17px] font-semibold tracking-tight text-[#1D1D1F]">
+        {status}
       </p>
-      <p className="mt-1 text-[15px] font-semibold text-zinc-900">{status}</p>
       {demo ? (
-        <p className="mt-1 text-[12px] leading-relaxed text-zinc-500">
+        <p className="mt-1 text-[12px] leading-relaxed text-[#6E6E73]">
           {UBER_DEMO_NOTICE}
         </p>
       ) : null}
-      <ol className="mt-4 space-y-2">
+
+      <div className="apple-progress mt-4">
+        <div
+          className="apple-progress-bar"
+          style={{ width: `${Math.min(100, progressPct)}%` }}
+        />
+      </div>
+
+      <ol className="mt-5 space-y-0">
         {UBER_DEMO_TRACKING_STEPS.map((label, i) => {
           const active = i === stepIndex;
           const passed = i < stepIndex;
+          const last = i === UBER_DEMO_TRACKING_STEPS.length - 1;
           return (
-            <li key={label} className="flex items-center gap-2.5 text-[13px]">
+            <li key={label} className="relative flex gap-3 pb-4 last:pb-0">
+              {!last ? (
+                <span
+                  aria-hidden
+                  className={`absolute left-[9px] top-5 h-[calc(100%-8px)] w-px ${
+                    passed ? "bg-emerald-500" : "bg-black/10"
+                  }`}
+                />
+              ) : null}
               <span
-                className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                className={`relative z-[1] flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold transition-all duration-200 ${
                   passed || (active && done)
-                    ? "bg-emerald-600 text-white"
+                    ? "bg-emerald-500 text-white"
                     : active
-                      ? "bg-zinc-900 text-white"
-                      : "bg-zinc-100 text-zinc-400"
+                      ? "bg-[#0071E3] text-white shadow-[0_0_0_4px_rgba(0,113,227,0.15)]"
+                      : "bg-[#F5F5F7] text-[#6E6E73]"
                 }`}
               >
                 {passed || (active && done) ? "✓" : i + 1}
               </span>
               <span
-                className={
+                className={`pt-0.5 text-[13px] ${
                   active
-                    ? "font-medium text-zinc-900"
+                    ? "font-semibold text-[#1D1D1F]"
                     : passed
-                      ? "text-zinc-600"
-                      : "text-zinc-400"
-                }
+                      ? "text-[#6E6E73]"
+                      : "text-[#6E6E73]/70"
+                }`}
               >
                 {label}
               </span>
@@ -130,7 +160,7 @@ export function UberDirectTracking({
           href={trackingUrl}
           target="_blank"
           rel="noreferrer"
-          className="mt-3 inline-flex text-[13px] font-semibold text-zinc-900 underline underline-offset-2"
+          className="mt-4 inline-flex text-[13px] font-semibold text-[#0071E3] underline-offset-2 hover:underline"
         >
           Link de Rastreio em Tempo Real
         </a>

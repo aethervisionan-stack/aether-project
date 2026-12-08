@@ -14,29 +14,29 @@ export function HomeLiveDemos() {
     <section
       id="demos"
       aria-label="Prévia ao vivo por nicho"
-      className="scroll-mt-24 border-b border-zinc-200/70 bg-white"
+      className="scroll-mt-24 border-b border-black/5 bg-white"
     >
       <div className={`${vt.container} py-12 sm:py-16`}>
         <div className="mx-auto max-w-3xl text-center">
-          <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-            Experimente antes de decidir
+          <p className="text-[12px] font-semibold tracking-tight text-[#6E6E73]">
+            Vitrine MyStore
           </p>
-          <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
+          <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-[#1D1D1F] sm:text-[1.75rem]">
             Abra uma loja real do seu nicho — e edite ao vivo
           </h2>
-          <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
+          <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-[#6E6E73]">
             Sinta o cardápio, a agenda e o visual HD na pele. Troque fotos e
             textos agora — só depois escolha o plano.
           </p>
         </div>
 
-        <ul className="mx-auto mt-8 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mx-auto mt-10 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {DEMO_NICHES.map((demo) => {
             const pack = getNichePhotoPack(demo.packId);
             return (
               <li key={demo.slug} className="h-full">
-                <article className="group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-zinc-200/80 bg-white shadow-[0_18px_50px_-28px_rgba(24,24,27,0.35)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_50px_-20px_rgba(24,24,27,0.4)]">
-                  <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
+                <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-black/5 bg-[#F5F5F7] shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(0,0,0,0.08)]">
+                  <div className="relative aspect-[16/10] overflow-hidden bg-[#F5F5F7]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={pack.heroUrl}
@@ -64,13 +64,13 @@ export function HomeLiveDemos() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-1 flex-col gap-3 p-5">
-                    <p className="text-[13px] leading-relaxed text-zinc-500">
+                  <div className="flex flex-1 flex-col gap-3 bg-white p-5">
+                    <p className="text-[13px] leading-relaxed text-[#6E6E73]">
                       {demo.blurb}
                     </p>
                     <Link
                       href={`/demo/${demo.slug}`}
-                      className="mt-auto inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#18181B] px-5 text-[14px] font-semibold text-white transition hover:bg-black"
+                      className="mt-auto inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#0071E3] px-5 text-[14px] font-semibold text-white transition-all duration-200 hover:bg-[#0077ED] active:scale-[0.98]"
                     >
                       Quero testar este nicho agora
                       <ArrowUpRight
