@@ -112,7 +112,8 @@ export function LandingHome() {
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-500 sm:text-[16px]">
               Tenha um site e uma agenda que impressionam na hora. Pedidos e
               reservas no WhatsApp, Pix direto na sua conta — a marca MyStore
-              trabalha para você, não contra a sua margem.
+              trabalha para você com uma proposta que vai fazer você faturar
+              mais fora dos apps, vamos fazer seu lucro crescer.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
