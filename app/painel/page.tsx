@@ -41,10 +41,6 @@ export default async function PainelLoginPage() {
         <div>
           <VitrineLogo size="sm" href={false} className="text-zinc-500" />
           <h1 className={`mt-2 ${vt.title}`}>Área do Cliente</h1>
-          <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
-            Entre para gerenciar domínio, catálogo, identidade visual e
-            assinatura — R$&nbsp;70/mês, Pix Asaas, 0% por pedido.
-          </p>
         </div>
         <div className={vt.card}>
           <Suspense
