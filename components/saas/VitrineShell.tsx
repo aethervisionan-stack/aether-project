@@ -52,10 +52,11 @@ export const vt = {
 
 export type VitrineNavId = "criar" | "painel" | "afiliados";
 
+/** Primary chrome links — must stay visible after Apple redesign. */
 const NAV: { id: VitrineNavId; href: string; label: string }[] = [
   { id: "criar", href: "/", label: "MyStore" },
   { id: "painel", href: "/painel", label: "Área do Cliente" },
-  { id: "afiliados", href: "/parceiros", label: "Parceiros" },
+  { id: "afiliados", href: "/parceiros", label: "Área do Parceiro" },
 ];
 
 function resolveActive(pathname: string | null): VitrineNavId {
@@ -95,25 +96,25 @@ export function VitrineShellHeader({
       } apple-nav border-b border-black/5 bg-white/80 backdrop-blur-xl`}
     >
       <div
-        className={`${vt.container} flex h-14 items-center justify-between gap-3 sm:h-16`}
+        className={`${vt.container} flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 sm:min-h-16 sm:flex-nowrap sm:py-0`}
       >
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 max-w-full items-center gap-3">
           <VitrineLogo size="md" href="/" />
           <span
-            className="hidden truncate text-[13px] text-[#6E6E73] sm:inline"
+            className="hidden truncate text-[13px] text-[#6E6E73] lg:inline"
             aria-hidden
           >
             ·
           </span>
-          <span className="hidden truncate text-[13px] text-[#6E6E73] sm:inline">
+          <span className="hidden truncate text-[13px] text-[#6E6E73] lg:inline">
             {CONTEXT[current]}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
           <nav
             aria-label="Navegação MyStore"
-            className="flex items-center gap-1 rounded-full border border-black/5 bg-[#F5F5F7]/90 p-1"
+            className="flex max-w-full flex-wrap items-center gap-1 rounded-full border border-black/5 bg-[#F5F5F7]/90 p-1"
           >
             {NAV.map((item) => {
               const isActive = item.id === current;
@@ -122,7 +123,7 @@ export function VitrineShellHeader({
                   key={item.id}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition-all duration-200 sm:px-3 sm:text-[13px] ${
+                  className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition-all duration-200 sm:px-3 sm:text-[13px] ${
                     isActive
                       ? "bg-[#1D1D1F] text-white shadow-sm"
                       : "text-[#6E6E73] hover:text-[#1D1D1F]"

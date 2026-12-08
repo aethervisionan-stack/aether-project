@@ -32,12 +32,12 @@ export function ClienteAreaHeaderLink() {
   return (
     <Link
       href="/painel"
-      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:text-slate-900"
+      className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] shadow-sm transition hover:bg-[#F5F5F7]"
     >
       {loggedIn ? (
         <UserRound className="size-3.5 text-emerald-600" aria-hidden />
       ) : (
-        <Lock className="size-3.5 text-slate-500" aria-hidden />
+        <Lock className="size-3.5 text-[#6E6E73]" aria-hidden />
       )}
       {loggedIn ? "Meu Painel" : "Área do Cliente"}
     </Link>

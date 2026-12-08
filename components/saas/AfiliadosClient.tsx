@@ -2094,7 +2094,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         {header}
         <main className={vt.main}>
           <div>
-            <h1 className={vt.title}>Parceiros</h1>
+            <h1 className={vt.title}>Área do Parceiro</h1>
             <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
               Criar Conta de Parceiro ou Entrar — VIP, Pix e vendas ficam
               vinculados à sua conta.
@@ -2106,7 +2106,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               initialMode="criar"
               showModeSwitch
               nextPath="/parceiros"
-              title="MyStore Partners"
+              title="Área do Parceiro"
               subtitle="Google, e-mail + senha ou OTP. Seu código PARCEIRO-XXXX é gerado ao entrar."
               onAuthenticated={() => {
                 setLoggedIn(true);
