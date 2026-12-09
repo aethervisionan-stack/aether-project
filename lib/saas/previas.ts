@@ -12,6 +12,7 @@ import {
   photosForPreviaNicho,
   resolveNichePhotoPackId,
 } from "@/lib/saas/niche-photos";
+import { resolvePreviaDemoMedia } from "@/lib/saas/previa-demo-media";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -1303,6 +1304,8 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
   whatsapp: string;
   dominio: string;
   heroUrl: string;
+  /** Thematic / demo logo when partner did not upload one */
+  logoUrl: string;
   itemPhotoUrls: string[];
 } {
   const nicho = getNichoPrevia(input.nichoId);
@@ -1315,9 +1318,18 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
   const estilo = estiloFromArquitetura(nicho.arquitetura);
   const paleta = input.paletaPreset || nicho.paletaPreset;
   const photoBank = photosForPreviaNicho(nicho.id);
-  const accentHex = input.corPrimaria || photoBank.accentHex;
+  const demoMedia = resolvePreviaDemoMedia(nicho.id, {
+    storeName: nome,
+    accentHex: input.corPrimaria || photoBank.accentHex,
+  });
+  const accentHex =
+    input.corPrimaria || demoMedia.brandColor || photoBank.accentHex;
+  // Banner: explicit override (clone) → demo 4K still → photo-bank hero
   const heroUrl =
-    String(input.heroPhotoUrl || "").trim() || photoBank.heroUrl;
+    String(input.heroPhotoUrl || "").trim() ||
+    demoMedia.still4kUrl ||
+    photoBank.heroUrl;
+  const logoUrl = demoMedia.logoUrl;
 
   // Prefer explicit override (clone), then curated photo-bank, then nicho.catalogo.
   const bankItems = photoBank.items;
@@ -1405,6 +1417,9 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       previa_slug: input.previaSlug,
       nicho: nicho.id,
       hero_photo_url: heroUrl,
+      // Sharp 4K motion plate (demo / niche GIF) — StorePageBackground uses no blur
+      background_theme: demoMedia.backgroundTheme,
+      background_url: demoMedia.backgroundMotionUrl,
       enderecoSugestao: cidade !== "sua cidade" ? cidade : "",
       horarioFuncionamento: "Seg–Sáb · 09h–19h",
       urgenciaTexto: "Prévia demonstrativa — ative para publicar de verdade.",
@@ -1476,6 +1491,8 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
     previa_slug: input.previaSlug,
     nicho: nicho.id,
     hero_photo_url: heroUrl,
+    background_theme: demoMedia.backgroundTheme,
+    background_url: demoMedia.backgroundMotionUrl,
     corPrimaria: accentHex,
     corFundo: "#FAFAFA",
     delivery_mode: "both" as const,
@@ -1510,6 +1527,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
     whatsapp: whatsapp === "5500000000000" ? "" : whatsapp,
     dominio: `${dominioBase}.com.br`,
     heroUrl,
+    logoUrl,
     itemPhotoUrls: catalogo.map((c) => c.photoUrl || c.imagemUrl || ""),
   };
 }

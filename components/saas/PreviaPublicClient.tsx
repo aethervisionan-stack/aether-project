@@ -60,6 +60,7 @@ import {
   nicheThemeCssVars,
   type CatalogAddon,
 } from "@/lib/saas/niche-themes";
+import { resolvePreviaDemoMedia } from "@/lib/saas/previa-demo-media";
 import { isStatusPrevia } from "@/lib/saas/previas";
 import {
   withContentDefaults,
@@ -234,25 +235,41 @@ export function PreviaPublicClient({
   const photoPack = getNichePhotoPack(nichoKey);
   const nicheTheme = getNicheTheme(nichoKey);
   const isService = isManualServiceNiche(nichoKey);
+  const demoMedia = resolvePreviaDemoMedia(nichoKey, {
+    storeName: site.nome_empresa,
+    accentHex:
+      String(content.corPrimaria || "").trim() || photoPack.accentHex,
+  });
   const accent =
     String(content.corPrimaria || "").trim() ||
+    demoMedia.brandColor ||
     nicheTheme.primary ||
     photoPack.accentHex;
   const heroFromBank = photosForPreviaNicho(nichoKey).heroUrl;
   const heroUrl =
     String(content.hero_photo_url || "").trim() ||
     (Array.isArray(site.imagens_urls) && site.imagens_urls[1]) ||
+    demoMedia.still4kUrl ||
     (Array.isArray(site.imagens_urls) && site.imagens_urls[0]) ||
     heroFromBank;
   const heroVideoUrl = String(content.hero_video_url || "").trim();
   const logoCandidate =
     (Array.isArray(site.imagens_urls) && site.imagens_urls[0]) || "";
   const logoUrl =
-    logoCandidate && logoCandidate !== heroUrl ? logoCandidate : "";
+    logoCandidate && logoCandidate !== heroUrl
+      ? logoCandidate
+      : demoMedia.logoUrl;
   const previaSlug =
     String(content.previa_slug || "").trim() || site.id;
   const freeDeliveryMin = freeDeliveryMinForNiche(nichoKey);
-  const bgTheme = getBackgroundTheme(content.background_theme);
+  const storedBgTheme = String(content.background_theme || "").trim();
+  const storedBgUrl = String(content.background_url || "").trim();
+  const bgThemeId =
+    storedBgTheme && storedBgTheme !== "classic_light"
+      ? storedBgTheme
+      : demoMedia.backgroundTheme;
+  const bgUrl = storedBgUrl || demoMedia.backgroundMotionUrl;
+  const bgTheme = getBackgroundTheme(bgThemeId);
   const cardClass = storefrontCardClass(bgTheme);
   const pageText = storefrontPageTextClass(bgTheme);
 
@@ -490,8 +507,8 @@ export function PreviaPublicClient({
       }
     >
       <StorePageBackground
-        themeId={content.background_theme}
-        backgroundUrl={content.background_url}
+        themeId={bgThemeId}
+        backgroundUrl={bgUrl}
         accent={accent}
       />
 

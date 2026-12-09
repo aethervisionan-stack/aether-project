@@ -591,7 +591,6 @@ export function AfiliadosClient() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userDisplayName, setUserDisplayName] = useState<string>("");
   const [loading, setLoading] = useState(false);
-  const [savingPix, setSavingPix] = useState(false);
   const [saqueLoading, setSaqueLoading] = useState(false);
   const [vipLoading, setVipLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -911,30 +910,6 @@ export function AfiliadosClient() {
       window.setTimeout(() => setCopiedKey(null), 1800);
     } catch {
       setError("Não foi possível copiar. Selecione o texto manualmente.");
-    }
-  }
-
-  async function savePix() {
-    setSavingPix(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await fetch("/api/afiliados/pix", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pix_tipo: pixTipo, pix_chave: pixChave }),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        afiliado?: AfiliadoRecord;
-      };
-      if (!res.ok) throw new Error(data.error || "Falha ao salvar Pix.");
-      setNotice("Chave Pix salva.");
-      await loadMe();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha ao salvar Pix.");
-    } finally {
-      setSavingPix(false);
     }
   }
 
@@ -5189,315 +5164,197 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             ) : null}
 
             {dashTab === "estudio" ? (
-              <section className="grid items-stretch gap-4 lg:grid-cols-2">
-                <div className="space-y-3">
-                  <div>
-                    <h2 className={`text-[18px] font-semibold ${titleTight}`}>
-                      Treinamento Oficial: Operação Resgate iFood & 99Food
-                    </h2>
-                    <p className={`mt-1 ${labelMuted}`}>
-                      Playbook parceiro ·{" "}
-                      {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}
-                      /mês loja ·{" "}
-                      {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
-                      /mês eterno por ativação
-                    </p>
-                  </div>
-                  <ol className="space-y-3">
-                    {[
-                      {
-                        n: "1",
-                        icon: MapPin,
-                        title: "Prospecte no iFood e no Maps",
-                        body: "Liste restaurantes e comércios locais no iFood e Google Maps. Aborde com o script pronto e seu ?ref=.",
-                        points: null as string[] | null,
-                        highlight: false,
-                      },
-                      {
-                        n: "2",
-                        icon: Zap,
-                        title: "Mostre a Prévia Rápida",
-                        body: "Em segundos monte um site fictício do nicho e envie no WhatsApp — o dono vê o valor na hora.",
-                        points: null as string[] | null,
-                        highlight: false,
-                      },
-                      {
-                        n: "3",
-                        icon: Store,
-                        title:
-                          "O Método do Cartãozinho de 10% (Como Tirar os Clientes do iFood/99 sem Perder Vendas)",
-                        body: "Passo central da Operação Resgate — o dono não abandona os apps; ele resgata a margem no canal próprio.",
-                        points: [
-                          "Mantenha iFood e 99Food ligados — eles continuam trazendo cliente novo.",
-                          "No site/WhatsApp próprio, ofereça 10% mais barato que no app.",
-                          "Coloque o cartãozinho impresso em TODA sacola de entrega.",
-                          "Cliente chama no WhatsApp → fecha pedido No MyNewStore com Pix (0% por pedido).",
-                        ],
-                        highlight: true,
-                      },
-                      {
-                        n: "4",
-                        icon: Wand2,
-                        title: "Feche com a Prévia Detalhada",
-                        body: "Peça a logo, abra /criar-loja?ref=CODIGO&modo=personalizada e mostre a paleta automática + hero do negócio.",
-                        points: null as string[] | null,
-                        highlight: false,
-                      },
-                      {
-                        n: "5",
-                        icon: Snowflake,
-                        title: "Bola de neve VIP",
-                        body: "Cada ativação sobe seu VIP (1–7) e gera R$ 20/mês eternos. Reinvista comissões e multiplique o ranking.",
-                        points: null as string[] | null,
-                        highlight: false,
-                      },
-                    ].map((step) => {
-                      const Icon = step.icon;
-                      return (
-                        <li
-                          key={step.n}
-                          className={`${card} flex gap-3 p-6 sm:p-8 ${
-                            step.highlight
-                              ? "ring-2 ring-[#18181B] ring-offset-2"
-                              : ""
-                          }`}
-                        >
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[12px] font-semibold text-white">
-                            {step.n}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            {step.highlight ? (
-                              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-500">
-                                Passo central
-                              </p>
-                            ) : null}
-                            <p className="inline-flex items-start gap-1.5 text-[14px] font-semibold text-zinc-900">
-                              <Icon
-                                className="mt-0.5 size-3.5 shrink-0 text-zinc-500"
-                                strokeWidth={1.5}
-                                aria-hidden
-                              />
-                              <span>{step.title}</span>
-                            </p>
-                            <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                              {step.body}
-                            </p>
-                            {step.points ? (
-                              <ul className="mt-3 space-y-2">
-                                {step.points.map((p, i) => (
-                                  <li
-                                    key={i}
-                                    className="flex gap-2 text-[13px] leading-relaxed text-zinc-700"
-                                  >
-                                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-zinc-900" />
-                                    <span>{p}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : null}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ol>
-
-                  <div className="grid items-stretch gap-3 sm:grid-cols-1">
-                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
-                      <div>
-                        <p className={labelMuted}>1-click · impresso</p>
-                        <h3 className={`mt-1 text-[15px] font-semibold ${titleTight}`}>
-                          Texto do cartãozinho
-                        </h3>
-                        <p className="mt-1 text-[12px] text-zinc-500">
-                          Substitua [NÚMERO DA LOJA] e [LINK DA LOJA] antes de imprimir.
-                        </p>
-                        <div className="mt-3 max-h-44 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
-                          {CARTAOZINHO_IMPRESSO}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void copyText("cartaozinho", CARTAOZINHO_IMPRESSO)
-                        }
-                        className={btnGhost}
-                      >
-                        {copiedKey === "cartaozinho" ? (
-                          <Check className="size-4" strokeWidth={1.5} aria-hidden />
-                        ) : (
-                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                        )}
-                        {copiedKey === "cartaozinho" ? "Copiado" : "Copiar"}
-                      </button>
-                    </div>
-
-                    <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
-                      <div>
-                        <p className={labelMuted}>1-click · fechamento</p>
-                        <h3 className={`mt-1 text-[15px] font-semibold ${titleTight}`}>
-                          Script de fechamento (parceiro)
-                        </h3>
-                        <p className="mt-1 text-[12px] text-zinc-500">
-                          R$ 70 fixos · lógica 27% → +17% com desconto de 10%.
-                        </p>
-                        <div className="mt-3 max-h-44 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
-                          {SCRIPT_FECHAMENTO_CARTAOZINHO}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void copyText(
-                            "script-cartaozinho",
-                            SCRIPT_FECHAMENTO_CARTAOZINHO,
-                          )
-                        }
-                        className={btnGhost}
-                      >
-                        {copiedKey === "script-cartaozinho" ? (
-                          <Check className="size-4" strokeWidth={1.5} aria-hidden />
-                        ) : (
-                          <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                        )}
-                        {copiedKey === "script-cartaozinho" ? "Copiado" : "Copiar"}
-                      </button>
-                    </div>
-                  </div>
+              <section className="space-y-3">
+                <div>
+                  <h2 className={`text-[18px] font-semibold ${titleTight}`}>
+                    Treinamento Oficial: Operação Resgate iFood & 99Food
+                  </h2>
+                  <p className={`mt-1 ${labelMuted}`}>
+                    Playbook parceiro ·{" "}
+                    {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}
+                    /mês loja ·{" "}
+                    {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
+                    /mês eterno por ativação
+                  </p>
+                  <p className="mt-2 text-[12px] text-zinc-500">
+                    Chave Pix e saque ficam em{" "}
+                    <button
+                      type="button"
+                      onClick={() => goSection("ganhos")}
+                      className="font-medium text-zinc-800 underline-offset-2 hover:underline"
+                    >
+                      Meus Ganhos
+                    </button>{" "}
+                    e{" "}
+                    <button
+                      type="button"
+                      onClick={() => goSection("perfil")}
+                      className="font-medium text-zinc-800 underline-offset-2 hover:underline"
+                    >
+                      Meu Perfil
+                    </button>
+                    .
+                  </p>
                 </div>
-
-                <div className={`${card} flex h-full flex-col justify-between space-y-5 p-6 sm:p-8`}>
-                  <div>
-                    <h2 className={`text-[16px] font-semibold ${titleTight}`}>
-                      Chave Pix
-                    </h2>
-                    <p className={`mt-1 ${labelMuted}`}>
-                      Necessária para transferências e resgates.
-                    </p>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <label className="block w-full space-y-1.5 sm:w-36 sm:shrink-0">
-                        <span className={labelMuted}>Tipo</span>
-                        <select
-                          value={pixTipo}
-                          onChange={(e) => setPixTipo(e.target.value as PixTipo | "")}
-                          className={`${inputApple} h-11`}
-                        >
-                          <option value="">Tipo</option>
-                          {PIX_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="block min-w-0 flex-1 space-y-1.5">
-                        <span className={labelMuted}>Chave</span>
-                        <input
-                          value={pixChave}
-                          onChange={(e) => setPixChave(e.target.value)}
-                          placeholder="Sua chave Pix"
-                          className={`${inputApple} h-11`}
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        disabled={savingPix}
-                        onClick={() => void savePix()}
-                        className={`${btnDark} h-11 sm:mt-6`}
+                <ol className="space-y-3">
+                  {[
+                    {
+                      n: "1",
+                      icon: MapPin,
+                      title: "Prospecte no iFood e no Maps",
+                      body: "Liste restaurantes e comércios locais no iFood e Google Maps. Aborde com o script pronto e seu ?ref=.",
+                      points: null as string[] | null,
+                      highlight: false,
+                    },
+                    {
+                      n: "2",
+                      icon: Zap,
+                      title: "Mostre a Prévia Rápida",
+                      body: "Em segundos monte um site fictício do nicho e envie no WhatsApp — o dono vê o valor na hora.",
+                      points: null as string[] | null,
+                      highlight: false,
+                    },
+                    {
+                      n: "3",
+                      icon: Store,
+                      title:
+                        "O Método do Cartãozinho de 10% (Como Tirar os Clientes do iFood/99 sem Perder Vendas)",
+                      body: "Passo central da Operação Resgate — o dono não abandona os apps; ele resgata a margem no canal próprio.",
+                      points: [
+                        "Mantenha iFood e 99Food ligados — eles continuam trazendo cliente novo.",
+                        "No site/WhatsApp próprio, ofereça 10% mais barato que no app.",
+                        "Coloque o cartãozinho impresso em TODA sacola de entrega.",
+                        "Cliente chama no WhatsApp → fecha pedido No MyNewStore com Pix (0% por pedido).",
+                      ],
+                      highlight: true,
+                    },
+                    {
+                      n: "4",
+                      icon: Wand2,
+                      title: "Feche com a Prévia Detalhada",
+                      body: "Peça a logo, abra /criar-loja?ref=CODIGO&modo=personalizada e mostre a paleta automática + hero do negócio.",
+                      points: null as string[] | null,
+                      highlight: false,
+                    },
+                    {
+                      n: "5",
+                      icon: Snowflake,
+                      title: "Bola de neve VIP",
+                      body: "Cada ativação sobe seu VIP (1–7) e gera R$ 20/mês eternos. Reinvista comissões e multiplique o ranking.",
+                      points: null as string[] | null,
+                      highlight: false,
+                    },
+                  ].map((step) => {
+                    const Icon = step.icon;
+                    return (
+                      <li
+                        key={step.n}
+                        className={`${card} flex gap-3 p-6 sm:p-8 ${
+                          step.highlight
+                            ? "ring-2 ring-[#18181B] ring-offset-2"
+                            : ""
+                        }`}
                       >
-                        {savingPix ? (
-                          <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
-                        ) : (
-                          "Salvar"
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="border-t border-black/[0.06] pt-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className={labelMuted}>Disponível para saque</p>
-                        <p className={`mt-1 text-[22px] font-semibold tabular-nums text-emerald-800 ${titleTight}`}>
-                          {stats?.saldoDisponivelLabel ||
-                            stats?.saldoLabel ||
-                            "R$ 0,00"}
-                        </p>
-                        {saldoEmLiberacaoCentavos > 0 ? (
-                          <p className="mt-1 text-[12px] font-medium text-amber-800">
-                            {stats?.saldoEmLiberacaoLabel} em liberação ({garantiaDias}d)
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[12px] font-semibold text-white">
+                          {step.n}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          {step.highlight ? (
+                            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-500">
+                              Passo central
+                            </p>
+                          ) : null}
+                          <p className="inline-flex items-start gap-1.5 text-[14px] font-semibold text-zinc-900">
+                            <Icon
+                              className="mt-0.5 size-3.5 shrink-0 text-zinc-500"
+                              strokeWidth={1.5}
+                              aria-hidden
+                            />
+                            <span>{step.title}</span>
                           </p>
-                        ) : null}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={saqueLoading || !podeSacar}
-                        onClick={() => void solicitarSaque()}
-                        className={btnDark}
-                      >
-                        {saqueLoading ? (
-                          <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
-                        ) : (
-                          <Wallet className="size-4" strokeWidth={1.5} aria-hidden />
-                        )}
-                        Transferir via Pix
-                      </button>
-                    </div>
-                    {saqueHint ? (
-                      <p className="mt-2 text-[12px] text-zinc-500">{saqueHint}</p>
-                    ) : (
-                      <p className="mt-2 text-[12px] text-zinc-500">
-                        Só o saldo disponível · trava CDC Art. 49 ({garantiaDias} dias).
+                          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                            {step.body}
+                          </p>
+                          {step.points ? (
+                            <ul className="mt-3 space-y-2">
+                              {step.points.map((p, i) => (
+                                <li
+                                  key={i}
+                                  className="flex gap-2 text-[13px] leading-relaxed text-zinc-700"
+                                >
+                                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-zinc-900" />
+                                  <span>{p}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+
+                <div className="grid items-stretch gap-3 sm:grid-cols-2">
+                  <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
+                    <div>
+                      <p className={labelMuted}>1-click · impresso</p>
+                      <h3 className={`mt-1 text-[15px] font-semibold ${titleTight}`}>
+                        Texto do cartãozinho
+                      </h3>
+                      <p className="mt-1 text-[12px] text-zinc-500">
+                        Substitua [NÚMERO DA LOJA] e [LINK DA LOJA] antes de imprimir.
                       </p>
-                    )}
+                      <div className="mt-3 max-h-44 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
+                        {CARTAOZINHO_IMPRESSO}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyText("cartaozinho", CARTAOZINHO_IMPRESSO)
+                      }
+                      className={btnGhost}
+                    >
+                      {copiedKey === "cartaozinho" ? (
+                        <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                      ) : (
+                        <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                      )}
+                      {copiedKey === "cartaozinho" ? "Copiado" : "Copiar"}
+                    </button>
                   </div>
 
-                  {payload?.saques && payload.saques.length > 0 && (
-                    <ul className="space-y-2 border-t border-black/[0.06] pt-4 text-[14px]">
-                      {payload.saques.slice(0, 5).map((s) => (
-                        <li
-                          key={s.id}
-                          className="flex flex-wrap items-center justify-between gap-2"
-                        >
-                          <span className="text-right tabular-nums text-zinc-900">
-                            {formatBRLFromCentavos(s.valor_centavos)}
-                          </span>
-                          <span className="text-[12px] text-zinc-500">
-                            {s.status === "solicitado"
-                              ? "Solicitado — até 24h"
-                              : s.status === "pago"
-                                ? "Pago"
-                                : s.status}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {timeline.length > 0 && (
-                    <div className="border-t border-black/[0.06] pt-4">
-                      <p className={labelMuted}>Movimentação recente</p>
-                      <ol className="mt-3 space-y-2">
-                        {timeline.slice(0, 8).map((item) => (
-                          <li
-                            key={item.id}
-                            className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[13px] ${toneClass[item.tone]}`}
-                          >
-                            <div className="min-w-0">
-                              <p className="font-medium">{item.title}</p>
-                              <p className="mt-0.5 text-[12px] opacity-70">
-                                {item.subtitle}
-                              </p>
-                            </div>
-                            {item.when ? (
-                              <span className="shrink-0 text-[11px] opacity-60">
-                                {item.when}
-                              </span>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ol>
+                  <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
+                    <div>
+                      <p className={labelMuted}>1-click · fechamento</p>
+                      <h3 className={`mt-1 text-[15px] font-semibold ${titleTight}`}>
+                        Script de fechamento (parceiro)
+                      </h3>
+                      <p className="mt-1 text-[12px] text-zinc-500">
+                        R$ 70 fixos · lógica 27% → +17% com desconto de 10%.
+                      </p>
+                      <div className="mt-3 max-h-44 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
+                        {SCRIPT_FECHAMENTO_CARTAOZINHO}
+                      </div>
                     </div>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyText(
+                          "script-cartaozinho",
+                          SCRIPT_FECHAMENTO_CARTAOZINHO,
+                        )
+                      }
+                      className={btnGhost}
+                    >
+                      {copiedKey === "script-cartaozinho" ? (
+                        <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                      ) : (
+                        <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                      )}
+                      {copiedKey === "script-cartaozinho" ? "Copiado" : "Copiar"}
+                    </button>
+                  </div>
                 </div>
               </section>
             ) : null}

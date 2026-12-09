@@ -163,7 +163,9 @@ export async function createPreviaRapida(opts: {
       : built.dominio;
 
   const supabase = getSupabaseAdmin();
+  // imagens_urls[0] = thematic/demo logo · [1+] = 4K banner + catalog photos
   const imagensUrls = [
+    built.logoUrl,
     built.heroUrl,
     ...built.itemPhotoUrls.filter(Boolean),
   ].filter((url, index, arr) => url && arr.indexOf(url) === index);
