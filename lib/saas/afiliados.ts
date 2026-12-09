@@ -793,12 +793,32 @@ export const VIP_BONUS_CENTAVOS: Record<VipNivelId, number | null> = {
   7: 2_000_000,
 };
 
-/** Monthly ranking prizes (Top 1–3) — executive table, no medal emojis */
+/** Quarterly ranking prizes (Top 1–3) — Premiação Trimestral */
 export const PODIO_PREMIOS = [
   { posicao: 1 as const, label: "1º lugar", premioCentavos: 300_000 },
   { posicao: 2 as const, label: "2º lugar", premioCentavos: 150_000 },
   { posicao: 3 as const, label: "3º lugar", premioCentavos: 75_000 },
 ] as const;
+
+/** Badge + empty-state copy for /parceiros ranking (pt-BR exact). */
+export const RANKING_PREMIACAO_BADGE = "Premiação Trimestral";
+export const RANKING_PREMIACAO_COPY =
+  "Só afiliados reais com vendas ativas neste trimestre. Top 3: R$ 3.000 · R$ 1.500 · R$ 750.";
+export const RANKING_EMPTY_STATE_PT =
+  "Nenhum afiliado com vendas neste trimestre.";
+
+/** Calendar quarter start (local) for ranking aggregation. */
+export function startOfCurrentQuarter(now: Date = new Date()): Date {
+  const d = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/** e.g. "1º trimestre de 2026" */
+export function labelTrimestreAtual(now: Date = new Date()): string {
+  const q = Math.floor(now.getMonth() / 3) + 1;
+  return `${q}º trimestre de ${now.getFullYear()}`;
+}
 
 export type VipProgresso = {
   nivel: VipNivel;
@@ -827,7 +847,6 @@ export type RankingAfiliadoRow = {
   faturamentoCentavos: number;
   faturamentoLabel: string;
   isYou: boolean;
-  isDemo: boolean;
 };
 
 export function resolveVipNivel(vendasAtivadas: number): VipNivel {
@@ -900,65 +919,6 @@ export function parseVipResgates(raw: unknown): VipResgateRecord[] {
     });
   }
   return out;
-}
-
-/** Honest demo Top 10 when real ranking is thin — labeled isDemo: true */
-export function mockRankingDemo(opts?: {
-  youCodigo?: string;
-  youVendas?: number;
-  youNome?: string;
-}): RankingAfiliadoRow[] {
-  const seed: Omit<RankingAfiliadoRow, "posicao" | "isYou" | "vipNivel" | "vipLabel" | "faturamentoLabel">[] = [
-    { codigo: "PARCEIRO-GOLD", nome: "Ana Souza", cidade: "São Paulo", sitesVendidos: 42, faturamentoCentavos: 42 * 16_000, isDemo: true },
-    { codigo: "PARCEIRO-PLAT", nome: "Bruno Lima", cidade: "Rio de Janeiro", sitesVendidos: 31, faturamentoCentavos: 31 * 16_000, isDemo: true },
-    { codigo: "PARCEIRO-EMRD", nome: "Carla Dias", cidade: "Belo Horizonte", sitesVendidos: 28, faturamentoCentavos: 28 * 15_500, isDemo: true },
-    { codigo: "PARCEIRO-RUBY", nome: "Diego Alves", cidade: "Curitiba", sitesVendidos: 22, faturamentoCentavos: 22 * 15_500, isDemo: true },
-    { codigo: "PARCEIRO-SLVR", nome: "Elena Costa", cidade: "Porto Alegre", sitesVendidos: 18, faturamentoCentavos: 18 * 15_000, isDemo: true },
-    { codigo: "PARCEIRO-BRNZ", nome: "Fábio Nunes", cidade: "Salvador", sitesVendidos: 14, faturamentoCentavos: 14 * 15_000, isDemo: true },
-    { codigo: "PARCEIRO-A7K2", nome: "Giulia Rocha", cidade: "Brasília", sitesVendidos: 11, faturamentoCentavos: 11 * 15_000, isDemo: true },
-    { codigo: "PARCEIRO-M3N9", nome: "Hugo Martins", cidade: "Recife", sitesVendidos: 9, faturamentoCentavos: 9 * 15_000, isDemo: true },
-    { codigo: "PARCEIRO-QX41", nome: "Iris Mendes", cidade: "Fortaleza", sitesVendidos: 7, faturamentoCentavos: 7 * 15_000, isDemo: true },
-    { codigo: "PARCEIRO-ZT88", nome: "João Pereira", cidade: "Campinas", sitesVendidos: 5, faturamentoCentavos: 5 * 15_000, isDemo: true },
-  ];
-
-  const youCodigo = normalizeAfiliadoCodigo(opts?.youCodigo || "");
-  const youVendas = Math.max(0, Math.floor(Number(opts?.youVendas) || 0));
-  let rows = [...seed];
-
-  if (isAfiliadoCodigoAtivo(youCodigo)) {
-    const vip = resolveVipNivel(youVendas);
-    const youRow = {
-      codigo: youCodigo,
-      nome: opts?.youNome || "Você",
-      cidade: "Sua cidade",
-      sitesVendidos: youVendas,
-      faturamentoCentavos: youVendas * vip.comissaoCentavos,
-      isDemo: false,
-    };
-    const withoutDup = rows.filter((r) => r.codigo !== youCodigo);
-    withoutDup.push(youRow);
-    rows = withoutDup.sort((a, b) => b.sitesVendidos - a.sitesVendidos).slice(0, 10);
-  }
-
-  return rows
-    .sort((a, b) => b.sitesVendidos - a.sitesVendidos)
-    .slice(0, 10)
-    .map((r, i) => {
-      const vip = resolveVipNivel(r.sitesVendidos);
-      return {
-        posicao: i + 1,
-        codigo: r.codigo,
-        nome: r.nome,
-        cidade: r.cidade,
-        vipNivel: vip.id,
-        vipLabel: vip.nome,
-        sitesVendidos: r.sitesVendidos,
-        faturamentoCentavos: r.faturamentoCentavos,
-        faturamentoLabel: formatBRLFromCentavos(r.faturamentoCentavos),
-        isYou: isAfiliadoCodigoAtivo(youCodigo) && r.codigo === youCodigo,
-        isDemo: r.isDemo,
-      };
-    });
 }
 
 export type PixTipo = "cpf" | "email" | "telefone" | "aleatoria";

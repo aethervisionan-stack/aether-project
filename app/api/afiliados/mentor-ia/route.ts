@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Mentor IA indisponível: configure GEMINI_API_KEY no servidor.",
+            "I.A Assistente indisponível: configure GEMINI_API_KEY no servidor.",
           code: "MISSING_API_KEY",
         },
         { status: 503 },

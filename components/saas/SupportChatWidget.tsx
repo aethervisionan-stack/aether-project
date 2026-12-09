@@ -31,7 +31,7 @@ type StoredState = {
 };
 
 const WELCOME =
-  "Olá! Sou o I.A Assistente. Posso explicar Site vs Loja, preços (R$ 100 subdomínio ou R$ 300 .com.br + R$ 70/mês após 30 dias), Pix 0%, Uber/entrega própria e fotos 4K.";
+  "Olá! Sou o I.A Assistente. Posso explicar Site vs Loja, planos (R$ 100 / R$ 300 + R$ 70 após 30 dias), Express/Personalizada, Pix/Stripe Connect, Uber/entrega própria, CEP, agenda, Estúdio IA e login Google.";
 
 function loadStored(): SupportChatMessage[] {
   if (typeof window === "undefined") return [];

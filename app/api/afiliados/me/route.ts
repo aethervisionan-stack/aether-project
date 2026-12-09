@@ -16,11 +16,14 @@ import {
   normalizeAfiliadoCodigo,
   parsePixTipo,
   PODIO_PREMIOS,
+  RANKING_EMPTY_STATE_PT,
+  RANKING_PREMIACAO_BADGE,
+  RANKING_PREMIACAO_COPY,
   VIP_NIVEIS,
   type VipNivelId,
 } from "@/lib/saas/afiliados";
 import {
-  buildRankingMensal,
+  buildRankingTrimestral,
   ensureAfiliadoForUser,
   listClientesDoAfiliado,
   listConvidadosDoAfiliado,
@@ -206,7 +209,7 @@ export async function GET(req: Request) {
       metaNome || (user.email || "").split("@")[0] || "Você",
     );
 
-    const ranking = await buildRankingMensal({
+    const ranking = await buildRankingTrimestral({
       youCodigo: afiliado.codigo,
       youVendas: vendasAtivadas.length,
       youNome: displayName,
@@ -282,8 +285,12 @@ export async function GET(req: Request) {
         resgatesPersisted: vipResgatesPersisted,
       },
       ranking: {
-        mesLabel: ranking.mesLabel,
+        periodoLabel: ranking.periodoLabel,
+        mesLabel: ranking.periodoLabel,
         source: ranking.source,
+        badge: RANKING_PREMIACAO_BADGE,
+        copy: RANKING_PREMIACAO_COPY,
+        emptyState: RANKING_EMPTY_STATE_PT,
         rows: ranking.rows,
         podio: PODIO_PREMIOS.map((p) => ({
           ...p,

@@ -14,9 +14,10 @@ import {
   formatGarantiaCountdown,
   gerarCodigoAfiliado,
   isComissaoDisponivelParaSaque,
+  labelTrimestreAtual,
   mascararParceiroLabel,
-  mockRankingDemo,
   normalizeAfiliadoCodigo,
+  startOfCurrentQuarter,
   parseComissaoStatus,
   parseExtratoRede,
   parsePartnerCommissionStatus,
@@ -1954,45 +1955,43 @@ type RankingAgg = {
   cidade: string;
 };
 
-/** Monthly ranking Top 10 — real data when available, else honest demo. */
-export async function buildRankingMensal(opts: {
+/**
+ * Premiação Trimestral Top 10 — only real affiliates with real paid sales
+ * this calendar quarter. Never invents demo people.
+ */
+export async function buildRankingTrimestral(opts: {
   youCodigo?: string;
   youVendas?: number;
   youNome?: string;
 }): Promise<{
   rows: RankingAfiliadoRow[];
-  source: "real" | "demo";
+  source: "real";
+  periodoLabel: string;
+  /** @deprecated use periodoLabel — kept for older clients */
   mesLabel: string;
 }> {
-  const mesLabel = new Date().toLocaleDateString("pt-BR", {
-    month: "long",
-    year: "numeric",
-  });
+  const periodoLabel = labelTrimestreAtual();
   const youCodigo = normalizeAfiliadoCodigo(opts.youCodigo || "");
+  const empty = {
+    rows: [] as RankingAfiliadoRow[],
+    source: "real" as const,
+    periodoLabel,
+    mesLabel: periodoLabel,
+  };
 
   try {
     const supabase = getSupabaseAdmin();
-    const start = new Date();
-    start.setDate(1);
-    start.setHours(0, 0, 0, 0);
+    const start = startOfCurrentQuarter();
 
     const { data, error } = await supabase
       .from("sites")
       .select("conteudo_json, status_pagamento, created_at, cidade")
       .eq("status_pagamento", "ativo")
       .gte("created_at", start.toISOString())
-      .limit(1000);
+      .limit(2000);
 
     if (error || !Array.isArray(data) || data.length === 0) {
-      return {
-        rows: mockRankingDemo({
-          youCodigo,
-          youVendas: opts.youVendas,
-          youNome: opts.youNome,
-        }),
-        source: "demo",
-        mesLabel,
-      };
+      return empty;
     }
 
     const map = new Map<string, RankingAgg>();
@@ -2008,7 +2007,9 @@ export async function buildRankingMensal(opts: {
         sitesVendidos: 0,
         faturamentoCentavos: 0,
         nome: codigo,
-        cidade: String((row as { cidade?: string }).cidade || c.enderecoSugestao || "—"),
+        cidade: String(
+          (row as { cidade?: string }).cidade || c.enderecoSugestao || "—",
+        ),
       };
       prev.sitesVendidos += 1;
       prev.faturamentoCentavos +=
@@ -2019,47 +2020,82 @@ export async function buildRankingMensal(opts: {
       map.set(codigo, prev);
     }
 
-    // Enrich names from afiliados table when present.
+    // Only real afiliados table rows (no invented names / demo codes).
     const codigos = [...map.keys()];
-    if (codigos.length > 0) {
-      const { data: afiliados } = await supabase
+    if (codigos.length === 0) return empty;
+
+    type RankingAfiliadoMeta = {
+      codigo: string;
+      email?: string | null;
+      nome?: string | null;
+      sobrenome?: string | null;
+      cidade_estado?: string | null;
+    };
+
+    let afiliados: RankingAfiliadoMeta[] | null = null;
+    {
+      const full = await supabase
         .from("afiliados")
-        .select("codigo, email")
+        .select("codigo, email, nome, sobrenome, cidade_estado")
         .in("codigo", codigos);
-      for (const a of afiliados || []) {
-        const codigo = normalizeAfiliadoCodigo(a.codigo);
-        const entry = map.get(codigo);
-        if (!entry) continue;
-        const email = String(a.email || "").trim();
-        entry.nome = email
-          ? email.split("@")[0].replace(/[._]/g, " ")
-          : codigo;
+      if (full.error && isProfileOrRedeColumnMissing(full.error)) {
+        const basic = await supabase
+          .from("afiliados")
+          .select("codigo, email")
+          .in("codigo", codigos);
+        if (basic.error || !Array.isArray(basic.data)) return empty;
+        afiliados = basic.data as RankingAfiliadoMeta[];
+      } else if (full.error || !Array.isArray(full.data)) {
+        return empty;
+      } else {
+        afiliados = full.data as RankingAfiliadoMeta[];
       }
     }
-
-    const sorted = [...map.values()].sort(
-      (a, b) => b.sitesVendidos - a.sitesVendidos,
+    const realCodigos = new Set(
+      afiliados
+        .map((a) => normalizeAfiliadoCodigo(a.codigo))
+        .filter(Boolean),
     );
 
-    if (sorted.length < 3) {
-      // Too thin — merge you into honest demo structure.
-      return {
-        rows: mockRankingDemo({
-          youCodigo,
-          youVendas: opts.youVendas ?? map.get(youCodigo)?.sitesVendidos,
-          youNome: opts.youNome,
-        }),
-        source: "demo",
-        mesLabel,
-      };
+    // Drop sales attributed to codes that are not real afiliados rows.
+    for (const codigo of [...map.keys()]) {
+      if (!realCodigos.has(codigo)) map.delete(codigo);
     }
+
+    for (const a of afiliados) {
+      const codigo = normalizeAfiliadoCodigo(a.codigo);
+      const entry = map.get(codigo);
+      if (!entry) continue;
+      const nome = String((a as { nome?: string }).nome || "").trim();
+      const sobrenome = String(
+        (a as { sobrenome?: string }).sobrenome || "",
+      ).trim();
+      const full = [nome, sobrenome].filter(Boolean).join(" ");
+      const email = String(a.email || "").trim();
+      entry.nome =
+        full ||
+        (email ? email.split("@")[0].replace(/[._]/g, " ") : codigo);
+      const cidadeEstado = String(
+        (a as { cidade_estado?: string }).cidade_estado || "",
+      ).trim();
+      if (cidadeEstado) entry.cidade = cidadeEstado;
+    }
+
+    const sorted = [...map.values()]
+      .filter((r) => r.sitesVendidos > 0)
+      .sort((a, b) => b.sitesVendidos - a.sitesVendidos);
+
+    if (sorted.length === 0) return empty;
 
     const rows: RankingAfiliadoRow[] = sorted.slice(0, 10).map((r, i) => {
       const vip = resolveVipNivel(r.sitesVendidos);
       return {
         posicao: i + 1,
         codigo: r.codigo,
-        nome: r.nome,
+        nome:
+          youCodigo && r.codigo === youCodigo && opts.youNome
+            ? opts.youNome
+            : r.nome,
         cidade: r.cidade || "—",
         vipNivel: vip.id,
         vipLabel: vip.nome,
@@ -2067,11 +2103,10 @@ export async function buildRankingMensal(opts: {
         faturamentoCentavos: r.faturamentoCentavos,
         faturamentoLabel: formatBRLFromCentavos(r.faturamentoCentavos),
         isYou: Boolean(youCodigo) && r.codigo === youCodigo,
-        isDemo: false,
       };
     });
 
-    // Ensure logged-in affiliate appears if outside Top 10.
+    // Ensure logged-in affiliate appears if they have real sales outside Top 10.
     if (
       youCodigo &&
       !rows.some((r) => r.codigo === youCodigo) &&
@@ -2092,23 +2127,17 @@ export async function buildRankingMensal(opts: {
         faturamentoCentavos: yours.faturamentoCentavos,
         faturamentoLabel: formatBRLFromCentavos(yours.faturamentoCentavos),
         isYou: true,
-        isDemo: false,
       });
     }
 
-    return { rows, source: "real", mesLabel };
+    return { rows, source: "real", periodoLabel, mesLabel: periodoLabel };
   } catch {
-    return {
-      rows: mockRankingDemo({
-        youCodigo,
-        youVendas: opts.youVendas,
-        youNome: opts.youNome,
-      }),
-      source: "demo",
-      mesLabel,
-    };
+    return empty;
   }
 }
+
+/** @deprecated use buildRankingTrimestral */
+export const buildRankingMensal = buildRankingTrimestral;
 
 export async function resolveComissaoDinamicaParaRef(
   ref: string,

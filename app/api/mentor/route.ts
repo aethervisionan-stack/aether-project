@@ -150,7 +150,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error:
-            "Mentor IA indisponível: defina GEMINI_API_KEY no servidor (.env.local / Vercel).",
+            "I.A Assistente indisponível: defina GEMINI_API_KEY no servidor (.env.local / Vercel).",
           code: "MISSING_API_KEY",
         },
         { status: 500 },

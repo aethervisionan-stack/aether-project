@@ -16,7 +16,7 @@ import {
 
 const STORAGE_KEY = "vitrine_mentor_ia_partners_v1";
 const WELCOME =
-  "Olá! Sou o I.A Assistente. Posso explicar planos (R$ 100 / R$ 300 + R$ 70 após 30 dias), Pix 0%, Uber/entrega própria, fotos 4K, Vision e regras de afiliado (7 dias CDC · 10% rede).";
+  "Olá! Sou o I.A Assistente. Posso explicar planos (R$ 100 / R$ 300 + R$ 70 após 30 dias), Express/Personalizada, Pix/Stripe Connect, Uber/entrega própria, Estúdio IA, agenda, CEP, login Google, 7 dias CDC, 10% rede e Premiação Trimestral.";
 
 type StoredState = {
   messages: MentorIAMessage[];

@@ -88,6 +88,9 @@ import {
   MIN_SAQUE_CENTAVOS,
   persistAfiliadoRefClient,
   PODIO_PREMIOS,
+  RANKING_EMPTY_STATE_PT,
+  RANKING_PREMIACAO_BADGE,
+  RANKING_PREMIACAO_COPY,
   COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
   PRECO_MENSAL_CENTAVOS,
   PLATFORM_FLOOR_MENSAL_REAIS,
@@ -223,8 +226,12 @@ type VipPayload = VipProgresso & {
 };
 
 type RankingPayload = {
+  periodoLabel?: string;
   mesLabel: string;
-  source: "real" | "demo";
+  source: "real";
+  badge?: string;
+  copy?: string;
+  emptyState?: string;
   rows: RankingAfiliadoRow[];
   podio: {
     posicao: 1 | 2 | 3;
@@ -4847,21 +4854,31 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 ) : null}
 
                 <div>
-                  <h2
-                    className={`flex items-center gap-2 text-[18px] font-semibold ${titleTight}`}
-                  >
-                    <Trophy className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
-                    Ranking Top 10
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2
+                      className={`flex items-center gap-2 text-[18px] font-semibold ${titleTight}`}
+                    >
+                      <Trophy className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                      Ranking Top 10
+                    </h2>
+                    <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium tracking-wide text-zinc-700">
+                      {ranking?.badge || RANKING_PREMIACAO_BADGE}
+                    </span>
+                  </div>
                   <p className={`mt-1 ${labelMuted}`}>
-                    {ranking?.mesLabel || "Este mês"} ·{" "}
+                    {ranking?.periodoLabel ||
+                      ranking?.mesLabel ||
+                      "Este trimestre"}{" "}
+                    ·{" "}
                     {podioMeta
                       .map(
                         (p) =>
                           `${p.posicao}º ${p.premioLabel || formatBRLFromCentavos(p.premioCentavos)}`,
                       )
                       .join(" · ")}
-                    {ranking?.source === "demo" ? " · amostra" : ""}
+                  </p>
+                  <p className={`mt-1 ${labelMuted}`}>
+                    {ranking?.copy || RANKING_PREMIACAO_COPY}
                   </p>
                 </div>
 
@@ -4897,7 +4914,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               colSpan={5}
                               className="px-4 py-10 text-center text-zinc-500"
                             >
-                              Ranking ainda sem dados neste mês.
+                              {ranking?.emptyState || RANKING_EMPTY_STATE_PT}
                             </td>
                           </tr>
                         ) : (
@@ -4922,11 +4939,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 {row.isYou ? (
                                   <span className="ml-1.5 text-[12px] text-zinc-900">
                                     você
-                                  </span>
-                                ) : null}
-                                {row.isDemo ? (
-                                  <span className="ml-1.5 text-[11px] uppercase tracking-wide text-zinc-500">
-                                    demo
                                   </span>
                                 ) : null}
                                 <span className="mt-0.5 block text-[12px] text-zinc-500">
