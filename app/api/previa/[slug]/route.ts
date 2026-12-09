@@ -11,10 +11,12 @@ import { isPaletaPreset, paletteFromPreset } from "@/lib/saas/personalization";
 import { isStatusPrevia, STATUS_PREVIA } from "@/lib/saas/previas";
 import { loadPreviaBySlug } from "@/lib/saas/previas-server";
 import {
+  buildOwnerStoragePath,
   ensureSiteImagesBucket,
   resolveImageUrl,
 } from "@/lib/saas/site-images";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 import {
   normalizeHex,
   withContentDefaults,
@@ -114,7 +116,13 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
 
     const bucket = await ensureSiteImagesBucket(supabase);
     const storageEnabled = bucket.ok;
-    const folder = `previa-${existing.id}-${Date.now()}`;
+    const authUser = await getSupabaseAuthUser();
+    const ownerId =
+      authUser?.id ||
+      String(
+        (existing as { owner_id?: string | null }).owner_id || "",
+      ).trim();
+    const siteKey = String(existing.id || `previa-${Date.now()}`);
 
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
@@ -166,7 +174,11 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
           supabase,
           buffer,
           contentType: logoFile.type || "image/jpeg",
-          path: `${folder}/logo-${Date.now()}.${ext}`,
+          path: buildOwnerStoragePath({
+            ownerId,
+            siteId: siteKey,
+            filename: `logo-${Date.now()}.${ext}`,
+          }),
           storageEnabled,
         });
         logoUrl = resolved.url;
@@ -180,7 +192,11 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
           supabase,
           buffer,
           contentType: bannerFile.type || "image/jpeg",
-          path: `${folder}/banner-${Date.now()}.${ext}`,
+          path: buildOwnerStoragePath({
+            ownerId,
+            siteId: siteKey,
+            filename: `banner-${Date.now()}.${ext}`,
+          }),
           storageEnabled,
         });
         bannerUrl = resolved.url;
@@ -196,7 +212,11 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
           supabase,
           buffer,
           contentType: value.type || "image/jpeg",
-          path: `${folder}/item-${index}-${Date.now()}.${ext}`,
+          path: buildOwnerStoragePath({
+            ownerId,
+            siteId: siteKey,
+            filename: `item-${index}-${Date.now()}.${ext}`,
+          }),
           storageEnabled,
         });
         catalogPhotoByIndex.set(index, resolved.url);

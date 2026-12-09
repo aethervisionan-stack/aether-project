@@ -13,6 +13,7 @@ import { readConviteParceiroClient } from "@/lib/saas/afiliados";
 import {
   authCallbackRedirectTo,
   createSupabaseBrowserClient,
+  mapAuthErrorToPt,
   toE164Phone,
 } from "@/lib/saas/supabase-browser";
 
@@ -77,9 +78,9 @@ export function ClientAuthPanel({
     subtitle ||
     (isParceiro
       ? gate === "criar"
-        ? "Nome, WhatsApp, e-mail e senha — ou Google."
-        : "Google, e-mail + senha ou código por e-mail."
-      : "Google, e-mail + senha ou código por e-mail.");
+        ? "Prefira Continuar com Google. Nome e WhatsApp só se criar com e-mail."
+        : "Prefira Continuar com Google. Também dá para e-mail + senha ou código."
+      : "Prefira Continuar com Google. Também dá para e-mail + senha ou código.");
 
   /** Always compute at click/submit time from window.location.origin. */
   function buildRedirectTo(): string {
@@ -148,9 +149,10 @@ export function ClientAuthPanel({
       if (err) throw err;
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Google Auth indisponível. Ative o provider no Supabase.",
+        mapAuthErrorToPt(
+          err,
+          "Google Auth indisponível. Ative o provider no Supabase.",
+        ),
       );
       setLoading(false);
     }
@@ -204,9 +206,7 @@ export function ClientAuthPanel({
       setGate("entrar");
       setStep("form");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Não foi possível criar a conta.",
-      );
+      setError(mapAuthErrorToPt(err, "Não foi possível criar a conta."));
     } finally {
       setLoading(false);
     }
@@ -229,9 +229,7 @@ export function ClientAuthPanel({
       if (err) throw err;
       await afterSession();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "E-mail ou senha incorretos.",
-      );
+      setError(mapAuthErrorToPt(err, "E-mail ou senha incorretos."));
       setLoading(false);
     }
   }
@@ -256,9 +254,10 @@ export function ClientAuthPanel({
       setMessage("Enviamos um código para o seu e-mail.");
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível enviar o código por e-mail.",
+        mapAuthErrorToPt(
+          err,
+          "Não foi possível enviar o código por e-mail.",
+        ),
       );
     } finally {
       setLoading(false);
@@ -278,7 +277,7 @@ export function ClientAuthPanel({
       if (err) throw err;
       await afterSession();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Código inválido.");
+      setError(mapAuthErrorToPt(err, "Código inválido."));
       setLoading(false);
     }
   }
@@ -333,21 +332,27 @@ export function ClientAuthPanel({
 
       {step === "form" && (
         <div className="space-y-3">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void google()}
-            className={`w-full ${vt.btnDark}`}
-          >
-            {loading ? (
-              <Loader2 className="size-4 animate-spin" strokeWidth={1.5} />
-            ) : (
-              <span className="text-base font-semibold" aria-hidden>
-                G
-              </span>
-            )}
-            Continuar com Google
-          </button>
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void google()}
+              className={`w-full ${vt.btnDark} h-12 text-[16px] shadow-sm ring-1 ring-zinc-900/10`}
+            >
+              {loading ? (
+                <Loader2 className="size-4 animate-spin" strokeWidth={1.5} />
+              ) : (
+                <span className="text-base font-semibold" aria-hidden>
+                  G
+                </span>
+              )}
+              Continuar com Google
+            </button>
+            <p className="text-center text-[12px] leading-relaxed text-zinc-500">
+              Opção principal — mais rápida e sem limite de e-mail do plano
+              gratuito.
+            </p>
+          </div>
 
           <div className="relative py-1 text-center text-[11px] uppercase tracking-wider text-zinc-400">
             <span className="bg-transparent px-2">ou e-mail e senha</span>
@@ -406,12 +411,12 @@ export function ClientAuthPanel({
             onClick={() =>
               void (gate === "criar" ? signUpPassword() : signInPassword())
             }
-            className={`w-full ${vt.btnDark}`}
+            className={`w-full ${vt.btnGhost}`}
           >
             {loading ? (
               <Loader2 className="size-4 animate-spin" strokeWidth={1.5} />
             ) : gate === "criar" ? (
-              "Criar conta"
+              "Criar conta com e-mail"
             ) : (
               "Entrar com senha"
             )}
@@ -426,7 +431,7 @@ export function ClientAuthPanel({
                 type="button"
                 disabled={loading || !email.includes("@")}
                 onClick={() => void sendEmailOtp()}
-                className={`w-full ${vt.btnGhost}`}
+                className={`w-full ${vt.btnGhost} text-zinc-600`}
               >
                 <Mail className="size-4" strokeWidth={1.5} aria-hidden />
                 Enviar código OTP

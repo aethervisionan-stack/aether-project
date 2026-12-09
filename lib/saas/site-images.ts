@@ -6,6 +6,40 @@ export const SITE_IMAGES_BUCKET = "site-images";
 const MAX_DATA_URL_EDGE = 1200;
 const JPEG_QUALITY = 72;
 
+/**
+ * Preferred Storage object path under site-images:
+ *   {ownerId}/sites/{siteKey}/…  — owned store assets
+ *   afiliados/{ownerId}/…        — partner avatars (legacy-compatible)
+ * Without ownerId falls back to anonymous/legacy folders (service role only).
+ */
+export function buildOwnerStoragePath(options: {
+  ownerId?: string | null;
+  siteId?: string | null;
+  filename: string;
+  kind?: "sites" | "afiliados" | "uploads";
+}): string {
+  const filename = String(options.filename || "file.bin")
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop()!
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120) || "file.bin";
+  const ownerId = String(options.ownerId || "").trim();
+  const siteId = String(options.siteId || "draft")
+    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    .slice(0, 80) || "draft";
+  const kind = options.kind || "sites";
+
+  if (ownerId && kind === "afiliados") {
+    return `afiliados/${ownerId}/${filename}`;
+  }
+  if (ownerId) {
+    return `${ownerId}/sites/${siteId}/${filename}`;
+  }
+  return `uploads/${siteId}/${filename}`;
+}
+
 function isAlreadyExistsError(message: string): boolean {
   const lower = message.toLowerCase();
   return (
@@ -33,13 +67,15 @@ export async function ensureSiteImagesBucket(
       SITE_IMAGES_BUCKET,
       {
         public: true,
-        fileSizeLimit: 10 * 1024 * 1024,
+        fileSizeLimit: 25 * 1024 * 1024,
         allowedMimeTypes: [
           "image/jpeg",
           "image/png",
           "image/webp",
           "image/gif",
           "image/avif",
+          "video/mp4",
+          "video/webm",
         ],
       },
     );

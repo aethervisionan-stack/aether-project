@@ -19,10 +19,12 @@ import {
   parseEstiloVisual,
 } from "@/lib/saas/estilo-visual";
 import {
+  buildOwnerStoragePath,
   ensureSiteImagesBucket,
   resolveImageUrl,
 } from "@/lib/saas/site-images";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
@@ -91,7 +93,19 @@ export async function POST(request: Request) {
 
       const bucket = await ensureSiteImagesBucket(supabase);
       const storageEnabled = bucket.ok;
-      const folder = `edit-${id || Date.now()}-${slugify(ne || "site")}`;
+      const authUser = await getSupabaseAuthUser();
+      let ownerId = authUser?.id || "";
+      if (!ownerId && id) {
+        const { data: owned } = await supabase
+          .from("sites")
+          .select("owner_id")
+          .eq("id", id)
+          .maybeSingle();
+        ownerId = String(
+          (owned as { owner_id?: string | null } | null)?.owner_id || "",
+        ).trim();
+      }
+      const siteKey = id || `edit-${Date.now()}-${slugify(ne || "site")}`;
 
       for (const file of form
         .getAll("imagens")
@@ -115,7 +129,11 @@ export async function POST(request: Request) {
           supabase,
           buffer,
           contentType: value.type || "image/jpeg",
-          path: `${folder}/catalog-${index}-${Date.now()}.${ext}`,
+          path: buildOwnerStoragePath({
+            ownerId,
+            siteId: siteKey,
+            filename: `catalog-${index}-${Date.now()}.${ext}`,
+          }),
           storageEnabled,
         });
         catalogPhotoByIndex.set(index, resolved.url);
@@ -130,7 +148,11 @@ export async function POST(request: Request) {
             supabase,
             buffer: file.buffer,
             contentType: file.contentType,
-            path: `${folder}/gallery-${Date.now()}-${i}.${ext}`,
+            path: buildOwnerStoragePath({
+              ownerId,
+              siteId: siteKey,
+              filename: `gallery-${Date.now()}-${i}.${ext}`,
+            }),
             storageEnabled,
           });
           urls.push(resolved.url);

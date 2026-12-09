@@ -283,7 +283,114 @@ CREATE POLICY afiliados_chat_insert_authenticated ON public.afiliados_chat_mensa
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------------
--- 4) Diagnostic view — run after apply to confirm presence
+-- 4) public.sites RLS + storage (see also 20260405_sites_rls_and_storage.sql)
+-- ---------------------------------------------------------------------------
+ALTER TABLE IF EXISTS public.sites ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS sites_public_select_vitrine ON public.sites;
+CREATE POLICY sites_public_select_vitrine ON public.sites
+  FOR SELECT
+  USING (
+    lower(coalesce(status_pagamento, '')) IN (
+      'ativo', 'active', 'paid', 'pago', 'preview', 'previa'
+    )
+  );
+
+DROP POLICY IF EXISTS sites_owner_select ON public.sites;
+CREATE POLICY sites_owner_select ON public.sites
+  FOR SELECT TO authenticated
+  USING (owner_id IS NOT NULL AND auth.uid() = owner_id);
+
+DROP POLICY IF EXISTS sites_owner_insert ON public.sites;
+CREATE POLICY sites_owner_insert ON public.sites
+  FOR INSERT TO authenticated
+  WITH CHECK (owner_id IS NOT NULL AND auth.uid() = owner_id);
+
+DROP POLICY IF EXISTS sites_owner_update ON public.sites;
+CREATE POLICY sites_owner_update ON public.sites
+  FOR UPDATE TO authenticated
+  USING (owner_id IS NOT NULL AND auth.uid() = owner_id)
+  WITH CHECK (owner_id IS NOT NULL AND auth.uid() = owner_id);
+
+DROP POLICY IF EXISTS sites_owner_delete ON public.sites;
+CREATE POLICY sites_owner_delete ON public.sites
+  FOR DELETE TO authenticated
+  USING (owner_id IS NOT NULL AND auth.uid() = owner_id);
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'site-images',
+  'site-images',
+  true,
+  26214400,
+  ARRAY[
+    'image/jpeg','image/png','image/webp','image/gif','image/avif',
+    'video/mp4','video/webm'
+  ]::text[]
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = EXCLUDED.public,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS site_images_public_read ON storage.objects;
+CREATE POLICY site_images_public_read ON storage.objects
+  FOR SELECT USING (bucket_id = 'site-images');
+
+DROP POLICY IF EXISTS site_images_owner_insert ON storage.objects;
+CREATE POLICY site_images_owner_insert ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'site-images'
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR (
+        (storage.foldername(name))[1] = 'afiliados'
+        AND (storage.foldername(name))[2] = auth.uid()::text
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS site_images_owner_update ON storage.objects;
+CREATE POLICY site_images_owner_update ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (
+    bucket_id = 'site-images'
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR (
+        (storage.foldername(name))[1] = 'afiliados'
+        AND (storage.foldername(name))[2] = auth.uid()::text
+      )
+    )
+  )
+  WITH CHECK (
+    bucket_id = 'site-images'
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR (
+        (storage.foldername(name))[1] = 'afiliados'
+        AND (storage.foldername(name))[2] = auth.uid()::text
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS site_images_owner_delete ON storage.objects;
+CREATE POLICY site_images_owner_delete ON storage.objects
+  FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'site-images'
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR (
+        (storage.foldername(name))[1] = 'afiliados'
+        AND (storage.foldername(name))[2] = auth.uid()::text
+      )
+    )
+  );
+
+-- ---------------------------------------------------------------------------
+-- 5) Diagnostic view — run after apply to confirm presence
 -- ---------------------------------------------------------------------------
 SELECT
   c.relname AS table_name,

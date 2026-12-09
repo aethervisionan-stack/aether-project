@@ -2104,7 +2104,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               showModeSwitch
               nextPath="/parceiros"
               title="MyStore Partners"
-              subtitle="Google, e-mail + senha ou OTP. Seu código PARCEIRO-XXXX é gerado ao entrar."
+              subtitle="Prefira Continuar com Google. Seu código PARCEIRO-XXXX é gerado ao entrar."
               onAuthenticated={() => {
                 setLoggedIn(true);
                 void loadMe();

@@ -28,6 +28,7 @@ import {
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import {
+  buildOwnerStoragePath,
   ensureSiteImagesBucket,
   resolveImageUrl,
 } from "@/lib/saas/site-images";
@@ -302,7 +303,10 @@ export async function POST(request: Request) {
       .slice(0, 5);
 
     const supabase = getSupabaseAdmin();
-    const folder = `${Date.now()}-${slugify(nomeEmpresa) || "empresa"}`;
+    // Resolve owner early so Storage objects land under {uid}/sites/…
+    const authUserEarly = await getSupabaseAuthUser();
+    const ownerIdEarly = authUserEarly?.id || "";
+    const siteKeyEarly = `${Date.now()}-${slugify(nomeEmpresa) || "empresa"}`;
     const imagensUrls: string[] = [];
 
     const bucket = await ensureSiteImagesBucket(supabase);
@@ -317,7 +321,11 @@ export async function POST(request: Request) {
     for (let i = 0; i < images.length; i++) {
       const file = images[i];
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const path = `${folder}/${i + 1}.${ext}`;
+      const path = buildOwnerStoragePath({
+        ownerId: ownerIdEarly,
+        siteId: siteKeyEarly,
+        filename: `${i + 1}.${ext}`,
+      });
       const buffer = Buffer.from(await file.arrayBuffer());
 
       const resolved = await resolveImageUrl({
@@ -345,7 +353,11 @@ export async function POST(request: Request) {
         supabase,
         buffer,
         contentType: value.type || "image/jpeg",
-        path: `${folder}/catalog-${index}.${ext}`,
+        path: buildOwnerStoragePath({
+          ownerId: ownerIdEarly,
+          siteId: siteKeyEarly,
+          filename: `catalog-${index}.${ext}`,
+        }),
         storageEnabled,
       });
       catalogPhotoByIndex.set(index, resolved.url);
@@ -549,8 +561,8 @@ export async function POST(request: Request) {
     const pricing = pricingForAfiliadoRef(afiliadoRef, 0, tipoDominio);
 
     // Auto-link to Supabase Auth user when already logged in (no “Salvar acesso” needed).
-    const authUser = await getSupabaseAuthUser();
-    const owner_id = authUser?.id || "";
+    const authUser = authUserEarly;
+    const owner_id = ownerIdEarly || authUser?.id || "";
     const owner_email = String(authUser?.email || "")
       .trim()
       .toLowerCase();

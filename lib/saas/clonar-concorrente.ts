@@ -18,6 +18,7 @@ import { createPreviaRapida } from "@/lib/saas/previas-server";
 import { parseNichoPreviaId, type NichoPreviaId } from "@/lib/saas/previas";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import {
+  buildOwnerStoragePath,
   ensureSiteImagesBucket,
   resolveImageUrl,
 } from "@/lib/saas/site-images";
@@ -452,7 +453,7 @@ async function restoreMenuPhotosParallel(
     );
   }
 
-  const folder = `clones/${userId || "anon"}/${Date.now()}`;
+  const cloneSiteKey = `clone-${Date.now()}`;
   const settled = await Promise.allSettled(
     itens.map(async (item, index) => {
       const original = String(item.imagemUrl || "").trim();
@@ -466,7 +467,11 @@ async function restoreMenuPhotosParallel(
       try {
         const polished = await sharpPixelRestore(buf);
         if (supabase) {
-          const path = `${folder}/${index}-${Date.now()}.${polished.ext}`;
+          const path = buildOwnerStoragePath({
+            ownerId: userId || null,
+            siteId: cloneSiteKey,
+            filename: `${index}-${Date.now()}.${polished.ext}`,
+          });
           const resolved = await resolveImageUrl({
             supabase,
             buffer: polished.buffer,

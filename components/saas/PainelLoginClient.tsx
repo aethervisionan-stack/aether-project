@@ -55,7 +55,7 @@ export function PainelLoginClient() {
         initialMode="entrar"
         nextPath="/painel/gerenciar"
         title="Entrar no painel"
-        subtitle="Google, e-mail + senha ou OTP. Sites com owner_id ou owner_email da sua conta."
+        subtitle="Prefira Continuar com Google. Sites com owner_id ou owner_email da sua conta."
         onAuthenticated={() => {
           router.replace("/painel/gerenciar");
           router.refresh();

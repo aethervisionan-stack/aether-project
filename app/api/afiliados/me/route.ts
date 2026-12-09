@@ -28,6 +28,7 @@ import {
 import { listPreviasDoAfiliado } from "@/lib/saas/previas-server";
 import {
   ensureSiteImagesBucket,
+  buildOwnerStoragePath,
   resolveImageUrl,
 } from "@/lib/saas/site-images";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
@@ -320,7 +321,11 @@ export async function PATCH(request: Request) {
       }
       const supabase = getSupabaseAdmin();
       const bucket = await ensureSiteImagesBucket(supabase);
-      const path = `afiliados/${user.id}/avatar-${Date.now()}.jpg`;
+      const path = buildOwnerStoragePath({
+        ownerId: user.id,
+        kind: "afiliados",
+        filename: `avatar-${Date.now()}.jpg`,
+      });
       const resolved = await resolveImageUrl({
         supabase,
         buffer: parsed.buffer,
