@@ -1,9 +1,9 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
-/** Official spaced brand mark — visual lockup only (SEO/prose stay "MyStore"). */
-export const VITRINE_MARK = "M Y S T O R E";
-export const VITRINE_BRAND = "MyStore";
+/** Official spaced brand mark — visual lockup only (SEO/prose stay "MyNewStore"). */
+export const VITRINE_MARK = "M Y N E W S T O R E";
+export const VITRINE_BRAND = "MyNewStore";
 /** @deprecated use VITRINE_BRAND — kept for gradual rename */
 export const MYSTORE_BRAND = VITRINE_BRAND;
 export const MYSTORE_MARK = VITRINE_MARK;
@@ -39,7 +39,7 @@ export function VitrineLogo({
   const color = inverted ? "text-white" : "text-zinc-900";
   const mark = (
     <span
-      className={`inline-block font-semibold uppercase tracking-[0.35em] ${SIZE[size]} ${color} ${className}`}
+      className={`inline-block font-semibold uppercase tracking-[0.22em] sm:tracking-[0.28em] ${SIZE[size]} ${color} ${className}`}
       style={style}
     >
       {VITRINE_MARK}

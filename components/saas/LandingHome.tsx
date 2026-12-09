@@ -11,11 +11,10 @@ import {
   Sparkles,
   Wallet,
 } from "lucide-react";
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { HomeBurgerMiniPreview } from "@/components/saas/HomeBurgerMiniPreview";
 import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
-import { SiteGeneratorForm } from "@/components/saas/SiteGeneratorForm";
 import { vt } from "@/components/saas/VitrineShell";
 
 const APP_FEE_PCT = 27;
@@ -111,7 +110,7 @@ export function LandingHome() {
             </h1>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-500 sm:text-[16px]">
               Tenha um site e uma agenda que impressionam na hora. Pedidos e
-              reservas no WhatsApp, Pix direto na sua conta — a marca MyStore
+              reservas no WhatsApp, Pix direto na sua conta — a marca MyNewStore
               trabalha para você com uma proposta que vai fazer você faturar
               mais fora dos apps, vamos fazer seu lucro crescer.
             </p>
@@ -157,7 +156,7 @@ export function LandingHome() {
         <div className={`${vt.container} py-10 sm:py-14`}>
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-              Por que MyStore
+              Por que MyNewStore
             </p>
             <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
               Tudo que o app promete — sem entregar sua margem
@@ -221,7 +220,7 @@ export function LandingHome() {
 
       {/* 6 · Comparativo (sem preços de ativação) */}
       <section
-        aria-label="Comparativo Apps versus MyStore"
+        aria-label="Comparativo Apps versus MyNewStore"
         className="border-b border-zinc-200/70 bg-[#F3F4F6]/80"
       >
         <div className={`${vt.container} py-10 sm:py-12`}>
@@ -230,11 +229,11 @@ export function LandingHome() {
               Comparativo
             </p>
             <h2 className="mt-2 text-[1.35rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.6rem]">
-              Apps comem cerca de 1/3 · MyStore fica do seu lado
+              Apps comem cerca de 1/3 · MyNewStore fica do seu lado
             </h2>
             <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
-              Nos apps a comissão sobe com cada pedido. No MyStore você fica com
-              100% das vendas — e só vê valores na hora de escolher o plano.
+              Nos apps a comissão sobe com cada pedido. No MyNewStore você fica
+              com 100% das vendas — e só vê valores na hora de escolher o plano.
             </p>
           </div>
 
@@ -355,18 +354,14 @@ export function LandingHome() {
               ))}
             </ul>
             <div className="mt-auto pt-6">
-              <button
-                type="button"
-                onClick={scrollToCriar}
-                className={vt.btnGhost}
-              >
+              <Link href="/criar-loja?plano=1" className={vt.btnGhost}>
                 Escolher Plano 1
                 <ArrowRight
                   className="size-4"
                   strokeWidth={1.75}
                   aria-hidden
                 />
-              </button>
+              </Link>
             </div>
           </article>
 
@@ -436,41 +431,16 @@ export function LandingHome() {
               ))}
             </ul>
             <div className="mt-auto pt-6">
-              <button
-                type="button"
-                onClick={scrollToCriar}
-                className={vt.btnDark}
-              >
+              <Link href="/criar-loja?plano=2" className={vt.btnDark}>
                 Escolher Plano 2
                 <ArrowRight
                   className="size-4"
                   strokeWidth={1.75}
                   aria-hidden
                 />
-              </button>
+              </Link>
             </div>
           </article>
-        </div>
-
-        <div
-          className={`${vt.card} transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.12)]`}
-        >
-          <Suspense
-            fallback={
-              <div
-                className="space-y-4"
-                aria-busy="true"
-                aria-label="Carregando formulário"
-              >
-                <div className="h-4 w-40 animate-pulse rounded-full bg-zinc-100" />
-                <div className="h-11 animate-pulse rounded-xl bg-zinc-100" />
-                <div className="h-11 animate-pulse rounded-xl bg-zinc-100" />
-                <div className="h-28 animate-pulse rounded-2xl bg-zinc-100" />
-              </div>
-            }
-          >
-            <SiteGeneratorForm />
-          </Suspense>
         </div>
       </main>
     </>

@@ -1,5 +1,5 @@
 /**
- * Uber Direct (Deliveries API v1) — central MyStore account.
+ * Uber Direct (Deliveries API v1) — central MyNewStore account.
  * Auth: POST https://auth.uber.com/oauth/v2/token (client_credentials, scope=eats.deliveries)
  * Production uses ONLY env: UBER_CLIENT_ID, UBER_CLIENT_SECRET, UBER_CUSTOMER_ID.
  * Per-store keys (if present in DB) are ignored. Demo mode stays simulated.
@@ -183,7 +183,7 @@ export function isUberDirectEnabled(store: UberDirectStore): boolean {
   return boolFromContent(store, "uber_direct_enabled") === true;
 }
 
-/** Central MyStore Uber Direct credentials (production). */
+/** Central MyNewStore Uber Direct credentials (production). */
 export function getCentralUberCredentials(): {
   clientId: string;
   clientSecret: string;
@@ -541,8 +541,8 @@ export async function testUberDirectConnection(
       ok: true,
       authUrl: UBER_DIRECT_AUTH_URL,
       message: token.cached
-        ? "Conexão OK — autenticação MyStore em cache."
-        : "Conexão OK — autenticação MyStore ativa.",
+        ? "Conexão OK — autenticação MyNewStore em cache."
+        : "Conexão OK — autenticação MyNewStore ativa.",
       expires_in: token.expires_in,
       cached: token.cached,
     };

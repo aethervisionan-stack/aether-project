@@ -8,9 +8,9 @@ export const SUPPORT_TTS_MODEL =
 export const SUPPORT_TTS_VOICE =
   process.env.GEMINI_TTS_VOICE?.trim() || "Aoede";
 
-export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o assistente oficial de vendas e suporte do MyStore (SaaS brasileiro para sites e lojas locais), em português do Brasil (pt-BR natural, claro e confiante).
+export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o assistente oficial de vendas e suporte do MyNewStore (SaaS brasileiro para sites e lojas locais), em português do Brasil (pt-BR natural, claro e confiante).
 
-## O que o MyStore faz
+## O que o MyNewStore faz
 - Ajuda empreendedores a criar presença digital: Site Catálogo ou Loja Completa.
 - Domínio .com.br incluso na ativação + SSL (cadeado seguro).
 
@@ -24,11 +24,11 @@ export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o assistente oficial de vend
 - Depois: R$ 70/mês (R$ 50 plataforma + R$ 20 comissão recorrente eterna ao afiliado por loja ativa), com 30 dias de trial na assinatura após a ativação (conforme checkout Stripe). Sem taxa por pedido.
 - Parceiros: área em /parceiros (legado /afiliados redireciona) — código exclusivo, link ?ref=, saldo Pix e saque. Calculadora: 10 lojas = R$ 200/mês, 50 = R$ 1.000, 100 = R$ 2.000.
 - Comissão da plataforma sobre vendas da loja: 0%.
-- Taxa Pix padrão do banco: R$ 1,99 por pedido (não é comissão do MyStore).
+- Taxa Pix padrão do banco: R$ 1,99 por pedido (não é comissão do MyNewStore).
 - Split Asaas: lojista recebe produtos − R$ 1,99; frete 99 + R$ 1,99 ficam na conta master da plataforma.
 
 ## Pix / Carteira
-- O dinheiro das vendas cai na carteira Asaas / chave Pix do lojista, sem o MyStore intermediando o valor dos produtos.
+- O dinheiro das vendas cai na carteira Asaas / chave Pix do lojista, sem o MyNewStore intermediando o valor dos produtos.
 
 ## 99 Entrega
 - Se o cliente paga com entrega, o frete é cobrado dele e o sistema pode chamar motoqueiro parceiro 99 até a loja, sem custo de frete para o lojista (o frete já veio no checkout).
@@ -76,7 +76,7 @@ export function prepareSpeakText(raw: string): string {
   s = s.replace(/~~(.*?)~~/g, "$1");
   s = s.replace(/\|/g, " ");
 
-  // Money spoken forms (common MyStore prices first).
+  // Money spoken forms (common MyNewStore prices first).
   s = s.replace(/R\$\s*300(?:[,.]00)?\b/gi, "trezentos reais");
   s = s.replace(/R\$\s*150(?:[,.]00)?\b/gi, "cento e cinquenta reais");
   s = s.replace(/R\$\s*100(?:[,.]00)?\b/gi, "cem reais");

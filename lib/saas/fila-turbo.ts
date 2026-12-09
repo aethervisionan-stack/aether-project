@@ -104,14 +104,14 @@ Dia 0: só a implantação. Depois de 30 dias: R$ 70/mês fixos (zero por pedido
   ({ nome, cidade, link }) =>
     `${nome}, tudo certo?
 
-Montei o site modelo da ${nome} (${cidade}) no estilo MyStore:
+Montei o site modelo da ${nome} (${cidade}) no estilo MyNewStore:
 
 👉 ${link}
 
 Economia real: em vez de ~27% por venda, fica R$ 70/mês só após 30 dias. Cliente paga Pix na conta de vocês. Posso explicar no WhatsApp?`,
 
   ({ nome, cidade, link }) =>
-    `Oi! Sou parceiro MyStore e montei um site modelo da ${nome} em ${cidade}.
+    `Oi! Sou parceiro MyNewStore e montei um site modelo da ${nome} em ${cidade}.
 
 ${link}
 
@@ -124,7 +124,7 @@ Criei um site modelo de vocês em ${cidade}:
 
 👉 ${link}
 
-Se o ticket médio for alto, 27% de comissão dói. No MyStore: setup hoje, R$ 70/mês só depois de 30 dias. Topa dar uma olhada?`,
+Se o ticket médio for alto, 27% de comissão dói. No MyNewStore: setup hoje, R$ 70/mês só depois de 30 dias. Topa dar uma olhada?`,
 
   ({ nome, cidade, link }) =>
     `Oi, time da ${nome}!
@@ -159,7 +159,7 @@ Vocês podem manter os apps e vender no próprio site: hoje só a criação; R$ 
   ({ nome, cidade, link }) =>
     `${nome} · ${cidade}
 
-Site modelo MyStore pronto:
+Site modelo MyNewStore pronto:
 
 ${link}
 
@@ -172,7 +172,7 @@ Montei o site modelo de vocês em ${cidade}:
 
 👉 ${link}
 
-No MyStore: criação hoje, R$ 70/mês só após 30 dias. Nos apps, ~27% come a margem. Quer ver o link agora?`,
+No MyNewStore: criação hoje, R$ 70/mês só após 30 dias. Nos apps, ~27% come a margem. Quer ver o link agora?`,
 
   ({ nome, cidade, link }) =>
     `Oi! Site modelo da ${nome} em ${cidade}:
@@ -186,7 +186,7 @@ Se vocês faturam bem no delivery, trocar ~27% por setup hoje + R$ 70/mês após
 
 👉 ${link}
 
-MyStore = criação no dia 0 + R$ 70/mês após 30 dias + 0% por pedido. Apps ≈ 27%. Quer o passo a passo de ativação?`,
+MyNewStore = criação no dia 0 + R$ 70/mês após 30 dias + 0% por pedido. Apps ≈ 27%. Quer o passo a passo de ativação?`,
 
   ({ nome, cidade, link }) =>
     `Olá, ${nome}! Tudo bem por aí em ${cidade}?

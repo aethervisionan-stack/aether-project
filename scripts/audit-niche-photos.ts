@@ -37,7 +37,7 @@ async function check(url: string): Promise<{ status: number | "ERR"; error?: str
     const res = await fetch(url, {
       method: "HEAD",
       redirect: "follow",
-      headers: { "User-Agent": "MyStore-PhotoAudit/1.0" },
+      headers: { "User-Agent": "MyNewStore-PhotoAudit/1.0" },
     });
     // Some CDNs reject HEAD — fall back to ranged GET
     if (res.status === 403 || res.status === 405 || res.status === 400) {
@@ -45,7 +45,7 @@ async function check(url: string): Promise<{ status: number | "ERR"; error?: str
         method: "GET",
         redirect: "follow",
         headers: {
-          "User-Agent": "MyStore-PhotoAudit/1.0",
+          "User-Agent": "MyNewStore-PhotoAudit/1.0",
           Range: "bytes=0-0",
         },
       });

@@ -13,7 +13,7 @@ export const AJUDA = {
   entrega99:
     "Quando seu cliente paga o pedido com entrega, o frete já é cobrado dele e o sistema chama um motoqueiro parceiro da 99 até a sua loja sem custo para você.",
   uberDirect:
-    "Escolha como você quer entregar seus pedidos. Entrega Automática via Uber pela conta MyStore — informe só o Endereço de Retirada da Loja e o telefone.",
+    "Escolha como você quer entregar seus pedidos. Entrega Automática via Uber pela conta MyNewStore — informe só o Endereço de Retirada da Loja e o telefone.",
   paletaConversao:
     "Cores testadas psicologicamente para despertar apetite e aumentar o número de clientes que fecham o pedido.",
   sslSeguranca:

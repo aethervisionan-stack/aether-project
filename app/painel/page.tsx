@@ -22,7 +22,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Painel do Cliente — MyStore",
+  title: "Painel do Cliente — MyNewStore",
   description: "Acesse o painel de edição do seu site ou loja.",
 };
 

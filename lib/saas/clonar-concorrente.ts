@@ -1,4 +1,4 @@
-/** Clone competitor cardápio URL → prévia MyStore with extracted menu + photos. */
+/** Clone competitor cardápio URL → prévia MyNewStore with extracted menu + photos. */
 
 import { GoogleGenAI } from "@google/genai";
 import sharp from "sharp";
@@ -1230,7 +1230,7 @@ function buildWhatsAppCloneMsg(opts: {
 
   return `Oi, ${opts.nome}! Tudo bem?
 
-Montei uma prévia da ${opts.nome}${opts.cidade ? ` em ${opts.cidade}` : ""} com o cardápio no estilo MyStore — site próprio, pedidos e Pix, ${preco}.
+Montei uma prévia da ${opts.nome}${opts.cidade ? ` em ${opts.cidade}` : ""} com o cardápio no estilo MyNewStore — site próprio, pedidos e Pix, ${preco}.
 
 👉 ${opts.previewUrl}
 

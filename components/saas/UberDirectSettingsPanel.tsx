@@ -155,7 +155,7 @@ export function UberDirectSettingsPanel({
       if (data.uber) onSaved?.(data.uber);
       setMessage(
         data.warning ||
-          "Configurações de entrega salvas. Entrega Automática via Uber pela conta MyStore quando aplicável.",
+          "Configurações de entrega salvas. Entrega Automática via Uber pela conta MyNewStore quando aplicável.",
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao salvar");
@@ -177,7 +177,7 @@ export function UberDirectSettingsPanel({
           </h2>
           <p className="mt-1 max-w-xl text-[13px] text-zinc-500">
             Escolha como você quer entregar seus pedidos. Entrega Automática via
-            Uber pela conta MyStore — sem configuração técnica.
+            Uber pela conta MyNewStore — sem configuração técnica.
           </p>
         </div>
       </div>

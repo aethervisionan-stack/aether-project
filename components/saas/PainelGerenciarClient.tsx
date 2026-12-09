@@ -491,10 +491,10 @@ export function PainelGerenciarClient() {
           <div className={`${vt.card} mx-auto max-w-md text-center`}>
             <h2 className={vt.title}>Nenhum site vinculado</h2>
             <p className={`mt-2 ${vt.subtitle}`}>
-              Crie seu primeiro site institucional ou loja No MyStore — com você
+              Crie seu primeiro site institucional ou loja no MyNewStore — com você
               logado, o projeto entra automaticamente no painel.
             </p>
-            <Link href="/" className={`mt-6 w-full ${vt.btnDark}`}>
+            <Link href="/criar-loja" className={`mt-6 w-full ${vt.btnDark}`}>
               Criar primeiro site ou loja
             </Link>
           </div>
@@ -905,7 +905,7 @@ export function PainelGerenciarClient() {
               </h3>
               <p className={`mt-1 ${vt.subtitle}`}>
                 Você fica com 100% do valor das suas vendas (0% de comissão da
-                MyStore). Enquanto não conectar sua conta bancária, seus
+                MyNewStore). Enquanto não conectar sua conta bancária, seus
                 clientes continuam fazendo pedidos normalmente pelo WhatsApp.
               </p>
               <p

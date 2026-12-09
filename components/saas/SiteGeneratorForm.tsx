@@ -121,7 +121,24 @@ export function SiteGeneratorForm() {
   );
   const [iaAnalyzingIndex, setIaAnalyzingIndex] = useState<number | null>(null);
 
-  const [creationMode, setCreationMode] = useState<CreationMode | null>(null);
+  const initialModo = String(searchParams.get("modo") || "")
+    .trim()
+    .toLowerCase();
+  const initialCreationMode: CreationMode | null =
+    initialModo === "express"
+      ? "express"
+      : initialModo === "personalizada" ||
+          initialModo === "detalhada" ||
+          initialModo === "detalhado"
+        ? "personalizada"
+        : null;
+  const initialPlano = String(searchParams.get("plano") || "").trim();
+  const initialTipoDominio: TipoDominio =
+    initialPlano === "2" ? "dominio_proprio" : "subdominio_gratis";
+
+  const [creationMode, setCreationMode] = useState<CreationMode | null>(
+    initialCreationMode,
+  );
   const [step, setStep] = useState(1);
   const [nomeEmpresa, setNomeEmpresa] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -130,7 +147,7 @@ export function SiteGeneratorForm() {
   /** When false, slug stays synced from the company name (Brava Smash Burger → bravasmashburger). */
   const [slugTouched, setSlugTouched] = useState(false);
   const [tipoDominio, setTipoDominio] =
-    useState<TipoDominio>("subdominio_gratis");
+    useState<TipoDominio>(initialTipoDominio);
   const [afiliadoRefAtivo, setAfiliadoRefAtivo] = useState("");
   const hasAfiliadoRef = isAfiliadoCodigoAtivo(afiliadoRefAtivo);
   const [descricao, setDescricao] = useState("");
@@ -195,6 +212,12 @@ export function SiteGeneratorForm() {
     const modo = String(searchParams.get("modo") || "")
       .trim()
       .toLowerCase();
+    const plano = String(searchParams.get("plano") || "").trim();
+    if (plano === "2") {
+      setTipoDominio("dominio_proprio");
+    } else if (plano === "1") {
+      setTipoDominio("subdominio_gratis");
+    }
     if (modo === "express") {
       setModoDetalhada(false);
       setCreationMode("express");
@@ -203,8 +226,12 @@ export function SiteGeneratorForm() {
       setEstiloVisual("delivery_comercial");
       setCategories(["Destaques"]);
       setUseLogoPalette(false);
-    } else if (modo === "detalhada" || modo === "detalhado") {
-      setModoDetalhada(true);
+    } else if (
+      modo === "personalizada" ||
+      modo === "detalhada" ||
+      modo === "detalhado"
+    ) {
+      setModoDetalhada(modo === "detalhada" || modo === "detalhado");
       setCreationMode("personalizada");
       setUseLogoPalette(true);
       setStep(1);
@@ -455,7 +482,7 @@ export function SiteGeneratorForm() {
     if (logo) return logo;
     const res = await fetch(VITRINE_DEFAULT_LOGO_PATH);
     if (!res.ok) {
-      throw new Error("Logo padrão MyStore indisponível. Envie uma logo.");
+      throw new Error("Logo padrão MyNewStore indisponível. Envie uma logo.");
     }
     const blob = await res.blob();
     const file = new File([blob], "vitrine-logo.svg", {
@@ -815,12 +842,12 @@ export function SiteGeneratorForm() {
           {logo
             ? "Trocar logo"
             : creationMode === "express"
-              ? "Usar marca M Y S T O R E (ou enviar a sua)"
+              ? "Usar marca M Y N E W S T O R E (ou enviar a sua)"
               : "Enviar logo"}
         </span>
         {!logo && creationMode === "express" ? (
           <span className="text-xs text-zinc-400">
-            Sem upload, usamos a marca oficial M Y S T O R E automaticamente.
+            Sem upload, usamos a marca oficial M Y N E W S T O R E automaticamente.
           </span>
         ) : null}
         {extracting && creationMode !== "express" && (
@@ -886,52 +913,32 @@ export function SiteGeneratorForm() {
   ) : null;
 
   if (!creationMode) {
+    const plano = String(searchParams.get("plano") || "").trim();
+    const ref = String(searchParams.get("ref") || "").trim();
+    const qs = new URLSearchParams();
+    if (plano === "1" || plano === "2") qs.set("plano", plano);
+    if (ref) qs.set("ref", ref);
+    const escolhaHref = qs.toString()
+      ? `/criar-loja?${qs.toString()}`
+      : "/criar-loja";
     return (
-      <div className="flex min-h-[22rem] flex-col gap-5">
+      <div className="flex min-h-[12rem] flex-col items-start justify-center gap-4">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
-            Como deseja criar?
+            Escolha o modo de criação
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
-            Escolha o caminho em 1 clique — Express ou personalização completa.
+            Express (1 min — estilo iFood) ou Personalizada (completo).
           </p>
         </div>
-        <div className="grid gap-3">
-          <button
-            type="button"
-            onClick={() => pickCreationMode("express")}
-            className="rounded-2xl border border-zinc-900 bg-zinc-900 px-5 py-5 text-left text-white shadow-sm transition hover:bg-zinc-800"
-          >
-            <span className="mb-2 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-300">
-              <Zap className="size-3.5" aria-hidden />
-              1 minuto
-            </span>
-            <span className="block text-lg font-semibold tracking-tight">
-              Criação Express — Estilo iFood
-            </span>
-            <span className="mt-1 block text-sm text-zinc-300">
-              Layout delivery neutro (#FFF / #F9FAFB / #18181B). Sem paleta nem
-              estilo — só o essencial para publicar.
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => pickCreationMode("personalizada")}
-            className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 px-5 py-5 text-left transition hover:border-zinc-300 hover:bg-white"
-          >
-            <span className="mb-2 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-              <Wand2 className="size-3.5" aria-hidden />
-              Completo
-            </span>
-            <span className="block text-lg font-semibold tracking-tight text-zinc-900">
-              Criação Personalizada
-            </span>
-            <span className="mt-1 block text-sm text-zinc-500">
-              Fluxo atual com modelo, identidade, paleta, estilo e cardápio
-              organizado.
-            </span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => router.push(escolhaHref)}
+          className={vt.btnDark}
+        >
+          Ir para escolha do modo
+          <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+        </button>
       </div>
     );
   }
@@ -949,13 +956,13 @@ export function SiteGeneratorForm() {
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
               <Utensils className="size-3.5" aria-hidden />
-              Passo a Passo de Criação · MyStore
+              Passo a Passo de Criação · MyNewStore
             </p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-zinc-900">
               Loja delivery em 1 minuto
             </h2>
             <p className={`mt-1 ${vt.subtitle}`}>
-              Visual limpo pronto para pedidos — logo MyStore se você não enviar a sua.
+              Visual limpo pronto para pedidos — logo MyNewStore se você não enviar a sua.
             </p>
           </div>
           <button
@@ -963,7 +970,14 @@ export function SiteGeneratorForm() {
             disabled={loading}
             onClick={() => {
               setError(null);
-              setCreationMode(null);
+              const plano = String(searchParams.get("plano") || "").trim();
+              const ref = String(searchParams.get("ref") || "").trim();
+              const qs = new URLSearchParams();
+              if (plano === "1" || plano === "2") qs.set("plano", plano);
+              if (ref) qs.set("ref", ref);
+              router.push(
+                qs.toString() ? `/criar-loja?${qs.toString()}` : "/criar-loja",
+              );
             }}
             className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-500 hover:bg-zinc-50"
           >
@@ -1455,9 +1469,18 @@ export function SiteGeneratorForm() {
               disabled={loading}
               onClick={() => {
                 setError(null);
-                setCreationMode(null);
                 setModoDetalhada(false);
                 setStep(1);
+                const plano = String(searchParams.get("plano") || "").trim();
+                const ref = String(searchParams.get("ref") || "").trim();
+                const qs = new URLSearchParams();
+                if (plano === "1" || plano === "2") qs.set("plano", plano);
+                if (ref) qs.set("ref", ref);
+                router.push(
+                  qs.toString()
+                    ? `/criar-loja?${qs.toString()}`
+                    : "/criar-loja",
+                );
               }}
               className="text-xs font-semibold text-zinc-500 hover:text-zinc-800"
             >
@@ -2013,7 +2036,7 @@ export function SiteGeneratorForm() {
                   </p>
                   <p className="mt-0.5 text-xs text-zinc-500">
                     O valor dos produtos vai para sua conta; o frete de entrega
-                    fica com a plataforma. Comissão MyStore: 0%.
+                    fica com a plataforma. Comissão MyNewStore: 0%.
                   </p>
                   <p className="mt-2 text-xs font-medium text-zinc-600">
                     <AjudaLabel texto={AJUDA.entrega99} light>
@@ -2028,7 +2051,7 @@ export function SiteGeneratorForm() {
                     </p>
                     <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
                       Escolha como você quer entregar seus pedidos. Entrega
-                      Automática via Uber pela conta MyStore — sem configuração
+                      Automática via Uber pela conta MyNewStore — sem configuração
                       técnica.
                     </p>
                     <div className="mt-3 grid gap-2">

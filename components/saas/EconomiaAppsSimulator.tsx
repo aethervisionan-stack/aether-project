@@ -44,7 +44,7 @@ export function EconomiaAppsSimulator() {
             Simulador de Economia vs. Aplicativos (iFood / 99Food)
           </h2>
           <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
-            Arraste o faturamento mensal e compare Apps 27% com MyStore R$&nbsp;70
+            Arraste o faturamento mensal e compare Apps 27% com MyNewStore R$&nbsp;70
             — sem comissão por pedido.
           </p>
 
@@ -94,7 +94,7 @@ export function EconomiaAppsSimulator() {
             </div>
             <div className="flex h-full flex-col justify-between rounded-2xl bg-zinc-50 px-4 py-3.5">
               <p className="text-[12px] font-medium text-zinc-500">
-                MyStore (R$ 70 · 0% comissão)
+                MyNewStore (R$ 70 · 0% comissão)
               </p>
               <p className="mt-1 text-right text-[20px] font-semibold tabular-nums tracking-tight text-zinc-900">
                 {brlExact.format(VITRINE_MONTHLY)}

@@ -1752,7 +1752,7 @@ export function TransactionPanel({
                             {valorFrete > 0
                               ? ` ${formatBRL(valorFrete)}`
                               : ""}{" "}
-                            + R$ 1,99 fica com a plataforma. Comissão MyStore:
+                            + R$ 1,99 fica com a plataforma. Comissão MyNewStore:
                             0%.
                           </p>
                         ) : (

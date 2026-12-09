@@ -1433,7 +1433,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
         {
           pergunta: "Isso é o site oficial?",
           resposta:
-            "Esta é uma prévia demonstrativa montada pelo parceiro MyStore. Ao ativar, o domínio e o conteúdo passam a ser oficiais.",
+            "Esta é uma prévia demonstrativa montada pelo parceiro MyNewStore. Ao ativar, o domínio e o conteúdo passam a ser oficiais.",
         },
         {
           pergunta: "Como ativo?",

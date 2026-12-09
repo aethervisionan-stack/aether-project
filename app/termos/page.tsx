@@ -17,9 +17,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Termos de Uso — MyStore",
+  title: "Termos de Uso — MyNewStore",
   description:
-    "Termos de Uso da plataforma MyStore (SaaS): regras de uso, proibições e conformidade LGPD/Asaas.",
+    "Termos de Uso da plataforma MyNewStore (SaaS): regras de uso, proibições e conformidade LGPD/Asaas.",
   alternates: { canonical: "/termos" },
 };
 
@@ -40,7 +40,7 @@ export default function TermosPage() {
             <h1 className={vt.title}>Termos de Uso</h1>
             <p className={vt.subtitle}>
               Última atualização: {UPDATED}. Ao criar conta, assinar o plano ou
-              publicar uma loja/site no MyStore, você concorda com estes Termos.
+              publicar uma loja/site no MyNewStore, você concorda com estes Termos.
             </p>
           </header>
 
@@ -51,7 +51,7 @@ export default function TermosPage() {
               <strong className="font-semibold text-zinc-900">
                 V I T R I N E
               </strong>{" "}
-              (“MyStore”, “nós”) é um software como serviço (SaaS) operado por{" "}
+              (“MyNewStore”, “nós”) é um software como serviço (SaaS) operado por{" "}
               <strong className="font-semibold text-zinc-900">
                 GUILHERME CAMILO DA SILVA
               </strong>
@@ -66,7 +66,7 @@ export default function TermosPage() {
           <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
             <h2 className={vt.sectionTitle}>2. Objeto do serviço</h2>
             <p>
-              O MyStore disponibiliza, sob assinatura mensal, recursos para
+              O MyNewStore disponibiliza, sob assinatura mensal, recursos para
               montar vitrines digitais, receber pedidos/pagamentos conforme as
               integrações ativas e gerenciar conteúdo comercial lícito. O
               serviço é prestado “como disponível”; melhorias e correções podem
@@ -94,7 +94,7 @@ export default function TermosPage() {
               os publicados no site). Atrasos podem interromper o acesso à loja
               ou ao painel. O cancelamento encerra a renovação futura; valores
               já pagos referentes ao ciclo em curso não são restituíveis, salvo
-              obrigação legal ou falha imputável ao MyStore.
+              obrigação legal ou falha imputável ao MyNewStore.
             </p>
           </section>
 
@@ -105,7 +105,7 @@ export default function TermosPage() {
             <p>
               Você é o único responsável pelo conteúdo da loja/site, preços,
               estoque, entregas, atendimento ao consumidor final e cumprimento
-              de obrigações fiscais, sanitárias e consumeristas. O MyStore não
+              de obrigações fiscais, sanitárias e consumeristas. O MyNewStore não
               intermediária a venda dos produtos físicos/serviços do lojista
               perante o cliente final, salvo quando expressamente indicado por
               uma integração específica.
@@ -117,7 +117,7 @@ export default function TermosPage() {
               6. Atividades e conteúdos proibidos
             </h2>
             <p>
-              É expressamente vedado utilizar o MyStore, seus pagamentos ou
+              É expressamente vedado utilizar o MyNewStore, seus pagamentos ou
               afiliados para:
             </p>
             <ul className="list-disc space-y-2 pl-5">
@@ -177,7 +177,7 @@ export default function TermosPage() {
             <h2 className={vt.sectionTitle}>8. Propriedade intelectual</h2>
             <p>
               Marca V I T R I N E, software, templates e materiais da plataforma
-              pertencem ao MyStore ou a licenciadores. O conteúdo que você
+              pertencem ao MyNewStore ou a licenciadores. O conteúdo que você
               envia permanece seu; você concede licença limitada para
               hospedá-lo, exibi-lo e processá-lo na prestação do serviço.
             </p>
@@ -200,11 +200,11 @@ export default function TermosPage() {
           <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
             <h2 className={vt.sectionTitle}>10. Limitação de responsabilidade</h2>
             <p>
-              Na máxima extensão permitida pela lei brasileira, O MyStore não
+              Na máxima extensão permitida pela lei brasileira, O MyNewStore não
               responde por lucros cessantes, perda de chance, indisponibilidade
               de terceiros (DNS, gateways, mapas, IA) ou danos indiretos. Em
               qualquer caso, a responsabilidade agregada fica limitada ao valor
-              pago por você ao MyStore nos 3 (três) meses anteriores ao evento,
+              pago por você ao MyNewStore nos 3 (três) meses anteriores ao evento,
               ressalvados casos de dolo ou culpa grave.
             </p>
           </section>

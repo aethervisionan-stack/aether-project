@@ -14,14 +14,14 @@ async function check(
     let res = await fetch(url, {
       method: "HEAD",
       redirect: "follow",
-      headers: { "User-Agent": "MyStore-VideoAudit/1.0" },
+      headers: { "User-Agent": "MyNewStore-VideoAudit/1.0" },
     });
     if ([400, 403, 405].includes(res.status)) {
       res = await fetch(url, {
         method: "GET",
         redirect: "follow",
         headers: {
-          "User-Agent": "MyStore-VideoAudit/1.0",
+          "User-Agent": "MyNewStore-VideoAudit/1.0",
           Range: "bytes=0-0",
         },
       });
