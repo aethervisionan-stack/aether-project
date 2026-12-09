@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, MessageCircle, Send, X } from "lucide-react";
+import { Loader2, Send, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   useCallback,
@@ -16,39 +16,48 @@ type ChatMessage = {
   content: string;
 };
 
-const STORAGE_KEY = "myn_support_bot_v1";
+const STORAGE_KEY = "myn_support_bot_v2";
 const STOREFRONT_EVENT = "vitrine:storefront-status";
 const WA_NUMBER = "5514991997866";
+const FAB_LABEL = "💬 Dúvidas? Suporte M Y N";
 
 const QUICK_TOPICS = [
   {
     id: "criar",
-    label: "Criar site / agenda",
+    label: "Criar site ou agenda",
     prompt:
-      "Como crio um site, cardápio ou agenda online em cerca de 2 minutos no M Y N?",
+      "Sou leigo e uso o celular. Como começo a criar um site, cardápio ou agenda no M Y N?",
   },
   {
     id: "planos",
-    label: "Planos · 30 dias 0%",
+    label: "Planos e preços",
     prompt:
-      "Quais são os planos oficiais (R$ 100 e R$ 300), a carência de 30 dias e a comissão 0% por pedido?",
+      "Quanto custa? Compara com iFood e explica os R$ 70 por mês depois de 30 dias.",
   },
   {
     id: "pix",
-    label: "Pix na conta",
+    label: "Pix — quem recebe?",
+    prompt: "No Pix, quem recebe o dinheiro? O M Y N fica com alguma comissão?",
+  },
+  {
+    id: "entrega",
+    label: "Entrega, 99 e Uber",
     prompt:
-      "Como funciona o Pix direto na conta do lojista e o cartão via Stripe Connect?",
+      "Como funciona entrega própria, retirada e o que já tem de 99 e Uber?",
   },
   {
     id: "parceiro",
-    label: "Ser parceiro",
+    label: "Ser parceiro (R$ 20)",
     prompt:
-      "Como funciona ser parceiro? Comissão R$ 20/mês eterna e pisos de implantação R$ 0 / R$ 50.",
+      "Quero ser afiliado/parceiro. Como funciona o R$ 20 por mês e o lucro da implantação?",
   },
 ] as const;
 
 const WELCOME =
-  "Olá! Sou o Suporte M Y N. Posso explicar sites/menus/agendas em ~2 min, planos (R$ 100 / R$ 300 + R$ 70 após 30 dias), Pix + cartão Stripe Connect, 0% por pedido e parceria.";
+  "Olá! Sou o Suporte M Y N. Posso explicar de forma simples: criar site/agenda, preços, Pix, entrega e parceria. Se quiser pessoa de verdade, use o botão do WhatsApp.";
+
+const NETWORK_FALLBACK =
+  "Não consegui responder agora. Pode tentar de novo ou falar no WhatsApp (14) 99199-7866 · mystore.an@gmail.com.";
 
 type StoredState = {
   messages: ChatMessage[];
@@ -88,9 +97,7 @@ function pathAllowsChat(
   pathname: string,
   hideActiveStorefront: boolean,
 ): boolean {
-  // Active paid storefronts keep the widget off so it does not fight checkout UX.
   if (pathname.startsWith("/preview/")) return !hideActiveStorefront;
-  if (pathname.startsWith("/loja/")) return false;
   return true;
 }
 
@@ -127,6 +134,7 @@ export function SupportBotWidget() {
   const pathname = usePathname() || "/";
   const onPartners =
     pathname.startsWith("/parceiros") || pathname.startsWith("/afiliados");
+  const onLoja = pathname.startsWith("/loja/");
   const [hideActiveStorefront, setHideActiveStorefront] = useState(false);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -162,6 +170,8 @@ export function SupportBotWidget() {
     inputRef.current?.focus();
   }, [open, messages, typing]);
 
+  // On storefronts: keep the FAB but never cover cart/order (bottom-right).
+  // Closed pill sits mid-left; open panel docks bottom-left above the fold.
   const visible = pathAllowsChat(pathname, hideActiveStorefront);
 
   const send = useCallback(
@@ -181,7 +191,7 @@ export function SupportBotWidget() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             messages: nextMessages,
-            currentPath: pathname,
+            contextPath: pathname,
           }),
         });
         const data = (await res.json()) as {
@@ -190,17 +200,12 @@ export function SupportBotWidget() {
         };
         const reply =
           (typeof data.reply === "string" && data.reply.trim()) ||
-          data.error ||
-          "Não consegui responder agora. Tente de novo ou fale no WhatsApp (14) 99199-7866.";
+          NETWORK_FALLBACK;
         setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       } catch {
         setMessages((prev) => [
           ...prev,
-          {
-            role: "assistant",
-            content:
-              "Falha de rede. Verifique a conexão ou fale com atendimento: WhatsApp (14) 99199-7866 · mystore.an@gmail.com.",
-          },
+          { role: "assistant", content: NETWORK_FALLBACK },
         ]);
       } finally {
         setTyping(false);
@@ -223,11 +228,18 @@ export function SupportBotWidget() {
 
   if (!visible || !hydrated) return null;
 
-  // On partners pages the affiliate Mentor/live chat sits bottom-right —
-  // park support bottom-left so both stay usable.
-  const dockClass = onPartners
-    ? "fixed bottom-5 left-5 z-[90] flex flex-col items-start gap-3"
-    : "fixed bottom-5 right-5 z-[90] flex flex-col items-end gap-3";
+  // Partners: left (affiliate widgets own the right).
+  // Loja: left + higher so cart/order CTA on the right stays free.
+  // Default: bottom-right.
+  let dockClass =
+    "fixed bottom-5 right-5 z-[90] flex flex-col items-end gap-3";
+  if (onPartners) {
+    dockClass =
+      "fixed bottom-5 left-5 z-[90] flex flex-col items-start gap-3";
+  } else if (onLoja) {
+    dockClass =
+      "fixed bottom-28 left-4 z-[55] flex flex-col items-start gap-3 sm:bottom-24 sm:left-5";
+  }
 
   const waUrl = buildWhatsAppUrl(messages);
 
@@ -245,7 +257,7 @@ export function SupportBotWidget() {
                 Suporte M Y N
               </p>
               <p className="text-[11px] text-white/45">
-                Sites · menus · agendas · pt-BR
+                Respostas simples · pt-BR
               </p>
             </div>
             <button
@@ -260,7 +272,7 @@ export function SupportBotWidget() {
 
           <div
             ref={listRef}
-            className="flex max-h-[min(24rem,55vh)] flex-col gap-2.5 overflow-y-auto px-3 py-3"
+            className="flex max-h-[min(24rem,50vh)] flex-col gap-2.5 overflow-y-auto px-3 py-3"
           >
             <div className="rounded-2xl border border-white/8 bg-white/[0.04] px-3 py-2 text-[12px] leading-relaxed text-white/80">
               {WELCOME}
@@ -296,9 +308,18 @@ export function SupportBotWidget() {
             ))}
 
             {typing && (
-              <div className="mr-auto inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-2 text-[11px] text-white/55">
+              <div
+                className="mr-auto inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-2 text-[11px] text-white/55"
+                aria-live="polite"
+                aria-label="Assistente digitando"
+              >
                 <Loader2 className="size-3.5 animate-spin" />
                 Digitando…
+                <span className="inline-flex gap-0.5 pl-1" aria-hidden>
+                  <span className="size-1 animate-pulse rounded-full bg-white/50" />
+                  <span className="size-1 animate-pulse rounded-full bg-white/50 [animation-delay:150ms]" />
+                  <span className="size-1 animate-pulse rounded-full bg-white/50 [animation-delay:300ms]" />
+                </span>
               </div>
             )}
           </div>
@@ -341,12 +362,13 @@ export function SupportBotWidget() {
 
       <button
         type="button"
-        aria-label={open ? "Fechar Suporte M Y N" : "Abrir Suporte M Y N"}
+        aria-label={open ? "Fechar Suporte M Y N" : FAB_LABEL}
         onClick={() => setOpen((v) => !v)}
-        className="pointer-events-auto inline-flex h-11 items-center gap-2 rounded-full border border-white/12 bg-[#0C0C0E]/92 px-4 text-sm font-semibold text-white shadow-[0_10px_28px_-12px_rgba(0,0,0,0.55)] backdrop-blur-md transition hover:bg-[#161618]"
+        className={`pointer-events-auto inline-flex h-11 max-w-[min(100vw-2rem,20rem)] items-center gap-2 rounded-full border border-white/12 bg-[#0C0C0E]/92 px-3.5 text-[12px] font-semibold text-white shadow-[0_10px_28px_-12px_rgba(0,0,0,0.55)] backdrop-blur-md transition hover:bg-[#161618] sm:text-[13px] ${
+          onLoja ? "px-3 text-[11px] sm:text-[12px]" : ""
+        }`}
       >
-        <MessageCircle className="size-5" strokeWidth={1.75} />
-        <span className="hidden sm:inline">Suporte M Y N</span>
+        <span className="truncate">{open ? "Fechar suporte" : FAB_LABEL}</span>
       </button>
     </div>
   );
