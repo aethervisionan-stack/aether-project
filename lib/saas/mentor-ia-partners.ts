@@ -78,7 +78,7 @@ Também explique o produto para lojistas e clientes quando o parceiro perguntar.
 - Link de venda: ?ref=CODIGO (atribui a loja ao parceiro).
 - Convite de parceiro: https://mynewstore.com.br/parceiros?ref=CODIGO → bônus de 10% sobre o ganho líquido do indicado (1 nível / sub-afiliado).
 - Saque Pix: trava de 7 dias (CDC Art. 49 — direito de arrependimento) antes da comissão entrar no saldo disponível.
-- Premiação Trimestral: Ranking Top 10 só com afiliados reais e vendas reais do trimestre — sem pessoas demo. Top 3: R$ 3.000 · R$ 1.500 · R$ 750.
+- Premiação Trimestral (🏆): Ranking Top 10 só com afiliados reais e vendas reais do trimestre — sem pessoas demo. Prêmios: 1º R$ 3.000 · 2º R$ 1.500 · 3º R$ 750.
 - Meta exemplo: 10 lojas = R$ 200/mês · 50 = R$ 1.000 · 100 = R$ 2.000 (R$ 20 eternos × lojas).
 
 ## Carreira VIP 1–7

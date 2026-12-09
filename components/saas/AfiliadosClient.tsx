@@ -4868,14 +4868,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   <p className={`mt-1 ${labelMuted}`}>
                     {ranking?.periodoLabel ||
                       ranking?.mesLabel ||
-                      "Este trimestre"}{" "}
-                    ·{" "}
-                    {podioMeta
-                      .map(
-                        (p) =>
-                          `${p.posicao}º ${p.premioLabel || formatBRLFromCentavos(p.premioCentavos)}`,
-                      )
-                      .join(" · ")}
+                      "Este trimestre"}
                   </p>
                   <p className={`mt-1 ${labelMuted}`}>
                     {ranking?.copy || RANKING_PREMIACAO_COPY}

@@ -24,9 +24,12 @@ Na venda via afiliado, da ativação de R$ 200: domínio/taxas plataforma + **co
 
 Resgates: **Resgatar Prêmio** → `/api/afiliados/vip-resgatar` (persiste em `afiliados.vip_resgates` se migration `20260323_afiliados_vip_resgates.sql` aplicada; senão localStorage + aviso).
 
-## Ranking Oficial Top 10
+## Ranking Oficial Top 10 — Premiação Trimestral
 
-1º R$ 3.000 · 2º R$ 1.500 · 3º R$ 750 — tabela executiva no painel (dados reais do mês quando houver; caso contrário demo honesta).
+Badge: `🏆 Premiação Trimestral`  
+Aviso de prêmios: `1º R$ 3.000 · 2º R$ 1.500 · 3º R$ 750`  
+Empty state: `Nenhum parceiro no pódio deste trimestre ainda — faça sua primeira venda e conquiste o 1º lugar do ranking!`  
+Só afiliados reais com vendas reais no trimestre (sem demos).
 
 ## Tracking
 

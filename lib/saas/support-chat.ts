@@ -49,7 +49,7 @@ Atenda lojistas, parceiros/afiliados e clientes finais em português do Brasil �
 - Área /parceiros — código ?ref=, saldo Pix e saque.
 - Indicação de parceiros (sub-afiliado): 10% sobre o ganho líquido do indicado (1 nível).
 - Saque: trava de 7 dias (CDC Art. 49 — direito de arrependimento) antes da comissão entrar no saldo disponível.
-- Premiação Trimestral: Ranking Top 10 só com afiliados reais e vendas reais do trimestre (sem demos).
+- Premiação Trimestral (🏆): Ranking Top 10 só com afiliados reais e vendas reais do trimestre (sem demos). Prêmios: 1º R$ 3.000 · 2º R$ 1.500 · 3º R$ 750.
 - Calculadora: 10 lojas = R$ 200/mês · 50 = R$ 1.000 · 100 = R$ 2.000.
 
 ## Painel (/painel)

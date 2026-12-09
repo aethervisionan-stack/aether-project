@@ -800,12 +800,12 @@ export const PODIO_PREMIOS = [
   { posicao: 3 as const, label: "3º lugar", premioCentavos: 75_000 },
 ] as const;
 
-/** Badge + empty-state copy for /parceiros ranking (pt-BR exact). */
-export const RANKING_PREMIACAO_BADGE = "Premiação Trimestral";
+/** Badge + rewards notice + empty-state (pt-BR exact). */
+export const RANKING_PREMIACAO_BADGE = "🏆 Premiação Trimestral";
 export const RANKING_PREMIACAO_COPY =
-  "Só afiliados reais com vendas ativas neste trimestre. Top 3: R$ 3.000 · R$ 1.500 · R$ 750.";
+  "1º R$ 3.000 · 2º R$ 1.500 · 3º R$ 750";
 export const RANKING_EMPTY_STATE_PT =
-  "Nenhum afiliado com vendas neste trimestre.";
+  "Nenhum parceiro no pódio deste trimestre ainda — faça sua primeira venda e conquiste o 1º lugar do ranking!";
 
 /** Calendar quarter start (local) for ranking aggregation. */
 export function startOfCurrentQuarter(now: Date = new Date()): Date {
