@@ -87,6 +87,7 @@ import {
   iniciaisNome,
   MIN_SAQUE_CENTAVOS,
   persistAfiliadoRefClient,
+  labelTrimestreAtual,
   PODIO_PREMIOS,
   RANKING_EMPTY_STATE_PT,
   RANKING_PREMIACAO_BADGE,
@@ -919,6 +920,19 @@ export function AfiliadosClient() {
         previas: [],
         saques: [],
         historicoComissoes: [],
+        ranking: {
+          periodoLabel: labelTrimestreAtual(),
+          mesLabel: labelTrimestreAtual(),
+          source: "real",
+          badge: RANKING_PREMIACAO_BADGE,
+          copy: RANKING_PREMIACAO_COPY,
+          emptyState: RANKING_EMPTY_STATE_PT,
+          rows: [],
+          podio: PODIO_PREMIOS.map((p) => ({
+            ...p,
+            premioLabel: formatBRLFromCentavos(p.premioCentavos),
+          })),
+        },
       });
       return () => {
         mounted = false;

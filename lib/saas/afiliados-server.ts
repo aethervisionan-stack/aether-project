@@ -14,9 +14,6 @@ import {
   formatGarantiaCountdown,
   gerarCodigoAfiliado,
   isComissaoDisponivelParaSaque,
-  isRankingDemoCodigo,
-  isRankingDemoEmail,
-  isRankingDemoNome,
   labelTrimestreAtual,
   mascararParceiroLabel,
   normalizeAfiliadoCodigo,
@@ -44,6 +41,11 @@ import {
   type VipProgresso,
   type VipResgateRecord,
 } from "@/lib/saas/afiliados";
+import {
+  isRankingDemoCodigo,
+  isRankingDemoEmail,
+  isRankingDemoNome,
+} from "@/lib/saas/afiliados-ranking-guard";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { isStatusPrevia } from "@/lib/saas/previas";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
