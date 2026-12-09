@@ -115,7 +115,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
     whatsapp: "14999999999",
     brandColor: demo.brandColor || pack.accentHex,
     logoPreview: demo.logoUrl || "",
-    bannerPreview: pack.heroUrl,
+    bannerPreview: demo.bannerPhotoUrl || demo.still4kUrl || pack.heroUrl,
     backgroundTheme: demo.backgroundTheme || "classic_light",
     backgroundUrl: demo.backgroundMotionUrl || "",
     items: pack.items.map((item, i) => ({
@@ -361,18 +361,19 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         cidade={demo.cidade}
         subheadline={slogan}
         nicho={demo.packId}
-        heroPhotoUrl={studio.bannerPreview || demo.still4kUrl || pack.heroUrl}
-        heroVideoUrl={
-          studio.bannerPreview && studio.bannerPreview !== pack.heroUrl
-            ? undefined
-            : demo.bannerMotionUrl
+        heroPhotoUrl={
+          studio.bannerPreview ||
+          demo.bannerPhotoUrl ||
+          demo.still4kUrl ||
+          pack.heroUrl
         }
+        heroVideoUrl={undefined}
         logoUrl={studio.logoPreview || demo.logoUrl || null}
         nicheLabel={demo.nicheLabel}
         serviceMode={isService}
         minHeightClassName="min-h-[52vh] sm:min-h-[58vh]"
         topRightSlot={
-          <span className="rounded-full border border-white/30 bg-black/35 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md">
+          <span className="rounded-full border border-white/30 bg-black/45 px-3 py-1.5 text-[11px] font-semibold text-white">
             Demo interativa
           </span>
         }
@@ -380,10 +381,10 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
 
       {/* Category tabs */}
       <div
-        className={`sticky top-[52px] z-30 border-b backdrop-blur-xl ${
+        className={`sticky top-[52px] z-30 border-b ${
           bgTheme.dark
-            ? "border-white/10 bg-black/35"
-            : "border-zinc-200/70 bg-[#FAFAFA]/92"
+            ? "border-white/10 bg-zinc-950/85"
+            : "border-zinc-200/70 bg-white/95"
         }`}
       >
         <div className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-4 py-3 sm:px-8 lg:px-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -673,7 +674,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
             aria-label={
               isService ? "Fechar agenda" : "Fechar carrinho"
             }
-            className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/45"
             onClick={() => setCartOpen(false)}
           />
           <aside className="relative flex h-full w-full max-w-md flex-col bg-white shadow-xl">

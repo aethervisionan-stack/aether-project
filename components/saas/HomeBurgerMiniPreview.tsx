@@ -5,13 +5,12 @@ import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { getNichePhotoPack, nichePhotoFallback } from "@/lib/saas/niche-photos";
 import { getDemoNiche } from "@/lib/saas/demo-niches";
-import {
-  DemoLogoBadge,
-  DemoMotionBackdrop,
-} from "@/components/saas/DemoMotionBackdrop";
+import { DemoLogoBadge } from "@/components/saas/DemoMotionBackdrop";
 
 const DEMO = getDemoNiche("hamburgueria")!;
 const DEMO_HREF = "/demo/hamburgueria";
+const BANNER_SRC =
+  DEMO.bannerPhotoUrl || DEMO.still4kUrl || DEMO.backgroundPosterUrl;
 
 export function HomeBurgerMiniPreview() {
   const pack = getNichePhotoPack("hamburgueria");
@@ -41,16 +40,17 @@ export function HomeBurgerMiniPreview() {
             </div>
 
             <div className="relative aspect-[16/10] overflow-hidden bg-zinc-900">
-              <DemoMotionBackdrop
-                videoUrl={DEMO.bannerMotionUrl}
-                posterUrl={DEMO.posterUrl}
-                still4kUrl={DEMO.still4kUrl}
-                alt="Hambúrguer artesanal em movimento"
-                eager
-                overlay={0.38}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={BANNER_SRC}
+                alt="Hambúrguer artesanal em foto 4K"
+                className="h-full w-full object-cover"
+                loading="eager"
+                decoding="async"
               />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
               <p className="absolute bottom-2 left-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/85">
-                Live · 4K motion
+                Live · capa 4K
               </p>
             </div>
 
@@ -129,5 +129,5 @@ export function HomeBurgerMiniPreview() {
   );
 }
 
-/** @deprecated kept for any import of the Mixkit burger loop URL */
-export const HOME_BURGER_VIDEO_URL = DEMO.bannerMotionUrl;
+/** Page-background motion URL for the burger demo (not used in banner/hero). */
+export const HOME_BURGER_VIDEO_URL = DEMO.backgroundMotionUrl;

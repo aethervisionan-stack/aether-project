@@ -2,8 +2,8 @@
  * Home niche demo cards → /demo/[nicho]
  * Pack ids resolve via getNichePhotoPack (manicure → unhas).
  *
- * bannerMotionUrl  = hero/capa nítida e vibrante (nunca igual ao fundo)
- * backgroundMotionUrl = fundo de página suave (blur + overlay escuro no cliente)
+ * bannerPhotoUrl / still4kUrl = hero/capa foto 4K estática nítida (sem GIF/vídeo)
+ * backgroundMotionUrl = fundo de página motion 4K nítido (overlay leve no cliente)
  */
 
 /** Mixkit CDN 720p MP4 (verified video/mp4). */
@@ -14,7 +14,7 @@ const M = (id: number) =>
 const MT = (id: number) =>
   `https://assets.mixkit.co/videos/${id}/${id}-thumb-360-0.jpg`;
 
-/** Unsplash 4K-ish static fallback (w=2560). */
+/** Unsplash 4K-ish static hero (w=2560). */
 const U4K = (id: string) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=2560&q=92&fm=jpg`;
 
@@ -34,18 +34,16 @@ export type DemoNiche = {
   brandColor: string;
   /** Secondary brand tone for gradients / rings */
   brandSecondary: string;
-  /** Default Live Studio background theme id (soft page plate) */
+  /** Default Live Studio background theme id (motion plate) */
   backgroundTheme: string;
-  /** Hero / capa motion — sharp & vibrant (distinct from background) */
-  bannerMotionUrl: string;
-  /** Page backdrop motion — soft plate (blurred + dark overlay in UI) */
+  /** Page backdrop motion — sharp loop (light overlay only in UI) */
   backgroundMotionUrl: string;
-  /** Poster for banner motion */
-  posterUrl: string;
   /** Poster for background motion */
   backgroundPosterUrl: string;
-  /** Higher-res static fallback when Save-Data / 2g */
+  /** Hero / capa — static sharp 4K photo (never GIF/video) */
   still4kUrl: string;
+  /** Alias kept for callers that still read bannerPhotoUrl */
+  bannerPhotoUrl: string;
 };
 
 export const DEMO_NICHES: readonly DemoNiche[] = [
@@ -68,12 +66,11 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     brandColor: "#B91C1C",
     brandSecondary: "#F59E0B",
     backgroundTheme: "anim_vapor_burger",
-    // Capa: burger na grelha (vibrante) · Fundo: fritas câmera lenta (suave)
-    bannerMotionUrl: M(12041),
+    // Capa: foto smash 4K · Fundo: fritas câmera lenta
     backgroundMotionUrl: M(47159),
-    posterUrl: MT(12041),
     backgroundPosterUrl: MT(47159),
     still4kUrl: U4K("photo-1553979459-d2229ba7433b"),
+    bannerPhotoUrl: U4K("photo-1553979459-d2229ba7433b"),
   },
   {
     slug: "pizzaria",
@@ -93,12 +90,11 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     brandColor: "#C2410C",
     brandSecondary: "#EAB308",
     backgroundTheme: "anim_brilho_pizza",
-    // Capa: pepperoni close · Fundo: forno wood fire (suave)
-    bannerMotionUrl: M(44001),
+    // Capa: foto pizza 4K · Fundo: forno wood fire
     backgroundMotionUrl: M(1669),
-    posterUrl: MT(44001),
     backgroundPosterUrl: MT(1669),
     still4kUrl: U4K("photo-1513104890138-7c749659a591"),
+    bannerPhotoUrl: U4K("photo-1513104890138-7c749659a591"),
   },
   {
     slug: "sushi",
@@ -118,12 +114,11 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     brandColor: "#0F766E",
     brandSecondary: "#0F172A",
     backgroundTheme: "anim_vapor_sushi",
-    // Capa: platter nigiri · Fundo: sashimi soft (zen)
-    bannerMotionUrl: M(26259),
+    // Capa: foto nigiri 4K · Fundo: sashimi soft
     backgroundMotionUrl: M(5761),
-    posterUrl: MT(26259),
     backgroundPosterUrl: MT(5761),
     still4kUrl: U4K("photo-1579871494447-9811cf80d66c"),
+    bannerPhotoUrl: U4K("photo-1579871494447-9811cf80d66c"),
   },
   {
     slug: "acai",
@@ -143,12 +138,11 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     brandColor: "#6B21A8",
     brandSecondary: "#DB2777",
     backgroundTheme: "anim_bubbles_acai",
-    // Capa: smoothie berry · Fundo: frost blend (suave)
-    bannerMotionUrl: M(43905),
+    // Capa: foto açaí 4K · Fundo: frost blend
     backgroundMotionUrl: M(988),
-    posterUrl: MT(43905),
     backgroundPosterUrl: MT(988),
     still4kUrl: U4K("photo-1654923064926-be7e64267a31"),
+    bannerPhotoUrl: U4K("photo-1654923064926-be7e64267a31"),
   },
   {
     slug: "salao",
@@ -168,12 +162,11 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     brandColor: "#BE185D",
     brandSecondary: "#D4AF37",
     backgroundTheme: "anim_spotlight_salao",
-    // Capa: cut close vibrante · Fundo: salon light suave
-    bannerMotionUrl: M(40126),
+    // Capa: foto salão 4K · Fundo: salon light
     backgroundMotionUrl: M(49556),
-    posterUrl: MT(40126),
     backgroundPosterUrl: MT(49556),
     still4kUrl: U4K("photo-1560066984-138dadb4c035"),
+    bannerPhotoUrl: U4K("photo-1560066984-138dadb4c035"),
   },
   {
     slug: "manicure",
@@ -193,12 +186,11 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     brandColor: "#EC4899",
     brandSecondary: "#BE185D",
     backgroundTheme: "anim_glitter_nails",
-    // Capa: nail polish vibrante · Fundo: file soft
-    bannerMotionUrl: M(23554),
+    // Capa: foto unhas 4K · Fundo: file soft
     backgroundMotionUrl: M(7167),
-    posterUrl: MT(23554),
     backgroundPosterUrl: MT(7167),
     still4kUrl: U4K("photo-1604654894610-df63bc536371"),
+    bannerPhotoUrl: U4K("photo-1604654894610-df63bc536371"),
   },
 ] as const;
 

@@ -89,7 +89,7 @@ export function allBackgroundThemes(): BackgroundTheme[] {
 }
 
 export function storefrontCardClass(theme: BackgroundTheme): string {
-  // Readable glass cards over photo / animated / video / GIF / dark washes
+  // Solid translucent cards (no backdrop-blur) so page motion stays sharp
   if (
     theme.kind === "photo" ||
     theme.kind === "animated" ||
@@ -97,9 +97,9 @@ export function storefrontCardClass(theme: BackgroundTheme): string {
     theme.badge === "GIF" ||
     theme.dark
   ) {
-    return "border-white/50 bg-white/95 text-zinc-900 shadow-[0_12px_40px_-24px_rgba(24,24,27,0.45)] backdrop-blur-md";
+    return "border-white/50 bg-white/95 text-zinc-900 shadow-[0_12px_40px_-24px_rgba(24,24,27,0.45)]";
   }
-  return "border-zinc-200/70 bg-white text-zinc-900 shadow-[0_12px_40px_-24px_rgba(24,24,27,0.35)]";
+  return "border-zinc-200/70 bg-white/95 text-zinc-900 shadow-[0_12px_40px_-24px_rgba(24,24,27,0.35)]";
 }
 
 export function themesGifMotionForNiche(
@@ -114,14 +114,14 @@ export function storefrontPageTextClass(theme: BackgroundTheme): string {
 
 export function storefrontHeaderClass(theme: BackgroundTheme): string {
   return theme.dark
-    ? "border-white/10 bg-black/40 text-white backdrop-blur-xl"
-    : "border-zinc-200/70 bg-white/95 text-zinc-900 backdrop-blur-md";
+    ? "border-white/10 bg-zinc-950/85 text-white"
+    : "border-zinc-200/70 bg-white/95 text-zinc-900";
 }
 
 export function storefrontFooterClass(theme: BackgroundTheme): string {
   return theme.dark
-    ? "border-white/10 bg-black/50 text-white backdrop-blur-xl"
-    : "border-zinc-200/80 bg-white/95 text-zinc-900 backdrop-blur-md";
+    ? "border-white/10 bg-zinc-950/85 text-white"
+    : "border-zinc-200/80 bg-white/95 text-zinc-900";
 }
 
 export { normalizeNiche, BY_ID };
