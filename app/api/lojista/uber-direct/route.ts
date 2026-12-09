@@ -3,10 +3,17 @@ import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
+import {
+  encryptSecret,
+  isMaskedSecretPlaceholder,
+  maskSecret,
+} from "@/lib/saas/crypto-secret";
+import { parseLalamoveMarket } from "@/lib/saas/lalamove-markets";
 import { publicUberFieldsFromStore } from "@/lib/saas/uber-direct-public";
 import {
   parseDeliveryMode,
   parseOwnFeeType,
+  syncDeliveryModeFromToggles,
   syncUberEnabledFromMode,
   type StoreDeliveryMode,
 } from "@/lib/saas/flexible-delivery";
@@ -149,25 +156,77 @@ export async function POST(request: Request) {
     }
 
     const current = storeFromSiteRow(existing as Record<string, unknown>);
+    const currentRow = existing as Record<string, unknown>;
+    const currentContent =
+      (existing.conteudo_json as Record<string, unknown> | null) || {};
 
-    let deliveryMode: StoreDeliveryMode | null = parseDeliveryMode(
-      body.delivery_mode,
-    );
-    if (!deliveryMode) {
-      // Legacy toggle → map to uber_auto / clear
-      const legacyEnabled =
-        body.uber_direct_enabled === true ||
-        body.uber_direct_enabled === "true" ||
-        body.uber_direct_enabled === 1;
-      if (body.uber_direct_enabled != null) {
-        deliveryMode = legacyEnabled ? "uber_auto" : null;
-      } else {
-        deliveryMode = parseDeliveryMode(current.delivery_mode) ||
-          (current.uber_direct_enabled ? "uber_auto" : null);
+    const readBool = (key: string, fallback: boolean): boolean => {
+      if (body[key] === true || body[key] === "true" || body[key] === 1) {
+        return true;
+      }
+      if (body[key] === false || body[key] === "false" || body[key] === 0) {
+        return false;
+      }
+      if (currentRow[key] === true || currentRow[key] === false) {
+        return Boolean(currentRow[key]);
+      }
+      if (
+        currentContent[key] === true ||
+        currentContent[key] === false ||
+        currentContent[key] === "true" ||
+        currentContent[key] === "false"
+      ) {
+        return (
+          currentContent[key] === true || currentContent[key] === "true"
+        );
+      }
+      return fallback;
+    };
+
+    const ownDeliveryEnabled = readBool("own_delivery_enabled", true);
+    const pickupEnabled = readBool("pickup_enabled", true);
+    // Uber Direct scopes pending — keep disabled unless explicit legacy mode
+    const uberComingSoon =
+      body.uber_direct_coming_soon === true ||
+      body.uber_direct_coming_soon === "true" ||
+      body.force_uber_off !== false;
+
+    let deliveryMode: StoreDeliveryMode | null = null;
+    if (
+      body.own_delivery_enabled != null ||
+      body.pickup_enabled != null ||
+      body.lalamove_enabled != null
+    ) {
+      deliveryMode = syncDeliveryModeFromToggles({
+        ownEnabled: ownDeliveryEnabled,
+        uberEnabled: false,
+      });
+    } else {
+      deliveryMode = parseDeliveryMode(body.delivery_mode);
+      if (!deliveryMode) {
+        const legacyEnabled =
+          body.uber_direct_enabled === true ||
+          body.uber_direct_enabled === "true" ||
+          body.uber_direct_enabled === 1;
+        if (body.uber_direct_enabled != null) {
+          deliveryMode = legacyEnabled ? "uber_auto" : null;
+        } else {
+          deliveryMode =
+            parseDeliveryMode(current.delivery_mode) ||
+            (current.uber_direct_enabled ? "uber_auto" : null);
+        }
+      }
+      if (uberComingSoon && deliveryMode === "uber_auto") {
+        deliveryMode = ownDeliveryEnabled ? "own_delivery" : null;
+      }
+      if (uberComingSoon && deliveryMode === "both") {
+        deliveryMode = "own_delivery";
       }
     }
 
-    const enabled = syncUberEnabledFromMode(deliveryMode);
+    const enabled = uberComingSoon
+      ? false
+      : syncUberEnabledFromMode(deliveryMode);
     const ownFeeType = parseOwnFeeType(
       body.own_delivery_fee_type ?? current.own_delivery_fee_type,
     );
@@ -175,23 +234,87 @@ export async function POST(request: Request) {
       0,
       Math.round(
         Number(
-          body.own_delivery_fixed_fee ?? current.own_delivery_fixed_fee ?? 0,
+          body.own_delivery_fixed_fee ?? current.own_delivery_fixed_fee ?? 600,
         ) || 0,
       ),
     );
-    const ownEta = Math.max(
+    const etaMin = Math.max(
       5,
       Math.min(
         240,
         Math.round(
           Number(
-            body.own_delivery_estimated_minutes ??
-              current.own_delivery_estimated_minutes ??
-              40,
-          ) || 40,
+            body.own_delivery_eta_min ??
+              currentRow.own_delivery_eta_min ??
+              currentContent.own_delivery_eta_min ??
+              30,
+          ) || 30,
         ),
       ),
     );
+    const etaMax = Math.max(
+      etaMin,
+      Math.min(
+        240,
+        Math.round(
+          Number(
+            body.own_delivery_eta_max ??
+              body.own_delivery_estimated_minutes ??
+              currentRow.own_delivery_eta_max ??
+              current.own_delivery_estimated_minutes ??
+              45,
+          ) || 45,
+        ),
+      ),
+    );
+    const ownEta = etaMax;
+    const freeThresholdCents = Math.max(
+      0,
+      Math.round(
+        Number(
+          body.own_delivery_free_threshold ??
+            currentRow.own_delivery_free_threshold ??
+            currentContent.own_delivery_free_threshold ??
+            6000,
+        ) || 0,
+      ),
+    );
+
+    const lalamoveEnabled = readBool("lalamove_enabled", false);
+    const lalamoveMarket = parseLalamoveMarket(
+      body.lalamove_market ??
+        currentRow.lalamove_market ??
+        currentContent.lalamove_market ??
+        "BR_SAO",
+    );
+    const incomingKey = String(body.lalamove_api_key ?? "").trim();
+    const incomingSecret = String(body.lalamove_api_secret ?? "").trim();
+    const existingKey = String(
+      currentRow.lalamove_api_key || currentContent.lalamove_api_key || "",
+    ).trim();
+    const existingSecret = String(
+      currentRow.lalamove_api_secret ||
+        currentContent.lalamove_api_secret ||
+        "",
+    ).trim();
+    const lalamoveApiKey =
+      !incomingKey || isMaskedSecretPlaceholder(incomingKey)
+        ? existingKey
+        : incomingKey;
+    let lalamoveApiSecret = existingSecret;
+    if (incomingSecret && !isMaskedSecretPlaceholder(incomingSecret)) {
+      lalamoveApiSecret = encryptSecret(incomingSecret);
+    }
+    const lalamoveConfigured = Boolean(lalamoveApiKey && lalamoveApiSecret);
+    if (lalamoveEnabled && !lalamoveConfigured) {
+      return NextResponse.json(
+        {
+          error:
+            "Para ativar Lalamove, informe API Key e API Secret da sua conta.",
+        },
+        { status: 400 },
+      );
+    }
 
     const pickupAddress = String(
       body.uber_pickup_address ??
@@ -214,11 +337,14 @@ export async function POST(request: Request) {
         "",
     ).trim();
 
-    if (enabled && (!pickupAddress || !pickupPhone)) {
+    if (
+      (pickupEnabled || lalamoveEnabled || ownDeliveryEnabled) &&
+      !pickupAddress
+    ) {
       return NextResponse.json(
         {
           error:
-            "Informe o Endereço de Retirada da Loja e o telefone para Entrega Automática via Uber ou Uber + Entrega Própria.",
+            "Informe o endereço da loja (CEP, rua, número, bairro, cidade, UF) para logística e retirada.",
         },
         { status: 400 },
       );
@@ -248,6 +374,16 @@ export async function POST(request: Request) {
       own_delivery_fee_type: ownFeeType,
       own_delivery_fixed_fee: ownFeeCents,
       own_delivery_estimated_minutes: ownEta,
+      own_delivery_enabled: ownDeliveryEnabled,
+      pickup_enabled: pickupEnabled,
+      own_delivery_free_threshold: freeThresholdCents,
+      own_delivery_eta_min: etaMin,
+      own_delivery_eta_max: etaMax,
+      lalamove_enabled: lalamoveEnabled && lalamoveConfigured,
+      lalamove_api_key: lalamoveApiKey ? maskSecret(lalamoveApiKey) : "",
+      lalamove_api_secret: "",
+      lalamove_market: lalamoveMarket,
+      lalamove_configured: lalamoveConfigured,
       uber_direct_enabled: enabled,
       uber_direct_mode: mode,
       uber_pickup_address: pickupAddress,
@@ -264,6 +400,15 @@ export async function POST(request: Request) {
       own_delivery_fee_type: ownFeeType,
       own_delivery_fixed_fee: ownFeeCents,
       own_delivery_estimated_minutes: ownEta,
+      own_delivery_enabled: ownDeliveryEnabled,
+      pickup_enabled: pickupEnabled,
+      own_delivery_free_threshold: freeThresholdCents,
+      own_delivery_eta_min: etaMin,
+      own_delivery_eta_max: etaMax,
+      lalamove_enabled: lalamoveEnabled && lalamoveConfigured,
+      lalamove_api_key: lalamoveApiKey || null,
+      lalamove_api_secret: lalamoveApiSecret || null,
+      lalamove_market: lalamoveMarket,
       uber_direct_enabled: enabled,
       uber_direct_mode: mode,
       uber_pickup_address: pickupAddress || null,

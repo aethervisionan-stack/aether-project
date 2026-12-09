@@ -133,16 +133,17 @@ export async function POST(request: Request) {
     let delivery_option:
       | "uber"
       | "own"
+      | "lalamove"
       | undefined =
-      rawDeliveryOption === "uber" || rawDeliveryOption === "own"
-        ? rawDeliveryOption
+      rawDeliveryOption === "uber" ||
+      rawDeliveryOption === "own" ||
+      rawDeliveryOption === "lalamove"
+        ? (rawDeliveryOption as "uber" | "own" | "lalamove")
         : undefined;
     if (fulfillment === "delivery" && !delivery_option) {
-      if (offersUberDelivery(store) && !offersOwnDelivery(store)) {
-        delivery_option = "uber";
-      } else if (offersOwnDelivery(store) && !offersUberDelivery(store)) {
+      if (offersOwnDelivery(store)) {
         delivery_option = "own";
-      } else if (canOfferUberDirectFreight(store)) {
+      } else if (offersUberDelivery(store) && canOfferUberDirectFreight(store)) {
         delivery_option = "uber";
       } else if (offersOwnDelivery(store)) {
         delivery_option = "own";
@@ -188,11 +189,18 @@ export async function POST(request: Request) {
         console.warn("[checkout/loja] uber quote refresh failed", err);
       }
     } else if (fulfillment === "delivery" && delivery_option === "own") {
-      const ownFee = getOwnDeliveryFeeBrl(store);
+      const ownFee = getOwnDeliveryFeeBrl(store, valorProdutos);
       valorFrete99 = ownFee;
       valorFreteUber = undefined;
       quote_id = undefined;
       quote_expires_at = undefined;
+      uber_fee_cents = undefined;
+      customer_fee_cents = undefined;
+    } else if (fulfillment === "delivery" && delivery_option === "lalamove") {
+      const fee = Math.max(0, Number(body.valorFreteUber ?? body.valorFrete99 ?? 0) || 0);
+      valorFrete99 = fee;
+      valorFreteUber = fee || undefined;
+      // Keep quote_id (Lalamove quotationId) for 1-click dispatch
       uber_fee_cents = undefined;
       customer_fee_cents = undefined;
     }

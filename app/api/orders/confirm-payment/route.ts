@@ -108,7 +108,8 @@ export async function POST(request: Request) {
       const existing = getSiteOrder(orderId);
       if (
         existing?.fulfillment === "delivery" &&
-        existing.delivery_option !== "own"
+        existing.delivery_option !== "own" &&
+        existing.delivery_option !== "lalamove"
       ) {
         const refreshed = await refreshUberQuoteBeforePay({
           siteId: existing.siteId,
@@ -138,15 +139,25 @@ export async function POST(request: Request) {
       if (!paid) {
         return NextResponse.json({ error: "order_not_found" }, { status: 404 });
       }
-      const uberDispatch = await triggerUberDirectDispatch(paid.id);
+      const uberDispatch =
+        paid.delivery_option === "own" || paid.delivery_option === "lalamove"
+          ? { ok: false, reason: "own_delivery" }
+          : await triggerUberDirectDispatch(paid.id);
       const ownDelivery =
         paid.delivery_option === "own" ||
+        paid.delivery_option === "lalamove" ||
         (uberDispatch as { reason?: string })?.reason === "own_delivery";
       const dispatch99 = ownDelivery
         ? {
             skipped: true,
-            reason: "own_delivery",
-            message: "Aguardando envio próprio",
+            reason:
+              paid.delivery_option === "lalamove"
+                ? "awaiting_lalamove_dispatch"
+                : "own_delivery",
+            message:
+              paid.delivery_option === "lalamove"
+                ? "Aguardando despacho Lalamove (1 clique no painel)"
+                : "Aguardando envio próprio",
           }
         : (uberDispatch as { ok?: boolean; skipped?: boolean })?.ok ||
             (uberDispatch as { delivery?: { ok?: boolean } })?.delivery?.ok
@@ -219,9 +230,11 @@ export async function POST(request: Request) {
     )
       .trim()
       .toLowerCase();
-    const delivery_option: "uber" | "own" | undefined =
-      rawDeliveryOption === "uber" || rawDeliveryOption === "own"
-        ? rawDeliveryOption
+    const delivery_option: "uber" | "own" | "lalamove" | undefined =
+      rawDeliveryOption === "uber" ||
+      rawDeliveryOption === "own" ||
+      rawDeliveryOption === "lalamove"
+        ? (rawDeliveryOption as "uber" | "own" | "lalamove")
         : undefined;
 
     let quote_id = String(body.quote_id || body.uberQuoteId || "").trim() || undefined;
@@ -235,7 +248,11 @@ export async function POST(request: Request) {
     let valorFreteUber =
       Number(body.valorFreteUber ?? body.valorFrete99 ?? 0) || 0;
 
-    if (fulfillment === "delivery" && delivery_option !== "own") {
+    if (
+      fulfillment === "delivery" &&
+      delivery_option !== "own" &&
+      delivery_option !== "lalamove"
+    ) {
       const refreshed = await refreshUberQuoteBeforePay({
         siteId,
         address,
@@ -281,27 +298,51 @@ export async function POST(request: Request) {
         delivery_option === "own"
           ? undefined
           : Number(valorFreteUber.toFixed(2)),
-      quote_id: delivery_option === "own" ? undefined : quote_id,
+      quote_id:
+        delivery_option === "own" ? undefined : quote_id,
       quote_expires_at:
-        delivery_option === "own" ? undefined : quote_expires_at,
-      uber_fee_cents: delivery_option === "own" ? undefined : uber_fee_cents,
+        delivery_option === "own" || delivery_option === "lalamove"
+          ? undefined
+          : quote_expires_at,
+      uber_fee_cents:
+        delivery_option === "own" || delivery_option === "lalamove"
+          ? undefined
+          : uber_fee_cents,
       customer_fee_cents:
-        delivery_option === "own" ? undefined : customer_fee_cents,
+        delivery_option === "own" || delivery_option === "lalamove"
+          ? undefined
+          : customer_fee_cents,
       delivery_option,
+      fulfillment_status:
+        delivery_option === "lalamove"
+          ? "awaiting_own_delivery"
+          : delivery_option === "own"
+            ? "awaiting_own_delivery"
+            : undefined,
     });
 
     // Immediate confirm (local/demo) + webhook-compatible paid state
     const paid = markSiteOrderPaid(order.id);
     const finalOrder = paid ?? order;
-    const uberDispatch = await triggerUberDirectDispatch(finalOrder.id);
+    const uberDispatch =
+      delivery_option === "lalamove" || delivery_option === "own"
+        ? { ok: false, reason: "own_delivery" }
+        : await triggerUberDirectDispatch(finalOrder.id);
     const ownDelivery =
       delivery_option === "own" ||
+      delivery_option === "lalamove" ||
       (uberDispatch as { reason?: string })?.reason === "own_delivery";
     const dispatch99 = ownDelivery
       ? {
           skipped: true,
-          reason: "own_delivery",
-          message: "Aguardando envio próprio",
+          reason:
+            delivery_option === "lalamove"
+              ? "awaiting_lalamove_dispatch"
+              : "own_delivery",
+          message:
+            delivery_option === "lalamove"
+              ? "Aguardando despacho Lalamove (1 clique no painel)"
+              : "Aguardando envio próprio",
         }
       : (uberDispatch as { ok?: boolean })?.ok
         ? { skipped: true, reason: "uber_direct" }
@@ -337,7 +378,8 @@ export async function GET(request: Request) {
     }
     if (
       existing.fulfillment === "delivery" &&
-      existing.delivery_option !== "own"
+      existing.delivery_option !== "own" &&
+      existing.delivery_option !== "lalamove"
     ) {
       const refreshed = await refreshUberQuoteBeforePay({
         siteId: existing.siteId,
@@ -358,16 +400,26 @@ export async function GET(request: Request) {
       }
     }
     const paid = markSiteOrderPaid(orderId)!;
-    const uberDispatch = await triggerUberDirectDispatch(paid.id);
+    const uberDispatch =
+      paid.delivery_option === "own" || paid.delivery_option === "lalamove"
+        ? { ok: false, reason: "own_delivery" }
+        : await triggerUberDirectDispatch(paid.id);
     let dispatch: unknown = null;
     if (
       paid.delivery_option === "own" ||
+      paid.delivery_option === "lalamove" ||
       (uberDispatch as { reason?: string })?.reason === "own_delivery"
     ) {
       dispatch = {
         skipped: true,
-        reason: "own_delivery",
-        message: "Aguardando envio próprio",
+        reason:
+          paid.delivery_option === "lalamove"
+            ? "awaiting_lalamove_dispatch"
+            : "own_delivery",
+        message:
+          paid.delivery_option === "lalamove"
+            ? "Aguardando despacho Lalamove (1 clique no painel)"
+            : "Aguardando envio próprio",
       };
     } else if (
       !(uberDispatch as { ok?: boolean })?.ok &&

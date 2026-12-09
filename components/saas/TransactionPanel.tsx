@@ -57,8 +57,12 @@ import {
 } from "@/lib/saas/niche-themes";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 import {
-  getOwnDeliveryEstimatedMinutes,
+  formatOwnDeliveryEta,
   getOwnDeliveryFeeBrl,
+  getOwnDeliveryFreeThresholdCents,
+  getStorePickupAddress,
+  isPickupEnabled,
+  offersLalamoveDelivery,
   offersOwnDelivery,
   offersUberDelivery,
   type CheckoutDeliveryOption,
@@ -70,19 +74,27 @@ import { MediaPlaceholder } from "@/components/saas/layouts/placeholders";
 
 const FRETE_FALLBACK_BRL = 12.9;
 
+/** Uber Direct Em breve — only show if merchant still has legacy uber mode on. */
 function canShowUberFreight(content: ConteudoSite): boolean {
   if (!offersUberDelivery(content) && !content.uber_direct_enabled) {
     return false;
   }
   if (content.delivery_mode === "own_delivery") return false;
-  if (content.uber_direct_mode === "demo") return true;
-  return Boolean(
-    content.uber_pickup_address?.trim() && content.uber_pickup_phone?.trim(),
-  );
+  if (content.uber_direct_mode === "demo" && content.is_previa) return true;
+  // Production Uber scopes pending — hide from live checkout
+  return false;
 }
 
 function canShowOwnFreight(content: ConteudoSite): boolean {
   return offersOwnDelivery(content);
+}
+
+function canShowLalamoveFreight(content: ConteudoSite): boolean {
+  return offersLalamoveDelivery(content);
+}
+
+function canShowPickup(content: ConteudoSite): boolean {
+  return isPickupEnabled(content);
 }
 
 type CartLine = {
@@ -139,7 +151,12 @@ export function TransactionPanel({
     site.imagens_urls?.[0] ||
     undefined;
   const heroVideoUrl = String(content.hero_video_url || "").trim();
-  const freeDeliveryMin = freeDeliveryMinForNiche(content.nicho);
+  const storeFreeThresholdBrl =
+    getOwnDeliveryFreeThresholdCents(content) / 100;
+  const freeDeliveryMin =
+    storeFreeThresholdBrl > 0
+      ? storeFreeThresholdBrl
+      : freeDeliveryMinForNiche(content.nicho);
 
   const categoryTabs = useMemo(() => {
     const ownerOrder = (content.categoriasOrdem || []).filter(Boolean);
@@ -162,8 +179,9 @@ export function TransactionPanel({
     Boolean(heroVideoUrl) &&
     isMediaVideoUrl(heroVideoUrl) &&
     !heroVideoFailed;
+  const pickupOk = canShowPickup(content);
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">(
-    "delivery",
+    () => "delivery",
   );
   const [customerName, setCustomerName] = useState("");
   const [address, setAddress] = useState("");
@@ -191,15 +209,25 @@ export function TransactionPanel({
   const [uberTrackingUrl, setUberTrackingUrl] = useState<string | null>(null);
   const uberEnabled = canShowUberFreight(content);
   const ownEnabled = canShowOwnFreight(content);
+  const lalamoveEnabled = canShowLalamoveFreight(content);
+  const storeAddress = getStorePickupAddress(content);
   const [deliveryOption, setDeliveryOption] =
     useState<CheckoutDeliveryOption>(() =>
-      uberEnabled ? "uber" : ownEnabled ? "own" : "uber",
+      ownEnabled ? "own" : lalamoveEnabled ? "lalamove" : uberEnabled ? "uber" : "own",
     );
+  const [lalamoveFee, setLalamoveFee] = useState<number | null>(null);
+  const [lalamoveQuoteId, setLalamoveQuoteId] = useState<string | null>(null);
+  const [lalamoveQuoteBusy, setLalamoveQuoteBusy] = useState(false);
 
   useEffect(() => {
-    if (uberEnabled && !ownEnabled) setDeliveryOption("uber");
-    else if (ownEnabled && !uberEnabled) setDeliveryOption("own");
-  }, [uberEnabled, ownEnabled]);
+    if (ownEnabled) setDeliveryOption("own");
+    else if (lalamoveEnabled) setDeliveryOption("lalamove");
+    else if (uberEnabled) setDeliveryOption("uber");
+  }, [uberEnabled, ownEnabled, lalamoveEnabled]);
+
+  useEffect(() => {
+    if (!pickupOk && fulfillment === "pickup") setFulfillment("delivery");
+  }, [pickupOk, fulfillment]);
 
   const [svc, setSvc] = useState(content.servicos[0]?.titulo || "");
   const [day, setDay] = useState(() => {
@@ -387,9 +415,73 @@ export function TransactionPanel({
     valorProdutos,
   ]);
 
-  const freteGratisUnlocked = valorProdutos >= freeDeliveryMin;
-  const ownFeeBrl = getOwnDeliveryFeeBrl(content);
-  const ownEtaMinutes = getOwnDeliveryEstimatedMinutes(content);
+  const freteGratisUnlocked =
+    deliveryOption === "own" && valorProdutos >= freeDeliveryMin;
+  const ownFeeBrl = getOwnDeliveryFeeBrl(content, valorProdutos);
+  const ownEtaLabel = formatOwnDeliveryEta(content);
+
+  useEffect(() => {
+    if (
+      !lalamoveEnabled ||
+      fulfillment !== "delivery" ||
+      deliveryOption !== "lalamove"
+    ) {
+      setLalamoveFee(null);
+      setLalamoveQuoteId(null);
+      return;
+    }
+    const addr = address.trim();
+    if (addr.length < 8 || !storeAddress) {
+      setLalamoveFee(null);
+      setLalamoveQuoteId(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        setLalamoveQuoteBusy(true);
+        try {
+          const res = await fetch("/api/entregas/lalamove", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "quote",
+              siteId: site.id,
+              pickupAddress: storeAddress,
+              dropoffAddress: addr,
+            }),
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            fee?: number;
+            quotationId?: string;
+            quote_id?: string;
+          };
+          if (cancelled) return;
+          if (data.ok && typeof data.fee === "number") {
+            setLalamoveFee(data.fee);
+            setLalamoveQuoteId(data.quotationId || data.quote_id || null);
+          }
+        } catch {
+          if (!cancelled) setLalamoveFee(FRETE_FALLBACK_BRL);
+        } finally {
+          if (!cancelled) setLalamoveQuoteBusy(false);
+        }
+      })();
+    }, 450);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    address,
+    lalamoveEnabled,
+    fulfillment,
+    deliveryOption,
+    site.id,
+    storeAddress,
+  ]);
+
   const valorFreteUber =
     uberEnabled &&
     deliveryOption === "uber" &&
@@ -404,24 +496,35 @@ export function TransactionPanel({
     ownEnabled &&
     deliveryOption === "own" &&
     fulfillment === "delivery" &&
-    valorProdutos > 0 &&
-    !freteGratisUnlocked
+    valorProdutos > 0
       ? ownFeeBrl
+      : 0;
+  const valorFreteLalamove =
+    lalamoveEnabled &&
+    deliveryOption === "lalamove" &&
+    fulfillment === "delivery" &&
+    valorProdutos > 0
+      ? lalamoveFee != null
+        ? lalamoveFee
+        : FRETE_FALLBACK_BRL
       : 0;
   const valorFrete99 =
     !uberEnabled &&
     !ownEnabled &&
+    !lalamoveEnabled &&
     fulfillment === "delivery" &&
     valorProdutos > 0 &&
     !freteGratisUnlocked
       ? FRETE_FALLBACK_BRL
       : 0;
   const valorFrete =
-    valorFreteUber > 0
-      ? valorFreteUber
-      : valorFreteOwn > 0 || (ownEnabled && deliveryOption === "own")
-        ? valorFreteOwn
-        : valorFrete99;
+    deliveryOption === "lalamove" && lalamoveEnabled
+      ? valorFreteLalamove
+      : deliveryOption === "uber" && uberEnabled
+        ? valorFreteUber
+        : deliveryOption === "own" && ownEnabled
+          ? valorFreteOwn
+          : valorFrete99;
   const total = Number(
     (
       (Number.isFinite(valorProdutos) ? valorProdutos : 0) +
@@ -571,19 +674,30 @@ export function TransactionPanel({
           notes,
           valorProdutos,
           valorFrete99: valorFrete,
-          valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
+          valorFreteUber:
+            valorFreteUber > 0
+              ? valorFreteUber
+              : valorFreteLalamove > 0
+                ? valorFreteLalamove
+                : undefined,
           delivery_option:
             fulfillment === "delivery"
               ? deliveryOption === "uber" && uberEnabled
                 ? "uber"
-                : ownEnabled
-                  ? "own"
-                  : undefined
+                : deliveryOption === "lalamove" && lalamoveEnabled
+                  ? "lalamove"
+                  : ownEnabled
+                    ? "own"
+                    : undefined
               : undefined,
           uberQuoteId:
             deliveryOption === "uber" ? uberQuoteId || undefined : undefined,
           quote_id:
-            deliveryOption === "uber" ? uberQuoteId || undefined : undefined,
+            deliveryOption === "uber"
+              ? uberQuoteId || undefined
+              : deliveryOption === "lalamove"
+                ? lalamoveQuoteId || undefined
+                : undefined,
           quote_expires_at:
             deliveryOption === "uber"
               ? uberQuoteExpiresAt || undefined
@@ -680,17 +794,28 @@ export function TransactionPanel({
           total,
           valorProdutos,
           valorFrete99: valorFrete,
-          valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
+          valorFreteUber:
+            valorFreteUber > 0
+              ? valorFreteUber
+              : valorFreteLalamove > 0
+                ? valorFreteLalamove
+                : undefined,
           delivery_option:
             fulfillment === "delivery"
               ? deliveryOption === "uber" && uberEnabled
                 ? "uber"
-                : ownEnabled
-                  ? "own"
-                  : undefined
+                : deliveryOption === "lalamove" && lalamoveEnabled
+                  ? "lalamove"
+                  : ownEnabled
+                    ? "own"
+                    : undefined
               : undefined,
           quote_id:
-            deliveryOption === "uber" ? uberQuoteId || undefined : undefined,
+            deliveryOption === "uber"
+              ? uberQuoteId || undefined
+              : deliveryOption === "lalamove"
+                ? lalamoveQuoteId || undefined
+                : undefined,
           quote_expires_at:
             deliveryOption === "uber"
               ? uberQuoteExpiresAt || undefined
@@ -1494,7 +1619,12 @@ export function TransactionPanel({
               ) : (
                 <div className="grid gap-2 pt-2">
                   <div className="inline-flex rounded-full border border-slate-200 p-1">
-                    {(["delivery", "pickup"] as const).map((mode) => (
+                    {(
+                      [
+                        "delivery",
+                        ...(pickupOk ? (["pickup"] as const) : []),
+                      ] as const
+                    ).map((mode) => (
                       <button
                         key={mode}
                         type="button"
@@ -1515,6 +1645,14 @@ export function TransactionPanel({
                     placeholder="Seu nome"
                     className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
+                  {fulfillment === "pickup" && storeAddress ? (
+                    <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+                      Retire em: <strong>{storeAddress}</strong>
+                      {content.uber_pickup_phone
+                        ? ` · ${content.uber_pickup_phone}`
+                        : ""}
+                    </p>
+                  ) : null}
                   {fulfillment === "delivery" && (
                     <input
                       value={address}
@@ -1524,18 +1662,12 @@ export function TransactionPanel({
                     />
                   )}
                   {fulfillment === "delivery" &&
-                    (uberEnabled || ownEnabled) && (
+                    (ownEnabled || lalamoveEnabled || uberEnabled) && (
                       <div className="grid gap-2">
                         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
                           Opção de entrega
                         </p>
-                        <div
-                          className={`grid gap-2 ${
-                            uberEnabled && ownEnabled
-                              ? "grid-cols-1 sm:grid-cols-2"
-                              : "grid-cols-1"
-                          }`}
-                        >
+                        <div className="grid gap-2 grid-cols-1">
                           {ownEnabled ? (
                             <button
                               type="button"
@@ -1547,13 +1679,38 @@ export function TransactionPanel({
                               }`}
                             >
                               <p className="text-xs font-semibold text-slate-900">
-                                Entrega da loja
+                                Entrega da loja / Motoboy
                               </p>
                               <p className="mt-0.5 text-[11px] text-slate-500">
                                 {ownFeeBrl > 0
                                   ? formatBRL(ownFeeBrl)
                                   : "Grátis"}{" "}
-                                · ~{ownEtaMinutes} min
+                                · ~{ownEtaLabel}
+                              </p>
+                            </button>
+                          ) : null}
+                          {lalamoveEnabled ? (
+                            <button
+                              type="button"
+                              onClick={() => setDeliveryOption("lalamove")}
+                              className={`rounded-xl border px-3 py-2.5 text-left ${
+                                deliveryOption === "lalamove"
+                                  ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900"
+                                  : "border-slate-200"
+                              }`}
+                            >
+                              <p className="text-xs font-semibold text-slate-900">
+                                Lalamove
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-slate-500">
+                                {lalamoveQuoteBusy
+                                  ? "Calculando frete…"
+                                  : valorFreteLalamove > 0
+                                    ? formatBRL(valorFreteLalamove)
+                                    : address.trim().length < 8
+                                      ? "Informe o endereço"
+                                      : formatBRL(FRETE_FALLBACK_BRL)}{" "}
+                                · cotação real
                               </p>
                             </button>
                           ) : null}
@@ -1690,9 +1847,13 @@ export function TransactionPanel({
                       ? uberQuoteBusy
                         ? "Cálculo Automático…"
                         : "Entrega Automática via Uber"
-                      : deliveryOption === "own" && ownEnabled
-                        ? `Entrega da loja (~${ownEtaMinutes} min)`
-                        : "Frete 99"}
+                      : deliveryOption === "lalamove" && lalamoveEnabled
+                        ? lalamoveQuoteBusy
+                          ? "Cotação Lalamove…"
+                          : "Frete Lalamove"
+                        : deliveryOption === "own" && ownEnabled
+                          ? `Entrega da loja (~${ownEtaLabel})`
+                          : "Frete"}
                   </span>
                   <span>
                     {valorFrete > 0 ? formatBRL(valorFrete) : "Grátis"}

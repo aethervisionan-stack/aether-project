@@ -236,6 +236,20 @@ export type ConteudoSite = {
   /** Own delivery fixed fee in cents */
   own_delivery_fixed_fee: number;
   own_delivery_estimated_minutes: number;
+  /** Independent launch toggles */
+  own_delivery_enabled: boolean;
+  pickup_enabled: boolean;
+  /** Free own-delivery threshold in cents (e.g. 6000 = R$60) */
+  own_delivery_free_threshold: number;
+  own_delivery_eta_min: number;
+  own_delivery_eta_max: number;
+  lalamove_enabled: boolean;
+  /** Masked or empty on frontend */
+  lalamove_api_key: string;
+  lalamove_api_secret: string;
+  lalamove_market: string;
+  /** True when credentials exist (never expose secret) */
+  lalamove_configured: boolean;
 };
 
 export type SiteRecord = {
@@ -274,6 +288,15 @@ export type SiteRecord = {
   own_delivery_fee_type?: "fixed" | "by_neighborhood" | "free" | null;
   own_delivery_fixed_fee?: number | null;
   own_delivery_estimated_minutes?: number | null;
+  own_delivery_enabled?: boolean | null;
+  pickup_enabled?: boolean | null;
+  own_delivery_free_threshold?: number | null;
+  own_delivery_eta_min?: number | null;
+  own_delivery_eta_max?: number | null;
+  lalamove_enabled?: boolean | null;
+  lalamove_api_key?: string | null;
+  lalamove_api_secret?: string | null;
+  lalamove_market?: string | null;
   /** Top-level Pix columns (see 20260407_sites_pix_direto) */
   pix_tipo?: string | null;
   pix_chave?: string | null;
@@ -961,6 +984,96 @@ export function withContentDefaults(
       );
       if (!Number.isFinite(n) || n <= 0) return 40;
       return Math.max(5, Math.min(240, Math.round(n)));
+    })(),
+    own_delivery_enabled: (() => {
+      const v = (raw as { own_delivery_enabled?: unknown } | null | undefined)
+        ?.own_delivery_enabled;
+      if (v === false || v === "false" || v === 0) return false;
+      if (v === true || v === "true" || v === 1) return true;
+      const mode = String(
+        (raw as { delivery_mode?: unknown } | null | undefined)?.delivery_mode ||
+          "",
+      )
+        .trim()
+        .toLowerCase();
+      if (mode === "uber_auto") return false;
+      return true;
+    })(),
+    pickup_enabled: (() => {
+      const v = (raw as { pickup_enabled?: unknown } | null | undefined)
+        ?.pickup_enabled;
+      if (v === false || v === "false" || v === 0) return false;
+      return true;
+    })(),
+    own_delivery_free_threshold: (() => {
+      const n = Number(
+        (
+          raw as { own_delivery_free_threshold?: unknown } | null | undefined
+        )?.own_delivery_free_threshold,
+      );
+      if (!Number.isFinite(n) || n < 0) return 6000;
+      return Math.round(n);
+    })(),
+    own_delivery_eta_min: (() => {
+      const n = Number(
+        (raw as { own_delivery_eta_min?: unknown } | null | undefined)
+          ?.own_delivery_eta_min,
+      );
+      if (!Number.isFinite(n) || n <= 0) return 30;
+      return Math.max(5, Math.min(240, Math.round(n)));
+    })(),
+    own_delivery_eta_max: (() => {
+      const n = Number(
+        (raw as { own_delivery_eta_max?: unknown } | null | undefined)
+          ?.own_delivery_eta_max,
+      );
+      if (!Number.isFinite(n) || n <= 0) {
+        const legacy = Number(
+          (
+            raw as {
+              own_delivery_estimated_minutes?: unknown;
+            } | null | undefined
+          )?.own_delivery_estimated_minutes,
+        );
+        if (Number.isFinite(legacy) && legacy > 0) {
+          return Math.max(5, Math.min(240, Math.round(legacy)));
+        }
+        return 45;
+      }
+      return Math.max(5, Math.min(240, Math.round(n)));
+    })(),
+    lalamove_enabled: (() => {
+      const v = (raw as { lalamove_enabled?: unknown } | null | undefined)
+        ?.lalamove_enabled;
+      return v === true || v === "true" || v === 1;
+    })(),
+    lalamove_api_key: String(
+      (raw as { lalamove_api_key?: unknown } | null | undefined)
+        ?.lalamove_api_key || "",
+    ).trim(),
+    lalamove_api_secret: "",
+    lalamove_market: (() => {
+      const v = String(
+        (raw as { lalamove_market?: unknown } | null | undefined)
+          ?.lalamove_market || "BR_SAO",
+      )
+        .trim()
+        .toUpperCase();
+      return v || "BR_SAO";
+    })(),
+    lalamove_configured: (() => {
+      const flag = (raw as { lalamove_configured?: unknown } | null | undefined)
+        ?.lalamove_configured;
+      if (flag === true || flag === "true" || flag === 1) return true;
+      const key = String(
+        (raw as { lalamove_api_key?: unknown } | null | undefined)
+          ?.lalamove_api_key || "",
+      ).trim();
+      const secret = String(
+        (raw as { lalamove_api_secret?: unknown } | null | undefined)
+          ?.lalamove_api_secret || "",
+      ).trim();
+      return Boolean(key && secret);
     })(),
   };
 }

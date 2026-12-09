@@ -23,6 +23,7 @@ import {
   PersonalizarVisual,
   type EditStudioTab,
 } from "@/components/saas/PersonalizarVisual";
+import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
@@ -1195,54 +1196,93 @@ export function PainelGerenciarClient() {
         </section>
 
         {isLoja ? (
-          <UberDirectSettingsPanel
-            siteId={site.id}
-            content={content}
-            storeName={site.nome_empresa}
-            onSaved={(uber) => {
-              setSite((prev) => {
-                if (!prev) return prev;
-                const nextContent = withContentDefaults(
-                  {
-                    ...prev.conteudo_json,
+          <>
+            <UberDirectSettingsPanel
+              siteId={site.id}
+              content={content}
+              storeName={site.nome_empresa}
+              onSaved={(uber) => {
+                setSite((prev) => {
+                  if (!prev) return prev;
+                  const modeResolved:
+                    | "uber_auto"
+                    | "own_delivery"
+                    | "both"
+                    | null =
+                    uber.delivery_mode === "uber_auto" ||
+                    uber.delivery_mode === "own_delivery" ||
+                    uber.delivery_mode === "both"
+                      ? uber.delivery_mode
+                      : null;
+                  const nextContent = withContentDefaults(
+                    {
+                      ...prev.conteudo_json,
+                      uber_direct_enabled: uber.uber_direct_enabled,
+                      uber_direct_mode: uber.uber_direct_mode,
+                      uber_pickup_address: uber.uber_pickup_address,
+                      uber_pickup_phone: uber.uber_pickup_phone,
+                      uber_pickup_name: uber.uber_pickup_name,
+                      delivery_mode: modeResolved || "",
+                      own_delivery_fee_type:
+                        uber.own_delivery_fee_type || "fixed",
+                      own_delivery_fixed_fee: uber.own_delivery_fixed_fee || 0,
+                      own_delivery_estimated_minutes:
+                        uber.own_delivery_estimated_minutes || 40,
+                      own_delivery_enabled:
+                        uber.own_delivery_enabled !== false,
+                      pickup_enabled: uber.pickup_enabled !== false,
+                      own_delivery_free_threshold:
+                        uber.own_delivery_free_threshold || 6000,
+                      own_delivery_eta_min: uber.own_delivery_eta_min || 30,
+                      own_delivery_eta_max: uber.own_delivery_eta_max || 45,
+                      lalamove_enabled: Boolean(uber.lalamove_enabled),
+                      lalamove_api_key: uber.lalamove_api_key || "",
+                      lalamove_api_secret: "",
+                      lalamove_market: uber.lalamove_market || "BR_SAO",
+                      lalamove_configured: Boolean(uber.lalamove_configured),
+                      uber_customer_id: "",
+                      uber_client_id: "",
+                      uber_client_secret: "",
+                    },
+                    { cidade: prev.cidade, estilo: prev.estilo },
+                  );
+                  const next: typeof prev = {
+                    ...prev,
+                    conteudo_json: nextContent,
                     uber_direct_enabled: uber.uber_direct_enabled,
                     uber_direct_mode: uber.uber_direct_mode,
                     uber_pickup_address: uber.uber_pickup_address,
                     uber_pickup_phone: uber.uber_pickup_phone,
                     uber_pickup_name: uber.uber_pickup_name,
-                    delivery_mode: uber.delivery_mode || "",
+                    delivery_mode: modeResolved,
                     own_delivery_fee_type:
                       uber.own_delivery_fee_type || "fixed",
                     own_delivery_fixed_fee: uber.own_delivery_fixed_fee || 0,
                     own_delivery_estimated_minutes:
                       uber.own_delivery_estimated_minutes || 40,
-                    uber_customer_id: "",
-                    uber_client_id: "",
-                    uber_client_secret: "",
-                  },
-                  { cidade: prev.cidade, estilo: prev.estilo },
-                );
-                const next = {
-                  ...prev,
-                  conteudo_json: nextContent,
-                  uber_direct_enabled: uber.uber_direct_enabled,
-                  uber_direct_mode: uber.uber_direct_mode,
-                  uber_pickup_address: uber.uber_pickup_address,
-                  uber_pickup_phone: uber.uber_pickup_phone,
-                  uber_pickup_name: uber.uber_pickup_name,
-                  delivery_mode: uber.delivery_mode || null,
-                  own_delivery_fee_type: uber.own_delivery_fee_type || "fixed",
-                  own_delivery_fixed_fee: uber.own_delivery_fixed_fee || 0,
-                  own_delivery_estimated_minutes:
-                    uber.own_delivery_estimated_minutes || 40,
-                };
-                setSites((list) =>
-                  list.map((s) => (s.id === next.id ? next : s)),
-                );
-                return next;
-              });
-            }}
-          />
+                    own_delivery_enabled: uber.own_delivery_enabled !== false,
+                    pickup_enabled: uber.pickup_enabled !== false,
+                    own_delivery_free_threshold:
+                      uber.own_delivery_free_threshold || 6000,
+                    own_delivery_eta_min: uber.own_delivery_eta_min || 30,
+                    own_delivery_eta_max: uber.own_delivery_eta_max || 45,
+                    lalamove_enabled: Boolean(uber.lalamove_enabled),
+                    lalamove_market: uber.lalamove_market || "BR_SAO",
+                  };
+                  setSites((list) =>
+                    list.map((s) => (s.id === next.id ? next : s)),
+                  );
+                  return next;
+                });
+              }}
+            />
+            <PedidosEntregaPanel
+              siteId={site.id}
+              lalamoveReady={Boolean(
+                content.lalamove_enabled && content.lalamove_configured,
+              )}
+            />
+          </>
         ) : null}
 
         {/* Google da cidade — discreet, always-on notice */}
