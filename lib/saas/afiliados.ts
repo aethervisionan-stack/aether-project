@@ -53,6 +53,78 @@ export const BONUS_INDICACAO_CENTAVOS = 1_500;
 export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
 
 /**
+ * Legal hold before recurring commission enters withdrawable balance.
+ * CDC Art. 49 — direito de arrependimento (7 dias).
+ */
+export const COMISSAO_GARANTIA_DIAS = 7;
+
+/** Exact CDC Art. 49 text (Lei 8.078/90) — wallet / painel parceiro. */
+export const CDC_ART_49_TEXTO =
+  "Art. 49. O consumidor pode desistir do contrato, no prazo de 7 dias a contar de sua assinatura ou do ato de recebimento do produto ou serviço, sempre que a contratação de fornecimento de produtos e serviços ocorrer fora do estabelecimento comercial, especialmente por telefone ou a domicílio.";
+
+export const CDC_ART_49_PARAGRAFO_UNICO =
+  "Parágrafo único. Se o consumidor exercitar o direito de arrependimento previsto neste artigo, os valores eventualmente pagos, a qualquer título, durante o prazo de reflexão, serão devolvidos, de imediato, monetariamente atualizados.";
+
+/** Partner-facing explanation tying the hold to Art. 49. */
+export const CDC_ART_49_EXPLICACAO_SAQUE =
+  "Por isso, comissões recorrentes ficam em liberação por 7 dias (CDC Art. 49) antes de entrar no saldo disponível para saque.";
+
+export function availableAtFromCreatedAt(
+  createdAt: string | Date | null | undefined,
+  dias = COMISSAO_GARANTIA_DIAS,
+): Date {
+  const base =
+    createdAt instanceof Date
+      ? new Date(createdAt.getTime())
+      : new Date(createdAt || Date.now());
+  if (Number.isNaN(base.getTime())) {
+    const fallback = new Date();
+    fallback.setUTCDate(fallback.getUTCDate() + dias);
+    return fallback;
+  }
+  const out = new Date(base.getTime());
+  out.setUTCDate(out.getUTCDate() + dias);
+  return out;
+}
+
+export function isComissaoDisponivelParaSaque(
+  availableAt: string | Date | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!availableAt) return false;
+  const at =
+    availableAt instanceof Date ? availableAt : new Date(availableAt);
+  if (Number.isNaN(at.getTime())) return false;
+  return at.getTime() <= now.getTime();
+}
+
+/** Countdown label for history badges (pt-BR). */
+export function formatGarantiaCountdown(
+  availableAt: string | Date | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!availableAt) return "Em liberação";
+  const at =
+    availableAt instanceof Date ? availableAt : new Date(availableAt);
+  if (Number.isNaN(at.getTime())) return "Em liberação";
+  const ms = at.getTime() - now.getTime();
+  if (ms <= 0) return "Disponível";
+  const totalMin = Math.ceil(ms / 60_000);
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  const mins = totalMin % 60;
+  if (days > 0) {
+    return hours > 0
+      ? `Libera em ${days}d ${hours}h`
+      : `Libera em ${days} dia${days === 1 ? "" : "s"}`;
+  }
+  if (hours > 0) {
+    return mins > 0 ? `Libera em ${hours}h ${mins}min` : `Libera em ${hours}h`;
+  }
+  return `Libera em ${Math.max(1, mins)}min`;
+}
+
+/**
  * Recurring subscription is ALWAYS R$ 70,00 / month.
  * Split: R$ 50 platform + R$ 20 eternal affiliate.
  * Affiliate cannot change monthly price — only the setup (implantação) fee.
@@ -842,9 +914,34 @@ export type PixTipo = "cpf" | "email" | "telefone" | "aleatoria";
 
 export type ComissaoStatus =
   | "pendente"
+  | "pendente_garantia"
   | "liberado"
   | "solicitado"
   | "pago";
+
+export type PartnerCommissionStatus =
+  | "pendente_garantia"
+  | "liberado"
+  | "solicitado"
+  | "pago"
+  | "cancelado";
+
+export type PartnerCommissionHistoryItem = {
+  id: string;
+  invoice_id: string;
+  ref_code: string;
+  site_id: string;
+  valor_centavos: number;
+  status: PartnerCommissionStatus;
+  created_at?: string;
+  available_at?: string;
+  /** True when available_at <= now (withdrawable if still liberado/pendente_garantia). */
+  disponivel: boolean;
+  /** Badge label: countdown or "Disponível". */
+  badge_label: string;
+  /** amber = em liberação; emerald = disponível. */
+  badge_tone: "amber" | "emerald" | "blue" | "slate";
+};
 
 export type ExtratoRedeEntry = {
   tipo: "bonus_indicacao" | "saque_rede" | string;
@@ -1100,11 +1197,30 @@ export function parseComissaoStatus(raw: unknown): ComissaoStatus {
     v === "liberado" ||
     v === "solicitado" ||
     v === "pago" ||
-    v === "pendente"
+    v === "pendente" ||
+    v === "pendente_garantia"
   ) {
     return v;
   }
   return "pendente";
+}
+
+export function parsePartnerCommissionStatus(
+  raw: unknown,
+): PartnerCommissionStatus {
+  const v = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (
+    v === "pendente_garantia" ||
+    v === "liberado" ||
+    v === "solicitado" ||
+    v === "pago" ||
+    v === "cancelado"
+  ) {
+    return v;
+  }
+  return "pendente_garantia";
 }
 
 /** Browser: read affiliate ref from localStorage, then cookie. */

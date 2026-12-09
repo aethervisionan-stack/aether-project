@@ -34,7 +34,16 @@ Resgates: **Resgatar Prêmio** → `/api/afiliados/vip-resgatar` (persiste em `a
 2. `AfiliadoRefCapture` grava `afiliado_ref` em **localStorage** + **cookie 30 dias**.
 3. Ao criar site na home, `SiteGeneratorForm` envia `afiliado_ref` → `/api/generate-site` persiste em `sites.conteudo_json`.
 4. `/api/stripe/checkout` lê o ref do site (ou body), aplica preço dinâmico e metadados Stripe (`ref_code` + `afiliado_ref` na Session **e** em `subscription_data.metadata`, `comissao` / `comissao_afiliado`).
-5. Webhook `/api/webhooks/stripe` + `/api/stripe/verify-session` ativam o site e marcam `comissao_status: "liberado"`. Renovações (`invoice.paid` / `subscription_cycle`) creditam R$ 20 em `partner_commissions`.
+5. Webhook `/api/webhooks/stripe` + `/api/stripe/verify-session` ativam o site e marcam `comissao_status: "liberado"`. Renovações (`invoice.paid` / `subscription_cycle`) creditam R$ 20 em `partner_commissions` com status `pendente_garantia` e `available_at = created_at + 7 dias` (CDC Art. 49). Só entram no **saldo disponível** (e no `POST /api/afiliados/saque`) após a trava; até lá ficam em **em liberação**.
+
+## Trava legal 7 dias (CDC Art. 49)
+
+Migration: `supabase/migrations/20260408_partner_commissions_garantia_7d.sql`  
+Dashboard paste: ver `docs/20260408_partner_commissions_garantia_7d.md` (e cópia SQL em `docs/20260408_partner_commissions_garantia_7d.sql`).
+
+- Crédito: `status = pendente_garantia`, `available_at = created_at + 7 days`
+- Carteira: **Disponível** vs **Em liberação**; badges âmbar (countdown) / verde (disponível)
+- Saque: apenas valor ≤ saldo disponível (hold fora do saque)
 
 ## Painel `/parceiros` — Vitrine Partners (Apple)
 

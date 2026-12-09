@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
+  CDC_ART_49_EXPLICACAO_SAQUE,
+  CDC_ART_49_PARAGRAFO_UNICO,
+  CDC_ART_49_TEXTO,
+  COMISSAO_GARANTIA_DIAS,
   COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
   VIP_BONUS_CENTAVOS,
   buildVipProgresso,
@@ -20,8 +24,10 @@ import {
   ensureAfiliadoForUser,
   listClientesDoAfiliado,
   listConvidadosDoAfiliado,
+  listHistoricoComissoesRecorrentes,
   listSaquesDoAfiliado,
   loadVipResgates,
+  sumComissoesRecorrentesEmLiberacao,
   sumComissoesRecorrentesLiberadas,
   updateAfiliadoPerfil,
 } from "@/lib/saas/afiliados-server";
@@ -155,8 +161,16 @@ export async function GET(req: Request) {
     const comissoesRecorrentesCentavos = tableReady
       ? await sumComissoesRecorrentesLiberadas(afiliado.codigo)
       : 0;
-    const saldoCentavos =
+    const comissoesEmLiberacaoCentavos = tableReady
+      ? await sumComissoesRecorrentesEmLiberacao(afiliado.codigo)
+      : 0;
+    const historicoComissoes = tableReady
+      ? await listHistoricoComissoesRecorrentes(afiliado.codigo)
+      : [];
+    // Withdrawable only — never include CDC hold (em liberação).
+    const saldoDisponivelCentavos =
       saldoComissoes + comissoesRecorrentesCentavos + ganhosRedeCentavos;
+    const saldoCentavos = saldoDisponivelCentavos;
     const solicitadoCentavos = vendasAtivadas
       .filter((c) => c.comissao_status === "solicitado")
       .reduce((sum, c) => sum + (c.comissao_centavos || comissaoAtual), 0);
@@ -208,6 +222,16 @@ export async function GET(req: Request) {
         redeFaturamentoCentavos,
         saldoCentavos,
         saldoLabel: formatBRLFromCentavos(saldoCentavos),
+        saldoDisponivelCentavos,
+        saldoDisponivelLabel: formatBRLFromCentavos(saldoDisponivelCentavos),
+        saldoEmLiberacaoCentavos: comissoesEmLiberacaoCentavos,
+        saldoEmLiberacaoLabel: formatBRLFromCentavos(
+          comissoesEmLiberacaoCentavos,
+        ),
+        garantiaDias: COMISSAO_GARANTIA_DIAS,
+        cdcArt49Texto: CDC_ART_49_TEXTO,
+        cdcArt49ParagrafoUnico: CDC_ART_49_PARAGRAFO_UNICO,
+        cdcArt49Explicacao: CDC_ART_49_EXPLICACAO_SAQUE,
         solicitadoCentavos,
         solicitadoLabel: formatBRLFromCentavos(solicitadoCentavos),
         comissaoPorVendaCentavos: comissaoAtual,
@@ -220,9 +244,14 @@ export async function GET(req: Request) {
         comissoesRecorrentesLabel: formatBRLFromCentavos(
           comissoesRecorrentesCentavos,
         ),
+        comissoesEmLiberacaoCentavos,
+        comissoesEmLiberacaoLabel: formatBRLFromCentavos(
+          comissoesEmLiberacaoCentavos,
+        ),
         ganhosRedeCentavos,
         ganhosRedeLabel: formatBRLFromCentavos(ganhosRedeCentavos),
       },
+      historicoComissoes,
       rede: {
         convidados: rede.convidados,
         parceirosConvidados: rede.convidados.length,

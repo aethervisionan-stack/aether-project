@@ -66,6 +66,10 @@ const HunterGlobalMap = dynamic(
 import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
+  CDC_ART_49_EXPLICACAO_SAQUE,
+  CDC_ART_49_PARAGRAFO_UNICO,
+  CDC_ART_49_TEXTO,
+  COMISSAO_GARANTIA_DIAS,
   COMISSAO_MENSAL_RECORRENTE_REAIS,
   displayNomeAfiliado,
   formatAffiliatePricingWhatsApp,
@@ -91,6 +95,7 @@ import {
   type AfiliadoRecord,
   type AfiliadoSaqueRecord,
   type ExtratoRedeEntry,
+  type PartnerCommissionHistoryItem,
   type PixTipo,
   type RankingAfiliadoRow,
   type VipNivel,
@@ -174,6 +179,14 @@ type Stats = {
   faturamentoTotalLabel?: string;
   saldoCentavos: number;
   saldoLabel: string;
+  saldoDisponivelCentavos?: number;
+  saldoDisponivelLabel?: string;
+  saldoEmLiberacaoCentavos?: number;
+  saldoEmLiberacaoLabel?: string;
+  garantiaDias?: number;
+  cdcArt49Texto?: string;
+  cdcArt49ParagrafoUnico?: string;
+  cdcArt49Explicacao?: string;
   solicitadoCentavos: number;
   solicitadoLabel: string;
   comissaoPorVendaCentavos: number;
@@ -223,6 +236,7 @@ type MePayload = {
   clientes: AfiliadoClienteRow[];
   previas?: PreviaListItem[];
   saques: AfiliadoSaqueRecord[];
+  historicoComissoes?: PartnerCommissionHistoryItem[];
   error?: string;
 };
 
@@ -553,10 +567,22 @@ function buildTimeline(
 }
 
 const toneClass: Record<TimelineItem["tone"], string> = {
-  amber: "bg-[#F5F5F7] text-zinc-900",
-  emerald: "bg-zinc-900/5 text-zinc-900",
+  amber: "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200/80",
+  emerald: "bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-200/80",
   blue: "bg-[#F5F5F7] text-zinc-900",
   slate: "bg-transparent text-zinc-500",
+};
+
+const historyBadgeClass: Record<
+  PartnerCommissionHistoryItem["badge_tone"],
+  string
+> = {
+  amber:
+    "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300/70",
+  emerald:
+    "bg-emerald-100 text-emerald-900 ring-1 ring-inset ring-emerald-300/70",
+  blue: "bg-sky-100 text-sky-900 ring-1 ring-inset ring-sky-300/70",
+  slate: "bg-zinc-100 text-zinc-600 ring-1 ring-inset ring-zinc-200/80",
 };
 
 export function AfiliadosClient() {
@@ -2122,10 +2148,20 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   const pixSalva = Boolean(
     payload?.afiliado?.pix_chave && payload?.afiliado?.pix_tipo,
   );
-  const saldoOk = (stats?.saldoCentavos ?? 0) >= MIN_SAQUE_CENTAVOS;
+  const saldoDisponivelCentavos =
+    stats?.saldoDisponivelCentavos ?? stats?.saldoCentavos ?? 0;
+  const saldoEmLiberacaoCentavos = stats?.saldoEmLiberacaoCentavos ?? 0;
+  const saldoOk = saldoDisponivelCentavos >= MIN_SAQUE_CENTAVOS;
   const podeSacar = Boolean(stats && saldoOk && pixSalva);
   const comissaoLabel =
     stats?.comissaoPorVendaLabel || formatBRLFromCentavos(comissaoAtual);
+  const cdcArt49Texto = stats?.cdcArt49Texto || CDC_ART_49_TEXTO;
+  const cdcArt49Paragrafo =
+    stats?.cdcArt49ParagrafoUnico || CDC_ART_49_PARAGRAFO_UNICO;
+  const cdcArt49Explicacao =
+    stats?.cdcArt49Explicacao || CDC_ART_49_EXPLICACAO_SAQUE;
+  const garantiaDias = stats?.garantiaDias || COMISSAO_GARANTIA_DIAS;
+  const historicoComissoes = payload?.historicoComissoes || [];
   const timeline = buildTimeline(
     payload?.clientes || [],
     payload?.saques || [],
@@ -2166,7 +2202,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   if (!pixSalva) {
     saqueHint = "Cadastre sua chave Pix em Meu Perfil & Configurações.";
   } else if (!saldoOk) {
-    saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível: ${stats?.saldoLabel || "R$ 0,00"}.`;
+    saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível: ${stats?.saldoDisponivelLabel || stats?.saldoLabel || "R$ 0,00"}${saldoEmLiberacaoCentavos > 0 ? ` · ${formatBRLFromCentavos(saldoEmLiberacaoCentavos)} em liberação (${garantiaDias} dias CDC Art. 49)` : ""}.`;
   }
 
 
@@ -2490,10 +2526,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   <div className={`${card} flex h-full flex-col justify-between gap-3 p-6 sm:p-8`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className={labelMuted}>Saldo</p>
-                        <p className={`mt-1 text-[24px] font-semibold tabular-nums leading-none ${titleTight}`}>
-                          {stats?.saldoLabel || "R$ 0,00"}
+                        <p className={labelMuted}>Saldo disponível</p>
+                        <p className={`mt-1 text-[24px] font-semibold tabular-nums leading-none text-emerald-800 ${titleTight}`}>
+                          {stats?.saldoDisponivelLabel ||
+                            stats?.saldoLabel ||
+                            "R$ 0,00"}
                         </p>
+                        {saldoEmLiberacaoCentavos > 0 ? (
+                          <p className="mt-1.5 text-[12px] font-medium text-amber-800">
+                            {stats?.saldoEmLiberacaoLabel} em liberação
+                          </p>
+                        ) : null}
                       </div>
                       <button
                         type="button"
@@ -2513,7 +2556,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       {saqueHint ||
                         (stats && stats.solicitadoCentavos > 0
                           ? `${stats.solicitadoLabel} em transferência`
-                          : `${comissaoLabel} / conta`)}
+                          : `Trava ${garantiaDias}d CDC Art. 49 · ${comissaoLabel} / conta`)}
                     </p>
                   </div>
 
@@ -3866,17 +3909,25 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Meus Ganhos & Saque Pix (finance only) */}
             {dashTab === "ganhos" ? (
               <section className="space-y-4">
-                <div className="grid items-stretch gap-3 sm:grid-cols-3">
+                <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
                     <p className={labelMuted}>Saldo disponível</p>
-                    <p className={`mt-2 text-[28px] font-semibold tabular-nums ${titleTight}`}>
-                      {stats?.saldoLabel || "R$ 0,00"}
+                    <p className={`mt-2 text-[28px] font-semibold tabular-nums text-emerald-800 ${titleTight}`}>
+                      {stats?.saldoDisponivelLabel ||
+                        stats?.saldoLabel ||
+                        "R$ 0,00"}
                     </p>
                     <p className="mt-2 text-[12px] text-zinc-500">
-                      {saqueHint ||
-                        (stats && stats.solicitadoCentavos > 0
-                          ? `${stats.solicitadoLabel} em transferência`
-                          : "Asaas Pix · R$ 20 eternos / loja")}
+                      Liberado para saque Pix
+                    </p>
+                  </div>
+                  <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
+                    <p className={labelMuted}>Em liberação</p>
+                    <p className={`mt-2 text-[28px] font-semibold tabular-nums text-amber-800 ${titleTight}`}>
+                      {stats?.saldoEmLiberacaoLabel || "R$ 0,00"}
+                    </p>
+                    <p className="mt-2 text-[12px] text-zinc-500">
+                      Trava de {garantiaDias} dias (CDC Art. 49)
                     </p>
                   </div>
                   <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
@@ -3893,7 +3944,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <p className={labelMuted}>Saque Pix</p>
                       <p className="mt-1 text-[13px] text-zinc-500">
                         {pixSalva
-                          ? "Chave cadastrada · saque via Asaas"
+                          ? "Só o saldo disponível · Asaas"
                           : "Cadastre a chave em Perfil & Configurações"}
                       </p>
                     </div>
@@ -3910,8 +3961,64 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       )}
                       Solicitar saque Pix
                     </button>
+                    {saqueHint ? (
+                      <p className="text-[12px] text-zinc-500">{saqueHint}</p>
+                    ) : null}
                   </div>
                 </div>
+
+                <div className={`${card} space-y-3 p-6 sm:p-8`}>
+                  <h2 className={`text-[16px] font-semibold ${titleTight}`}>
+                    Carteira · trava legal de {garantiaDias} dias
+                  </h2>
+                  <p className="text-[13px] leading-relaxed text-zinc-700">
+                    {cdcArt49Texto}
+                  </p>
+                  <p className="text-[13px] leading-relaxed text-zinc-600">
+                    {cdcArt49Paragrafo}
+                  </p>
+                  <p className="text-[12px] leading-relaxed text-zinc-500">
+                    {cdcArt49Explicacao}
+                  </p>
+                </div>
+
+                {historicoComissoes.length > 0 ? (
+                  <div className={`${card} p-6 sm:p-8`}>
+                    <h2 className={`text-[16px] font-semibold ${titleTight}`}>
+                      Histórico de comissões recorrentes
+                    </h2>
+                    <p className={`mt-1 ${labelMuted}`}>
+                      Âmbar = em liberação (countdown) · Verde = disponível para saque
+                    </p>
+                    <ul className="mt-4 space-y-2">
+                      {historicoComissoes.slice(0, 24).map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-black/[0.04] px-3.5 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[14px] font-medium tabular-nums text-zinc-900">
+                              {formatBRLFromCentavos(item.valor_centavos)}
+                            </p>
+                            <p className="mt-0.5 text-[12px] text-zinc-500">
+                              {item.created_at
+                                ? new Date(item.created_at).toLocaleDateString(
+                                    "pt-BR",
+                                  )
+                                : "—"}
+                              {item.site_id ? ` · loja ${item.site_id.slice(0, 8)}` : ""}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${historyBadgeClass[item.badge_tone]}`}
+                          >
+                            {item.badge_label}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
 
                 <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
                   <p className={labelMuted}>Link ?ref= · comissão R$ 20/mês eterno</p>
@@ -5309,10 +5416,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   <div className="border-t border-black/[0.06] pt-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className={labelMuted}>Saque</p>
-                        <p className={`mt-1 text-[22px] font-semibold tabular-nums ${titleTight}`}>
-                          {stats?.saldoLabel || "R$ 0,00"}
+                        <p className={labelMuted}>Disponível para saque</p>
+                        <p className={`mt-1 text-[22px] font-semibold tabular-nums text-emerald-800 ${titleTight}`}>
+                          {stats?.saldoDisponivelLabel ||
+                            stats?.saldoLabel ||
+                            "R$ 0,00"}
                         </p>
+                        {saldoEmLiberacaoCentavos > 0 ? (
+                          <p className="mt-1 text-[12px] font-medium text-amber-800">
+                            {stats?.saldoEmLiberacaoLabel} em liberação ({garantiaDias}d)
+                          </p>
+                        ) : null}
                       </div>
                       <button
                         type="button"
@@ -5332,7 +5446,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <p className="mt-2 text-[12px] text-zinc-500">{saqueHint}</p>
                     ) : (
                       <p className="mt-2 text-[12px] text-zinc-500">
-                        Pronto para transferência · chave Pix cadastrada.
+                        Só o saldo disponível · trava CDC Art. 49 ({garantiaDias} dias).
                       </p>
                     )}
                   </div>

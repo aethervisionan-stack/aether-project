@@ -5,6 +5,10 @@ import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
 
+/**
+ * POST — solicita saque apenas do saldo disponível
+ * (comissões com available_at <= now; valores em liberação CDC Art. 49 ficam de fora).
+ */
 export async function POST() {
   try {
     const user = await getSupabaseAuthUser();
@@ -21,6 +25,7 @@ export async function POST() {
       valor_label: formatBRLFromCentavos(result.valor_centavos),
       sites_marcados: result.sites_marcados,
       saque: result.saque,
+      note: "Valor limitado ao saldo disponível (fora da trava de 7 dias / CDC Art. 49).",
     });
   } catch (err) {
     const message =

@@ -2,17 +2,22 @@ import {
   BONUS_INDICACAO_CENTAVOS,
   BONUS_INDICACAO_PCT,
   COMISSAO_AFILIADO_CENTAVOS,
+  COMISSAO_GARANTIA_DIAS,
   COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
   MIN_SAQUE_CENTAVOS,
+  availableAtFromCreatedAt,
   buildVipProgresso,
   comissaoCentavosParaVendas,
   formatBRLFromCentavos,
+  formatGarantiaCountdown,
   gerarCodigoAfiliado,
+  isComissaoDisponivelParaSaque,
   mascararParceiroLabel,
   mockRankingDemo,
   normalizeAfiliadoCodigo,
   parseComissaoStatus,
   parseExtratoRede,
+  parsePartnerCommissionStatus,
   parsePixTipo,
   parseVipResgates,
   resolveVipNivel,
@@ -21,6 +26,8 @@ import {
   type AfiliadoRecord,
   type AfiliadoSaqueRecord,
   type ExtratoRedeEntry,
+  type PartnerCommissionHistoryItem,
+  type PartnerCommissionStatus,
   type PixTipo,
   type RankingAfiliadoRow,
   type VipNivelId,
@@ -1005,10 +1012,13 @@ export async function solicitarSaqueAfiliado(opts: {
       c.status_pagamento === "ativo" &&
       (c.comissao_status === "liberado" || c.comissao_status === "pendente"),
   );
-  const recorrentes = await listComissoesRecorrentesLiberadas(afiliado.codigo);
+  // Only commissions past CDC Art. 49 hold (available_at <= now).
+  const recorrentes = await listComissoesRecorrentesDisponiveis(afiliado.codigo);
   const ganhosRede = Math.max(0, Math.round(Number(afiliado.ganhos_rede) || 0));
   if (liberados.length === 0 && recorrentes.length === 0 && ganhosRede <= 0) {
-    throw new Error("Não há saldo Pix disponível para saque no momento.");
+    throw new Error(
+      "Não há saldo Pix disponível para saque no momento. Valores em liberação (CDC Art. 49 — 7 dias) ainda não entram no saque.",
+    );
   }
 
   const valorComissoes = liberados.reduce(
@@ -1023,7 +1033,7 @@ export async function solicitarSaqueAfiliado(opts: {
 
   if (valor < MIN_SAQUE_CENTAVOS) {
     throw new Error(
-      `Saldo mínimo para saque é R$ 150,00. Você tem ${(valor / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} disponível.`,
+      `Saldo mínimo para saque é R$ 150,00. Você tem ${(valor / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} disponível (valores em liberação não contam).`,
     );
   }
 
@@ -1077,7 +1087,7 @@ export async function solicitarSaqueAfiliado(opts: {
       .from("partner_commissions")
       .update({ status: "solicitado", saque_id: saque.id })
       .in("id", ids)
-      .eq("status", "liberado");
+      .in("status", ["liberado", "pendente_garantia"]);
   }
 
   if (ganhosRede > 0) {
@@ -1121,50 +1131,219 @@ export type PartnerCommissionRow = {
   ref_code: string;
   site_id: string;
   valor_centavos: number;
-  status: "liberado" | "solicitado" | "pago" | "cancelado";
+  status: PartnerCommissionStatus;
   created_at?: string;
+  available_at?: string;
 };
 
-/** Sum of liberado recurring commissions for an affiliate ref_code. */
-export async function sumComissoesRecorrentesLiberadas(
-  codigo: string,
-): Promise<number> {
-  const rows = await listComissoesRecorrentesLiberadas(codigo);
-  return rows.reduce(
-    (sum, r) => sum + (r.valor_centavos || COMISSAO_MENSAL_RECORRENTE_CENTAVOS),
-    0,
-  );
-}
-
-export async function listComissoesRecorrentesLiberadas(
-  codigo: string,
-): Promise<PartnerCommissionRow[]> {
-  const ref = normalizeAfiliadoCodigo(codigo);
-  if (!ref) return [];
-  const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("partner_commissions")
-    .select("id, invoice_id, ref_code, site_id, valor_centavos, status, created_at")
-    .eq("ref_code", ref)
-    .eq("status", "liberado")
-    .order("created_at", { ascending: false })
-    .limit(500);
-
-  if (error) {
-    if (isMissingRelation(error)) return [];
-    throw new Error(error.message || "Falha ao listar comissões recorrentes.");
-  }
-
-  return (data || []).map((row) => ({
+function mapPartnerCommissionRow(
+  row: Record<string, unknown>,
+): PartnerCommissionRow {
+  const created_at = row.created_at ? String(row.created_at) : undefined;
+  const availableRaw = row.available_at
+    ? String(row.available_at)
+    : created_at
+      ? availableAtFromCreatedAt(created_at).toISOString()
+      : undefined;
+  return {
     id: String(row.id),
     invoice_id: String(row.invoice_id || ""),
     ref_code: normalizeAfiliadoCodigo(row.ref_code),
     site_id: String(row.site_id || ""),
     valor_centavos:
       Number(row.valor_centavos) || COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
-    status: "liberado" as const,
-    created_at: row.created_at ? String(row.created_at) : undefined,
-  }));
+    status: parsePartnerCommissionStatus(row.status),
+    created_at,
+    available_at: availableRaw,
+  };
+}
+
+function partnerCommissionSelect(includeAvailableAt: boolean): string {
+  const base =
+    "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at";
+  return includeAvailableAt ? `${base}, available_at` : base;
+}
+
+async function queryPartnerCommissions(
+  codigo: string,
+  statuses: PartnerCommissionStatus[],
+): Promise<PartnerCommissionRow[]> {
+  const ref = normalizeAfiliadoCodigo(codigo);
+  if (!ref) return [];
+  const supabase = getSupabaseAdmin();
+
+  const withAt = await supabase
+    .from("partner_commissions")
+    .select(partnerCommissionSelect(true))
+    .eq("ref_code", ref)
+    .in("status", statuses)
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  if (!withAt.error && Array.isArray(withAt.data)) {
+    return (withAt.data as unknown as Record<string, unknown>[]).map(
+      mapPartnerCommissionRow,
+    );
+  }
+
+  if (
+    withAt.error &&
+    !isMissingRelation(withAt.error) &&
+    !isMissingColumn(withAt.error, "available_at")
+  ) {
+    throw new Error(
+      withAt.error.message || "Falha ao listar comissões recorrentes.",
+    );
+  }
+
+  if (withAt.error && isMissingRelation(withAt.error)) return [];
+
+  // Migration pending: fall back without available_at (treat liberado as available).
+  const legacy = await supabase
+    .from("partner_commissions")
+    .select(partnerCommissionSelect(false))
+    .eq("ref_code", ref)
+    .in("status", statuses.filter((s) => s !== "pendente_garantia"))
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  if (legacy.error) {
+    if (isMissingRelation(legacy.error)) return [];
+    throw new Error(
+      legacy.error.message || "Falha ao listar comissões recorrentes.",
+    );
+  }
+
+  return ((legacy.data || []) as unknown as Record<string, unknown>[]).map(
+    mapPartnerCommissionRow,
+  );
+}
+
+/** Promote expired pendente_garantia → liberado (best-effort). */
+export async function liberarComissoesGarantiaVencidas(
+  codigo: string,
+): Promise<number> {
+  const ref = normalizeAfiliadoCodigo(codigo);
+  if (!ref) return 0;
+  const supabase = getSupabaseAdmin();
+  const nowIso = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("partner_commissions")
+    .update({ status: "liberado" })
+    .eq("ref_code", ref)
+    .eq("status", "pendente_garantia")
+    .lte("available_at", nowIso)
+    .select("id");
+
+  if (error) {
+    if (
+      isMissingRelation(error) ||
+      isMissingColumn(error, "available_at") ||
+      String(error.message || "")
+        .toLowerCase()
+        .includes("pendente_garantia")
+    ) {
+      return 0;
+    }
+    throw new Error(error.message || "Falha ao liberar comissões em garantia.");
+  }
+  return Array.isArray(data) ? data.length : 0;
+}
+
+/**
+ * Withdrawable recurring commissions: past available_at and still
+ * liberado / pendente_garantia (CDC hold elapsed).
+ */
+export async function listComissoesRecorrentesDisponiveis(
+  codigo: string,
+): Promise<PartnerCommissionRow[]> {
+  await liberarComissoesGarantiaVencidas(codigo).catch(() => 0);
+  const rows = await queryPartnerCommissions(codigo, [
+    "liberado",
+    "pendente_garantia",
+  ]);
+  const now = new Date();
+  return rows.filter((r) => isComissaoDisponivelParaSaque(r.available_at, now));
+}
+
+/** Alias kept for call sites — same as disponíveis (withdrawable). */
+export async function listComissoesRecorrentesLiberadas(
+  codigo: string,
+): Promise<PartnerCommissionRow[]> {
+  return listComissoesRecorrentesDisponiveis(codigo);
+}
+
+/** Sum of withdrawable recurring commissions. */
+export async function sumComissoesRecorrentesLiberadas(
+  codigo: string,
+): Promise<number> {
+  const rows = await listComissoesRecorrentesDisponiveis(codigo);
+  return rows.reduce(
+    (sum, r) => sum + (r.valor_centavos || COMISSAO_MENSAL_RECORRENTE_CENTAVOS),
+    0,
+  );
+}
+
+/** Recurring commissions still inside the 7-day CDC hold. */
+export async function listComissoesRecorrentesEmLiberacao(
+  codigo: string,
+): Promise<PartnerCommissionRow[]> {
+  const rows = await queryPartnerCommissions(codigo, [
+    "pendente_garantia",
+    "liberado",
+  ]);
+  const now = new Date();
+  return rows.filter((r) => !isComissaoDisponivelParaSaque(r.available_at, now));
+}
+
+export async function sumComissoesRecorrentesEmLiberacao(
+  codigo: string,
+): Promise<number> {
+  const rows = await listComissoesRecorrentesEmLiberacao(codigo);
+  return rows.reduce(
+    (sum, r) => sum + (r.valor_centavos || COMISSAO_MENSAL_RECORRENTE_CENTAVOS),
+    0,
+  );
+}
+
+/** History for wallet badges (âmbar countdown / verde disponível). */
+export async function listHistoricoComissoesRecorrentes(
+  codigo: string,
+): Promise<PartnerCommissionHistoryItem[]> {
+  await liberarComissoesGarantiaVencidas(codigo).catch(() => 0);
+  const rows = await queryPartnerCommissions(codigo, [
+    "pendente_garantia",
+    "liberado",
+    "solicitado",
+    "pago",
+  ]);
+  const now = new Date();
+  return rows.map((r) => {
+    const disponivel =
+      (r.status === "liberado" || r.status === "pendente_garantia") &&
+      isComissaoDisponivelParaSaque(r.available_at, now);
+    let badge_tone: PartnerCommissionHistoryItem["badge_tone"] = "slate";
+    let badge_label = "—";
+    if (r.status === "pago") {
+      badge_tone = "slate";
+      badge_label = "Pago";
+    } else if (r.status === "solicitado") {
+      badge_tone = "blue";
+      badge_label = "Saque solicitado";
+    } else if (disponivel) {
+      badge_tone = "emerald";
+      badge_label = "Disponível";
+    } else {
+      badge_tone = "amber";
+      badge_label = formatGarantiaCountdown(r.available_at, now);
+    }
+    return {
+      ...r,
+      disponivel,
+      badge_label,
+      badge_tone,
+    };
+  });
 }
 
 /**
@@ -1200,20 +1379,63 @@ export async function creditComissaoMensalRecorrente(opts: {
   }
 
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("partner_commissions")
-    .insert({
-      invoice_id: invoiceId,
-      ref_code: refCode,
-      site_id: siteId,
-      stripe_subscription_id: subId,
-      valor_centavos: valor,
-      status: "liberado",
-    })
-    .select(
-      "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at",
-    )
-    .maybeSingle();
+  const createdAt = new Date();
+  const availableAt = availableAtFromCreatedAt(
+    createdAt,
+    COMISSAO_GARANTIA_DIAS,
+  );
+
+  const insertWithHold = {
+    invoice_id: invoiceId,
+    ref_code: refCode,
+    site_id: siteId,
+    stripe_subscription_id: subId,
+    valor_centavos: valor,
+    status: "pendente_garantia" as const,
+    available_at: availableAt.toISOString(),
+    created_at: createdAt.toISOString(),
+  };
+
+  let data: Record<string, unknown> | null = null;
+  let error: { message?: string; code?: string } | null = null;
+
+  {
+    const res = await supabase
+      .from("partner_commissions")
+      .insert(insertWithHold)
+      .select(
+        "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at, available_at",
+      )
+      .maybeSingle();
+    data = (res.data as Record<string, unknown> | null) || null;
+    error = res.error;
+  }
+
+  // Migration pending: fall back to legacy liberado insert (no hold columns).
+  if (
+    error &&
+    (isMissingColumn(error, "available_at") ||
+      String(error.message || "")
+        .toLowerCase()
+        .includes("pendente_garantia"))
+  ) {
+    const legacy = await supabase
+      .from("partner_commissions")
+      .insert({
+        invoice_id: invoiceId,
+        ref_code: refCode,
+        site_id: siteId,
+        stripe_subscription_id: subId,
+        valor_centavos: valor,
+        status: "liberado",
+      })
+      .select(
+        "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at",
+      )
+      .maybeSingle();
+    data = (legacy.data as Record<string, unknown> | null) || null;
+    error = legacy.error;
+  }
 
   if (error) {
     if (isMissingRelation(error)) {
@@ -1239,17 +1461,16 @@ export async function creditComissaoMensalRecorrente(opts: {
     return { credited: false, duplicate: true };
   }
 
+  const row = mapPartnerCommissionRow(data);
   return {
     credited: true,
     duplicate: false,
     row: {
-      id: String(data.id),
-      invoice_id: String(data.invoice_id || invoiceId),
-      ref_code: normalizeAfiliadoCodigo(data.ref_code) || refCode,
-      site_id: String(data.site_id || siteId),
-      valor_centavos: Number(data.valor_centavos) || valor,
-      status: "liberado",
-      created_at: data.created_at ? String(data.created_at) : undefined,
+      ...row,
+      invoice_id: row.invoice_id || invoiceId,
+      ref_code: row.ref_code || refCode,
+      site_id: row.site_id || siteId,
+      valor_centavos: row.valor_centavos || valor,
     },
   };
 }

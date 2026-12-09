@@ -198,10 +198,11 @@ CREATE TABLE IF NOT EXISTS public.partner_commissions (
   stripe_subscription_id text NOT NULL DEFAULT '',
   valor_centavos integer NOT NULL DEFAULT 2000
     CHECK (valor_centavos > 0),
-  status text NOT NULL DEFAULT 'liberado'
-    CHECK (status IN ('liberado', 'solicitado', 'pago', 'cancelado')),
+  status text NOT NULL DEFAULT 'pendente_garantia'
+    CHECK (status IN ('pendente_garantia', 'liberado', 'solicitado', 'pago', 'cancelado')),
   saque_id uuid REFERENCES public.afiliado_saques (id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
+  available_at timestamptz NOT NULL DEFAULT (now() + interval '7 days'),
   CONSTRAINT partner_commissions_invoice_uidx UNIQUE (invoice_id)
 );
 
@@ -213,10 +214,55 @@ ALTER TABLE public.partner_commissions
 ALTER TABLE public.partner_commissions
   ADD COLUMN IF NOT EXISTS valor_centavos integer NOT NULL DEFAULT 2000;
 ALTER TABLE public.partner_commissions
-  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'liberado';
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'pendente_garantia';
 ALTER TABLE public.partner_commissions ADD COLUMN IF NOT EXISTS saque_id uuid;
 ALTER TABLE public.partner_commissions
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.partner_commissions
+  ADD COLUMN IF NOT EXISTS available_at timestamptz;
+
+UPDATE public.partner_commissions
+SET available_at = COALESCE(available_at, created_at)
+WHERE available_at IS NULL;
+
+ALTER TABLE public.partner_commissions
+  ALTER COLUMN available_at SET DEFAULT (now() + interval '7 days');
+
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT c.conname
+    FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE n.nspname = 'public'
+      AND t.relname = 'partner_commissions'
+      AND c.contype = 'c'
+      AND pg_get_constraintdef(c.oid) ILIKE '%status%'
+  LOOP
+    EXECUTE format(
+      'ALTER TABLE public.partner_commissions DROP CONSTRAINT IF EXISTS %I',
+      r.conname
+    );
+  END LOOP;
+END $$;
+
+ALTER TABLE public.partner_commissions
+  DROP CONSTRAINT IF EXISTS partner_commissions_status_check;
+
+ALTER TABLE public.partner_commissions
+  ADD CONSTRAINT partner_commissions_status_check
+  CHECK (
+    status IN (
+      'pendente_garantia',
+      'liberado',
+      'solicitado',
+      'pago',
+      'cancelado'
+    )
+  );
 
 CREATE UNIQUE INDEX IF NOT EXISTS partner_commissions_invoice_uidx
   ON public.partner_commissions (invoice_id);
@@ -224,6 +270,8 @@ CREATE INDEX IF NOT EXISTS partner_commissions_ref_status_idx
   ON public.partner_commissions (ref_code, status, created_at DESC);
 CREATE INDEX IF NOT EXISTS partner_commissions_site_idx
   ON public.partner_commissions (site_id);
+CREATE INDEX IF NOT EXISTS partner_commissions_ref_available_idx
+  ON public.partner_commissions (ref_code, available_at, status);
 
 ALTER TABLE public.partner_commissions ENABLE ROW LEVEL SECURITY;
 
