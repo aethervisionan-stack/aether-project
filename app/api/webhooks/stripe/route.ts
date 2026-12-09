@@ -12,7 +12,10 @@ import {
   normalizeAfiliadoCodigo,
   parseAffiliateDomainType,
 } from "@/lib/saas/afiliados";
-import { creditComissaoMensalRecorrente } from "@/lib/saas/afiliados-server";
+import {
+  creditComissaoMensalRecorrente,
+  creditSubAffiliateBonus,
+} from "@/lib/saas/afiliados-server";
 import { connectAccountReadyFlags, getStripe } from "@/lib/saas/stripe";
 import {
   findSiteOrderByStripeSessionId,
@@ -394,6 +397,11 @@ export async function POST(request: Request) {
             ? Math.max(0, setupProfitCentavos)
             : 0;
 
+        let subAffiliate:
+          | Awaited<ReturnType<typeof creditSubAffiliateBonus>>
+          | { skipped: string }
+          | null = null;
+
         if (
           isSubscriptionInvoice &&
           amountPaid > 0 &&
@@ -408,6 +416,20 @@ export async function POST(request: Request) {
             stripeSubscriptionId: subId || "",
             valorCentavos: comissaoCentavos,
           });
+          // 10% of net affiliate commission only (never of GMV) + 7d hold.
+          if (commission.credited || commission.duplicate) {
+            try {
+              subAffiliate = await creditSubAffiliateBonus({
+                sourceInvoiceId: invoice.id,
+                sourceRefCode: refCode,
+                netAffiliateCommissionCents: comissaoCentavos,
+                siteId: fromSub,
+                stripeSubscriptionId: subId || "",
+              });
+            } catch {
+              subAffiliate = { skipped: "sub_affiliate_error" };
+            }
+          }
         } else if (!refCode) {
           commission = { skipped: "no_ref_code" };
         } else if (!isSubscriptionInvoice || amountPaid <= 0) {
@@ -430,7 +452,9 @@ export async function POST(request: Request) {
             : 0,
           billing_reason: billingReason,
           commission_centavos: comissaoCentavos,
+          net_affiliate_commission_cents: comissaoCentavos,
           commission,
+          sub_affiliate_bonus: subAffiliate,
         });
       }
       case "customer.subscription.deleted": {

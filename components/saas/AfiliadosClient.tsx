@@ -717,8 +717,8 @@ export function AfiliadosClient() {
 
   const conviteParceiroLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
-    const origin = appOrigin || resolveClientAppOrigin();
-    return `${origin}/parceiros?convite=${encodeURIComponent(payload.afiliado.codigo)}`;
+    const origin = appOrigin || resolveClientAppOrigin() || OFFICIAL_APP_URL;
+    return `${origin.replace(/\/$/, "")}/parceiros?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
   }, [payload?.afiliado?.codigo, appOrigin]);
 
   const lojaNomeTrim = lojaNome.trim();
@@ -740,8 +740,9 @@ export function AfiliadosClient() {
 
   const whatsappConviteMsg = useMemo(() => {
     const link =
-      conviteParceiroLink || "https://vitrine.app/parceiros?convite=CODIGO";
-    return `Oi! Quero te indicar como parceiro MyNewStore. Você vende sites/lojas locais e ganha comissão por ativação. Eu ganho ${BONUS_INDICACAO_PCT}% (R$ ${(BONUS_INDICACAO_CENTAVOS / 100).toFixed(0)}) por cada conta que você ativar. Cadastre-se aqui: ${link}`;
+      conviteParceiroLink ||
+      `${OFFICIAL_APP_URL}/parceiros?ref=CODIGO`;
+    return `Oi! Quero te indicar como parceiro MyNewStore. Você vende sites/lojas locais e ganha comissão líquida por ativação e mensalidade. Eu ganho ${BONUS_INDICACAO_PCT}% sobre o que você lucrar (ganho líquido), com trava de 7 dias. Cadastre-se aqui: ${link}`;
   }, [conviteParceiroLink]);
 
   const whatsappConviteUrl = useMemo(() => {
@@ -4026,12 +4027,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         Rede · 1 nível
                       </p>
                       <h3 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
-                        Convidar Parceiros ({BONUS_INDICACAO_PCT}%)
+                        Indique Parceiros ({BONUS_INDICACAO_PCT}%)
                       </h3>
                       <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-zinc-500">
-                        Cada vez que um parceiro indicado por você ativa uma conta,
-                        você recebe {formatBRLFromCentavos(BONUS_INDICACAO_CENTAVOS)}{" "}
-                        ({BONUS_INDICACAO_PCT}% da comissão base) no saldo da rede.
+                        Quando um parceiro indicado por você recebe comissão
+                        líquida (implantação ou R$ 20/mês), você ganha{" "}
+                        {BONUS_INDICACAO_PCT}% desse líquido — com trava de{" "}
+                        {COMISSAO_GARANTIA_DIAS} dias (CDC Art. 49) antes do saque.
                       </p>
                     </div>
                   </div>
@@ -4098,10 +4100,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       </div>
                     </div>
                     <p className="text-[12px] text-zinc-500">
-                      Também funciona em{" "}
+                      Oficial:{" "}
                       <span className="font-mono text-zinc-700">
-                        /?convite={payload?.afiliado?.codigo || "CODIGO"}
+                        {OFFICIAL_APP_URL}/parceiros?ref=
+                        {payload?.afiliado?.codigo || "CODIGO"}
                       </span>
+                      . Também aceita{" "}
+                      <span className="font-mono text-zinc-700">?convite=</span>
                       . Cookie/localStorage por 30 dias.
                     </p>
                   </div>

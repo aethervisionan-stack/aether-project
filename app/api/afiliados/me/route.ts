@@ -29,6 +29,7 @@ import {
   loadVipResgates,
   sumComissoesRecorrentesEmLiberacao,
   sumComissoesRecorrentesLiberadas,
+  sumSubAffiliateBonusCentavos,
   updateAfiliadoPerfil,
 } from "@/lib/saas/afiliados-server";
 import { listPreviasDoAfiliado } from "@/lib/saas/previas-server";
@@ -149,8 +150,14 @@ export async function GET(req: Request) {
 
     const vip = buildVipProgresso(vendasAtivadas.length, vipResgates);
     const comissaoAtual = vip.nivel.comissaoCentavos;
-    const ganhosRedeCentavos =
+    const legacyGanhosRedeCentavos =
       rede.ganhosRedeCentavos || afiliado.ganhos_rede || 0;
+    const subAffiliateBonusCentavos = tableReady
+      ? await sumSubAffiliateBonusCentavos(afiliado.codigo)
+      : 0;
+    // UI counter: legacy fixed bonuses + 10%-of-net rows (partner_commissions).
+    const ganhosRedeCentavos =
+      legacyGanhosRedeCentavos + subAffiliateBonusCentavos;
 
     const saldoComissoes = vendasAtivadas
       .filter(
@@ -167,9 +174,10 @@ export async function GET(req: Request) {
     const historicoComissoes = tableReady
       ? await listHistoricoComissoesRecorrentes(afiliado.codigo)
       : [];
-    // Withdrawable only — never include CDC hold (em liberação).
+    // Withdrawable: site commissions + available partner_commissions (incl.
+    // sub_affiliate_bonus past hold) + legacy ganhos_rede only (no double count).
     const saldoDisponivelCentavos =
-      saldoComissoes + comissoesRecorrentesCentavos + ganhosRedeCentavos;
+      saldoComissoes + comissoesRecorrentesCentavos + legacyGanhosRedeCentavos;
     const saldoCentavos = saldoDisponivelCentavos;
     const solicitadoCentavos = vendasAtivadas
       .filter((c) => c.comissao_status === "solicitado")
@@ -262,6 +270,10 @@ export async function GET(req: Request) {
         bonusPorVendaCentavos: BONUS_INDICACAO_CENTAVOS,
         bonusPorVendaLabel: formatBRLFromCentavos(BONUS_INDICACAO_CENTAVOS),
         bonusPct: BONUS_INDICACAO_PCT,
+        subAffiliateBonusCentavos,
+        subAffiliateBonusLabel: formatBRLFromCentavos(
+          subAffiliateBonusCentavos,
+        ),
       },
       vip: {
         ...vip,

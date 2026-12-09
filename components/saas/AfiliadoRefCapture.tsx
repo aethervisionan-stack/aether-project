@@ -11,8 +11,8 @@ import {
 
 /**
  * Captures:
- * - ?ref=CODIGO → afiliado_ref (sale attribution)
- * - ?convite=CODIGO → convite_parceiro (partner referral, 30d)
+ * - ?ref=CODIGO → afiliado_ref (sale attribution) on storefront routes
+ * - /parceiros?ref=CODIGO (and ?convite=) → convite_parceiro (sub-affiliate invite, 30d)
  * Also forwards legacy /?modo=express|detalhada to /criar-loja.
  */
 export function AfiliadoRefCapture() {
@@ -21,13 +21,24 @@ export function AfiliadoRefCapture() {
   const router = useRouter();
 
   useEffect(() => {
+    const path = String(pathname || "").toLowerCase();
+    const onParceirosPortal =
+      path === "/parceiros" ||
+      path.startsWith("/parceiros/") ||
+      path === "/afiliados" ||
+      path.startsWith("/afiliados/");
+
     const refRaw =
       search.get("ref") ||
       search.get("afiliado") ||
       search.get("parceiro") ||
       "";
     const ref = normalizeAfiliadoCodigo(refRaw);
-    if (isAfiliadoCodigoAtivo(ref)) {
+
+    // Official invite: /parceiros?ref={code} binds partner referral (not sale).
+    if (onParceirosPortal && isAfiliadoCodigoAtivo(ref)) {
+      persistConviteParceiroClient(ref);
+    } else if (isAfiliadoCodigoAtivo(ref)) {
       persistAfiliadoRefClient(ref);
     }
 

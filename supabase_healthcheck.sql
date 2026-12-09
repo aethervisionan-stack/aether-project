@@ -99,9 +99,10 @@ ALTER TABLE public.afiliados ADD COLUMN IF NOT EXISTS vip_resgates jsonb NOT NUL
 ALTER TABLE public.afiliados ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 ALTER TABLE public.afiliados ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
--- Indicação de parceiros (20260325)
+-- Indicação de parceiros (20260325) + sub-afiliado 10% (20260409)
 ALTER TABLE public.afiliados ADD COLUMN IF NOT EXISTS indicado_por_codigo text;
 ALTER TABLE public.afiliados ADD COLUMN IF NOT EXISTS indicado_por_user_id uuid;
+ALTER TABLE public.afiliados ADD COLUMN IF NOT EXISTS referred_by text;
 ALTER TABLE public.afiliados ADD COLUMN IF NOT EXISTS ganhos_rede integer NOT NULL DEFAULT 0;
 ALTER TABLE public.afiliados ADD COLUMN IF NOT EXISTS extrato_rede jsonb NOT NULL DEFAULT '[]'::jsonb;
 
@@ -136,6 +137,8 @@ CREATE INDEX IF NOT EXISTS afiliados_indicado_por_codigo_idx
   ON public.afiliados (indicado_por_codigo);
 CREATE INDEX IF NOT EXISTS afiliados_indicado_por_user_id_idx
   ON public.afiliados (indicado_por_user_id);
+CREATE INDEX IF NOT EXISTS afiliados_referred_by_idx
+  ON public.afiliados (referred_by);
 
 CREATE TABLE IF NOT EXISTS public.afiliado_saques (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -220,10 +223,20 @@ ALTER TABLE public.partner_commissions
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 ALTER TABLE public.partner_commissions
   ADD COLUMN IF NOT EXISTS available_at timestamptz;
+ALTER TABLE public.partner_commissions
+  ADD COLUMN IF NOT EXISTS commission_type text NOT NULL DEFAULT 'affiliate_commission';
+ALTER TABLE public.partner_commissions
+  ADD COLUMN IF NOT EXISTS net_affiliate_commission_cents integer;
+ALTER TABLE public.partner_commissions
+  ADD COLUMN IF NOT EXISTS source_ref_code text;
 
 UPDATE public.partner_commissions
 SET available_at = COALESCE(available_at, created_at)
 WHERE available_at IS NULL;
+
+UPDATE public.partner_commissions
+SET commission_type = 'affiliate_commission'
+WHERE commission_type IS NULL OR BTRIM(commission_type) = '';
 
 ALTER TABLE public.partner_commissions
   ALTER COLUMN available_at SET DEFAULT (now() + interval '7 days');
@@ -272,6 +285,23 @@ CREATE INDEX IF NOT EXISTS partner_commissions_site_idx
   ON public.partner_commissions (site_id);
 CREATE INDEX IF NOT EXISTS partner_commissions_ref_available_idx
   ON public.partner_commissions (ref_code, available_at, status);
+CREATE INDEX IF NOT EXISTS partner_commissions_type_ref_idx
+  ON public.partner_commissions (commission_type, ref_code, created_at DESC);
+CREATE INDEX IF NOT EXISTS partner_commissions_source_ref_idx
+  ON public.partner_commissions (source_ref_code);
+
+DO $$
+BEGIN
+  ALTER TABLE public.partner_commissions
+    DROP CONSTRAINT IF EXISTS partner_commissions_commission_type_check;
+  ALTER TABLE public.partner_commissions
+    ADD CONSTRAINT partner_commissions_commission_type_check
+    CHECK (
+      commission_type IN ('affiliate_commission', 'sub_affiliate_bonus')
+    );
+EXCEPTION
+  WHEN others THEN NULL;
+END $$;
 
 ALTER TABLE public.partner_commissions ENABLE ROW LEVEL SECURITY;
 

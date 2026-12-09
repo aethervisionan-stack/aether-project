@@ -45,9 +45,60 @@ export const RETENCAO_DOMINIO_PROPRIO_CENTAVOS = 5_000;
 export const COMISSAO_DOMINIO_PROPRIO_PISO_CENTAVOS =
   PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS - RETENCAO_DOMINIO_PROPRIO_CENTAVOS;
 
-/** 1-level partner referral bonus: 10% of base commission = R$ 15,00 */
+/**
+ * 1-level sub-affiliate referral: 10% of the referred partner's
+ * net affiliate commission (setup profit or recurring R$20), not of GMV.
+ * Legacy fixed example (10% of R$150 base) kept for copy/back-compat.
+ */
 export const BONUS_INDICACAO_PCT = 10;
 export const BONUS_INDICACAO_CENTAVOS = 1_500;
+
+export const COMMISSION_TYPE_AFFILIATE = "affiliate_commission";
+export const COMMISSION_TYPE_SUB_AFFILIATE_BONUS = "sub_affiliate_bonus";
+
+export type PartnerCommissionType =
+  | typeof COMMISSION_TYPE_AFFILIATE
+  | typeof COMMISSION_TYPE_SUB_AFFILIATE_BONUS;
+
+/** 10% of net affiliate commission (floor). Never negative. */
+export function subAffiliateBonusCents(
+  netAffiliateCommissionCents: number,
+): number {
+  const net = Math.max(
+    0,
+    Math.round(Number(netAffiliateCommissionCents) || 0),
+  );
+  if (net <= 0) return 0;
+  return Math.floor((net * BONUS_INDICACAO_PCT) / 100);
+}
+
+/** Idempotent invoice key for the referrer's 10% row. */
+export function subAffiliateBonusInvoiceId(sourceInvoiceId: string): string {
+  const id = String(sourceInvoiceId || "").trim();
+  return id ? `${id}__sub_affiliate_bonus` : "";
+}
+
+export function parsePartnerCommissionType(
+  raw: unknown,
+): PartnerCommissionType {
+  const v = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (v === COMMISSION_TYPE_SUB_AFFILIATE_BONUS) {
+    return COMMISSION_TYPE_SUB_AFFILIATE_BONUS;
+  }
+  return COMMISSION_TYPE_AFFILIATE;
+}
+
+/** Official invite URL: https://mynewstore.com.br/parceiros?ref={code} */
+export function buildParceiroInviteUrl(
+  codigo: string,
+  origin = "https://mynewstore.com.br",
+): string {
+  const code = normalizeAfiliadoCodigo(codigo);
+  const base = String(origin || "https://mynewstore.com.br").replace(/\/$/, "");
+  return `${base}/parceiros?ref=${encodeURIComponent(code || "CODIGO")}`;
+}
 
 /** Minimum Pix balance required to request a withdrawal: R$ 150,00 */
 export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
@@ -933,6 +984,9 @@ export type PartnerCommissionHistoryItem = {
   site_id: string;
   valor_centavos: number;
   status: PartnerCommissionStatus;
+  commission_type?: PartnerCommissionType;
+  net_affiliate_commission_cents?: number;
+  source_ref_code?: string;
   created_at?: string;
   available_at?: string;
   /** True when available_at <= now (withdrawable if still liberado/pendente_garantia). */
@@ -975,6 +1029,8 @@ export type AfiliadoRecord = {
   whatsapp?: string;
   indicado_por_codigo?: string;
   indicado_por_user_id?: string;
+  /** Canonical 1-level referrer code (sync with indicado_por_codigo). */
+  referred_by?: string;
   ganhos_rede?: number;
   extrato_rede?: ExtratoRedeEntry[];
   created_at?: string;

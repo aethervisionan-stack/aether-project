@@ -4,6 +4,8 @@ import {
   COMISSAO_AFILIADO_CENTAVOS,
   COMISSAO_GARANTIA_DIAS,
   COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+  COMMISSION_TYPE_AFFILIATE,
+  COMMISSION_TYPE_SUB_AFFILIATE_BONUS,
   MIN_SAQUE_CENTAVOS,
   availableAtFromCreatedAt,
   buildVipProgresso,
@@ -18,9 +20,12 @@ import {
   parseComissaoStatus,
   parseExtratoRede,
   parsePartnerCommissionStatus,
+  parsePartnerCommissionType,
   parsePixTipo,
   parseVipResgates,
   resolveVipNivel,
+  subAffiliateBonusCents,
+  subAffiliateBonusInvoiceId,
   type AfiliadoClienteRow,
   type AfiliadoConvidadoRow,
   type AfiliadoRecord,
@@ -28,6 +33,7 @@ import {
   type ExtratoRedeEntry,
   type PartnerCommissionHistoryItem,
   type PartnerCommissionStatus,
+  type PartnerCommissionType,
   type PixTipo,
   type RankingAfiliadoRow,
   type VipNivelId,
@@ -42,7 +48,7 @@ const AFILIADO_SELECT_BASE =
   "id, user_id, codigo, email, pix_tipo, pix_chave, created_at, updated_at";
 const AFILIADO_SELECT_PERFIL =
   "nome, sobrenome, avatar_url, bio_curta, cidade_estado, whatsapp";
-const AFILIADO_SELECT_REDE = `${AFILIADO_SELECT_BASE}, ${AFILIADO_SELECT_PERFIL}, indicado_por_codigo, indicado_por_user_id, ganhos_rede, extrato_rede`;
+const AFILIADO_SELECT_REDE = `${AFILIADO_SELECT_BASE}, ${AFILIADO_SELECT_PERFIL}, indicado_por_codigo, indicado_por_user_id, referred_by, ganhos_rede, extrato_rede`;
 const AFILIADO_SELECT_FULL = `${AFILIADO_SELECT_BASE}, ${AFILIADO_SELECT_PERFIL}`;
 
 type SiteRow = {
@@ -106,6 +112,9 @@ function mapAfiliadoRow(
     indicado_por_user_id: row.indicado_por_user_id
       ? String(row.indicado_por_user_id)
       : undefined,
+    referred_by: normalizeAfiliadoCodigo(
+      row.referred_by || row.indicado_por_codigo || "",
+    ) || undefined,
     ganhos_rede: Math.max(0, Math.round(Number(row.ganhos_rede) || 0)),
     extrato_rede: parseExtratoRede(row.extrato_rede),
     created_at: row.created_at ? String(row.created_at) : undefined,
@@ -124,6 +133,7 @@ function isProfileOrRedeColumnMissing(
     isMissingColumn(err, "cidade_estado") ||
     isMissingColumn(err, "whatsapp") ||
     isMissingColumn(err, "indicado_por_codigo") ||
+    isMissingColumn(err, "referred_by") ||
     isMissingColumn(err, "ganhos_rede") ||
     isMissingColumn(err, "extrato_rede")
   );
@@ -280,20 +290,34 @@ export async function vincularIndicacaoParceiro(opts: {
     return { linked: false };
   }
 
+  const currentMapped = mapAfiliadoRow(current as Record<string, unknown>);
   const jaTem =
-    normalizeAfiliadoCodigo(
-      (current as { indicado_por_codigo?: string }).indicado_por_codigo,
-    ) || String((current as { indicado_por_user_id?: string }).indicado_por_user_id || "");
+    currentMapped.referred_by ||
+    currentMapped.indicado_por_codigo ||
+    currentMapped.indicado_por_user_id ||
+    "";
   if (jaTem) return { linked: false };
 
-  const { error: upErr } = await supabase
+  const patch: Record<string, unknown> = {
+    indicado_por_codigo: indicador.codigo,
+    indicado_por_user_id: indicador.user_id,
+    referred_by: indicador.codigo,
+    updated_at: new Date().toISOString(),
+  };
+
+  let { error: upErr } = await supabase
     .from("afiliados")
-    .update({
-      indicado_por_codigo: indicador.codigo,
-      indicado_por_user_id: indicador.user_id,
-      updated_at: new Date().toISOString(),
-    })
+    .update(patch)
     .eq("user_id", opts.userId);
+
+  if (upErr && isMissingColumn(upErr, "referred_by")) {
+    delete patch.referred_by;
+    const retry = await supabase
+      .from("afiliados")
+      .update(patch)
+      .eq("user_id", opts.userId);
+    upErr = retry.error;
+  }
 
   if (upErr) {
     if (
@@ -303,7 +327,7 @@ export async function vincularIndicacaoParceiro(opts: {
       return {
         linked: false,
         warning:
-          "Aplique supabase/migrations/20260325_indicacao_parceiros.sql para vincular convites.",
+          "Aplique supabase/migrations/20260325_indicacao_parceiros.sql e 20260409_sub_affiliate_referral_10pct.sql para vincular convites.",
       };
     }
     return { linked: false, warning: upErr.message };
@@ -423,6 +447,7 @@ export async function ensureAfiliadoForUser(opts: {
     if (indicador) {
       insertPayload.indicado_por_codigo = indicador.codigo;
       insertPayload.indicado_por_user_id = indicador.user_id;
+      insertPayload.referred_by = indicador.codigo;
     }
 
     let created: Record<string, unknown> | null = null;
@@ -438,11 +463,24 @@ export async function ensureAfiliadoForUser(opts: {
       insertErr = res.error;
     }
 
+    if (insertErr && isMissingColumn(insertErr, "referred_by") && indicador) {
+      const withoutReferred = { ...insertPayload };
+      delete withoutReferred.referred_by;
+      const res = await supabase
+        .from("afiliados")
+        .insert(withoutReferred)
+        .select(AFILIADO_SELECT_REDE)
+        .single();
+      created = (res.data as Record<string, unknown> | null) || null;
+      insertErr = res.error;
+    }
+
     if (
       insertErr &&
       (isMissingColumn(insertErr, "indicado_por_codigo") ||
         isMissingColumn(insertErr, "ganhos_rede") ||
-        isMissingColumn(insertErr, "extrato_rede"))
+        isMissingColumn(insertErr, "extrato_rede") ||
+        isMissingColumn(insertErr, "referred_by"))
     ) {
       const basePayload = {
         user_id: opts.userId,
@@ -831,14 +869,27 @@ export async function listConvidadosDoAfiliado(opts: {
   const extrato = selfMapped.extrato_rede || [];
 
   let rows: Record<string, unknown>[] = [];
-  const byUser = await supabase
+  const selectConvidadosFull =
+    "id, user_id, codigo, email, indicado_por_codigo, indicado_por_user_id, referred_by, created_at";
+  const selectConvidadosLegacy =
+    "id, user_id, codigo, email, indicado_por_codigo, indicado_por_user_id, created_at";
+  let selectConvidados = selectConvidadosFull;
+  let byUser = await supabase
     .from("afiliados")
-    .select(
-      "id, user_id, codigo, email, indicado_por_codigo, indicado_por_user_id, created_at",
-    )
+    .select(selectConvidados)
     .eq("indicado_por_user_id", opts.userId)
     .order("created_at", { ascending: false })
     .limit(100);
+
+  if (byUser.error && isMissingColumn(byUser.error, "referred_by")) {
+    selectConvidados = selectConvidadosLegacy;
+    byUser = await supabase
+      .from("afiliados")
+      .select(selectConvidados)
+      .eq("indicado_por_user_id", opts.userId)
+      .order("created_at", { ascending: false })
+      .limit(100);
+  }
 
   if (
     byUser.error &&
@@ -849,26 +900,40 @@ export async function listConvidadosDoAfiliado(opts: {
   }
 
   if (!byUser.error && Array.isArray(byUser.data)) {
-    rows = byUser.data as Record<string, unknown>[];
+    rows = byUser.data as unknown as Record<string, unknown>[];
   }
+
+  const mergeRows = (extra: Record<string, unknown>[]) => {
+    const seen = new Set(rows.map((r) => String(r.user_id)));
+    for (const row of extra) {
+      const uid = String(row.user_id);
+      if (!seen.has(uid)) {
+        seen.add(uid);
+        rows.push(row);
+      }
+    }
+  };
 
   if (codigo) {
     const byCodigo = await supabase
       .from("afiliados")
-      .select(
-        "id, user_id, codigo, email, indicado_por_codigo, indicado_por_user_id, created_at",
-      )
+      .select(selectConvidados)
       .eq("indicado_por_codigo", codigo)
       .order("created_at", { ascending: false })
       .limit(100);
     if (!byCodigo.error && Array.isArray(byCodigo.data)) {
-      const seen = new Set(rows.map((r) => String(r.user_id)));
-      for (const row of byCodigo.data as Record<string, unknown>[]) {
-        const uid = String(row.user_id);
-        if (!seen.has(uid)) {
-          seen.add(uid);
-          rows.push(row);
-        }
+      mergeRows(byCodigo.data as unknown as Record<string, unknown>[]);
+    }
+
+    if (selectConvidados === selectConvidadosFull) {
+      const byReferred = await supabase
+        .from("afiliados")
+        .select(selectConvidados)
+        .eq("referred_by", codigo)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (!byReferred.error && Array.isArray(byReferred.data)) {
+        mergeRows(byReferred.data as unknown as Record<string, unknown>[]);
       }
     }
   }
@@ -1132,6 +1197,9 @@ export type PartnerCommissionRow = {
   site_id: string;
   valor_centavos: number;
   status: PartnerCommissionStatus;
+  commission_type?: PartnerCommissionType;
+  net_affiliate_commission_cents?: number;
+  source_ref_code?: string;
   created_at?: string;
   available_at?: string;
 };
@@ -1145,6 +1213,7 @@ function mapPartnerCommissionRow(
     : created_at
       ? availableAtFromCreatedAt(created_at).toISOString()
       : undefined;
+  const netRaw = Number(row.net_affiliate_commission_cents);
   return {
     id: String(row.id),
     invoice_id: String(row.invoice_id || ""),
@@ -1153,6 +1222,13 @@ function mapPartnerCommissionRow(
     valor_centavos:
       Number(row.valor_centavos) || COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
     status: parsePartnerCommissionStatus(row.status),
+    commission_type: parsePartnerCommissionType(row.commission_type),
+    net_affiliate_commission_cents: Number.isFinite(netRaw)
+      ? Math.max(0, Math.round(netRaw))
+      : undefined,
+    source_ref_code: row.source_ref_code
+      ? normalizeAfiliadoCodigo(row.source_ref_code)
+      : undefined,
     created_at,
     available_at: availableRaw,
   };
@@ -1160,7 +1236,7 @@ function mapPartnerCommissionRow(
 
 function partnerCommissionSelect(includeAvailableAt: boolean): string {
   const base =
-    "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at";
+    "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at, commission_type, net_affiliate_commission_cents, source_ref_code";
   return includeAvailableAt ? `${base}, available_at` : base;
 }
 
@@ -1186,9 +1262,17 @@ async function queryPartnerCommissions(
     );
   }
 
+  if (withAt.error && isMissingRelation(withAt.error)) return [];
+
+  const missingTypeCols =
+    withAt.error &&
+    (isMissingColumn(withAt.error, "commission_type") ||
+      isMissingColumn(withAt.error, "net_affiliate_commission_cents") ||
+      isMissingColumn(withAt.error, "source_ref_code"));
+
   if (
     withAt.error &&
-    !isMissingRelation(withAt.error) &&
+    !missingTypeCols &&
     !isMissingColumn(withAt.error, "available_at")
   ) {
     throw new Error(
@@ -1196,19 +1280,50 @@ async function queryPartnerCommissions(
     );
   }
 
-  if (withAt.error && isMissingRelation(withAt.error)) return [];
-
-  // Migration pending: fall back without available_at (treat liberado as available).
+  // Migration pending: fall back without type cols and/or available_at.
+  const legacySelect = missingTypeCols
+    ? "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at, available_at"
+    : partnerCommissionSelect(false);
   const legacy = await supabase
     .from("partner_commissions")
-    .select(partnerCommissionSelect(false))
+    .select(legacySelect)
     .eq("ref_code", ref)
-    .in("status", statuses.filter((s) => s !== "pendente_garantia"))
+    .in(
+      "status",
+      missingTypeCols || !withAt.error
+        ? statuses
+        : statuses.filter((s) => s !== "pendente_garantia"),
+    )
     .order("created_at", { ascending: false })
     .limit(500);
 
   if (legacy.error) {
-    if (isMissingRelation(legacy.error)) return [];
+    if (
+      isMissingRelation(legacy.error) ||
+      isMissingColumn(legacy.error, "available_at")
+    ) {
+      const bare = await supabase
+        .from("partner_commissions")
+        .select(
+          "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at",
+        )
+        .eq("ref_code", ref)
+        .in(
+          "status",
+          statuses.filter((s) => s !== "pendente_garantia"),
+        )
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (bare.error) {
+        if (isMissingRelation(bare.error)) return [];
+        throw new Error(
+          bare.error.message || "Falha ao listar comissões recorrentes.",
+        );
+      }
+      return ((bare.data || []) as unknown as Record<string, unknown>[]).map(
+        mapPartnerCommissionRow,
+      );
+    }
     throw new Error(
       legacy.error.message || "Falha ao listar comissões recorrentes.",
     );
@@ -1339,6 +1454,7 @@ export async function listHistoricoComissoesRecorrentes(
     }
     return {
       ...r,
+      commission_type: r.commission_type || COMMISSION_TYPE_AFFILIATE,
       disponivel,
       badge_label,
       badge_tone,
@@ -1385,7 +1501,7 @@ export async function creditComissaoMensalRecorrente(opts: {
     COMISSAO_GARANTIA_DIAS,
   );
 
-  const insertWithHold = {
+  const insertWithHold: Record<string, unknown> = {
     invoice_id: invoiceId,
     ref_code: refCode,
     site_id: siteId,
@@ -1394,6 +1510,8 @@ export async function creditComissaoMensalRecorrente(opts: {
     status: "pendente_garantia" as const,
     available_at: availableAt.toISOString(),
     created_at: createdAt.toISOString(),
+    commission_type: COMMISSION_TYPE_AFFILIATE,
+    net_affiliate_commission_cents: valor,
   };
 
   let data: Record<string, unknown> | null = null;
@@ -1403,6 +1521,28 @@ export async function creditComissaoMensalRecorrente(opts: {
     const res = await supabase
       .from("partner_commissions")
       .insert(insertWithHold)
+      .select(partnerCommissionSelect(true))
+      .maybeSingle();
+    data = (res.data as Record<string, unknown> | null) || null;
+    error = res.error;
+  }
+
+  // Migration pending: drop new columns and retry.
+  if (
+    error &&
+    (isMissingColumn(error, "commission_type") ||
+      isMissingColumn(error, "net_affiliate_commission_cents") ||
+      isMissingColumn(error, "source_ref_code"))
+  ) {
+    const {
+      commission_type: _ct,
+      net_affiliate_commission_cents: _net,
+      source_ref_code: _src,
+      ...withoutType
+    } = insertWithHold;
+    const res = await supabase
+      .from("partner_commissions")
+      .insert(withoutType)
       .select(
         "id, invoice_id, ref_code, site_id, valor_centavos, status, created_at, available_at",
       )
@@ -1471,8 +1611,232 @@ export async function creditComissaoMensalRecorrente(opts: {
       ref_code: row.ref_code || refCode,
       site_id: row.site_id || siteId,
       valor_centavos: row.valor_centavos || valor,
+      commission_type: COMMISSION_TYPE_AFFILIATE,
+      net_affiliate_commission_cents: valor,
     },
   };
+}
+
+/**
+ * Credit 10% of the sub-affiliate's net commission to their referrer.
+ * Only of net_affiliate_commission_cents (never of GMV). 7-day CDC hold.
+ * Idempotent via invoice_id = `{sourceInvoiceId}__sub_affiliate_bonus`.
+ */
+export async function creditSubAffiliateBonus(opts: {
+  sourceInvoiceId: string;
+  /** Affiliate who earned the net commission (sub-affiliate). */
+  sourceRefCode: string;
+  netAffiliateCommissionCents: number;
+  siteId?: string;
+  stripeSubscriptionId?: string;
+}): Promise<{
+  credited: boolean;
+  duplicate: boolean;
+  skipped?: string;
+  valor_centavos?: number;
+  referrer_codigo?: string;
+  row?: PartnerCommissionRow;
+}> {
+  const sourceInvoiceId = String(opts.sourceInvoiceId || "").trim();
+  const sourceRefCode = normalizeAfiliadoCodigo(opts.sourceRefCode);
+  const net = Math.max(
+    0,
+    Math.round(Number(opts.netAffiliateCommissionCents) || 0),
+  );
+  const bonus = subAffiliateBonusCents(net);
+  const bonusInvoiceId = subAffiliateBonusInvoiceId(sourceInvoiceId);
+
+  if (!sourceInvoiceId || !bonusInvoiceId) {
+    return { credited: false, duplicate: false, skipped: "missing_invoice_id" };
+  }
+  if (!sourceRefCode) {
+    return { credited: false, duplicate: false, skipped: "missing_source_ref" };
+  }
+  if (net <= 0 || bonus <= 0) {
+    return { credited: false, duplicate: false, skipped: "no_net_commission" };
+  }
+
+  const { data: sellerRow, error: sellerErr } =
+    await selectAfiliadoByCodigo(sourceRefCode);
+  if (sellerErr || !sellerRow) {
+    return {
+      credited: false,
+      duplicate: false,
+      skipped: "source_affiliate_not_found",
+    };
+  }
+
+  const seller = mapAfiliadoRow(sellerRow as Record<string, unknown>);
+  const referrerCodigo = normalizeAfiliadoCodigo(
+    seller.referred_by || seller.indicado_por_codigo || "",
+  );
+  if (!referrerCodigo) {
+    return { credited: false, duplicate: false, skipped: "no_referrer" };
+  }
+  if (
+    referrerCodigo === seller.codigo ||
+    String(seller.indicado_por_user_id || "") === seller.user_id
+  ) {
+    return { credited: false, duplicate: false, skipped: "self_referral" };
+  }
+
+  const { data: referrerRow, error: refErr } =
+    await selectAfiliadoByCodigo(referrerCodigo);
+  if (refErr || !referrerRow) {
+    return {
+      credited: false,
+      duplicate: false,
+      skipped: "referrer_not_found",
+      referrer_codigo: referrerCodigo,
+    };
+  }
+  const referrer = mapAfiliadoRow(referrerRow as Record<string, unknown>);
+
+  const supabase = getSupabaseAdmin();
+  const createdAt = new Date();
+  const availableAt = availableAtFromCreatedAt(
+    createdAt,
+    COMISSAO_GARANTIA_DIAS,
+  );
+  const siteId = String(opts.siteId || "").trim();
+  const subId = String(opts.stripeSubscriptionId || "").trim();
+
+  const insertPayload: Record<string, unknown> = {
+    invoice_id: bonusInvoiceId,
+    ref_code: referrer.codigo,
+    site_id: siteId,
+    stripe_subscription_id: subId,
+    valor_centavos: bonus,
+    status: "pendente_garantia",
+    available_at: availableAt.toISOString(),
+    created_at: createdAt.toISOString(),
+    commission_type: COMMISSION_TYPE_SUB_AFFILIATE_BONUS,
+    net_affiliate_commission_cents: net,
+    source_ref_code: seller.codigo,
+  };
+
+  let data: Record<string, unknown> | null = null;
+  let error: { message?: string; code?: string } | null = null;
+
+  {
+    const res = await supabase
+      .from("partner_commissions")
+      .insert(insertPayload)
+      .select(partnerCommissionSelect(true))
+      .maybeSingle();
+    data = (res.data as Record<string, unknown> | null) || null;
+    error = res.error;
+  }
+
+  if (
+    error &&
+    (isMissingColumn(error, "commission_type") ||
+      isMissingColumn(error, "net_affiliate_commission_cents") ||
+      isMissingColumn(error, "source_ref_code"))
+  ) {
+    return {
+      credited: false,
+      duplicate: false,
+      skipped: "migration_pendente",
+      referrer_codigo: referrer.codigo,
+      valor_centavos: bonus,
+    };
+  }
+
+  if (
+    error &&
+    (isMissingColumn(error, "available_at") ||
+      String(error.message || "")
+        .toLowerCase()
+        .includes("pendente_garantia"))
+  ) {
+    const legacy = await supabase
+      .from("partner_commissions")
+      .insert({
+        invoice_id: bonusInvoiceId,
+        ref_code: referrer.codigo,
+        site_id: siteId,
+        stripe_subscription_id: subId,
+        valor_centavos: bonus,
+        status: "liberado",
+        commission_type: COMMISSION_TYPE_SUB_AFFILIATE_BONUS,
+        net_affiliate_commission_cents: net,
+        source_ref_code: seller.codigo,
+      })
+      .select(partnerCommissionSelect(false))
+      .maybeSingle();
+    data = (legacy.data as Record<string, unknown> | null) || null;
+    error = legacy.error;
+  }
+
+  if (error) {
+    if (isMissingRelation(error)) {
+      return {
+        credited: false,
+        duplicate: false,
+        skipped: "missing_partner_commissions_table",
+      };
+    }
+    const msg = String(error.message || "").toLowerCase();
+    const code = String(error.code || "");
+    if (
+      code === "23505" ||
+      msg.includes("duplicate") ||
+      msg.includes("unique")
+    ) {
+      return {
+        credited: false,
+        duplicate: true,
+        referrer_codigo: referrer.codigo,
+        valor_centavos: bonus,
+      };
+    }
+    throw new Error(
+      error.message || "Falha ao creditar bônus de sub-afiliado.",
+    );
+  }
+
+  if (!data) {
+    return {
+      credited: false,
+      duplicate: true,
+      referrer_codigo: referrer.codigo,
+      valor_centavos: bonus,
+    };
+  }
+
+  const row = mapPartnerCommissionRow(data);
+  return {
+    credited: true,
+    duplicate: false,
+    valor_centavos: bonus,
+    referrer_codigo: referrer.codigo,
+    row: {
+      ...row,
+      invoice_id: row.invoice_id || bonusInvoiceId,
+      ref_code: row.ref_code || referrer.codigo,
+      site_id: row.site_id || siteId,
+      valor_centavos: row.valor_centavos || bonus,
+      commission_type: COMMISSION_TYPE_SUB_AFFILIATE_BONUS,
+      net_affiliate_commission_cents: net,
+      source_ref_code: seller.codigo,
+    },
+  };
+}
+
+/** Total earned from sub-affiliate bonuses (all non-cancelled statuses). */
+export async function sumSubAffiliateBonusCentavos(
+  codigo: string,
+): Promise<number> {
+  const rows = await queryPartnerCommissions(codigo, [
+    "pendente_garantia",
+    "liberado",
+    "solicitado",
+    "pago",
+  ]);
+  return rows
+    .filter((r) => r.commission_type === COMMISSION_TYPE_SUB_AFFILIATE_BONUS)
+    .reduce((sum, r) => sum + (r.valor_centavos || 0), 0);
 }
 
 /** Count activated sales for an affiliate code (for dynamic VIP commission). */
