@@ -159,13 +159,10 @@ export function VitrineShellFooter() {
               © {year} M Y N E W S T O R E
             </p>
             <p className="text-[12px] leading-relaxed text-zinc-500">
-              Razão social: GUILHERME CAMILO DA SILVA
-            </p>
-            <p className="text-[12px] leading-relaxed text-zinc-500">
               CNPJ 58.581.666/0001-60
             </p>
             <p className="text-[12px] leading-relaxed text-zinc-500">
-              Bauru, SP — Brasil
+              Brasil - SP
             </p>
           </div>
           <nav
