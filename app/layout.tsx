@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { SupportChatWidget } from "@/components/saas/SupportChatWidget";
+import { SupportBotWidget } from "@/components/SupportBotWidget";
 import { AppProviders } from "./providers";
 import {
   SITE_DESCRIPTION,
@@ -73,7 +73,7 @@ export default function RootLayout({
       >
         <AppProviders>
           {children}
-          <SupportChatWidget />
+          <SupportBotWidget />
         </AppProviders>
       </body>
     </html>

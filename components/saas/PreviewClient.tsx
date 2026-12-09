@@ -11,7 +11,7 @@ import { EconomiaAppsSimulator } from "@/components/saas/EconomiaAppsSimulator";
 import { GeneratedSite } from "@/components/saas/GeneratedSite";
 import { PersonalizarVisual } from "@/components/saas/PersonalizarVisual";
 import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
-import { publishStorefrontSupportVisibility } from "@/components/saas/SupportChatWidget";
+import { publishStorefrontSupportVisibility } from "@/components/SupportBotWidget";
 import { vt } from "@/components/saas/VitrineShell";
 import { PreviaStickyCtaBar } from "@/components/saas/PreviaStickyCtaBar";
 import {
