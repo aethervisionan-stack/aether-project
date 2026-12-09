@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Check,
+  Clapperboard,
   Copy,
   Eye,
   ExternalLink,
@@ -41,6 +42,7 @@ import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSele
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { LowTicketPricingConfigurator } from "@/components/saas/LowTicketPricingConfigurator";
+import { KitCriativosParceiros } from "@/components/saas/KitCriativosParceiros";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
 import { VipEvolutionBadge } from "@/components/saas/VipEvolutionBadge";
 import { VitrineLogo } from "@/components/VitrineLogo";
@@ -261,6 +263,7 @@ type DashTab =
   | "hunter"
   | "estudio"
   | "treinamento"
+  | "kit"
   | "previas"
   | "ganhos"
   | "indique"
@@ -329,6 +332,12 @@ const DASH_TABS: {
     label: "Treinamento & Scripts de Venda",
     shortLabel: "Treino",
     Icon: GraduationCap,
+  },
+  {
+    id: "kit",
+    label: "Kit de Vídeos & Criativos Prontos",
+    shortLabel: "Kit",
+    Icon: Clapperboard,
   },
   {
     id: "previas",
@@ -5308,6 +5317,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 </div>
               </section>
             ) : null}
+
+            {dashTab === "kit" ? <KitCriativosParceiros /> : null}
 
             {dashTab === "treinamento" ? (
               <section className="space-y-6">
