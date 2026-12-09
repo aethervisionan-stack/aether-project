@@ -141,7 +141,7 @@ export async function POST(request: Request) {
         ...(afiliadoRef
           ? {
               afiliado_ref: afiliadoRef,
-              comissao_afiliado_centavos: affiliateMonthlyCentavos,
+              comissao_afiliado_centavos: affiliateSetupCentavos,
               comissao_status:
                 conteudo.comissao_status === "pago" ||
                 conteudo.comissao_status === "solicitado" ||
@@ -219,8 +219,13 @@ export async function POST(request: Request) {
     if (afiliadoRef) {
       metadata.ref_code = afiliadoRef;
       metadata.afiliado_ref = afiliadoRef;
-      metadata.comissao_afiliado = String(affiliateMonthlyCentavos);
-      metadata.comissao = String(Math.round(affiliateMonthlyCentavos / 100));
+      // Implant / setup profit credited on activation (paid: setup − R$50).
+      // Recurring R$20 is credited later on invoice.paid subscription_cycle.
+      metadata.comissao_afiliado = String(affiliateSetupCentavos);
+      metadata.comissao = String(
+        Math.round(affiliateSetupCentavos / 100),
+      );
+      metadata.comissao_mensal_afiliado = String(affiliateMonthlyCentavos);
     }
 
     const monthlyLineItem = stripePriceId
@@ -303,7 +308,11 @@ export async function POST(request: Request) {
             ? {
                 ref_code: afiliadoRef,
                 afiliado_ref: afiliadoRef,
-                comissao_afiliado: String(affiliateMonthlyCentavos),
+                comissao_afiliado: String(affiliateSetupCentavos),
+                comissao_mensal_afiliado: String(affiliateMonthlyCentavos),
+                affiliate_setup_profit: String(
+                  finalPricing.affiliateSetupProfit,
+                ),
               }
             : {}),
         },

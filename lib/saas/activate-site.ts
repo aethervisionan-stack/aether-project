@@ -84,11 +84,23 @@ export async function activateSiteAfterPayment(opts: {
     tipoDominio === "subdominio_gratis"
       ? COMISSAO_SUBDOMINIO_PISO_CENTAVOS
       : COMISSAO_AFILIADO_CENTAVOS;
-  const comissaoCentavos = afiliadoAtivo
-    ? Number(opts.comissao_centavos) > 0
-      ? Math.round(Number(opts.comissao_centavos))
-      : prev.comissao_afiliado_centavos || comissaoFallback
-    : 0;
+  // Explicit 0 is valid (free R$0 / paid floor R$50 → setup profit 0).
+  // Only fall back to legacy piso when the caller omitted the amount.
+  const comissaoCentavos = (() => {
+    if (!afiliadoAtivo) return 0;
+    if (
+      opts.comissao_centavos !== undefined &&
+      opts.comissao_centavos !== null &&
+      Number.isFinite(Number(opts.comissao_centavos))
+    ) {
+      return Math.max(0, Math.round(Number(opts.comissao_centavos)));
+    }
+    const prevCents = Number(prev.comissao_afiliado_centavos);
+    if (Number.isFinite(prevCents) && prevCents >= 0) {
+      return Math.round(prevCents);
+    }
+    return comissaoFallback;
+  })();
   const priorComissao = prev.comissao_status;
   const comissao_status = afiliadoAtivo
     ? priorComissao === "pago" ||
