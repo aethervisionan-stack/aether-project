@@ -1,27 +1,89 @@
 import { NextResponse } from "next/server";
+import {
+  OFFICIAL_APP_URL,
+  isDeadVercelAppUrl,
+} from "@/lib/site";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
 
 /**
  * OAuth / magic-link / OTP callback.
- * Query: ?code=…&next=/painel/gerenciar  (or next=/afiliados, /preview/[id]?claim=1)
+ * Query: ?code=…&next=/painel/gerenciar  (or next=/parceiros, /preview/…)
+ *
+ * Always redirect using the request origin (or official prod host if the
+ * request somehow hit a dead Vercel alias). Never SITE_URL / dead hosts.
  */
+function resolveSafeOrigin(request: Request): string {
+  try {
+    const origin = new URL(request.url).origin.replace(/\/$/, "");
+    if (origin && !isDeadVercelAppUrl(origin)) return origin;
+  } catch {
+    /* ignore */
+  }
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
+  if (forwardedHost) {
+    const host = forwardedHost.split(",")[0]?.trim();
+    if (host) {
+      const origin = `${forwardedProto}://${host}`.replace(/\/$/, "");
+      if (!isDeadVercelAppUrl(origin)) return origin;
+    }
+  }
+  return OFFICIAL_APP_URL;
+}
+
+/** Allow only relative landings under /parceiros, /painel, /preview (or legacy /afiliados). */
+function sanitizeNext(nextRaw: string | null): string {
+  const fallback = "/painel";
+  if (!nextRaw) return fallback;
+  let raw = nextRaw.trim();
+  if (!raw.startsWith("/")) return fallback;
+  // Block protocol-relative / absolute sneaks
+  if (raw.startsWith("//") || raw.includes("://")) return fallback;
+
+  // Legacy partner path → canonical /parceiros
+  if (raw === "/afiliados" || raw.startsWith("/afiliados?")) {
+    raw = raw.replace(/^\/afiliados/, "/parceiros");
+  } else if (raw.startsWith("/afiliados/")) {
+    // Keep deep /afiliados/previa/* routes; map bare portal only
+    /* leave as-is for completar wizard */
+  }
+
+  const pathOnly = raw.split("?")[0] || "";
+  const allowed =
+    pathOnly === "/parceiros" ||
+    pathOnly.startsWith("/parceiros/") ||
+    pathOnly === "/painel" ||
+    pathOnly.startsWith("/painel/") ||
+    pathOnly === "/afiliados" ||
+    pathOnly.startsWith("/afiliados/") ||
+    pathOnly === "/preview" ||
+    pathOnly.startsWith("/preview/") ||
+    pathOnly === "/";
+
+  return allowed ? raw : fallback;
+}
+
+function errorFallbackPath(next: string): string {
+  const pathOnly = next.split("?")[0] || "/painel";
+  if (pathOnly.startsWith("/parceiros") || pathOnly.startsWith("/afiliados")) {
+    return "/parceiros";
+  }
+  if (pathOnly.startsWith("/preview")) return pathOnly;
+  if (pathOnly.startsWith("/painel")) return "/painel";
+  if (pathOnly === "/") return "/";
+  return "/painel";
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const nextRaw = url.searchParams.get("next") || "/painel/gerenciar";
-  const next = nextRaw.startsWith("/") ? nextRaw : "/painel/gerenciar";
-  const origin = url.origin;
+  const next = sanitizeNext(url.searchParams.get("next"));
+  const origin = resolveSafeOrigin(request);
 
-  /** Prefer sending auth errors back to the surface that started OAuth. */
   function errorRedirect(message: string) {
-    const pathOnly = next.split("?")[0] || "/painel";
-    let fallback = "/painel";
-    if (pathOnly.startsWith("/afiliados")) fallback = "/afiliados";
-    else if (pathOnly.startsWith("/preview")) fallback = pathOnly;
-    else if (pathOnly.startsWith("/painel")) fallback = "/painel";
-    else if (pathOnly === "/") fallback = "/";
+    const fallback = errorFallbackPath(next);
     return NextResponse.redirect(
       `${origin}${fallback}?error=${encodeURIComponent(message)}`,
     );

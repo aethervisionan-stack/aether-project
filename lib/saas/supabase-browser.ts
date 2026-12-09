@@ -24,10 +24,19 @@ export function createSupabaseBrowserClient(): SupabaseClient {
   return browser;
 }
 
+/**
+ * Build an absolute OAuth / magic-link redirect URL.
+ * In the browser always use window.location.origin (never SSR-cached env,
+ * never dead saas-az5i / saas-77iq aliases, never hardcoded localhost).
+ */
 export function authRedirectTo(path = "/auth/callback"): string {
-  // Prefer the browser host so auth never jumps to a dead *.vercel.app alias.
+  const normalized = path.startsWith("/") ? path : `/${path}`;
   if (typeof window !== "undefined" && window.location?.origin) {
-    return `${window.location.origin}${path}`;
+    const origin = window.location.origin.replace(/\/$/, "");
+    if (!isDeadVercelAppUrl(origin)) {
+      return `${origin}${normalized}`;
+    }
+    return `${OFFICIAL_APP_URL}${normalized}`;
   }
   const candidates = [
     process.env.NEXT_PUBLIC_APP_URL,
@@ -40,17 +49,25 @@ export function authRedirectTo(path = "/auth/callback"): string {
     if (!base) continue;
     if (isDeadVercelAppUrl(base)) continue;
     if (isLocalHostUrl(base) || isUsablePublicAppUrl(base)) {
-      return `${base}${path}`;
+      return `${base}${normalized}`;
     }
   }
   if (process.env.VERCEL_ENV === "preview") {
     const vercel = String(process.env.VERCEL_URL || "").trim();
     if (vercel) {
       const host = vercel.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-      return `https://${host}${path}`;
+      if (host && !isDeadVercelAppUrl(`https://${host}`)) {
+        return `https://${host}${normalized}`;
+      }
     }
   }
-  return `${OFFICIAL_APP_URL}${path}`;
+  return `${OFFICIAL_APP_URL}${normalized}`;
+}
+
+/** Client-only: callback URL with ?next= for post-auth landing. */
+export function authCallbackRedirectTo(nextPath: string): string {
+  const nextBase = nextPath.startsWith("/") ? nextPath : `/${nextPath}`;
+  return `${authRedirectTo("/auth/callback")}?next=${encodeURIComponent(nextBase)}`;
 }
 
 /** Normalize BR WhatsApp / phone to E.164 (+55…). */

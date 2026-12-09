@@ -7,11 +7,11 @@ import {
   Mail,
   UserPlus,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { vt } from "@/components/saas/VitrineShell";
 import { readConviteParceiroClient } from "@/lib/saas/afiliados";
 import {
-  authRedirectTo,
+  authCallbackRedirectTo,
   createSupabaseBrowserClient,
   toE164Phone,
 } from "@/lib/saas/supabase-browser";
@@ -81,13 +81,14 @@ export function ClientAuthPanel({
         : "Google, e-mail + senha ou código por e-mail."
       : "Google, e-mail + senha ou código por e-mail.");
 
-  const redirectTo = useMemo(() => {
+  /** Always compute at click/submit time from window.location.origin. */
+  function buildRedirectTo(): string {
     const nextBase = nextPath.startsWith("/") ? nextPath : `/${nextPath}`;
     const next = siteId
       ? `${nextBase}${nextBase.includes("?") ? "&" : "?"}claim=${encodeURIComponent(siteId)}`
       : nextBase;
-    return `${authRedirectTo("/auth/callback")}?next=${encodeURIComponent(next)}`;
-  }, [nextPath, siteId]);
+    return authCallbackRedirectTo(next);
+  }
 
   async function afterSession() {
     const supabase = createSupabaseBrowserClient();
@@ -136,6 +137,7 @@ export function ClientAuthPanel({
     setError(null);
     try {
       const supabase = createSupabaseBrowserClient();
+      const redirectTo = buildRedirectTo();
       const { error: err } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -185,7 +187,7 @@ export function ClientAuthPanel({
         email: mail,
         password,
         options: {
-          emailRedirectTo: redirectTo,
+          emailRedirectTo: buildRedirectTo(),
           data: meta,
         },
       });
@@ -245,7 +247,7 @@ export function ClientAuthPanel({
       const { error: err } = await supabase.auth.signInWithOtp({
         email: mail,
         options: {
-          emailRedirectTo: redirectTo,
+          emailRedirectTo: buildRedirectTo(),
           shouldCreateUser: true,
         },
       });
