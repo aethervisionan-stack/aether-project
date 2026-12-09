@@ -1,6 +1,9 @@
 /**
  * Home niche demo cards → /demo/[nicho]
  * Pack ids resolve via getNichePhotoPack (manicure → unhas).
+ *
+ * bannerMotionUrl  = hero/capa nítida e vibrante (nunca igual ao fundo)
+ * backgroundMotionUrl = fundo de página suave (blur + overlay escuro no cliente)
  */
 
 /** Mixkit CDN 720p MP4 (verified video/mp4). */
@@ -31,12 +34,16 @@ export type DemoNiche = {
   brandColor: string;
   /** Secondary brand tone for gradients / rings */
   brandSecondary: string;
-  /** Default Live Studio background theme id (video loop) */
+  /** Default Live Studio background theme id (soft page plate) */
   backgroundTheme: string;
-  /** HD loop (MP4) for cards / hero phone */
-  videoUrl: string;
-  /** Poster / slow-connection 4K static */
+  /** Hero / capa motion — sharp & vibrant (distinct from background) */
+  bannerMotionUrl: string;
+  /** Page backdrop motion — soft plate (blurred + dark overlay in UI) */
+  backgroundMotionUrl: string;
+  /** Poster for banner motion */
   posterUrl: string;
+  /** Poster for background motion */
+  backgroundPosterUrl: string;
   /** Higher-res static fallback when Save-Data / 2g */
   still4kUrl: string;
 };
@@ -60,9 +67,12 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     logoUrl: "/demos/logos/brava-smash-burger.svg",
     brandColor: "#B91C1C",
     brandSecondary: "#F59E0B",
-    backgroundTheme: "anim_smoke_burger",
-    videoUrl: M(12041),
+    backgroundTheme: "anim_vapor_burger",
+    // Capa: burger na grelha (vibrante) · Fundo: fritas câmera lenta (suave)
+    bannerMotionUrl: M(12041),
+    backgroundMotionUrl: M(47159),
     posterUrl: MT(12041),
+    backgroundPosterUrl: MT(47159),
     still4kUrl: U4K("photo-1553979459-d2229ba7433b"),
   },
   {
@@ -82,9 +92,12 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     logoUrl: "/demos/logos/bella-massa-forneria.svg",
     brandColor: "#C2410C",
     brandSecondary: "#EAB308",
-    backgroundTheme: "anim_brasa_pizza",
-    videoUrl: M(44001),
+    backgroundTheme: "anim_brilho_pizza",
+    // Capa: pepperoni close · Fundo: forno wood fire (suave)
+    bannerMotionUrl: M(44001),
+    backgroundMotionUrl: M(1669),
     posterUrl: MT(44001),
+    backgroundPosterUrl: MT(1669),
     still4kUrl: U4K("photo-1513104890138-7c749659a591"),
   },
   {
@@ -104,9 +117,12 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     logoUrl: "/demos/logos/kuro-sushi-house.svg",
     brandColor: "#0F766E",
     brandSecondary: "#0F172A",
-    backgroundTheme: "anim_mint_sushi",
-    videoUrl: M(26259),
+    backgroundTheme: "anim_vapor_sushi",
+    // Capa: platter nigiri · Fundo: sashimi soft (zen)
+    bannerMotionUrl: M(26259),
+    backgroundMotionUrl: M(5761),
     posterUrl: MT(26259),
+    backgroundPosterUrl: MT(5761),
     still4kUrl: U4K("photo-1579871494447-9811cf80d66c"),
   },
   {
@@ -126,9 +142,12 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     logoUrl: "/demos/logos/roxo-nativo-acai.svg",
     brandColor: "#6B21A8",
     brandSecondary: "#DB2777",
-    backgroundTheme: "anim_ondas_acai",
-    videoUrl: M(43905),
+    backgroundTheme: "anim_bubbles_acai",
+    // Capa: smoothie berry · Fundo: frost blend (suave)
+    bannerMotionUrl: M(43905),
+    backgroundMotionUrl: M(988),
     posterUrl: MT(43905),
+    backgroundPosterUrl: MT(988),
     still4kUrl: U4K("photo-1654923064926-be7e64267a31"),
   },
   {
@@ -149,8 +168,11 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     brandColor: "#BE185D",
     brandSecondary: "#D4AF37",
     backgroundTheme: "anim_spotlight_salao",
-    videoUrl: M(49556),
-    posterUrl: MT(49556),
+    // Capa: cut close vibrante · Fundo: salon light suave
+    bannerMotionUrl: M(40126),
+    backgroundMotionUrl: M(49556),
+    posterUrl: MT(40126),
+    backgroundPosterUrl: MT(49556),
     still4kUrl: U4K("photo-1560066984-138dadb4c035"),
   },
   {
@@ -170,9 +192,12 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     logoUrl: "/demos/logos/vibe-nails-studio.svg",
     brandColor: "#EC4899",
     brandSecondary: "#BE185D",
-    backgroundTheme: "anim_brilho_nails",
-    videoUrl: M(23554),
+    backgroundTheme: "anim_glitter_nails",
+    // Capa: nail polish vibrante · Fundo: file soft
+    bannerMotionUrl: M(23554),
+    backgroundMotionUrl: M(7167),
     posterUrl: MT(23554),
+    backgroundPosterUrl: MT(7167),
     still4kUrl: U4K("photo-1604654894610-df63bc536371"),
   },
 ] as const;

@@ -42,7 +42,7 @@ export function HomeBurgerMiniPreview() {
 
             <div className="relative aspect-[16/10] overflow-hidden bg-zinc-900">
               <DemoMotionBackdrop
-                videoUrl={DEMO.videoUrl}
+                videoUrl={DEMO.bannerMotionUrl}
                 posterUrl={DEMO.posterUrl}
                 still4kUrl={DEMO.still4kUrl}
                 alt="Hambúrguer artesanal em movimento"
@@ -130,4 +130,4 @@ export function HomeBurgerMiniPreview() {
 }
 
 /** @deprecated kept for any import of the Mixkit burger loop URL */
-export const HOME_BURGER_VIDEO_URL = DEMO.videoUrl;
+export const HOME_BURGER_VIDEO_URL = DEMO.bannerMotionUrl;

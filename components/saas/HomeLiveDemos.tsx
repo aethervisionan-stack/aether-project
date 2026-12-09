@@ -36,12 +36,12 @@ export function HomeLiveDemos() {
               <article className="group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-zinc-200/80 bg-white shadow-[0_18px_50px_-28px_rgba(24,24,27,0.35)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_50px_-20px_rgba(24,24,27,0.4)]">
                 <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
                   <DemoMotionBackdrop
-                    videoUrl={demo.videoUrl}
+                    videoUrl={demo.bannerMotionUrl}
                     posterUrl={demo.posterUrl}
                     still4kUrl={demo.still4kUrl}
-                    alt={`${demo.storeName} — fundo animado`}
+                    alt={`${demo.storeName} — capa animada`}
                     className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]"
-                    overlay={0.4}
+                    overlay={0.36}
                   />
                   <div className="absolute inset-x-0 bottom-0 p-5">
                     <div className="flex items-end gap-3">

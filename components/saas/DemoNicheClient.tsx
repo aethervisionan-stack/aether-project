@@ -117,7 +117,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
     logoPreview: demo.logoUrl || "",
     bannerPreview: pack.heroUrl,
     backgroundTheme: demo.backgroundTheme || "classic_light",
-    backgroundUrl: demo.videoUrl || "",
+    backgroundUrl: demo.backgroundMotionUrl || "",
     items: pack.items.map((item, i) => ({
       id: item.key,
       label: item.label,
@@ -365,7 +365,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         heroVideoUrl={
           studio.bannerPreview && studio.bannerPreview !== pack.heroUrl
             ? undefined
-            : demo.videoUrl
+            : demo.bannerMotionUrl
         }
         logoUrl={studio.logoPreview || demo.logoUrl || null}
         nicheLabel={demo.nicheLabel}

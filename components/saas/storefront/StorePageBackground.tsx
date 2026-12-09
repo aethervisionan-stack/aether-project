@@ -127,13 +127,13 @@ function LoopVideoBackground({
   const showVideo = Boolean(src) && !failed && !useStatic;
 
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-black">
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-black">
       {showVideo ? (
         <video
           key={src}
           src={src}
           poster={poster}
-          className="h-full w-full object-cover"
+          className="h-full w-full scale-110 object-cover blur-[18px] brightness-[0.72] saturate-[0.85]"
           autoPlay
           muted
           loop
@@ -146,12 +146,12 @@ function LoopVideoBackground({
         <img
           src={poster}
           alt=""
-          className="h-full w-full scale-105 object-cover motion-safe:animate-[previa-kenburns_22s_ease-in-out_infinite_alternate]"
+          className="h-full w-full scale-110 object-cover blur-[18px] brightness-[0.72] saturate-[0.85] motion-safe:animate-[previa-kenburns_22s_ease-in-out_infinite_alternate]"
           loading="eager"
           decoding="async"
         />
       ) : null}
-      <div className="absolute inset-0 bg-black/35" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/50 to-black/72" />
     </div>
   );
 }
