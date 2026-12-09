@@ -263,6 +263,7 @@ type DashTab =
   | "treinamento"
   | "previas"
   | "ganhos"
+  | "indique"
   | "ranking"
   | "perfil";
 
@@ -340,6 +341,12 @@ const DASH_TABS: {
     label: "Meus Ganhos & Saque Pix",
     shortLabel: "Ganhos",
     Icon: Wallet,
+  },
+  {
+    id: "indique",
+    label: `Indique Parceiros ${BONUS_INDICACAO_PCT}%`,
+    shortLabel: "Indique",
+    Icon: Share2,
   },
   {
     id: "ranking",
@@ -838,6 +845,69 @@ export function AfiliadosClient() {
 
   useEffect(() => {
     let mounted = true;
+    // Local UI audit only: /parceiros?auditShell=1 (never in production builds).
+    if (
+      process.env.NODE_ENV === "development" &&
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("auditShell") === "1"
+    ) {
+      setAuthChecked(true);
+      setLoggedIn(true);
+      setUserEmail("audit@local.dev");
+      setUserDisplayName("Auditoria Local");
+      setPayload({
+        afiliado: {
+          id: "audit-local",
+          user_id: "audit-local",
+          codigo: "PARCEIRO-AUDIT",
+          email: "audit@local.dev",
+          pix_tipo: "",
+          pix_chave: "",
+          nome: "Auditoria",
+          sobrenome: "Local",
+        },
+        tableReady: true,
+        stats: {
+          sitesCriados: 0,
+          emNegociacao: 0,
+          vendasAtivadas: 0,
+          saldoCentavos: 0,
+          saldoLabel: "R$ 0,00",
+          saldoDisponivelCentavos: 0,
+          saldoDisponivelLabel: "R$ 0,00",
+          saldoEmLiberacaoCentavos: 0,
+          saldoEmLiberacaoLabel: "R$ 0,00",
+          solicitadoCentavos: 0,
+          solicitadoLabel: "R$ 0,00",
+          comissaoPorVendaCentavos: COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+          comissaoPorVendaLabel: formatBRLFromCentavos(
+            COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+          ),
+          garantiaDias: COMISSAO_GARANTIA_DIAS,
+          cdcArt49Texto: CDC_ART_49_TEXTO,
+          cdcArt49ParagrafoUnico: CDC_ART_49_PARAGRAFO_UNICO,
+          cdcArt49Explicacao: CDC_ART_49_EXPLICACAO_SAQUE,
+        } as Stats,
+        rede: {
+          parceirosConvidados: 0,
+          vendasRede: 0,
+          ganhosRedeCentavos: 0,
+          ganhosRedeLabel: "R$ 0,00",
+          convidados: [],
+          extrato: [],
+          bonusPorVendaCentavos: BONUS_INDICACAO_CENTAVOS,
+          bonusPorVendaLabel: formatBRLFromCentavos(BONUS_INDICACAO_CENTAVOS),
+          bonusPct: BONUS_INDICACAO_PCT,
+        },
+        clientes: [],
+        previas: [],
+        saques: [],
+        historicoComissoes: [],
+      });
+      return () => {
+        mounted = false;
+      };
+    }
     try {
       const supabase = createSupabaseBrowserClient();
       void supabase.auth.getSession().then(({ data }) => {
@@ -2100,6 +2170,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               Criar Conta de Parceiro ou Entrar — VIP, Pix e vendas ficam
               vinculados à sua conta.
             </p>
+            <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-zinc-500">
+              Depois do login: Estúdio IA e Treinamento &amp; Scripts (6 scripts),
+              prévias com mídias 4K e Indique Parceiros {BONUS_INDICACAO_PCT}%.
+              O botão I.A Assistente (canto inferior) já responde agora.
+            </p>
           </div>
           <div className="mx-auto w-full max-w-md">
             <ClientAuthPanel
@@ -2116,6 +2191,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             />
           </div>
         </main>
+        <div className="pointer-events-none fixed bottom-6 right-4 z-40 flex flex-col-reverse items-end gap-2 sm:right-6">
+          <MentorIAPartnersWidget />
+        </div>
       </>
     );
   }
@@ -2657,7 +2735,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Criar Prévia Manual
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    Só nome, nicho e cidade — gera o link com ?ref= pronto para WhatsApp.
+                    Só nome, nicho e cidade — gera o link com ?ref= pronto para
+                    WhatsApp. Banner 4K, logo temática e fundo em movimento entram
+                    automáticos pelo nicho.
                   </p>
 
                   <div className="mt-5 space-y-3">
@@ -4040,145 +4120,39 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         Indique Parceiros ({BONUS_INDICACAO_PCT}%)
                       </h3>
                       <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-zinc-500">
-                        Quando um parceiro indicado por você recebe comissão
-                        líquida (implantação ou R$ 20/mês), você ganha{" "}
-                        {BONUS_INDICACAO_PCT}% desse líquido — com trava de{" "}
-                        {COMISSAO_GARANTIA_DIAS} dias (CDC Art. 49) antes do saque.
+                        {BONUS_INDICACAO_PCT}% sobre o ganho líquido do indicado ·
+                        trava de {COMISSAO_GARANTIA_DIAS} dias (CDC Art. 49).
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => goSection("indique")}
+                      className={btnDark}
+                    >
+                      Abrir Indique Parceiros
+                    </button>
                   </div>
-
-                  <div className="grid items-stretch gap-3 sm:grid-cols-3 mt-5">
-                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
+                  <div className="mt-4 grid items-stretch gap-3 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
                       <p className={labelMuted}>Parceiros</p>
-                      <p className={`mt-1 text-[24px] font-semibold tabular-nums ${titleTight}`}>
+                      <p className={`mt-1 text-[22px] font-semibold tabular-nums ${titleTight}`}>
                         {payload?.rede?.parceirosConvidados ?? 0}
                       </p>
                     </div>
-                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
+                    <div className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
                       <p className={labelMuted}>Vendas da rede</p>
-                      <p className={`mt-1 text-[24px] font-semibold tabular-nums ${titleTight}`}>
+                      <p className={`mt-1 text-[22px] font-semibold tabular-nums ${titleTight}`}>
                         {payload?.rede?.vendasRede ?? 0}
                       </p>
                     </div>
-                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
+                    <div className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
                       <p className={labelMuted}>Ganhos rede</p>
-                      <p className={`mt-1 text-right text-[24px] font-semibold tabular-nums ${titleTight}`}>
+                      <p className={`mt-1 text-[22px] font-semibold tabular-nums ${titleTight}`}>
                         {payload?.rede?.ganhosRedeLabel ||
                           payload?.stats?.ganhosRedeLabel ||
                           "R$ 0,00"}
                       </p>
                     </div>
-                  </div>
-
-                  <div className="mt-5 space-y-2">
-                    <p className={labelMuted}>Link de convite</p>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <input
-                        readOnly
-                        value={
-                          conviteParceiroLink ||
-                          "Faça login para gerar seu link"
-                        }
-                        className={`${inputApple} flex-1 font-mono text-[13px]`}
-                      />
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={!conviteParceiroLink}
-                          onClick={() =>
-                            void copyText("convite", conviteParceiroLink)
-                          }
-                          className={btnDark}
-                        >
-                          {copiedKey === "convite" ? (
-                            <Check className="size-4" strokeWidth={1.5} />
-                          ) : (
-                            <Copy className="size-4" strokeWidth={1.5} />
-                          )}
-                          Copiar
-                        </button>
-                        <a
-                          href={whatsappConviteUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className={`${btnGhost} inline-flex items-center gap-1.5`}
-                        >
-                          <MessageCircle className="size-4" strokeWidth={1.5} />
-                          WhatsApp
-                        </a>
-                      </div>
-                    </div>
-                    <p className="text-[12px] text-zinc-500">
-                      Oficial:{" "}
-                      <span className="font-mono text-zinc-700">
-                        {OFFICIAL_APP_URL}/parceiros?ref=
-                        {payload?.afiliado?.codigo || "CODIGO"}
-                      </span>
-                      . Também aceita{" "}
-                      <span className="font-mono text-zinc-700">?convite=</span>
-                      . Cookie/localStorage por 30 dias.
-                    </p>
-                  </div>
-                </div>
-
-                <div className={`${card} overflow-hidden`}>
-                  <div className="border-b border-zinc-200/80 px-5 py-4">
-                    <h3 className={`text-[16px] font-semibold ${titleTight}`}>
-                      Parceiros convidados
-                    </h3>
-                    <p className="mt-0.5 text-[13px] text-zinc-500">
-                      Identidade mascarada · vendas ativadas por cada um
-                    </p>
-                  </div>
-                  <div className={vt.tableWrap}>
-                    <table className="min-w-full text-left text-[14px]">
-                      <thead className="bg-[#F5F5F7]/80 text-[12px] uppercase tracking-wide text-zinc-500">
-                        <tr>
-                          <th className="px-5 py-3 text-left font-medium">Parceiro</th>
-                          <th className="px-5 py-3 text-left font-medium">Código</th>
-                          <th className="px-5 py-3 text-left font-medium">Desde</th>
-                          <th className="px-5 py-3 text-right font-medium">Vendas</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-zinc-100">
-                        {(payload?.rede?.convidados || []).length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="px-5 py-8 text-center text-[13px] text-zinc-500"
-                            >
-                              Nenhum parceiro convidado ainda. Compartilhe seu
-                              link de convite.
-                            </td>
-                          </tr>
-                        ) : (
-                          (payload?.rede?.convidados || []).map((row) => (
-                            <tr key={row.codigo}>
-                              <td className="px-5 py-3.5 text-zinc-900">
-                                <span className="inline-flex items-center gap-1.5">
-                                  <Users
-                                    className="size-3.5 text-zinc-400"
-                                    strokeWidth={1.5}
-                                    aria-hidden
-                                  />
-                                  {row.label}
-                                </span>
-                              </td>
-                              <td className="px-5 py-3.5 font-mono text-[13px] text-zinc-700">
-                                {row.codigo}
-                              </td>
-                              <td className="px-5 py-3.5 text-left tabular-nums text-zinc-600">
-                                {row.created_label}
-                              </td>
-                              <td className="px-5 py-3.5 text-right tabular-nums font-medium text-zinc-900">
-                                {row.vendas_ativadas}
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
                   </div>
                 </div>
 
@@ -5178,6 +5152,163 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
+            {dashTab === "indique" ? (
+              <section className="space-y-6">
+                <div className={`${card} p-6 sm:p-8`}>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                        <Share2 className="size-3.5" strokeWidth={1.5} aria-hidden />
+                        Rede · 1 nível
+                      </p>
+                      <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                        Indique Parceiros ({BONUS_INDICACAO_PCT}%)
+                      </h2>
+                      <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-zinc-500">
+                        Quando um parceiro indicado por você recebe comissão
+                        líquida (implantação ou R$ 20/mês), você ganha{" "}
+                        {BONUS_INDICACAO_PCT}% desse líquido — com trava de{" "}
+                        {COMISSAO_GARANTIA_DIAS} dias (CDC Art. 49) antes do saque.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 grid items-stretch gap-3 sm:grid-cols-3">
+                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
+                      <p className={labelMuted}>Parceiros</p>
+                      <p className={`mt-1 text-[24px] font-semibold tabular-nums ${titleTight}`}>
+                        {payload?.rede?.parceirosConvidados ?? 0}
+                      </p>
+                    </div>
+                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
+                      <p className={labelMuted}>Vendas da rede</p>
+                      <p className={`mt-1 text-[24px] font-semibold tabular-nums ${titleTight}`}>
+                        {payload?.rede?.vendasRede ?? 0}
+                      </p>
+                    </div>
+                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 px-4 py-3">
+                      <p className={labelMuted}>Ganhos rede</p>
+                      <p className={`mt-1 text-right text-[24px] font-semibold tabular-nums ${titleTight}`}>
+                        {payload?.rede?.ganhosRedeLabel ||
+                          payload?.stats?.ganhosRedeLabel ||
+                          "R$ 0,00"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 space-y-2">
+                    <p className={labelMuted}>Link de convite</p>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input
+                        readOnly
+                        value={
+                          conviteParceiroLink ||
+                          "Faça login para gerar seu link"
+                        }
+                        className={`${inputApple} flex-1 font-mono text-[13px]`}
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={!conviteParceiroLink}
+                          onClick={() =>
+                            void copyText("convite", conviteParceiroLink)
+                          }
+                          className={btnDark}
+                        >
+                          {copiedKey === "convite" ? (
+                            <Check className="size-4" strokeWidth={1.5} />
+                          ) : (
+                            <Copy className="size-4" strokeWidth={1.5} />
+                          )}
+                          Copiar
+                        </button>
+                        <a
+                          href={whatsappConviteUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={`${btnGhost} inline-flex items-center gap-1.5`}
+                        >
+                          <MessageCircle className="size-4" strokeWidth={1.5} />
+                          WhatsApp
+                        </a>
+                      </div>
+                    </div>
+                    <p className="text-[12px] text-zinc-500">
+                      Oficial:{" "}
+                      <span className="font-mono text-zinc-700">
+                        {OFFICIAL_APP_URL}/parceiros?ref=
+                        {payload?.afiliado?.codigo || "CODIGO"}
+                      </span>
+                      . Também aceita{" "}
+                      <span className="font-mono text-zinc-700">?convite=</span>
+                      . Cookie/localStorage por 30 dias.
+                    </p>
+                  </div>
+                </div>
+
+                <div className={`${card} overflow-hidden`}>
+                  <div className="border-b border-zinc-200/80 px-5 py-4">
+                    <h3 className={`text-[16px] font-semibold ${titleTight}`}>
+                      Parceiros convidados
+                    </h3>
+                    <p className="mt-0.5 text-[13px] text-zinc-500">
+                      Identidade mascarada · vendas ativadas por cada um
+                    </p>
+                  </div>
+                  <div className={vt.tableWrap}>
+                    <table className="min-w-full text-left text-[14px]">
+                      <thead className="bg-[#F5F5F7]/80 text-[12px] uppercase tracking-wide text-zinc-500">
+                        <tr>
+                          <th className="px-5 py-3 text-left font-medium">Parceiro</th>
+                          <th className="px-5 py-3 text-left font-medium">Código</th>
+                          <th className="px-5 py-3 text-left font-medium">Desde</th>
+                          <th className="px-5 py-3 text-right font-medium">Vendas</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-100">
+                        {(payload?.rede?.convidados || []).length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={4}
+                              className="px-5 py-8 text-center text-[13px] text-zinc-500"
+                            >
+                              Nenhum parceiro convidado ainda. Compartilhe seu
+                              link de convite.
+                            </td>
+                          </tr>
+                        ) : (
+                          (payload?.rede?.convidados || []).map((row) => (
+                            <tr key={row.codigo}>
+                              <td className="px-5 py-3.5 text-zinc-900">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Users
+                                    className="size-3.5 text-zinc-400"
+                                    strokeWidth={1.5}
+                                    aria-hidden
+                                  />
+                                  {row.label}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3.5 font-mono text-[13px] text-zinc-700">
+                                {row.codigo}
+                              </td>
+                              <td className="px-5 py-3.5 text-left tabular-nums text-zinc-600">
+                                {row.created_label}
+                              </td>
+                              <td className="px-5 py-3.5 text-right tabular-nums font-medium text-zinc-900">
+                                {row.vendas_ativadas}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
             {dashTab === "treinamento" ? (
               <section className="space-y-6">
                 <div className={`${card} p-6 sm:p-8`}>
@@ -5454,15 +5585,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         </nav>
       </div>
 
-      {loggedIn && payload?.afiliado?.codigo ? (
-        <div className="pointer-events-none fixed bottom-24 right-4 z-30 flex flex-col-reverse items-end gap-2 lg:bottom-10 lg:right-6">
+      <div className="pointer-events-none fixed bottom-24 right-4 z-40 flex flex-col-reverse items-end gap-2 lg:bottom-10 lg:right-6">
+        {payload?.afiliado?.codigo ? (
           <AfiliadosLiveChatWidget
             afiliadoCodigo={payload.afiliado.codigo}
             autorNome={headerDisplayName}
           />
-          <MentorIAPartnersWidget />
-        </div>
-      ) : null}
+        ) : null}
+        <MentorIAPartnersWidget />
+      </div>
 
       {previaModalOpen ? (
         <div

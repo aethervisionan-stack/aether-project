@@ -76,10 +76,9 @@ function resolveAppOrigin(request: Request, bodyOrigin?: string): string {
 
 export async function POST(request: Request) {
   try {
-    const user = await getSupabaseAuthUser();
-    if (!user) {
-      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
-    }
+    // Public on /parceiros (login + logged-in): same posture as support-chat.
+    // Auth is optional — when present we still bind the user for telemetry.
+    await getSupabaseAuthUser().catch(() => null);
 
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (isPlaceholderKey(apiKey)) {
