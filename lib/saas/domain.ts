@@ -12,6 +12,30 @@ const ALL_PLATFORM_ROOT_DOMAINS: readonly string[] = [
   ...LEGACY_PLATFORM_ROOT_DOMAINS,
 ];
 
+/**
+ * Platform / product hosts that must never be claimed as a store slug.
+ * admin.mynewstore.com.br etc. stay on the SaaS app (no /loja rewrite).
+ */
+export const RESERVED_PLATFORM_SUBDOMAINS = [
+  "www",
+  "app",
+  "admin",
+  "parceiros",
+  "painel",
+  "api",
+  "suporte",
+  "loja",
+] as const;
+
+const RESERVED_PLATFORM_SUBDOMAIN_SET = new Set<string>(
+  RESERVED_PLATFORM_SUBDOMAINS,
+);
+
+export function isReservedPlatformSubdomain(slugRaw: string): boolean {
+  const slug = sanitizeDomainSlug(slugRaw);
+  return Boolean(slug) && RESERVED_PLATFORM_SUBDOMAIN_SET.has(slug);
+}
+
 export type TipoDominio = "subdominio_gratis" | "dominio_proprio";
 
 export function parseTipoDominio(raw: unknown): TipoDominio {
@@ -127,9 +151,35 @@ export function extractVitrineappSubdomainSlug(hostRaw: string): string | null {
   const suffix = `.${root}`;
   if (!host.endsWith(suffix)) return null;
   const slug = host.slice(0, -suffix.length);
-  if (!slug || slug.includes(".") || slug === "www") return null;
+  if (!slug || slug.includes(".")) return null;
   const clean = sanitizeDomainSlug(slug);
-  return clean || null;
+  if (!clean || isReservedPlatformSubdomain(clean)) return null;
+  return clean;
+}
+
+/** Absolute storefront URL on the free platform subdomain. */
+export function platformStorefrontUrl(slugRaw: string): string {
+  const fqdn = toVitrineappSubdomain(slugRaw);
+  return fqdn ? `https://${fqdn}` : "";
+}
+
+/** Slug used in /loja/[slug] from a persisted FQDN. */
+export function storefrontSlugFromDominio(dominio: string): string {
+  const host = String(dominio || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .split("/")[0]
+    .split(":")[0];
+  if (!host) return "";
+  const platformRoot = matchPlatformRootDomain(host);
+  if (platformRoot && host.endsWith(`.${platformRoot}`)) {
+    return sanitizeDomainSlug(host.slice(0, -(platformRoot.length + 1)));
+  }
+  if (host.endsWith(".com.br")) {
+    return sanitizeDomainSlug(host.slice(0, -".com.br".length));
+  }
+  return sanitizeDomainSlug(host.split(".")[0] || host);
 }
 
 const GENERIC_TOKENS = new Set([

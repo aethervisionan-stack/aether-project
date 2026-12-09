@@ -11,6 +11,7 @@ import {
 type CheckResponse = {
   disponivel?: boolean;
   dominio?: string;
+  slug?: string;
   alternativas?: string[];
   mensagem?: string;
   error?: string;
@@ -28,8 +29,10 @@ type Props = {
   disabled?: boolean;
   /** When false, skip auto-debounce (button-only). Default true. */
   autoCheck?: boolean;
-  /** Free subdomain skips Registro.br; always available when slug is valid. */
+  /** Free subdomain checks Supabase uniqueness; .com.br uses Registro.br. */
   tipoDominio?: TipoDominio;
+  /** Ignore this site id when checking slug uniqueness (edit flows). */
+  excludeSiteId?: string;
   label?: ReactNode;
   className?: string;
   onStatusChange?: (status: DomainStatus) => void;
@@ -41,6 +44,7 @@ export function DomainAvailabilityField({
   disabled,
   autoCheck = true,
   tipoDominio = "dominio_proprio",
+  excludeSiteId,
   label = "Domínio desejado",
   className,
   onStatusChange,
@@ -73,47 +77,56 @@ export function DomainAvailabilityField({
       return;
     }
 
-    if (isSub) {
-      const resolved = resolveDominioFqdn(clean, "subdominio_gratis");
-      setFqdn(resolved);
-      setDisponivel(true);
-      setAlternativas([]);
-      setMensagem(`${resolved} incluso gratuitamente na plataforma.`);
-      setError(null);
-      setChecking(false);
-      return;
-    }
-
     const id = ++reqId.current;
     setChecking(true);
     setError(null);
     try {
-      const res = await fetch(
-        `/api/domain/check?dominio=${encodeURIComponent(clean)}`,
-        { method: "GET", cache: "no-store" },
-      );
+      const params = new URLSearchParams({
+        dominio: clean,
+        tipo: tipoDominio,
+      });
+      if (excludeSiteId) params.set("excludeSiteId", excludeSiteId);
+      const res = await fetch(`/api/domain/check?${params.toString()}`, {
+        method: "GET",
+        cache: "no-store",
+      });
       const data = (await res.json()) as CheckResponse;
       if (id !== reqId.current) return;
       if (!res.ok) {
-        setDisponivel(null);
-        setFqdn(data.dominio || `${clean}.com.br`);
+        setDisponivel(false);
+        setFqdn(
+          data.dominio ||
+            resolveDominioFqdn(clean, tipoDominio) ||
+            `${clean}${suffix}`,
+        );
         setAlternativas([]);
-        setError(data.error || data.mensagem || "Falha ao verificar domínio.");
+        setError(data.error || data.mensagem || "Falha ao verificar endereço.");
         return;
       }
       setDisponivel(Boolean(data.disponivel));
-      setFqdn(data.dominio || `${clean}.com.br`);
+      setFqdn(
+        data.dominio ||
+          resolveDominioFqdn(clean, tipoDominio) ||
+          `${clean}${suffix}`,
+      );
       setAlternativas(
         Array.isArray(data.alternativas) ? data.alternativas.slice(0, 3) : [],
       );
       setMensagem(data.mensagem || null);
+      if (!data.disponivel) {
+        setError(data.mensagem || "Este endereço não está disponível.");
+      } else {
+        setError(null);
+      }
     } catch (err) {
       if (id !== reqId.current) return;
       setDisponivel(null);
       setError(
         err instanceof Error
           ? err.message
-          : "Não foi possível consultar o Registro.br.",
+          : isSub
+            ? "Não foi possível verificar a disponibilidade."
+            : "Não foi possível consultar o Registro.br.",
       );
     } finally {
       if (id === reqId.current) setChecking(false);
@@ -121,7 +134,7 @@ export function DomainAvailabilityField({
   }
 
   useEffect(() => {
-    if (!autoCheck && !isSub) return;
+    if (!autoCheck) return;
     if (!value.trim()) {
       setDisponivel(null);
       setFqdn("");
@@ -132,12 +145,15 @@ export function DomainAvailabilityField({
       return;
     }
     setDisponivel(null);
-    const t = window.setTimeout(() => {
-      void runCheck(value);
-    }, isSub ? 0 : 600);
+    const t = window.setTimeout(
+      () => {
+        void runCheck(value);
+      },
+      isSub ? 350 : 600,
+    );
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- debounce on value/tipo
-  }, [value, autoCheck, tipoDominio]);
+  }, [value, autoCheck, tipoDominio, excludeSiteId]);
 
   function pickAlternative(alt: string) {
     const slug = sanitizeDomainSlug(alt);
@@ -164,6 +180,14 @@ export function DomainAvailabilityField({
           {suffix}
         </span>
       </div>
+      {isSub && value.trim() ? (
+        <p className="mt-1.5 text-xs text-slate-500">
+          Prévia:{" "}
+          <span className="font-medium text-slate-700">
+            {sanitizeDomainSlug(value) || "…"}.mynewstore.com.br
+          </span>
+        </p>
+      ) : null}
 
       {!isSub ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -186,6 +210,11 @@ export function DomainAvailabilityField({
             </span>
           )}
         </div>
+      ) : checking ? (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          Verificando disponibilidade…
+        </p>
       ) : null}
 
       {!checking && disponivel === true && fqdn && (
@@ -198,12 +227,12 @@ export function DomainAvailabilityField({
             <span>
               {isSub ? (
                 <>
-                  Pronto! <strong>{fqdn}</strong> é o endereço gratuito incluso
-                  (SSL) — sem custo de registro .com.br.
+                  Pronto! <strong>{fqdn}</strong> está livre e incluso
+                  gratuitamente na plataforma (SSL).
                 </>
               ) : (
                 <>
-                  🎉 Parabéns! <strong>{fqdn}</strong> está disponível e o
+                  Parabéns! <strong>{fqdn}</strong> está disponível e o
                   registro de 1 ano entra na ativação do Domínio Oficial!
                 </>
               )}
@@ -212,13 +241,22 @@ export function DomainAvailabilityField({
         </div>
       )}
 
-      {!isSub && !checking && disponivel === false && fqdn && !error && (
+      {!checking && disponivel === false && fqdn && (
         <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-sm">
           <p className="font-medium leading-relaxed">
-            Ops — <strong>{fqdn}</strong> já está registrado. Escolha uma das
-            opções livres abaixo (1 clique):
+            {isSub ? (
+              <>
+                <strong>{fqdn}</strong> não está disponível.{" "}
+                {mensagem || "Escolha outro endereço."}
+              </>
+            ) : (
+              <>
+                Ops — <strong>{fqdn}</strong> já está registrado. Escolha uma
+                das opções livres abaixo (1 clique):
+              </>
+            )}
           </p>
-          {alternativas.length > 0 ? (
+          {!isSub && alternativas.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {alternativas.map((alt) => (
                 <button
@@ -232,18 +270,19 @@ export function DomainAvailabilityField({
                 </button>
               ))}
             </div>
-          ) : (
+          ) : null}
+          {!isSub && alternativas.length === 0 ? (
             <p className="mt-2 text-xs text-amber-800/80">
               Não achamos alternativas livres agora. Tente outro nome.
             </p>
-          )}
-          {mensagem && (
+          ) : null}
+          {!isSub && mensagem ? (
             <p className="mt-2 text-xs text-amber-800/70">{mensagem}</p>
-          )}
+          ) : null}
         </div>
       )}
 
-      {error && (
+      {error && disponivel !== false && (
         <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
         </p>

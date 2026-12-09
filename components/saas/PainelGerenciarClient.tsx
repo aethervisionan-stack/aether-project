@@ -27,7 +27,12 @@ import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPan
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
-import { matchPlatformRootDomain } from "@/lib/saas/domain";
+import {
+  matchPlatformRootDomain,
+  platformStorefrontUrl,
+  sanitizeDomainSlug,
+  storefrontSlugFromDominio,
+} from "@/lib/saas/domain";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
   withContentDefaults,
@@ -522,16 +527,21 @@ export function PainelGerenciarClient() {
   const current = site;
   const isActive = current.status_pagamento === "ativo";
   const planLabel = isActive ? "Ativo · R$ 70/mês" : "Prévia pendente";
+  const storeSlug =
+    sanitizeDomainSlug(String(current.slug || "")) ||
+    storefrontSlugFromDominio(current.dominio) ||
+    sanitizeDomainSlug(current.nome_empresa);
+  const subdomainUrl = storeSlug ? platformStorefrontUrl(storeSlug) : "";
   const siteUrl = isActive
-    ? `https://${current.dominio}`
+    ? subdomainUrl || `https://${current.dominio}`
     : `/preview/${current.id}`;
   const publicLabel = isActive
-    ? current.dominio
+    ? subdomainUrl.replace(/^https?:\/\//, "") || current.dominio
     : `preview/${current.id.slice(0, 8)}`;
 
   function shareWhatsApp() {
     const absolute = isActive
-      ? `https://${current.dominio}`
+      ? subdomainUrl || `https://${current.dominio}`
       : `${window.location.origin}/preview/${current.id}`;
     const msg = `Olá! Conheça ${current.nome_empresa}: ${absolute}`;
     window.open(
@@ -645,13 +655,23 @@ export function PainelGerenciarClient() {
                   {publicLabel}
                 </p>
                 <p className="mt-2 text-[13px] text-white/45">
-                  Domínio .com.br
-                  <AjudaTooltip texto={AJUDA.dominioComBr} className="ml-1" />
+                  Link da loja · *.mynewstore.com.br
+                  <AjudaTooltip texto={AJUDA.subdominioGratis} className="ml-1" />
                   {" · "}
                   {content.dominio_status || (isActive ? "ativo" : "pendente")}
                   {" · "}
                   <span className="tabular-nums">{planLabel}</span>
                 </p>
+                {isActive && subdomainUrl ? (
+                  <a
+                    href={subdomainUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-block break-all text-sm font-medium text-white/80 underline-offset-2 hover:underline"
+                  >
+                    {subdomainUrl}
+                  </a>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <a
@@ -665,7 +685,9 @@ export function PainelGerenciarClient() {
                 </a>
                 <button
                   type="button"
-                  onClick={() => void copyLink(siteUrl)}
+                  onClick={() =>
+                    void copyLink(isActive ? subdomainUrl || siteUrl : siteUrl)
+                  }
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-[15px] font-medium text-white transition hover:bg-white/15"
                 >
                   {copied ? (
@@ -673,7 +695,7 @@ export function PainelGerenciarClient() {
                   ) : (
                     <Copy className="size-4" strokeWidth={1.5} aria-hidden />
                   )}
-                  {copied ? "Copiado" : "Copiar"}
+                  {copied ? "Copiado" : "Copiar Link"}
                 </button>
                 <button
                   type="button"
@@ -685,6 +707,12 @@ export function PainelGerenciarClient() {
                 </button>
               </div>
             </div>
+            {isActive && subdomainUrl ? (
+              <p className="mt-4 max-w-xl text-[13px] text-white/45">
+                Cole este link no WhatsApp, Instagram ou cartãozinho da sacola —
+                seus clientes abrem direto a vitrine.
+              </p>
+            ) : null}
           </section>
         </div>
 

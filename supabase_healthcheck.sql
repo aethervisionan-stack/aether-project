@@ -45,6 +45,8 @@ ALTER TABLE IF EXISTS public.sites
   ADD COLUMN IF NOT EXISTS owner_phone text;
 ALTER TABLE IF EXISTS public.sites
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS slug text;
 
 CREATE INDEX IF NOT EXISTS sites_status_pagamento_idx
   ON public.sites (status_pagamento);
@@ -55,6 +57,11 @@ CREATE INDEX IF NOT EXISTS sites_previa_slug_idx
   WHERE lower(coalesce(status_pagamento, '')) IN ('preview', 'previa');
 CREATE INDEX IF NOT EXISTS sites_afiliado_ref_idx
   ON public.sites ((conteudo_json->>'afiliado_ref'));
+CREATE UNIQUE INDEX IF NOT EXISTS sites_slug_unique_idx
+  ON public.sites (slug)
+  WHERE slug IS NOT NULL AND btrim(slug) <> '';
+CREATE INDEX IF NOT EXISTS sites_slug_idx
+  ON public.sites (slug);
 
 -- ---------------------------------------------------------------------------
 -- 1) public.afiliados (+ saques) — 20260322 + VIP + indicação + perfil

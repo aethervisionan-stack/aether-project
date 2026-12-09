@@ -496,16 +496,13 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                 value={domainDraft}
                 disabled={savingDomain}
                 tipoDominio={tipoDominio}
+                excludeSiteId={site.id}
                 onChange={(slug) => {
                   setDomainDraft(slug);
-                  setDomainOk(tipoDominio === "subdominio_gratis");
+                  setDomainOk(false);
                 }}
                 onStatusChange={(status) => {
-                  setDomainOk(
-                    tipoDominio === "subdominio_gratis"
-                      ? Boolean(sanitizeDomainSlug(domainDraft))
-                      : status.disponivel === true,
-                  );
+                  setDomainOk(status.disponivel === true);
                 }}
               />
             </div>
@@ -517,7 +514,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               disabled={
                 savingDomain ||
                 !sanitizeDomainSlug(domainDraft) ||
-                (tipoDominio === "dominio_proprio" && !domainOk)
+                !domainOk
               }
               onClick={() => void saveDomain()}
               className="mt-3 inline-flex h-11 items-center gap-2 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-60"

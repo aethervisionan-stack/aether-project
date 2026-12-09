@@ -38,10 +38,12 @@ import {
   pricingForAfiliadoRef,
 } from "@/lib/saas/afiliados";
 import {
+  isReservedPlatformSubdomain,
   parseTipoDominio,
   resolveDominioFqdn,
   sanitizeDomainSlug,
 } from "@/lib/saas/domain";
+import { isStorefrontSlugAvailable } from "@/lib/saas/store-seo";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 import { normalizeHex, withContentDefaults } from "@/lib/saas/types";
@@ -557,7 +559,30 @@ export async function POST(request: Request) {
       conteudo = { ...conteudo, catalogo };
     }
 
-    const dominio = resolveDominioFqdn(dominioBase, tipoDominio);
+    const storeSlug =
+      dominioBase || sanitizeDomainSlug(nomeEmpresa) || "loja";
+    if (isReservedPlatformSubdomain(storeSlug)) {
+      return NextResponse.json(
+        {
+          error: `“${storeSlug}” é reservado pela plataforma. Escolha outro endereço.`,
+        },
+        { status: 400 },
+      );
+    }
+    if (tipoDominio === "subdominio_gratis") {
+      const avail = await isStorefrontSlugAvailable(storeSlug);
+      if (!avail.disponivel) {
+        return NextResponse.json(
+          {
+            error:
+              avail.mensagem ||
+              "Este subdomínio já está em uso. Escolha outro endereço.",
+          },
+          { status: 409 },
+        );
+      }
+    }
+    const dominio = resolveDominioFqdn(storeSlug, tipoDominio);
     const pricing = pricingForAfiliadoRef(afiliadoRef, 0, tipoDominio);
 
     // Auto-link to Supabase Auth user when already logged in (no “Salvar acesso” needed).
@@ -589,6 +614,7 @@ export async function POST(request: Request) {
     const baseInsert: Record<string, unknown> = {
       nome_empresa: nomeEmpresa,
       dominio,
+      slug: storeSlug,
       whatsapp,
       cidade,
       estilo,
@@ -635,7 +661,7 @@ export async function POST(request: Request) {
     }
 
     if (error) {
-      // Schema may lack uber_* columns — retry without them (conteudo_json keeps flags).
+      // Schema may lack uber_* / slug columns — retry without them.
       const {
         uber_direct_enabled: _ue,
         uber_direct_mode: _um,
@@ -646,6 +672,7 @@ export async function POST(request: Request) {
         own_delivery_fee_type: _oft,
         own_delivery_fixed_fee: _off,
         own_delivery_estimated_minutes: _oem,
+        slug: _slug,
         ...withoutUber
       } = baseInsert;
       void _ue;
@@ -657,6 +684,7 @@ export async function POST(request: Request) {
       void _oft;
       void _off;
       void _oem;
+      void _slug;
       ({ data, error } = await supabase
         .from("sites")
         .insert(withoutUber)

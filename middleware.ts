@@ -5,21 +5,16 @@ import { extractVitrineappSubdomainSlug } from "@/lib/saas/domain";
  * Host-based storefront routing:
  *   {slug}.mynewstore.com.br/*  →  internal rewrite /loja/{slug}/*
  *   {slug}.vitrineapp.com.br/*  →  legacy free subdomain (same rewrite)
- * Browser URL stays on the subdomain. Apex + www.mynewstore.com.br stay
- * the platform home (no rewrite). Skips pure *.vercel.app.
+ *
+ * Root hosts pass through unchanged:
+ *   mynewstore.com.br, www.mynewstore.com.br, *.vercel.app, localhost
+ * Reserved platform labels (www, app, admin, parceiros, painel, api,
+ * suporte, loja) never rewrite to a storefront.
+ *
+ * Browser URL stays on the subdomain. Skips /api, /_next, favicon, images.
  */
-export function middleware(request: NextRequest) {
-  const hostHeader =
-    request.headers.get("x-forwarded-host") ||
-    request.headers.get("host") ||
-    "";
-  const slug = extractVitrineappSubdomainSlug(hostHeader);
-  if (!slug) return NextResponse.next();
-
-  const { pathname, search } = request.nextUrl;
-
-  // Keep platform internals on the same host without nesting under /site.
-  if (
+function isPassthroughPath(pathname: string): boolean {
+  return (
     pathname.startsWith("/api") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/site/") ||
@@ -27,15 +22,48 @@ export function middleware(request: NextRequest) {
     pathname.startsWith("/favicon") ||
     pathname.startsWith("/robots") ||
     pathname.startsWith("/sitemap") ||
-    pathname.startsWith("/og")
-  ) {
+    pathname.startsWith("/og") ||
+    pathname.startsWith("/images") ||
+    pathname.startsWith("/img") ||
+    pathname.startsWith("/assets") ||
+    pathname.startsWith("/public")
+  );
+}
+
+function isRootOrLocalHost(hostRaw: string): boolean {
+  const host = String(hostRaw || "")
+    .split(":")[0]
+    .trim()
+    .toLowerCase();
+  if (!host) return true;
+  if (host === "localhost" || host === "127.0.0.1" || host === "::1") {
+    return true;
+  }
+  if (host.endsWith(".vercel.app")) return true;
+  return false;
+}
+
+export function middleware(request: NextRequest) {
+  const hostHeader =
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    "";
+
+  if (isRootOrLocalHost(hostHeader)) {
+    return NextResponse.next();
+  }
+
+  const slug = extractVitrineappSubdomainSlug(hostHeader);
+  if (!slug) return NextResponse.next();
+
+  const { pathname, search } = request.nextUrl;
+  if (isPassthroughPath(pathname)) {
     return NextResponse.next();
   }
 
   const url = request.nextUrl.clone();
   const suffix = pathname === "/" ? "" : pathname;
   url.pathname = `/loja/${encodeURIComponent(slug)}${suffix}`;
-  // Preserve query string explicitly (clone keeps search, but be explicit).
   url.search = search;
   return NextResponse.rewrite(url);
 }

@@ -62,7 +62,7 @@ export function PreviaCompletarWizard({
     if (c.tipo_dominio) return parseTipoDominio(c.tipo_dominio);
     return inferTipoDominioFromFqdn(initialSite.dominio);
   });
-  const [domainOk, setDomainOk] = useState(true);
+  const [domainOk, setDomainOk] = useState(false);
   const [paletaPreset, setPaletaPreset] = useState<PaletaPreset>(
     isPaletaPreset(c.paletaPreset) ? c.paletaPreset : nicho.paletaPreset,
   );
@@ -79,8 +79,7 @@ export function PreviaCompletarWizard({
     if (step === 1) return nomeEmpresa.trim().length >= 2;
     if (step === 2) {
       const slugOk =
-        sanitizeDomainSlug(dominio).length >= 2 &&
-        (tipoDominio === "subdominio_gratis" || domainOk);
+        sanitizeDomainSlug(dominio).length >= 2 && domainOk;
       return (
         whatsapp.replace(/\D+/g, "").length >= 10 &&
         cidade.trim().length >= 2 &&
@@ -220,12 +219,13 @@ export function PreviaCompletarWizard({
                 showAfiliadoEconomics={isAfiliadoCodigoAtivo(afiliadoRef)}
                 onChange={(tipo) => {
                   setTipoDominio(tipo);
-                  setDomainOk(tipo === "subdominio_gratis");
+                  setDomainOk(false);
                 }}
               />
               <DomainAvailabilityField
                 value={dominio}
                 tipoDominio={tipoDominio}
+                excludeSiteId={initialSite.id}
                 label={
                   tipoDominio === "subdominio_gratis"
                     ? "Endereço da loja"
@@ -233,14 +233,10 @@ export function PreviaCompletarWizard({
                 }
                 onChange={(slug) => {
                   setDominio(slug);
-                  setDomainOk(tipoDominio === "subdominio_gratis");
+                  setDomainOk(false);
                 }}
                 onStatusChange={(status) => {
-                  setDomainOk(
-                    tipoDominio === "subdominio_gratis"
-                      ? Boolean(sanitizeDomainSlug(dominio))
-                      : status.disponivel === true,
-                  );
+                  setDomainOk(status.disponivel === true);
                 }}
               />
             </>

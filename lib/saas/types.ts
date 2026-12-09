@@ -236,6 +236,8 @@ export type SiteRecord = {
   id: string;
   nome_empresa: string;
   dominio: string;
+  /** Free subdomain label for https://{slug}.mynewstore.com.br */
+  slug?: string | null;
   whatsapp: string;
   cidade: string;
   estilo: EstiloSite;

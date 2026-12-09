@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import {
   inferTipoDominioFromFqdn,
+  isReservedPlatformSubdomain,
   LEGACY_PLATFORM_ROOT_DOMAINS,
   matchPlatformRootDomain,
   sanitizeDomainSlug,
+  storefrontSlugFromDominio,
+  toVitrineappSubdomain,
   VITRINEAPP_ROOT_DOMAIN,
 } from "@/lib/saas/domain";
+
+export { storefrontSlugFromDominio };
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import {
@@ -23,25 +28,6 @@ export function isActiveStoreStatus(status: unknown): boolean {
   return (ACTIVE_STORE_STATUSES as readonly string[]).includes(v);
 }
 
-/** Slug used in /loja/[slug] from a persisted FQDN. */
-export function storefrontSlugFromDominio(dominio: string): string {
-  const host = String(dominio || "")
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .split("/")[0]
-    .split(":")[0];
-  if (!host) return "";
-  const platformRoot = matchPlatformRootDomain(host);
-  if (platformRoot && host.endsWith(`.${platformRoot}`)) {
-    return sanitizeDomainSlug(host.slice(0, -(platformRoot.length + 1)));
-  }
-  if (host.endsWith(".com.br")) {
-    return sanitizeDomainSlug(host.slice(0, -".com.br".length));
-  }
-  return sanitizeDomainSlug(host.split(".")[0] || host);
-}
-
 export function isCustomComBrDomain(dominio: string): boolean {
   const host = String(dominio || "")
     .trim()
@@ -54,6 +40,118 @@ export function isCustomComBrDomain(dominio: string): boolean {
     return false;
   }
   return inferTipoDominioFromFqdn(host) === "dominio_proprio";
+}
+
+const SITE_STOREFRONT_SELECT =
+  "id, nome_empresa, dominio, slug, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento";
+
+function normalizeSiteRecord(row: SiteRecord): SiteRecord {
+  return {
+    ...row,
+    imagens_urls: Array.isArray(row.imagens_urls) ? row.imagens_urls : [],
+    conteudo_json: withContentDefaults(row.conteudo_json, {
+      cidade: row.cidade,
+      estilo: row.estilo,
+    }),
+  };
+}
+
+/** True when no other site owns this free-subdomain slug. */
+export async function isStorefrontSlugAvailable(
+  slugRaw: string,
+  opts?: { excludeSiteId?: string },
+): Promise<{
+  disponivel: boolean;
+  slug: string;
+  dominio: string;
+  mensagem?: string;
+}> {
+  const slug = sanitizeDomainSlug(slugRaw);
+  const dominio = toVitrineappSubdomain(slug);
+  if (!slug || !dominio) {
+    return {
+      disponivel: false,
+      slug: "",
+      dominio: "",
+      mensagem: "Informe um endereço válido (somente letras e números).",
+    };
+  }
+  if (isReservedPlatformSubdomain(slug)) {
+    return {
+      disponivel: false,
+      slug,
+      dominio,
+      mensagem: `“${slug}” é reservado pela plataforma. Escolha outro endereço.`,
+    };
+  }
+
+  try {
+    const supabase = getSupabaseAdmin();
+    const bySlug = await supabase
+      .from("sites")
+      .select("id, slug, dominio")
+      .eq("slug", slug)
+      .limit(5);
+
+    type SiteSlugRow = { id: string; slug?: string | null; dominio?: string | null };
+    let rows: SiteSlugRow[] = bySlug.error
+      ? []
+      : ((bySlug.data || []) as SiteSlugRow[]);
+
+    if (!bySlug.error && rows.length === 0) {
+      const candidates = [
+        dominio,
+        ...LEGACY_PLATFORM_ROOT_DOMAINS.map((root) => `${slug}.${root}`),
+      ];
+      const byDominio = await supabase
+        .from("sites")
+        .select("id, slug, dominio")
+        .in("dominio", candidates)
+        .limit(5);
+      if (!byDominio.error) rows = (byDominio.data || []) as SiteSlugRow[];
+    }
+
+    // Column may be missing pre-migration — fall back to dominio-only.
+    if (bySlug.error) {
+      const candidates = [
+        dominio,
+        ...LEGACY_PLATFORM_ROOT_DOMAINS.map((root) => `${slug}.${root}`),
+      ];
+      const byDominio = await supabase
+        .from("sites")
+        .select("id, dominio")
+        .in("dominio", candidates)
+        .limit(5);
+      rows = byDominio.error
+        ? []
+        : ((byDominio.data || []) as SiteSlugRow[]);
+    }
+
+    const exclude = String(opts?.excludeSiteId || "").trim();
+    const taken = rows.some((row) => String(row.id) !== exclude);
+    if (taken) {
+      return {
+        disponivel: false,
+        slug,
+        dominio,
+        mensagem: `${dominio} já está em uso. Escolha outro endereço.`,
+      };
+    }
+    return {
+      disponivel: true,
+      slug,
+      dominio,
+      mensagem: `${dominio} está disponível.`,
+    };
+  } catch {
+    return {
+      disponivel: false,
+      slug,
+      dominio,
+      mensagem:
+        "Não foi possível verificar a disponibilidade agora. Tente de novo.",
+    };
+  }
 }
 
 export async function loadSiteByStorefrontSlug(
@@ -70,29 +168,44 @@ export async function loadSiteByStorefrontSlug(
 
   try {
     const supabase = getSupabaseAdmin();
+
+    const bySlug = await supabase
+      .from("sites")
+      .select(SITE_STOREFRONT_SELECT)
+      .eq("slug", slug)
+      .limit(1);
+
+    if (!bySlug.error && bySlug.data?.[0]) {
+      return normalizeSiteRecord(bySlug.data[0] as SiteRecord);
+    }
+
     const { data, error } = await supabase
       .from("sites")
-      .select(
-        "id, nome_empresa, dominio, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento",
-      )
+      .select(SITE_STOREFRONT_SELECT)
       .in("dominio", candidates)
       .limit(5);
 
-    if (error || !data?.length) return null;
+    // Pre-migration schemas may lack `slug` in the select list.
+    if (error) {
+      const fallback = await supabase
+        .from("sites")
+        .select(
+          "id, nome_empresa, dominio, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento",
+        )
+        .in("dominio", candidates)
+        .limit(5);
+      if (fallback.error || !fallback.data?.length) return null;
+      const preferred =
+        fallback.data.find((row) => String(row.dominio) === candidates[0]) ||
+        fallback.data[0];
+      return normalizeSiteRecord(preferred as SiteRecord);
+    }
+
+    if (!data?.length) return null;
 
     const preferred =
       data.find((row) => String(row.dominio) === candidates[0]) || data[0];
-    const record = preferred as SiteRecord;
-    return {
-      ...record,
-      imagens_urls: Array.isArray(record.imagens_urls)
-        ? record.imagens_urls
-        : [],
-      conteudo_json: withContentDefaults(record.conteudo_json, {
-        cidade: record.cidade,
-        estilo: record.estilo,
-      }),
-    };
+    return normalizeSiteRecord(preferred as SiteRecord);
   } catch {
     return null;
   }

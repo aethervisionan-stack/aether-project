@@ -127,6 +127,8 @@ export function SiteGeneratorForm() {
   const [whatsapp, setWhatsapp] = useState("");
   const [cidade, setCidade] = useState("");
   const [dominio, setDominio] = useState("");
+  /** When false, slug stays synced from the company name (Gordo Burguer → gordoburguer). */
+  const [slugTouched, setSlugTouched] = useState(false);
   const [tipoDominio, setTipoDominio] =
     useState<TipoDominio>("subdominio_gratis");
   const [afiliadoRefAtivo, setAfiliadoRefAtivo] = useState("");
@@ -167,6 +169,20 @@ export function SiteGeneratorForm() {
   const [extraImages, setExtraImages] = useState<PreviewImage[]>([]);
   const [domainOk, setDomainOk] = useState(false);
   const [checkingDomain, setCheckingDomain] = useState(false);
+
+  function applyNomeEmpresa(next: string) {
+    setNomeEmpresa(next);
+    if (!slugTouched) {
+      setDominio(sanitizeDomainSlug(next));
+      setDomainOk(false);
+    }
+  }
+
+  function applyDominioSlug(slug: string) {
+    setSlugTouched(true);
+    setDominio(slug);
+    setDomainOk(false);
+  }
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
   const [progress, setProgress] = useState(8);
@@ -315,8 +331,7 @@ export function SiteGeneratorForm() {
     if (step === 1) return Boolean(modoPrincipal && estiloVisual);
     if (step === 2) {
       const slugOk =
-        sanitizeDomainSlug(dominio).length >= 2 &&
-        (tipoDominio === "subdominio_gratis" || domainOk);
+        sanitizeDomainSlug(dominio).length >= 2 && domainOk && !checkingDomain;
       return Boolean(
         nomeEmpresa.trim() &&
           whatsapp.trim() &&
@@ -426,8 +441,7 @@ export function SiteGeneratorForm() {
 
   function canSubmitExpress(): boolean {
     const slugOk =
-      sanitizeDomainSlug(dominio).length >= 2 &&
-      (tipoDominio === "subdominio_gratis" || domainOk);
+      sanitizeDomainSlug(dominio).length >= 2 && domainOk && !checkingDomain;
     return Boolean(
       nomeEmpresa.trim() &&
         whatsapp.trim() &&
@@ -456,11 +470,13 @@ export function SiteGeneratorForm() {
 
   async function submitExpress() {
     if (!canSubmitExpress()) {
-      if (tipoDominio === "dominio_proprio" && checkingDomain)
-        setError("Aguarde a verificação do domínio no Registro.br.");
-      else if (tipoDominio === "dominio_proprio" && !domainOk)
+      if (checkingDomain)
+        setError("Aguarde a verificação do endereço da loja.");
+      else if (!domainOk)
         setError(
-          "Escolha um domínio .com.br disponível (ou clique numa sugestão livre).",
+          tipoDominio === "dominio_proprio"
+            ? "Escolha um domínio .com.br disponível (ou clique numa sugestão livre)."
+            : "Escolha um subdomínio livre (ex.: gordoburguer.mynewstore.com.br).",
         );
       else if (!sanitizeDomainSlug(dominio))
         setError("Informe o endereço da loja (slug).");
@@ -963,7 +979,7 @@ export function SiteGeneratorForm() {
             <input
               required
               value={nomeEmpresa}
-              onChange={(e) => setNomeEmpresa(e.target.value)}
+              onChange={(e) => applyNomeEmpresa(e.target.value)}
               placeholder="Ex.: Burger do Zé"
               className="wiz-input"
               disabled={loading}
@@ -996,7 +1012,7 @@ export function SiteGeneratorForm() {
             showAfiliadoEconomics={hasAfiliadoRef}
             onChange={(tipo) => {
               setTipoDominio(tipo);
-              setDomainOk(tipo === "subdominio_gratis");
+              setDomainOk(false);
             }}
           />
           <DomainAvailabilityField
@@ -1017,17 +1033,10 @@ export function SiteGeneratorForm() {
                   : "Domínio .com.br"}
               </AjudaLabel>
             }
-            onChange={(slug) => {
-              setDominio(slug);
-              setDomainOk(tipoDominio === "subdominio_gratis");
-            }}
+            onChange={applyDominioSlug}
             onStatusChange={(status) => {
               setCheckingDomain(status.checking);
-              setDomainOk(
-                tipoDominio === "subdominio_gratis"
-                  ? Boolean(sanitizeDomainSlug(dominio))
-                  : status.disponivel === true,
-              );
+              setDomainOk(status.disponivel === true);
             }}
           />
           <Field
@@ -1574,7 +1583,7 @@ export function SiteGeneratorForm() {
               <input
                 required
                 value={nomeEmpresa}
-                onChange={(e) => setNomeEmpresa(e.target.value)}
+                onChange={(e) => applyNomeEmpresa(e.target.value)}
                 placeholder="Ex.: Padaria São Jorge"
                 className="wiz-input"
                 disabled={loading}
@@ -1607,7 +1616,7 @@ export function SiteGeneratorForm() {
               showAfiliadoEconomics={hasAfiliadoRef}
               onChange={(tipo) => {
                 setTipoDominio(tipo);
-                setDomainOk(tipo === "subdominio_gratis");
+                setDomainOk(false);
               }}
             />
             <DomainAvailabilityField
@@ -1628,17 +1637,10 @@ export function SiteGeneratorForm() {
                     : "Domínio .com.br"}
                 </AjudaLabel>
               }
-              onChange={(slug) => {
-                setDominio(slug);
-                setDomainOk(tipoDominio === "subdominio_gratis");
-              }}
+              onChange={applyDominioSlug}
               onStatusChange={(status) => {
                 setCheckingDomain(status.checking);
-                setDomainOk(
-                  tipoDominio === "subdominio_gratis"
-                    ? Boolean(sanitizeDomainSlug(dominio))
-                    : status.disponivel === true,
-                );
+                setDomainOk(status.disponivel === true);
               }}
             />
             <p className="flex items-center gap-1.5 text-xs text-zinc-500">

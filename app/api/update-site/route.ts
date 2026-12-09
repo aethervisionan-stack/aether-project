@@ -9,10 +9,12 @@ import {
 } from "@/lib/saas/commerce";
 import {
   inferTipoDominioFromFqdn,
+  isReservedPlatformSubdomain,
   parseTipoDominio,
   resolveDominioFqdn,
   sanitizeDomainSlug,
 } from "@/lib/saas/domain";
+import { isStorefrontSlugAvailable } from "@/lib/saas/store-seo";
 import {
   estiloToTemplateLoja,
   parseCategoriasOrdem,
@@ -289,10 +291,33 @@ export async function POST(request: Request) {
         : existingTipo
           ? parseTipoDominio(existingTipo)
           : inferTipoDominioFromFqdn(dominio);
-      const fqdn =
-        resolveDominioFqdn(sanitizeDomainSlug(dominio) || dominio, tipo) ||
-        dominio;
+      const storeSlug = sanitizeDomainSlug(dominio) || dominio;
+      if (isReservedPlatformSubdomain(storeSlug)) {
+        return NextResponse.json(
+          {
+            error: `“${storeSlug}” é reservado pela plataforma. Escolha outro endereço.`,
+          },
+          { status: 400 },
+        );
+      }
+      if (tipo === "subdominio_gratis") {
+        const avail = await isStorefrontSlugAvailable(storeSlug, {
+          excludeSiteId: id,
+        });
+        if (!avail.disponivel) {
+          return NextResponse.json(
+            {
+              error:
+                avail.mensagem ||
+                "Este subdomínio já está em uso. Escolha outro endereço.",
+            },
+            { status: 409 },
+          );
+        }
+      }
+      const fqdn = resolveDominioFqdn(storeSlug, tipo) || dominio;
       if (fqdn) patch.dominio = fqdn;
+      if (storeSlug) patch.slug = storeSlug;
       patch.conteudo_json = {
         ...(patch.conteudo_json as object),
         tipo_dominio: tipo,
