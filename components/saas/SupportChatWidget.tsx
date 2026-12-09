@@ -21,7 +21,8 @@ export { stripMarkdownForSpeech, prepareSpeakText };
 
 const AUDIO_UNAVAILABLE = "Áudio temporariamente indisponível";
 
-const STORAGE_KEY = "vitrine_support_chat_v1";
+/** v2 — force-refresh welcome after Mentora → I.A Assistente rename. */
+const STORAGE_KEY = "vitrine_ia_assistente_support_v2";
 const STOREFRONT_EVENT = "vitrine:storefront-status";
 const AUTO_READ_KEY = "vitrine_support_chat_auto_read";
 

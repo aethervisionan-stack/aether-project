@@ -14,6 +14,9 @@ import {
   formatGarantiaCountdown,
   gerarCodigoAfiliado,
   isComissaoDisponivelParaSaque,
+  isRankingDemoCodigo,
+  isRankingDemoEmail,
+  isRankingDemoNome,
   labelTrimestreAtual,
   mascararParceiroLabel,
   normalizeAfiliadoCodigo,
@@ -2001,7 +2004,7 @@ export async function buildRankingTrimestral(opts: {
         { cidade: String((row as { cidade?: string }).cidade || "") },
       );
       const codigo = normalizeAfiliadoCodigo(c.afiliado_ref);
-      if (!codigo) continue;
+      if (!codigo || isRankingDemoCodigo(codigo)) continue;
       const prev = map.get(codigo) || {
         codigo,
         sitesVendidos: 0,
@@ -2021,6 +2024,10 @@ export async function buildRankingTrimestral(opts: {
     }
 
     // Only real afiliados table rows (no invented names / demo codes).
+    // Drop denylisted demo seed codes before the DB join.
+    for (const codigo of [...map.keys()]) {
+      if (isRankingDemoCodigo(codigo)) map.delete(codigo);
+    }
     const codigos = [...map.keys()];
     if (codigos.length === 0) return empty;
 
@@ -2051,6 +2058,21 @@ export async function buildRankingTrimestral(opts: {
         afiliados = full.data as RankingAfiliadoMeta[];
       }
     }
+
+    // Keep only real rows that are not homolog/demo emails or seed names.
+    afiliados = afiliados.filter((a) => {
+      const codigo = normalizeAfiliadoCodigo(a.codigo);
+      if (!codigo || isRankingDemoCodigo(codigo)) return false;
+      if (isRankingDemoEmail(String(a.email || ""))) return false;
+      const nome = String((a as { nome?: string }).nome || "").trim();
+      const sobrenome = String(
+        (a as { sobrenome?: string }).sobrenome || "",
+      ).trim();
+      const full = [nome, sobrenome].filter(Boolean).join(" ");
+      if (isRankingDemoNome(full) || isRankingDemoNome(nome)) return false;
+      return true;
+    });
+
     const realCodigos = new Set(
       afiliados
         .map((a) => normalizeAfiliadoCodigo(a.codigo))
@@ -2082,7 +2104,8 @@ export async function buildRankingTrimestral(opts: {
     }
 
     const sorted = [...map.values()]
-      .filter((r) => r.sitesVendidos > 0)
+      .filter((r) => r.sitesVendidos > 0 && !isRankingDemoCodigo(r.codigo))
+      .filter((r) => !isRankingDemoNome(r.nome))
       .sort((a, b) => b.sitesVendidos - a.sitesVendidos);
 
     if (sorted.length === 0) return empty;

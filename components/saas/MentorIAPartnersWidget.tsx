@@ -14,7 +14,8 @@ import {
   type MentorIAMessage,
 } from "@/lib/saas/mentor-ia-partners";
 
-const STORAGE_KEY = "vitrine_mentor_ia_partners_v1";
+/** v2 — force-refresh welcome after Mentora → I.A Assistente rename. */
+const STORAGE_KEY = "vitrine_ia_assistente_partners_v2";
 const WELCOME =
   "Olá! Sou o I.A Assistente. Posso explicar planos (R$ 100 / R$ 300 + R$ 70 após 30 dias), Express/Personalizada, Pix/Stripe Connect, Uber/entrega própria, Estúdio IA, agenda, CEP, login Google, 7 dias CDC, 10% rede e Premiação Trimestral.";
 
@@ -190,7 +191,7 @@ export function MentorIAPartnersWidget() {
             {typing ? (
               <div className="flex items-center gap-2 px-1 text-[12px] text-zinc-500">
                 <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} />
-                Assistente pensando…
+                I.A Assistente pensando…
               </div>
             ) : null}
           </div>
@@ -240,9 +241,10 @@ export function MentorIAPartnersWidget() {
           aria-label="Abrir I.A Assistente"
           title="I.A Assistente"
           onClick={() => setOpen(true)}
-          className="pointer-events-auto inline-flex size-10 items-center justify-center rounded-full border border-zinc-700/70 bg-zinc-900 text-white shadow-md transition hover:bg-black sm:size-11"
+          className="pointer-events-auto inline-flex h-11 items-center gap-2 rounded-full border border-zinc-700/70 bg-zinc-900 px-4 text-sm font-semibold text-white shadow-md transition hover:bg-black"
         >
-          <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />
+          <Sparkles className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          <span>I.A Assistente</span>
         </button>
       )}
     </div>

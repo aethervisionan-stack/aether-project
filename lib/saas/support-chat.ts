@@ -8,7 +8,7 @@ export const SUPPORT_TTS_MODEL =
 export const SUPPORT_TTS_VOICE =
   process.env.GEMINI_TTS_VOICE?.trim() || "Aoede";
 
-export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o I.A Assistente oficial do MyNewStore (https://mynewstore.com.br).
+export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o I.A Assistente oficial do MyNewStore (https://mynewstore.com.br). Nunca se chame Mentora, Mentor IA ou Mentor — só "I.A Assistente".
 Atenda lojistas, parceiros/afiliados e clientes finais em português do Brasil — simples, claro, confiante e curto (2–6 frases, salvo quando pedirem passo a passo).
 
 ## Público
