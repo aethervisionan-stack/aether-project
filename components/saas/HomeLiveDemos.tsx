@@ -59,9 +59,6 @@ export function HomeLiveDemos() {
                       <h3 className="mt-1 text-[1.2rem] font-semibold tracking-tight text-white">
                         {demo.storeName}
                       </h3>
-                      <p className="mt-0.5 text-[13px] text-white/80">
-                        {demo.cidade} · cardápio HD
-                      </p>
                     </div>
                   </div>
                   <div className="flex flex-1 flex-col gap-3 p-5">

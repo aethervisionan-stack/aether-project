@@ -23,7 +23,7 @@ export function HomeBurgerMiniPreview() {
           <div className="overflow-hidden rounded-[1.75rem] bg-white">
             <div className="flex items-center justify-between bg-zinc-50 px-4 py-2.5">
               <span className="text-[11px] font-semibold text-zinc-800">
-                Gordo Burguer
+                Brava Smash Burger
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                 <span className="size-1.5 rounded-full bg-emerald-500" />

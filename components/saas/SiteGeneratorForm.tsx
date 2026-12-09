@@ -127,7 +127,7 @@ export function SiteGeneratorForm() {
   const [whatsapp, setWhatsapp] = useState("");
   const [cidade, setCidade] = useState("");
   const [dominio, setDominio] = useState("");
-  /** When false, slug stays synced from the company name (Gordo Burguer → gordoburguer). */
+  /** When false, slug stays synced from the company name (Brava Smash Burger → bravasmashburger). */
   const [slugTouched, setSlugTouched] = useState(false);
   const [tipoDominio, setTipoDominio] =
     useState<TipoDominio>("subdominio_gratis");
@@ -476,7 +476,7 @@ export function SiteGeneratorForm() {
         setError(
           tipoDominio === "dominio_proprio"
             ? "Escolha um domínio .com.br disponível (ou clique numa sugestão livre)."
-            : "Escolha um subdomínio livre (ex.: gordoburguer.mynewstore.com.br).",
+            : "Escolha um subdomínio livre (ex.: bravasmashburger.mynewstore.com.br).",
         );
       else if (!sanitizeDomainSlug(dominio))
         setError("Informe o endereço da loja (slug).");

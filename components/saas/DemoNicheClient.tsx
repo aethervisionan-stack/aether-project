@@ -193,8 +193,8 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
           body: JSON.stringify({
             siteId: `demo-${demo.slug}`,
             demo: "true",
-            dropoffAddress: `${demo.cidade}, SP`,
-            dropoffCep: "17010000",
+            dropoffAddress: demo.cidade.trim() || "Brasil",
+            dropoffCep: "01310100",
           }),
         });
         const data = (await res.json()) as { ok?: boolean; fee?: number };
@@ -424,7 +424,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                 >
                   {isService
                     ? "Procedimentos em destaque · agende no WhatsApp"
-                    : "Carrossel de destaques · estilo Gordo Burguer"}
+                    : "Carrossel de destaques · estilo Brava Smash Burger"}
                 </p>
               </div>
               <button
@@ -789,8 +789,8 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                           body: JSON.stringify({
                             siteId: `demo-${demo.slug}`,
                             demo: "true",
-                            dropoffAddress: `${demo.cidade}, SP`,
-                            dropoffCep: "17010000",
+                            dropoffAddress: demo.cidade.trim() || "Brasil",
+                            dropoffCep: "01310100",
                           }),
                         });
                         const quote = (await q.json()) as {
@@ -805,7 +805,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                             siteId: `demo-${demo.slug}`,
                             demo: "true",
                             quoteId: quote.quote_id,
-                            dropoffAddress: `${demo.cidade}, SP`,
+                            dropoffAddress: demo.cidade.trim() || "Brasil",
                           }),
                         });
                         const del = (await d.json()) as {
@@ -896,7 +896,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
               bgTheme.dark ? "text-zinc-400" : "text-zinc-500"
             }`}
           >
-            Demo {demo.nicheLabel} · {storeName} · Bauru
+            Demo {demo.nicheLabel} · {storeName}
           </p>
         </div>
       </footer>
