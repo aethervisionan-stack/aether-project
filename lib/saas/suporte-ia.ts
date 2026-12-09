@@ -25,7 +25,8 @@ Respostas CURTAS: no máximo 3 ou 4 parágrafos curtos. Sem listas enormes. Se p
 ## Preços
 - Plano 1 (subdomínio): R$ 100 hoje + R$ 70 por mês depois de 30 dias.
 - Plano 2 (site .com.br + SEO): R$ 300 hoje + R$ 70 por mês depois de 30 dias.
-- Nos primeiros 30 dias paga só a criação; a mensalidade começa depois.
+- Projeto Sob Medida (especialista M Y N): sem preço fixo — orçamento sob consulta pelo WhatsApp ${SUPORTE_WA}. Site ou loja desenhados do zero, com acompanhamento 1 a 1.
+- Nos primeiros 30 dias dos planos 1 e 2 paga só a criação; a mensalidade começa depois.
 - Os R$ 70 cobrem hospedagem, suporte e atualizações.
 
 ## Pagamentos
@@ -130,12 +131,25 @@ export function keywordFallbackReply(userText: string): string {
   }
 
   if (
+    /(sob\s*medida|especialista|orçamento|orcamento|consulta|personalizado)/.test(
+      t,
+    )
+  ) {
+    return [
+      "Temos o Projeto Sob Medida: um especialista do time M Y N desenha o site ou a loja do zero, sem preço fixo — o orçamento é sob consulta no WhatsApp.",
+      `Chame no WhatsApp ${SUPORTE_WA} e conte como você quer que o projeto seja feito.`,
+      CTA,
+    ].join("\n\n");
+  }
+
+  if (
     /(preco|preço|plano|custa|quanto|ifood|i food|mensalidade|r\$\s*70|r\$\s*100|r\$\s*300|comiss)/.test(
       t,
     )
   ) {
     return [
       "Plano 1: R$ 100 (subdomínio). Plano 2: R$ 300 (site .com.br + SEO). Depois de 30 dias, R$ 70 por mês.",
+      "Também existe o Projeto Sob Medida (sem preço fixo): orçamento sob consulta no WhatsApp, feito por um especialista.",
       "Comissão por pedido no M Y N: 0%. Em apps tipo iFood a taxa costuma ficar perto de 27% — por isso muita gente troca.",
       CTA,
     ].join("\n\n");
@@ -154,7 +168,7 @@ export function keywordFallbackReply(userText: string): string {
   }
 
   return [
-    "Posso ajudar com preços (R$ 100 ou R$ 300 + R$ 70 após 30 dias), Pix, agenda, entrega e parceria.",
+    "Posso ajudar com preços (R$ 100, R$ 300 + R$ 70 após 30 dias, ou Sob Medida sob consulta), Pix, agenda, entrega e parceria.",
     "Resumindo: site ou agenda em poucos minutos, 0% de comissão por pedido, e o dinheiro do Pix vai para a conta do lojista.",
     CTA,
   ].join("\n\n");

@@ -287,7 +287,7 @@ export function LandingHome() {
           </p>
         </div>
 
-        <div className="mx-auto grid max-w-4xl gap-4 lg:grid-cols-2">
+        <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-3">
           <article className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
             <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
               Plano 1
@@ -439,6 +439,65 @@ export function LandingHome() {
                   aria-hidden
                 />
               </Link>
+            </div>
+          </article>
+
+          <article
+            aria-label="Projeto Sob Medida · Especialista M Y N"
+            className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-800/10 bg-[linear-gradient(165deg,#fafafa_0%,#f4f4f5_42%,#ececef_100%)] p-6 shadow-[0_8px_40px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.04] sm:p-8"
+          >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-zinc-400/40 to-transparent"
+            />
+            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">
+              Sob Medida · Exclusivo
+            </p>
+            <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
+              Site ou Loja Feito Sob Medida por um Especialista
+            </h3>
+            <p className="mt-3 text-[1.65rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.85rem]">
+              Orçamento Sob Consulta
+            </p>
+            <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
+              Projeto desenhado do zero de acordo com as necessidades e
+              complexidade do seu negócio.
+            </p>
+            <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
+              {(
+                [
+                  "Desenvolvimento 100% personalizado por um especialista do time M Y N",
+                  "Layout, funcionalidades e integrações exclusivas sob medida",
+                  "Acompanhamento direto 1 a 1 pelo WhatsApp do início à entrega",
+                  "Pix direto na sua conta e 0% de comissão por pedido",
+                  "Domínio próprio .com.br + SEO configurado no Google",
+                  "Ideal para operações exigentes e projetos fora do padrão",
+                ] as const
+              ).map((text) => (
+                <li key={text} className="inline-flex items-start gap-1.5">
+                  <Check
+                    className="mt-0.5 size-3.5 shrink-0 text-zinc-800"
+                    strokeWidth={2}
+                    aria-hidden
+                  />
+                  {text}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-auto pt-6">
+              <a
+                href="https://wa.me/5514991997866?text=Ol%C3%A1!%20Tenho%20interesse%20no%20projeto%20Sob%20Medida%20da%20M%20Y%20N%20e%20gostaria%20de%20contar%20como%20quero%20que%20seja%20feito%20o%20meu%20site%2Floja."
+                target="_blank"
+                rel="noopener noreferrer"
+                className={vt.btnDark}
+              >
+                Falar com Especialista no WhatsApp
+                <MessageCircle
+                  className="size-4"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+              </a>
             </div>
           </article>
         </div>
