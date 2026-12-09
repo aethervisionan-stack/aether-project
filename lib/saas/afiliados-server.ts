@@ -1016,8 +1016,13 @@ export async function listClientesDoAfiliado(
         dominio: String(row.dominio || ""),
         status_pagamento: status,
         comissao_status,
-        comissao_centavos:
-          c.comissao_afiliado_centavos || COMISSAO_AFILIADO_CENTAVOS,
+        comissao_centavos: (() => {
+          const raw = Number(c.comissao_afiliado_centavos);
+          // Explicit 0 (e.g. paid floor R$50 → setup profit 0) must not
+          // fall back to the legacy R$150 VIP implant commission.
+          if (Number.isFinite(raw) && raw >= 0) return Math.round(raw);
+          return COMISSAO_AFILIADO_CENTAVOS;
+        })(),
         created_label: row.created_at
           ? new Date(row.created_at).toLocaleDateString("pt-BR")
           : "—",

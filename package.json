@@ -11,6 +11,7 @@
     "start": "next start -p 3010",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test:e2e-payments": "node scripts/e2e-payments-simulation.mjs",
     "token:metadata": "tsx scripts/register-vision-metadata.ts",
     "token:audit": "tsx scripts/audit-vision-mint.ts",
     "token:restore": "tsx scripts/restore-phantom-ata.ts",
