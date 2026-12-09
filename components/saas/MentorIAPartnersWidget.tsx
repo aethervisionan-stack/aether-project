@@ -16,7 +16,7 @@ import {
 
 const STORAGE_KEY = "vitrine_mentor_ia_partners_v1";
 const WELCOME =
-  "Olá! Sou o Mentor IA Partners. Posso montar copies de WhatsApp, rebater iFood, comparar Prévia Rápida vs Detalhada e traçar um plano para subir de VIP.";
+  "Olá! Sou o I.A Assistente. Posso explicar planos (R$ 100 / R$ 300 + R$ 70 após 30 dias), Pix 0%, Uber/entrega própria, fotos 4K, Vision e regras de afiliado (7 dias CDC · 10% rede).";
 
 type StoredState = {
   messages: MentorIAMessage[];
@@ -141,7 +141,7 @@ export function MentorIAPartnersWidget() {
         <div
           className="pointer-events-auto flex h-[min(540px,70dvh)] w-[min(410px,92vw)] flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/95 shadow-[0_20px_50px_rgba(0,0,0,0.12)] backdrop-blur-xl"
           role="dialog"
-          aria-label="Mentor IA Partners"
+          aria-label="I.A Assistente"
         >
           <header className="flex shrink-0 items-start justify-between gap-2 border-b border-zinc-100/90 px-4 py-3.5">
             <div className="min-w-0">
@@ -150,16 +150,16 @@ export function MentorIAPartnersWidget() {
                   <Sparkles className="size-3.5" strokeWidth={1.75} />
                 </span>
                 <h2 className="text-[15px] font-semibold tracking-tight text-zinc-900">
-                  Mentor IA Partners
+                  I.A Assistente
                 </h2>
               </div>
               <p className="mt-1 text-[12px] leading-snug text-zinc-500">
-                Scripts, objeções, VIP e ferramentas
+                Planos, scripts, VIP e afiliados
               </p>
             </div>
             <button
               type="button"
-              aria-label="Minimizar Mentor IA"
+              aria-label="Minimizar I.A Assistente"
               onClick={() => setOpen(false)}
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
             >
@@ -190,7 +190,7 @@ export function MentorIAPartnersWidget() {
             {typing ? (
               <div className="flex items-center gap-2 px-1 text-[12px] text-zinc-500">
                 <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} />
-                Mentor pensando…
+                Assistente pensando…
               </div>
             ) : null}
           </div>
@@ -215,7 +215,7 @@ export function MentorIAPartnersWidget() {
                 onChange={(e) => setInput(e.target.value.slice(0, 2000))}
                 onKeyDown={onKeyDown}
                 rows={2}
-                placeholder="Pergunte ao Mentor…"
+                placeholder="Pergunte ao I.A Assistente…"
                 className={`${vt.input} min-h-[40px] flex-1 resize-none py-2 text-[13px]`}
                 disabled={typing}
               />
@@ -237,8 +237,8 @@ export function MentorIAPartnersWidget() {
       ) : (
         <button
           type="button"
-          aria-label="Abrir Mentor IA Partners"
-          title="Mentor IA"
+          aria-label="Abrir I.A Assistente"
+          title="I.A Assistente"
           onClick={() => setOpen(true)}
           className="pointer-events-auto inline-flex size-10 items-center justify-center rounded-full border border-zinc-700/70 bg-zinc-900 text-white shadow-md transition hover:bg-black sm:size-11"
         >

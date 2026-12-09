@@ -2,21 +2,23 @@
 
 import {
   ArrowUpRight,
+  BookOpen,
   Check,
   Copy,
   Eye,
   ExternalLink,
   Globe2,
+  GraduationCap,
   LayoutDashboard,
   Loader2,
   LogOut,
   MapPin,
   MessageCircle,
   Phone,
+  Play,
   Plus,
   Radar,
   RefreshCw,
-  Snowflake,
   Store,
   Share2,
   Target,
@@ -48,6 +50,12 @@ import {
   ESTUDIO_MATERIAL_TYPES,
   type EstudioMaterialType,
 } from "@/lib/saas/estudio-ia-partners";
+import {
+  CARTAOZINHO_IMPRESSO_OFICIAL,
+  SCRIPTS_VENDA_OFICIAIS,
+  TREINAMENTO_MODULOS,
+  TREINAMENTO_YOUTUBE_PLACEHOLDERS,
+} from "@/lib/saas/treinamento-parceiros";
 
 const HunterGlobalMap = dynamic(
   () => import("@/components/saas/HunterGlobalMap"),
@@ -85,7 +93,6 @@ import {
   readConviteParceiroClient,
   resolveAffiliateCustomPricing,
   type AffiliateDomainType,
-  SCRIPTS_VENDA,
   VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
   vipBannerStyle,
@@ -253,6 +260,7 @@ type DashTab =
   | "concorrencia"
   | "hunter"
   | "estudio"
+  | "treinamento"
   | "previas"
   | "ganhos"
   | "ranking"
@@ -311,9 +319,15 @@ const DASH_TABS: {
   },
   {
     id: "estudio",
-    label: "Treinamento & Estúdio IA",
+    label: "Estúdio IA",
     shortLabel: "Estúdio",
     Icon: Wand2,
+  },
+  {
+    id: "treinamento",
+    label: "Treinamento & Scripts de Venda",
+    shortLabel: "Treino",
+    Icon: GraduationCap,
   },
   {
     id: "previas",
@@ -341,20 +355,7 @@ const DASH_TABS: {
   },
 ];
 
-const CARTAOZINHO_IMPRESSO = `PEÇA PELO WHATSAPP E GANHE 10% OFF
-Mais barato que no iFood e no 99Food!
-
-WhatsApp: [NÚMERO DA LOJA]
-Site / cardápio: [LINK DA LOJA]
-
-Pix direto · sem taxa de aplicativo.
-Coloque este cartãozinho em TODA sacola.`;
-
-const SCRIPT_FECHAMENTO_CARTAOZINHO = `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. No MyNewStore você mantém os apps e soma o site próprio — hoje paga só a criação; R$ 70/mês só após 30 dias (hospedagem + suporte + TODAS as atualizações futuras), zero comissão por pedido.
-
-No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
-
-Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido vio MyNewStore Pix. Quer que eu monte a prévia e o texto do cartãozinho agora?`;
+const CARTAOZINHO_IMPRESSO = CARTAOZINHO_IMPRESSO_OFICIAL;
 
 /**
  * Canonical host for prévia / partner / WhatsApp share links.
@@ -2588,7 +2589,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         n: "2",
                         title: "Feche com Test Drive + upload de fotos",
                         body: `Mostre a prévia, ajuste o cardápio com fotos enviadas e publique a loja oficial (${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês).`,
-                        cta: () => goSection("estudio"),
+                        cta: () => goSection("treinamento"),
                         ctaLabel: "Ver treinamento",
                       },
                       {
@@ -3698,19 +3699,28 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-            {/* TAB: Estúdio IA & Prompts */}
+            {/* TAB: Estúdio IA */}
             {dashTab === "estudio" ? (
               <section className="space-y-6">
                 <div className={`${card} p-6 sm:p-8`}>
                   <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
                     <Wand2 className="size-3.5" strokeWidth={1.5} aria-hidden />
-                    Bloco A · Gemini
+                    Estúdio IA · Gemini
                   </p>
                   <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
                     Gerar material de venda
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    R$ 70/mês inclui hospedagem, suporte e TODAS as atualizações futuras · 0% por pedido · Pix Asaas.
+                    R$ 100 / R$ 300 + R$ 70 após 30 dias · 0% por pedido · Pix ·
+                    Uber ou entrega própria. Scripts prontos na aba{" "}
+                    <button
+                      type="button"
+                      onClick={() => goSection("treinamento")}
+                      className="font-medium text-zinc-800 underline-offset-2 hover:underline"
+                    >
+                      Treinamento
+                    </button>
+                    .
                   </p>
 
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -5168,146 +5178,166 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-            {dashTab === "estudio" ? (
-              <section className="space-y-3">
-                <div>
-                  <h2 className={`text-[18px] font-semibold ${titleTight}`}>
-                    Treinamento Oficial: Operação Resgate iFood & 99Food
+            {dashTab === "treinamento" ? (
+              <section className="space-y-6">
+                <div className={`${card} p-6 sm:p-8`}>
+                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                    <GraduationCap
+                      className="size-3.5"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                    Treinamento oficial
+                  </p>
+                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                    Treinamento & Scripts de Venda
                   </h2>
-                  <p className={`mt-1 ${labelMuted}`}>
-                    Playbook parceiro ·{" "}
-                    {formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}
-                    /mês loja ·{" "}
-                    {formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}
-                    /mês eterno por ativação
+                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                    Módulos 1–5 · Scripts 1–6 prontos · Planos R$ 100 / R$ 300 + R$
+                    70 após 30 dias · 0% por pedido · Pix · Uber ou entrega própria
                   </p>
                   <p className="mt-2 text-[12px] text-zinc-500">
-                    Chave Pix e saque ficam em{" "}
+                    Estúdio IA (gerar copy com Gemini) fica na aba{" "}
                     <button
                       type="button"
-                      onClick={() => goSection("ganhos")}
+                      onClick={() => goSection("estudio")}
                       className="font-medium text-zinc-800 underline-offset-2 hover:underline"
                     >
-                      Meus Ganhos
-                    </button>{" "}
-                    e{" "}
-                    <button
-                      type="button"
-                      onClick={() => goSection("perfil")}
-                      className="font-medium text-zinc-800 underline-offset-2 hover:underline"
-                    >
-                      Meu Perfil
+                      Estúdio IA
                     </button>
                     .
                   </p>
                 </div>
-                <ol className="space-y-3">
-                  {[
-                    {
-                      n: "1",
-                      icon: MapPin,
-                      title: "Prospecte no iFood e no Maps",
-                      body: "Liste restaurantes e comércios locais no iFood e Google Maps. Aborde com o script pronto e seu ?ref=.",
-                      points: null as string[] | null,
-                      highlight: false,
-                    },
-                    {
-                      n: "2",
-                      icon: Zap,
-                      title: "Mostre a Prévia Rápida",
-                      body: "Em segundos monte um site fictício do nicho e envie no WhatsApp — o dono vê o valor na hora.",
-                      points: null as string[] | null,
-                      highlight: false,
-                    },
-                    {
-                      n: "3",
-                      icon: Store,
-                      title:
-                        "O Método do Cartãozinho de 10% (Como Tirar os Clientes do iFood/99 sem Perder Vendas)",
-                      body: "Passo central da Operação Resgate — o dono não abandona os apps; ele resgata a margem no canal próprio.",
-                      points: [
-                        "Mantenha iFood e 99Food ligados — eles continuam trazendo cliente novo.",
-                        "No site/WhatsApp próprio, ofereça 10% mais barato que no app.",
-                        "Coloque o cartãozinho impresso em TODA sacola de entrega.",
-                        "Cliente chama no WhatsApp → fecha pedido No MyNewStore com Pix (0% por pedido).",
-                      ],
-                      highlight: true,
-                    },
-                    {
-                      n: "4",
-                      icon: Wand2,
-                      title: "Feche com a Prévia Detalhada",
-                      body: "Peça a logo, abra /criar-loja?ref=CODIGO&modo=personalizada e mostre a paleta automática + hero do negócio.",
-                      points: null as string[] | null,
-                      highlight: false,
-                    },
-                    {
-                      n: "5",
-                      icon: Snowflake,
-                      title: "Bola de neve VIP",
-                      body: "Cada ativação sobe seu VIP (1–7) e gera R$ 20/mês eternos. Reinvista comissões e multiplique o ranking.",
-                      points: null as string[] | null,
-                      highlight: false,
-                    },
-                  ].map((step) => {
-                    const Icon = step.icon;
-                    return (
+
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                    <BookOpen className="size-3.5" strokeWidth={1.5} aria-hidden />
+                    Módulos 1–5
+                  </p>
+                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                    Operação Resgate — passo a passo
+                  </h2>
+                  <ol className="mt-4 space-y-3">
+                    {TREINAMENTO_MODULOS.map((mod) => (
                       <li
-                        key={step.n}
+                        key={mod.id}
                         className={`${card} flex gap-3 p-6 sm:p-8 ${
-                          step.highlight
+                          mod.n === 3
                             ? "ring-2 ring-[#18181B] ring-offset-2"
                             : ""
                         }`}
                       >
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[12px] font-semibold text-white">
-                          {step.n}
+                          {mod.n}
                         </span>
                         <div className="min-w-0 flex-1">
-                          {step.highlight ? (
+                          {mod.n === 3 ? (
                             <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-500">
                               Passo central
                             </p>
                           ) : null}
-                          <p className="inline-flex items-start gap-1.5 text-[14px] font-semibold text-zinc-900">
-                            <Icon
-                              className="mt-0.5 size-3.5 shrink-0 text-zinc-500"
+                          <p className="text-[14px] font-semibold text-zinc-900">
+                            Módulo {mod.n} — {mod.titulo}
+                          </p>
+                          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                            {mod.resumo}
+                          </p>
+                          <ul className="mt-3 space-y-2">
+                            {mod.pontos.map((p, i) => (
+                              <li
+                                key={i}
+                                className="flex gap-2 text-[13px] leading-relaxed text-zinc-700"
+                              >
+                                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-zinc-900" />
+                                <span>{p}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                    <MessageCircle
+                      className="size-3.5"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                    Scripts 1–6
+                  </p>
+                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                    Scripts de venda oficiais
+                  </h2>
+                  <p className="mt-1 text-[13px] text-zinc-500">
+                    Texto exato · botão Copiar Script
+                  </p>
+                  <div className="mt-4 grid items-stretch gap-3 md:grid-cols-2">
+                    {SCRIPTS_VENDA_OFICIAIS.map((script) => (
+                      <div
+                        key={script.id}
+                        className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3
+                              className={`text-[15px] font-semibold ${titleTight}`}
+                            >
+                              {script.titulo}
+                            </h3>
+                            <span className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-zinc-500">
+                              {script.canal}
+                            </span>
+                          </div>
+                          <div className="mt-3 max-h-48 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
+                            {script.texto}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copyText(script.id, script.texto)
+                          }
+                          className={btnGhost}
+                        >
+                          {copiedKey === script.id ? (
+                            <Check
+                              className="size-4"
                               strokeWidth={1.5}
                               aria-hidden
                             />
-                            <span>{step.title}</span>
-                          </p>
-                          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                            {step.body}
-                          </p>
-                          {step.points ? (
-                            <ul className="mt-3 space-y-2">
-                              {step.points.map((p, i) => (
-                                <li
-                                  key={i}
-                                  className="flex gap-2 text-[13px] leading-relaxed text-zinc-700"
-                                >
-                                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-zinc-900" />
-                                  <span>{p}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
+                          ) : (
+                            <Copy
+                              className="size-4"
+                              strokeWidth={1.5}
+                              aria-hidden
+                            />
+                          )}
+                          {copiedKey === script.id
+                            ? "Copiado"
+                            : "Copiar Script"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
                 <div className="grid items-stretch gap-3 sm:grid-cols-2">
-                  <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
+                  <div
+                    className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}
+                  >
                     <div>
                       <p className={labelMuted}>1-click · impresso</p>
-                      <h3 className={`mt-1 text-[15px] font-semibold ${titleTight}`}>
+                      <h3
+                        className={`mt-1 text-[15px] font-semibold ${titleTight}`}
+                      >
                         Texto do cartãozinho
                       </h3>
                       <p className="mt-1 text-[12px] text-zinc-500">
-                        Substitua [NÚMERO DA LOJA] e [LINK DA LOJA] antes de imprimir.
+                        Substitua [NÚMERO DA LOJA] e [LINK DA LOJA] antes de
+                        imprimir.
                       </p>
                       <div className="mt-3 max-h-44 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
                         {CARTAOZINHO_IMPRESSO}
@@ -5321,44 +5351,68 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       className={btnGhost}
                     >
                       {copiedKey === "cartaozinho" ? (
-                        <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                        <Check
+                          className="size-4"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
                       ) : (
-                        <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                        <Copy
+                          className="size-4"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
                       )}
-                      {copiedKey === "cartaozinho" ? "Copiado" : "Copiar"}
+                      {copiedKey === "cartaozinho"
+                        ? "Copiado"
+                        : "Copiar Script"}
                     </button>
                   </div>
 
-                  <div className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}>
-                    <div>
-                      <p className={labelMuted}>1-click · fechamento</p>
-                      <h3 className={`mt-1 text-[15px] font-semibold ${titleTight}`}>
-                        Script de fechamento (parceiro)
-                      </h3>
-                      <p className="mt-1 text-[12px] text-zinc-500">
-                        R$ 70 fixos · lógica 27% → +17% com desconto de 10%.
-                      </p>
-                      <div className="mt-3 max-h-44 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
-                        {SCRIPT_FECHAMENTO_CARTAOZINHO}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyText(
-                          "script-cartaozinho",
-                          SCRIPT_FECHAMENTO_CARTAOZINHO,
-                        )
-                      }
-                      className={btnGhost}
+                  <div>
+                    <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                      <Play className="size-3.5" strokeWidth={1.5} aria-hidden />
+                      Vídeos (YouTube)
+                    </p>
+                    <h2
+                      className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}
                     >
-                      {copiedKey === "script-cartaozinho" ? (
-                        <Check className="size-4" strokeWidth={1.5} aria-hidden />
-                      ) : (
-                        <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                      )}
-                      {copiedKey === "script-cartaozinho" ? "Copiado" : "Copiar"}
-                    </button>
+                      Aulas em vídeo
+                    </h2>
+                    <p className="mt-1 text-[13px] text-zinc-500">
+                      Placeholders — links oficiais em breve
+                    </p>
+                    <div className="mt-4 grid gap-3">
+                      {TREINAMENTO_YOUTUBE_PLACEHOLDERS.map((yt) => (
+                        <div
+                          key={yt.id}
+                          className={`${card} flex gap-3 overflow-hidden p-3 sm:p-4`}
+                        >
+                          <div
+                            className="relative flex aspect-video w-[7.5rem] shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white sm:w-36"
+                            aria-hidden
+                          >
+                            <Play className="size-7 opacity-90" strokeWidth={1.5} />
+                            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium tabular-nums">
+                              {yt.duracao}
+                            </span>
+                          </div>
+                          <div className="min-w-0 flex-1 py-0.5">
+                            <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-zinc-500">
+                              Módulo {yt.modulo} · YouTube
+                            </p>
+                            <p
+                              className={`mt-1 text-[13px] font-semibold leading-snug ${titleTight}`}
+                            >
+                              {yt.titulo}
+                            </p>
+                            <p className="mt-2 text-[12px] text-zinc-500">
+                              Vídeo em breve
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </section>

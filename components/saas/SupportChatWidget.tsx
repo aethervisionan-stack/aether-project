@@ -31,7 +31,7 @@ type StoredState = {
 };
 
 const WELCOME =
-  "Olá! Sou o assistente MyNewStore. Posso explicar Site vs Loja, preços (R$ 100 no endereço gratuito ou R$ 300 .com.br + R$ 70/mês após 30 dias), Pix sem comissão e entrega 99.";
+  "Olá! Sou o I.A Assistente. Posso explicar Site vs Loja, preços (R$ 100 subdomínio ou R$ 300 .com.br + R$ 70/mês após 30 dias), Pix 0%, Uber/entrega própria e fotos 4K.";
 
 function loadStored(): SupportChatMessage[] {
   if (typeof window === "undefined") return [];
@@ -64,7 +64,7 @@ function saveStored(messages: SupportChatMessage[]) {
 }
 
 function pathAllowsChat(pathname: string, hideActiveStorefront: boolean): boolean {
-  // /parceiros (and legacy /afiliados) use Mentor IA Partners instead.
+  // /parceiros (and legacy /afiliados) use I.A Assistente (MentorIAPartnersWidget).
   if (pathname.startsWith("/parceiros") || pathname.startsWith("/afiliados"))
     return false;
   if (pathname === "/" || pathname.startsWith("/painel")) return true;
@@ -461,11 +461,11 @@ export function SupportChatWidget() {
         <div
           className="pointer-events-auto flex w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0B1220] shadow-[0_24px_80px_-24px_rgba(0,0,0,0.75)]"
           role="dialog"
-          aria-label="Assistente MyNewStore"
+          aria-label="I.A Assistente"
         >
           <header className="flex items-center justify-between gap-2 border-b border-white/10 bg-gradient-to-r from-blue-600/30 to-emerald-500/20 px-4 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white">Assistente MyNewStore</p>
+              <p className="text-sm font-semibold text-white">I.A Assistente</p>
               <p className="text-[11px] text-slate-300">Vendas & suporte · pt-BR</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -594,7 +594,7 @@ export function SupportChatWidget() {
 
       <button
         type="button"
-        aria-label={open ? "Fechar assistente" : "Abrir Assistente MyNewStore"}
+        aria-label={open ? "Fechar I.A Assistente" : "Abrir I.A Assistente"}
         onClick={() => {
           if (open) {
             closeChat();
@@ -605,7 +605,7 @@ export function SupportChatWidget() {
         className="pointer-events-auto inline-flex h-11 items-center gap-2 rounded-full bg-blue-500 px-4 text-sm font-bold text-white shadow-[0_0_32px_-8px_rgba(37,99,235,0.95)] transition hover:bg-blue-400"
       >
         <MessageCircle className="size-5" />
-        <span className="hidden sm:inline">Ajuda</span>
+        <span className="hidden sm:inline">I.A Assistente</span>
       </button>
     </div>
   );

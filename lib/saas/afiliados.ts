@@ -1420,23 +1420,33 @@ export function parseExtratoRede(raw: unknown): ExtratoRedeEntry[] {
   return out;
 }
 
+/** @deprecated Prefer SCRIPTS_VENDA_OFICIAIS in treinamento-parceiros.ts */
 export const SCRIPTS_VENDA = [
   {
     id: "presencial",
-    titulo: "Script presencial (balcão / visita)",
-    texto: `Olá! Sou parceiro MyNewStore — a gente monta o site ou a loja online do seu negócio em minutos, com domínio .com.br incluso no primeiro ano.
+    titulo: "Script 1 — Presencial (balcão / visita)",
+    texto: `Olá! Sou parceiro MyNewStore — a gente monta o site ou a loja online do seu negócio em minutos, com fotos 4K e visual profissional.
 
-Você escolhe o visual, eu monto a prévia agora no celular e te mando o link. Se gostar, ativa com cartão: R$ 200 na ativação (domínio + suporte) e só R$ 70/mês depois de 30 dias — hospedagem, suporte e TODAS as atualizações futuras inclusas. Sem taxa por pedido e sem comissão sobre suas vendas.
+Você escolhe o visual, eu mostro a prévia agora no celular e te mando o link. Se gostar, ativa com cartão:
+
+• Subdomínio: R$ 100 hoje
+• Domínio .com.br: R$ 300 hoje
+• Depois: R$ 70/mês só após 30 dias (hospedagem, suporte e todas as atualizações)
+
+Pix direto na sua conta · 0% de comissão por pedido · entrega Uber ou a sua própria.
 
 Quer que eu monte a prévia com o nome da sua empresa agora?`,
   },
   {
     id: "whatsapp",
-    titulo: "Script WhatsApp",
+    titulo: "Script 2 — WhatsApp (primeira mensagem)",
     texto: `Oi! Tudo bem?
-Sou parceiro MyNewStore e montei sites/lojas digitais pra negócios locais.
+Sou parceiro MyNewStore e monto sites/lojas digitais pra negócios locais — com fotos 4K e Pix sem comissão.
 
-Em poucos minutos crio uma prévia com o nome da sua empresa + domínio .com.br. Se curtir, ativa por R$ 200 (domínio 1º ano + suporte) e depois R$ 70/mês (hospedagem + suporte + todas as atualizações) — sem taxa por pedido e sem comissão nas suas vendas.
+Em poucos minutos crio uma prévia com o nome da sua empresa. Se curtir, ativa assim:
+• R$ 100 (subdomínio) ou R$ 300 (.com.br) hoje
+• R$ 70/mês só depois de 30 dias
+• 0% por pedido · Pix direto · Uber ou entrega própria
 
 Posso montar a prévia agora e te mandar o link? É só me passar:
 1) Nome do negócio
@@ -1444,13 +1454,53 @@ Posso montar a prévia agora e te mandar o link? É só me passar:
 3) Cidade`,
   },
   {
+    id: "followup",
+    titulo: "Script 3 — Follow-up 24h",
+    texto: `Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular?
+
+Se quiser, ajusto as cores com a logo de vocês hoje ainda. Resumo rápido:
+• Hoje só a criação: R$ 100 ou R$ 300
+• R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações)
+• 0% por pedido · Pix direto · Uber ou entrega própria
+
+Link de novo: [LINK DA PRÉVIA]
+
+Qualquer dúvida é só responder aqui.`,
+  },
+  {
+    id: "objecao-ifood",
+    titulo: "Script 4 — Objeção iFood / 99Food",
+    texto: `Entendo — o iFood e o 99Food trazem cliente novo. A ideia não é desligar os apps.
+
+No MyNewStore você mantém os apps e soma o canal próprio (site + WhatsApp + Pix):
+• Nos apps a comissão costuma ficar perto de 27% por pedido
+• No canal próprio: 0% de comissão da plataforma
+• Cardápio 10% mais barato + cartãozinho na sacola → o cliente pede de novo pelo seu WhatsApp
+
+Hoje paga só a criação (R$ 100 ou R$ 300). R$ 70/mês só após 30 dias. Entrega Uber automática ou a sua equipe.
+
+Quer ver a conta com a prévia do seu negócio no celular?`,
+  },
+  {
     id: "reels",
-    titulo: "Script Reels / TikTok",
+    titulo: "Script 5 — Reels / TikTok",
     texto: `Seu negócio ainda sem site ou cardápio digital?
 
-Eu sou parceiro MyNewStore: monto a prévia em minutos, com domínio .com.br incluso no 1º ano.
-Ativação R$ 200 + R$ 70/mês depois de 30 dias (hospedagem, suporte e TODAS as atualizações). Zero taxa por pedido. Zero comissão nas suas vendas.
+Eu sou parceiro MyNewStore: monto a prévia em minutos, com fotos 4K.
+Ativação R$ 100 (subdomínio) ou R$ 300 (.com.br) + R$ 70/mês só depois de 30 dias.
+Zero taxa por pedido. Pix direto. Entrega Uber ou própria.
 
 Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e te mando no WhatsApp.`,
+  },
+  {
+    id: "fechamento-cartaozinho",
+    titulo: "Script 6 — Fechamento Cartãozinho (Operação Resgate)",
+    texto: `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. No MyNewStore você mantém os apps e soma o site próprio — hoje paga só a criação (R$ 100 ou R$ 300); R$ 70/mês só após 30 dias (hospedagem + suporte + todas as atualizações), zero comissão por pedido.
+
+No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
+
+Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido no MyNewStore com Pix. Entrega Uber ou a sua.
+
+Quer que eu monte a prévia e o texto do cartãozinho agora?`,
   },
 ] as const;
