@@ -148,7 +148,6 @@ type ShellProps = {
 };
 
 export function VitrineShellFooter() {
-  const year = new Date().getFullYear();
   return (
     <footer className="mt-auto border-t border-zinc-200/70 bg-white/70 backdrop-blur-xl">
       <div className={`${vt.footer} flex flex-col gap-5 py-10`}>
@@ -156,13 +155,25 @@ export function VitrineShellFooter() {
           <div className="space-y-2">
             <VitrineLogo size="sm" href="/" />
             <p className="text-[12px] leading-relaxed text-zinc-500">
-              © {year} M Y N
+              © 2026 M Y N · CNPJ 58.581.666/0001-60 · Bauru, SP — Brasil
             </p>
             <p className="text-[12px] leading-relaxed text-zinc-500">
-              CNPJ 58.581.666/0001-60
-            </p>
-            <p className="text-[12px] leading-relaxed text-zinc-500">
-              Brasil - SP
+              Contato:{" "}
+              <a
+                href="mailto:mystore.an@gmail.com"
+                className="font-medium text-zinc-600 transition hover:text-zinc-900"
+              >
+                mystore.an@gmail.com
+              </a>
+              {" · "}
+              <a
+                href="https://wa.me/5514991997866"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-zinc-600 transition hover:text-zinc-900"
+              >
+                WhatsApp (14) 99199-7866
+              </a>
             </p>
           </div>
           <nav

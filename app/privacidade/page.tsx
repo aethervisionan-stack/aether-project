@@ -62,9 +62,24 @@ export default function PrivacidadePage() {
                 58.581.666/0001-60
               </strong>
               , Bauru, SP — Brasil. Para exercer
-              direitos de titular ou tirar dúvidas sobre privacidade, utilize o
-              canal de suporte do produto ou o e-mail de contato publicado na
-              home.
+              direitos de titular ou tirar dúvidas sobre privacidade, use o
+              suporte oficial:{" "}
+              <a
+                href="mailto:mystore.an@gmail.com"
+                className="font-medium text-zinc-900 underline underline-offset-2"
+              >
+                mystore.an@gmail.com
+              </a>
+              {" · "}
+              <a
+                href="https://wa.me/5514991997866"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-zinc-900 underline underline-offset-2"
+              >
+                WhatsApp (14) 99199-7866
+              </a>
+              .
             </p>
           </section>
 
@@ -226,8 +241,23 @@ export default function PrivacidadePage() {
           </section>
 
           <p className="text-[13px] text-zinc-500">
-            Encarregado / contato de privacidade: canal de suporte do MYN
-            (home ou painel). Foro de referência: Bauru/SP.
+            Encarregado / contato de privacidade (suporte oficial):{" "}
+            <a
+              href="mailto:mystore.an@gmail.com"
+              className="font-medium text-zinc-700 underline underline-offset-2"
+            >
+              mystore.an@gmail.com
+            </a>
+            {" · "}
+            <a
+              href="https://wa.me/5514991997866"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-zinc-700 underline underline-offset-2"
+            >
+              WhatsApp (14) 99199-7866
+            </a>
+            . Foro de referência: Bauru/SP.
           </p>
         </article>
       </main>

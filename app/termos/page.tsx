@@ -221,7 +221,23 @@ export default function TermosPage() {
           </section>
 
           <p className="text-[13px] text-zinc-500">
-            Dúvidas: use o canal de suporte indicado no painel ou na home.{" "}
+            Suporte oficial:{" "}
+            <a
+              href="mailto:mystore.an@gmail.com"
+              className="font-medium text-zinc-700 underline underline-offset-2"
+            >
+              mystore.an@gmail.com
+            </a>
+            {" · "}
+            <a
+              href="https://wa.me/5514991997866"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-zinc-700 underline underline-offset-2"
+            >
+              WhatsApp (14) 99199-7866
+            </a>
+            .{" "}
             <Link
               href="/privacidade"
               className="font-medium text-zinc-700 underline underline-offset-2"
