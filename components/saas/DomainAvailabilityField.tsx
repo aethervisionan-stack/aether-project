@@ -46,7 +46,7 @@ export function DomainAvailabilityField({
   onStatusChange,
 }: Props) {
   const isSub = tipoDominio === "subdominio_gratis";
-  const suffix = isSub ? ".vitrineapp.com.br" : ".com.br";
+  const suffix = isSub ? ".mynewstore.com.br" : ".com.br";
   const [checking, setChecking] = useState(false);
   const [disponivel, setDisponivel] = useState<boolean | null>(null);
   const [fqdn, setFqdn] = useState("");

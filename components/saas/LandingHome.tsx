@@ -294,7 +294,7 @@ export function LandingHome() {
               Plano 1
             </p>
             <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
-              Endereço gratuito da sua loja (mystore.com.br)
+              Endereço gratuito da sua loja (mynewstore.com.br)
             </h3>
             <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
               R$&nbsp;{PLANO1_HOJE}

@@ -3,8 +3,10 @@ import { extractVitrineappSubdomainSlug } from "@/lib/saas/domain";
 
 /**
  * Host-based storefront routing:
- *   {slug}.vitrineapp.com.br/*  →  internal rewrite /loja/{slug}/*
- * Browser URL stays on the subdomain. Skips apex, www, and pure *.vercel.app.
+ *   {slug}.mynewstore.com.br/*  →  internal rewrite /loja/{slug}/*
+ *   {slug}.vitrineapp.com.br/*  →  legacy free subdomain (same rewrite)
+ * Browser URL stays on the subdomain. Apex + www.mynewstore.com.br stay
+ * the platform home (no rewrite). Skips pure *.vercel.app.
  */
 export function middleware(request: NextRequest) {
   const hostHeader =

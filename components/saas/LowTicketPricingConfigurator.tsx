@@ -166,8 +166,8 @@ export function LowTicketPricingConfigurator({
           [
             {
               id: "free" as const,
-              title: "A · Endereço gratuito (mystore.com.br)",
-              detail: "loja.mystore… · piso R$ 0 · 100% acima + R$ 20/mês eterno",
+              title: "A · Endereço gratuito (mynewstore.com.br)",
+              detail: "loja.mynewstore… · piso R$ 0 · 100% acima + R$ 20/mês eterno",
             },
             {
               id: "paid" as const,

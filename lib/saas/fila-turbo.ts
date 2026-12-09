@@ -34,7 +34,7 @@ export type FilaTurboItem = {
   error?: string;
 };
 
-/** APP_URL || NEXT_PUBLIC_APP_URL || saas-fawn canonical — never localhost / dead aliases. */
+/** APP_URL || NEXT_PUBLIC_APP_URL || mynewstore.com.br canonical — never localhost / dead aliases. */
 export function resolveFilaTurboOrigin(): string {
   const candidates = [
     process.env.APP_URL,

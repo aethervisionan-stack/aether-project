@@ -27,7 +27,7 @@ import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPan
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
-import { VITRINEAPP_ROOT_DOMAIN } from "@/lib/saas/domain";
+import { matchPlatformRootDomain } from "@/lib/saas/domain";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
   withContentDefaults,
@@ -42,10 +42,7 @@ function isOwnedComBrDomain(dominio: string): boolean {
     .split("/")[0]
     .split(":")[0];
   if (!host.endsWith(".com.br")) return false;
-  if (
-    host === VITRINEAPP_ROOT_DOMAIN ||
-    host.endsWith(`.${VITRINEAPP_ROOT_DOMAIN}`)
-  ) {
+  if (matchPlatformRootDomain(host)) {
     return false;
   }
   return true;

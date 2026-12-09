@@ -1,5 +1,16 @@
-/** Platform free-subdomain apex (stores: slug.vitrineapp.com.br). */
-export const VITRINEAPP_ROOT_DOMAIN = "vitrineapp.com.br";
+/** Platform free-subdomain apex (stores: slug.mynewstore.com.br). */
+export const VITRINEAPP_ROOT_DOMAIN = "mynewstore.com.br";
+
+/** Alias for the official free-subdomain root. */
+export const PLATFORM_ROOT_DOMAIN = VITRINEAPP_ROOT_DOMAIN;
+
+/** Legacy free-subdomain hosts still rewritten by middleware / slug helpers. */
+export const LEGACY_PLATFORM_ROOT_DOMAINS = ["vitrineapp.com.br"] as const;
+
+const ALL_PLATFORM_ROOT_DOMAINS: readonly string[] = [
+  VITRINEAPP_ROOT_DOMAIN,
+  ...LEGACY_PLATFORM_ROOT_DOMAINS,
+];
 
 export type TipoDominio = "subdominio_gratis" | "dominio_proprio";
 
@@ -13,12 +24,37 @@ export function parseTipoDominio(raw: unknown): TipoDominio {
   return "dominio_proprio";
 }
 
+export function isPlatformRootDomain(hostRaw: string): boolean {
+  const host = String(hostRaw || "")
+    .split(":")[0]
+    .trim()
+    .toLowerCase();
+  return ALL_PLATFORM_ROOT_DOMAINS.some(
+    (root) => host === root || host === `www.${root}`,
+  );
+}
+
+export function matchPlatformRootDomain(hostRaw: string): string | null {
+  const host = String(hostRaw || "")
+    .split(":")[0]
+    .trim()
+    .toLowerCase();
+  if (!host) return null;
+  for (const root of ALL_PLATFORM_ROOT_DOMAINS) {
+    if (host === root || host === `www.${root}`) return root;
+    if (host.endsWith(`.${root}`)) return root;
+  }
+  return null;
+}
+
 /** Infer tipo from a stored FQDN when conteudo_json.tipo_dominio is missing. */
 export function inferTipoDominioFromFqdn(fqdn: string): TipoDominio {
   const host = String(fqdn || "")
     .trim()
     .toLowerCase();
-  if (host.endsWith(`.${VITRINEAPP_ROOT_DOMAIN}`)) return "subdominio_gratis";
+  if (matchPlatformRootDomain(host) && !isPlatformRootDomain(host)) {
+    return "subdominio_gratis";
+  }
   return "dominio_proprio";
 }
 
@@ -30,11 +66,17 @@ export function isTipoDominio(value: unknown): value is TipoDominio {
 
 /** Sanitize domain slug: strip accents/spaces/invalid chars. */
 export function sanitizeDomainSlug(value: string): string {
-  return value
+  let cleaned = value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(new RegExp(`\\.${VITRINEAPP_ROOT_DOMAIN.replace(/\./g, "\\.")}$`, "i"), "")
+    .toLowerCase();
+  for (const root of ALL_PLATFORM_ROOT_DOMAINS) {
+    cleaned = cleaned.replace(
+      new RegExp(`\\.${root.replace(/\./g, "\\.")}$`, "i"),
+      "",
+    );
+  }
+  return cleaned
     .replace(/\.com\.br$/i, "")
     .replace(/[^a-z0-9-]+/g, "")
     .replace(/-+/g, "-")
@@ -49,7 +91,7 @@ export function toComBrDomain(value: string): string {
   return `${slug}.com.br`;
 }
 
-/** Free platform subdomain FQDN: slug.vitrineapp.com.br */
+/** Free platform subdomain FQDN: slug.mynewstore.com.br */
 export function toVitrineappSubdomain(value: string): string {
   const slug = sanitizeDomainSlug(value);
   if (!slug) return "";
@@ -66,8 +108,9 @@ export function resolveDominioFqdn(
 }
 
 /**
- * Extract store slug from a Host header when it is *.vitrineapp.com.br
- * (never www / apex / bare vercel.app).
+ * Extract store slug from a Host header when it is *.mynewstore.com.br
+ * (or legacy *.vitrineapp.com.br). Never www / apex / bare vercel.app —
+ * apex and www stay the platform home.
  */
 export function extractVitrineappSubdomainSlug(hostRaw: string): string | null {
   const host = String(hostRaw || "")
@@ -75,13 +118,13 @@ export function extractVitrineappSubdomainSlug(hostRaw: string): string | null {
     .trim()
     .toLowerCase();
   if (!host) return null;
-  if (host === VITRINEAPP_ROOT_DOMAIN || host === `www.${VITRINEAPP_ROOT_DOMAIN}`) {
+  if (isPlatformRootDomain(host)) return null;
+  if (host.endsWith(".vercel.app") && !matchPlatformRootDomain(host)) {
     return null;
   }
-  if (host.endsWith(".vercel.app") && !host.endsWith(`.${VITRINEAPP_ROOT_DOMAIN}`)) {
-    return null;
-  }
-  const suffix = `.${VITRINEAPP_ROOT_DOMAIN}`;
+  const root = matchPlatformRootDomain(host);
+  if (!root) return null;
+  const suffix = `.${root}`;
   if (!host.endsWith(suffix)) return null;
   const slug = host.slice(0, -suffix.length);
   if (!slug || slug.includes(".") || slug === "www") return null;

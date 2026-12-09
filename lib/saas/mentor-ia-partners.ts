@@ -52,7 +52,7 @@ export const MENTOR_IA_SYSTEM_INSTRUCTION = `Você é o Mentor IA Partners do My
 - Pagamento Pix do parceiro via Asaas (saque).
 
 ## Preços (sempre informe assim — não invente)
-- Subdomínio grátis (*.vitrineapp.com.br): piso de implantação afiliado R$ 0 + R$ 70/mês após 30 dias. Parceiro fica com 100% do lucro da implantação.
+- Subdomínio grátis (*.mynewstore.com.br): piso de implantação afiliado R$ 0 + R$ 70/mês após 30 dias. Parceiro fica com 100% do lucro da implantação.
 - Domínio .com.br próprio: piso de implantação afiliado R$ 50 + R$ 70/mês após 30 dias. Lucro do parceiro = setup − R$ 50.
 - Mensalidade: R$ 70/mês após 30 dias (trial) = R$ 50 plataforma + R$ 20 comissão recorrente eterna ao afiliado por loja ativa. Inclui hospedagem, suporte e TODAS as atualizações futuras. Sem taxa por pedido.
 - Comissão da plataforma sobre vendas da loja do cliente: 0%.

@@ -48,7 +48,7 @@ const AFFILIATE_OPTIONS: OptionCard[] = [
   {
     id: "subdominio_gratis",
     title: "Endereço Gratuito Incluso",
-    example: "sualoja.mystore… / vitrineapp.com.br",
+    example: "sualoja.mynewstore.com.br",
     bullets: [
       `Ativação desde R$ ${SETUP_FLOOR_FREE_REAIS} Grátis`,
       `Afiliado fica com 100% acima de R$ 0 · SSL incluso`,
@@ -71,7 +71,7 @@ const DIRECT_OPTIONS: OptionCard[] = [
   {
     id: "subdominio_gratis",
     title: "Opção A · Endereço gratuito da sua loja",
-    example: "sualoja.mystore.com.br",
+    example: "sualoja.mynewstore.com.br",
     bullets: [
       `R$ ${OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS} hoje + ${MENSAL_LABEL}/mês após 30 dias`,
       ...SHARED_DIRECT_BULLETS,

@@ -3,7 +3,7 @@ export const AJUDA = {
   dominioComBr:
     "É o endereço oficial da sua loja na internet (ex: sualoja.com.br). Registro de 1 ano incluso na ativação do Domínio Oficial Exclusivo.",
   subdominioGratis:
-    "Endereço gratuito da sua loja (ex: sualoja.mystore.com.br), com SSL. Sem custo de registro .com.br.",
+    "Endereço gratuito da sua loja (ex: sualoja.mynewstore.com.br), com SSL. Sem custo de registro .com.br.",
   tipoDominio:
     "Escolha o endereço gratuito da sua loja ou o domínio oficial .com.br exclusivo com registro de 1 ano.",
   siteVitrineVsLoja:

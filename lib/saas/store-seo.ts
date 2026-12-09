@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import {
   inferTipoDominioFromFqdn,
+  LEGACY_PLATFORM_ROOT_DOMAINS,
+  matchPlatformRootDomain,
   sanitizeDomainSlug,
   VITRINEAPP_ROOT_DOMAIN,
 } from "@/lib/saas/domain";
@@ -30,8 +32,9 @@ export function storefrontSlugFromDominio(dominio: string): string {
     .split("/")[0]
     .split(":")[0];
   if (!host) return "";
-  if (host.endsWith(`.${VITRINEAPP_ROOT_DOMAIN}`)) {
-    return sanitizeDomainSlug(host.slice(0, -(VITRINEAPP_ROOT_DOMAIN.length + 1)));
+  const platformRoot = matchPlatformRootDomain(host);
+  if (platformRoot && host.endsWith(`.${platformRoot}`)) {
+    return sanitizeDomainSlug(host.slice(0, -(platformRoot.length + 1)));
   }
   if (host.endsWith(".com.br")) {
     return sanitizeDomainSlug(host.slice(0, -".com.br".length));
@@ -47,7 +50,7 @@ export function isCustomComBrDomain(dominio: string): boolean {
     .split("/")[0]
     .split(":")[0];
   if (!host || !host.endsWith(".com.br")) return false;
-  if (host === VITRINEAPP_ROOT_DOMAIN || host.endsWith(`.${VITRINEAPP_ROOT_DOMAIN}`)) {
+  if (matchPlatformRootDomain(host)) {
     return false;
   }
   return inferTipoDominioFromFqdn(host) === "dominio_proprio";
@@ -61,6 +64,7 @@ export async function loadSiteByStorefrontSlug(
 
   const candidates = [
     `${slug}.${VITRINEAPP_ROOT_DOMAIN}`,
+    ...LEGACY_PLATFORM_ROOT_DOMAINS.map((root) => `${slug}.${root}`),
     `${slug}.com.br`,
   ];
 

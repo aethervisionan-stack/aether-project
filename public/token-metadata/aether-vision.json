@@ -2,12 +2,12 @@
   "name": "Vitrine",
   "symbol": "VITRINE",
   "description": "Vitrine — sites e lojas locais com IA. Cardápio, pedidos e Pix com 0% de comissão por pedido.",
-  "image": "https://saas-fawn-nine-85.vercel.app/vitrine-logo.svg",
-  "external_url": "https://saas-fawn-nine-85.vercel.app",
+  "image": "https://mynewstore.com.br/vitrine-logo.svg",
+  "external_url": "https://mynewstore.com.br",
   "properties": {
     "files": [
       {
-        "uri": "https://saas-fawn-nine-85.vercel.app/vitrine-logo.svg",
+        "uri": "https://mynewstore.com.br/vitrine-logo.svg",
         "type": "image/svg+xml"
       }
     ],

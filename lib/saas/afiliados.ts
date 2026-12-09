@@ -994,12 +994,12 @@ export function pricingForAfiliadoRef(
         retencaoPlataformaCentavos,
         vipNivel: vip,
         ativacaoLabel:
-          "Ativação + Endereço Gratuito Incluso (sualoja.vitrineapp.com.br) + SSL",
+          "Ativação + Endereço Gratuito Incluso (sualoja.mynewstore.com.br) + SSL",
         ativacaoDescricao: `Via parceiro (${vip.nome}): ativação ${preco} no endereço gratuito da loja (plataforma retém R$ 15; você ${lucro}) e ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias (você ganha ${formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}/mês enquanto a loja estiver ativa).`,
         checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço gratuito incluso + SSL). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
         bannerHtmlParts: {
           preco,
-          detalhe: `Endereço Gratuito Incluso (*.vitrineapp.com.br) + SSL · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
+          detalhe: `Endereço Gratuito Incluso (*.mynewstore.com.br) + SSL · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
         },
       };
     }
@@ -1051,7 +1051,7 @@ export function pricingForAfiliadoRef(
       checkoutSubmitMessage: `Hoje você paga ${preco} (ativação + endereço gratuito). + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias no cartão.`,
       bannerHtmlParts: {
         preco,
-        detalhe: `Endereço grátis *.vitrineapp.com.br + SSL · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
+        detalhe: `Endereço grátis *.mynewstore.com.br + SSL · + ${formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS)}/mês após 30 dias`,
       },
     };
   }

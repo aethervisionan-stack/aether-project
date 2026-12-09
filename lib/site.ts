@@ -1,5 +1,8 @@
-/** Stable production alias — never a per-deployment *.vercel.app hostname. */
-export const OFFICIAL_APP_URL = "https://saas-fawn-nine-85.vercel.app";
+/**
+ * Official production host (apex). Never a dead alias (saas-az5i / saas-77iq).
+ * Also allowed: saas-fawn-nine-85.vercel.app via NEXT_PUBLIC_*, localhost:3010 / :3000.
+ */
+export const OFFICIAL_APP_URL = "https://mynewstore.com.br";
 
 /** Retired / non-canonical Vercel project aliases that return DEPLOYMENT_NOT_FOUND. */
 const DEAD_VERCEL_HOST_RE =
@@ -82,6 +85,7 @@ export const SITE_KEYWORDS = [
   "plataforma de renda online",
   "programa de afiliados pix",
   "mystore",
+  "mynewstore",
 ] as const;
 
 export const AFILIADOS_TITLE =

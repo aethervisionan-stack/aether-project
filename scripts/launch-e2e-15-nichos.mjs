@@ -207,7 +207,7 @@ async function runSupabaseBattery() {
 
   const rows = OFFICIAL_15.map((id, i) => ({
     nome_empresa: `${marker} ${id} ${stamp}`,
-    dominio: `e2e-${id}-${stamp}.vitrineapp.com.br`,
+    dominio: `e2e-${id}-${stamp}.mynewstore.com.br`,
     whatsapp: "5514999999999",
     cidade: "Bauru",
     estilo: "impacto_local",
