@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Atelier Lumière Beleza">
+  <defs>
+    <radialGradient id="al-core" cx="50%" cy="36%" r="62%">
+      <stop stop-color="#FDF2F8"/>
+      <stop offset="0.4" stop-color="#F9A8D4"/>
+      <stop offset="1" stop-color="#831843"/>
+    </radialGradient>
+    <linearGradient id="al-ring" x1="20" y1="14" x2="108" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F5D0A9"/>
+      <stop offset="0.5" stop-color="#D4AF37"/>
+      <stop offset="1" stop-color="#BE185D"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="60" fill="url(#al-core)"/>
+  <circle cx="64" cy="64" r="56" fill="none" stroke="url(#al-ring)" stroke-width="3"/>
+  <!-- soft light rays -->
+  <path d="M64 28v12M46 34l8 8M82 34l-8 8M38 52h10M80 52h10" stroke="#FDF2F8" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+  <!-- AL monogram -->
+  <text x="64" y="78" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="42" font-weight="700" fill="#831843" letter-spacing="-2">AL</text>
+  <path d="M40 88c8 6 18 9 24 9s16-3 24-9" fill="none" stroke="#D4AF37" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

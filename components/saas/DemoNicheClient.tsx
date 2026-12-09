@@ -113,11 +113,11 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
     horario: demo.eta || "Seg–Sáb · 11h–23h",
     pedidoMinimo: "",
     whatsapp: "14999999999",
-    brandColor: pack.accentHex,
-    logoPreview: "",
+    brandColor: demo.brandColor || pack.accentHex,
+    logoPreview: demo.logoUrl || "",
     bannerPreview: pack.heroUrl,
-    backgroundTheme: "classic_light",
-    backgroundUrl: "",
+    backgroundTheme: demo.backgroundTheme || "classic_light",
+    backgroundUrl: demo.videoUrl || "",
     items: pack.items.map((item, i) => ({
       id: item.key,
       label: item.label,
@@ -361,8 +361,13 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         cidade={demo.cidade}
         subheadline={slogan}
         nicho={demo.packId}
-        heroPhotoUrl={studio.bannerPreview || pack.heroUrl}
-        logoUrl={studio.logoPreview || null}
+        heroPhotoUrl={studio.bannerPreview || demo.still4kUrl || pack.heroUrl}
+        heroVideoUrl={
+          studio.bannerPreview && studio.bannerPreview !== pack.heroUrl
+            ? undefined
+            : demo.videoUrl
+        }
+        logoUrl={studio.logoPreview || demo.logoUrl || null}
         nicheLabel={demo.nicheLabel}
         serviceMode={isService}
         minHeightClassName="min-h-[52vh] sm:min-h-[58vh]"

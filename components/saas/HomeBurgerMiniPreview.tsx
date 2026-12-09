@@ -4,11 +4,13 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { getNichePhotoPack, nichePhotoFallback } from "@/lib/saas/niche-photos";
+import { getDemoNiche } from "@/lib/saas/demo-niches";
+import {
+  DemoLogoBadge,
+  DemoMotionBackdrop,
+} from "@/components/saas/DemoMotionBackdrop";
 
-/** Mixkit artisan burger loop — verified 200 video/mp4 */
-export const HOME_BURGER_VIDEO_URL =
-  "https://assets.mixkit.co/videos/14010/14010-720.mp4";
-
+const DEMO = getDemoNiche("hamburgueria")!;
 const DEMO_HREF = "/demo/hamburgueria";
 
 export function HomeBurgerMiniPreview() {
@@ -21,30 +23,31 @@ export function HomeBurgerMiniPreview() {
       <div className="relative mx-auto w-[min(100%,17.5rem)]">
         <div className="rounded-[2.25rem] border border-zinc-900/90 bg-zinc-900 p-2.5 shadow-[0_28px_60px_-18px_rgba(24,24,27,0.45)]">
           <div className="overflow-hidden rounded-[1.75rem] bg-white">
-            <div className="flex items-center justify-between bg-zinc-50 px-4 py-2.5">
-              <span className="text-[11px] font-semibold text-zinc-800">
-                Brava Smash Burger
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+            <div className="flex items-center justify-between gap-2 bg-zinc-50 px-3 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <DemoLogoBadge
+                  src={DEMO.logoUrl}
+                  alt={`Logo ${DEMO.storeName}`}
+                  sizeClass="size-8"
+                />
+                <span className="truncate text-[11px] font-semibold text-zinc-800">
+                  {DEMO.storeName}
+                </span>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
                 Aberto
               </span>
             </div>
 
             <div className="relative aspect-[16/10] overflow-hidden bg-zinc-900">
-              <video
-                className="h-full w-full object-cover"
-                src={HOME_BURGER_VIDEO_URL}
-                autoPlay
-                muted
-                loop
-                playsInline
-                poster={pack.heroUrl}
-                aria-label="Hambúrguer artesanal em movimento"
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10"
+              <DemoMotionBackdrop
+                videoUrl={DEMO.videoUrl}
+                posterUrl={DEMO.posterUrl}
+                still4kUrl={DEMO.still4kUrl}
+                alt="Hambúrguer artesanal em movimento"
+                eager
+                overlay={0.38}
               />
               <p className="absolute bottom-2 left-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/85">
                 Live · 4K motion
@@ -112,7 +115,8 @@ export function HomeBurgerMiniPreview() {
             <div className="border-t border-zinc-100 bg-zinc-50 px-3 py-2.5">
               <Link
                 href={DEMO_HREF}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-2.5 text-[11px] font-semibold text-white transition hover:bg-black"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-[11px] font-semibold text-white transition hover:brightness-110"
+                style={{ background: DEMO.brandColor }}
               >
                 Abrir Prévia em Tela Cheia & Editar
                 <ArrowUpRight className="size-3.5" strokeWidth={2} aria-hidden />
@@ -124,3 +128,6 @@ export function HomeBurgerMiniPreview() {
     </div>
   );
 }
+
+/** @deprecated kept for any import of the Mixkit burger loop URL */
+export const HOME_BURGER_VIDEO_URL = DEMO.videoUrl;

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Roxo Nativo Açaí">
+  <defs>
+    <radialGradient id="acai-core" cx="48%" cy="36%" r="64%">
+      <stop stop-color="#E879F9"/>
+      <stop offset="0.4" stop-color="#A21CAF"/>
+      <stop offset="1" stop-color="#3B0764"/>
+    </radialGradient>
+    <linearGradient id="acai-ring" x1="16" y1="18" x2="112" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F9A8D4"/>
+      <stop offset="1" stop-color="#6B21A8"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="60" fill="url(#acai-core)"/>
+  <circle cx="64" cy="64" r="56" fill="none" stroke="url(#acai-ring)" stroke-width="3.5"/>
+  <!-- bowl -->
+  <path d="M34 62c2 24 14 36 30 36s28-12 30-36H34Z" fill="#4C1D95"/>
+  <ellipse cx="64" cy="62" rx="30" ry="10" fill="#7E22CE"/>
+  <!-- açaí swirl + fruit -->
+  <path d="M44 60c8-8 20-10 28-4 6 4 10 4 14-1" fill="none" stroke="#F5D0FE" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="50" cy="54" r="4" fill="#FB7185"/>
+  <circle cx="62" cy="50" r="3.4" fill="#FDE68A"/>
+  <circle cx="74" cy="54" r="3.8" fill="#4ADE80"/>
+  <circle cx="68" cy="58" r="2.6" fill="#F472B6"/>
+  <text x="64" y="108" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="14" font-weight="700" fill="#F5D0FE" letter-spacing="0.5">RN</text>
+</svg>

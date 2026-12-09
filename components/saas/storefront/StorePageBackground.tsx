@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   getBackgroundTheme,
   type BackgroundTheme,
@@ -10,6 +10,35 @@ import {
   isLoopVideoThemeId,
 } from "@/lib/store-backgrounds";
 import { AnimatedPageBackground } from "./AnimatedPageBackground";
+
+type ConnectionLike = {
+  saveData?: boolean;
+  effectiveType?: string;
+};
+
+function prefersStaticMedia(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+    ) {
+      return true;
+    }
+    const nav = navigator as Navigator & {
+      connection?: ConnectionLike;
+      mozConnection?: ConnectionLike;
+      webkitConnection?: ConnectionLike;
+    };
+    const conn =
+      nav.connection || nav.mozConnection || nav.webkitConnection;
+    if (conn?.saveData) return true;
+    const type = String(conn?.effectiveType || "").toLowerCase();
+    if (type === "slow-2g" || type === "2g") return true;
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
 
 type Props = {
   themeId?: string | null;
@@ -89,21 +118,17 @@ function LoopVideoBackground({
   poster?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [useStatic, setUseStatic] = useState(false);
+
+  useEffect(() => {
+    setUseStatic(prefersStaticMedia());
+  }, []);
+
+  const showVideo = Boolean(src) && !failed && !useStatic;
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-black">
-      {failed || !src ? (
-        poster ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={poster}
-            alt=""
-            className="h-full w-full scale-105 object-cover motion-safe:animate-[previa-kenburns_22s_ease-in-out_infinite_alternate]"
-            loading="eager"
-            decoding="async"
-          />
-        ) : null
-      ) : (
+      {showVideo ? (
         <video
           key={src}
           src={src}
@@ -116,7 +141,16 @@ function LoopVideoBackground({
           preload="metadata"
           onError={() => setFailed(true)}
         />
-      )}
+      ) : poster ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={poster}
+          alt=""
+          className="h-full w-full scale-105 object-cover motion-safe:animate-[previa-kenburns_22s_ease-in-out_infinite_alternate]"
+          loading="eager"
+          decoding="async"
+        />
+      ) : null}
       <div className="absolute inset-0 bg-black/35" />
     </div>
   );

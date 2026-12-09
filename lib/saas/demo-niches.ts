@@ -3,6 +3,18 @@
  * Pack ids resolve via getNichePhotoPack (manicure → unhas).
  */
 
+/** Mixkit CDN 720p MP4 (verified video/mp4). */
+const M = (id: number) =>
+  `https://assets.mixkit.co/videos/${id}/${id}-720.mp4`;
+
+/** Mixkit poster thumb matched to the MP4. */
+const MT = (id: number) =>
+  `https://assets.mixkit.co/videos/${id}/${id}-thumb-360-0.jpg`;
+
+/** Unsplash 4K-ish static fallback (w=2560). */
+const U4K = (id: string) =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=2560&q=92&fm=jpg`;
+
 export type DemoNiche = {
   slug: string;
   packId: string;
@@ -13,6 +25,20 @@ export type DemoNiche = {
   rating: string;
   eta: string;
   socialProof: string[];
+  /** Exclusive circular SVG mark */
+  logoUrl: string;
+  /** Brand accent requested for this fictional store */
+  brandColor: string;
+  /** Secondary brand tone for gradients / rings */
+  brandSecondary: string;
+  /** Default Live Studio background theme id (video loop) */
+  backgroundTheme: string;
+  /** HD loop (MP4) for cards / hero phone */
+  videoUrl: string;
+  /** Poster / slow-connection 4K static */
+  posterUrl: string;
+  /** Higher-res static fallback when Save-Data / 2g */
+  still4kUrl: string;
 };
 
 export const DEMO_NICHES: readonly DemoNiche[] = [
@@ -31,6 +57,13 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
       "Carlos finalizou X-Bacon via Pix",
       "Júlia pediu Milkshake · entrega 99",
     ],
+    logoUrl: "/demos/logos/brava-smash-burger.svg",
+    brandColor: "#B91C1C",
+    brandSecondary: "#F59E0B",
+    backgroundTheme: "anim_smoke_burger",
+    videoUrl: M(12041),
+    posterUrl: MT(12041),
+    still4kUrl: U4K("photo-1553979459-d2229ba7433b"),
   },
   {
     slug: "pizzaria",
@@ -46,6 +79,13 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
       "Pedro finalizou Quatro Queijos via Pix",
       "Lia pediu Margherita · entrega 99",
     ],
+    logoUrl: "/demos/logos/bella-massa-forneria.svg",
+    brandColor: "#C2410C",
+    brandSecondary: "#EAB308",
+    backgroundTheme: "anim_brasa_pizza",
+    videoUrl: M(44001),
+    posterUrl: MT(44001),
+    still4kUrl: U4K("photo-1513104890138-7c749659a591"),
   },
   {
     slug: "sushi",
@@ -61,6 +101,13 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
       "Bia finalizou Hot Roll via Pix",
       "Theo pediu Sashimi · entrega 99",
     ],
+    logoUrl: "/demos/logos/kuro-sushi-house.svg",
+    brandColor: "#0F766E",
+    brandSecondary: "#0F172A",
+    backgroundTheme: "anim_mint_sushi",
+    videoUrl: M(26259),
+    posterUrl: MT(26259),
+    still4kUrl: U4K("photo-1579871494447-9811cf80d66c"),
   },
   {
     slug: "acai",
@@ -76,6 +123,13 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
       "Diego finalizou Copo Ninho & Morango via Pix",
       "Nina pediu Milkshake 400ml · entrega 99",
     ],
+    logoUrl: "/demos/logos/roxo-nativo-acai.svg",
+    brandColor: "#6B21A8",
+    brandSecondary: "#DB2777",
+    backgroundTheme: "anim_ondas_acai",
+    videoUrl: M(43905),
+    posterUrl: MT(43905),
+    still4kUrl: U4K("photo-1654923064926-be7e64267a31"),
   },
   {
     slug: "salao",
@@ -91,6 +145,13 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
       "Helena reservou Coloração via WhatsApp",
       "Mirela marcou Design de Sobrancelha",
     ],
+    logoUrl: "/demos/logos/atelier-lumiere-beleza.svg",
+    brandColor: "#BE185D",
+    brandSecondary: "#D4AF37",
+    backgroundTheme: "anim_spotlight_salao",
+    videoUrl: M(49556),
+    posterUrl: MT(49556),
+    still4kUrl: U4K("photo-1560066984-138dadb4c035"),
   },
   {
     slug: "manicure",
@@ -106,6 +167,13 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
       "Bruna reservou Alongamento em Gel",
       "Paty marcou Nail Art via WhatsApp",
     ],
+    logoUrl: "/demos/logos/vibe-nails-studio.svg",
+    brandColor: "#EC4899",
+    brandSecondary: "#BE185D",
+    backgroundTheme: "anim_brilho_nails",
+    videoUrl: M(23554),
+    posterUrl: MT(23554),
+    still4kUrl: U4K("photo-1604654894610-df63bc536371"),
   },
 ] as const;
 

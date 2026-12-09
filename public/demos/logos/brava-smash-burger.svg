@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Brava Smash Burger">
+  <defs>
+    <linearGradient id="brava-ring" x1="18" y1="14" x2="110" y2="116" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F59E0B"/>
+      <stop offset="1" stop-color="#B91C1C"/>
+    </linearGradient>
+    <radialGradient id="brava-core" cx="50%" cy="42%" r="58%">
+      <stop stop-color="#FEF3C7"/>
+      <stop offset="0.55" stop-color="#F59E0B"/>
+      <stop offset="1" stop-color="#7F1D1D"/>
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="64" r="60" fill="url(#brava-core)"/>
+  <circle cx="64" cy="64" r="56" fill="none" stroke="url(#brava-ring)" stroke-width="3.5"/>
+  <!-- smash patty -->
+  <ellipse cx="64" cy="72" rx="34" ry="12" fill="#1C1917" opacity="0.92"/>
+  <ellipse cx="64" cy="68" rx="34" ry="9" fill="#B45309"/>
+  <path d="M34 66c6-3 12-4 18-2s12 1 18-1 10-3 16-1" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+  <!-- bun top -->
+  <path d="M30 58c4-18 22-28 34-28s30 10 34 28c-8 4-20 6-34 6S38 62 30 58Z" fill="#F59E0B"/>
+  <circle cx="48" cy="48" r="2.2" fill="#FEF3C7"/>
+  <circle cx="64" cy="44" r="2" fill="#FEF3C7"/>
+  <circle cx="78" cy="50" r="1.8" fill="#FEF3C7"/>
+  <!-- flame mark B -->
+  <path d="M52 34c6-10 14-14 20-10 2 8-2 14-8 18 8 2 14 8 12 16-3 10-16 14-26 8 4-6 6-12 2-18-6-2-8-8 0-14Z" fill="#DC2626" opacity="0.9"/>
+  <text x="64" y="96" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="18" font-weight="700" fill="#FEF3C7" letter-spacing="1">B</text>
+</svg>
