@@ -160,7 +160,15 @@ export function CategoryOrganizer({
     });
     if (ac.signal.aborted) return;
     setIaAnalyzingIndex((cur) => (cur === globalIndex ? null : cur));
-    if (!result.ok) return;
+    if (!result.ok) {
+      if (result.error && result.error !== "cancelado") {
+        window.alert(
+          result.error ||
+            "Não conseguimos sugerir nome agora — você pode digitar à mão.",
+        );
+      }
+      return;
+    }
     applyIaSuggestion(globalIndex, result, opts);
   }
 

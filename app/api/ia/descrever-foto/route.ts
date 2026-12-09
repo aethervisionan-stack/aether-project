@@ -68,9 +68,7 @@ export async function POST(req: Request) {
       {
         ok: false,
         error:
-          err instanceof Error
-            ? err.message
-            : "Não foi possível analisar a foto.",
+          "Não conseguimos analisar a foto agora. Sua imagem já está salva — preencha nome e descrição à mão.",
         code: "UNEXPECTED",
       },
       { status: 200 },

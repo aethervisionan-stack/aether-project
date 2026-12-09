@@ -99,7 +99,8 @@ export async function descreverFotoProduto(
   if (isPlaceholderKey(apiKey)) {
     return {
       ok: false,
-      error: "IA indisponível: configure GEMINI_API_KEY no servidor.",
+      error:
+        "IA temporariamente indisponível. Sua foto já foi salva — preencha nome e descrição à mão.",
       code: "MISSING_API_KEY",
     };
   }
@@ -142,7 +143,8 @@ export async function descreverFotoProduto(
     if (!rawText) {
       return {
         ok: false,
-        error: "Resposta vazia da IA.",
+        error:
+          "A IA não conseguiu ler esta foto. Tente outra imagem ou digite o nome.",
         code: "EMPTY_REPLY",
       };
     }
@@ -153,7 +155,8 @@ export async function descreverFotoProduto(
     if (!nome) {
       return {
         ok: false,
-        error: "IA não retornou nome.",
+        error:
+          "Não entendemos bem esta foto. Digite o nome do item ou envie outra imagem.",
         code: "BAD_PAYLOAD",
       };
     }
@@ -175,9 +178,7 @@ export async function descreverFotoProduto(
     return {
       ok: false,
       error:
-        err instanceof Error
-          ? err.message
-          : "Não foi possível descrever a foto.",
+        "Não conseguimos analisar a foto agora. Sua imagem já está salva — edite nome e descrição quando quiser.",
       code: "GEMINI_ERROR",
     };
   }

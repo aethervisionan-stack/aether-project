@@ -402,14 +402,18 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
             )}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-2xl border border-slate-200/80 bg-slate-50 p-1">
+            <div
+              className="inline-flex rounded-full border border-black/[0.08] bg-[#F5F5F7]/95 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-xl"
+              role="group"
+              aria-label="Prévia do dispositivo"
+            >
               <button
                 type="button"
                 onClick={() => setDevice("mobile")}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition ${
                   device === "mobile"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-500"
+                    ? "bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
+                    : "text-[#6E6E73] hover:text-[#1D1D1F]"
                 }`}
                 aria-pressed={device === "mobile"}
               >
@@ -419,10 +423,10 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
               <button
                 type="button"
                 onClick={() => setDevice("desktop")}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition ${
                   device === "desktop"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-500"
+                    ? "bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
+                    : "text-[#6E6E73] hover:text-[#1D1D1F]"
                 }`}
                 aria-pressed={device === "desktop"}
               >
@@ -483,7 +487,6 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
             <DomainTipoSelector
               value={tipoDominio}
               disabled={savingDomain}
-              showAfiliadoEconomics={Boolean(afiliadoRefAtivo)}
               onChange={(tipo) => {
                 setTipoDominio(tipo);
                 setDomainOk(tipo === "subdominio_gratis");
@@ -580,16 +583,23 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
 
       <div
         className={`mx-auto transition-all duration-300 ${
-          device === "mobile" ? "max-w-[430px] px-3 py-4 sm:py-6" : "w-full"
+          device === "mobile"
+            ? "w-full max-w-[390px] px-3 py-4 sm:py-6"
+            : "w-full"
         }`}
       >
         <div
           className={
             device === "mobile"
-              ? "overflow-hidden rounded-2xl border border-slate-200/80 shadow-sm"
-              : undefined
+              ? "overflow-hidden rounded-[2rem] border border-black/[0.08] bg-white shadow-[0_18px_50px_-28px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.04]"
+              : "w-full"
           }
         >
+          {device === "mobile" ? (
+            <div className="flex items-center justify-center bg-[#F5F5F7] py-2.5">
+              <span className="h-1.5 w-20 rounded-full bg-[#1D1D1F]/90" />
+            </div>
+          ) : null}
           <GeneratedSite
             site={{ ...site, conteudo_json: content }}
             device={device}

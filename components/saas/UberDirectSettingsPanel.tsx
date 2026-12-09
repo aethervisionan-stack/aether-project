@@ -2,6 +2,9 @@
 
 import { Check, Loader2, Bike, Sparkles, Truck, Users } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AjudaLabel } from "@/components/saas/AjudaTooltip";
+import { UberPickupAddressFields } from "@/components/saas/UberPickupAddressFields";
+import { AJUDA } from "@/lib/saas/ajuda-copy";
 import type { ConteudoSite } from "@/lib/saas/types";
 import type {
   OwnDeliveryFeeType,
@@ -94,6 +97,7 @@ export function UberDirectSettingsPanel({
   const [pickupPhone, setPickupPhone] = useState(
     content.uber_pickup_phone || content.owner_phone || "",
   );
+  const [pickupComplete, setPickupComplete] = useState(false);
   const [pickupName, setPickupName] = useState(
     content.uber_pickup_name || storeName || "",
   );
@@ -120,9 +124,9 @@ export function UberDirectSettingsPanel({
     setSaving(true);
     setError(null);
     setMessage(null);
-    if (needsUberPickup && (!pickupAddress.trim() || !pickupPhone.trim())) {
+    if (needsUberPickup && (!pickupComplete || !pickupAddress.trim() || !pickupPhone.trim())) {
       setError(
-        "Para Entrega Automática via Uber ou Uber + Entrega Própria, informe o Endereço de Retirada da Loja e o telefone.",
+        "Para Entrega Automática via Uber, preencha CEP, rua, número, bairro, cidade, UF e o telefone/WhatsApp da loja.",
       );
       setSaving(false);
       return;
@@ -221,11 +225,8 @@ export function UberDirectSettingsPanel({
       </div>
 
       {needsUberPickup ? (
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <p className="sm:col-span-2 text-[12px] font-medium text-zinc-700">
-            Endereço de Retirada da Loja
-          </p>
-          <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
+        <div className="mt-5 space-y-3">
+          <label className="block text-[12px] font-medium text-zinc-600">
             Nome da loja para o entregador
             <input
               value={pickupName}
@@ -234,24 +235,20 @@ export function UberDirectSettingsPanel({
               className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
             />
           </label>
-          <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
-            Endereço de Retirada da Loja
-            <input
-              value={pickupAddress}
-              onChange={(e) => setPickupAddress(e.target.value)}
-              placeholder="Rua, número, bairro, cidade, CEP"
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
-            />
-          </label>
-          <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
-            Telefone da loja (+55…)
-            <input
-              value={pickupPhone}
-              onChange={(e) => setPickupPhone(e.target.value)}
-              placeholder="+5514999999999"
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
-            />
-          </label>
+          <UberPickupAddressFields
+            key={`${content.uber_pickup_address || ""}|${content.uber_pickup_phone || ""}`}
+            initialAddress={
+              content.uber_pickup_address || content.enderecoSugestao || ""
+            }
+            initialPhone={
+              content.uber_pickup_phone || content.owner_phone || ""
+            }
+            onChange={({ addressLine, phone, complete }) => {
+              setPickupAddress(addressLine);
+              setPickupPhone(phone);
+              setPickupComplete(complete);
+            }}
+          />
         </div>
       ) : null}
 
@@ -298,7 +295,9 @@ export function UberDirectSettingsPanel({
             </label>
           ) : null}
           <label className="block text-[12px] font-medium text-zinc-600">
-            Tempo estimado (min)
+            <AjudaLabel texto={AJUDA.tempoEntregaPropria} light>
+              Tempo médio de entrega (minutos)
+            </AjudaLabel>
             <input
               type="number"
               min={5}

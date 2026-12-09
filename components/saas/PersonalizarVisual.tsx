@@ -737,98 +737,26 @@ export function PersonalizarVisual({
                     />
                   </Field>
                   {content.modoPrincipal === "loja" && (
-                    <>
-                      <Field
-                        label={
-                          <AjudaLabel texto={AJUDA.chavePixCarteira} light>
-                            Chave Pix / Carteira de Recebimento
-                          </AjudaLabel>
+                    <Field
+                      label={
+                        <AjudaLabel texto={AJUDA.chavePixCarteira} light>
+                          Chave Pix
+                        </AjudaLabel>
+                      }
+                    >
+                      <input
+                        value={content.chavePix}
+                        onChange={(e) =>
+                          markDirty({ chavePix: e.target.value })
                         }
-                      >
-                        <input
-                          value={content.chavePix}
-                          onChange={(e) =>
-                            markDirty({ chavePix: e.target.value })
-                          }
-                          className="wiz-input"
-                        />
-                      </Field>
-                      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          <AjudaLabel texto={AJUDA.chavePixCarteira} light>
-                            Carteira split Asaas
-                          </AjudaLabel>
-                        </p>
-                        <p className="mt-1 text-[11px] font-medium text-slate-600">
-                          <AjudaLabel texto={AJUDA.entrega99} light>
-                            Entrega Automática 99Entrega
-                          </AjudaLabel>
-                        </p>
-                        <div className="mt-2 grid gap-2">
-                          <Field label="CPF / CNPJ">
-                            <input
-                              value={content.lojista_cpf_cnpj}
-                              onChange={(e) =>
-                                markDirty({
-                                  lojista_cpf_cnpj: e.target.value.replace(
-                                    /\D+/g,
-                                    "",
-                                  ),
-                                })
-                              }
-                              className="wiz-input"
-                              inputMode="numeric"
-                            />
-                          </Field>
-                          <Field label="Nome / Razão Social">
-                            <input
-                              value={content.lojista_razao_social}
-                              onChange={(e) =>
-                                markDirty({
-                                  lojista_razao_social: e.target.value,
-                                })
-                              }
-                              className="wiz-input"
-                            />
-                          </Field>
-                          <Field label="E-mail lojista">
-                            <input
-                              type="email"
-                              value={content.lojista_email}
-                              onChange={(e) =>
-                                markDirty({
-                                  lojista_email: e.target.value
-                                    .trim()
-                                    .toLowerCase(),
-                                })
-                              }
-                              className="wiz-input"
-                            />
-                          </Field>
-                          <Field label="asaas_wallet_id">
-                            <input
-                              value={content.asaas_wallet_id}
-                              readOnly
-                              placeholder="Gerado ao criar carteira"
-                              className="wiz-input bg-slate-100 text-slate-600"
-                            />
-                          </Field>
-                          <WalletSplitButton
-                            siteId={site.id}
-                            content={content}
-                            disabled={saving}
-                            onWallet={(walletId, meta) => {
-                              markDirty({
-                                asaas_wallet_id: walletId,
-                                lojista_cpf_cnpj: meta.cpf_cnpj,
-                                lojista_razao_social: meta.razao_social,
-                                lojista_email: meta.email,
-                              });
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </>
+                        className="wiz-input"
+                        placeholder="CPF, CNPJ, e-mail ou telefone"
+                      />
+                      <p className="mt-1.5 text-[12px] leading-relaxed text-zinc-500">
+                        Informe sua Chave Pix para receber o pagamento dos
+                        pedidos direto na sua conta (0% de comissão).
+                      </p>
+                    </Field>
                   )}
                 </div>
               )}
@@ -991,88 +919,6 @@ export function PersonalizarVisual({
         </div>
       )}
     </>
-  );
-}
-
-function WalletSplitButton({
-  siteId,
-  content,
-  disabled,
-  onWallet,
-}: {
-  siteId: string;
-  content: ConteudoSite;
-  disabled?: boolean;
-  onWallet: (
-    walletId: string,
-    meta: { cpf_cnpj: string; razao_social: string; email: string },
-  ) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-
-  async function createWallet() {
-    setBusy(true);
-    setMsg(null);
-    try {
-      const res = await fetch("/api/asaas/create-subaccount", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          siteId,
-          cpfCnpj: content.lojista_cpf_cnpj,
-          nomeRazaoSocial:
-            content.lojista_razao_social || content.chavePix || "Lojista",
-          email: content.lojista_email,
-        }),
-      });
-      const data = (await res.json()) as {
-        walletId?: string;
-        simulated?: boolean;
-        error?: string;
-        lojista?: {
-          cpf_cnpj: string;
-          razao_social: string;
-          email: string;
-        };
-      };
-      if (!res.ok || !data.walletId) {
-        throw new Error(data.error || "Falha ao criar carteira");
-      }
-      onWallet(data.walletId, {
-        cpf_cnpj: data.lojista?.cpf_cnpj || content.lojista_cpf_cnpj,
-        razao_social:
-          data.lojista?.razao_social || content.lojista_razao_social,
-        email: data.lojista?.email || content.lojista_email,
-      });
-      setMsg(
-        data.simulated
-          ? `Carteira simulada: ${data.walletId}`
-          : `Carteira Asaas: ${data.walletId}`,
-      );
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Erro na carteira");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="space-y-1.5">
-      <button
-        type="button"
-        disabled={disabled || busy}
-        onClick={() => void createWallet()}
-        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"
-      >
-        {busy
-          ? "Criando carteira…"
-          : content.asaas_wallet_id
-            ? "Recriar / atualizar carteira split"
-            : "Criar carteira split Asaas"}
-      </button>
-      {msg && <p className="text-[11px] text-slate-500">{msg}</p>}
-    </div>
   );
 }
 

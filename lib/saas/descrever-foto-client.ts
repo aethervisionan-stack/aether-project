@@ -110,7 +110,9 @@ export async function requestDescreverFoto(opts: {
     if (!data?.ok) {
       return {
         ok: false,
-        error: data?.error || "IA indisponível no momento.",
+        error:
+          friendlyIaError(data?.error) ||
+          "Não conseguimos sugerir nome agora — você pode digitar à mão.",
       };
     }
     return {
@@ -125,11 +127,23 @@ export async function requestDescreverFoto(opts: {
     return {
       ok: false,
       error:
-        err instanceof Error
-          ? err.message
-          : "Não foi possível analisar a foto.",
+        "Não conseguimos analisar a foto agora. Sua imagem já foi salva — preencha nome e descrição quando quiser.",
     };
   }
+}
+
+function friendlyIaError(raw?: string): string {
+  const t = String(raw || "").trim();
+  if (!t) return "";
+  if (/GEMINI|API_KEY|MISSING|indispon/i.test(t)) {
+    return "IA temporariamente indisponível. Sua foto já está no cardápio — edite nome e descrição à mão.";
+  }
+  if (/JSON|payload|vazia|nome/i.test(t)) {
+    return "A IA não entendeu bem esta foto. Tente outra imagem ou digite o nome.";
+  }
+  return t.length > 120
+    ? "Não conseguimos sugerir nome agora — você pode digitar à mão."
+    : t;
 }
 
 /** Analyze file for name/caption. Never throws — safe for upload flows. */
@@ -148,18 +162,15 @@ export async function analyzeProductPhotoSafe(opts: {
       nomeAtual: opts.nomeAtual,
       signal: opts.signal,
     });
-  } catch (err) {
+  } catch {
     return {
       ok: false,
       error:
-        err instanceof Error
-          ? err.message
-          : "Não foi possível preparar a foto para a IA.",
+        "Não conseguimos preparar a foto para a IA. Sua imagem já foi salva — preencha nome e descrição à mão.",
     };
   }
 }
 
-export const IA_ANALISANDO_LABEL =
-  "✨ IA analisando a foto para sugerir nome e legenda...";
+export const IA_ANALISANDO_LABEL = "IA analisando sua foto...";
 
-export const IA_GERAR_BOTAO_LABEL = "✨ Gerar Nome & Legenda pela Foto";
+export const IA_GERAR_BOTAO_LABEL = "Gerar nome e descrição com IA";

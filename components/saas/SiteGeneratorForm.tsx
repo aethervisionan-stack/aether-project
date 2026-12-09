@@ -63,13 +63,11 @@ import { AjudaLabel } from "@/components/saas/AjudaTooltip";
 import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { DomainAvailabilityField } from "@/components/saas/DomainAvailabilityField";
+import { UberPickupAddressFields } from "@/components/saas/UberPickupAddressFields";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
-import {
-  isAfiliadoCodigoAtivo,
-  readAfiliadoRefClient,
-} from "@/lib/saas/afiliados";
+import { readAfiliadoRefClient } from "@/lib/saas/afiliados";
 
 /** Official spaced mark as Express fallback asset (SVG wordmark). */
 const VITRINE_DEFAULT_LOGO_PATH = "/vitrine-logo.svg";
@@ -148,8 +146,6 @@ export function SiteGeneratorForm() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [tipoDominio, setTipoDominio] =
     useState<TipoDominio>(initialTipoDominio);
-  const [afiliadoRefAtivo, setAfiliadoRefAtivo] = useState("");
-  const hasAfiliadoRef = isAfiliadoCodigoAtivo(afiliadoRefAtivo);
   const [descricao, setDescricao] = useState("");
   const [objetivo, setObjetivo] = useState<ObjetivoSite>("catalogo");
   const [modoPrincipal, setModoPrincipal] = useState<ModoPrincipal>("loja");
@@ -163,9 +159,6 @@ export function SiteGeneratorForm() {
   const [modoDetalhada, setModoDetalhada] = useState(false);
   const [secondaryColorsOpen, setSecondaryColorsOpen] = useState(false);
   const [chavePix, setChavePix] = useState("");
-  const [lojistaCpfCnpj, setLojistaCpfCnpj] = useState("");
-  const [lojistaRazaoSocial, setLojistaRazaoSocial] = useState("");
-  const [lojistaEmail, setLojistaEmail] = useState("");
   const [deliveryMode, setDeliveryMode] = useState<
     "uber_auto" | "own_delivery" | "both" | ""
   >("uber_auto");
@@ -176,6 +169,7 @@ export function SiteGeneratorForm() {
   const [ownEta, setOwnEta] = useState("40");
   const [uberPickupAddress, setUberPickupAddress] = useState("");
   const [uberPickupPhone, setUberPickupPhone] = useState("");
+  const [uberPickupComplete, setUberPickupComplete] = useState(false);
   const [categories, setCategories] = useState<string[]>([
     "Lanches",
     "Bebidas",
@@ -237,10 +231,6 @@ export function SiteGeneratorForm() {
       setStep(1);
     }
   }, [searchParams]);
-
-  useEffect(() => {
-    setAfiliadoRefAtivo(readAfiliadoRefClient());
-  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -364,17 +354,19 @@ export function SiteGeneratorForm() {
           whatsapp.trim() &&
           cidade.trim() &&
           slugOk &&
-          descricao.trim() &&
-          logo,
+          descricao.trim(),
       );
     }
     if (step === 3) return Boolean(estiloVisual);
     if (step === 4) {
       if (modoPrincipal === "loja") {
         if (!chavePix.trim()) return false;
-        if (lojistaCpfCnpj.replace(/\D+/g, "").length < 11) return false;
-        if (!lojistaRazaoSocial.trim()) return false;
-        if (!lojistaEmail.trim() || !lojistaEmail.includes("@")) return false;
+        if (
+          (deliveryMode === "uber_auto" || deliveryMode === "both") &&
+          !uberPickupComplete
+        ) {
+          return false;
+        }
       }
       return true;
     }
@@ -386,8 +378,6 @@ export function SiteGeneratorForm() {
     if (!canContinue()) {
       if (step === 1 && !estiloVisual) {
         setError("Escolha um dos 3 estilos visuais para continuar.");
-      } else if (step === 2 && !logo) {
-        setError("Envie a logo da empresa para continuar.");
       } else if (step === 2 && checkingDomain) {
         setError("Aguarde a verificação do domínio no Registro.br.");
       } else if (step === 2 && !domainOk) {
@@ -396,13 +386,16 @@ export function SiteGeneratorForm() {
         );
       } else if (step === 4 && modoPrincipal === "loja") {
         if (!chavePix.trim()) {
-          setError("Informe a chave Pix para receber pagamentos na loja.");
-        } else if (lojistaCpfCnpj.replace(/\D+/g, "").length < 11) {
-          setError("Informe o CPF ou CNPJ do lojista (carteira split).");
-        } else if (!lojistaRazaoSocial.trim()) {
-          setError("Informe o nome / razão social do lojista.");
-        } else if (!lojistaEmail.trim() || !lojistaEmail.includes("@")) {
-          setError("Informe o e-mail do lojista para a carteira Asaas.");
+          setError(
+            "Informe sua Chave Pix para receber o pagamento dos pedidos direto na sua conta (0% de comissão).",
+          );
+        } else if (
+          (deliveryMode === "uber_auto" || deliveryMode === "both") &&
+          !uberPickupComplete
+        ) {
+          setError(
+            "Preencha o endereço de retirada (CEP, rua, número, bairro, cidade, UF) e o telefone/WhatsApp da loja.",
+          );
         }
       } else {
         setError("Preencha os campos marcados para continuar.");
@@ -440,28 +433,7 @@ export function SiteGeneratorForm() {
         /* unauthenticated — ignore */
       }
     }
-    if (asLoja) {
-      const cpf = lojistaCpfCnpj.replace(/\D+/g, "");
-      const razao = lojistaRazaoSocial.trim();
-      const email = lojistaEmail.trim().toLowerCase();
-      if (cpf.length >= 11 && razao && email.includes("@")) {
-        try {
-          await fetch("/api/asaas/create-subaccount", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              siteId: data.id,
-              cpfCnpj: cpf,
-              nomeRazaoSocial: razao,
-              email,
-              mobilePhone: whatsapp.trim(),
-            }),
-          });
-        } catch {
-          /* wallet can be created later in /painel */
-        }
-      }
-    }
+    void asLoja;
     setProgress(100);
     router.push(`/preview/${data.id}`);
   }
@@ -469,12 +441,16 @@ export function SiteGeneratorForm() {
   function canSubmitExpress(): boolean {
     const slugOk =
       sanitizeDomainSlug(dominio).length >= 2 && domainOk && !checkingDomain;
+    const uberOk =
+      deliveryMode === "own_delivery" ||
+      (Boolean(deliveryMode) && uberPickupComplete);
     return Boolean(
       nomeEmpresa.trim() &&
         whatsapp.trim() &&
         cidade.trim() &&
         slugOk &&
-        chavePix.trim(),
+        chavePix.trim() &&
+        uberOk,
     );
   }
 
@@ -508,7 +484,16 @@ export function SiteGeneratorForm() {
       else if (!sanitizeDomainSlug(dominio))
         setError("Informe o endereço da loja (slug).");
       else if (!chavePix.trim())
-        setError("Informe a chave Pix para receber pagamentos.");
+        setError(
+          "Informe sua Chave Pix para receber o pagamento dos pedidos direto na sua conta (0% de comissão).",
+        );
+      else if (
+        (deliveryMode === "uber_auto" || deliveryMode === "both") &&
+        !uberPickupComplete
+      )
+        setError(
+          "Preencha o endereço de retirada (CEP, rua, número, bairro, cidade, UF) e o telefone/WhatsApp da loja.",
+        );
       else setError("Preencha nome, WhatsApp, cidade e domínio.");
       return;
     }
@@ -542,9 +527,9 @@ export function SiteGeneratorForm() {
       form.set("modoPrincipal", "loja");
       form.set("tipoSite", "completo");
       form.set("chavePix", chavePix.trim());
-      form.set("lojistaCpfCnpj", lojistaCpfCnpj.replace(/\D+/g, ""));
-      form.set("lojistaRazaoSocial", lojistaRazaoSocial.trim());
-      form.set("lojistaEmail", lojistaEmail.trim().toLowerCase());
+      form.set("lojistaCpfCnpj", "");
+      form.set("lojistaRazaoSocial", "");
+      form.set("lojistaEmail", "");
       form.set("delivery_mode", deliveryMode || "uber_auto");
       form.set(
         "uberDirectOptIn",
@@ -609,10 +594,21 @@ export function SiteGeneratorForm() {
   }
 
   async function submit() {
-    if (!estiloVisual || !logo) return;
+    if (!estiloVisual) return;
+    if (
+      modoPrincipal === "loja" &&
+      (deliveryMode === "uber_auto" || deliveryMode === "both") &&
+      !uberPickupComplete
+    ) {
+      setError(
+        "Preencha o endereço de retirada (CEP, rua, número, bairro, cidade, UF) e o telefone/WhatsApp da loja.",
+      );
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
+      const resolvedLogo = await resolveExpressLogo();
       const primary =
         useLogoPalette && logoPalette
           ? logoPalette.primary
@@ -661,18 +657,9 @@ export function SiteGeneratorForm() {
       form.set("modoPrincipal", modoPrincipal);
       form.set("tipoSite", tipoSiteFromModo(modoPrincipal));
       form.set("chavePix", modoPrincipal === "loja" ? chavePix.trim() : "");
-      form.set(
-        "lojistaCpfCnpj",
-        modoPrincipal === "loja" ? lojistaCpfCnpj.replace(/\D+/g, "") : "",
-      );
-      form.set(
-        "lojistaRazaoSocial",
-        modoPrincipal === "loja" ? lojistaRazaoSocial.trim() : "",
-      );
-      form.set(
-        "lojistaEmail",
-        modoPrincipal === "loja" ? lojistaEmail.trim().toLowerCase() : "",
-      );
+      form.set("lojistaCpfCnpj", "");
+      form.set("lojistaRazaoSocial", "");
+      form.set("lojistaEmail", "");
       form.set(
         "delivery_mode",
         modoPrincipal === "loja" ? deliveryMode || "uber_auto" : "",
@@ -742,7 +729,7 @@ export function SiteGeneratorForm() {
         ),
       );
 
-      form.append("imagens", logo.file);
+      form.append("imagens", resolvedLogo.file);
       for (const img of extraImages) {
         form.append("imagens", await compressImageFile(img.file));
       }
@@ -798,12 +785,7 @@ export function SiteGeneratorForm() {
   const logoUploader = (
     <div>
       <p className="mb-2 text-sm font-medium text-zinc-700">
-        Logo{" "}
-        {creationMode === "express" ? (
-          <span className="font-normal text-zinc-400">(opcional)</span>
-        ) : (
-          <span className="text-red-500">*</span>
-        )}
+        Logo <span className="font-normal text-zinc-400">(opcional)</span>
       </p>
       <input
         ref={logoRef}
@@ -831,30 +813,25 @@ export function SiteGeneratorForm() {
             alt="Logo"
             className="size-24 rounded-2xl object-cover shadow-sm"
           />
-        ) : creationMode === "express" ? (
+        ) : (
           <div className="flex h-24 w-full max-w-xs items-center justify-center rounded-2xl bg-[#F5F5F7] px-4 shadow-sm">
             <VitrineLogo size="sm" href={false} />
           </div>
-        ) : (
-          <ImagePlus className="size-8 text-zinc-400" />
         )}
         <span className="font-semibold text-zinc-900">
-          {logo
-            ? "Trocar logo"
-            : creationMode === "express"
-              ? "Usar marca M Y N E W S T O R E (ou enviar a sua)"
-              : "Enviar logo"}
+          {logo ? "Trocar logo" : "Enviar logo da loja"}
         </span>
-        {!logo && creationMode === "express" ? (
-          <span className="text-xs text-zinc-400">
-            Sem upload, usamos a marca oficial M Y N E W S T O R E automaticamente.
+        {!logo ? (
+          <span className="max-w-sm text-center text-xs text-zinc-400">
+            Sem logo, usamos a marca oficial M Y N E W S T O R E — discreto e
+            editável depois no painel.
           </span>
         ) : null}
-        {extracting && creationMode !== "express" && (
+        {extracting ? (
           <span className="text-xs text-zinc-400">
             Lendo as cores da logo…
           </span>
-        )}
+        ) : null}
       </button>
       {logo && (
         <button
@@ -1023,7 +1000,6 @@ export function SiteGeneratorForm() {
           <DomainTipoSelector
             value={tipoDominio}
             disabled={loading}
-            showAfiliadoEconomics={hasAfiliadoRef}
             onChange={(tipo) => {
               setTipoDominio(tipo);
               setDomainOk(false);
@@ -1068,66 +1044,113 @@ export function SiteGeneratorForm() {
               className="wiz-input"
               disabled={loading}
             />
+            <p className="mt-1.5 text-[12px] leading-relaxed text-zinc-500">
+              Informe sua Chave Pix para receber o pagamento dos pedidos direto
+              na sua conta (0% de comissão).
+            </p>
           </Field>
 
           <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-4">
             <p className="text-sm font-semibold text-zinc-900">
-              Dados Asaas (opcional agora)
+              <AjudaLabel texto={AJUDA.uberDirect} light>
+                Configurações de Entrega
+              </AjudaLabel>
             </p>
-            <p className="mt-0.5 text-xs text-zinc-500">
-              CPF/CNPJ e e-mail do lojista para Pix com split — pode completar
-              depois no painel.
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+              Só Entrega Automática via Uber ou Entrega Própria.
             </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label="CPF ou CNPJ">
-                <input
-                  value={lojistaCpfCnpj}
-                  onChange={(e) => setLojistaCpfCnpj(e.target.value)}
-                  placeholder="Somente números"
-                  className="wiz-input"
+            <div className="mt-3 grid gap-2">
+              {(
+                [
+                  [
+                    "uber_auto",
+                    "Entrega Automática via Uber",
+                    "Recomendado · corrida ao finalizar o pedido",
+                  ],
+                  [
+                    "own_delivery",
+                    "Entrega Própria",
+                    "Seus entregadores · taxa + tempo",
+                  ],
+                  [
+                    "both",
+                    "Uber + Entrega Própria (O cliente escolhe)",
+                    "Cliente escolhe na tela de pagamento",
+                  ],
+                ] as const
+              ).map(([id, title, desc]) => (
+                <button
+                  key={id}
+                  type="button"
                   disabled={loading}
-                  inputMode="numeric"
-                />
-              </Field>
-              <Field label="E-mail do lojista">
-                <input
-                  type="email"
-                  value={lojistaEmail}
-                  onChange={(e) => setLojistaEmail(e.target.value)}
-                  placeholder="financeiro@suaempresa.com"
-                  className="wiz-input"
+                  onClick={() => setDeliveryMode(id)}
+                  className={`rounded-xl border px-3 py-2.5 text-left ${
+                    deliveryMode === id
+                      ? "border-zinc-900 bg-white ring-1 ring-zinc-900"
+                      : "border-zinc-200 bg-white/70"
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-zinc-900">{title}</p>
+                  <p className="text-[11px] text-zinc-500">{desc}</p>
+                </button>
+              ))}
+            </div>
+            {(deliveryMode === "uber_auto" || deliveryMode === "both") && (
+              <UberPickupAddressFields
+                className="mt-3"
+                inputClassName="wiz-input mt-1"
+                disabled={loading}
+                initialPhone={uberPickupPhone || whatsapp}
+                onChange={({ addressLine, phone, complete }) => {
+                  setUberPickupAddress(addressLine);
+                  setUberPickupPhone(phone);
+                  setUberPickupComplete(complete);
+                }}
+              />
+            )}
+            {(deliveryMode === "own_delivery" || deliveryMode === "both") && (
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <select
+                  value={ownFeeType}
+                  onChange={(e) =>
+                    setOwnFeeType(
+                      e.target.value as "fixed" | "by_neighborhood" | "free",
+                    )
+                  }
+                  className="wiz-input sm:col-span-1"
                   disabled={loading}
-                />
-              </Field>
-              <div className="sm:col-span-2">
-                <Field label="Nome / Razão Social">
+                >
+                  <option value="fixed">Taxa fixa</option>
+                  <option value="by_neighborhood">Por bairro</option>
+                  <option value="free">Grátis</option>
+                </select>
+                {ownFeeType !== "free" ? (
                   <input
-                    value={lojistaRazaoSocial}
-                    onChange={(e) => setLojistaRazaoSocial(e.target.value)}
-                    placeholder="Como no documento"
+                    value={ownFeeBrl}
+                    onChange={(e) => setOwnFeeBrl(e.target.value)}
+                    placeholder="Taxa R$"
                     className="wiz-input"
                     disabled={loading}
+                    inputMode="decimal"
                   />
-                </Field>
+                ) : null}
+                <div>
+                  <AjudaLabel texto={AJUDA.tempoEntregaPropria} light>
+                    <span className="mb-1 block text-[11px] font-medium text-zinc-600">
+                      Tempo médio de entrega (min)
+                    </span>
+                  </AjudaLabel>
+                  <input
+                    value={ownEta}
+                    onChange={(e) => setOwnEta(e.target.value)}
+                    placeholder="Ex.: 40"
+                    className="wiz-input"
+                    disabled={loading}
+                    inputMode="numeric"
+                  />
+                </div>
               </div>
-            </div>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => {
-                if (!lojistaEmail.trim().includes("@")) {
-                  setError(
-                    "Informe o e-mail do lojista para conectar a conta bancária.",
-                  );
-                  return;
-                }
-                setError(null);
-                void submit();
-              }}
-              className="mt-3 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-bold text-zinc-900 disabled:opacity-50"
-            >
-              Conectar Conta Bancária
-            </button>
+            )}
           </div>
 
           <div>
@@ -1203,7 +1226,12 @@ export function SiteGeneratorForm() {
                       nomeAtual,
                     });
                     setIaAnalyzingIndex((cur) => (cur === idx ? null : cur));
-                    if (!result.ok) return;
+                    if (!result.ok) {
+                      if (result.error && result.error !== "cancelado") {
+                        setError(result.error);
+                      }
+                      return;
+                    }
                     setCatalogDrafts((prev) =>
                       prev.map((d, i) => {
                         if (i !== idx) return d;
@@ -1340,6 +1368,11 @@ export function SiteGeneratorForm() {
                                       : d,
                                   ),
                                 );
+                              } else if (
+                                result.error &&
+                                result.error !== "cancelado"
+                              ) {
+                                setError(result.error);
                               }
                             } finally {
                               setIaAnalyzingIndex((cur) =>
@@ -1596,7 +1629,8 @@ export function SiteGeneratorForm() {
                 Identidade da empresa
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
-                A logo é obrigatória — usamos as cores dela na paleta do site.
+                Sem logo, usamos M Y N E W S T O R E. Se enviar a sua, lemos as
+                cores para a paleta.
               </p>
             </div>
 
@@ -1636,7 +1670,6 @@ export function SiteGeneratorForm() {
             <DomainTipoSelector
               value={tipoDominio}
               disabled={loading}
-              showAfiliadoEconomics={hasAfiliadoRef}
               onChange={(tipo) => {
                 setTipoDominio(tipo);
                 setDomainOk(false);
@@ -2015,7 +2048,7 @@ export function SiteGeneratorForm() {
                 <Field
                   label={
                     <AjudaLabel texto={AJUDA.chavePixCarteira} light>
-                      Chave Pix / Carteira de Recebimento
+                      Chave Pix
                     </AjudaLabel>
                   }
                 >
@@ -2027,181 +2060,119 @@ export function SiteGeneratorForm() {
                     className="wiz-input"
                     disabled={loading}
                   />
+                  <p className="mt-1.5 text-[12px] leading-relaxed text-zinc-500">
+                    Informe sua Chave Pix para receber o pagamento dos pedidos
+                    direto na sua conta (0% de comissão).
+                  </p>
                 </Field>
                 <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-4">
                   <p className="text-sm font-semibold text-zinc-900">
-                    <AjudaLabel texto={AJUDA.chavePixCarteira} light>
-                      Conta bancária para receber
+                    <AjudaLabel texto={AJUDA.uberDirect} light>
+                      Configurações de Entrega
                     </AjudaLabel>
                   </p>
-                  <p className="mt-0.5 text-xs text-zinc-500">
-                    O valor dos produtos vai para sua conta; o frete de entrega
-                    fica com a plataforma. Comissão MyNewStore: 0%.
+                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                    Só Entrega Automática via Uber ou Entrega Própria.
                   </p>
-                  <p className="mt-2 text-xs font-medium text-zinc-600">
-                    <AjudaLabel texto={AJUDA.entrega99} light>
-                      Entrega Automática 99Entrega
-                    </AjudaLabel>
-                  </p>
-                  <div className="mt-4 border-t border-zinc-200/80 pt-4">
-                    <p className="text-sm font-semibold text-zinc-900">
-                      <AjudaLabel texto={AJUDA.uberDirect} light>
-                        Configurações de Entrega
-                      </AjudaLabel>
-                    </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                      Escolha como você quer entregar seus pedidos. Entrega
-                      Automática via Uber pela conta MyNewStore — sem configuração
-                      técnica.
-                    </p>
-                    <div className="mt-3 grid gap-2">
-                      {(
+                  <div className="mt-3 grid gap-2">
+                    {(
+                      [
                         [
-                          [
-                            "uber_auto",
-                            "Entrega Automática via Uber",
-                            "Recomendado · corrida ao finalizar o pedido",
-                          ],
-                          [
-                            "own_delivery",
-                            "Entrega Própria",
-                            "Seus entregadores · taxa + tempo",
-                          ],
-                          [
-                            "both",
-                            "Uber + Entrega Própria (O cliente escolhe)",
-                            "Cliente escolhe na tela de pagamento",
-                          ],
-                        ] as const
-                      ).map(([id, title, desc]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          disabled={loading}
-                          onClick={() => setDeliveryMode(id)}
-                          className={`rounded-xl border px-3 py-2.5 text-left ${
-                            deliveryMode === id
-                              ? "border-zinc-900 bg-white ring-1 ring-zinc-900"
-                              : "border-zinc-200 bg-white/70"
-                          }`}
-                        >
-                          <p className="text-sm font-semibold text-zinc-900">
-                            {title}
-                          </p>
-                          <p className="text-[11px] text-zinc-500">{desc}</p>
-                        </button>
-                      ))}
-                    </div>
-                    {(deliveryMode === "uber_auto" ||
-                      deliveryMode === "both") && (
-                      <div className="mt-3 grid gap-2">
+                          "uber_auto",
+                          "Entrega Automática via Uber",
+                          "Recomendado · corrida ao finalizar o pedido",
+                        ],
+                        [
+                          "own_delivery",
+                          "Entrega Própria",
+                          "Seus entregadores · taxa + tempo",
+                        ],
+                        [
+                          "both",
+                          "Uber + Entrega Própria (O cliente escolhe)",
+                          "Cliente escolhe na tela de pagamento",
+                        ],
+                      ] as const
+                    ).map(([id, title, desc]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => setDeliveryMode(id)}
+                        className={`rounded-xl border px-3 py-2.5 text-left ${
+                          deliveryMode === id
+                            ? "border-zinc-900 bg-white ring-1 ring-zinc-900"
+                            : "border-zinc-200 bg-white/70"
+                        }`}
+                      >
+                        <p className="text-sm font-semibold text-zinc-900">
+                          {title}
+                        </p>
+                        <p className="text-[11px] text-zinc-500">{desc}</p>
+                      </button>
+                    ))}
+                  </div>
+                  {(deliveryMode === "uber_auto" ||
+                    deliveryMode === "both") && (
+                    <UberPickupAddressFields
+                      className="mt-3"
+                      inputClassName="wiz-input mt-1"
+                      disabled={loading}
+                      initialPhone={uberPickupPhone || whatsapp}
+                      onChange={({ addressLine, phone, complete }) => {
+                        setUberPickupAddress(addressLine);
+                        setUberPickupPhone(phone);
+                        setUberPickupComplete(complete);
+                      }}
+                    />
+                  )}
+                  {(deliveryMode === "own_delivery" ||
+                    deliveryMode === "both") && (
+                    <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                      <select
+                        value={ownFeeType}
+                        onChange={(e) =>
+                          setOwnFeeType(
+                            e.target.value as
+                              | "fixed"
+                              | "by_neighborhood"
+                              | "free",
+                          )
+                        }
+                        className="wiz-input sm:col-span-1"
+                        disabled={loading}
+                      >
+                        <option value="fixed">Taxa fixa</option>
+                        <option value="by_neighborhood">Por bairro</option>
+                        <option value="free">Grátis</option>
+                      </select>
+                      {ownFeeType !== "free" ? (
                         <input
-                          value={uberPickupAddress}
-                          onChange={(e) =>
-                            setUberPickupAddress(e.target.value)
-                          }
-                          placeholder="Endereço de Retirada da Loja"
+                          value={ownFeeBrl}
+                          onChange={(e) => setOwnFeeBrl(e.target.value)}
+                          placeholder="Taxa R$"
                           className="wiz-input"
                           disabled={loading}
-                          required
+                          inputMode="decimal"
                         />
-                        <input
-                          value={uberPickupPhone}
-                          onChange={(e) => setUberPickupPhone(e.target.value)}
-                          placeholder="Telefone da loja +55…"
-                          className="wiz-input"
-                          disabled={loading}
-                          required
-                        />
-                      </div>
-                    )}
-                    {(deliveryMode === "own_delivery" ||
-                      deliveryMode === "both") && (
-                      <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                        <select
-                          value={ownFeeType}
-                          onChange={(e) =>
-                            setOwnFeeType(
-                              e.target.value as
-                                | "fixed"
-                                | "by_neighborhood"
-                                | "free",
-                            )
-                          }
-                          className="wiz-input sm:col-span-1"
-                          disabled={loading}
-                        >
-                          <option value="fixed">Taxa fixa</option>
-                          <option value="by_neighborhood">Por bairro</option>
-                          <option value="free">Grátis</option>
-                        </select>
-                        {ownFeeType !== "free" ? (
-                          <input
-                            value={ownFeeBrl}
-                            onChange={(e) => setOwnFeeBrl(e.target.value)}
-                            placeholder="Taxa R$"
-                            className="wiz-input"
-                            disabled={loading}
-                            inputMode="decimal"
-                          />
-                        ) : null}
+                      ) : null}
+                      <div>
+                        <AjudaLabel texto={AJUDA.tempoEntregaPropria} light>
+                          <span className="mb-1 block text-[11px] font-medium text-zinc-600">
+                            Tempo médio de entrega (min)
+                          </span>
+                        </AjudaLabel>
                         <input
                           value={ownEta}
                           onChange={(e) => setOwnEta(e.target.value)}
-                          placeholder="ETA min"
+                          placeholder="Ex.: 40"
                           className="wiz-input"
                           disabled={loading}
                           inputMode="numeric"
                         />
                       </div>
-                    )}
-                  </div>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <Field label="CPF ou CNPJ">
-                      <input
-                        required
-                        value={lojistaCpfCnpj}
-                        onChange={(e) => setLojistaCpfCnpj(e.target.value)}
-                        placeholder="Somente números"
-                        className="wiz-input"
-                        disabled={loading}
-                        inputMode="numeric"
-                      />
-                    </Field>
-                    <Field label="E-mail do lojista">
-                      <input
-                        required
-                        type="email"
-                        value={lojistaEmail}
-                        onChange={(e) => setLojistaEmail(e.target.value)}
-                        placeholder="financeiro@suaempresa.com"
-                        className="wiz-input"
-                        disabled={loading}
-                      />
-                    </Field>
-                    <div className="sm:col-span-2">
-                      <Field label="Nome / Razão Social">
-                        <input
-                          required
-                          value={lojistaRazaoSocial}
-                          onChange={(e) =>
-                            setLojistaRazaoSocial(e.target.value)
-                          }
-                          placeholder="Como no documento"
-                          className="wiz-input"
-                          disabled={loading}
-                        />
-                      </Field>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => void goNext()}
-                    className="mt-3 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-bold text-zinc-900 disabled:opacity-50"
-                  >
-                    Conectar Conta Bancária
-                  </button>
+                  )}
                 </div>
                 <CategoryOrganizer
                   categories={categories}

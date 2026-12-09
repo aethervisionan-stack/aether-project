@@ -9,11 +9,13 @@ export const AJUDA = {
   siteVitrineVsLoja:
     "No Site Catálogo o cliente escolhe e finaliza o pedido conversando com você no WhatsApp. Na Loja Completa ele paga direto na tela de pagamento via Pix e você já recebe o pedido pago.",
   chavePixCarteira:
-    "É onde o dinheiro das suas vendas cai direto na sua conta bancária, sem passar pela nossa mão.",
+    "Informe sua Chave Pix para receber o pagamento dos pedidos direto na sua conta (0% de comissão).",
   entrega99:
-    "Quando seu cliente paga o pedido com entrega, o frete já é cobrado dele e o sistema chama um motoqueiro parceiro da 99 até a sua loja sem custo para você.",
+    "Entrega Automática via Uber: o cliente paga a corrida na finalização e o entregador busca na sua loja. Ou use Entrega Própria com sua equipe.",
   uberDirect:
-    "Escolha como você quer entregar seus pedidos. Entrega Automática via Uber pela conta MyNewStore — informe só o Endereço de Retirada da Loja e o telefone.",
+    "Escolha como você quer entregar seus pedidos. Entrega Automática via Uber pela conta MyNewStore — informe o endereço de retirada (CEP) e o telefone/WhatsApp da loja.",
+  tempoEntregaPropria:
+    "Quanto tempo, em média, sua equipe demora para entregar depois que o pedido é confirmado. Ex.: 40 minutos.",
   paletaConversao:
     "Cores testadas psicologicamente para despertar apetite e aumentar o número de clientes que fecham o pedido.",
   sslSeguranca:

@@ -3,36 +3,26 @@
 import { Check } from "lucide-react";
 import type { TipoDominio } from "@/lib/saas/domain";
 import {
-  COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
-  DOMAIN_SETUP_FEE_CENTAVOS,
   OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS,
   OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS,
   PRECO_MENSAL_CENTAVOS,
-  SETUP_FLOOR_FREE_REAIS,
-  SETUP_FLOOR_PAID_REAIS,
   formatBRLFromCentavos,
 } from "@/lib/saas/afiliados";
 
 const MENSAL_LABEL = formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS);
-const MENSAL_APOS_30 = `+ ${MENSAL_LABEL}/mês após 30 dias`;
+const MENSAL_APOS_30 = `${MENSAL_LABEL}/mês após 30 dias`;
 
 const FLEXIBLE_DELIVERY_BENEFIT =
   "Escolha como você quer entregar seus pedidos: Entrega Automática via Uber (paga pelo cliente) ou sua equipe própria";
-
-const SHARED_DIRECT_BULLETS = [
-  FLEXIBLE_DELIVERY_BENEFIT,
-  "+27% de lucro mensal sobre o faturamento total",
-  "Sua loja aparecendo nas buscas do Google da sua cidade (Grátis)",
-  `Hospedagem, manutenção e todas as atualizações futuras inclusas no ${MENSAL_LABEL}`,
-  "Pix na conta do lojista",
-  "0% de comissão",
-] as const;
 
 type Props = {
   value: TipoDominio;
   onChange: (tipo: TipoDominio) => void;
   disabled?: boolean;
-  /** Partner /parceiros path: show adjustable implant floors */
+  /**
+   * Kept for API compat with /parceiros callers.
+   * Official lojista cards never show affiliate commission text.
+   */
   showAfiliadoEconomics?: boolean;
   className?: string;
 };
@@ -40,50 +30,37 @@ type Props = {
 type OptionCard = {
   id: TipoDominio;
   title: string;
+  priceLine: string;
   example: string;
   bullets: string[];
 };
 
-const AFFILIATE_OPTIONS: OptionCard[] = [
+/** Official cards only — R$100 subdomain / R$300 .com.br · R$70/mês após 30 dias · 0% comissão. */
+const OFFICIAL_OPTIONS: OptionCard[] = [
   {
     id: "subdominio_gratis",
-    title: "Endereço Gratuito Incluso",
+    title: "Endereço gratuito da sua loja",
+    priceLine: `R$ ${OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS} hoje`,
     example: "sualoja.mynewstore.com.br",
     bullets: [
-      `Ativação desde R$ ${SETUP_FLOOR_FREE_REAIS} Grátis`,
-      `Afiliado fica com 100% acima de R$ 0 · SSL incluso`,
       MENSAL_APOS_30,
+      "0% de comissão",
+      FLEXIBLE_DELIVERY_BENEFIT,
+      "Pix na conta do lojista",
+      "Hospedagem, suporte e atualizações inclusas",
     ],
   },
   {
     id: "dominio_proprio",
-    title: "Domínio Oficial Exclusivo",
+    title: "Domínio oficial .com.br",
+    priceLine: `R$ ${OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS} hoje`,
     example: "sualoja.com.br",
     bullets: [
-      `Ativação piso R$ ${SETUP_FLOOR_PAID_REAIS} (domínio incluso)`,
-      `Custo plataforma ${formatBRLFromCentavos(DOMAIN_SETUP_FEE_CENTAVOS)} · afiliado 100% acima`,
       MENSAL_APOS_30,
-    ],
-  },
-];
-
-const DIRECT_OPTIONS: OptionCard[] = [
-  {
-    id: "subdominio_gratis",
-    title: "Opção A · Endereço gratuito da sua loja",
-    example: "sualoja.mynewstore.com.br",
-    bullets: [
-      `R$ ${OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS} hoje + ${MENSAL_LABEL}/mês após 30 dias`,
-      ...SHARED_DIRECT_BULLETS,
-    ],
-  },
-  {
-    id: "dominio_proprio",
-    title: "Opção B · Domínio próprio",
-    example: "sualoja.com.br",
-    bullets: [
-      `R$ ${OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS} hoje + ${MENSAL_LABEL}/mês após 30 dias`,
-      ...SHARED_DIRECT_BULLETS,
+      "0% de comissão",
+      FLEXIBLE_DELIVERY_BENEFIT,
+      "Pix na conta do lojista",
+      "Registro .com.br incluso na ativação",
     ],
   },
 ];
@@ -92,18 +69,15 @@ export function DomainTipoSelector({
   value,
   onChange,
   disabled,
-  showAfiliadoEconomics = false,
   className,
 }: Props) {
-  const options = showAfiliadoEconomics ? AFFILIATE_OPTIONS : DIRECT_OPTIONS;
-
   return (
     <div className={className}>
       <p className="mb-2 text-sm font-medium text-slate-700">
         Tipo de endereço
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {options.map((opt) => {
+        {OFFICIAL_OPTIONS.map((opt) => {
           const selected = value === opt.id;
           return (
             <button
@@ -128,6 +102,13 @@ export function DomainTipoSelector({
                     aria-hidden
                   />
                 ) : null}
+              </span>
+              <span
+                className={`mt-1 block text-sm font-bold ${
+                  selected ? "text-emerald-200" : "text-emerald-700"
+                }`}
+              >
+                {opt.priceLine}
               </span>
               <span
                 className={`mt-1 block font-mono text-[12px] ${
@@ -159,17 +140,6 @@ export function DomainTipoSelector({
                   );
                 })}
               </ul>
-              {showAfiliadoEconomics ? (
-                <p
-                  className={`mt-2 text-[11px] leading-relaxed ${
-                    selected ? "text-emerald-200" : "text-emerald-700"
-                  }`}
-                >
-                  {opt.id === "subdominio_gratis"
-                    ? `Lucro afiliado = 100% da ativação + ${formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}/mês eterno.`
-                    : `Lucro afiliado = ativação − R$ ${SETUP_FLOOR_PAID_REAIS} + ${formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS)}/mês eterno.`}
-                </p>
-              ) : null}
             </button>
           );
         })}

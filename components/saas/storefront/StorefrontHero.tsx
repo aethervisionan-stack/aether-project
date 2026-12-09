@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { VitrineLogo } from "@/components/VitrineLogo";
 import {
   getNicheTheme,
   isAnimatedMediaUrl,
@@ -233,7 +234,14 @@ export function StorefrontHero({
                   alt={`${nomeEmpresa} logo`}
                   className="size-16 shrink-0 rounded-2xl object-cover shadow-md ring-2 ring-white/70 sm:size-[4.5rem]"
                 />
-              ) : null}
+              ) : (
+                <div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/95 px-1.5 shadow-md ring-2 ring-white/70 sm:size-[4.5rem]">
+                  <VitrineLogo size="sm" href={false} />
+                  <span className="mt-0.5 text-center text-[8px] font-medium leading-tight text-zinc-400">
+                    Logo padrão
+                  </span>
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-white/70">
                   {nicheLabel || theme.label}
@@ -242,6 +250,11 @@ export function StorefrontHero({
                 <h1 className="mt-1 font-[family-name:var(--font-vt-display)] text-[2.35rem] font-semibold leading-[1.05] tracking-tight text-white sm:text-[3.25rem]">
                   {nomeEmpresa}
                 </h1>
+                {!logoUrl ? (
+                  <p className="mt-1 text-[11px] text-white/55">
+                    Sem logo da loja — exibindo M Y N E W S T O R E
+                  </p>
+                ) : null}
               </div>
             </div>
             {subheadline ? (

@@ -381,7 +381,15 @@ export function TestDriveEditor({
     });
     if (ac.signal.aborted) return;
     setIaAnalyzingIndex((cur) => (cur === index ? null : cur));
-    if (!result.ok) return;
+    if (!result.ok) {
+      if (result.error && result.error !== "cancelado") {
+        setToast(
+          result.error ||
+            "Não conseguimos sugerir nome agora — você pode digitar à mão.",
+        );
+      }
+      return;
+    }
     applyIaSuggestion(index, result, opts);
   }
 
@@ -807,9 +815,13 @@ export function TestDriveEditor({
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <span className="inline-flex flex-col items-center gap-1 text-zinc-400">
-                              <ImagePlus className="size-5" aria-hidden />
-                              <span className="text-[11px]">Enviar</span>
+                            <span className="inline-flex flex-col items-center gap-1 px-2 text-center text-zinc-500">
+                              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-800">
+                                M Y N E W S T O R E
+                              </span>
+                              <span className="text-[10px] text-zinc-400">
+                                Logo padrão · toque para enviar a sua
+                              </span>
                             </span>
                           )}
                         </button>
