@@ -48,11 +48,12 @@ export type SiteOrder = {
   /** Customer-facing Uber fee in cents after pass-through */
   customer_fee_cents?: number;
   /** Customer choice at checkout when hybrid / single mode */
-  delivery_option?: "uber" | "own";
+  delivery_option?: "uber" | "own" | "lalamove";
   /** Lojista fulfillment: own riders wait here after pay */
   fulfillment_status?:
     | "awaiting_own_delivery"
     | "uber_dispatched"
+    | "lalamove_dispatched"
     | "out_for_delivery"
     | "delivered"
     | string;
@@ -81,7 +82,7 @@ export type CreateSiteOrderInput = {
   quote_expires_at?: string;
   uber_fee_cents?: number;
   customer_fee_cents?: number;
-  delivery_option?: "uber" | "own";
+  delivery_option?: "uber" | "own" | "lalamove";
   fulfillment_status?: SiteOrder["fulfillment_status"];
 };
 
@@ -126,6 +127,8 @@ export function buildOwnerTicket(order: Omit<SiteOrder, "ticketMessage">): strin
     msg += `*Endereço:* ${order.address || "—"}\n`;
     if (order.delivery_option === "uber") {
       msg += `*Entrega:* Entrega Automática via Uber\n`;
+    } else if (order.delivery_option === "lalamove") {
+      msg += `*Entrega:* Lalamove\n`;
     } else if (order.delivery_option === "own") {
       msg += `*Entrega:* Própria (lojista)\n`;
     }
@@ -268,4 +271,12 @@ export function markSiteOrderPaid(id: string): SiteOrder | null {
   };
   store().set(id, next);
   return next;
+}
+
+export function listSiteOrdersBySiteId(siteId: string): SiteOrder[] {
+  const id = String(siteId || "").trim();
+  if (!id) return [];
+  return Array.from(store().values())
+    .filter((o) => o.siteId === id)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }

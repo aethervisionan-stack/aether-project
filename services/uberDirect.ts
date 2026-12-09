@@ -53,6 +53,15 @@ export type UberDirectStore = {
   own_delivery_fee_type?: "fixed" | "by_neighborhood" | "free" | string | null;
   own_delivery_fixed_fee?: number | string | null;
   own_delivery_estimated_minutes?: number | string | null;
+  own_delivery_enabled?: boolean | null;
+  pickup_enabled?: boolean | null;
+  own_delivery_free_threshold?: number | string | null;
+  own_delivery_eta_min?: number | string | null;
+  own_delivery_eta_max?: number | string | null;
+  lalamove_enabled?: boolean | null;
+  lalamove_api_key?: string | null;
+  lalamove_api_secret?: string | null;
+  lalamove_market?: string | null;
   conteudo_json?: Record<string, unknown> | null;
 };
 
@@ -1124,6 +1133,49 @@ export function storeFromSiteRow(
         : conteudo.own_delivery_estimated_minutes != null
           ? Number(conteudo.own_delivery_estimated_minutes)
           : 40,
+    own_delivery_enabled:
+      row.own_delivery_enabled === true || row.own_delivery_enabled === false
+        ? Boolean(row.own_delivery_enabled)
+        : conteudo.own_delivery_enabled === true ||
+            conteudo.own_delivery_enabled === false
+          ? Boolean(conteudo.own_delivery_enabled)
+          : null,
+    pickup_enabled:
+      row.pickup_enabled === true || row.pickup_enabled === false
+        ? Boolean(row.pickup_enabled)
+        : conteudo.pickup_enabled === true || conteudo.pickup_enabled === false
+          ? Boolean(conteudo.pickup_enabled)
+          : null,
+    own_delivery_free_threshold:
+      row.own_delivery_free_threshold != null
+        ? Number(row.own_delivery_free_threshold)
+        : conteudo.own_delivery_free_threshold != null
+          ? Number(conteudo.own_delivery_free_threshold)
+          : 6000,
+    own_delivery_eta_min:
+      row.own_delivery_eta_min != null
+        ? Number(row.own_delivery_eta_min)
+        : conteudo.own_delivery_eta_min != null
+          ? Number(conteudo.own_delivery_eta_min)
+          : 30,
+    own_delivery_eta_max:
+      row.own_delivery_eta_max != null
+        ? Number(row.own_delivery_eta_max)
+        : conteudo.own_delivery_eta_max != null
+          ? Number(conteudo.own_delivery_eta_max)
+          : 45,
+    lalamove_enabled:
+      row.lalamove_enabled === true || row.lalamove_enabled === false
+        ? Boolean(row.lalamove_enabled)
+        : conteudo.lalamove_enabled === true,
+    lalamove_api_key:
+      str(row.lalamove_api_key) || str(conteudo.lalamove_api_key) || null,
+    lalamove_api_secret:
+      str(row.lalamove_api_secret) ||
+      str(conteudo.lalamove_api_secret) ||
+      null,
+    lalamove_market:
+      str(row.lalamove_market) || str(conteudo.lalamove_market) || "BR_SAO",
     conteudo_json: conteudo,
   };
 }

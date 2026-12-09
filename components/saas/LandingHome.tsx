@@ -312,7 +312,7 @@ export function LandingHome() {
               {(
                 [
                   {
-                    text: "Escolha como você quer entregar seus pedidos: Entrega Automática via Uber (paga pelo cliente) ou sua equipe própria",
+                    text: "Entrega própria com taxa fixa, retirada na loja e integração Lalamove (Uber Direct em breve)",
                     highlight: true,
                   },
                   {
@@ -389,7 +389,7 @@ export function LandingHome() {
               {(
                 [
                   {
-                    text: "Escolha como você quer entregar seus pedidos: Entrega Automática via Uber (paga pelo cliente) ou sua equipe própria",
+                    text: "Entrega própria com taxa fixa, retirada na loja e integração Lalamove (Uber Direct em breve)",
                     highlight: true,
                   },
                   {

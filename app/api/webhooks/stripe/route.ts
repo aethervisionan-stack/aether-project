@@ -119,7 +119,8 @@ async function handlePedidoLojaPaid(
   // Refresh Uber quote before completing payment if expired (Uber option only)
   if (
     order.fulfillment === "delivery" &&
-    order.delivery_option !== "own"
+    order.delivery_option !== "own" &&
+    order.delivery_option !== "lalamove"
   ) {
     try {
       const supabase = getSupabaseAdmin();
@@ -160,16 +161,26 @@ async function handlePedidoLojaPaid(
   }
 
   const origin = new URL(request.url).origin;
-  const uberDispatch = await triggerUberDirectDispatch(order.id);
+  const uberDispatch =
+    order.delivery_option === "own" || order.delivery_option === "lalamove"
+      ? { ok: false, reason: "own_delivery" }
+      : await triggerUberDirectDispatch(order.id);
   const ownDelivery =
     order.delivery_option === "own" ||
+    order.delivery_option === "lalamove" ||
     (uberDispatch as { reason?: string })?.reason === "own_delivery";
   const dispatch = ownDelivery
     ? {
         skipped: true,
-        reason: "own_delivery",
+        reason:
+          order.delivery_option === "lalamove"
+            ? "awaiting_lalamove_dispatch"
+            : "own_delivery",
         fulfillment_status: "awaiting_own_delivery",
-        message: "Aguardando envio próprio",
+        message:
+          order.delivery_option === "lalamove"
+            ? "Aguardando despacho Lalamove (1 clique no painel)"
+            : "Aguardando envio próprio",
       }
     : (uberDispatch as { ok?: boolean })?.ok
       ? { skipped: true, reason: "uber_direct", uberDispatch }
