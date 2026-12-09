@@ -273,11 +273,34 @@ export async function POST(request: Request) {
         modo === "loja"
           ? String(conteudoPartial.chavePix ?? merged.chavePix ?? "").trim()
           : merged.chavePix,
+      pixTipo:
+        modo === "loja"
+          ? String(conteudoPartial.pixTipo ?? merged.pixTipo ?? "")
+              .trim()
+              .toLowerCase()
+          : merged.pixTipo,
+      pixTitularNome:
+        modo === "loja"
+          ? String(
+              conteudoPartial.pixTitularNome ?? merged.pixTitularNome ?? "",
+            ).trim()
+          : merged.pixTitularNome,
+      pixCidade:
+        modo === "loja"
+          ? String(conteudoPartial.pixCidade ?? merged.pixCidade ?? "").trim()
+          : merged.pixCidade,
     };
 
     const patch: Record<string, unknown> = {
       conteudo_json: conteudo,
     };
+    if (modo === "loja" && conteudo.chavePix) {
+      patch.pix_chave = conteudo.chavePix;
+      if (conteudo.pixTipo) patch.pix_tipo = conteudo.pixTipo;
+      if (conteudo.pixTitularNome)
+        patch.pix_titular_nome = conteudo.pixTitularNome;
+      if (conteudo.pixCidade) patch.pix_cidade = conteudo.pixCidade;
+    }
     if (imagensUrls) patch.imagens_urls = imagensUrls;
     if (nomeEmpresa) patch.nome_empresa = nomeEmpresa;
     if (whatsapp) patch.whatsapp = whatsapp;
@@ -324,12 +347,35 @@ export async function POST(request: Request) {
       };
     }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("sites")
       .update(patch)
       .eq("id", id)
       .select("*")
       .single();
+
+    if (
+      error &&
+      /pix_tipo|pix_chave|pix_titular|pix_cidade|column/i.test(
+        String(error.message || ""),
+      )
+    ) {
+      const {
+        pix_tipo: _pt,
+        pix_chave: _pc,
+        pix_titular_nome: _pn,
+        pix_cidade: _pci,
+        ...jsonPatch
+      } = patch;
+      const retry = await supabase
+        .from("sites")
+        .update(jsonPatch)
+        .eq("id", id)
+        .select("*")
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error || !data) {
       return NextResponse.json(

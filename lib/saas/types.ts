@@ -121,6 +121,12 @@ export type ConteudoSite = {
   enderecoSugestao: string;
   /** Brazilian Pix key for instant checkout EMV */
   chavePix: string;
+  /** Pix key type: cpf | cnpj | email | telefone | aleatoria */
+  pixTipo: string;
+  /** Merchant / account holder name for Pix EMV tag 59 */
+  pixTitularNome: string;
+  /** Merchant city for Pix EMV tag 60 */
+  pixCidade: string;
   /** Stripe Connect Express account id (Destination Charges) */
   stripe_account_id: string;
   /**
@@ -268,6 +274,11 @@ export type SiteRecord = {
   own_delivery_fee_type?: "fixed" | "by_neighborhood" | "free" | null;
   own_delivery_fixed_fee?: number | null;
   own_delivery_estimated_minutes?: number | null;
+  /** Top-level Pix columns (see 20260407_sites_pix_direto) */
+  pix_tipo?: string | null;
+  pix_chave?: string | null;
+  pix_titular_nome?: string | null;
+  pix_cidade?: string | null;
 };
 
 export const ESTILOS: EstiloSite[] = [
@@ -565,7 +576,29 @@ export function withContentDefaults(
       raw?.enderecoSugestao ||
         `Atendimento em ${fallbacks?.cidade || "sua cidade"} e região`,
     ),
-    chavePix: String(raw?.chavePix || "").trim(),
+    chavePix: String(
+      raw?.chavePix ||
+        (raw as { pix_chave?: string } | null | undefined)?.pix_chave ||
+        "",
+    ).trim(),
+    pixTipo: String(
+      raw?.pixTipo ||
+        (raw as { pix_tipo?: string } | null | undefined)?.pix_tipo ||
+        "",
+    )
+      .trim()
+      .toLowerCase(),
+    pixTitularNome: String(
+      raw?.pixTitularNome ||
+        (raw as { pix_titular_nome?: string } | null | undefined)
+          ?.pix_titular_nome ||
+        "",
+    ).trim(),
+    pixCidade: String(
+      raw?.pixCidade ||
+        (raw as { pix_cidade?: string } | null | undefined)?.pix_cidade ||
+        "",
+    ).trim(),
     stripe_account_id: String(
       raw?.stripe_account_id ||
         (raw as { stripeAccountId?: string } | null | undefined)

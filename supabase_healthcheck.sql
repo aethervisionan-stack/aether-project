@@ -47,6 +47,14 @@ ALTER TABLE IF EXISTS public.sites
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 ALTER TABLE IF EXISTS public.sites
   ADD COLUMN IF NOT EXISTS slug text;
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS pix_tipo text NOT NULL DEFAULT '';
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS pix_chave text NOT NULL DEFAULT '';
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS pix_titular_nome text NOT NULL DEFAULT '';
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS pix_cidade text NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS sites_status_pagamento_idx
   ON public.sites (status_pagamento);

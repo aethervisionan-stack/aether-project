@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { normalizeWhatsappDigits } from "@/lib/saas/access-code";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
+import { hasStripeSecretKey } from "@/lib/saas/stripe";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
 import {
@@ -18,10 +19,23 @@ export const runtime = "nodejs";
 
 function mapSite(row: Record<string, unknown>): SiteRecord {
   const store = storeFromSiteRow(row);
+  const pixTipo = String(row.pix_tipo || "").trim();
+  const pixChave = String(row.pix_chave || "").trim();
+  const pixTitularNome = String(row.pix_titular_nome || "").trim();
+  const pixCidade = String(row.pix_cidade || "").trim();
   const conteudo = mergeUberIntoConteudo(
-    withContentDefaults(row.conteudo_json as Partial<ConteudoSite>, {
-      cidade: String(row.cidade || ""),
-    }),
+    withContentDefaults(
+      {
+        ...(row.conteudo_json as Partial<ConteudoSite>),
+        ...(pixChave ? { chavePix: pixChave } : {}),
+        ...(pixTipo ? { pixTipo } : {}),
+        ...(pixTitularNome ? { pixTitularNome } : {}),
+        ...(pixCidade ? { pixCidade } : {}),
+      },
+      {
+        cidade: String(row.cidade || ""),
+      },
+    ),
     store,
   );
   return {
@@ -50,6 +64,10 @@ function mapSite(row: Record<string, unknown>): SiteRecord {
     own_delivery_fee_type: conteudo.own_delivery_fee_type,
     own_delivery_fixed_fee: conteudo.own_delivery_fixed_fee,
     own_delivery_estimated_minutes: conteudo.own_delivery_estimated_minutes,
+    pix_tipo: pixTipo || conteudo.pixTipo || null,
+    pix_chave: pixChave || conteudo.chavePix || null,
+    pix_titular_nome: pixTitularNome || conteudo.pixTitularNome || null,
+    pix_cidade: pixCidade || conteudo.pixCidade || null,
     conteudo_json: conteudo,
   };
 }
@@ -118,6 +136,7 @@ export async function GET() {
           user: { id: user.id, email, phone },
           sites,
           site: sites[0] || null,
+          stripeConnectAvailable: hasStripeSecretKey(),
         });
       }
     } catch {
@@ -149,6 +168,7 @@ export async function GET() {
       user: null,
       sites: [site],
       site,
+      stripeConnectAvailable: hasStripeSecretKey(),
     });
   } catch (err) {
     const message =

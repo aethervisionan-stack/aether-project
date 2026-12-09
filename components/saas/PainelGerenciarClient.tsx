@@ -58,7 +58,20 @@ type MeResponse = {
   sites?: SiteRecord[];
   auth?: string;
   error?: string;
+  stripeConnectAvailable?: boolean;
 };
+
+type PixTipoLoja = "cpf" | "cnpj" | "email" | "telefone" | "aleatoria";
+
+const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
+  { value: "cpf", label: "CPF" },
+  { value: "cnpj", label: "CNPJ" },
+  { value: "email", label: "E-mail" },
+  { value: "telefone", label: "Telefone" },
+  { value: "aleatoria", label: "Aleatória" },
+];
+
+const PIX_ATIVO_STATUS = "✅ Recebimento via Pix Ativo (0% de comissão)";
 
 type PainelAppointment = {
   id: string;
@@ -193,21 +206,24 @@ function ConnectStripeButton({
   }
 
   return (
-    <div className="mt-4 space-y-2">
+    <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3">
+      <p className="text-[12px] text-zinc-500">
+        Opcional · cartão via Stripe Connect Express (Brasil)
+      </p>
       <button
         type="button"
         disabled={busy}
         onClick={() => void startOnboarding()}
-        className={vt.btnDark}
+        className={vt.btnGhost}
       >
         {busy ? (
           <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
         ) : null}
         {enabled
-          ? "🏦 Gerenciar Conta Bancária"
+          ? "Gerenciar Stripe Connect"
           : alreadyLinked
-            ? "🏦 Continuar Conexão Bancária"
-            : "🏦 Conectar Minha Conta Bancária Agora"}
+            ? "Continuar onboarding Stripe"
+            : "Ativar Stripe Connect Express"}
       </button>
       {msg ? <p className="text-[12px] text-zinc-500">{msg}</p> : null}
     </div>
@@ -231,6 +247,13 @@ export function PainelGerenciarClient() {
   const [stripeLoading, setStripeLoading] = useState(false);
   const [stripeError, setStripeError] = useState<string | null>(null);
   const [appointments, setAppointments] = useState<PainelAppointment[]>([]);
+  const [stripeConnectAvailable, setStripeConnectAvailable] = useState(false);
+  const [pixTipo, setPixTipo] = useState<PixTipoLoja | "">("");
+  const [pixChave, setPixChave] = useState("");
+  const [pixTitularNome, setPixTitularNome] = useState("");
+  const [pixCidade, setPixCidade] = useState("");
+  const [pixSaving, setPixSaving] = useState(false);
+  const [pixMsg, setPixMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -251,6 +274,7 @@ export function PainelGerenciarClient() {
           ? [data.site]
           : [];
       setAuthMode(data.auth || "");
+      setStripeConnectAvailable(Boolean(data.stripeConnectAvailable));
       if (list.length === 0) {
         setEmptySites(true);
         setSite(null);
@@ -354,8 +378,8 @@ export function PainelGerenciarClient() {
         });
         setPortalMsg(
           data.stripe_connect_enabled
-            ? "✓ Conta Bancária Conectada — Recebimentos Ativos"
-            : "Status: Aguardando conexão bancária",
+            ? "Stripe Connect ativo — cartão disponível no checkout."
+            : "Stripe Connect ainda em onboarding.",
         );
       } catch {
         /* ignore soft status failures */
@@ -374,9 +398,105 @@ export function PainelGerenciarClient() {
     });
   }, [site]);
 
+  useEffect(() => {
+    if (!site || !content) return;
+    const tipo = String(
+      site.pix_tipo || content.pixTipo || "",
+    ).toLowerCase() as PixTipoLoja | "";
+    setPixTipo(
+      PIX_TIPO_OPTIONS.some((o) => o.value === tipo) ? tipo : "",
+    );
+    setPixChave(String(site.pix_chave || content.chavePix || ""));
+    setPixTitularNome(
+      String(
+        site.pix_titular_nome ||
+          content.pixTitularNome ||
+          site.nome_empresa ||
+          "",
+      ),
+    );
+    setPixCidade(
+      String(
+        site.pix_cidade ||
+          content.pixCidade ||
+          site.cidade.split(",")[0]?.trim() ||
+          "",
+      ),
+    );
+  }, [site, content]);
+
   const isLoja =
     content?.modoPrincipal === "loja" ||
     content?.layout_tipo === "ifood-express";
+
+  const pixAtivo = Boolean(
+    (pixChave || content?.chavePix || site?.pix_chave || "").trim(),
+  );
+
+  async function savePixDireto() {
+    if (!site) return;
+    setPixSaving(true);
+    setPixMsg(null);
+    try {
+      const res = await fetch("/api/lojista/pix", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId: site.id,
+          pixTipo,
+          pixChave: pixChave.trim(),
+          pixTitularNome: pixTitularNome.trim(),
+          pixCidade: pixCidade.trim(),
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        status?: string;
+        pix?: {
+          tipo?: string;
+          chave?: string;
+          titularNome?: string;
+          cidade?: string;
+        };
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Falha ao salvar Pix.");
+      }
+      setSite((prev) => {
+        if (!prev) return prev;
+        const nextContent = withContentDefaults(
+          {
+            ...prev.conteudo_json,
+            chavePix: data.pix?.chave || pixChave.trim(),
+            pixTipo: data.pix?.tipo || pixTipo,
+            pixTitularNome: data.pix?.titularNome || pixTitularNome.trim(),
+            pixCidade: data.pix?.cidade || pixCidade.trim(),
+            asaas_wallet_id: "",
+          },
+          { cidade: prev.cidade, estilo: prev.estilo },
+        );
+        const next: SiteRecord = {
+          ...prev,
+          pix_tipo: data.pix?.tipo || pixTipo,
+          pix_chave: data.pix?.chave || pixChave.trim(),
+          pix_titular_nome: data.pix?.titularNome || pixTitularNome.trim(),
+          pix_cidade: data.pix?.cidade || pixCidade.trim(),
+          conteudo_json: nextContent,
+        };
+        setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
+        return next;
+      });
+      setPixMsg(data.status || PIX_ATIVO_STATUS);
+      setSaveFlash(true);
+      window.setTimeout(() => setSaveFlash(false), 1600);
+    } catch (err) {
+      setPixMsg(
+        err instanceof Error ? err.message : "Erro ao salvar chave Pix.",
+      );
+    } finally {
+      setPixSaving(false);
+    }
+  }
 
   function openStudio(tab: EditStudioTab) {
     setStudioTab(tab);
@@ -896,65 +1016,142 @@ export function PainelGerenciarClient() {
             })}
           </div>
 
-          {isLoja && (
+          {isLoja && content && site && (
             <div className={vt.card}>
               <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
                 <WalletCards className="size-4" strokeWidth={1.5} aria-hidden />
-                Receba Pedidos Online (Pix e Cartão Direto na Sua Conta)
+                Receba pedidos no Pix (direto na sua conta)
                 <AjudaTooltip texto={AJUDA.chavePixCarteira} />
               </h3>
               <p className={`mt-1 ${vt.subtitle}`}>
-                Você fica com 100% do valor das suas vendas (0% de comissão da
-                MyNewStore). Enquanto não conectar sua conta bancária, seus
-                clientes continuam fazendo pedidos normalmente pelo WhatsApp.
+                Cadastre sua chave Pix. No checkout o cliente vê o QR Code
+                (BR Code / EMV) e pode copiar o código — 0% de comissão da
+                MyNewStore. Sem chave, os pedidos seguem pelo WhatsApp.
               </p>
               <p
                 className={`mt-4 rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
-                  content.stripe_connect_enabled
+                  pixAtivo
                     ? "bg-emerald-50 text-emerald-800"
                     : "bg-amber-50 text-amber-800"
                 }`}
               >
-                {content.stripe_connect_enabled
-                  ? "✓ Conta Bancária Conectada — Recebimentos Ativos"
-                  : "Status: Aguardando conexão bancária"}
+                {pixAtivo
+                  ? PIX_ATIVO_STATUS
+                  : "Status: cadastre sua chave Pix para ativar o recebimento"}
               </p>
-              <ConnectStripeButton
-                siteId={site.id}
-                email={content.lojista_email}
-                businessName={
-                  content.lojista_razao_social || site.nome_empresa
-                }
-                cpfCnpj={content.lojista_cpf_cnpj}
-                alreadyLinked={Boolean(content.stripe_account_id)}
-                enabled={Boolean(content.stripe_connect_enabled)}
-                onLinked={(accountId, enabled) => {
-                  setSite((prev) => {
-                    if (!prev) return prev;
-                    const nextContent = withContentDefaults(
-                      {
-                        ...prev.conteudo_json,
-                        stripe_account_id: accountId,
-                        stripe_connect_enabled: enabled,
-                        asaas_wallet_id: "",
-                      },
-                      { cidade: prev.cidade, estilo: prev.estilo },
-                    );
-                    const next = { ...prev, conteudo_json: nextContent };
-                    setSites((list) =>
-                      list.map((s) => (s.id === next.id ? next : s)),
-                    );
-                    return next;
-                  });
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => openStudio("textos")}
-                className={`mt-2 ${vt.btnGhost}`}
-              >
-                Editar dados do lojista no studio
-              </button>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="block text-[13px] font-medium text-zinc-700">
+                  Tipo da chave
+                  <select
+                    value={pixTipo}
+                    onChange={(e) =>
+                      setPixTipo(e.target.value as PixTipoLoja | "")
+                    }
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                  >
+                    <option value="">Selecione</option>
+                    {PIX_TIPO_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-[13px] font-medium text-zinc-700">
+                  Chave Pix
+                  <input
+                    type="text"
+                    value={pixChave}
+                    onChange={(e) => setPixChave(e.target.value)}
+                    placeholder="CPF, e-mail, telefone ou aleatória"
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="block text-[13px] font-medium text-zinc-700">
+                  Nome do titular
+                  <input
+                    type="text"
+                    value={pixTitularNome}
+                    onChange={(e) => setPixTitularNome(e.target.value)}
+                    placeholder="Como no extrato / banco"
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                    maxLength={120}
+                  />
+                </label>
+                <label className="block text-[13px] font-medium text-zinc-700">
+                  Cidade
+                  <input
+                    type="text"
+                    value={pixCidade}
+                    onChange={(e) => setPixCidade(e.target.value)}
+                    placeholder="Cidade do recebedor"
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                    maxLength={60}
+                  />
+                </label>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={pixSaving}
+                  onClick={() => void savePixDireto()}
+                  className={vt.btnDark}
+                >
+                  {pixSaving ? (
+                    <Loader2
+                      className="size-4 animate-spin"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                  ) : null}
+                  {pixAtivo ? "Atualizar chave Pix" : "Salvar chave Pix"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openStudio("textos")}
+                  className={vt.btnGhost}
+                >
+                  Editar dados do lojista no studio
+                </button>
+              </div>
+              {pixMsg ? (
+                <p className="mt-2 text-[12px] text-zinc-600">{pixMsg}</p>
+              ) : null}
+
+              {stripeConnectAvailable ? (
+                <ConnectStripeButton
+                  siteId={site.id}
+                  email={content.lojista_email}
+                  businessName={
+                    content.lojista_razao_social || site.nome_empresa
+                  }
+                  cpfCnpj={content.lojista_cpf_cnpj}
+                  alreadyLinked={Boolean(content.stripe_account_id)}
+                  enabled={Boolean(content.stripe_connect_enabled)}
+                  onLinked={(accountId, enabled) => {
+                    setSite((prev) => {
+                      if (!prev) return prev;
+                      const nextContent = withContentDefaults(
+                        {
+                          ...prev.conteudo_json,
+                          stripe_account_id: accountId,
+                          stripe_connect_enabled: enabled,
+                          asaas_wallet_id: "",
+                        },
+                        { cidade: prev.cidade, estilo: prev.estilo },
+                      );
+                      const next = { ...prev, conteudo_json: nextContent };
+                      setSites((list) =>
+                        list.map((s) => (s.id === next.id ? next : s)),
+                      );
+                      return next;
+                    });
+                  }}
+                />
+              ) : null}
             </div>
           )}
 

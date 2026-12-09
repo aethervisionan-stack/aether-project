@@ -174,15 +174,6 @@ export function TransactionPanel({
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [splitBusy, setSplitBusy] = useState(false);
-  const [splitCheckout, setSplitCheckout] = useState<{
-    orderId: string;
-    pixCopiaCola: string;
-    qrCodeImage: string;
-    valorProdutos: number;
-    valorFrete99: number;
-    total: number;
-    simulated: boolean;
-  } | null>(null);
   const [paidBanner, setPaidBanner] = useState<{
     orderId: string;
     ticketMessage: string;
@@ -223,10 +214,6 @@ export function TransactionPanel({
       setCategory(categoryTabs[0]);
     }
   }, [category, categoryTabs]);
-
-  useEffect(() => {
-    setSplitCheckout(null);
-  }, [fulfillment, cart, payMethod]);
 
   useEffect(() => {
     const el = heroVideoRef.current;
@@ -445,22 +432,27 @@ export function TransactionPanel({
     (sum, l) => sum + (Number.isFinite(l.qty) ? l.qty : 0),
     0,
   );
-  const hasSplitWallet = Boolean(content.asaas_wallet_id?.trim());
   const hasStripeConnect = Boolean(
     content.stripe_account_id?.trim() && content.stripe_connect_enabled,
   );
+  const hasMerchantPix = Boolean(content.chavePix?.trim());
+  const pixMerchantName =
+    content.pixTitularNome?.trim() || site.nome_empresa;
+  const pixMerchantCity = cityToMerchantCity(
+    content.pixCidade?.trim() || site.cidade,
+  );
 
-  const legacyPixPayload =
-    content.chavePix && total > 0
+  const directPixPayload =
+    hasMerchantPix && total > 0
       ? buildPixCopyPaste({
           pixKey: content.chavePix,
-          merchantName: site.nome_empresa,
-          merchantCity: cityToMerchantCity(site.cidade),
+          merchantName: pixMerchantName,
+          merchantCity: pixMerchantCity,
           amountBrl: total,
           txid: `VT${Date.now().toString(36)}`.slice(0, 25),
         })
       : "";
-  const pixPayload = splitCheckout?.pixCopiaCola || legacyPixPayload;
+  const pixPayload = directPixPayload;
 
   function pulseCart() {
     setCartPulse(true);
@@ -657,127 +649,17 @@ export function TransactionPanel({
     }
   }
 
-  async function startSplitCheckout() {
-    if (lines.length === 0 || splitBusy || !hasSplitWallet) return;
-    setSplitBusy(true);
-    setPaidBanner(null);
-    try {
-      const res = await fetch("/api/checkout/asaas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          siteId: site.id,
-          empresa: site.nome_empresa,
-          whatsapp: site.whatsapp,
-          lojistaWalletId: content.asaas_wallet_id,
-          fulfillment,
-          customerName,
-          address,
-          notes,
-          valorProdutos,
-          valorFrete99: valorFrete,
-          valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
-          buyer: {
-            name: customerName,
-            phone: site.whatsapp,
-          },
-          cart: lines.map((l) => ({
-            product: l.product,
-            qty: l.qty,
-            subtotal: l.subtotal,
-            notes: l.notes,
-          })),
-        }),
-      });
-      const data = (await res.json()) as {
-        orderId?: string;
-        pixCopiaCola?: string;
-        qrCodeImage?: string;
-        valorProdutos?: number;
-        valorFrete99?: number;
-        total?: number;
-        simulated?: boolean;
-        error?: string;
-      };
-      if (!res.ok || !data.orderId || !data.pixCopiaCola) {
-        throw new Error(data.error || "Falha ao gerar o Pix");
-      }
-      setSplitCheckout({
-        orderId: data.orderId,
-        pixCopiaCola: data.pixCopiaCola,
-        qrCodeImage: data.qrCodeImage || data.pixCopiaCola,
-        valorProdutos: data.valorProdutos ?? valorProdutos,
-        valorFrete99: data.valorFrete99 ?? valorFrete,
-        total: data.total ?? total,
-        simulated: Boolean(data.simulated),
-      });
-    } catch (err) {
-      console.error(err);
-      setSplitCheckout(null);
-      window.alert(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível gerar o Pix split.",
-      );
-    } finally {
-      setSplitBusy(false);
-    }
-  }
-
-  async function simulatePaymentApproved() {
-    if (!splitCheckout?.orderId || confirming) return;
-    setConfirming(true);
-    try {
-      const res = await fetch("/api/orders/confirm-payment", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId: splitCheckout.orderId,
-          simulate: true,
-        }),
-      });
-      const data = (await res.json()) as {
-        confirmed?: boolean;
-        ticketMessage?: string;
-        order?: { id: string; ticketMessage: string; status: string };
-        error?: string;
-      };
-      if (!res.ok || !data.order) {
-        throw new Error(data.error || "Falha ao simular pagamento");
-      }
-      const ticket = data.ticketMessage || data.order.ticketMessage;
-      setPaidBanner({ orderId: data.order.id, ticketMessage: ticket });
-      window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
-      setCart([]);
-      setSplitCheckout(null);
-      setDrawerOpen(false);
-    } catch (err) {
-      console.error(err);
-      window.alert(
-        err instanceof Error ? err.message : "Não foi possível simular.",
-      );
-    } finally {
-      setConfirming(false);
-    }
-  }
-
   async function confirmOrder() {
     if (lines.length === 0 || confirming) return;
-    // Stripe Connect Destination Charges (100% merchant) for card/pix when linked
+    // Direct Pix (merchant key → QR BR Code/EMV) takes priority over Stripe.
+    // Stripe Connect Express: card / link, or pix only when no merchant Pix key.
     if (
       hasStripeConnect &&
-      (payMethod === "card" || payMethod === "pix" || payMethod === "link")
+      (payMethod === "card" ||
+        payMethod === "link" ||
+        (payMethod === "pix" && !hasMerchantPix))
     ) {
       await startStripeConnectCheckout();
-      return;
-    }
-    // Legacy Asaas Pix + wallet → split checkout first (QR), then simulate/webhook
-    if (payMethod === "pix" && hasSplitWallet) {
-      if (!splitCheckout) {
-        await startSplitCheckout();
-        return;
-      }
-      await simulatePaymentApproved();
       return;
     }
     setConfirming(true);
@@ -1744,60 +1626,10 @@ export function TransactionPanel({
 
                   {payMethod === "pix" && (
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                      {hasSplitWallet ? (
-                        !splitCheckout ? (
-                          <p className="text-xs text-slate-600">
-                            Ao finalizar o pedido: você recebe o valor dos
-                            produtos (− R$ 1,99 da taxa Pix); o frete
-                            {valorFrete > 0
-                              ? ` ${formatBRL(valorFrete)}`
-                              : ""}{" "}
-                            + R$ 1,99 fica com a plataforma. Comissão MyNewStore:
-                            0%.
-                          </p>
-                        ) : (
-                          <>
-                            {splitCheckout.simulated && (
-                              <p className="mb-2 text-[11px] font-semibold text-amber-700">
-                                Pix em simulação (ambiente de teste)
-                              </p>
-                            )}
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={
-                                splitCheckout.qrCodeImage.startsWith("data:")
-                                  ? splitCheckout.qrCodeImage
-                                  : `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(splitCheckout.pixCopiaCola)}`
-                              }
-                              alt="QR Code Pix"
-                              className="mx-auto size-44 rounded-xl bg-white p-2"
-                            />
-                            <p className="mt-2 break-all rounded-lg bg-white p-2 font-mono text-[10px] leading-relaxed text-slate-600">
-                              {splitCheckout.pixCopiaCola}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={copyPix}
-                              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
-                            >
-                              {copied ? (
-                                <>
-                                  <Check className="size-3.5 text-emerald-600" />
-                                  Copiado
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="size-3.5" />
-                                  Copiar código Pix
-                                </>
-                              )}
-                            </button>
-                          </>
-                        )
-                      ) : !content.chavePix ? (
+                      {!hasMerchantPix ? (
                         <p className="text-xs text-amber-700">
-                          Defina a chave Pix ou crie a carteira split Asaas na
-                          edição do dono / painel.
+                          O lojista ainda não cadastrou a chave Pix no painel.
+                          Você pode enviar o pedido pelo WhatsApp.
                         </p>
                       ) : total <= 0 ? (
                         <p className="text-xs text-slate-500">
@@ -1805,10 +1637,14 @@ export function TransactionPanel({
                         </p>
                       ) : (
                         <>
+                          <p className="mb-2 text-[11px] font-semibold text-emerald-700">
+                            Pix direto · 0% de comissão · pague com o QR ou
+                            copie o código
+                          </p>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(pixPayload)}`}
-                            alt="QR Code Pix"
+                            alt="QR Code Pix BR Code"
                             className="mx-auto size-44 rounded-xl bg-white p-2"
                           />
                           <p className="mt-2 break-all rounded-lg bg-white p-2 font-mono text-[10px] leading-relaxed text-slate-600">
@@ -1827,7 +1663,7 @@ export function TransactionPanel({
                             ) : (
                               <>
                                 <Copy className="size-3.5" />
-                                Copiar código Pix
+                                Copiar Código Pix
                               </>
                             )}
                           </button>
@@ -1901,38 +1737,23 @@ export function TransactionPanel({
                 >
                   {SERVICE_BOOKING_COPY.ctaAgendar}
                 </button>
-              ) : payMethod === "pix" && hasSplitWallet && !splitCheckout ? (
-                <button
-                  type="button"
-                  disabled={lines.length === 0 || splitBusy}
-                  onClick={() => void startSplitCheckout()}
-                  className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
-                  style={{ background: primary, color: onPrimary }}
-                >
-                  {splitBusy ? "Gerando Pix…" : "Gerar Pix para pagar"}
-                </button>
-              ) : payMethod === "pix" && hasSplitWallet && splitCheckout ? (
-                <button
-                  type="button"
-                  disabled={confirming}
-                  onClick={() => void simulatePaymentApproved()}
-                  className="w-full rounded-2xl border border-emerald-600 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900 disabled:opacity-50"
-                >
-                  {confirming
-                    ? "Confirmando…"
-                    : "Simular Pagamento Aprovado"}
-                </button>
               ) : (
                 <button
                   type="button"
-                  disabled={lines.length === 0 || confirming}
+                  disabled={
+                    lines.length === 0 ||
+                    confirming ||
+                    (payMethod === "pix" && !hasMerchantPix && !hasStripeConnect)
+                  }
                   onClick={() => void confirmOrder()}
                   className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
                   style={{ background: primary, color: onPrimary }}
                 >
                   {confirming
                     ? "Confirmando pagamento…"
-                    : "Confirmar pagamento e pedir"}
+                    : payMethod === "pix"
+                      ? "Pagar no Pix"
+                      : "Confirmar pagamento e pedir"}
                 </button>
               )}
             </div>

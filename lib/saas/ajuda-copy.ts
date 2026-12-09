@@ -9,7 +9,7 @@ export const AJUDA = {
   siteVitrineVsLoja:
     "No Site Catálogo o cliente escolhe e finaliza o pedido conversando com você no WhatsApp. Na Loja Completa ele paga direto na tela de pagamento via Pix e você já recebe o pedido pago.",
   chavePixCarteira:
-    "Informe sua Chave Pix para receber o pagamento dos pedidos direto na sua conta (0% de comissão).",
+    "Cadastre tipo, chave Pix, nome do titular e cidade. No checkout o cliente paga com QR BR Code / EMV direto na sua conta (0% de comissão).",
   entrega99:
     "Entrega Automática via Uber: o cliente paga a corrida na finalização e o entregador busca na sua loja. Ou use Entrega Própria com sua equipe.",
   uberDirect:
