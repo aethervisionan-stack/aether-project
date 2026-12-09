@@ -21,6 +21,8 @@ const OFFICIAL = [
   "pizzaria",
   "acai",
   "restaurante",
+  "marmitaria",
+  "bebidas",
   "sushi",
   "lanches",
   "cafe",
@@ -83,7 +85,7 @@ if (missingChips.length) {
   failed++;
   console.error(`❌ chips — missing: ${missingChips.join(", ")}`);
 } else {
-  console.log("✅ chips — all 15 official niches present (text-only)");
+  console.log(`✅ chips — all ${OFFICIAL.length} official niches present (text-only)`);
 }
 
 const emoji = NICHO_CHIPS.filter((c) =>

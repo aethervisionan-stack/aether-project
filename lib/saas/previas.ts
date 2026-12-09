@@ -25,6 +25,8 @@ export type NichoPreviaId =
   | "hamburgueria"
   | "pizzaria"
   | "restaurante"
+  | "marmitaria"
+  | "bebidas"
   | "acai"
   | "sushi"
   | "lanches"
@@ -225,38 +227,173 @@ export const NICHOS_PREVIA: readonly NichoPrevia[] = [
     ],
     catalogo: [
       {
-        nome: "Picanha / Executivo",
-        preco: 48.9,
-        categoria: "Executivos",
-        descricao: "Picanha grelhada com arroz, feijão, salada e farofa.",
+        nome: "Marmitex Picanha G",
+        preco: 42.9,
+        categoria: "Marmitex",
+        descricao:
+          "Marmitex tamanho G com picanha grelhada, arroz, feijão e salada.",
       },
       {
-        nome: "Strogonoff",
-        preco: 36.9,
+        nome: "Frango Grelhado M",
+        preco: 29.9,
+        categoria: "Marmitex",
+        descricao:
+          "Marmitex M com frango grelhado no ponto e acompanhamentos da casa.",
+      },
+      {
+        nome: "Strogonoff + batata palha",
+        preco: 34.9,
         categoria: "Pratos",
         descricao:
-          "Carne ao molho cremoso com arroz soltinho e legumes no prato.",
+          "Strogonoff cremoso com arroz soltinho e batata palha crocante.",
       },
       {
-        nome: "Parmegiana",
-        preco: 42.9,
+        nome: "Feijoada serve 2",
+        preco: 54.9,
         categoria: "Pratos",
-        descricao: "Filé empanado, molho e queijo gratinado.",
+        descricao:
+          "Feijoada completa que serve 2 pessoas — acompanhamentos inclusos.",
       },
       {
-        nome: "Salada Fitness",
-        preco: 29.9,
-        categoria: "Leves",
-        descricao: "Folhas, grãos, proteína magra e molho leve.",
-      },
-      {
-        nome: "Suco Natural",
-        preco: 12.9,
+        nome: "Suco Laranja 500ml",
+        preco: 9.9,
         categoria: "Bebidas",
-        descricao: "Feito na hora — laranja, limão, abacaxi ou seasonal.",
+        descricao: "Suco de laranja natural 500ml — fresco e feito na hora.",
       },
     ],
     cta: "Pedir no WhatsApp",
+  },
+  {
+    id: "marmitaria",
+    label: "Marmitaria",
+    blurb: "Marmitex, prato feito e delivery sem taxa de app.",
+    objetivo: "catalogo",
+    arquitetura: "impacto_local",
+    paletaPreset: "vermelho_apetite",
+    modoPrincipal: "loja",
+    headline: (n, c) => `${n} — marmita de verdade em ${c}`,
+    subheadline: () =>
+      "Picanha, frango, strogonoff e feijoada — peça no Pix sem comissão.",
+    sobre: (n, c) =>
+      `A ${n} prepara marmitex generosas em ${c}: picanha, frango grelhado, strogonoff e feijoada com fotos 4K e entrega rápida.`,
+    servicos: [
+      {
+        titulo: "Marmitex do dia",
+        descricao: "Tamanhos M e G com acompanhamento completo.",
+      },
+      {
+        titulo: "Delivery quentinho",
+        descricao: "Pedido pelo site com confirmação no WhatsApp.",
+      },
+      {
+        titulo: "Encomendas",
+        descricao: "Feijoada e pratos pra família sob consulta.",
+      },
+    ],
+    diferenciais: ["Porção generosa", "Fotos 4K", "Pix sem taxa"],
+    catalogo: [
+      {
+        nome: "Marmitex Picanha G",
+        preco: 42.9,
+        categoria: "Marmitex",
+        descricao:
+          "Marmitex tamanho G com picanha grelhada, arroz, feijão e salada.",
+      },
+      {
+        nome: "Frango Grelhado M",
+        preco: 29.9,
+        categoria: "Marmitex",
+        descricao:
+          "Marmitex M com frango grelhado no ponto e acompanhamentos da casa.",
+      },
+      {
+        nome: "Strogonoff + batata palha",
+        preco: 34.9,
+        categoria: "Pratos",
+        descricao:
+          "Strogonoff cremoso com arroz soltinho e batata palha crocante.",
+      },
+      {
+        nome: "Feijoada serve 2",
+        preco: 54.9,
+        categoria: "Pratos",
+        descricao:
+          "Feijoada completa que serve 2 pessoas — acompanhamentos inclusos.",
+      },
+      {
+        nome: "Suco Laranja 500ml",
+        preco: 9.9,
+        categoria: "Bebidas",
+        descricao: "Suco de laranja natural 500ml — fresco e feito na hora.",
+      },
+    ],
+    cta: "Pedir marmita",
+  },
+  {
+    id: "bebidas",
+    label: "Disk Bebidas",
+    blurb: "Cerveja, whisky, refri e vinho gelados no delivery.",
+    objetivo: "catalogo",
+    arquitetura: "impacto_local",
+    paletaPreset: "azul_confianca",
+    modoPrincipal: "loja",
+    headline: (n, c) => `${n} — gelada na porta em ${c}`,
+    subheadline: () =>
+      "Pack de cerveja, combos e vinho — disk delivery com Pix sem taxa.",
+    sobre: (n, c) =>
+      `A ${n} entrega bebidas geladas em ${c}: cerveja, whisky, refrigerante, água e vinho com fotos 4K e pedido no Pix.`,
+    servicos: [
+      {
+        titulo: "Disk delivery",
+        descricao: "Bebidas geladas na porta, sem comissão de app.",
+      },
+      {
+        titulo: "Packs e combos",
+        descricao: "Cerveja, whisky com energético e gelo.",
+      },
+      {
+        titulo: "Retirada rápida",
+        descricao: "Peça e retire no balcão.",
+      },
+    ],
+    diferenciais: ["Bem gelada", "Packs prontos", "Pix direto"],
+    catalogo: [
+      {
+        nome: "Pack Cerveja Pilsen 12x350",
+        preco: 48.9,
+        categoria: "Cervejas",
+        descricao:
+          "Doze latas de 350ml bem geladas, prontas pro delivery e pro churrasco.",
+      },
+      {
+        nome: "Combo Whisky & Energético + Gelo",
+        preco: 39.9,
+        categoria: "Combos",
+        descricao:
+          "Whisky, energético e gelo no ponto — combo festa pra beber agora.",
+      },
+      {
+        nome: "Refrigerante 2L",
+        preco: 12.9,
+        categoria: "Refrigerantes",
+        descricao: "Garrafa de 2 litros gelada — escolha o sabor no pedido.",
+      },
+      {
+        nome: "Água Mineral fardo 12x500",
+        preco: 18.9,
+        categoria: "Águas",
+        descricao:
+          "Fardo com 12 garrafas de 500ml — hidratação pra casa e escritório.",
+      },
+      {
+        nome: "Vinho Tinto 750ml",
+        preco: 59.9,
+        categoria: "Vinhos",
+        descricao:
+          "Garrafa 750ml selecionada — ideal pra acompanhar carnes e queijos.",
+      },
+    ],
+    cta: "Pedir gelada",
   },
   {
     id: "acai",
@@ -1241,6 +1378,8 @@ export function parseNichoPreviaId(raw: unknown): NichoPreviaId {
   if (packId === "oficina") return "oficina";
   if (packId === "delivery") return "delivery";
   if (packId === "loja") return "loja";
+  if (packId === "bebidas") return "bebidas";
+  if (packId === "marmitaria") return "marmitaria";
   return "restaurante";
 }
 

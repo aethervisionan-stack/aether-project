@@ -174,49 +174,162 @@ export const NICHE_PHOTO_PACKS: Record<string, NichePhotoPack> = {
     label: "Restaurante / Marmitaria",
     accent: "food",
     accentHex: NICHE_ACCENT.food,
-    heroUrl: H("photo-1414235077428-338989a2e8c0"),
-    heroAlt: "Prato executivo completo",
+    heroUrl: H("photo-1544025162-d76694265947"),
+    heroAlt: "Marmitex / prato executivo completo",
     items: [
       {
-        key: "picanha-executivo",
-        label: "Picanha / Executivo",
-        descricao: "Picanha grelhada com arroz, feijão, salada e farofa.",
-        preco: 48.9,
-        categoria: "Executivos",
+        key: "marmitex-picanha-g",
+        label: "Marmitex Picanha G",
+        descricao:
+          "Marmitex tamanho G com picanha grelhada, arroz, feijão e salada.",
+        preco: 42.9,
+        categoria: "Marmitex",
         photoUrl: U("photo-1544025162-d76694265947"),
       },
       {
-        key: "strogonoff",
-        label: "Strogonoff",
+        key: "frango-grelhado-m",
+        label: "Frango Grelhado M",
         descricao:
-          "Carne ao molho cremoso com arroz soltinho e legumes no prato.",
-        preco: 36.9,
+          "Marmitex M com frango grelhado no ponto e acompanhamentos da casa.",
+        preco: 29.9,
+        categoria: "Marmitex",
+        photoUrl: U("photo-1532550907401-a500c9a57435"),
+      },
+      {
+        key: "strogonoff-batata-palha",
+        label: "Strogonoff + batata palha",
+        descricao:
+          "Strogonoff cremoso com arroz soltinho e batata palha crocante.",
+        preco: 34.9,
         categoria: "Pratos",
         photoUrl: P(29935503),
       },
       {
-        key: "parmegiana",
-        label: "Parmegiana",
-        descricao: "Filé empanado, molho e queijo gratinado.",
-        preco: 42.9,
+        key: "feijoada-serve-2",
+        label: "Feijoada serve 2",
+        descricao:
+          "Feijoada completa que serve 2 pessoas — acompanhamentos inclusos.",
+        preco: 54.9,
         categoria: "Pratos",
-        photoUrl: U("photo-1632778149955-e80f8ceca2e8"),
+        photoUrl: U("photo-1547592166-23ac45744acd"),
       },
       {
-        key: "salada-fitness",
-        label: "Salada Fitness",
-        descricao: "Folhas, grãos, proteína magra e molho leve.",
-        preco: 29.9,
-        categoria: "Leves",
-        photoUrl: U("photo-1512621776951-a57141f2eefd"),
-      },
-      {
-        key: "suco-natural",
-        label: "Suco Natural",
-        descricao: "Feito na hora — laranja, limão, abacaxi ou seasonal.",
-        preco: 12.9,
+        key: "suco-laranja-500ml",
+        label: "Suco Laranja 500ml",
+        descricao: "Suco de laranja natural 500ml — fresco e feito na hora.",
+        preco: 9.9,
         categoria: "Bebidas",
         photoUrl: U("photo-1622597467836-f3285f2131b8"),
+      },
+    ],
+  },
+
+  marmitaria: {
+    id: "marmitaria",
+    label: "Marmitaria",
+    accent: "food",
+    accentHex: "#C2410C",
+    heroUrl: H("photo-1544025162-d76694265947"),
+    heroAlt: "Marmitex picanha e prato executivo",
+    items: [
+      {
+        key: "marmitex-picanha-g",
+        label: "Marmitex Picanha G",
+        descricao:
+          "Marmitex tamanho G com picanha grelhada, arroz, feijão e salada.",
+        preco: 42.9,
+        categoria: "Marmitex",
+        photoUrl: U("photo-1544025162-d76694265947"),
+      },
+      {
+        key: "frango-grelhado-m",
+        label: "Frango Grelhado M",
+        descricao:
+          "Marmitex M com frango grelhado no ponto e acompanhamentos da casa.",
+        preco: 29.9,
+        categoria: "Marmitex",
+        photoUrl: U("photo-1532550907401-a500c9a57435"),
+      },
+      {
+        key: "strogonoff-batata-palha",
+        label: "Strogonoff + batata palha",
+        descricao:
+          "Strogonoff cremoso com arroz soltinho e batata palha crocante.",
+        preco: 34.9,
+        categoria: "Pratos",
+        photoUrl: P(29935503),
+      },
+      {
+        key: "feijoada-serve-2",
+        label: "Feijoada serve 2",
+        descricao:
+          "Feijoada completa que serve 2 pessoas — acompanhamentos inclusos.",
+        preco: 54.9,
+        categoria: "Pratos",
+        photoUrl: U("photo-1547592166-23ac45744acd"),
+      },
+      {
+        key: "suco-laranja-500ml",
+        label: "Suco Laranja 500ml",
+        descricao: "Suco de laranja natural 500ml — fresco e feito na hora.",
+        preco: 9.9,
+        categoria: "Bebidas",
+        photoUrl: U("photo-1622597467836-f3285f2131b8"),
+      },
+    ],
+  },
+
+  bebidas: {
+    id: "bebidas",
+    label: "Disk Bebidas",
+    accent: "food",
+    accentHex: "#0891B2",
+    heroUrl: H("photo-1608270586620-248524c67de9"),
+    heroAlt: "Cervejas geladas no gelo",
+    items: [
+      {
+        key: "pack-cerveja-pilsen-12x350",
+        label: "Pack Cerveja Pilsen 12x350",
+        descricao:
+          "Doze latas de 350ml bem geladas, prontas pro delivery e pro churrasco.",
+        preco: 48.9,
+        categoria: "Cervejas",
+        photoUrl: U("photo-1436076863939-06870fe779c2"),
+      },
+      {
+        key: "combo-whisky-energetico-gelo",
+        label: "Combo Whisky & Energético + Gelo",
+        descricao:
+          "Whisky, energético e gelo no ponto — combo festa pra beber agora.",
+        preco: 39.9,
+        categoria: "Combos",
+        photoUrl: U("photo-1514362545857-3bc16c4c7d1b"),
+      },
+      {
+        key: "refrigerante-2l",
+        label: "Refrigerante 2L",
+        descricao: "Garrafa de 2 litros gelada — escolha o sabor no pedido.",
+        preco: 12.9,
+        categoria: "Refrigerantes",
+        photoUrl: U("photo-1629203851122-3726ecdf080e"),
+      },
+      {
+        key: "agua-mineral-fardo-12x500",
+        label: "Água Mineral fardo 12x500",
+        descricao:
+          "Fardo com 12 garrafas de 500ml — hidratação pra casa e escritório.",
+        preco: 18.9,
+        categoria: "Águas",
+        photoUrl: U("photo-1548839140-29a749e1cf4d"),
+      },
+      {
+        key: "vinho-tinto-750ml",
+        label: "Vinho Tinto 750ml",
+        descricao:
+          "Garrafa 750ml selecionada — ideal pra acompanhar carnes e queijos.",
+        preco: 59.9,
+        categoria: "Vinhos",
+        photoUrl: U("photo-1510812431401-41d2bd2722f3"),
       },
     ],
   },
@@ -1063,10 +1176,16 @@ const NICHE_ALIASES: Record<string, string> = {
   pizzaria: "pizzaria",
   pizza: "pizzaria",
   restaurante: "restaurante",
-  marmitaria: "restaurante",
-  marmita: "restaurante",
+  marmitaria: "marmitaria",
+  marmita: "marmitaria",
   comida: "restaurante",
   brasileira: "restaurante",
+  bebidas: "bebidas",
+  "disk bebidas": "bebidas",
+  disk: "bebidas",
+  gelada: "bebidas",
+  cerveja: "bebidas",
+  adega: "bebidas",
   churrascaria: "espetinhos",
   churrasco: "espetinhos",
   espetinhos: "espetinhos",
@@ -1083,9 +1202,9 @@ const NICHE_ALIASES: Record<string, string> = {
   sushi: "sushi",
   japonesa: "sushi",
   japones: "sushi",
-  bar: "hamburgueria",
   barbearia: "barbearia",
   barbeiro: "barbearia",
+  "bar de bebidas": "bebidas",
   salao: "salao",
   "salao de beleza": "salao",
   beleza: "salao",
@@ -1366,8 +1485,18 @@ export function resolveNichePhotoPackId(nicho: string | null | undefined): strin
   if (v.includes("salao") || v.includes("beleza") || v.includes("cabel"))
     return "salao";
   if (v.includes("pet") || v.includes("vet")) return "pet";
-  if (v.includes("marmit") || v.includes("restaur") || v.includes("comida"))
-    return "restaurante";
+  if (v.includes("marmit")) return "marmitaria";
+  if (v.includes("restaur") || v.includes("comida")) return "restaurante";
+  if (
+    v.includes("bebida") ||
+    v.includes("cerveja") ||
+    v.includes("whisky") ||
+    v.includes("whiskey") ||
+    v.includes("disk") ||
+    v.includes("adega") ||
+    v.includes("gelada")
+  )
+    return "bebidas";
   if (v.includes("deliver")) return "delivery";
   if (v.includes("oficin")) return "oficina";
   if (v.includes("loja") || v.includes("comerc") || v.includes("servic"))

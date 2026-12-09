@@ -30,6 +30,14 @@ const DEMO_ALIAS: Record<string, string> = {
   unhas: "manicure",
   unha: "manicure",
   nail: "manicure",
+  bebidas: "bebidas",
+  "disk bebidas": "bebidas",
+  disk: "bebidas",
+  gelada: "bebidas",
+  cerveja: "bebidas",
+  marmitaria: "marmitaria",
+  marmita: "marmitaria",
+  restaurante: "marmitaria",
 };
 
 export type PreviaDemoMedia = {

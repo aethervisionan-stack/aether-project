@@ -156,6 +156,9 @@ const ALIAS: Record<string, NicheThemeId> = {
   padrao: "minimal",
   restaurante: "minimal",
   marmitaria: "minimal",
+  bebidas: "minimal",
+  disk: "minimal",
+  cerveja: "minimal",
 };
 
 export function normalizeNicheThemeId(raw: string | null | undefined): NicheThemeId {

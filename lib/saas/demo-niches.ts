@@ -192,6 +192,56 @@ export const DEMO_NICHES: readonly DemoNiche[] = [
     still4kUrl: U4K("photo-1604654894610-df63bc536371"),
     bannerPhotoUrl: U4K("photo-1604654894610-df63bc536371"),
   },
+  {
+    slug: "bebidas",
+    packId: "bebidas",
+    storeName: "Gelada Express Disk Bebidas",
+    nicheLabel: "Cardápio Digital HD",
+    cidade: "",
+    blurb:
+      "Cerveja, whisky, refri e vinho gelados — disk delivery com Pix sem taxa.",
+    rating: "4,9",
+    eta: "20–35 min",
+    socialProof: [
+      "Lucas pediu Pack Cerveja Pilsen agora",
+      "Marina finalizou Combo Whisky via Pix",
+      "Rafa pediu Vinho Tinto · entrega 99",
+    ],
+    logoUrl: "/demos/logos/gelada-express-bebidas.svg",
+    brandColor: "#0891B2",
+    brandSecondary: "#F59E0B",
+    backgroundTheme: "anim_pour_bebidas",
+    // Capa: beers on ice 4K · Fundo: cerveja sendo servida
+    backgroundMotionUrl: M(43880),
+    backgroundPosterUrl: MT(43880),
+    still4kUrl: U4K("photo-1608270586620-248524c67de9"),
+    bannerPhotoUrl: U4K("photo-1608270586620-248524c67de9"),
+  },
+  {
+    slug: "marmitaria",
+    packId: "marmitaria",
+    storeName: "Sabor da Casa Marmitaria",
+    nicheLabel: "Cardápio Digital HD",
+    cidade: "",
+    blurb:
+      "Marmitex, strogonoff e feijoada — prato feito com fotos 4K e Pix direto.",
+    rating: "4,8",
+    eta: "25–40 min",
+    socialProof: [
+      "Ana pediu Marmitex Picanha G agora",
+      "Pedro finalizou Strogonoff via Pix",
+      "Lia pediu Feijoada serve 2 · entrega 99",
+    ],
+    logoUrl: "/demos/logos/sabor-da-casa-marmitaria.svg",
+    brandColor: "#C2410C",
+    brandSecondary: "#EAB308",
+    backgroundTheme: "anim_kitchen_marmitaria",
+    // Capa: marmitex/executivo 4K · Fundo: cozinha/grill
+    backgroundMotionUrl: M(47827),
+    backgroundPosterUrl: MT(47827),
+    still4kUrl: U4K("photo-1544025162-d76694265947"),
+    bannerPhotoUrl: U4K("photo-1544025162-d76694265947"),
+  },
 ] as const;
 
 export function getDemoNiche(slug: string): DemoNiche | undefined {

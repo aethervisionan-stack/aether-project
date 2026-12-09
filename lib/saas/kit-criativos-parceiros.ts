@@ -186,6 +186,50 @@ Comenta QUERO ou chama no link da bio.`,
     hashtags:
       "#MyNewStore #Manicure #Unhas #NailArt #Beleza #WhatsApp #LinkDaBio",
   }),
+  kit({
+    id: "gelada",
+    slug: "bebidas",
+    shortName: "Gelada",
+    fileStem: "07-gelada-express-bebidas",
+    hook: "Bebida gelada. Pedido no Pix.",
+    sceneLines: [
+      "Cerveja, whisky, refri e vinho em 4K",
+      "Gelada Express Disk Bebidas — delivery",
+      "0% por pedido · Pix direto · disk rápido",
+      KIT_CTA_LINE,
+    ],
+    caption: `Disk de bebidas ainda só no WhatsApp sem vitrine?
+
+Prévia Gelada Express: packs em 4K, Pix direto e zero comissão por pedido.
+
+Ativação R$ 100 / R$ 300 · R$ 70/mês só depois de 30 dias.
+
+Link da bio — monto a prévia do seu disk agora.`,
+    hashtags:
+      "#MyNewStore #DiskBebidas #Delivery #Cerveja #Pix #CardapioDigital #LinkDaBio",
+  }),
+  kit({
+    id: "sabor",
+    slug: "marmitaria",
+    shortName: "Sabor",
+    fileStem: "08-sabor-da-casa-marmitaria",
+    hook: "Marmitex no ponto. Canal próprio.",
+    sceneLines: [
+      "Picanha, frango, strogonoff e feijoada",
+      "Sabor da Casa Marmitaria — cardápio HD",
+      "Fotos 4K · Pix · 0% por pedido",
+      KIT_CTA_LINE,
+    ],
+    caption: `Marmitaria ainda perdendo margem nos apps?
+
+Prévia Sabor da Casa: marmitex em 4K, Pix direto e entrega sem comissão.
+
+R$ 100 ou R$ 300 na ativação · mensal só após 30 dias.
+
+Comenta QUERO ou chama no link da bio.`,
+    hashtags:
+      "#MyNewStore #Marmitaria #Delivery #CardapioDigital #Pix #PratoFeito #LinkDaBio",
+  }),
 ] as const;
 
 export function kitCaptionFull(item: KitCreative): string {

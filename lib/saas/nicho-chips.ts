@@ -1,6 +1,6 @@
 /**
  * Niche chips for Manual Prévia + Hunter clone.
- * Text-only labels (no emojis). Official 15 niches + Outro free-text.
+ * Text-only labels (no emojis). Official niches + Outro free-text.
  */
 
 import type { NichoPreviaId } from "@/lib/saas/previas";
@@ -29,12 +29,14 @@ export const NICHO_CHIP_GROUP_LABELS: Record<NichoChipGroup, string> = {
   outro: "Outro",
 };
 
-/** Official 15 niches — text-only, no emoji (Hunter + Manual). */
+/** Official niches — text-only, no emoji (Hunter + Manual + Express). */
 export const NICHO_CHIPS: readonly NichoChip[] = [
   { id: "hamburgueria", label: "Hamburgueria", hunterQuery: "hamburgueria", group: "delivery" },
   { id: "pizzaria", label: "Pizzaria", hunterQuery: "pizzaria", group: "delivery" },
   { id: "acai", label: "Açaí & Sorveteria", hunterQuery: "açaí sorveteria", group: "delivery" },
   { id: "restaurante", label: "Marmitaria & Restaurante", hunterQuery: "marmitaria restaurante", group: "delivery" },
+  { id: "marmitaria", label: "Marmitaria", hunterQuery: "marmitaria", group: "delivery" },
+  { id: "bebidas", label: "Disk Bebidas", hunterQuery: "disk bebidas cerveja", group: "delivery" },
   { id: "sushi", label: "Sushi & Oriental", hunterQuery: "sushi japonês", group: "delivery" },
   { id: "lanches", label: "Lanches & Hot Dog", hunterQuery: "lanches hot dog", group: "delivery" },
   { id: "cafe", label: "Confeitaria & Café", hunterQuery: "confeitaria cafeteria", group: "delivery" },
