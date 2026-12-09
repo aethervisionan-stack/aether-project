@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Permanent painel chrome: always navigate back to the Vitrine landing. */
+/** Permanent painel chrome: always navigate back to the MYN landing. */
 export function PainelBackHome({ className = "" }: { className?: string }) {
   return (
     <Link

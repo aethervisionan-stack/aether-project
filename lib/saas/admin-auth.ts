@@ -10,7 +10,7 @@ export type AdminSessionPayload = {
   exp: number;
 };
 
-/** Master password from env; local fallback for Vitrine Pro. Never log this. */
+/** Master password from env; local fallback for MYN Pro. Never log this. */
 export function getAdminMasterPassword(): string {
   const fromEnv = String(process.env.ADMIN_MASTER_PASSWORD || "").trim();
   return fromEnv || FALLBACK_PASSWORD;

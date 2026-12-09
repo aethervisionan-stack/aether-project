@@ -15,7 +15,7 @@ const sans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: `Criar loja — ${SITE_NAME}`,
   description:
-    "Escolha Criação Express (estilo iFood) ou Criação Personalizada e monte sua loja no MyNewStore.",
+    "Escolha Criação Express (estilo iFood) ou Criação Personalizada e monte sua loja no MYN.",
   alternates: { canonical: "/criar-loja" },
   openGraph: {
     title: `Criar loja — ${SITE_NAME}`,

@@ -103,7 +103,7 @@ export function buildAppointmentClientMessage(input: {
     maximumFractionDigits: 2,
   }).format(input.total);
   return (
-    `Olá! Gostaria de confirmar meu agendamento pela M Y N E W S T O R E:\n` +
+    `Olá! Gostaria de confirmar meu agendamento pela M Y N:\n` +
     `• Serviço(s): ${lista}\n` +
     `• Data e Horário: ${input.dateLabel} às ${input.timeSlot}\n` +
     `• Cliente: ${input.customerName} (${input.customerWhatsapp})\n` +

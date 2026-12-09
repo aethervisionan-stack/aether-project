@@ -70,10 +70,10 @@ function resolveSiteUrl(): string {
 
 export const SITE_URL = resolveSiteUrl();
 
-/** Root / MyNewStore SaaS brand (home, afiliados, sitemap). */
-export const SITE_NAME = "MyNewStore";
+/** Root / MYN SaaS brand (home, afiliados, sitemap). */
+export const SITE_NAME = "MYN";
 export const SITE_TITLE =
-  "MyNewStore — Crie seu Site ou Loja Delivery com IA em 2 Minutos (0% de Comissão)";
+  "MYN — Crie seu Site ou Loja Delivery com IA em 2 Minutos (0% de Comissão)";
 export const SITE_DESCRIPTION =
   "Plataforma brasileira com Inteligência Artificial que cria sites profissionais e lojas delivery com Pix direto na conta, pedidos no WhatsApp, zero comissão de 27% e domínio .com.br incluso.";
 
@@ -84,16 +84,16 @@ export const SITE_KEYWORDS = [
   "alternativa ao ifood",
   "plataforma de renda online",
   "programa de afiliados pix",
-  "mystore",
+  "myn",
   "mynewstore",
 ] as const;
 
 export const AFILIADOS_TITLE =
-  "MyNewStore Partners — 100% do lucro da implantação + R$ 20/mês eternos";
+  "MYN Partners — 100% do lucro da implantação + R$ 20/mês eternos";
 export const AFILIADOS_DESCRIPTION =
   "Plataforma de renda online para parceiros: monte prévias para comércios locais com IA, fique com 100% do lucro da implantação e R$ 20/mês eternos por loja ativa.";
 
-/** Legacy /aether route metadata — redirects brand voice to MyNewStore SaaS. */
+/** Legacy /aether route metadata — redirects brand voice to MYN SaaS. */
 export const AETHER_SITE_NAME = SITE_NAME;
 export const AETHER_SITE_TITLE = SITE_TITLE;
 export const AETHER_SITE_DESCRIPTION = SITE_DESCRIPTION;

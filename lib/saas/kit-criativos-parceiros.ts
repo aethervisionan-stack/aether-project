@@ -74,7 +74,7 @@ Zero taxa por pedido vs ~27% nos apps.
 
 Comenta QUERO ou chama no link da bio que eu monto a sua prévia agora.`,
     hashtags:
-      "#MyNewStore #CardapioDigital #Hamburgueria #Delivery #Pix #Empreendedorismo #LinkDaBio",
+      "#MYN #CardapioDigital #Hamburgueria #Delivery #Pix #Empreendedorismo #LinkDaBio",
   }),
   kit({
     id: "bella",
@@ -96,7 +96,7 @@ R$ 100 ou R$ 300 na ativação · R$ 70/mês só após 30 dias · 0% por pedido.
 
 Link da bio → eu monto a prévia da sua forneria agora.`,
     hashtags:
-      "#MyNewStore #Pizzaria #CardapioDigital #Delivery #Pix #Forneria #LinkDaBio",
+      "#MYN #Pizzaria #CardapioDigital #Delivery #Pix #Forneria #LinkDaBio",
   }),
   kit({
     id: "kuro",
@@ -118,7 +118,7 @@ Ativação R$ 100 / R$ 300 · mensalidade só depois de 30 dias.
 
 Chama no link da bio — monto a prévia e te mando no WhatsApp.`,
     hashtags:
-      "#MyNewStore #Sushi #Japonesa #CardapioDigital #Delivery #Pix #LinkDaBio",
+      "#MYN #Sushi #Japonesa #CardapioDigital #Delivery #Pix #LinkDaBio",
   }),
   kit({
     id: "roxo",
@@ -140,7 +140,7 @@ R$ 100 ou R$ 300 pra ativar · R$ 70/mês só após 30 dias · zero taxa por ped
 
 Link da bio — eu monto a sua loja agora.`,
     hashtags:
-      "#MyNewStore #Acai #Delivery #CardapioDigital #Pix #Empreender #LinkDaBio",
+      "#MYN #Acai #Delivery #CardapioDigital #Pix #Empreender #LinkDaBio",
   }),
   kit({
     id: "atelier",
@@ -162,7 +162,7 @@ Ativação R$ 100 / R$ 300 · R$ 70/mês só depois de 30 dias.
 
 Link da bio — monto a prévia do seu salão agora.`,
     hashtags:
-      "#MyNewStore #SalaoDeBeleza #Beleza #AgendaOnline #WhatsApp #Pix #LinkDaBio",
+      "#MYN #SalaoDeBeleza #Beleza #AgendaOnline #WhatsApp #Pix #LinkDaBio",
   }),
   kit({
     id: "vibe",
@@ -184,7 +184,7 @@ R$ 100 ou R$ 300 na ativação · mensal só após 30 dias.
 
 Comenta QUERO ou chama no link da bio.`,
     hashtags:
-      "#MyNewStore #Manicure #Unhas #NailArt #Beleza #WhatsApp #LinkDaBio",
+      "#MYN #Manicure #Unhas #NailArt #Beleza #WhatsApp #LinkDaBio",
   }),
   kit({
     id: "gelada",
@@ -206,7 +206,7 @@ Ativação R$ 100 / R$ 300 · R$ 70/mês só depois de 30 dias.
 
 Link da bio — monto a prévia do seu disk agora.`,
     hashtags:
-      "#MyNewStore #DiskBebidas #Delivery #Cerveja #Pix #CardapioDigital #LinkDaBio",
+      "#MYN #DiskBebidas #Delivery #Cerveja #Pix #CardapioDigital #LinkDaBio",
   }),
   kit({
     id: "sabor",
@@ -228,7 +228,7 @@ R$ 100 ou R$ 300 na ativação · mensal só após 30 dias.
 
 Comenta QUERO ou chama no link da bio.`,
     hashtags:
-      "#MyNewStore #Marmitaria #Delivery #CardapioDigital #Pix #PratoFeito #LinkDaBio",
+      "#MYN #Marmitaria #Delivery #CardapioDigital #Pix #PratoFeito #LinkDaBio",
   }),
 ] as const;
 

@@ -46,7 +46,7 @@ export const metadata: Metadata = {
         url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "MyNewStore — site ou loja delivery com IA",
+        alt: "MYN — site ou loja delivery com IA",
       },
     ],
   },
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
         url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "MyNewStore — site ou loja delivery com IA",
+        alt: "MYN — site ou loja delivery com IA",
       },
     ],
   },
@@ -70,7 +70,7 @@ const jsonLdGraph = {
   "@graph": [
     {
       "@type": "SoftwareApplication",
-      name: "MyNewStore",
+      name: "MYN",
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       url: SITE_URL,
@@ -100,10 +100,10 @@ const jsonLdGraph = {
       mainEntity: [
         {
           "@type": "Question",
-          name: "O que é o MyNewStore?",
+          name: "O que é o MYN?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "O MyNewStore é uma plataforma brasileira com Inteligência Artificial que cria sites profissionais e lojas delivery em minutos, com Pix direto, entrega 99 e domínio .com.br incluso.",
+            text: "O MYN é uma plataforma brasileira com Inteligência Artificial que cria sites profissionais e lojas delivery em minutos, com Pix direto, entrega 99 e domínio .com.br incluso.",
           },
         },
         {
@@ -127,7 +127,7 @@ const jsonLdGraph = {
           name: "Como ganhar dinheiro como parceiro afiliado?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "No programa MyNewStore Partners você cria sites e lojas para comércios locais com a nossa IA, recebe comissão Pix na ativação e R$ 20,00/mês eternamente por cada loja ativa indicada.",
+            text: "No programa MYN Partners você cria sites e lojas para comércios locais com a nossa IA, recebe comissão Pix na ativação e R$ 20,00/mês eternamente por cada loja ativa indicada.",
           },
         },
       ],

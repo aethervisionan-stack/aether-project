@@ -422,7 +422,7 @@ Montei uma prévia digital da ${nome} em ${cidade} pra você ver no celular — 
 
 👉 ${linkPrevia}
 
-No MyNewStore: ${preco}. O cliente paga Pix direto na sua conta — sem taxa de aplicativo.
+No MYN: ${preco}. O cliente paga Pix direto na sua conta — sem taxa de aplicativo.
 
 Se curtir, é só ativar. Qualquer dúvida me chama aqui!`;
 }
@@ -767,7 +767,7 @@ export function AfiliadosClient() {
     const link =
       conviteParceiroLink ||
       `${OFFICIAL_APP_URL}/parceiros?ref=CODIGO`;
-    return `Oi! Quero te indicar como parceiro MyNewStore. Você vende sites/lojas locais e ganha comissão líquida por ativação e mensalidade. Eu ganho ${BONUS_INDICACAO_PCT}% sobre o que você lucrar (ganho líquido), com trava de 7 dias. Cadastre-se aqui: ${link}`;
+    return `Oi! Quero te indicar como parceiro MYN. Você vende sites/lojas locais e ganha comissão líquida por ativação e mensalidade. Eu ganho ${BONUS_INDICACAO_PCT}% sobre o que você lucrar (ganho líquido), com trava de 7 dias. Cadastre-se aqui: ${link}`;
   }, [conviteParceiroLink]);
 
   const whatsappConviteUrl = useMemo(() => {
@@ -2212,7 +2212,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               initialMode="criar"
               showModeSwitch
               nextPath="/parceiros"
-              title="MyNewStore Partners"
+              title="MYN Partners"
               subtitle="Prefira Continuar com Google. Seu código PARCEIRO-XXXX é gerado ao entrar."
               onAuthenticated={() => {
                 setLoggedIn(true);

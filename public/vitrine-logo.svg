@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 160" role="img" aria-label="MyNewStore">
-  <rect width="900" height="160" fill="#FAFAFA"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 160" role="img" aria-label="MYN">
+  <rect width="480" height="160" fill="#FAFAFA"/>
   <text
-    x="450"
+    x="240"
     y="92"
     text-anchor="middle"
     font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
-    font-size="36"
+    font-size="42"
     font-weight="600"
-    letter-spacing="0.28em"
+    letter-spacing="0.38em"
     fill="#18181B"
-  >M Y N E W S T O R E</text>
+  >M Y N</text>
 </svg>

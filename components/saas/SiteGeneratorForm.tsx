@@ -458,7 +458,7 @@ export function SiteGeneratorForm() {
     if (logo) return logo;
     const res = await fetch(VITRINE_DEFAULT_LOGO_PATH);
     if (!res.ok) {
-      throw new Error("Logo padrão MyNewStore indisponível. Envie uma logo.");
+      throw new Error("Logo padrão MYN indisponível. Envie uma logo.");
     }
     const blob = await res.blob();
     const file = new File([blob], "vitrine-logo.svg", {
@@ -823,7 +823,7 @@ export function SiteGeneratorForm() {
         </span>
         {!logo ? (
           <span className="max-w-sm text-center text-xs text-zinc-400">
-            Sem logo, usamos a marca oficial M Y N E W S T O R E — discreto e
+            Sem logo, usamos a marca oficial M Y N — discreto e
             editável depois no painel.
           </span>
         ) : null}
@@ -933,13 +933,13 @@ export function SiteGeneratorForm() {
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
               <Utensils className="size-3.5" aria-hidden />
-              Passo a Passo de Criação · MyNewStore
+              Passo a Passo de Criação · MYN
             </p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-zinc-900">
               Loja delivery em 1 minuto
             </h2>
             <p className={`mt-1 ${vt.subtitle}`}>
-              Visual limpo pronto para pedidos — logo MyNewStore se você não enviar a sua.
+              Visual limpo pronto para pedidos — logo MYN se você não enviar a sua.
             </p>
           </div>
           <button
@@ -1629,7 +1629,7 @@ export function SiteGeneratorForm() {
                 Identidade da empresa
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
-                Sem logo, usamos M Y N E W S T O R E. Se enviar a sua, lemos as
+                Sem logo, usamos M Y N. Se enviar a sua, lemos as
                 cores para a paleta.
               </p>
             </div>

@@ -39,7 +39,7 @@ export const metadata: Metadata = {
   },
 };
 
-/** Quiz restored here so `/` can host the Vitrine SaaS generator. */
+/** Quiz restored here so `/` can host the MYN SaaS generator. */
 export default function ArquetiposPage() {
   return (
     <div

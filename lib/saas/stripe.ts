@@ -105,7 +105,7 @@ export type DestinationSplitBreakdown = {
  * Destination Charges for /loja end-customer checkout:
  * - Products go to the connected merchant via transfer_data.destination
  * - Uber Direct fee (if any) is retained by the platform as application_fee_amount
- *   so MyNewStore can pay the central Uber ride cost
+ *   so MYN can pay the central Uber ride cost
  */
 export function computeDestinationSplit(
   valorProdutosRaw: number,
@@ -177,7 +177,7 @@ export async function createConnectExpressAccount(
     business_type: "individual",
     business_profile: {
       name: (input.businessName || "").trim() || undefined,
-      product_description: "Vendas da loja local (MyNewStore)",
+      product_description: "Vendas da loja local (MYN)",
     },
     metadata: {
       siteId: String(input.siteId || "").trim(),

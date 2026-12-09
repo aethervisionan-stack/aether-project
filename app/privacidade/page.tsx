@@ -17,9 +17,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Política de Privacidade — MyNewStore",
+  title: "Política de Privacidade — MYN",
   description:
-    "Política de Privacidade do MyNewStore sob a LGPD: dados coletados, bases legais, compartilhamento e direitos do titular.",
+    "Política de Privacidade do MYN sob a LGPD: dados coletados, bases legais, compartilhamento e direitos do titular.",
   alternates: { canonical: "/privacidade" },
 };
 
@@ -40,7 +40,7 @@ export default function PrivacidadePage() {
             <h1 className={vt.title}>Política de Privacidade</h1>
             <p className={vt.subtitle}>
               Última atualização: {UPDATED}. Esta política explica como a
-              MyNewStore trata dados pessoais de visitantes, lojistas, afiliados e
+              MYN trata dados pessoais de visitantes, lojistas, afiliados e
               usuários do painel, em conformidade com a Lei nº 13.709/2018
               (LGPD).
             </p>
@@ -55,7 +55,7 @@ export default function PrivacidadePage() {
               </strong>
               , marca{" "}
               <strong className="font-semibold text-zinc-900">
-                V I T R I N E
+                M Y N
               </strong>
               , CNPJ{" "}
               <strong className="font-semibold text-zinc-900">
@@ -226,7 +226,7 @@ export default function PrivacidadePage() {
           </section>
 
           <p className="text-[13px] text-zinc-500">
-            Encarregado / contato de privacidade: canal de suporte do MyNewStore
+            Encarregado / contato de privacidade: canal de suporte do MYN
             (home ou painel). Foro de referência: Bauru/SP.
           </p>
         </article>

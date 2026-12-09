@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Gerenciar site — Painel Vitrine",
+  title: "Gerenciar site — Painel MYN",
   description: "Visão geral, catálogo, identidade visual, pagamentos e assinatura.",
 };
 

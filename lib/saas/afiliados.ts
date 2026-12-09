@@ -1385,7 +1385,7 @@ export const SCRIPTS_VENDA = [
   {
     id: "presencial",
     titulo: "Script 1 — Presencial (balcão / visita)",
-    texto: `Olá! Sou parceiro MyNewStore — a gente monta o site ou a loja online do seu negócio em minutos, com fotos 4K e visual profissional.
+    texto: `Olá! Sou parceiro MYN — a gente monta o site ou a loja online do seu negócio em minutos, com fotos 4K e visual profissional.
 
 Você escolhe o visual, eu mostro a prévia agora no celular e te mando o link. Se gostar, ativa com cartão:
 
@@ -1401,7 +1401,7 @@ Quer que eu monte a prévia com o nome da sua empresa agora?`,
     id: "whatsapp",
     titulo: "Script 2 — WhatsApp (primeira mensagem)",
     texto: `Oi! Tudo bem?
-Sou parceiro MyNewStore e monto sites/lojas digitais pra negócios locais — com fotos 4K e Pix sem comissão.
+Sou parceiro MYN e monto sites/lojas digitais pra negócios locais — com fotos 4K e Pix sem comissão.
 
 Em poucos minutos crio uma prévia com o nome da sua empresa. Se curtir, ativa assim:
 • R$ 100 (subdomínio) ou R$ 300 (.com.br) hoje
@@ -1432,7 +1432,7 @@ Qualquer dúvida é só responder aqui.`,
     titulo: "Script 4 — Objeção iFood / 99Food",
     texto: `Entendo — o iFood e o 99Food trazem cliente novo. A ideia não é desligar os apps.
 
-No MyNewStore você mantém os apps e soma o canal próprio (site + WhatsApp + Pix):
+No MYN você mantém os apps e soma o canal próprio (site + WhatsApp + Pix):
 • Nos apps a comissão costuma ficar perto de 27% por pedido
 • No canal próprio: 0% de comissão da plataforma
 • Cardápio 10% mais barato + cartãozinho na sacola → o cliente pede de novo pelo seu WhatsApp
@@ -1446,7 +1446,7 @@ Quer ver a conta com a prévia do seu negócio no celular?`,
     titulo: "Script 5 — Reels / TikTok",
     texto: `Seu negócio ainda sem site ou cardápio digital?
 
-Eu sou parceiro MyNewStore: monto a prévia em minutos, com fotos 4K.
+Eu sou parceiro MYN: monto a prévia em minutos, com fotos 4K.
 Ativação R$ 100 (subdomínio) ou R$ 300 (.com.br) + R$ 70/mês só depois de 30 dias.
 Zero taxa por pedido. Pix direto. Entrega Uber ou própria.
 
@@ -1455,11 +1455,11 @@ Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e t
   {
     id: "fechamento-cartaozinho",
     titulo: "Script 6 — Fechamento Cartãozinho (Operação Resgate)",
-    texto: `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. No MyNewStore você mantém os apps e soma o site próprio — hoje paga só a criação (R$ 100 ou R$ 300); R$ 70/mês só após 30 dias (hospedagem + suporte + todas as atualizações), zero comissão por pedido.
+    texto: `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. No MYN você mantém os apps e soma o site próprio — hoje paga só a criação (R$ 100 ou R$ 300); R$ 70/mês só após 30 dias (hospedagem + suporte + todas as atualizações), zero comissão por pedido.
 
 No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
 
-Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido no MyNewStore com Pix. Entrega Uber ou a sua.
+Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido no MYN com Pix. Entrega Uber ou a sua.
 
 Quer que eu monte a prévia e o texto do cartãozinho agora?`,
   },

@@ -106,17 +106,17 @@ Nicho: ${nicho}
 Cidade: ${cidade}
 
 Pedido do parceiro:
-${custom || "Monte um copy persuasivo para oferecer o MyNewStore."}
+${custom || "Monte um copy persuasivo para oferecer o MYN."}
 
 Responda só com o texto final pronto para copiar (sem markdown, sem título).`;
   }
 
   const intents: Record<Exclude<EstudioMaterialType, "prompt_custom">, string> =
     {
-      whatsapp_primeira: `Escreva a PRIMEIRA mensagem de WhatsApp para o dono de "${nome}" (${nicho} em ${cidade}). Tom parceiro MyNewStore, Apple/premium, CTA para ver a prévia. Mencione: hoje só a criação do site; ${mensal}/mês após 30 dias; dual iFood + site próprio; 10% off no cardápio; cartãozinho; zero taxa por pedido e Pix. Máx. 120 palavras.`,
+      whatsapp_primeira: `Escreva a PRIMEIRA mensagem de WhatsApp para o dono de "${nome}" (${nicho} em ${cidade}). Tom parceiro MYN, Apple/premium, CTA para ver a prévia. Mencione: hoje só a criação do site; ${mensal}/mês após 30 dias; dual iFood + site próprio; 10% off no cardápio; cartãozinho; zero taxa por pedido e Pix. Máx. 120 palavras.`,
       follow_up: `Escreva um FOLLOW-UP educado (24h depois) para "${nome}" (${nicho}, ${cidade}) que ainda não respondeu. Relembre a prévia, reforçe carência de 30 dias (hoje só criação; ${mensal} depois), 0% por pedido e dual iFood. Máx. 90 palavras.`,
-      objecao_ifood: `O dono de "${nome}" (${nicho} em ${cidade}) disse que já usa iFood/99Food. Monte a resposta que rebate com economia vs ~27% de comissão, dual (mantém apps + canal próprio WhatsApp/Pix), ${mensal}/mês só após 30 dias, 10% off no cardápio próprio, cartãozinho na sacola e zero taxa por pedido no MyNewStore. Máx. 130 palavras.`,
-      tiktok_script: `Roteiro curto TikTok/Reels (gancho → problema → solução MyNewStore → CTA "QUERO"/WhatsApp) para prospectar "${nome}" ou negócios iguais (${nicho} em ${cidade}). Inclua carência 30 dias (hoje só criação), ${mensal}/mês depois, dual iFood, -10% e renda eterna do parceiro (${comissao}/loja). Formato falado, 45–60s.`,
+      objecao_ifood: `O dono de "${nome}" (${nicho} em ${cidade}) disse que já usa iFood/99Food. Monte a resposta que rebate com economia vs ~27% de comissão, dual (mantém apps + canal próprio WhatsApp/Pix), ${mensal}/mês só após 30 dias, 10% off no cardápio próprio, cartãozinho na sacola e zero taxa por pedido no MYN. Máx. 130 palavras.`,
+      tiktok_script: `Roteiro curto TikTok/Reels (gancho → problema → solução MYN → CTA "QUERO"/WhatsApp) para prospectar "${nome}" ou negócios iguais (${nicho} em ${cidade}). Inclua carência 30 dias (hoje só criação), ${mensal}/mês depois, dual iFood, -10% e renda eterna do parceiro (${comissao}/loja). Formato falado, 45–60s.`,
       operacao_resgate: `Monte o script "Operação Resgate" para "${nome}" (${nicho} em ${cidade}): como tirar pedidos do iFood/99Food para o site próprio com cardápio 10% mais barato, cartãozinho, Pix Asaas e ${mensal}/mês só após 30 dias (hoje só criação). Inclua frases prontas pra WhatsApp e sacola. Máx. 160 palavras.`,
       cartaozinho_10: `Escreva o texto de CARTÃOZINHO impresso (sacola) para "${nome}" (${nicho} em ${cidade}): "Peça pelo WhatsApp e ganhe 10% OFF — mais barato que iFood/99Food". Inclua placeholders [NÚMERO] e [LINK]. Tom direto, 40–70 palavras.`,
       objecao_preco: `O dono de "${nome}" acha ${mensal}/mês caro. Explique que no dia 0 paga só a criação; a mensalidade começa após 30 dias. Compare com 1 mês de comissão de app (~27%), mostre dual iFood + -10% + cartãozinho, e ${comissao}/mês eterno pro parceiro. Máx. 110 palavras.`,
@@ -158,7 +158,7 @@ Foque em quem NÃO tem site (pin verde no Hunter). Cada ativação paga ${comiss
     texto: `Indique parceiros e ganhe ${BONUS_INDICACAO_PCT}% da comissão base = ${bonus} por ativação do indicado (1 nível).
 
 Script:
-“Tô no MyNewStore Partners: crio sites pra comércios locais com IA e recebo ${comissao}/mês eterno por loja ativa. Se entrar com meu convite, eu te ensino o Hunter + Prévia. Topa?”
+“Tô no MYN Partners: crio sites pra comércios locais com IA e recebo ${comissao}/mês eterno por loja ativa. Se entrar com meu convite, eu te ensino o Hunter + Prévia. Topa?”
 
 Link: /parceiros?convite=SEU_CODIGO
 Cookie convite_parceiro atribui o bônus automaticamente.`,
@@ -192,7 +192,7 @@ Feche com o link ?ref= e peça o WhatsApp pra mandar a prévia.`,
     titulo: "Objeção “está caro”",
     resumo: "Compare com marketplace",
     texto: `Resposta:
-“Um mês de comissão do iFood/99 costuma passar de ${mensal}. no MyNewStore você mantém os apps e soma presença própria + WhatsApp/Pix com 0% por pedido. Hoje paga só a criação; a mensalidade ${mensal} começa após 30 dias e cobre hospedagem, suporte e TODAS as atualizações futuras — e eu te ajudo a montar a prévia agora.”
+“Um mês de comissão do iFood/99 costuma passar de ${mensal}. no MYN você mantém os apps e soma presença própria + WhatsApp/Pix com 0% por pedido. Hoje paga só a criação; a mensalidade ${mensal} começa após 30 dias e cobre hospedagem, suporte e TODAS as atualizações futuras — e eu te ajudo a montar a prévia agora.”
 
 Ofereça subdomínio grátis no trial e mostre o simulador de economia.`,
   },
@@ -212,7 +212,7 @@ Anexe de novo /previa/…?ref=CODIGO. Se não responder em 3 dias, mude o ângul
     texto: `Roteiro 40s:
 1) Gancho: “Negócio sem site em 2026?”
 2) Problema: depende só de iFood/Instagram.
-3) Solução: MyNewStore monta prévia em minutos · hoje só criação · ${mensal}/mês após 30 dias (hospedagem + suporte + updates) · dual iFood · -10% · cartãozinho · 0% por pedido.
+3) Solução: MYN monta prévia em minutos · hoje só criação · ${mensal}/mês após 30 dias (hospedagem + suporte + updates) · dual iFood · -10% · cartãozinho · 0% por pedido.
 4) CTA: comenta QUERO / link na bio com ?ref=.
 
 Poste 1 Reels/dia na sua cidade + nicho. Responda QUERO com Prévia Rápida no mesmo dia.`,

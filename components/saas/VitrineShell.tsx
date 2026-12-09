@@ -48,7 +48,7 @@ export type VitrineNavId = "criar" | "painel" | "afiliados";
 
 /** UI chrome must stay relative — never absolute *.vercel.app (DEPLOYMENT_NOT_FOUND). */
 const NAV: { id: VitrineNavId; href: string; label: string }[] = [
-  { id: "criar", href: "/", label: "MyNewStore" },
+  { id: "criar", href: "/", label: "MYN" },
   { id: "painel", href: "/painel", label: "Área do Cliente" },
   { id: "afiliados", href: "/parceiros", label: "Área do Parceiro" },
 ];
@@ -108,7 +108,7 @@ export function VitrineShellHeader({
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           <nav
-            aria-label="Navegação MyNewStore"
+            aria-label="Navegação MYN"
             className="flex items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1"
           >
             {NAV.map((item) => {
@@ -156,7 +156,7 @@ export function VitrineShellFooter() {
           <div className="space-y-2">
             <VitrineLogo size="sm" href="/" />
             <p className="text-[12px] leading-relaxed text-zinc-500">
-              © {year} M Y N E W S T O R E
+              © {year} M Y N
             </p>
             <p className="text-[12px] leading-relaxed text-zinc-500">
               CNPJ 58.581.666/0001-60

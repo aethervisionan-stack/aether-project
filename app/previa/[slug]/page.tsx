@@ -39,7 +39,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const site = await loadPreviaBySlug(slug);
   if (!site) {
-    return { title: "Prévia · MyNewStore" };
+    return { title: "Prévia · MYN" };
   }
   const content = withContentDefaults(site.conteudo_json, {
     cidade: site.cidade,

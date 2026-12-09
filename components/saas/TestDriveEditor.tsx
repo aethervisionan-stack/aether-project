@@ -817,7 +817,7 @@ export function TestDriveEditor({
                           ) : (
                             <span className="inline-flex flex-col items-center gap-1 px-2 text-center text-zinc-500">
                               <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-800">
-                                M Y N E W S T O R E
+                                M Y N
                               </span>
                               <span className="text-[10px] text-zinc-400">
                                 Logo padrão · toque para enviar a sua

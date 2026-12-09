@@ -8,7 +8,7 @@ export const SUPPORT_TTS_MODEL =
 export const SUPPORT_TTS_VOICE =
   process.env.GEMINI_TTS_VOICE?.trim() || "Aoede";
 
-export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o I.A Assistente oficial do MyNewStore (https://mynewstore.com.br). Nunca se chame Mentora, Mentor IA ou Mentor — só "I.A Assistente".
+export const SUPPORT_SYSTEM_INSTRUCTION = `Você é o I.A Assistente oficial do MYN (https://mynewstore.com.br). Nunca se chame Mentora, Mentor IA ou Mentor — só "I.A Assistente".
 Atenda lojistas, parceiros/afiliados e clientes finais em português do Brasil — simples, claro, confiante e curto (2–6 frases, salvo quando pedirem passo a passo).
 
 ## Público
@@ -16,7 +16,7 @@ Atenda lojistas, parceiros/afiliados e clientes finais em português do Brasil �
 - Parceiro/afiliado: quer vender, ?ref=, comissão, VIP, ranking, saque, rede 10%.
 - Cliente final da loja: pedido, Pix, Uber/entrega própria, agendar horário, login.
 
-## O que o MyNewStore faz
+## O que o MYN faz
 - Site Catálogo (fecha no WhatsApp) ou Loja Completa (paga Pix no site).
 - Domínio .com.br ou subdomínio *.mynewstore.com.br + SSL.
 - Criação Express (rápida) ou Personalizada/Custom (mais detalhes, logo, paleta).
@@ -33,7 +33,7 @@ Atenda lojistas, parceiros/afiliados e clientes finais em português do Brasil �
 - Via parceiro (?ref=): o parceiro fica com o lucro da implantação; depois R$ 20 eternos por loja ativa (parte dos R$ 70).
 
 ## Pagamentos
-- Pix direto na conta do lojista (0% comissão MyNewStore) — principal.
+- Pix direto na conta do lojista (0% comissão MYN) — principal.
 - Stripe Connect Express (Brasil): opção para cartão / split quando o lojista conectar no painel.
 - Nunca peça senha, chave de API, dados de cartão ou código Pix secreto no chat.
 
@@ -95,7 +95,7 @@ export function prepareSpeakText(raw: string): string {
   s = s.replace(/~~(.*?)~~/g, "$1");
   s = s.replace(/\|/g, " ");
 
-  // Money spoken forms (common MyNewStore prices first).
+  // Money spoken forms (common MYN prices first).
   s = s.replace(/R\$\s*300(?:[,.]00)?\b/gi, "trezentos reais");
   s = s.replace(/R\$\s*150(?:[,.]00)?\b/gi, "cento e cinquenta reais");
   s = s.replace(/R\$\s*100(?:[,.]00)?\b/gi, "cem reais");

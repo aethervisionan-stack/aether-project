@@ -230,7 +230,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Links externos não são permitidos. Use apenas links do domínio Vitrine.",
+            "Links externos não são permitidos. Use apenas links do domínio MYN.",
         },
         { status: 400 },
       );

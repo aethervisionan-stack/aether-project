@@ -252,7 +252,7 @@ export function StorefrontHero({
                 </h1>
                 {!logoUrl ? (
                   <p className="mt-1 text-[11px] text-white/55">
-                    Sem logo da loja — exibindo M Y N E W S T O R E
+                    Sem logo da loja — exibindo M Y N
                   </p>
                 ) : null}
               </div>

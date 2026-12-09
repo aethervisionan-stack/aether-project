@@ -17,7 +17,7 @@ export function Footer() {
         <div>
           <VitrineLogo size="sm" href="/" inverted />
           <p className="mt-3 max-w-sm text-sm text-muted">
-            © {year} MyNewStore. {t.footer.rights}
+            © {year} MYN. {t.footer.rights}
           </p>
           <TrustBadges className="mt-5" />
         </div>

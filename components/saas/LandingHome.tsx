@@ -110,7 +110,7 @@ export function LandingHome() {
             </h1>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-500 sm:text-[16px]">
               Tenha um site e uma agenda que impressionam na hora. Pedidos e
-              reservas no WhatsApp, Pix direto na sua conta — a marca MyNewStore
+              reservas no WhatsApp, Pix direto na sua conta — a marca MYN
               trabalha para você com uma proposta que vai fazer você faturar
               mais fora dos apps, vamos fazer seu lucro crescer.
             </p>
@@ -156,7 +156,7 @@ export function LandingHome() {
         <div className={`${vt.container} py-10 sm:py-14`}>
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-              Por que MyNewStore
+              Por que MYN
             </p>
             <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
               Tudo que o app promete — sem entregar sua margem
@@ -220,7 +220,7 @@ export function LandingHome() {
 
       {/* 6 · Comparativo (sem preços de ativação) */}
       <section
-        aria-label="Comparativo Apps versus MyNewStore"
+        aria-label="Comparativo Apps versus MYN"
         className="border-b border-zinc-200/70 bg-[#F3F4F6]/80"
       >
         <div className={`${vt.container} py-10 sm:py-12`}>
@@ -229,10 +229,10 @@ export function LandingHome() {
               Comparativo
             </p>
             <h2 className="mt-2 text-[1.35rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.6rem]">
-              Apps comem cerca de 1/3 · MyNewStore fica do seu lado
+              Apps comem cerca de 1/3 · MYN fica do seu lado
             </h2>
             <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
-              Nos apps a comissão sobe com cada pedido. No MyNewStore você fica
+              Nos apps a comissão sobe com cada pedido. No MYN você fica
               com 100% das vendas — e só vê valores na hora de escolher o plano.
             </p>
           </div>

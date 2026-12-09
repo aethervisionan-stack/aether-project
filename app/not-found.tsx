@@ -20,7 +20,7 @@ export default function NotFound() {
           href="/"
           className="mt-8 inline-flex rounded-full bg-[#18181B] px-6 py-3 text-sm font-medium text-white transition hover:bg-black"
         >
-          Voltar para MyNewStore
+          Voltar para MYN
         </Link>
       </div>
     </main>

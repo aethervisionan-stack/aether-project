@@ -614,7 +614,7 @@ export function PainelGerenciarClient() {
           <div className={`${vt.card} mx-auto max-w-md text-center`}>
             <h2 className={vt.title}>Nenhum site vinculado</h2>
             <p className={`mt-2 ${vt.subtitle}`}>
-              Crie seu primeiro site institucional ou loja no MyNewStore — com você
+              Crie seu primeiro site institucional ou loja no MYN — com você
               logado, o projeto entra automaticamente no painel.
             </p>
             <Link href="/criar-loja" className={`mt-6 w-full ${vt.btnDark}`}>
@@ -1029,7 +1029,7 @@ export function PainelGerenciarClient() {
               <p className={`mt-1 ${vt.subtitle}`}>
                 Cadastre sua chave Pix. No checkout o cliente vê o QR Code
                 (BR Code / EMV) e pode copiar o código — 0% de comissão da
-                MyNewStore. Sem chave, os pedidos seguem pelo WhatsApp.
+                MYN. Sem chave, os pedidos seguem pelo WhatsApp.
               </p>
               <p
                 className={`mt-4 rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${

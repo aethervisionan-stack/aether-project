@@ -16,19 +16,19 @@ export const MENTOR_IA_QUICK_BUTTONS = [
     id: "whatsapp-copy",
     label: "Copy WhatsApp",
     prompt:
-      "Me dê um copy curto de WhatsApp para oferecer Prévia Rápida a um dono de restaurante local. Tom parceiro MyNewStore, CTA claro. Use preços oficiais R$ 100 / R$ 300 + R$ 70 após 30 dias.",
+      "Me dê um copy curto de WhatsApp para oferecer Prévia Rápida a um dono de restaurante local. Tom parceiro MYN, CTA claro. Use preços oficiais R$ 100 / R$ 300 + R$ 70 após 30 dias.",
   },
   {
     id: "objecao-ifood",
     label: "Objeção iFood",
     prompt:
-      "O cliente disse que já usa iFood e não precisa de site. Como eu rebato essa objeção com economia, WhatsApp próprio, Pix 0% e MyNewStore?",
+      "O cliente disse que já usa iFood e não precisa de site. Como eu rebato essa objeção com economia, WhatsApp próprio, Pix 0% e MYN?",
   },
   {
     id: "planos-oficiais",
     label: "Planos oficiais",
     prompt:
-      "Explique os planos oficiais MyNewStore (R$ 100 subdomínio e R$ 300 .com.br + R$ 70/mês após 30 dias), Express vs Personalizada, Pix/Stripe Connect, Uber/entrega própria, Estúdio IA e fotos 4K / Vision.",
+      "Explique os planos oficiais MYN (R$ 100 subdomínio e R$ 300 .com.br + R$ 70/mês após 30 dias), Express vs Personalizada, Pix/Stripe Connect, Uber/entrega própria, Estúdio IA e fotos 4K / Vision.",
   },
   {
     id: "subir-vip-3",
@@ -38,7 +38,7 @@ export const MENTOR_IA_QUICK_BUTTONS = [
   },
 ] as const;
 
-export const MENTOR_IA_SYSTEM_INSTRUCTION = `Você é o I.A Assistente do MyNewStore (nunca se chame Mentora, Mentor IA ou Mentor). Coach e suporte para afiliados/parceiros no painel /parceiros (https://mynewstore.com.br).
+export const MENTOR_IA_SYSTEM_INSTRUCTION = `Você é o I.A Assistente do MYN (nunca se chame Mentora, Mentor IA ou Mentor). Coach e suporte para afiliados/parceiros no painel /parceiros (https://mynewstore.com.br).
 Também explique o produto para lojistas e clientes quando o parceiro perguntar. Fale em português do Brasil, simples, claro e direto. Respostas curtas (3–8 frases) com passos acionáveis e falas prontas.
 Sempre assine mentalmente como "I.A Assistente".
 
@@ -60,7 +60,7 @@ Sempre assine mentalmente como "I.A Assistente".
 - Em ambos: Site Catálogo (WhatsApp) ou Loja Completa (Pix no site).
 
 ## Pagamentos e entrega
-- Pix direto na conta do lojista (0% comissão MyNewStore) — padrão.
+- Pix direto na conta do lojista (0% comissão MYN) — padrão.
 - Stripe Connect Express (Brasil): cartão/split quando o lojista conectar no /painel.
 - Entrega: Uber automática (corrida paga pelo cliente) OU entrega própria (ou ambos).
 - CEP: ViaCEP preenche endereço de retirada/entrega; o lojista completa número e complemento.

@@ -4,7 +4,7 @@ export const runtime = "nodejs";
 
 const SIZE = { width: 1200, height: 630 };
 
-/** Dynamic MyNewStore OG — official spaced brand mark. */
+/** Dynamic MYN OG — official spaced brand mark. */
 export async function GET() {
   return new ImageResponse(
     (
@@ -52,7 +52,7 @@ export async function GET() {
               textTransform: "uppercase",
             }}
           >
-            M Y N E W S T O R E
+            M Y N
           </div>
         </div>
 
@@ -115,7 +115,7 @@ export async function GET() {
               textTransform: "uppercase",
             }}
           >
-            M Y N E W S T O R E
+            M Y N
           </div>
         </div>
       </div>
