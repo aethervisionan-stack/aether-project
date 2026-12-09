@@ -28,7 +28,8 @@ export const dynamic = "force-dynamic";
  * POST /api/checkout/loja
  * End-customer store checkout via Stripe Connect Destination Charges.
  * mode=payment, transfer_data.destination = loja.stripe_account_id,
- * application_fee_amount = 0 (100% to merchant). Card + Pix (Pix fallback).
+ * application_fee_amount = uber_fee_cents when Uber delivery (else 0).
+ * Card + Pix (Pix fallback).
  */
 export async function POST(request: Request) {
   try {
