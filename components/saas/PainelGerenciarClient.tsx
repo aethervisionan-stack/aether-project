@@ -1235,11 +1235,11 @@ export function PainelGerenciarClient() {
                         uber.own_delivery_free_threshold || 6000,
                       own_delivery_eta_min: uber.own_delivery_eta_min || 30,
                       own_delivery_eta_max: uber.own_delivery_eta_max || 45,
-                      lalamove_enabled: Boolean(uber.lalamove_enabled),
-                      lalamove_api_key: uber.lalamove_api_key || "",
+                      lalamove_enabled: false,
+                      lalamove_api_key: "",
                       lalamove_api_secret: "",
-                      lalamove_market: uber.lalamove_market || "BR_SAO",
-                      lalamove_configured: Boolean(uber.lalamove_configured),
+                      lalamove_market: "BR_SAO",
+                      lalamove_configured: false,
                       uber_customer_id: "",
                       uber_client_id: "",
                       uber_client_secret: "",
@@ -1266,8 +1266,8 @@ export function PainelGerenciarClient() {
                       uber.own_delivery_free_threshold || 6000,
                     own_delivery_eta_min: uber.own_delivery_eta_min || 30,
                     own_delivery_eta_max: uber.own_delivery_eta_max || 45,
-                    lalamove_enabled: Boolean(uber.lalamove_enabled),
-                    lalamove_market: uber.lalamove_market || "BR_SAO",
+                    lalamove_enabled: false,
+                    lalamove_market: "BR_SAO",
                   };
                   setSites((list) =>
                     list.map((s) => (s.id === next.id ? next : s)),
@@ -1276,12 +1276,7 @@ export function PainelGerenciarClient() {
                 });
               }}
             />
-            <PedidosEntregaPanel
-              siteId={site.id}
-              lalamoveReady={Boolean(
-                content.lalamove_enabled && content.lalamove_configured,
-              )}
-            />
+            <PedidosEntregaPanel siteId={site.id} />
           </>
         ) : null}
 

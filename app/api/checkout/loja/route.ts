@@ -130,15 +130,9 @@ export async function POST(request: Request) {
     )
       .trim()
       .toLowerCase();
-    let delivery_option:
-      | "uber"
-      | "own"
-      | "lalamove"
-      | undefined =
-      rawDeliveryOption === "uber" ||
-      rawDeliveryOption === "own" ||
-      rawDeliveryOption === "lalamove"
-        ? (rawDeliveryOption as "uber" | "own" | "lalamove")
+    let delivery_option: "uber" | "own" | undefined =
+      rawDeliveryOption === "uber" || rawDeliveryOption === "own"
+        ? (rawDeliveryOption as "uber" | "own")
         : undefined;
     if (fulfillment === "delivery" && !delivery_option) {
       if (offersOwnDelivery(store)) {
@@ -194,13 +188,6 @@ export async function POST(request: Request) {
       valorFreteUber = undefined;
       quote_id = undefined;
       quote_expires_at = undefined;
-      uber_fee_cents = undefined;
-      customer_fee_cents = undefined;
-    } else if (fulfillment === "delivery" && delivery_option === "lalamove") {
-      const fee = Math.max(0, Number(body.valorFreteUber ?? body.valorFrete99 ?? 0) || 0);
-      valorFrete99 = fee;
-      valorFreteUber = fee || undefined;
-      // Keep quote_id (Lalamove quotationId) for 1-click dispatch
       uber_fee_cents = undefined;
       customer_fee_cents = undefined;
     }

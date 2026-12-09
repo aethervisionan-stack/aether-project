@@ -1042,38 +1042,11 @@ export function withContentDefaults(
       }
       return Math.max(5, Math.min(240, Math.round(n)));
     })(),
-    lalamove_enabled: (() => {
-      const v = (raw as { lalamove_enabled?: unknown } | null | undefined)
-        ?.lalamove_enabled;
-      return v === true || v === "true" || v === 1;
-    })(),
-    lalamove_api_key: String(
-      (raw as { lalamove_api_key?: unknown } | null | undefined)
-        ?.lalamove_api_key || "",
-    ).trim(),
+    // Lalamove removed — keep schema fields for DB compat, always off.
+    lalamove_enabled: false,
+    lalamove_api_key: "",
     lalamove_api_secret: "",
-    lalamove_market: (() => {
-      const v = String(
-        (raw as { lalamove_market?: unknown } | null | undefined)
-          ?.lalamove_market || "BR_SAO",
-      )
-        .trim()
-        .toUpperCase();
-      return v || "BR_SAO";
-    })(),
-    lalamove_configured: (() => {
-      const flag = (raw as { lalamove_configured?: unknown } | null | undefined)
-        ?.lalamove_configured;
-      if (flag === true || flag === "true" || flag === 1) return true;
-      const key = String(
-        (raw as { lalamove_api_key?: unknown } | null | undefined)
-          ?.lalamove_api_key || "",
-      ).trim();
-      const secret = String(
-        (raw as { lalamove_api_secret?: unknown } | null | undefined)
-          ?.lalamove_api_secret || "",
-      ).trim();
-      return Boolean(key && secret);
-    })(),
+    lalamove_market: "BR_SAO",
+    lalamove_configured: false,
   };
 }

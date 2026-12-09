@@ -4,7 +4,6 @@ import {
   Check,
   Loader2,
   Bike,
-  MapPin,
   Sparkles,
   Truck,
   Store,
@@ -13,7 +12,6 @@ import { useEffect, useState } from "react";
 import { AjudaLabel } from "@/components/saas/AjudaTooltip";
 import { UberPickupAddressFields } from "@/components/saas/UberPickupAddressFields";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
-import { LALAMOVE_MARKETS } from "@/lib/saas/lalamove-markets";
 import type { ConteudoSite } from "@/lib/saas/types";
 import type { OwnDeliveryFeeType } from "@/lib/saas/flexible-delivery";
 import { formatBRL } from "@/lib/saas/commerce";
@@ -33,16 +31,10 @@ type DeliveryPublic = {
   own_delivery_free_threshold?: number;
   own_delivery_eta_min?: number;
   own_delivery_eta_max?: number;
-  lalamove_enabled?: boolean;
-  lalamove_api_key?: string;
-  lalamove_api_secret?: string;
-  lalamove_market?: string;
-  lalamove_configured?: boolean;
   can_offer_freight?: boolean;
   offers_uber?: boolean;
   offers_own?: boolean;
   offers_pickup?: boolean;
-  offers_lalamove?: boolean;
   uber_direct_coming_soon?: boolean;
 };
 
@@ -65,9 +57,6 @@ export function UberDirectSettingsPanel({
   const [pickupEnabled, setPickupEnabled] = useState(
     content.pickup_enabled !== false,
   );
-  const [lalamoveEnabled, setLalamoveEnabled] = useState(
-    Boolean(content.lalamove_enabled),
-  );
   const [ownFeeType, setOwnFeeType] = useState<OwnDeliveryFeeType>(
     content.own_delivery_fee_type || "fixed",
   );
@@ -89,15 +78,6 @@ export function UberDirectSettingsPanel({
   const [pickupName, setPickupName] = useState(
     content.uber_pickup_name || storeName || "",
   );
-  const [lalamoveKey, setLalamoveKey] = useState(
-    content.lalamove_api_key || "",
-  );
-  const [lalamoveSecret, setLalamoveSecret] = useState(
-    content.lalamove_configured ? "••••••••••••" : "",
-  );
-  const [lalamoveMarket, setLalamoveMarket] = useState(
-    content.lalamove_market || "BR_SAO",
-  );
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +85,6 @@ export function UberDirectSettingsPanel({
   useEffect(() => {
     setOwnEnabled(content.own_delivery_enabled !== false);
     setPickupEnabled(content.pickup_enabled !== false);
-    setLalamoveEnabled(Boolean(content.lalamove_enabled));
     setOwnFeeType(content.own_delivery_fee_type || "fixed");
     setOwnFeeCents(content.own_delivery_fixed_fee || 600);
     setFreeThresholdCents(content.own_delivery_free_threshold || 6000);
@@ -116,9 +95,6 @@ export function UberDirectSettingsPanel({
     );
     setPickupPhone(content.uber_pickup_phone || content.owner_phone || "");
     setPickupName(content.uber_pickup_name || storeName || "");
-    setLalamoveKey(content.lalamove_api_key || "");
-    setLalamoveSecret(content.lalamove_configured ? "••••••••••••" : "");
-    setLalamoveMarket(content.lalamove_market || "BR_SAO");
   }, [content, storeName]);
 
   async function save() {
@@ -126,17 +102,12 @@ export function UberDirectSettingsPanel({
     setError(null);
     setMessage(null);
     if (
-      (ownEnabled || pickupEnabled || lalamoveEnabled) &&
+      (ownEnabled || pickupEnabled) &&
       (!pickupComplete || !pickupAddress.trim())
     ) {
       setError(
         "Preencha o endereço completo da loja (CEP, rua, número, bairro, cidade, UF) e o telefone.",
       );
-      setSaving(false);
-      return;
-    }
-    if (lalamoveEnabled && !lalamoveKey.trim()) {
-      setError("Informe a API Key da Lalamove para ativar a integração.");
       setSaving(false);
       return;
     }
@@ -149,7 +120,6 @@ export function UberDirectSettingsPanel({
           siteId,
           own_delivery_enabled: ownEnabled,
           pickup_enabled: pickupEnabled,
-          lalamove_enabled: lalamoveEnabled,
           own_delivery_fee_type: ownFeeType,
           own_delivery_fixed_fee: Math.max(0, Math.round(ownFeeCents)),
           own_delivery_free_threshold: Math.max(
@@ -159,9 +129,6 @@ export function UberDirectSettingsPanel({
           own_delivery_eta_min: Math.max(5, Math.round(etaMin)),
           own_delivery_eta_max: Math.max(5, Math.round(etaMax)),
           own_delivery_estimated_minutes: Math.max(5, Math.round(etaMax)),
-          lalamove_api_key: lalamoveKey.trim(),
-          lalamove_api_secret: lalamoveSecret.trim(),
-          lalamove_market: lalamoveMarket,
           uber_pickup_address: pickupAddress.trim(),
           uber_pickup_phone: pickupPhone.trim(),
           uber_pickup_name: pickupName.trim() || storeName || "",
@@ -180,12 +147,10 @@ export function UberDirectSettingsPanel({
       }
       if (data.uber) {
         onSaved?.(data.uber);
-        if (data.uber.lalamove_api_key) setLalamoveKey(data.uber.lalamove_api_key);
-        if (data.uber.lalamove_configured) setLalamoveSecret("••••••••••••");
       }
       setMessage(
         data.warning ||
-          "Logística salva. Métodos ativos: motoboy, retirada e Lalamove (quando configurado). Uber Direct em breve.",
+          "Logística salva. Métodos ativos: Entrega Própria e Retirada. 99 Entregas e Uber Direct em breve.",
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao salvar");
@@ -206,14 +171,13 @@ export function UberDirectSettingsPanel({
             Logística & Entrega
           </h2>
           <p className="mt-1 max-w-xl text-[13px] text-zinc-500">
-            Ative os métodos que sua loja usa hoje. Uber Direct entra
-            automaticamente quando a homologação for liberada na assinatura.
+            Ative Entrega Própria e Retirada. Entregas automáticas parceiras
+            entram quando a homologação for liberada na assinatura.
           </p>
         </div>
       </div>
 
       <div className="mt-5 grid gap-3 lg:grid-cols-2">
-        {/* 1 · Entrega própria */}
         <div
           className={`rounded-2xl border p-4 ${
             ownEnabled
@@ -325,14 +289,14 @@ export function UberDirectSettingsPanel({
                   className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
                 />
                 <span className="mt-1 block text-[11px] text-zinc-400">
-                  Cliente vê ~{Math.min(etaMin, etaMax)}–{Math.max(etaMin, etaMax)} min
+                  Cliente vê ~{Math.min(etaMin, etaMax)}–{Math.max(etaMin, etaMax)}{" "}
+                  min
                 </span>
               </label>
             </div>
           ) : null}
         </div>
 
-        {/* 2 · Retirada */}
         <div
           className={`rounded-2xl border p-4 ${
             pickupEnabled
@@ -367,120 +331,45 @@ export function UberDirectSettingsPanel({
             hora da retirada.
           </p>
         </div>
+      </div>
 
-        {/* 3 · Lalamove */}
-        <div
-          className={`rounded-2xl border p-4 ${
-            lalamoveEnabled
-              ? "border-zinc-900 bg-zinc-50 ring-1 ring-zinc-900"
-              : "border-zinc-200 bg-white"
-          }`}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <MapPin className="size-5 text-zinc-800" strokeWidth={1.5} aria-hidden />
-              <div>
-                <p className="text-[14px] font-semibold text-zinc-900">
-                  Lalamove — conta própria
-                </p>
-                <span className="mt-0.5 inline-block rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                  Ativo agora
-                </span>
-              </div>
-            </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-zinc-600">
-              <input
-                type="checkbox"
-                checked={lalamoveEnabled}
-                onChange={(e) => setLalamoveEnabled(e.target.checked)}
-                className="size-4 rounded border-zinc-300"
-              />
-              Ativar
-            </label>
-          </div>
-          <p className="mt-3 text-[12px] leading-snug text-zinc-500">
-            Use sua API Key e Secret do Partner Portal. Cotação real no
-            checkout e despacho com 1 clique nos pedidos.
-          </p>
-          {lalamoveEnabled ? (
-            <div className="mt-4 grid gap-3">
-              <label className="block text-[12px] font-medium text-zinc-600">
-                API Key
-                <input
-                  value={lalamoveKey}
-                  onChange={(e) => setLalamoveKey(e.target.value)}
-                  placeholder="pk_test_… ou pk_prod_…"
-                  autoComplete="off"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 font-mono text-[13px]"
-                />
-              </label>
-              <label className="block text-[12px] font-medium text-zinc-600">
-                API Secret
-                <input
-                  type="password"
-                  value={lalamoveSecret}
-                  onChange={(e) => setLalamoveSecret(e.target.value)}
-                  placeholder="sk_test_… ou sk_prod_…"
-                  autoComplete="new-password"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 font-mono text-[13px]"
-                />
-                <span className="mt-1 block text-[11px] text-zinc-400">
-                  Salvo criptografado. Nunca aparece em logs.
-                </span>
-              </label>
-              <label className="block text-[12px] font-medium text-zinc-600">
-                Mercado / cidade
-                <select
-                  value={lalamoveMarket}
-                  onChange={(e) => setLalamoveMarket(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
-                >
-                  {LALAMOVE_MARKETS.map((m) => (
-                    <option key={m.code} value={m.code}>
-                      {m.label} ({m.code})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          ) : null}
-        </div>
-
-        {/* 4 · Uber Direct Em breve */}
-        <div
-          aria-disabled
-          className="cursor-not-allowed rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/80 p-4 opacity-80"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="size-5 text-zinc-500" strokeWidth={1.5} aria-hidden />
-              <div>
-                <p className="text-[14px] font-semibold text-zinc-700">
-                  Uber Direct
-                </p>
-                <span className="mt-0.5 inline-block rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-                  Em breve (Homologação)
-                </span>
-              </div>
+      <div
+        aria-disabled
+        className="relative mt-3 cursor-not-allowed overflow-hidden rounded-2xl border border-zinc-200/90 bg-gradient-to-br from-zinc-50 via-white to-zinc-100/80 p-5 opacity-95"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-900/90 text-white">
+              <Sparkles className="size-5" strokeWidth={1.5} aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[14px] font-semibold tracking-tight text-zinc-800 sm:text-[15px]">
+                Entregas Automáticas Parceiras: 99 Entregas & Uber Direct (Em
+                Breve)
+              </p>
+              <span className="mt-1.5 inline-block rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 ring-1 ring-amber-200/70">
+                Em breve
+              </span>
             </div>
           </div>
-          <p className="mt-3 text-[12px] leading-snug text-zinc-500">
-            Desbloqueia grátis via atualização automática da assinatura quando
-            os escopos de produção forem liberados. Sem ação manual no painel.
-          </p>
-          <button
-            type="button"
-            disabled
-            className="mt-4 inline-flex h-9 cursor-not-allowed items-center rounded-xl border border-zinc-200 bg-white px-3 text-[12px] font-medium text-zinc-400"
-          >
-            Indisponível no momento
-          </button>
         </div>
+        <p className="mt-3 max-w-2xl text-[12px] leading-relaxed text-zinc-500 sm:text-[13px]">
+          Em homologação junto às parceiras. Incluso na mensalidade de R$70/mês
+          — libera automaticamente na assinatura, sem custo extra nem
+          configuração manual no painel.
+        </p>
+        <button
+          type="button"
+          disabled
+          className="mt-4 inline-flex h-9 cursor-not-allowed items-center rounded-xl border border-zinc-200 bg-white/80 px-3 text-[12px] font-medium text-zinc-400"
+        >
+          Indisponível no momento
+        </button>
       </div>
 
       <div className="mt-5 space-y-3">
         <p className="text-[12px] font-medium text-zinc-700">
-          Endereço da loja (retirada / Lalamove / motoboy)
+          Endereço da loja (retirada / entrega própria)
         </p>
         <label className="block text-[12px] font-medium text-zinc-600">
           Nome da loja para o entregador

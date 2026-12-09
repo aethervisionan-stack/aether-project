@@ -1,5 +1,4 @@
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
-import { maskSecret } from "@/lib/saas/crypto-secret";
 import {
   getOwnDeliveryEstimatedMinutes,
   getOwnDeliveryEtaMax,
@@ -8,7 +7,6 @@ import {
   getOwnDeliveryFreeThresholdCents,
   isOwnDeliveryEnabled,
   isPickupEnabled,
-  offersLalamoveDelivery,
   offersOwnDelivery,
   offersUberDelivery,
   resolveDeliveryMode,
@@ -30,13 +28,6 @@ import {
   type UberFeeMarginType,
   type UberFeeMode,
 } from "@/services/uberDirect";
-import {
-  isLalamoveConfigured,
-  resolveLalamoveApiKey,
-  resolveLalamoveMarket,
-  storeFromSiteRow as lalamoveStoreFromRow,
-  type LalamoveStore,
-} from "@/services/lalamove";
 
 export type UberPublicFields = {
   uber_direct_enabled: boolean;
@@ -63,46 +54,18 @@ export type UberPublicFields = {
   own_delivery_free_threshold: number;
   own_delivery_eta_min: number;
   own_delivery_eta_max: number;
-  lalamove_enabled: boolean;
-  lalamove_api_key: string;
-  lalamove_api_secret: string;
-  lalamove_market: string;
-  lalamove_configured: boolean;
   offers_uber: boolean;
   offers_own: boolean;
   offers_pickup: boolean;
-  offers_lalamove: boolean;
-  /** Uber Direct homologação — UI badge Em breve */
+  /** Partner automations (99 / Uber Direct) — UI badge Em breve */
   uber_direct_coming_soon: true;
 };
-
-function asLalamoveStore(store: UberDirectStore): LalamoveStore {
-  return lalamoveStoreFromRow({
-    id: store.id,
-    nome_empresa: store.nome_empresa,
-    lalamove_enabled: (store as { lalamove_enabled?: boolean | null })
-      .lalamove_enabled,
-    lalamove_api_key: (store as { lalamove_api_key?: string | null })
-      .lalamove_api_key,
-    lalamove_api_secret: (store as { lalamove_api_secret?: string | null })
-      .lalamove_api_secret,
-    lalamove_market: (store as { lalamove_market?: string | null })
-      .lalamove_market,
-    uber_pickup_address: store.uber_pickup_address,
-    uber_pickup_phone: store.uber_pickup_phone,
-    uber_pickup_name: store.uber_pickup_name,
-    conteudo_json: store.conteudo_json,
-  });
-}
 
 /** Strip secrets — central model never returns API keys to the browser. */
 export function publicUberFieldsFromStore(
   store: UberDirectStore,
 ): UberPublicFields {
   const mode = resolveDeliveryMode(store);
-  const lalamove = asLalamoveStore(store);
-  const configured = isLalamoveConfigured(lalamove);
-  const apiKey = resolveLalamoveApiKey(lalamove);
   return {
     uber_direct_enabled: isUberDirectEnabled(store) || offersUberDelivery(store),
     uber_direct_mode: resolveUberDirectMode(store),
@@ -127,15 +90,9 @@ export function publicUberFieldsFromStore(
     own_delivery_free_threshold: getOwnDeliveryFreeThresholdCents(store),
     own_delivery_eta_min: getOwnDeliveryEtaMin(store),
     own_delivery_eta_max: getOwnDeliveryEtaMax(store),
-    lalamove_enabled: offersLalamoveDelivery(store),
-    lalamove_api_key: apiKey ? maskSecret(apiKey) : "",
-    lalamove_api_secret: configured ? "••••••••••••" : "",
-    lalamove_market: resolveLalamoveMarket(lalamove),
-    lalamove_configured: configured,
     offers_uber: offersUberDelivery(store),
     offers_own: offersOwnDelivery(store),
     offers_pickup: isPickupEnabled(store),
-    offers_lalamove: offersLalamoveDelivery(store),
     uber_direct_coming_soon: true,
   };
 }
@@ -168,11 +125,11 @@ export function mergeUberIntoConteudo(
     own_delivery_free_threshold: pub.own_delivery_free_threshold,
     own_delivery_eta_min: pub.own_delivery_eta_min,
     own_delivery_eta_max: pub.own_delivery_eta_max,
-    lalamove_enabled: pub.lalamove_enabled,
-    lalamove_api_key: pub.lalamove_api_key,
+    lalamove_enabled: false,
+    lalamove_api_key: "",
     lalamove_api_secret: "",
-    lalamove_market: pub.lalamove_market,
-    lalamove_configured: pub.lalamove_configured,
+    lalamove_market: "BR_SAO",
+    lalamove_configured: false,
   };
 }
 
@@ -185,10 +142,6 @@ export function siteRecordWithUber(row: Record<string, unknown>): SiteRecord {
     } as ConteudoSite,
     {
       ...store,
-      lalamove_enabled: row.lalamove_enabled as boolean | null | undefined,
-      lalamove_api_key: row.lalamove_api_key as string | null | undefined,
-      lalamove_api_secret: row.lalamove_api_secret as string | null | undefined,
-      lalamove_market: row.lalamove_market as string | null | undefined,
       own_delivery_enabled: row.own_delivery_enabled as
         | boolean
         | null
@@ -247,10 +200,10 @@ export function siteRecordWithUber(row: Record<string, unknown>): SiteRecord {
     own_delivery_free_threshold: pub.own_delivery_free_threshold,
     own_delivery_eta_min: pub.own_delivery_eta_min,
     own_delivery_eta_max: pub.own_delivery_eta_max,
-    lalamove_enabled: pub.lalamove_enabled,
-    lalamove_api_key: pub.lalamove_api_key || null,
+    lalamove_enabled: false,
+    lalamove_api_key: null,
     lalamove_api_secret: null,
-    lalamove_market: pub.lalamove_market,
+    lalamove_market: "BR_SAO",
     conteudo_json: content,
   };
 }

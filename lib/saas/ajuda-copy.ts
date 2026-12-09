@@ -13,7 +13,7 @@ export const AJUDA = {
   entrega99:
     "Entrega Automática via Uber: o cliente paga a corrida na finalização e o entregador busca na sua loja. Ou use Entrega Própria com sua equipe.",
   uberDirect:
-    "Ative entrega própria (taxa fixa + frete grátis), retirada no balcão e Lalamove com sua API. Uber Direct em breve (homologação). Informe o endereço da loja (CEP) e o telefone/WhatsApp.",
+    "Ative entrega própria (taxa fixa + frete grátis) e retirada no balcão. 99 Entregas e Uber Direct em breve (homologação), inclusos na mensalidade de R$70/mês. Informe o endereço da loja (CEP) e o telefone/WhatsApp.",
   tempoEntregaPropria:
     "Quanto tempo, em média, sua equipe demora para entregar depois que o pedido é confirmado. Ex.: 40 minutos.",
   paletaConversao:

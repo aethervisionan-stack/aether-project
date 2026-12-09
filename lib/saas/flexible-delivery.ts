@@ -1,11 +1,11 @@
 /**
  * Entrega Inteligente Flexível — delivery mode helpers (store + checkout).
- * Launch methods: own (motoboy), pickup, Lalamove BYOA; Uber Direct Em breve.
+ * Active: own (motoboy) + pickup. Partner automations (99 / Uber Direct) Em breve.
  */
 
 export type StoreDeliveryMode = "uber_auto" | "own_delivery" | "both";
 export type OwnDeliveryFeeType = "fixed" | "by_neighborhood" | "free";
-export type CheckoutDeliveryOption = "uber" | "own" | "lalamove";
+export type CheckoutDeliveryOption = "uber" | "own";
 
 export type FlexibleDeliveryStore = {
   delivery_mode?: StoreDeliveryMode | string | null;
@@ -18,10 +18,6 @@ export type FlexibleDeliveryStore = {
   own_delivery_free_threshold?: number | string | null;
   own_delivery_eta_min?: number | string | null;
   own_delivery_eta_max?: number | string | null;
-  lalamove_enabled?: boolean | null;
-  lalamove_api_key?: string | null;
-  lalamove_api_secret?: string | null;
-  lalamove_market?: string | null;
   uber_pickup_address?: string | null;
   uber_pickup_phone?: string | null;
   conteudo_json?: Record<string, unknown> | null;
@@ -152,25 +148,6 @@ export function isPickupEnabled(store: FlexibleDeliveryStore): boolean {
   return true;
 }
 
-export function isLalamoveConfigured(store: FlexibleDeliveryStore): boolean {
-  const key =
-    str(store.lalamove_api_key) || fromContent(store, "lalamove_api_key");
-  const secret =
-    str(store.lalamove_api_secret) ||
-    fromContent(store, "lalamove_api_secret");
-  const configuredFlag = fromContent(store, "lalamove_configured");
-  if (configuredFlag === "true" || configuredFlag === "1") return true;
-  return Boolean(key && secret);
-}
-
-export function offersLalamoveDelivery(store: FlexibleDeliveryStore): boolean {
-  const enabled = boolFrom(
-    store.lalamove_enabled,
-    fromContent(store, "lalamove_enabled"),
-    false,
-  );
-  return enabled && isLalamoveConfigured(store);
-}
 
 export function resolveOwnDeliveryFeeType(
   store: FlexibleDeliveryStore,
@@ -288,7 +265,6 @@ export function previewFlexibleDeliveryDefaults(): {
   own_delivery_free_threshold: number;
   own_delivery_eta_min: number;
   own_delivery_eta_max: number;
-  lalamove_enabled: false;
 } {
   return {
     delivery_mode: "own_delivery",
@@ -302,7 +278,6 @@ export function previewFlexibleDeliveryDefaults(): {
     own_delivery_free_threshold: DEFAULT_FREE_THRESHOLD_CENTS,
     own_delivery_eta_min: DEFAULT_ETA_MIN,
     own_delivery_eta_max: DEFAULT_ETA_MAX,
-    lalamove_enabled: false,
   };
 }
 
@@ -316,6 +291,5 @@ export function checkoutDeliveryOptionLabel(
   option: CheckoutDeliveryOption,
 ): string {
   if (option === "uber") return "Entrega Automática via Uber";
-  if (option === "lalamove") return "Lalamove";
   return "Entrega da loja";
 }

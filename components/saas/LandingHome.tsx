@@ -312,7 +312,7 @@ export function LandingHome() {
               {(
                 [
                   {
-                    text: "Entrega própria com taxa fixa, retirada na loja e integração Lalamove (Uber Direct em breve)",
+                    text: "Entrega própria com taxa fixa e retirada na loja (Entregas automáticas 99 e Uber Direct em breve)",
                     highlight: true,
                   },
                   {
@@ -389,7 +389,7 @@ export function LandingHome() {
               {(
                 [
                   {
-                    text: "Entrega própria com taxa fixa, retirada na loja e integração Lalamove (Uber Direct em breve)",
+                    text: "Entrega própria com taxa fixa e retirada na loja (Entregas automáticas 99 e Uber Direct em breve)",
                     highlight: true,
                   },
                   {

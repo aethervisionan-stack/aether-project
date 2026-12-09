@@ -3,12 +3,6 @@ import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
-import {
-  encryptSecret,
-  isMaskedSecretPlaceholder,
-  maskSecret,
-} from "@/lib/saas/crypto-secret";
-import { parseLalamoveMarket } from "@/lib/saas/lalamove-markets";
 import { publicUberFieldsFromStore } from "@/lib/saas/uber-direct-public";
 import {
   parseDeliveryMode,
@@ -192,11 +186,7 @@ export async function POST(request: Request) {
       body.force_uber_off !== false;
 
     let deliveryMode: StoreDeliveryMode | null = null;
-    if (
-      body.own_delivery_enabled != null ||
-      body.pickup_enabled != null ||
-      body.lalamove_enabled != null
-    ) {
+    if (body.own_delivery_enabled != null || body.pickup_enabled != null) {
       deliveryMode = syncDeliveryModeFromToggles({
         ownEnabled: ownDeliveryEnabled,
         uberEnabled: false,
@@ -280,42 +270,6 @@ export async function POST(request: Request) {
       ),
     );
 
-    const lalamoveEnabled = readBool("lalamove_enabled", false);
-    const lalamoveMarket = parseLalamoveMarket(
-      body.lalamove_market ??
-        currentRow.lalamove_market ??
-        currentContent.lalamove_market ??
-        "BR_SAO",
-    );
-    const incomingKey = String(body.lalamove_api_key ?? "").trim();
-    const incomingSecret = String(body.lalamove_api_secret ?? "").trim();
-    const existingKey = String(
-      currentRow.lalamove_api_key || currentContent.lalamove_api_key || "",
-    ).trim();
-    const existingSecret = String(
-      currentRow.lalamove_api_secret ||
-        currentContent.lalamove_api_secret ||
-        "",
-    ).trim();
-    const lalamoveApiKey =
-      !incomingKey || isMaskedSecretPlaceholder(incomingKey)
-        ? existingKey
-        : incomingKey;
-    let lalamoveApiSecret = existingSecret;
-    if (incomingSecret && !isMaskedSecretPlaceholder(incomingSecret)) {
-      lalamoveApiSecret = encryptSecret(incomingSecret);
-    }
-    const lalamoveConfigured = Boolean(lalamoveApiKey && lalamoveApiSecret);
-    if (lalamoveEnabled && !lalamoveConfigured) {
-      return NextResponse.json(
-        {
-          error:
-            "Para ativar Lalamove, informe API Key e API Secret da sua conta.",
-        },
-        { status: 400 },
-      );
-    }
-
     const pickupAddress = String(
       body.uber_pickup_address ??
         body.pickup_address ??
@@ -338,7 +292,7 @@ export async function POST(request: Request) {
     ).trim();
 
     if (
-      (pickupEnabled || lalamoveEnabled || ownDeliveryEnabled) &&
+      (pickupEnabled || ownDeliveryEnabled) &&
       !pickupAddress
     ) {
       return NextResponse.json(
@@ -379,11 +333,11 @@ export async function POST(request: Request) {
       own_delivery_free_threshold: freeThresholdCents,
       own_delivery_eta_min: etaMin,
       own_delivery_eta_max: etaMax,
-      lalamove_enabled: lalamoveEnabled && lalamoveConfigured,
-      lalamove_api_key: lalamoveApiKey ? maskSecret(lalamoveApiKey) : "",
+      lalamove_enabled: false,
+      lalamove_api_key: "",
       lalamove_api_secret: "",
-      lalamove_market: lalamoveMarket,
-      lalamove_configured: lalamoveConfigured,
+      lalamove_market: "BR_SAO",
+      lalamove_configured: false,
       uber_direct_enabled: enabled,
       uber_direct_mode: mode,
       uber_pickup_address: pickupAddress,
@@ -405,10 +359,7 @@ export async function POST(request: Request) {
       own_delivery_free_threshold: freeThresholdCents,
       own_delivery_eta_min: etaMin,
       own_delivery_eta_max: etaMax,
-      lalamove_enabled: lalamoveEnabled && lalamoveConfigured,
-      lalamove_api_key: lalamoveApiKey || null,
-      lalamove_api_secret: lalamoveApiSecret || null,
-      lalamove_market: lalamoveMarket,
+      lalamove_enabled: false,
       uber_direct_enabled: enabled,
       uber_direct_mode: mode,
       uber_pickup_address: pickupAddress || null,

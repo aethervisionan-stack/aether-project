@@ -3822,7 +3822,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
                     R$ 100 / R$ 300 + R$ 70 após 30 dias · 0% por pedido · Pix ·
-                    Uber ou entrega própria. Scripts prontos na aba{" "}
+                    Entrega própria com taxa fixa e retirada na loja (Entregas
+                    automáticas 99 e Uber Direct em breve). Scripts prontos na
+                    aba{" "}
                     <button
                       type="button"
                       onClick={() => goSection("treinamento")}
@@ -5355,7 +5357,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
                     Módulos 1–5 · Scripts 1–6 prontos · Planos R$ 100 / R$ 300 + R$
-                    70 após 30 dias · 0% por pedido · Pix · Uber ou entrega própria
+                    70 após 30 dias · 0% por pedido · Pix · Entrega própria com
+                    taxa fixa e retirada na loja (Entregas automáticas 99 e Uber
+                    Direct em breve)
                   </p>
                   <p className="mt-2 text-[12px] text-zinc-500">
                     Estúdio IA (gerar copy com Gemini) fica na aba{" "}

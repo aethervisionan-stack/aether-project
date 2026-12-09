@@ -1164,10 +1164,7 @@ export function storeFromSiteRow(
         : conteudo.own_delivery_eta_max != null
           ? Number(conteudo.own_delivery_eta_max)
           : 45,
-    lalamove_enabled:
-      row.lalamove_enabled === true || row.lalamove_enabled === false
-        ? Boolean(row.lalamove_enabled)
-        : conteudo.lalamove_enabled === true,
+    lalamove_enabled: false,
     lalamove_api_key:
       str(row.lalamove_api_key) || str(conteudo.lalamove_api_key) || null,
     lalamove_api_secret:
