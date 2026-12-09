@@ -252,8 +252,9 @@ export function KitCriativosParceiros() {
           Kit de Vídeos & Criativos Prontos
         </h2>
         <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-          6 demos (Brava, Bella, Kuro, Roxo, Atelier, Vibe) · Reels verticais
-          1080×1920 com 4 cenas cinematográficas + CTA{" "}
+          6 demos (Brava, Bella, Kuro, Roxo, Atelier, Vibe) · Reels 1080×1920 com
+          mockup de celular realista (moldura, status bar, safe area e vitrine
+          dentro da tela) + CTA{" "}
           <a
             href={KIT_CTA_URL}
             target="_blank"
@@ -262,8 +263,7 @@ export function KitCriativosParceiros() {
           >
             mynewstore.com.br
           </a>{" "}
-          (link da bio) · fotos PNG 1080×1350 e 1080×1920 · Canvas + MediaRecorder
-          com <code className="text-[12px]">crossOrigin=&quot;anonymous&quot;</code>.
+          / link da bio · fotos PNG 1080×1350 e 1080×1920.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button
@@ -399,8 +399,8 @@ export function KitCriativosParceiros() {
             style={{ aspectRatio: "9 / 16" }}
           />
           <p className="mt-3 text-[12px] leading-relaxed text-zinc-500">
-            4 cenas + CTA link da bio. Export usa MediaRecorder (WebM/MP4) com
-            imagens Unsplash/logo em CORS anonymous.
+            Prévia no celular: 4 cenas da loja na tela + CTA mynewstore.com.br /
+            link da bio no final.
           </p>
         </aside>
       </div>

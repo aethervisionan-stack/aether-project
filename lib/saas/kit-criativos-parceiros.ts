@@ -1,5 +1,6 @@
 /**
  * Kit de Vídeos & Criativos Prontos — demos Brava/Bella/Kuro/Roxo/Atelier/Vibe.
+ * Mockup de celular realista (moldura + status bar + vitrine na tela).
  * Usado no portal /parceiros (Canvas + MediaRecorder) e no export Desktop.
  */
 
