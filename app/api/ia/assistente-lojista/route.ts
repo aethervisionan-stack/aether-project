@@ -1,15 +1,17 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import { checkRateLimit, enforceIpRateLimit } from "@/lib/rate-limit";
+import { normalizeWhatsappDigits } from "@/lib/saas/access-code";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { listSiteOrdersBySiteId, type SiteOrder } from "@/lib/saas/site-orders";
 import { officialCustomerStoreUrl } from "@/lib/saas/storefront-public";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
-import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
+import { withContentDefaults, type ConteudoSite, type EstiloSite } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
 const MODEL = "gemini-2.5-flash";
@@ -41,102 +43,256 @@ function confirmed(order: SiteOrder): boolean {
   return order.pagamento_confirmado === true || order.status === "paid";
 }
 
-function payLabel(method: string): string {
-  if (method === "card") return "cartão";
-  if (method === "pix") return "Pix";
-  if (method === "on_delivery") return "WhatsApp";
-  return "link";
-}
+const TZ = "America/Sao_Paulo";
 
-type StoreFacts = {
-  nome: string;
-  link: string;
-  vendasHoje: number;
-  faturamentoHoje: number;
-  faturamentoMes: number;
-  economiaApps: number;
-  recompra: number;
-  stripe: string;
-  pedidos: string;
+type LiveSnapshot = {
+  consultadoEm: string;
+  fuso: typeof TZ;
+  loja: {
+    nome: string;
+    status: "aberta" | "fechada";
+    linkOficial: string;
+    pixConfigurado: boolean;
+    chavePix: string;
+    stripeConnectEnabled: boolean;
+    recebimento: string;
+  };
+  hoje: {
+    pedidosPagos: number;
+    faturamentoBruto: number;
+    faturamentoBrutoFormatado: string;
+  };
+  mes: {
+    pedidosPagos: number;
+    faturamentoBruto: number;
+    faturamentoBrutoFormatado: string;
+    ticketMedio: number;
+    ticketMedioFormatado: string;
+  };
+  economiaEstimadaApps: {
+    percentual: 27;
+    valor: number;
+    valorFormatado: string;
+    explicacao: string;
+  };
+  operacao: { novo: number; em_preparo: number; em_entrega: number };
+  itensMaisVendidos: { nome: string; quantidade: number }[];
+  clientesRecentes: { nome: string; telefone: string; ultimoPedidoEm: string }[];
+  clientesSumidos: {
+    nome: string;
+    telefone: string;
+    ultimoPedidoEm: string;
+    diasSemPedir: number;
+  }[];
 };
 
-function factsFromOrders(
+function dayKey(iso: string): string {
+  const time = new Date(iso).getTime();
+  if (!Number.isFinite(time)) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(time));
+}
+
+function dayNumber(key: string): number {
+  const [year, month, day] = key.split("-").map(Number);
+  if (!year || !month || !day) return 0;
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+function operationBucket(
+  order: SiteOrder,
+): "novo" | "em_preparo" | "em_entrega" | "concluido" | "fora" {
+  if (!confirmed(order)) return "fora";
+  const fs = String(order.fulfillment_status || order.fila_status || "").toLowerCase();
+  const fila = String(order.fila_status || "").toLowerCase();
+  if (
+    ["delivered", "concluido", "concluidos", "done"].includes(fs) ||
+    ["delivered", "concluido", "concluidos", "done"].includes(fila)
+  ) {
+    return "concluido";
+  }
+  if (["preparing", "em_preparo", "preparo"].includes(fs)) return "em_preparo";
+  if (
+    [
+      "out_for_delivery",
+      "uber_dispatched",
+      "em_entrega",
+      "awaiting_own_delivery",
+      "retirada",
+      "ready",
+      "em_rota",
+    ].includes(fs)
+  ) {
+    return "em_entrega";
+  }
+  return "novo";
+}
+
+function buildLiveSnapshot(
   nome: string,
   link: string,
-  stripe: string,
+  aberta: boolean,
+  chavePix: string,
+  stripeOn: boolean,
+  recebimento: string,
   orders: SiteOrder[],
-): StoreFacts {
-  const now = new Date();
-  const startDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const startMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+): LiveSnapshot {
+  const nowIso = new Date().toISOString();
+  const today = dayKey(nowIso);
+  const month = today.slice(0, 7);
   const paid = orders.filter(confirmed);
   let vendasHoje = 0;
   let faturamentoHoje = 0;
+  let vendasMes = 0;
   let faturamentoMes = 0;
-  const phones = new Map<string, number>();
+  const operacao = { novo: 0, em_preparo: 0, em_entrega: 0 };
+  const itens = new Map<string, number>();
+  const clientes = new Map<
+    string,
+    { nome: string; telefone: string; ultimo: string }
+  >();
+
+  for (const order of orders) {
+    const bucket = operationBucket(order);
+    if (bucket === "novo" || bucket === "em_preparo" || bucket === "em_entrega") {
+      operacao[bucket] += 1;
+    }
+  }
+
   for (const order of paid) {
-    const t = new Date(order.createdAt).getTime();
-    if (Number.isFinite(t) && t >= startDay) {
+    const when = order.paidAt || order.createdAt;
+    const key = dayKey(when);
+    if (key === today) {
       vendasHoje += 1;
       faturamentoHoje += order.total;
     }
-    if (Number.isFinite(t) && t >= startMonth) faturamentoMes += order.total;
-    const phone = String(order.whatsapp || "").replace(/\D+/g, "");
-    if (phone.length >= 8) phones.set(phone, (phones.get(phone) || 0) + 1);
+    if (key.slice(0, 7) === month) {
+      vendasMes += 1;
+      faturamentoMes += order.total;
+    }
+    for (const item of order.items || []) {
+      const nomeItem = String(item.nome || "").trim();
+      if (!nomeItem) continue;
+      itens.set(nomeItem, (itens.get(nomeItem) || 0) + (Number(item.qty) || 0));
+    }
+    const telefone = String(order.whatsapp || "").replace(/\D+/g, "");
+    const nomeCliente = String(order.customerName || "").trim() || "cliente";
+    const id = telefone.length >= 8 ? telefone : nomeCliente.toLowerCase();
+    const prev = clientes.get(id);
+    if (!prev || when > prev.ultimo) {
+      clientes.set(id, { nome: nomeCliente, telefone, ultimo: when });
+    }
   }
-  const recent = [...paid]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 5)
-    .map((order) => {
-      const items = order.items
-        .slice(0, 3)
-        .map((item) => `${item.qty}x ${item.nome}`)
-        .join(", ");
-      return `#${order.id.slice(0, 8)} ${order.customerName || "cliente"} · ${items || "itens"} · ${money(order.total)} · ${payLabel(order.payMethod)} · ${order.fila_status || "novo"}`;
-    });
+
+  const todayNumber = dayNumber(today);
+  const ranked = [...clientes.values()].sort((a, b) => b.ultimo.localeCompare(a.ultimo));
+  const clientesRecentes = ranked.slice(0, 5).map((row) => ({
+    nome: row.nome,
+    telefone: row.telefone,
+    ultimoPedidoEm: row.ultimo,
+  }));
+  const clientesSumidos = ranked
+    .filter((row) => {
+      const key = dayKey(row.ultimo);
+      return row.telefone.length >= 8 && todayNumber - dayNumber(key) >= 14;
+    })
+    .slice(0, 8)
+    .map((row) => ({
+      nome: row.nome,
+      telefone: row.telefone,
+      ultimoPedidoEm: row.ultimo,
+      diasSemPedir: todayNumber - dayNumber(dayKey(row.ultimo)),
+    }));
+  const ticket = vendasMes > 0 ? faturamentoMes / vendasMes : 0;
+  const economia = faturamentoMes * 0.27;
+
   return {
-    nome,
-    link,
-    vendasHoje,
-    faturamentoHoje,
-    faturamentoMes,
-    economiaApps: faturamentoMes * 0.27,
-    recompra: phones.size,
-    stripe,
-    pedidos: recent.length ? recent.join("\n") : "Nenhum pedido confirmado ainda.",
+    consultadoEm: nowIso,
+    fuso: TZ,
+    loja: {
+      nome,
+      status: aberta ? "aberta" : "fechada",
+      linkOficial: link,
+      pixConfigurado: Boolean(chavePix),
+      chavePix,
+      stripeConnectEnabled: stripeOn,
+      recebimento,
+    },
+    hoje: {
+      pedidosPagos: vendasHoje,
+      faturamentoBruto: roundMoney(faturamentoHoje),
+      faturamentoBrutoFormatado: money(faturamentoHoje),
+    },
+    mes: {
+      pedidosPagos: vendasMes,
+      faturamentoBruto: roundMoney(faturamentoMes),
+      faturamentoBrutoFormatado: money(faturamentoMes),
+      ticketMedio: roundMoney(ticket),
+      ticketMedioFormatado: money(ticket),
+    },
+    economiaEstimadaApps: {
+      percentual: 27,
+      valor: roundMoney(economia),
+      valorFormatado: money(economia),
+      explicacao:
+        "Estimativa de 27% sobre o faturamento confirmado do mês. Não é uma venda extra.",
+    },
+    operacao,
+    itensMaisVendidos: [...itens.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([nomeItem, quantidade]) => ({ nome: nomeItem, quantidade })),
+    clientesRecentes,
+    clientesSumidos,
   };
 }
 
-function localReply(question: string, facts: StoreFacts): string {
-  const q = question.toLowerCase();
-  if (q.includes("whatsapp") || q.includes("texto")) {
-    return `Oi! A ${facts.nome} está aberta e o pedido sai sem taxa de aplicativo. Cardápio e Pix direto aqui: ${facts.link || "no nosso site"}. Chama que a gente separa agora.`;
-  }
-  if (q.includes("app") || q.includes("recompra") || q.includes("puxar")) {
-    return `Você já tem ${facts.recompra} cliente(s) com telefone nos pedidos confirmados. Manda no WhatsApp o link oficial ${facts.link || "da loja"} e lembra que aqui não tem os cerca de 27% do aplicativo. No mês isso já representa ${money(facts.economiaApps)} que ficam com você.`;
-  }
-  if (q.includes("receb") || q.includes("stripe") || q.includes("pix") || q.includes("cartão") || q.includes("cartao")) {
-    return facts.stripe;
-  }
-  return `Hoje a ${facts.nome} fechou ${facts.vendasHoje} pedido(s) confirmado(s), somando ${money(facts.faturamentoHoje)}. No mês: ${money(facts.faturamentoMes)}. Nos aplicativos, cerca de 27% disso (${money(facts.economiaApps)}) não seria seu. ${facts.stripe}`;
+function roundMoney(value: number): number {
+  return Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
 }
 
-function systemPrompt(facts: StoreFacts): string {
-  return `Você é o gerente comercial da loja "${facts.nome}". Fale em português do Brasil, curto, direto e amigável, como quem está no balcão. No máximo 6 frases. Use somente os números abaixo. Não invente venda, cliente ou status de pagamento.
+function localReply(question: string, live: LiveSnapshot): string {
+  const q = question.toLowerCase();
+  const loja = live.loja;
+  if (q.includes("whatsapp") || q.includes("texto") || q.includes("mensagem")) {
+    const porta = loja.status === "aberta" ? "está aberta" : "está fechada agora";
+    return `Oi! A ${loja.nome} ${porta} e o pedido sai sem taxa de aplicativo. Cardápio aqui: ${loja.linkOficial || "no nosso site"}. Chama que a gente separa agora.`;
+  }
+  if (q.includes("voz") || q.includes("cozinha") || q.includes("sirene")) {
+    return `Deixe esta tela aberta no balcão. Com a loja ${loja.status}, a sirene toca quando o pagamento confirma e a voz lê o pedido. Agora há ${live.operacao.novo} pedido(s) novo(s), ${live.operacao.em_preparo} em preparo e ${live.operacao.em_entrega} em entrega.`;
+  }
+  if (q.includes("app") || q.includes("recompra") || q.includes("puxar") || q.includes("convencer")) {
+    const sumidos = live.clientesSumidos.length;
+    return `No mês a ${loja.nome} confirmou ${money(live.mes.faturamentoBruto)}. A estimativa de 27% que ficaria nos aplicativos é ${live.economiaEstimadaApps.valorFormatado}. ${sumidos > 0 ? `Há ${sumidos} cliente(s) sem pedir há 14 dias ou mais: chame no WhatsApp com o link ${loja.linkOficial || "da loja"}.` : `Manda o link ${loja.linkOficial || "da loja"} no WhatsApp de quem já pediu.`}`;
+  }
+  if (q.includes("receb") || q.includes("stripe") || q.includes("pix") || q.includes("cartão") || q.includes("cartao")) {
+    return loja.recebimento;
+  }
+  const zero = live.hoje.faturamentoBruto <= 0;
+  const acao = zero
+    ? ` Ainda é ${live.hoje.faturamentoBrutoFormatado} hoje. Manda agora no WhatsApp o link ${loja.linkOficial || "da loja"} para o primeiro pedido.`
+    : "";
+  return `Hoje a ${loja.nome} fechou ${live.hoje.pedidosPagos} pedido(s) confirmado(s), somando ${live.hoje.faturamentoBrutoFormatado}. No mês: ${live.mes.faturamentoBrutoFormatado}, ticket médio ${live.mes.ticketMedioFormatado}. A estimativa de 27% dos apps é ${live.economiaEstimadaApps.valorFormatado}.${acao} ${loja.recebimento}`;
+}
 
-Loja: ${facts.nome}
-Link oficial: ${facts.link || "ainda sem link oficial"}
-Vendas confirmadas hoje: ${facts.vendasHoje} pedido(s), ${money(facts.faturamentoHoje)}
-Faturamento confirmado no mês: ${money(facts.faturamentoMes)}
-Economia frente aos apps (~27% do mês): ${money(facts.economiaApps)}
-Clientes com telefone para recompra: ${facts.recompra}
-Recebimento: ${facts.stripe}
-Últimos pedidos confirmados:
-${facts.pedidos}
+function systemPrompt(live: LiveSnapshot): string {
+  return `Você é o gerente comercial da loja "${live.loja.nome}". Fale em português do Brasil, curto, direto e amigável, como quem está no balcão. No máximo 6 frases.
 
-Se pedirem texto de WhatsApp, entregue a mensagem pronta com o link oficial.
-Se pedirem como sair dos aplicativos, dê um passo prático usando o link e a economia de 27%.
-Se pedirem recebimento, explique o status em linguagem de lojista (Pix direto e cartão).`;
+Responda exclusivamente com base nos números de DADOS_REAIS_AO_VIVO. Nunca invente ou estime vendas que não estejam nos registros. Se o faturamento de hoje ainda for R$ 0,00, informe R$ 0,00 com transparência e sugira uma ação prática imediata para gerar os primeiros pedidos agora.
+
+O campo economiaEstimadaApps já é a conta de 27% sobre o faturamento do mês. Cite esse valor como estimativa, sem criar outro percentual.
+
+Se pedirem texto de WhatsApp, entregue a mensagem pronta com o link oficial e o status aberta/fechada.
+Se pedirem a cozinha ou a voz, use os números de operacao.
+Se pedirem recompra, use clientesSumidos e clientesRecentes, sem inventar nome ou telefone.
+Se pedirem recebimento, use somente loja.recebimento, loja.pixConfigurado e loja.stripeConnectEnabled.
+
+DADOS_REAIS_AO_VIVO:
+${JSON.stringify(live)}`;
 }
 
 function extractText(response: unknown): string {
@@ -154,41 +310,103 @@ function extractText(response: unknown): string {
     .trim();
 }
 
-async function loadOwnedSite(siteId: string) {
-  const supabase = getSupabaseAdmin();
-  const { data } = await supabase
-    .from("sites")
-    .select("id, nome_empresa, dominio, slug, cidade, estilo, conteudo_json, owner_id, owner_email")
-    .eq("id", siteId)
-    .maybeSingle();
-  if (!data) return null;
+function userOwnsSite(
+  row: Record<string, unknown>,
+  content: ConteudoSite,
+  user: { id: string; email?: string | null; phone?: string | null },
+): boolean {
+  if (String(row.owner_id || "") === user.id || content.owner_id === user.id) {
+    return true;
+  }
+  const email = String(user.email || "").toLowerCase();
+  if (
+    email &&
+    (String(row.owner_email || "").toLowerCase() === email ||
+      content.owner_email.toLowerCase() === email)
+  ) {
+    return true;
+  }
+  const phone = normalizeWhatsappDigits(String(user.phone || ""));
+  if (!phone) return false;
+  const candidates = [
+    String(row.owner_phone || ""),
+    content.owner_phone,
+    String(row.whatsapp || ""),
+  ].map(normalizeWhatsappDigits);
+  return candidates.some(
+    (value) => value && (value === phone || value.endsWith(phone.slice(-11))),
+  );
+}
 
-  const content = withContentDefaults(data.conteudo_json as Partial<ConteudoSite>, {
-    cidade: String(data.cidade || ""),
-    estilo: data.estilo,
+async function loadOwnedSite(siteId: string, slug: string) {
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  let query = supabase.from("sites").select("*");
+  query = siteId ? query.eq("id", siteId) : query.ilike("slug", slug);
+  const { data, error } = await query.maybeSingle();
+  if (error) {
+    return {
+      error: "Não consegui ler a loja agora. Tente de novo.",
+      status: 500 as const,
+    };
+  }
+  if (!data) {
+    return { error: "Loja não encontrada.", status: 404 as const };
+  }
+
+  const row = data as Record<string, unknown>;
+  const content = withContentDefaults(row.conteudo_json as Partial<ConteudoSite>, {
+    cidade: String(row.cidade || ""),
+    estilo: row.estilo as EstiloSite,
   });
+  const resolvedId = String(row.id || "");
 
   try {
     const auth = await createSupabaseServerClient();
     const { data: userData } = await auth.auth.getUser();
     const user = userData.user;
-    if (user) {
-      const email = String(user.email || "").toLowerCase();
-      const owns =
-        String(data.owner_id || "") === user.id ||
-        content.owner_id === user.id ||
-        (email &&
-          (String(data.owner_email || "").toLowerCase() === email ||
-            content.owner_email.toLowerCase() === email));
-      if (owns) return { data, content };
+    if (user && userOwnsSite(row, content, user)) {
+      return { row, content, siteId: resolvedId };
     }
   } catch {
     /* cookie de painel abaixo */
   }
 
   const session = await readPainelSessionFromCookies();
-  if (session?.siteId === siteId) return { data, content };
-  return null;
+  if (session?.siteId === resolvedId) return { row, content, siteId: resolvedId };
+  return { error: "Sem permissão nesta loja.", status: 403 as const };
+}
+
+function orderStamp(order: SiteOrder): number {
+  const stamp = Date.parse(order.updatedAt || order.paidAt || order.createdAt || "");
+  return Number.isFinite(stamp) ? stamp : 0;
+}
+
+async function loadLiveOrders(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  siteId: string,
+): Promise<SiteOrder[]> {
+  const memory = listSiteOrdersBySiteId(siteId);
+  const { data, error } = await supabase
+    .from("loja_pedidos")
+    .select("payload, updated_at")
+    .eq("site_id", siteId)
+    .order("updated_at", { ascending: false })
+    .limit(500);
+  if (error || !Array.isArray(data)) return memory;
+
+  const byId = new Map<string, SiteOrder>();
+  for (const row of data) {
+    const payload = (row as { payload?: SiteOrder }).payload;
+    if (!payload?.id || String(payload.siteId || "") !== siteId) continue;
+    byId.set(payload.id, payload);
+  }
+  for (const order of memory) {
+    const current = byId.get(order.id);
+    if (!current || orderStamp(order) >= orderStamp(current)) {
+      byId.set(order.id, order);
+    }
+  }
+  return Array.from(byId.values());
 }
 
 export async function POST(request: Request) {
@@ -198,7 +416,12 @@ export async function POST(request: Request) {
   });
   if (limited) return limited;
 
-  let body: { question?: string; siteId?: string; messages?: ChatTurn[] } = {};
+  let body: {
+    question?: string;
+    siteId?: string;
+    slug?: string;
+    messages?: ChatTurn[];
+  } = {};
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -206,15 +429,16 @@ export async function POST(request: Request) {
   }
 
   const siteId = String(body.siteId || "").trim();
+  const slug = String(body.slug || "").trim().toLowerCase();
   const question = String(body.question || "").trim().slice(0, 600);
-  if (!siteId || !question) {
+  if ((!siteId && !slug) || !question) {
     return NextResponse.json(
       { error: "Informe a loja e a pergunta." },
       { status: 400 },
     );
   }
 
-  const userLimit = checkRateLimit(`assistente-lojista:site:${siteId}`, {
+  const userLimit = checkRateLimit(`assistente-lojista:site:${siteId || slug}`, {
     limit: 20,
     windowMs: 60_000,
   });
@@ -229,32 +453,43 @@ export async function POST(request: Request) {
     );
   }
 
-  const owned = await loadOwnedSite(siteId);
-  if (!owned) {
-    return NextResponse.json({ error: "Sem permissão nesta loja." }, { status: 403 });
+  const owned = await loadOwnedSite(siteId, slug);
+  if ("error" in owned) {
+    return NextResponse.json({ error: owned.error }, { status: owned.status });
   }
 
-  const { data, content } = owned;
+  const { row, content, siteId: resolvedId } = owned;
   const link = officialCustomerStoreUrl({
-    slug: String(data.slug || ""),
-    dominio: String(data.dominio || ""),
+    slug: String(row.slug || ""),
+    dominio: String(row.dominio || ""),
     tipoDominio: content.tipo_dominio,
   });
-  const stripe = content.stripe_connect_enabled
+  const chavePix = String(content.chavePix || row.pix_chave || "").trim();
+  const stripeOn = content.stripe_connect_enabled === true;
+  const recebimento = stripeOn
     ? "Cartão liberado: a conta Stripe está verificada e o recebimento automático está ativo. O Pix direto continua na chave da loja."
     : content.stripe_account_id
       ? "A conta Stripe já está vinculada, mas a verificação bancária ainda não liberou o cartão. O Pix direto segue disponível."
-      : "O recebimento por cartão ainda não foi conectado. O Pix direto funciona quando a chave está no painel.";
-  const facts = factsFromOrders(
-    String(data.nome_empresa || "sua loja"),
+      : chavePix
+        ? "O Pix direto está configurado. O recebimento por cartão ainda não foi conectado."
+        : "O recebimento por cartão ainda não foi conectado e a chave Pix ainda não está no painel.";
+  const orders = await loadLiveOrders(
+    getSupabaseAdmin({ cache: "no-store" }),
+    resolvedId,
+  );
+  const live = buildLiveSnapshot(
+    String(row.nome_empresa || "sua loja"),
     link,
-    stripe,
-    listSiteOrdersBySiteId(siteId),
+    content.loja_aberta !== false,
+    chavePix,
+    stripeOn,
+    recebimento,
+    orders,
   );
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) {
-    return NextResponse.json({ reply: localReply(question, facts), source: "loja" });
+    return NextResponse.json({ reply: localReply(question, live), source: "loja" });
   }
 
   const history = (body.messages || [])
@@ -282,7 +517,7 @@ export async function POST(request: Request) {
           model,
           contents,
           config: {
-            systemInstruction: systemPrompt(facts),
+            systemInstruction: systemPrompt(live),
             temperature: 0.4,
             maxOutputTokens: 420,
           },
@@ -295,11 +530,11 @@ export async function POST(request: Request) {
       }
     }
     return NextResponse.json({
-      reply: reply || localReply(question, facts),
+      reply: reply || localReply(question, live),
       source: reply ? "gerente" : "loja",
     });
   } catch (err) {
     console.error("[assistente-lojista]", err);
-    return NextResponse.json({ reply: localReply(question, facts), source: "loja" });
+    return NextResponse.json({ reply: localReply(question, live), source: "loja" });
   }
 }

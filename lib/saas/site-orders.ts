@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { formatBRL, type CatalogoProduto } from "@/lib/saas/commerce";
+import { getSupabaseAdmin } from "@/lib/saas/supabase";
 
 export type SiteOrderLine = {
   id: string;
@@ -75,6 +76,8 @@ export type SiteOrder = {
   visualizado?: boolean;
   /** Manual launch from iFood / 99Food board */
   external_source?: string;
+  /** Last local mutation, used to merge with the Supabase copy. */
+  updatedAt?: string;
 };
 
 export type CreateSiteOrderInput = {
@@ -216,12 +219,14 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     visualizado: false,
     external_source: input.external_source,
     createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
   const order: SiteOrder = {
     ...base,
     ticketMessage: buildOwnerTicket(base),
   };
   store().set(id, order);
+  persistLojaPedido(order);
   return order;
 }
 
@@ -272,13 +277,63 @@ export function patchSiteOrder(
     ...existing,
     ...patch,
     id: existing.id,
+    updatedAt: new Date().toISOString(),
   };
   const next: SiteOrder = {
     ...nextBase,
     ticketMessage: buildOwnerTicket(nextBase),
   };
   store().set(id, next);
+  persistLojaPedido(next);
   return next;
+}
+
+function persistLojaPedido(order: SiteOrder): void {
+  const updatedAt = order.updatedAt || new Date().toISOString();
+  void (async () => {
+    try {
+      const supabase = getSupabaseAdmin({ cache: "no-store" });
+      const { error } = await supabase.from("loja_pedidos").upsert(
+        {
+          id: order.id,
+          site_id: order.siteId,
+          payload: {
+            id: order.id,
+            siteId: order.siteId,
+            status: order.status,
+            payMethod: order.payMethod,
+            fulfillment: order.fulfillment,
+            customerName: order.customerName,
+            whatsapp: order.whatsapp,
+            buyerEmail: order.buyerEmail || "",
+            items: order.items.map((item) => ({
+              nome: item.nome,
+              qty: item.qty,
+              subtotal: item.subtotal,
+            })),
+            total: order.total,
+            createdAt: order.createdAt,
+            paidAt: order.paidAt || "",
+            updatedAt,
+            fila_status: order.fila_status || "",
+            fulfillment_status: order.fulfillment_status || "",
+            pagamento_confirmado: order.pagamento_confirmado === true,
+          },
+          created_at: order.createdAt,
+          updated_at: updatedAt,
+        },
+        { onConflict: "id" },
+      );
+      if (
+        error &&
+        !/does not exist|schema cache|42P01/i.test(error.message)
+      ) {
+        console.error("[loja_pedidos]", error.message);
+      }
+    } catch {
+      /* a loja segue no processo atual se a tabela ainda não existir */
+    }
+  })();
 }
 
 function kitchenStillWaiting(order: SiteOrder): boolean {

@@ -134,6 +134,7 @@ export function MerchantVoiceAssistant({
     try {
       const res = await fetch("/api/ia/assistente-lojista", {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           siteId,
@@ -214,6 +215,9 @@ export function MerchantVoiceAssistant({
               </p>
               <h2 className="text-[15px] font-semibold">Gerente IA da Loja</h2>
               <p className="mt-0.5 truncate text-[12px] text-white/70">{storeName}</p>
+              <p className="mt-1 text-[11px] font-medium text-emerald-200/90">
+                🟢 Dados ao vivo da sua loja
+              </p>
             </div>
             <button
               type="button"

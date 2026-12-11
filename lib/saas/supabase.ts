@@ -22,7 +22,9 @@ function resolveSupabaseAdminKey(): string | undefined {
   return anon || service || undefined;
 }
 
-export function getSupabaseAdmin(): SupabaseClient {
+export function getSupabaseAdmin(options?: {
+  cache?: RequestCache;
+}): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = resolveSupabaseAdminKey();
 
@@ -32,8 +34,15 @@ export function getSupabaseAdmin(): SupabaseClient {
     );
   }
 
+  const cache = options?.cache;
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: cache
+      ? {
+          fetch: (input, init) =>
+            fetch(input, { ...(init as RequestInit), cache }),
+        }
+      : undefined,
   });
 }
 
