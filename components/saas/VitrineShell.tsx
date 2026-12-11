@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { VitrineLogo } from "@/components/VitrineLogo";
 
 /** Shared M Y N design tokens — one system across the entire SaaS shell */
@@ -98,7 +98,8 @@ function resolveActive(pathname: string | null): VitrineNavId {
   if (pathname.startsWith("/parceiros") || pathname.startsWith("/afiliados"))
     return "afiliados";
   if (pathname.startsWith("/painel")) return "painel";
-  if (pathname.startsWith("/criar-loja")) return "criar";
+  if (pathname.startsWith("/criar-loja") || pathname.startsWith("/criar"))
+    return "criar";
   return "criar";
 }
 
@@ -128,6 +129,11 @@ export function VitrineShellHeader({
   const current = active ?? resolveActive(pathname);
   const dark = tone === "blackGlass";
   const landing = variant === "landing";
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
 
   if (landing) {
     return (
@@ -160,26 +166,86 @@ export function VitrineShellHeader({
           <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
               href="/painel"
-              className="hidden rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight text-white/70 transition hover:text-white sm:inline-flex sm:px-3 sm:text-[13px]"
+              className="hidden rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex lg:px-3 lg:text-[13px]"
             >
               Área do Cliente
             </Link>
             <Link
               href="/parceiros"
-              className="hidden rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight text-white/70 transition hover:text-white md:inline-flex md:px-3 md:text-[13px]"
+              className="hidden rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex lg:px-3 lg:text-[13px]"
             >
               Área do Parceiro
             </Link>
             <Link
-              href="/#criar"
+              href="/criar"
               className={`${vt.btnBlackGlass} h-9 px-3.5 text-[13px]`}
             >
               Criar minha loja
               <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
             </Link>
+            <button
+              type="button"
+              className="inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-xl transition hover:bg-white/15 lg:hidden"
+              aria-expanded={mobileOpen}
+              aria-controls="landing-mobile-nav"
+              aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
+              onClick={() => setMobileOpen((v) => !v)}
+            >
+              {mobileOpen ? (
+                <X className="size-4" strokeWidth={1.75} aria-hidden />
+              ) : (
+                <Menu className="size-4" strokeWidth={1.75} aria-hidden />
+              )}
+            </button>
             {trailing}
           </div>
         </div>
+
+        {mobileOpen ? (
+          <div
+            id="landing-mobile-nav"
+            className="border-t border-white/10 bg-black/80 backdrop-blur-2xl lg:hidden"
+          >
+            <nav
+              aria-label="Menu mobile"
+              className={`${vt.container} flex flex-col gap-1 py-3`}
+            >
+              {LANDING_ANCHORS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-xl px-3 py-2.5 text-[14px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                >
+                  {item.label}
+                </Link>
+              ))}
+              <div className="my-1 border-t border-white/10" />
+              <Link
+                href="/painel"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
+              >
+                Área do Cliente
+              </Link>
+              <Link
+                href="/parceiros"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
+              >
+                Área do Parceiro
+              </Link>
+              <Link
+                href="/criar"
+                onClick={() => setMobileOpen(false)}
+                className={`${vt.btnBlackGlass} mt-1 h-11 w-full text-[14px]`}
+              >
+                Criar minha loja
+                <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+              </Link>
+            </nav>
+          </div>
+        ) : null}
       </header>
     );
   }
@@ -248,7 +314,7 @@ export function VitrineShellHeader({
             })}
           </nav>
           <Link
-            href="/#criar"
+            href="/criar"
             className={
               dark
                 ? `${vt.btnBlackGlass} hidden h-9 px-3.5 text-[13px] sm:inline-flex`
@@ -337,29 +403,63 @@ export function VitrineShellFooter({
             </p>
           </div>
           <nav
-            aria-label="Documentos legais"
-            className="flex flex-wrap items-center gap-x-5 gap-y-2"
+            aria-label="Acesso rápido e documentos"
+            className="flex flex-col gap-3 sm:items-end"
           >
-            <Link
-              href="/termos"
-              className={`text-[13px] font-medium transition ${
-                dark
-                  ? "text-white/70 hover:text-white"
-                  : "text-zinc-600 hover:text-zinc-900"
-              }`}
-            >
-              Termos de Uso
-            </Link>
-            <Link
-              href="/privacidade"
-              className={`text-[13px] font-medium transition ${
-                dark
-                  ? "text-white/70 hover:text-white"
-                  : "text-zinc-600 hover:text-zinc-900"
-              }`}
-            >
-              Política de Privacidade
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
+              <Link
+                href="/painel"
+                className={`text-[13px] font-semibold transition ${
+                  dark
+                    ? "text-white/85 hover:text-white"
+                    : "text-zinc-700 hover:text-zinc-900"
+                }`}
+              >
+                Área do Cliente
+              </Link>
+              <Link
+                href="/parceiros"
+                className={`text-[13px] font-semibold transition ${
+                  dark
+                    ? "text-white/85 hover:text-white"
+                    : "text-zinc-700 hover:text-zinc-900"
+                }`}
+              >
+                Área do Parceiro
+              </Link>
+              <Link
+                href="/criar"
+                className={`text-[13px] font-semibold transition ${
+                  dark
+                    ? "text-white/85 hover:text-white"
+                    : "text-zinc-700 hover:text-zinc-900"
+                }`}
+              >
+                Criar minha loja
+              </Link>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end">
+              <Link
+                href="/termos"
+                className={`text-[13px] font-medium transition ${
+                  dark
+                    ? "text-white/70 hover:text-white"
+                    : "text-zinc-600 hover:text-zinc-900"
+                }`}
+              >
+                Termos de Uso
+              </Link>
+              <Link
+                href="/privacidade"
+                className={`text-[13px] font-medium transition ${
+                  dark
+                    ? "text-white/70 hover:text-white"
+                    : "text-zinc-600 hover:text-zinc-900"
+                }`}
+              >
+                Política de Privacidade
+              </Link>
+            </div>
           </nav>
         </div>
       </div>
