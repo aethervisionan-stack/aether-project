@@ -20,11 +20,12 @@ export type ConnectSyncResult =
       details_submitted: boolean;
       payouts_enabled: boolean;
       stripe_connect_enabled: boolean;
+      connected: boolean;
     };
 
 /**
  * Reads stripe.accounts.retrieve and persists stripe_connect_enabled when
- * charges_enabled and details_submitted are both true.
+ * details_submitted or charges_enabled is true.
  */
 export async function syncStripeConnectStatus(
   siteId: string,
@@ -53,6 +54,7 @@ export async function syncStripeConnectStatus(
       siteId: id,
       stripeAccountId: "",
       stripe_connect_enabled: false,
+      connected: false,
       charges_enabled: false,
       details_submitted: false,
       payouts_enabled: false,
@@ -66,6 +68,7 @@ export async function syncStripeConnectStatus(
       siteId: id,
       stripeAccountId: accountId,
       stripe_connect_enabled: Boolean(prev.stripe_connect_enabled),
+      connected: Boolean(prev.stripe_connect_enabled),
       charges_enabled: Boolean(prev.stripe_connect_enabled),
       details_submitted: Boolean(prev.stripe_connect_enabled),
       payouts_enabled: Boolean(prev.stripe_connect_enabled),
@@ -97,5 +100,6 @@ export async function syncStripeConnectStatus(
     country: account.country || "BR",
     type: account.type || "express",
     ...flags,
+    connected: flags.stripe_connect_enabled,
   };
 }

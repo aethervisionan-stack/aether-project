@@ -11,7 +11,13 @@ export const WELCOME_LOJA_ATIVA =
   "🎉 Sua loja oficial está ativa! Agora conclua a conexão bancária abaixo para começar a receber automaticamente.";
 
 export const STRIPE_CONNECT_VERIFIED_BADGE =
-  "🟢 Conta Bancária Conectada e Verificada (Stripe Connect Ativo — Recebimento Automático Liberado)";
+  "✅ CONTA BANCÁRIA CONECTADA E VERIFICADA";
+
+export const STRIPE_CONNECT_VERIFIED_TITLE =
+  "Recebimento automático via Stripe Connect ativo";
+
+export const STRIPE_CONNECT_VERIFIED_BODY =
+  "Sua conta bancária foi validada com segurança internacional. Todas as vendas online da sua loja caem automaticamente na sua conta com 0% de comissão da M Y N.";
 
 /** Paid activation is the only signal that the public page is a live store. */
 export function isOfficialPublishedStore(

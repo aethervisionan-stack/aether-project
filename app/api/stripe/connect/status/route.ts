@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/stripe/connect/status?siteId=…
  * Reads the connected Express account and persists stripe_connect_enabled
- * when charges_enabled + details_submitted.
+ * when details_submitted or charges_enabled. Returns connected: true.
  */
 export async function GET(request: Request) {
   try {

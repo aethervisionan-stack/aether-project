@@ -14,12 +14,15 @@ import {
   COMISSAO_GARANTIA_DIAS,
   comissaoEstaEmLiberacao,
 } from "../lib/saas/afiliados";
+import { connectAccountReadyFlags } from "../lib/saas/stripe";
 import {
   customerStoreUrlIsClean,
   isOfficialPublishedStore,
   officialCustomerStoreUrl,
   publicStorefrontChrome,
   STRIPE_CONNECT_VERIFIED_BADGE,
+  STRIPE_CONNECT_VERIFIED_BODY,
+  STRIPE_CONNECT_VERIFIED_TITLE,
   WELCOME_LOJA_ATIVA,
 } from "../lib/saas/storefront-public";
 
@@ -93,9 +96,31 @@ assert(
 );
 assert(
   painel.includes("stripe_connected") &&
-    painel.includes("STRIPE_CONNECT_VERIFIED_BADGE") &&
-    STRIPE_CONNECT_VERIFIED_BADGE.includes("Recebimento Automático Liberado"),
-  "lojista: sinal verde no painel",
+    painel.includes("StripeConnectVerifiedCard") &&
+    painel.includes("bg-emerald-50") &&
+    painel.includes("border-emerald-500") &&
+    painel.includes("text-emerald-950") &&
+    STRIPE_CONNECT_VERIFIED_BADGE ===
+      "✅ CONTA BANCÁRIA CONECTADA E VERIFICADA" &&
+    STRIPE_CONNECT_VERIFIED_TITLE ===
+      "Recebimento automático via Stripe Connect ativo" &&
+    STRIPE_CONNECT_VERIFIED_BODY.includes("0% de comissão da M Y N"),
+  "lojista: card verde confirmado no painel",
+);
+assert(
+  connectAccountReadyFlags({
+    details_submitted: true,
+    charges_enabled: false,
+  }).stripe_connect_enabled &&
+    connectAccountReadyFlags({
+      details_submitted: false,
+      charges_enabled: true,
+    }).stripe_connect_enabled &&
+    !connectAccountReadyFlags({
+      details_submitted: false,
+      charges_enabled: false,
+    }).stripe_connect_enabled,
+  "lojista: details_submitted ou charges_enabled marca a conta conectada",
 );
 assert(
   painel.includes("📋 Copiar Link da Minha Loja") &&

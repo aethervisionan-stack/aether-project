@@ -417,6 +417,7 @@ export function connectAccountReadyFlags(account: {
     charges_enabled,
     details_submitted,
     payouts_enabled,
-    stripe_connect_enabled: charges_enabled && details_submitted,
+    // Onboarding finished (details submitted) or charges already live.
+    stripe_connect_enabled: details_submitted || charges_enabled,
   };
 }

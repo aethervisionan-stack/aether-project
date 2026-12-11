@@ -46,6 +46,8 @@ import {
 import {
   officialCustomerStoreUrl,
   STRIPE_CONNECT_VERIFIED_BADGE,
+  STRIPE_CONNECT_VERIFIED_BODY,
+  STRIPE_CONNECT_VERIFIED_TITLE,
   WELCOME_LOJA_ATIVA,
 } from "@/lib/saas/storefront-public";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
@@ -93,7 +95,6 @@ const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
 
 const PIX_ATIVO_STATUS =
   "Recebimento via Pix Ativo (0% de comissão) — QR Code BR Code e “Copiar Código Pix” prontos no checkout da loja.";
-const STRIPE_CONECTADO_STATUS = STRIPE_CONNECT_VERIFIED_BADGE;
 const APP_FEE_PCT = 27;
 
 type PainelDashTab =
@@ -332,6 +333,26 @@ function ConnectStripeButton({
         </p>
       ) : null}
     </div>
+  );
+}
+
+function StripeConnectVerifiedCard() {
+  return (
+    <section
+      role="status"
+      aria-live="polite"
+      className="mb-6 rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 text-emerald-950 sm:p-5"
+    >
+      <p className="inline-flex items-center rounded-full border border-emerald-600/40 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-emerald-950">
+        {STRIPE_CONNECT_VERIFIED_BADGE}
+      </p>
+      <h2 className="mt-3 text-[1.05rem] font-semibold tracking-tight text-emerald-950 sm:text-[1.2rem]">
+        {STRIPE_CONNECT_VERIFIED_TITLE}
+      </h2>
+      <p className="mt-2 text-[13px] font-medium leading-relaxed text-emerald-950 sm:text-[14px]">
+        {STRIPE_CONNECT_VERIFIED_BODY}
+      </p>
+    </section>
   );
 }
 
@@ -588,13 +609,17 @@ export function PainelGerenciarClient() {
     };
   }, [search, load]);
 
-  // After Stripe Connect Account Link return/refresh, sync charges_enabled.
+  // On /painel load and after Connect return, retrieve the Stripe account.
   useEffect(() => {
     const flag = search.get("stripe_connect");
-    const justConnected = search.get("stripe_connected") === "1";
-    if (flag !== "return" && flag !== "refresh" && !justConnected) return;
+    const justConnected =
+      search.get("stripe_connected") === "1" ||
+      flag === "return" ||
+      flag === "refresh";
     const siteId = String(search.get("siteId") || site?.id || "").trim();
+    const accountId = String(site?.conteudo_json?.stripe_account_id || "").trim();
     if (!siteId) return;
+    if (!justConnected && !accountId) return;
     if (justConnected) setDashTab("pix");
     let cancelled = false;
     void (async () => {
@@ -606,9 +631,13 @@ export function PainelGerenciarClient() {
         const data = (await res.json()) as {
           stripeAccountId?: string;
           stripe_connect_enabled?: boolean;
+          connected?: boolean;
           error?: string;
         };
         if (!res.ok || cancelled) return;
+        const connected = Boolean(
+          data.connected ?? data.stripe_connect_enabled,
+        );
         setSite((prev) => {
           if (!prev || prev.id !== siteId) return prev;
           const nextContent = withContentDefaults(
@@ -618,7 +647,7 @@ export function PainelGerenciarClient() {
                 data.stripeAccountId ||
                 prev.conteudo_json?.stripe_account_id ||
                 "",
-              stripe_connect_enabled: Boolean(data.stripe_connect_enabled),
+              stripe_connect_enabled: connected,
             },
             { cidade: prev.cidade, estilo: prev.estilo },
           );
@@ -629,8 +658,8 @@ export function PainelGerenciarClient() {
           return next;
         });
         setPortalMsg(
-          data.stripe_connect_enabled
-            ? STRIPE_CONECTADO_STATUS
+          connected
+            ? STRIPE_CONNECT_VERIFIED_TITLE
             : "Stripe Connect ainda em onboarding — conclua os dados bancários.",
         );
       } catch {
@@ -640,7 +669,7 @@ export function PainelGerenciarClient() {
     return () => {
       cancelled = true;
     };
-  }, [search, site?.id]);
+  }, [search, site?.id, site?.conteudo_json?.stripe_account_id]);
 
   const content = useMemo(() => {
     if (!site) return null;
@@ -1390,14 +1419,7 @@ export function PainelGerenciarClient() {
               </div>
             )}
 
-            {content.stripe_connect_enabled ? (
-              <div
-                role="status"
-                className="mb-6 rounded-2xl border-2 border-emerald-500 bg-emerald-600 px-4 py-4 text-[15px] font-semibold leading-snug text-white shadow-[0_12px_30px_-16px_rgba(5,150,105,0.8)]"
-              >
-                {STRIPE_CONNECT_VERIFIED_BADGE}
-              </div>
-            ) : null}
+            {content.stripe_connect_enabled ? <StripeConnectVerifiedCard /> : null}
 
             {!isActive && (
               <div className={`${vt.card} mb-6 border-amber-200/80`}>
@@ -1805,21 +1827,21 @@ export function PainelGerenciarClient() {
                       . O repasse automático para sua conta bancária só ocorre
                       após a verificação segura da Stripe (PCI-DSS + 3D Secure).
                     </p>
+                    {content.stripe_connect_enabled ? (
+                      <StripeConnectVerifiedCard />
+                    ) : (
                     <p
                       className={`rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
-                        content.stripe_connect_enabled
-                          ? "bg-emerald-50 text-emerald-800"
-                          : content.stripe_account_id
-                            ? "bg-amber-50 text-amber-800"
-                            : "bg-zinc-50 text-zinc-600"
+                        content.stripe_account_id
+                          ? "bg-amber-50 text-amber-800"
+                          : "bg-zinc-50 text-zinc-600"
                       }`}
                     >
-                      {content.stripe_connect_enabled
-                        ? STRIPE_CONECTADO_STATUS
-                        : content.stripe_account_id
-                          ? "Status: onboarding Stripe em andamento"
-                          : "Status: conecte a conta bancária (cartão / split Uber)"}
+                      {content.stripe_account_id
+                        ? "Status: onboarding Stripe em andamento"
+                        : "Status: conecte a conta bancária (cartão / split Uber)"}
                     </p>
+                    )}
                     {!content.stripe_connect_enabled ? (
                       <div className="rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-zinc-950">
                         <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-amber-950">
