@@ -45,22 +45,38 @@ export const vt = {
   btn:
     "inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
   btnDark:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-zinc-950/90 px-5 text-[15px] font-medium text-white shadow-xl backdrop-blur-xl transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 text-[15px] font-medium text-white shadow-xl backdrop-blur-xl transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40",
   btnGhost:
     "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-200/80 bg-white px-5 text-[15px] font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40",
   btnLight:
     "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-medium text-zinc-950 transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40",
-  /** Illuminated black glass — primary CTAs */
+  /** Static dark glass — primary CTAs (no pulse) */
   btnBlackGlass:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-zinc-950/90 px-5 text-[15px] font-medium text-white shadow-xl backdrop-blur-xl transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40",
-  /** Black glass + emerald glow pulse (hero / recommended) */
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 text-[15px] font-medium text-white shadow-xl backdrop-blur-xl transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40",
+  /** Alias — same static glass (pulse removed) */
   btnBlackGlassPulse:
-    "myn-black-glass-pulse inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-zinc-950/90 px-5 text-[15px] font-semibold tracking-tight text-white shadow-xl backdrop-blur-xl transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40",
-  /** Secondary on dark hero */
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 text-[15px] font-semibold tracking-tight text-white shadow-xl backdrop-blur-xl transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40",
+  /** Secondary on dark surfaces */
   btnBlackGlassGhost:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-5 text-[15px] font-medium text-white backdrop-blur-xl transition hover:border-white/35 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-transparent px-5 text-[15px] font-medium text-white/90 backdrop-blur-xl transition hover:border-white/30 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40",
   glassBadgeDark:
-    "inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-3 py-1 text-[11px] font-medium tracking-tight text-white/85 shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] backdrop-blur-md ring-1 ring-white/10",
+    "inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium tracking-tight text-white/85 shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] backdrop-blur-md",
+  /** Full-page dark glass landing tokens */
+  darkPage:
+    "vitrine-shell vitrine-shell-dark relative isolate min-h-screen overflow-x-hidden bg-zinc-950 text-zinc-100 antialiased",
+  darkAtmosphere:
+    "pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_50%_at_15%_0%,rgba(255,255,255,0.06),transparent_55%),radial-gradient(ellipse_50%_40%_at_90%_10%,rgba(16,185,129,0.08),transparent_50%),linear-gradient(180deg,#09090b_0%,#0c0c0f_50%,#09090b_100%)]",
+  darkSection: "border-b border-white/10",
+  darkCard:
+    "rounded-3xl border border-white/12 bg-white/[0.06] p-6 shadow-[0_1px_0_rgba(255,255,255,0.06)_inset] backdrop-blur-xl sm:p-8",
+  darkCardFlush:
+    "rounded-3xl border border-white/12 bg-white/[0.06] shadow-[0_1px_0_rgba(255,255,255,0.06)_inset] backdrop-blur-xl",
+  darkHeading:
+    "text-3xl font-semibold tracking-tight text-white md:text-5xl",
+  darkLead:
+    "mx-auto mt-4 max-w-2xl text-[15px] leading-relaxed text-white/55 md:text-base",
+  darkTableWrap:
+    "overflow-x-auto rounded-3xl border border-white/12 bg-white/[0.04] backdrop-blur-xl",
 } as const;
 
 export type VitrineNavId = "criar" | "painel" | "afiliados";
@@ -156,7 +172,7 @@ export function VitrineShellHeader({
             </Link>
             <Link
               href="/#criar"
-              className={`${vt.btnBlackGlassPulse} h-9 px-3.5 text-[13px]`}
+              className={`${vt.btnBlackGlass} h-9 px-3.5 text-[13px]`}
             >
               Criar minha loja
               <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
@@ -235,7 +251,7 @@ export function VitrineShellHeader({
             href="/#criar"
             className={
               dark
-                ? `${vt.btnBlackGlassPulse} hidden h-9 px-3.5 text-[13px] sm:inline-flex`
+                ? `${vt.btnBlackGlass} hidden h-9 px-3.5 text-[13px] sm:inline-flex`
                 : "hidden h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-[13px] font-medium tracking-tight text-white transition hover:bg-black sm:inline-flex"
             }
           >
@@ -259,6 +275,8 @@ type ShellProps = {
   headerTone?: "light" | "blackGlass";
   headerVariant?: "default" | "landing";
   footerTone?: "light" | "dark";
+  /** Dark vivid glass canvas (home) */
+  pageTone?: "light" | "dark";
 };
 
 export function VitrineShellFooter({
@@ -360,11 +378,22 @@ export function VitrinePageShell({
   headerTone = "light",
   headerVariant = "default",
   footerTone = "light",
+  pageTone = "light",
 }: ShellProps) {
+  const dark = pageTone === "dark";
   return (
-    <div lang="pt-BR" className={`${fontClassName} ${vt.page} flex flex-col`}>
+    <div
+      lang="pt-BR"
+      className={`${fontClassName} ${dark ? vt.darkPage : vt.page} flex flex-col`}
+    >
       <div
-        className={cleanWorkspace ? vt.atmosphereClean : vt.atmosphere}
+        className={
+          dark
+            ? vt.darkAtmosphere
+            : cleanWorkspace
+              ? vt.atmosphereClean
+              : vt.atmosphere
+        }
         aria-hidden
       />
       {withHeader ? (

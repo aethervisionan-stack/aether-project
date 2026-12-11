@@ -19,12 +19,10 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#FAFAFA",
+  themeColor: "#09090B",
   width: "device-width",
   initialScale: 1,
-  // Override root dark color-scheme so the SaaS landing does not flash
-  // between onyx body and light vitrine shell on remount/HMR.
-  colorScheme: "light",
+  colorScheme: "dark",
 };
 
 export const metadata: Metadata = {
@@ -143,6 +141,7 @@ export default function Page() {
       headerTone="blackGlass"
       headerVariant="landing"
       footerTone="dark"
+      pageTone="dark"
     >
       <script
         type="application/ld+json"

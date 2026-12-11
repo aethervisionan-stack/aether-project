@@ -17,8 +17,6 @@ import {
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { VibrantIconBadge } from "@/components/VibrantIconBadge";
-import type { VibrantIconTheme } from "@/components/VibrantIconBadge";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { HomeBurgerMiniPreview } from "@/components/saas/HomeBurgerMiniPreview";
 import { HomeFaq } from "@/components/saas/HomeFaq";
@@ -30,77 +28,82 @@ const MYSTORE_MONTHLY = 70;
 const PLANO1_HOJE = 100;
 const PLANO2_HOJE = 300;
 
-const FEATURES: {
-  title: string;
-  body: string;
+/** Static glass icon — no hover scale/rotate, no gradient pulse. */
+function GlassIcon({
+  icon: Icon,
+  size = "md",
+}: {
   icon: LucideIcon;
-  theme: VibrantIconTheme;
-}[] = [
+  size?: "xs" | "sm" | "md";
+}) {
+  const box =
+    size === "xs"
+      ? "size-6 rounded-lg"
+      : size === "sm"
+        ? "size-9 rounded-xl"
+        : "size-11 rounded-2xl";
+  const icon =
+    size === "xs" ? "size-3" : size === "sm" ? "size-4" : "size-5";
+  return (
+    <span
+      className={`inline-flex items-center justify-center border border-white/15 bg-white/10 ${box} backdrop-blur-md`}
+    >
+      <Icon className={`${icon} text-white/90`} strokeWidth={1.75} aria-hidden />
+    </span>
+  );
+}
+
+const FEATURES: { title: string; body: string; icon: LucideIcon }[] = [
   {
     title: "Pix direto na conta",
     body: "Cliente paga e o dinheiro cai no seu Pix — sem app intermediário comendo a margem.",
     icon: Wallet,
-    theme: "emerald",
   },
   {
     title: "Agenda automática para serviços",
     body: "Salão, manicure, barbearia, estética e pet: cliente escolhe horário e confirma no WhatsApp.",
     icon: CalendarDays,
-    theme: "violet",
   },
   {
     title: "IA Vision que nomeia e legenda fotos",
     body: "Envie a foto do prato ou do procedimento — a IA nomeia, descreve e deixa a vitrine irresistível.",
     icon: Sparkles,
-    theme: "sky",
   },
   {
     title: "Fundos 4K em movimento",
     body: "Sua loja respira com vídeos e atmosferas reais — não parece template genérico.",
     icon: ImageIcon,
-    theme: "amber",
   },
   {
     title: "Domínio .com.br no Google",
-    body: "Domínio próprio e sua loja aparecendo nas buscas do Google da sua cidade — o cliente te acha antes do concorrente no app.",
+    body: "Domínio próprio e sua loja nas buscas do Google da sua cidade — o cliente te acha antes do concorrente no app.",
     icon: Globe2,
-    theme: "rose",
   },
   {
     title: "Pedidos e reservas no WhatsApp",
     body: "Tudo fecha onde você já atende — ticket limpo, confirmação rápida, zero comissão por pedido.",
     icon: MessageCircle,
-    theme: "zinc",
   },
 ];
 
-const STEPS: {
-  n: string;
-  title: string;
-  body: string;
-  icon: LucideIcon;
-  theme: VibrantIconTheme;
-}[] = [
+const STEPS: { n: string; title: string; body: string; icon: LucideIcon }[] = [
   {
     n: "01",
     title: "Informe seu negócio",
     body: "Nome, nicho e cidade. Menos de um minuto — sem briefing eterno.",
     icon: PenLine,
-    theme: "sky",
   },
   {
     n: "02",
     title: "A IA monta a vitrine 4K",
     body: "Cardápio ou tabela de serviços HD, cores e layout prontos para editar no celular.",
     icon: Sparkles,
-    theme: "violet",
   },
   {
     n: "03",
     title: "Venda ou agende sem comissão",
     body: "Ative WhatsApp + Pix. Em minutos o cliente já pede ou marca horário com você.",
     icon: Rocket,
-    theme: "emerald",
   },
 ];
 
@@ -138,28 +141,12 @@ const COMPARE_ROWS = [
 ] as const;
 
 const PLAN_SHARED = [
-  {
-    text: "Plano Inteligente de Migração (Apps → Site Próprio) incluso",
-    highlight: true,
-  },
-  {
-    text: "IA Vision: nome e legenda automática ao enviar fotos",
-    highlight: true,
-  },
-  {
-    text: "SEO Google da sua cidade (Grátis)",
-    highlight: false,
-  },
-  {
-    text: "Entrega própria com taxa fixa e retirada na loja (99 e Uber Direct em breve)",
-    highlight: false,
-  },
-  {
-    text: `Hospedagem, manutenção e atualizações no R$ ${MYSTORE_MONTHLY}`,
-    highlight: false,
-  },
-  { text: "Pix na conta do lojista · 0% de comissão", highlight: false },
-  { text: "Garantia 30 dias", highlight: false },
+  "Plano Inteligente de Migração (Apps → Site Próprio)",
+  "IA Vision: nome e legenda automática nas fotos",
+  "SEO Google da sua cidade (Grátis)",
+  "Entrega própria + retirada (99 e Uber Direct em breve)",
+  `Hospedagem e atualizações no R$ ${MYSTORE_MONTHLY}/mês`,
+  "Pix na conta · 0% de comissão · Garantia 30 dias",
 ] as const;
 
 function scrollToId(id: string) {
@@ -167,10 +154,8 @@ function scrollToId(id: string) {
   if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/** Full-bleed gastronomic slow-motion loop (HTTP 200 video/mp4). */
 const HERO_LIVE_VIDEO =
   "https://assets.mixkit.co/videos/47159/47159-720.mp4";
-/** Matched 4K still (Unsplash w=2560) used as video poster. */
 const HERO_LIVE_POSTER =
   "https://images.unsplash.com/photo-1553979459-d2229ba7433b?auto=format&fit=crop&w=2560&q=92&fm=jpg";
 
@@ -181,12 +166,12 @@ const HERO_METRICS = [
   { label: "30 dias de carência", hint: "na mensalidade" },
 ] as const;
 
-/** Homogeneous high-conversion home — prices only in the final plans fold. */
+/** Dark vivid glass landing — static CTAs/icons, prices only in plans. */
 export function LandingHome() {
   return (
     <>
-      {/* 1 · Hero cinematográfico */}
-      <section className="relative isolate min-h-[88vh] overflow-hidden border-b border-zinc-900/80">
+      {/* 1 · Hero */}
+      <section className="relative isolate min-h-[88vh] overflow-hidden border-b border-white/10">
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
           <video
             autoPlay
@@ -199,21 +184,21 @@ export function LandingHome() {
           >
             <source src={HERO_LIVE_VIDEO} type="video/mp4" />
           </video>
-          <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/60 to-zinc-950/95" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/70 to-zinc-950" />
         </div>
 
         <div
           className={`${vt.container} grid min-h-[88vh] items-center gap-12 py-16 sm:gap-14 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:py-24`}
         >
           <div className="min-w-0">
-            <span className={`${vt.glassBadgeDark} group`}>
-              <VibrantIconBadge icon={Zap} theme="amber" size="xs" />
+            <span className={vt.glassBadgeDark}>
+              <GlassIcon icon={Zap} size="xs" />
               M Y N · vitrine oficial
             </span>
             <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white md:text-5xl md:leading-[1.08]">
               Pare de perder cerca de 1/3 do faturamento para os apps
             </h1>
-            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/70 sm:text-[16px]">
+            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/65 sm:text-[16px]">
               Tenha um site e uma agenda que impressionam na hora. Pedidos e
               reservas no WhatsApp, Pix direto na sua conta — a marca MYN
               trabalha para você com uma proposta que vai fazer você faturar
@@ -224,18 +209,18 @@ export function LandingHome() {
               <button
                 type="button"
                 onClick={() => scrollToId("criar")}
-                className={`group ${vt.btnBlackGlassPulse}`}
+                className={vt.btnBlackGlass}
               >
                 Criar minha loja
-                <VibrantIconBadge icon={ArrowRight} theme="emerald" size="xs" />
+                <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
               </button>
               <button
                 type="button"
                 onClick={() => scrollToId("demos")}
-                className={`group ${vt.btnBlackGlassGhost}`}
+                className={vt.btnBlackGlassGhost}
               >
                 Explorar modelos ao vivo
-                <VibrantIconBadge icon={Store} theme="sky" size="xs" />
+                <Store className="size-4" strokeWidth={1.75} aria-hidden />
               </button>
             </div>
 
@@ -243,12 +228,12 @@ export function LandingHome() {
               {HERO_METRICS.map((item) => (
                 <li
                   key={item.label}
-                  className="rounded-3xl border border-white/12 bg-black/35 px-3.5 py-3.5 shadow-[0_1px_0_rgba(255,255,255,0.06)_inset] backdrop-blur-md"
+                  className="rounded-3xl border border-white/12 bg-white/[0.06] px-3.5 py-3.5 backdrop-blur-xl"
                 >
                   <p className="text-[13px] font-semibold tracking-tight text-white">
                     {item.label}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-white/50">{item.hint}</p>
+                  <p className="mt-0.5 text-[11px] text-white/45">{item.hint}</p>
                 </li>
               ))}
             </ul>
@@ -258,30 +243,29 @@ export function LandingHome() {
         </div>
       </section>
 
-      {/* 2 · Poder da plataforma */}
+      {/* 2 · Recursos */}
       <section
         id="recursos"
-        className={`${vt.section} scroll-mt-24 bg-white`}
+        className={`${vt.darkSection} scroll-mt-24`}
       >
         <div className={`${vt.container} ${vt.sectionPad}`}>
           <div className="mx-auto max-w-3xl text-center">
-            <span className={vt.glassBadge}>O poder da plataforma</span>
-            <h2 className={`mt-4 ${vt.sectionHeading}`}>
-              Tudo que o app promete — sem entregar sua margem
+            <span className={vt.glassBadgeDark}>Recursos</span>
+            <h2 className={`mt-4 ${vt.darkHeading}`}>
+              O poder da plataforma, sem entregar a margem
             </h2>
-            <p className={vt.sectionLead}>
-              Seis recursos uniformes para vender, agendar e crescer com a marca
-              MYN do seu lado.
+            <p className={vt.darkLead}>
+              Seis capacidades claras para vender, agendar e crescer com a MYN.
             </p>
           </div>
           <ul className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
-              <li key={f.title} className={`group flex h-full flex-col ${vt.card} bg-[#FAFAFA]`}>
-                <VibrantIconBadge icon={f.icon} theme={f.theme} />
-                <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-zinc-900">
+              <li key={f.title} className={`flex h-full flex-col ${vt.darkCard}`}>
+                <GlassIcon icon={f.icon} />
+                <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-white">
                   {f.title}
                 </h3>
-                <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-zinc-500">
+                <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-white/55">
                   {f.body}
                 </p>
               </li>
@@ -291,30 +275,30 @@ export function LandingHome() {
       </section>
 
       {/* 3 · Como funciona */}
-      <section className={`${vt.section} bg-[#FAFAFA]`}>
+      <section className={vt.darkSection}>
         <div className={`${vt.container} ${vt.sectionPad}`}>
           <div className="mx-auto max-w-3xl text-center">
-            <span className={vt.glassBadge}>Como funciona</span>
-            <h2 className={`mt-4 ${vt.sectionHeading}`}>
-              Três passos limpos até a primeira venda
+            <span className={vt.glassBadgeDark}>Como funciona</span>
+            <h2 className={`mt-4 ${vt.darkHeading}`}>
+              Três passos até a primeira venda
             </h2>
-            <p className={vt.sectionLead}>
+            <p className={vt.darkLead}>
               Do zero à vitrine 4K — sem comissão e sem complicação.
             </p>
           </div>
           <ol className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-3">
             {STEPS.map((s) => (
-              <li key={s.n} className={`group flex h-full flex-col ${vt.card}`}>
+              <li key={s.n} className={`flex h-full flex-col ${vt.darkCard}`}>
                 <div className="flex items-center gap-3">
-                  <VibrantIconBadge icon={s.icon} theme={s.theme} />
-                  <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                  <GlassIcon icon={s.icon} />
+                  <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/40">
                     {s.n}
                   </span>
                 </div>
-                <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-zinc-900">
+                <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-white">
                   {s.title}
                 </h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500">
+                <p className="mt-1.5 text-[13px] leading-relaxed text-white/55">
                   {s.body}
                 </p>
               </li>
@@ -323,47 +307,43 @@ export function LandingHome() {
         </div>
       </section>
 
-      {/* 4 · Modelos ao vivo */}
+      {/* 4 · Modelos */}
       <HomeLiveDemos />
 
       {/* 5 · Comparativo */}
       <section
         aria-label="Comparativo Apps versus MYN"
-        className={`${vt.section} bg-[#FAFAFA]`}
+        className={vt.darkSection}
       >
         <div className={`${vt.container} ${vt.sectionPad}`}>
           <div className="mx-auto max-w-3xl text-center">
-            <span className={`${vt.glassBadge} group mx-auto`}>
-              <VibrantIconBadge icon={Scale} theme="amber" size="xs" />
+            <span className={`${vt.glassBadgeDark} mx-auto`}>
+              <GlassIcon icon={Scale} size="xs" />
               Comparativo
             </span>
-            <h2 className={`mt-4 ${vt.sectionHeading}`}>
+            <h2 className={`mt-4 ${vt.darkHeading}`}>
               Apps captam · MYN multiplica a margem
             </h2>
-            <p className={vt.sectionLead}>
-              Use os apps como vitrine de captação e migre o cliente recorrente
-              para o seu site próprio — onde a margem deixa de ser comida.
+            <p className={vt.darkLead}>
+              Use os apps para atrair clientes novos e migre o recorrente para o
+              seu site — onde a comissão deixa de comer o lucro.
             </p>
           </div>
 
-          <div className={`${vt.tableWrap} mx-auto mt-12 max-w-4xl`}>
+          <div className={`${vt.darkTableWrap} mx-auto mt-12 max-w-4xl`}>
             <table className="w-full min-w-[32rem] border-collapse text-left">
               <thead>
-                <tr className="border-b border-zinc-200/80 bg-zinc-50/80">
-                  <th className="px-5 py-4 text-[12px] font-medium uppercase tracking-[0.08em] text-zinc-400 sm:px-6">
+                <tr className="border-b border-white/10 bg-white/[0.04]">
+                  <th className="px-5 py-4 text-[12px] font-medium uppercase tracking-[0.08em] text-white/40 sm:px-6">
                     Critério
                   </th>
-                  <th className="px-5 py-4 text-[13px] font-semibold tracking-tight text-zinc-600 sm:px-6">
+                  <th className="px-5 py-4 text-[13px] font-semibold tracking-tight text-white/65 sm:px-6">
                     Apps (iFood / 99Food)
                   </th>
-                  <th className="px-5 py-4 text-[13px] font-semibold tracking-tight text-zinc-950 sm:px-6">
-                    <span className="group inline-flex items-center gap-2">
-                      <VibrantIconBadge
-                        icon={Store}
-                        theme="emerald"
-                        size="sm"
-                      />
-                      <VitrineLogo size="sm" href={false} />
+                  <th className="px-5 py-4 text-[13px] font-semibold tracking-tight text-white sm:px-6">
+                    <span className="inline-flex items-center gap-2">
+                      <GlassIcon icon={Store} size="sm" />
+                      <VitrineLogo size="sm" href={false} inverted />
                     </span>
                   </th>
                 </tr>
@@ -372,18 +352,18 @@ export function LandingHome() {
                 {COMPARE_ROWS.map((row) => (
                   <tr
                     key={row.label}
-                    className="border-b border-zinc-100 last:border-0"
+                    className="border-b border-white/10 last:border-0"
                   >
                     <th
                       scope="row"
-                      className="px-5 py-4 text-[13px] font-medium tracking-tight text-zinc-700 sm:px-6"
+                      className="px-5 py-4 text-[13px] font-medium tracking-tight text-white/75 sm:px-6"
                     >
                       {row.label}
                     </th>
-                    <td className="px-5 py-4 text-[13px] text-zinc-500 sm:px-6">
+                    <td className="px-5 py-4 text-[13px] text-white/45 sm:px-6">
                       {row.apps}
                     </td>
-                    <td className="px-5 py-4 text-[13px] font-semibold tracking-tight text-zinc-900 sm:px-6">
+                    <td className="px-5 py-4 text-[13px] font-semibold tracking-tight text-white sm:px-6">
                       {row.myn}
                     </td>
                   </tr>
@@ -397,158 +377,139 @@ export function LandingHome() {
       {/* 6 · FAQ */}
       <HomeFaq />
 
-      {/* 7 · Planos — único lugar com preços */}
-      <main
-        id="criar"
-        className={`${vt.section} scroll-mt-24 bg-white`}
-      >
+      {/* 7 · Planos */}
+      <main id="criar" className={`${vt.darkSection} scroll-mt-24`}>
         <div className={`${vt.container} ${vt.sectionPad}`}>
           <div className="mx-auto max-w-3xl text-center">
-            <span className={vt.glassBadge}>Escolha seu plano</span>
-            <h2 className={`mt-4 ${vt.sectionHeading}`}>
-              Aqui entram os valores — ative e comece a vender
+            <span className={vt.glassBadgeDark}>Planos</span>
+            <h2 className={`mt-4 ${vt.darkHeading}`}>
+              Escolha seu plano — único lugar com preços
             </h2>
-            <p className={vt.sectionLead}>
+            <p className={vt.darkLead}>
               Três caminhos alinhados. A IA monta tudo a partir do nome do
               negócio.
             </p>
           </div>
 
           <div className="mx-auto mt-12 grid max-w-6xl items-stretch gap-5 lg:grid-cols-3">
-            <article className={`group flex h-full flex-col ${vt.card}`}>
-              <VibrantIconBadge icon={Store} theme="zinc" />
-              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+            <article className={`flex h-full flex-col ${vt.darkCard}`}>
+              <GlassIcon icon={Store} />
+              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-white/40">
                 Plano 1
               </p>
-              <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
+              <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-white">
                 Subdomínio M Y N
               </h3>
-              <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
+              <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-white">
                 R$&nbsp;{PLANO1_HOJE}
-                <span className="ml-1 text-[14px] font-medium text-zinc-500">
+                <span className="ml-1 text-[14px] font-medium text-white/45">
                   hoje
                 </span>
               </p>
-              <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
-                R$&nbsp;{PLANO1_HOJE} de ativação · depois R$&nbsp;
-                {MYSTORE_MONTHLY}/mês após 30 dias de carência.
+              <p className="mt-2 text-[14px] leading-relaxed text-white/55">
+                Depois R$&nbsp;{MYSTORE_MONTHLY}/mês após 30 dias de carência.
               </p>
-              <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-800">
+              <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-300">
                 +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
               </p>
-              <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
-                {PLAN_SHARED.map((item) => (
-                  <li
-                    key={item.text}
-                    className={
-                      item.highlight
-                        ? "inline-flex items-start gap-1.5 rounded-2xl border border-emerald-500/15 bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-900"
-                        : "inline-flex items-start gap-1.5"
-                    }
-                  >
+              <ul className="mt-4 space-y-2 text-[13px] text-white/65">
+                {PLAN_SHARED.map((text) => (
+                  <li key={text} className="inline-flex items-start gap-1.5">
                     <Check
-                      className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
+                      className="mt-0.5 size-3.5 shrink-0 text-emerald-400"
                       strokeWidth={2}
                       aria-hidden
                     />
-                    {item.text}
+                    {text}
                   </li>
                 ))}
               </ul>
               <div className="mt-auto pt-6">
                 <Link
                   href="/criar-loja?plano=1"
-                  className={`group w-full ${vt.btnBlackGlass}`}
+                  className={`w-full ${vt.btnBlackGlass}`}
                 >
                   Escolher Plano 1
-                  <VibrantIconBadge icon={ArrowRight} theme="emerald" size="xs" />
+                  <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
                 </Link>
               </div>
             </article>
 
             <article
-              className={`group relative flex h-full flex-col ${vt.card} border-2 border-zinc-950 shadow-[0_12px_40px_-16px_rgba(24,24,27,0.35)]`}
+              className={`relative flex h-full flex-col ${vt.darkCard} border-white/25 ring-1 ring-white/20`}
             >
-              <span className="absolute -top-3 left-6 inline-flex items-center rounded-full bg-zinc-950 px-3 py-1 text-[11px] font-semibold tracking-tight text-white">
+              <span className="absolute -top-3 left-6 inline-flex items-center rounded-full border border-white/20 bg-zinc-950 px-3 py-1 text-[11px] font-semibold tracking-tight text-white">
                 Recomendado
               </span>
-              <VibrantIconBadge icon={Globe2} theme="emerald" />
-              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-500">
+              <GlassIcon icon={Globe2} />
+              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-white/45">
                 Plano 2 · Recomendado
               </p>
-              <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
+              <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-white">
                 Domínio .com.br + Google
               </h3>
-              <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-zinc-900">
+              <p className="mt-3 text-[2rem] font-semibold tabular-nums tracking-tight text-white">
                 R$&nbsp;{PLANO2_HOJE}
-                <span className="ml-1 text-[14px] font-medium text-zinc-500">
+                <span className="ml-1 text-[14px] font-medium text-white/45">
                   hoje
                 </span>
               </p>
-              <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
-                R$&nbsp;{PLANO2_HOJE} de ativação com domínio .com.br · depois
-                R$&nbsp;{MYSTORE_MONTHLY}/mês após 30 dias.
+              <p className="mt-2 text-[14px] leading-relaxed text-white/55">
+                Ativação com domínio .com.br · depois R$&nbsp;
+                {MYSTORE_MONTHLY}/mês após 30 dias.
               </p>
-              <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-800">
+              <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-300">
                 +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
               </p>
-              <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
-                {PLAN_SHARED.map((item) => (
-                  <li
-                    key={item.text}
-                    className={
-                      item.highlight
-                        ? "inline-flex items-start gap-1.5 rounded-2xl border border-emerald-500/15 bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-900"
-                        : "inline-flex items-start gap-1.5"
-                    }
-                  >
+              <ul className="mt-4 space-y-2 text-[13px] text-white/65">
+                {PLAN_SHARED.map((text) => (
+                  <li key={text} className="inline-flex items-start gap-1.5">
                     <Check
-                      className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
+                      className="mt-0.5 size-3.5 shrink-0 text-emerald-400"
                       strokeWidth={2}
                       aria-hidden
                     />
-                    {item.text}
+                    {text}
                   </li>
                 ))}
               </ul>
               <div className="mt-auto pt-6">
                 <Link
                   href="/criar-loja?plano=2"
-                  className={`group w-full ${vt.btnBlackGlassPulse}`}
+                  className={`w-full ${vt.btnBlackGlass}`}
                 >
                   Escolher Plano 2
-                  <VibrantIconBadge icon={ArrowRight} theme="emerald" size="xs" />
+                  <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
                 </Link>
               </div>
             </article>
 
             <article
               aria-label="Projeto Sob Medida · Especialista M Y N"
-              className={`group relative flex h-full flex-col overflow-hidden ${vt.card} bg-[#FAFAFA]`}
+              className={`flex h-full flex-col ${vt.darkCard}`}
             >
-              <VibrantIconBadge icon={Sparkles} theme="violet" />
-              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">
+              <GlassIcon icon={Sparkles} />
+              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.14em] text-white/40">
                 Plano 3 · Sob Medida
               </p>
-              <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
+              <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-white">
                 Projeto Sob Medida
               </h3>
-              <p className="mt-3 text-[1.65rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.85rem]">
+              <p className="mt-3 text-[1.65rem] font-semibold tracking-tight text-white sm:text-[1.85rem]">
                 Orçamento no WhatsApp
               </p>
-              <p className="mt-2 text-[14px] leading-relaxed text-zinc-500">
-                Projeto desenhado do zero conforme a complexidade do seu
-                negócio.
+              <p className="mt-2 text-[14px] leading-relaxed text-white/55">
+                Projeto do zero conforme a complexidade do seu negócio.
               </p>
-              <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-800">
+              <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-300">
                 +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
               </p>
-              <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
+              <ul className="mt-4 space-y-2 text-[13px] text-white/65">
                 {(
                   [
                     "Plano Inteligente de Migração incluso",
-                    "IA Vision nas fotos + SEO Google grátis",
-                    "Desenvolvimento 100% personalizado pelo time M Y N",
+                    "IA Vision + SEO Google grátis",
+                    "Desenvolvimento personalizado pelo time M Y N",
                     "Acompanhamento 1 a 1 no WhatsApp",
                     "Pix direto · 0% de comissão",
                     "Garantia 30 dias",
@@ -556,7 +517,7 @@ export function LandingHome() {
                 ).map((text) => (
                   <li key={text} className="inline-flex items-start gap-1.5">
                     <Check
-                      className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
+                      className="mt-0.5 size-3.5 shrink-0 text-emerald-400"
                       strokeWidth={2}
                       aria-hidden
                     />
@@ -569,13 +530,13 @@ export function LandingHome() {
                   href="https://wa.me/5514991997866?text=Ol%C3%A1!%20Tenho%20interesse%20no%20projeto%20Sob%20Medida%20da%20M%20Y%20N%20e%20gostaria%20de%20contar%20como%20quero%20que%20seja%20feito%20o%20meu%20site%2Floja."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`group w-full ${vt.btnBlackGlass}`}
+                  className={`w-full ${vt.btnBlackGlass}`}
                 >
                   Falar no WhatsApp
-                  <VibrantIconBadge
-                    icon={MessageCircle}
-                    theme="emerald"
-                    size="xs"
+                  <MessageCircle
+                    className="size-4"
+                    strokeWidth={1.75}
+                    aria-hidden
                   />
                 </a>
               </div>

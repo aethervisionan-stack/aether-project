@@ -11,17 +11,17 @@ export function HomeLiveDemos() {
     <section
       id="demos"
       aria-label="Modelos ao vivo por nicho"
-      className={`${vt.section} scroll-mt-24 bg-white`}
+      className={`${vt.darkSection} scroll-mt-24`}
     >
       <div className={`${vt.container} ${vt.sectionPad}`}>
         <div className="mx-auto max-w-3xl text-center">
-          <span className={vt.glassBadge}>Teste antes de decidir</span>
-          <h2 className={`mt-4 ${vt.sectionHeading}`}>
-            Vitrine de modelos reais por nicho
+          <span className={vt.glassBadgeDark}>Modelos ao vivo</span>
+          <h2 className={`mt-4 ${vt.darkHeading}`}>
+            Teste uma loja real do seu nicho
           </h2>
-          <p className={vt.sectionLead}>
-            Abra uma loja 4K do seu segmento, edite fotos e textos ao vivo — só
-            depois escolha o plano.
+          <p className={vt.darkLead}>
+            Abra uma vitrine 4K, edite fotos e textos — só depois escolha o
+            plano.
           </p>
         </div>
 
@@ -32,19 +32,19 @@ export function HomeLiveDemos() {
             return (
               <li key={demo.slug} className="h-full">
                 <article
-                  className={`group flex h-full flex-col overflow-hidden ${vt.cardFlush}`}
+                  className={`flex h-full flex-col overflow-hidden ${vt.darkCardFlush}`}
                 >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
+                  <div className="relative aspect-[16/10] overflow-hidden bg-zinc-900">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={bannerSrc}
                       alt={`${demo.storeName} — capa 4K`}
-                      className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.05]"
+                      className="h-full w-full object-cover"
                       loading="lazy"
                       decoding="async"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
-                    <span className="absolute right-3 top-3 inline-flex items-center rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-md">
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+                    <span className="absolute right-3 top-3 inline-flex items-center rounded-full border border-white/20 bg-black/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-md">
                       4K
                     </span>
                     <div className="absolute inset-x-0 bottom-0 p-4">
@@ -53,10 +53,10 @@ export function HomeLiveDemos() {
                           src={demo.logoUrl}
                           alt={`Logo ${demo.storeName}`}
                           sizeClass="size-10"
-                          className="ring-white/90"
+                          className="ring-white/80"
                         />
                         <div className="min-w-0">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75">
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
                             {demo.nicheLabel}
                           </p>
                           <h3 className="mt-0.5 truncate text-[1.05rem] font-semibold tracking-tight text-white">
@@ -67,12 +67,12 @@ export function HomeLiveDemos() {
                     </div>
                   </div>
                   <div className="flex flex-1 flex-col gap-3 p-5">
-                    <p className="text-[13px] leading-relaxed text-zinc-500">
+                    <p className="text-[13px] leading-relaxed text-white/55">
                       {demo.blurb}
                     </p>
                     <Link
                       href={`/demo/${demo.slug}`}
-                      className={`mt-auto group w-full ${vt.btnBlackGlass}`}
+                      className={`mt-auto w-full ${vt.btnBlackGlass}`}
                     >
                       Testar este modelo ao vivo
                       <ArrowUpRight

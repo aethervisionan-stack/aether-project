@@ -20,10 +20,10 @@ export function HomeBurgerMiniPreview() {
 
   return (
     <div className="relative mx-auto w-full max-w-[24rem] lg:max-w-none">
-      {/* Soft illuminated glass aura — no browser chrome */}
+      {/* Dark vivid glass aura — static, no chrome */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-6 top-10 bottom-6 -z-10 mx-auto rounded-[2.75rem] border border-white/50 bg-white/35 shadow-[0_28px_70px_-24px_rgba(24,24,27,0.32),0_0_48px_-10px_rgba(255,255,255,0.65)] backdrop-blur-xl ring-1 ring-white/40"
+        className="pointer-events-none absolute inset-x-6 top-10 bottom-6 -z-10 mx-auto rounded-[2.75rem] border border-white/15 bg-white/[0.08] shadow-[0_28px_70px_-24px_rgba(0,0,0,0.65)] backdrop-blur-xl ring-1 ring-white/10"
       />
 
       <div className="relative mx-auto w-[min(100%,17.75rem)]">
@@ -40,7 +40,7 @@ export function HomeBurgerMiniPreview() {
                   {DEMO.storeName}
                 </span>
               </div>
-              <span className={`${vt.glassBadge} !px-2 !py-0.5 !text-[10px]`}>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
                 Aberto
               </span>

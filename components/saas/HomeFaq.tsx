@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { HelpCircle } from "lucide-react";
-import { VibrantIconBadge } from "@/components/VibrantIconBadge";
 import { vt } from "@/components/saas/VitrineShell";
 
 const FAQ_ITEMS = [
@@ -36,7 +35,7 @@ const FAQ_ITEMS = [
   },
 ] as const;
 
-/** Interactive FAQ — above pricing plans (no plan prices here). */
+/** Dark glass FAQ — above pricing (no plan prices). */
 export function HomeFaq() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
@@ -44,20 +43,19 @@ export function HomeFaq() {
     <section
       id="faq"
       aria-label="Perguntas frequentes"
-      className={`${vt.section} scroll-mt-24 bg-white`}
+      className={`${vt.darkSection} scroll-mt-24`}
     >
       <div className={`${vt.container} ${vt.sectionPad}`}>
         <div className="mx-auto max-w-3xl text-center">
-          <span className={`${vt.glassBadge} group mx-auto`}>
-            <VibrantIconBadge icon={HelpCircle} theme="sky" size="xs" />
+          <span className={`${vt.glassBadgeDark} mx-auto`}>
+            <HelpCircle className="size-3.5 text-white/80" strokeWidth={1.75} />
             Perguntas Frequentes
           </span>
-          <h2 className={`mt-4 ${vt.sectionHeading}`}>
+          <h2 className={`mt-4 ${vt.darkHeading}`}>
             Dúvidas sobre a M Y N? Nós temos as respostas
           </h2>
-          <p className={vt.sectionLead}>
-            Respostas diretas às objeções que mais travam a decisão — sem preços
-            aqui.
+          <p className={vt.darkLead}>
+            Respostas diretas às objeções principais — sem preços nesta seção.
           </p>
         </div>
 
@@ -67,10 +65,8 @@ export function HomeFaq() {
             return (
               <li key={item.q}>
                 <div
-                  className={`overflow-hidden rounded-3xl border border-zinc-200/80 bg-white transition duration-200 ${
-                    open
-                      ? "shadow-[0_8px_28px_-18px_rgba(24,24,27,0.28)]"
-                      : "shadow-[0_1px_0_rgba(255,255,255,0.8)_inset]"
+                  className={`overflow-hidden rounded-3xl border border-white/12 bg-white/[0.06] backdrop-blur-xl ${
+                    open ? "bg-white/[0.08]" : ""
                   }`}
                 >
                   <button
@@ -81,15 +77,13 @@ export function HomeFaq() {
                     onClick={() => setOpenIndex(open ? null : index)}
                     className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left sm:px-6 sm:py-5"
                   >
-                    <span className="text-[15px] font-semibold tracking-tight text-zinc-900">
+                    <span className="text-[15px] font-semibold tracking-tight text-white">
                       {item.q}
                     </span>
                     <span
                       aria-hidden
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-full border border-zinc-200/80 bg-[#FAFAFA] text-[18px] font-medium leading-none text-zinc-700 transition duration-200 ${
-                        open
-                          ? "border-zinc-950 bg-zinc-950 text-white"
-                          : ""
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-[18px] font-medium leading-none text-white/80 ${
+                        open ? "bg-white text-zinc-950" : ""
                       }`}
                     >
                       {open ? "×" : "+"}
@@ -104,7 +98,7 @@ export function HomeFaq() {
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <p className="border-t border-zinc-200/80 px-5 pb-5 pt-3 text-[14px] leading-relaxed text-zinc-500 sm:px-6 sm:pb-6">
+                      <p className="border-t border-white/10 px-5 pb-5 pt-3 text-[14px] leading-relaxed text-white/55 sm:px-6 sm:pb-6">
                         {item.a}
                       </p>
                     </div>
