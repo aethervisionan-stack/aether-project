@@ -202,6 +202,36 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         bannerUrl = resolved.url;
       }
 
+      const backgroundFile = form.get("background");
+      if (backgroundFile instanceof File && backgroundFile.size > 0) {
+        const buffer = Buffer.from(await backgroundFile.arrayBuffer());
+        const ext =
+          backgroundFile.name.split(".").pop()?.toLowerCase() || "jpg";
+        const resolved = await resolveImageUrl({
+          supabase,
+          buffer,
+          contentType: backgroundFile.type || "image/jpeg",
+          path: buildOwnerStoragePath({
+            ownerId,
+            siteId: siteKey,
+            filename: `background-${Date.now()}.${ext}`,
+          }),
+          storageEnabled,
+        });
+        conteudoPartial = {
+          ...conteudoPartial,
+          background_url: resolved.url,
+          background_theme:
+            String(conteudoPartial.background_theme || "").trim() ||
+            (backgroundFile.type.startsWith("video/") ||
+            /\.(mp4|webm)$/i.test(backgroundFile.name)
+              ? "custom_gif_video"
+              : /\.gif$/i.test(backgroundFile.name)
+                ? "custom_gif"
+                : "custom_upload"),
+        };
+      }
+
       for (const [key, value] of form.entries()) {
         const match = /^catalogoImagem_(\d+)$/.exec(key);
         if (!match || !(value instanceof File) || value.size <= 0) continue;
@@ -315,6 +345,21 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       if (!imagensUrls.includes(bannerUrl)) {
         imagensUrls = [...imagensUrls, bannerUrl].slice(0, 8);
       }
+    }
+
+    // Never persist blob: preview URLs for backgrounds — keep previous public URL.
+    if (
+      typeof conteudoPartial.background_url === "string" &&
+      conteudoPartial.background_url.startsWith("blob:")
+    ) {
+      const prevBg = String(
+        (existing.conteudo_json as ConteudoSite | undefined)?.background_url ||
+          "",
+      ).trim();
+      conteudoPartial = {
+        ...conteudoPartial,
+        background_url: prevBg,
+      };
     }
 
     const merged = withContentDefaults(

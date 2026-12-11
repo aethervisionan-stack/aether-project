@@ -649,16 +649,27 @@ export async function POST(request: Request) {
           : item;
       });
 
+      const formBgTheme = String(
+        form.get("background_theme") || form.get("backgroundTheme") || "",
+      ).trim();
+      const formBgUrl = String(
+        form.get("background_url") || form.get("backgroundUrl") || "",
+      ).trim();
+      const resolvedBgTheme =
+        formBgTheme ||
+        String(conteudo.background_theme || "").trim() ||
+        demoMedia.backgroundTheme;
+      const resolvedBgUrl =
+        (formBgUrl && !formBgUrl.startsWith("blob:") ? formBgUrl : "") ||
+        String(conteudo.background_url || "").trim() ||
+        demoMedia.backgroundMotionUrl;
+
       conteudo = {
         ...conteudo,
         nicho: nichoKey || conteudo.nicho || "hamburgueria",
         tipoSite: "completo" as const,
-        background_theme:
-          String(conteudo.background_theme || "").trim() ||
-          demoMedia.backgroundTheme,
-        background_url:
-          String(conteudo.background_url || "").trim() ||
-          demoMedia.backgroundMotionUrl,
+        background_theme: resolvedBgTheme,
+        background_url: resolvedBgUrl,
         hero_photo_url:
           String(conteudo.hero_photo_url || "").trim() ||
           demoMedia.still4kUrl,

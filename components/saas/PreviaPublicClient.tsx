@@ -343,12 +343,22 @@ export function PreviaPublicClient({
   const freeDeliveryMin = freeDeliveryMinForNiche(nichoKey);
   const storedBgTheme = String(content.background_theme || "").trim();
   const storedBgUrl = String(content.background_url || "").trim();
-  const bgThemeId =
-    storedBgTheme && storedBgTheme !== "classic_light"
-      ? storedBgTheme
-      : demoMedia.backgroundTheme;
-  const bgUrl = storedBgUrl || demoMedia.backgroundMotionUrl;
+  // Respect any theme the lojista picked (including classic_light). Demo media
+  // is only a fallback when nothing was saved yet — never pin the motion URL
+  // after they change Fundo 4K in the studio.
+  const hasExplicitTheme = Boolean(storedBgTheme);
+  const bgThemeId = hasExplicitTheme
+    ? storedBgTheme
+    : demoMedia.backgroundTheme;
   const bgTheme = getBackgroundTheme(bgThemeId);
+  const themeBuiltinUrl =
+    (bgTheme.kind === "video" && bgTheme.videoUrl) ||
+    (bgTheme.kind === "photo" && bgTheme.imageUrl) ||
+    "";
+  const bgUrl =
+    storedBgUrl ||
+    String(themeBuiltinUrl || "").trim() ||
+    (!hasExplicitTheme ? demoMedia.backgroundMotionUrl : "");
   const cardClass = storefrontCardClass(bgTheme);
   const pageText = storefrontPageTextClass(bgTheme);
 

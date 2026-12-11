@@ -20,7 +20,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
+import { BackgroundThemeGallery } from "@/components/saas/storefront/BackgroundThemeGallery";
 import { vt } from "@/components/saas/VitrineShell";
+import { getBackgroundTheme } from "@/lib/saas/background-themes";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
 import {
@@ -83,6 +85,8 @@ type Draft = {
   onlyCity: boolean;
   termsAccepted: boolean;
   bannerUrl: string;
+  backgroundTheme: string;
+  backgroundUrl: string;
 };
 
 function maskWhatsapp(raw: string): string {
@@ -108,6 +112,8 @@ function emptyDraft(): Draft {
     onlyCity: false,
     termsAccepted: false,
     bannerUrl: "",
+    backgroundTheme: "",
+    backgroundUrl: "",
   };
 }
 
@@ -235,6 +241,16 @@ export function CleanCreateWizard() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bannerOptions.join("|")]);
+
+  useEffect(() => {
+    if (draft.backgroundTheme) return;
+    if (!demoMedia.backgroundTheme) return;
+    patch({
+      backgroundTheme: demoMedia.backgroundTheme,
+      backgroundUrl: demoMedia.backgroundMotionUrl || "",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoMedia.backgroundTheme, demoMedia.backgroundMotionUrl]);
 
   async function onCepBlur() {
     const digits = draft.cep.replace(/\D+/g, "");
@@ -414,6 +430,17 @@ export function CleanCreateWizard() {
         "hero_photo_url",
         draft.bannerUrl || media.still4kUrl || nichePack.heroUrl,
       );
+      const bgThemeId =
+        draft.backgroundTheme || media.backgroundTheme || "classic_light";
+      const bgTheme = getBackgroundTheme(bgThemeId);
+      const bgUrl =
+        draft.backgroundUrl ||
+        (bgTheme.kind === "video" ? bgTheme.videoUrl || "" : "") ||
+        (bgTheme.kind === "photo" ? bgTheme.imageUrl || "" : "") ||
+        media.backgroundMotionUrl ||
+        "";
+      form.set("background_theme", bgThemeId);
+      form.set("background_url", bgUrl);
       if (ref) form.set("afiliado_ref", ref);
       if (!draft.onlyCity && draft.rua.trim()) {
         form.set(
@@ -862,6 +889,49 @@ export function CleanCreateWizard() {
                     );
                   })}
                 </div>
+              </div>
+
+              <div className="rounded-2xl border border-zinc-200 bg-zinc-50/60 p-3 sm:p-4">
+                <BackgroundThemeGallery
+                  nicho={draft.nicho || "hamburgueria"}
+                  activeThemeId={
+                    draft.backgroundTheme || demoMedia.backgroundTheme
+                  }
+                  activeBackgroundUrl={
+                    draft.backgroundUrl || demoMedia.backgroundMotionUrl
+                  }
+                  dense
+                  onSelectTheme={(theme) => {
+                    const nextUrl =
+                      theme.kind === "video" && theme.videoUrl
+                        ? theme.videoUrl
+                        : theme.kind === "photo" && theme.imageUrl
+                          ? theme.imageUrl
+                          : "";
+                    patch({
+                      backgroundTheme: theme.id,
+                      backgroundUrl: nextUrl,
+                    });
+                  }}
+                  onUploadBackground={(file, objectUrl) => {
+                    void file;
+                    patch({
+                      backgroundTheme: "custom_upload",
+                      backgroundUrl: objectUrl,
+                    });
+                  }}
+                  onUploadGif={(file, objectUrl) => {
+                    const isVideo =
+                      file.type.startsWith("video/") ||
+                      /\.mp4$/i.test(file.name);
+                    patch({
+                      backgroundTheme: isVideo
+                        ? "custom_gif_video"
+                        : "custom_gif",
+                      backgroundUrl: objectUrl,
+                    });
+                  }}
+                />
               </div>
 
               <TermsAcceptCheckbox

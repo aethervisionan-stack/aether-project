@@ -228,6 +228,7 @@ export function TestDriveEditor({
   );
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [backgroundFile, setBackgroundFile] = useState<File | null>(null);
   const [items, setItems] = useState<DraftItem[]>(() =>
     catalogToDrafts(
       normalizeCatalogo(content.catalogo, {
@@ -404,16 +405,26 @@ export function TestDriveEditor({
       typeof themeOrId === "string"
         ? getBackgroundTheme(themeOrId)
         : themeOrId;
-    setBackgroundTheme(theme.id);
     const nextUrl =
       theme.kind === "video" && theme.videoUrl
         ? theme.videoUrl
         : theme.kind === "photo" && theme.imageUrl
           ? theme.imageUrl
           : "";
+    // Set state then emit with explicit patch so live preview does not keep
+    // the previous motion URL via stale closures / demo fallbacks.
+    setBackgroundTheme(theme.id);
     setBackgroundUrl(nextUrl);
-    emitLive({
+    setBackgroundFile(null);
+    if (liveTimer.current) window.clearTimeout(liveTimer.current);
+    onLiveChange?.({
+      site: { nome_empresa: nome, whatsapp, cidade },
       content: {
+        ...buildContentPatch({
+          background_theme: theme.id,
+          background_url: nextUrl,
+          corFundo: theme.wash,
+        }),
         background_theme: theme.id,
         background_url: nextUrl,
         corFundo: theme.wash,
@@ -422,10 +433,11 @@ export function TestDriveEditor({
   }
 
   function applyCustomBackground(file: File, objectUrl: string) {
-    void file;
+    setBackgroundFile(file);
     setBackgroundTheme("custom_upload");
     setBackgroundUrl(objectUrl);
-    emitLive({
+    if (liveTimer.current) window.clearTimeout(liveTimer.current);
+    onLiveChange?.({
       content: {
         background_theme: "custom_upload",
         background_url: objectUrl,
@@ -437,9 +449,11 @@ export function TestDriveEditor({
     const isVideo =
       file.type.startsWith("video/") || /\.mp4$/i.test(file.name);
     const themeId = isVideo ? "custom_gif_video" : "custom_gif";
+    setBackgroundFile(file);
     setBackgroundTheme(themeId);
     setBackgroundUrl(objectUrl);
-    emitLive({
+    if (liveTimer.current) window.clearTimeout(liveTimer.current);
+    onLiveChange?.({
       content: {
         background_theme: themeId,
         background_url: objectUrl,
@@ -639,9 +653,13 @@ export function TestDriveEditor({
           ? paletteFromPreset(paleta)
           : { primary: brandColor, secondary: content.corSecundaria };
       const theme = getBackgroundTheme(backgroundTheme);
-      const resolvedBgUrl =
+      const resolvedBgUrlRaw =
         backgroundUrl ||
+        (theme.kind === "video" ? theme.videoUrl || "" : "") ||
         (theme.kind === "photo" ? theme.imageUrl || "" : "");
+      const resolvedBgUrl = resolvedBgUrlRaw.startsWith("blob:")
+        ? ""
+        : resolvedBgUrlRaw;
 
       const catalogo = draftsToCatalog(items);
       const conteudo_json: ConteudoSite = {
@@ -683,6 +701,7 @@ export function TestDriveEditor({
       );
       if (logoFile) form.append("logo", logoFile);
       if (bannerFile) form.append("banner", bannerFile);
+      if (backgroundFile) form.append("background", backgroundFile);
       items.forEach((item, index) => {
         if (item.photoFile) {
           form.append(`catalogoImagem_${index}`, item.photoFile);
