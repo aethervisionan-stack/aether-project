@@ -32,6 +32,11 @@ import {
   storefrontPageTextClass,
 } from "@/lib/saas/background-themes";
 import {
+  claimSiteIfNeeded,
+  ensureGoogleThenEdit,
+  getBrowserAuthUser,
+} from "@/lib/saas/google-edit-auth";
+import {
   formatAffiliateActivationPriceLabel,
   formatBRLFromCentavos,
   isAfiliadoCodigoAtivo,
@@ -144,24 +149,97 @@ export function PreviaPublicClient({
   const [detailIndex, setDetailIndex] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
 
   const isEditing = useMemo(() => {
     const editar = String(search.get("editar") || "").trim().toLowerCase();
     return editar === "1" || editar === "true" || editar === "sim";
   }, [search]);
 
-  useEffect(() => {
-    if (isEditing) setEditorOpen(true);
-  }, [isEditing]);
+  function buildEditReturnPath() {
+    const params = new URLSearchParams(search.toString());
+    params.set("editar", "1");
+    params.delete("claim");
+    params.delete("error");
+    const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : `${pathname}?editar=1`;
+  }
 
   function setEditingMode(next: boolean) {
     setEditorOpen(next);
     const params = new URLSearchParams(search.toString());
     if (next) params.set("editar", "1");
-    else params.delete("editar");
+    else {
+      params.delete("editar");
+      params.delete("claim");
+    }
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
+
+  async function openCustomizeWithGoogle() {
+    if (authBusy) return;
+    setAuthBusy(true);
+    setError(null);
+    try {
+      const result = await ensureGoogleThenEdit({
+        returnPath: buildEditReturnPath(),
+        siteId: site.id,
+      });
+      if (result.ready) setEditingMode(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível abrir o login Google. Tente de novo.",
+      );
+      setAuthBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const claimId = String(search.get("claim") || site.id || "").trim();
+      const user = await getBrowserAuthUser();
+      if (cancelled) return;
+
+      if (isEditing && !user) {
+        setAuthBusy(true);
+        try {
+          await ensureGoogleThenEdit({
+            returnPath: buildEditReturnPath(),
+            siteId: site.id,
+          });
+        } catch {
+          if (!cancelled) setAuthBusy(false);
+        }
+        return;
+      }
+
+      if (user && claimId) {
+        await claimSiteIfNeeded(claimId);
+        if (cancelled) return;
+        if (search.get("claim")) {
+          const params = new URLSearchParams(search.toString());
+          params.delete("claim");
+          const qs = params.toString();
+          router.replace(qs ? `${pathname}?${qs}` : pathname, {
+            scroll: false,
+          });
+        }
+      }
+
+      if (isEditing && user) {
+        setEditorOpen(true);
+        setAuthBusy(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEditing, site.id]);
 
   const content = useMemo(
     () =>
@@ -526,8 +604,12 @@ export function PreviaPublicClient({
           publishLabel={ctaPriceLabel}
           publishing={activating}
           showCustomize
-          editLabel="✏️ Personalizar Minha Loja Agora"
-          onCustomize={() => setEditingMode(true)}
+          editLabel={
+            authBusy
+              ? "Abrindo Google…"
+              : "✏️ Personalizar Minha Loja Agora"
+          }
+          onCustomize={() => void openCustomizeWithGoogle()}
           onPublish={() => void handleAtivar()}
           accent={accent}
           requireTerms

@@ -31,6 +31,10 @@ import {
 } from "@/components/saas/TestDriveEditor";
 import { formatBRL } from "@/lib/saas/commerce";
 import {
+  ensureGoogleThenEdit,
+  getBrowserAuthUser,
+} from "@/lib/saas/google-edit-auth";
+import {
   getBackgroundTheme,
   storefrontCardClass,
   storefrontFooterClass,
@@ -109,6 +113,8 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
   const freeDeliveryMin = freeDeliveryMinForNiche(demo.packId);
 
   const [studioOpen, setStudioOpen] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [resumePublish, setResumePublish] = useState<{
     plan: 1 | 2;
   } | null>(null);
@@ -168,31 +174,77 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
     const planRaw = params.get("plan");
     const plan =
       planRaw === "1" || planRaw === "2" ? (Number(planRaw) as 1 | 2) : null;
-    if (publish !== "1" || !plan) return;
+    const editar = String(params.get("editar") || "")
+      .trim()
+      .toLowerCase();
+    const wantsEdit =
+      editar === "1" || editar === "true" || editar === "sim";
 
-    try {
-      const raw = sessionStorage.getItem(DEMO_PUBLISH_RESUME_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as DemoPublishResume;
-        if (parsed?.state && parsed.nicho === demo.packId) {
-          setStudio((prev) => ({ ...prev, ...parsed.state }));
+    if (publish === "1" && plan) {
+      try {
+        const raw = sessionStorage.getItem(DEMO_PUBLISH_RESUME_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as DemoPublishResume;
+          if (parsed?.state && parsed.nicho === demo.packId) {
+            setStudio((prev) => ({ ...prev, ...parsed.state }));
+          }
+          sessionStorage.removeItem(DEMO_PUBLISH_RESUME_KEY);
         }
-        sessionStorage.removeItem(DEMO_PUBLISH_RESUME_KEY);
+      } catch {
+        /* ignore */
       }
-    } catch {
-      /* ignore */
+      setResumePublish({ plan });
+      setStudioOpen(true);
+      params.delete("publish");
+      params.delete("plan");
     }
 
-    setResumePublish({ plan });
-    setStudioOpen(true);
-
-    params.delete("publish");
-    params.delete("plan");
-    const next = `${window.location.pathname}${
-      params.toString() ? `?${params.toString()}` : ""
-    }${window.location.hash || ""}`;
-    window.history.replaceState({}, "", next);
+    void (async () => {
+      const user = await getBrowserAuthUser();
+      if (wantsEdit) {
+        if (!user) {
+          setAuthBusy(true);
+          try {
+            await ensureGoogleThenEdit({
+              returnPath: `/demo/${encodeURIComponent(demo.packId)}?editar=1`,
+            });
+          } catch {
+            setAuthBusy(false);
+          }
+          return;
+        }
+        setStudioOpen(true);
+        setAuthBusy(false);
+        params.delete("editar");
+      }
+      const next = `${window.location.pathname}${
+        params.toString() ? `?${params.toString()}` : ""
+      }${window.location.hash || ""}`;
+      window.history.replaceState({}, "", next);
+    })();
   }, [demo.packId]);
+
+  async function openCustomizeWithGoogle() {
+    if (authBusy) return;
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const result = await ensureGoogleThenEdit({
+        returnPath: `/demo/${encodeURIComponent(demo.packId)}?editar=1`,
+      });
+      if (result.ready) {
+        setStudioOpen(true);
+        setAuthBusy(false);
+      }
+    } catch (err) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível abrir o login Google. Tente de novo.",
+      );
+      setAuthBusy(false);
+    }
+  }
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -377,8 +429,9 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
           </div>
           <button
             type="button"
-            onClick={() => setStudioOpen(true)}
-            className={`inline-flex h-10 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition sm:text-[13px] ${
+            disabled={authBusy}
+            onClick={() => void openCustomizeWithGoogle()}
+            className={`inline-flex h-10 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition sm:text-[13px] disabled:opacity-60 ${
               studioOpen
                 ? "bg-amber-500 text-white"
                 : bgTheme.dark
@@ -388,9 +441,16 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
           >
             <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
             <span className="truncate">
-              ✏️ Personalizar Minha Loja Agora
+              {authBusy
+                ? "Abrindo Google…"
+                : "✏️ Personalizar Minha Loja Agora"}
             </span>
           </button>
+          {authError ? (
+            <p className="mt-2 w-full text-center text-[12px] font-medium text-red-700">
+              {authError}
+            </p>
+          ) : null}
         </div>
       </div>
 

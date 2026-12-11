@@ -31,6 +31,11 @@ import {
   type TipoDominio,
 } from "@/lib/saas/domain";
 import { isStatusPrevia } from "@/lib/saas/previas";
+import {
+  claimSiteIfNeeded,
+  ensureGoogleThenEdit,
+  getBrowserAuthUser,
+} from "@/lib/saas/google-edit-auth";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
   withContentDefaults,
@@ -52,6 +57,8 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [testDriveOpen, setTestDriveOpen] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [editAuthError, setEditAuthError] = useState<string | null>(null);
   const isEditing = useMemo(() => {
     const editar = String(search.get("editar") || "").trim().toLowerCase();
     return editar === "1" || editar === "true" || editar === "sim";
@@ -110,18 +117,100 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     return () => window.clearTimeout(t);
   }, [saveToast]);
 
-  useEffect(() => {
-    if (isEditing) setTestDriveOpen(true);
-  }, [isEditing]);
+  function buildEditReturnPath() {
+    const params = new URLSearchParams(search.toString());
+    params.set("editar", "1");
+    params.delete("claim");
+    params.delete("error");
+    const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : `${pathname}?editar=1`;
+  }
 
   function setEditingMode(next: boolean) {
     setTestDriveOpen(next);
     const params = new URLSearchParams(search.toString());
     if (next) params.set("editar", "1");
-    else params.delete("editar");
+    else {
+      params.delete("editar");
+      params.delete("claim");
+    }
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
+
+  async function openCustomizeWithGoogle() {
+    if (authBusy) return;
+    setAuthBusy(true);
+    setEditAuthError(null);
+    try {
+      const result = await ensureGoogleThenEdit({
+        returnPath: buildEditReturnPath(),
+        siteId: site.id,
+      });
+      if (result.ready) {
+        setClaimed(true);
+        setEditingMode(true);
+        setAuthBusy(false);
+      }
+    } catch (err) {
+      setEditAuthError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível abrir o login Google. Tente de novo.",
+      );
+      setAuthBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const claimId = String(search.get("claim") || site.id || "").trim();
+      const user = await getBrowserAuthUser();
+      if (cancelled) return;
+
+      if (user) {
+        setAuthUser(true);
+        setUserEmail(user.email || "");
+      }
+
+      if (isEditing && !user) {
+        setAuthBusy(true);
+        try {
+          await ensureGoogleThenEdit({
+            returnPath: buildEditReturnPath(),
+            siteId: site.id,
+          });
+        } catch {
+          if (!cancelled) setAuthBusy(false);
+        }
+        return;
+      }
+
+      if (user && claimId) {
+        const ok = await claimSiteIfNeeded(claimId);
+        if (cancelled) return;
+        if (ok) setClaimed(true);
+        if (search.get("claim")) {
+          const params = new URLSearchParams(search.toString());
+          params.delete("claim");
+          const qs = params.toString();
+          router.replace(qs ? `${pathname}?${qs}` : pathname, {
+            scroll: false,
+          });
+        }
+      }
+
+      if (isEditing && user) {
+        setTestDriveOpen(true);
+        setAuthBusy(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEditing, site.id]);
 
   useEffect(() => {
     try {
@@ -376,8 +465,12 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           publishLabel={ctaPriceLabel}
           publishing={stripeLoading}
           showCustomize={stillPrevia}
-          editLabel="✏️ Personalizar Minha Loja Agora"
-          onCustomize={() => setEditingMode(true)}
+          editLabel={
+            authBusy
+              ? "Abrindo Google…"
+              : "✏️ Personalizar Minha Loja Agora"
+          }
+          onCustomize={() => void openCustomizeWithGoogle()}
           onPublish={() => void startStripeCheckout()}
           accent="#047857"
           requireTerms
@@ -484,10 +577,10 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         </div>
       )}
 
-      {stripeError && (
+      {(stripeError || editAuthError) && (
         <div className={`${vt.container} py-3`}>
           <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {stripeError}
+            {editAuthError || stripeError}
           </p>
         </div>
       )}
