@@ -88,7 +88,7 @@ Sempre assine mentalmente como "I.A Assistente".
 - Bônus de carreira até R$ 20.000 no VIP 7.
 
 ## Objeções
-- “Já tenho iFood”: mantenha os apps + canal próprio · ~27% vs 0% · cartãozinho 10% · R$ 70 só após 30 dias.
+- “Já uso Apps de Entrega Tradicionais”: mantenha a captação + canal próprio · ~27% vs 0% · cartãozinho 10% · R$ 70 só após 30 dias · vs Cardápios Antigos / Engessados (PC, visual genérico).
 - “Vou pensar”: prévia grátis agora + follow-up 24h.
 - “Está caro”: compare 1 mês de comissão de marketplace com R$ 100/R$ 200 + R$ 70 previsível.
 

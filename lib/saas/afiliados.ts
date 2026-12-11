@@ -1435,15 +1435,16 @@ Qualquer dúvida é só responder aqui.`,
   },
   {
     id: "objecao-ifood",
-    titulo: "Script 4 — Objeção iFood / 99Food",
-    texto: `Entendo — o iFood e o 99Food trazem cliente novo. A ideia não é desligar os apps.
+    titulo: "Script 4 — Objeção Apps de Entrega Tradicionais",
+    texto: `Entendo — Apps de Entrega Tradicionais trazem cliente novo. A ideia não é desligar esses apps.
 
-No MYN você mantém os apps e soma o canal próprio (site + WhatsApp + Pix):
-• Nos apps a comissão costuma ficar perto de 27% por pedido
-• No canal próprio: 0% de comissão da plataforma
+No MYN você mantém a captação e soma o canal próprio (site + WhatsApp + Pix):
+• Nos Apps de Entrega Tradicionais a comissão costuma ficar perto de 27% por pedido
+• No canal próprio MYN: 0% de comissão · Pix direto na sua conta na hora
+• Diferente de Cardápios Antigos / Engessados: 100% pelo celular em 2 minutos, vitrine 4K + IA nas fotos
 • Cardápio 10% mais barato + cartãozinho na sacola → o cliente pede de novo pelo seu WhatsApp
 
-Hoje paga só a criação (R$ 100 ou R$ 200). R$ 70/mês só após 30 dias. Entrega Uber automática ou a sua equipe.
+Hoje paga só a criação (R$ 100 ou R$ 200). R$ 70/mês só após 30 dias de carência. Delivery + agenda + domínio .com.br no Google.
 
 Quer ver a conta com a prévia do seu negócio no celular?`,
   },
@@ -1461,11 +1462,13 @@ Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e t
   {
     id: "fechamento-cartaozinho",
     titulo: "Script 6 — Fechamento Cartãozinho (Operação Resgate)",
-    texto: `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. No MYN você mantém os apps e soma o site próprio — hoje paga só a criação (R$ 100 ou R$ 200); R$ 70/mês só após 30 dias (hospedagem + suporte + todas as atualizações), zero comissão por pedido.
+    texto: `Olha só a conta: Apps de Entrega Tradicionais costumam ficar perto de 27% por pedido. Cardápios Antigos / Engessados exigem PC, visual genérico e planos caros.
+
+No MYN você mantém a captação dos apps e soma o site próprio — hoje só a criação (R$ 100 ou R$ 200); R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações), 0% de comissão, Pix na hora, vitrine 4K + IA, delivery + agenda + Google.
 
 No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
 
-Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido no MYN com Pix. Entrega Uber ou a sua.
+Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido no MYN com Pix.
 
 Quer que eu monte a prévia e o texto do cartãozinho agora?`,
   },

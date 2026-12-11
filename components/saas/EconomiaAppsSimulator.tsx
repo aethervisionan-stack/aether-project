@@ -41,11 +41,11 @@ export function EconomiaAppsSimulator() {
             Comparativo
           </p>
           <h2 className="mt-1.5 text-[17px] font-semibold tracking-tight text-zinc-900 sm:text-[19px]">
-            Simulador de Economia vs. Aplicativos (iFood / 99Food)
+            Simulador de Economia vs. Apps de Entrega Tradicionais
           </h2>
           <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
-            Arraste o faturamento mensal e compare Apps 27% com MYN R$&nbsp;70
-            — sem comissão por pedido.
+            Arraste o faturamento mensal e compare ~27% dos Apps de Entrega
+            Tradicionais com MYN R$&nbsp;70 — sem comissão por pedido.
           </p>
 
           <div className="mt-5">

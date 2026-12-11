@@ -78,7 +78,7 @@ export function absolutePreviaUrl(linkPrevia: string, origin?: string): string {
 
 /**
  * Unique WhatsApp message variants per store.
- * Day-0 = setup only; R$70/mês after 30 days; ~27% marketplace contrast.
+ * Day-0 = setup only; R$70/mês after 30 days; contrast vs Apps de Entrega Tradicionais (~27%).
  */
 const MESSAGE_VARIANTS: Array<
   (opts: { nome: string; cidade: string; link: string }) => string
@@ -90,16 +90,16 @@ Vi o potencial da ${nome} em ${cidade}. Montei um site modelo pra vocês verem n
 
 👉 ${link}
 
-Hoje você paga só a criação do site; R$ 70/mês começa após 30 dias (0% por pedido vs ~27% nos apps). Quer que eu te mostre agora?`,
+Hoje você paga só a criação; R$ 70/mês após 30 dias. 0% por pedido vs ~27% nos Apps de Entrega Tradicionais — e sem Cardápios Antigos / Engessados. Quer que eu te mostre agora?`,
 
   ({ nome, cidade, link }) =>
     `Olá, ${nome}!
 
-Preparei um site modelo da loja em ${cidade} — cardápio, pedidos e Pix direto.
+Preparei um site modelo da loja em ${cidade} — cardápio 4K, pedidos e Pix direto.
 
 ${link}
 
-Dia 0: só a implantação. Depois de 30 dias: R$ 70/mês fixos (zero por pedido vs ~27% nos marketplaces). Faz sentido 2 minutos?`,
+Dia 0: só a implantação. Depois de 30 dias: R$ 70/mês fixos (0% por pedido vs ~27% nos Apps de Entrega Tradicionais). 100% pelo celular em 2 minutos. Faz sentido?`,
 
   ({ nome, cidade, link }) =>
     `${nome}, tudo certo?
@@ -108,14 +108,14 @@ Montei o site modelo da ${nome} (${cidade}) no estilo MYN:
 
 👉 ${link}
 
-Economia real: em vez de ~27% por venda, fica R$ 70/mês só após 30 dias. Cliente paga Pix na conta de vocês. Posso explicar no WhatsApp?`,
+Economia real: em vez de ~27% por venda nos Apps de Entrega Tradicionais, fica R$ 70/mês só após 30 dias. Pix na conta de vocês na hora. Posso explicar no WhatsApp?`,
 
   ({ nome, cidade, link }) =>
     `Oi! Sou parceiro MYN e montei um site modelo da ${nome} em ${cidade}.
 
 ${link}
 
-Hoje só a criação; R$ 70/mês após 30 dias com 0% por pedido (apps ~27%). Quer ver no celular juntos?`,
+Diferente de Cardápios Antigos / Engessados: celular em 2 min, vitrine 4K + IA. Hoje só a criação; R$ 70/mês após 30 dias com 0% por pedido (Apps de Entrega Tradicionais ~27%). Quer ver juntos?`,
 
   ({ nome, cidade, link }) =>
     `E aí, ${nome}?
@@ -124,7 +124,7 @@ Criei um site modelo de vocês em ${cidade}:
 
 👉 ${link}
 
-Se o ticket médio for alto, 27% de comissão dói. No MYN: setup hoje, R$ 70/mês só depois de 30 dias. Topa dar uma olhada?`,
+Se o ticket médio for alto, ~27% de comissão dos Apps de Entrega Tradicionais dói. No MYN: setup hoje, R$ 70/mês só depois de 30 dias, Pix 0%. Topa dar uma olhada?`,
 
   ({ nome, cidade, link }) =>
     `Oi, time da ${nome}!
@@ -133,28 +133,28 @@ Site modelo pronto pra ${cidade}:
 
 ${link}
 
-Proposta: sair dos ~27% dos apps. Hoje só a criação; R$ 70/mês após 30 dias (0% por pedido, Pix na conta). Quer que eu ajuste cores/logo?`,
+Proposta: manter a captação e sair dos ~27% dos Apps de Entrega Tradicionais. Hoje só a criação; R$ 70/mês após 30 dias (0% por pedido, Pix na conta). Quer que eu ajuste cores/logo?`,
 
   ({ nome, cidade, link }) =>
     `${nome}, montei algo pra vocês em ${cidade}.
 
 👉 ${link}
 
-Hoje só a criação do site · R$ 70/mês após 30 dias · zero comissão por pedido. Nos apps a média fica perto de 27%. Vale 1 minuto no celular?`,
+Hoje só a criação · R$ 70/mês após 30 dias · zero comissão. Nos Apps de Entrega Tradicionais a média fica perto de 27%. Vale 1 minuto no celular?`,
 
   ({ nome, cidade, link }) =>
     `Olá! Site modelo da ${nome} (${cidade}) já está no ar:
 
 ${link}
 
-Diferença prática: ~27% de taxa vs setup hoje + R$ 70/mês só após 30 dias. Quer que eu te guie na ativação?`,
+Diferença prática: ~27% nos Apps de Entrega Tradicionais vs setup hoje + R$ 70/mês só após 30 dias na MYN (vitrine 4K, sem PC pesado). Quer que eu te guie na ativação?`,
 
   ({ nome, cidade, link }) =>
     `Oi, ${nome}! Fiz um site modelo sob medida em ${cidade}.
 
 👉 ${link}
 
-Vocês podem manter os apps e vender no próprio site: hoje só a criação; R$ 70/mês após 30 dias — sem os ~27% por pedido. Te mostro?`,
+Vocês podem manter Apps de Entrega Tradicionais e vender no próprio site: hoje só a criação; R$ 70/mês após 30 dias — sem os ~27% por pedido. Te mostro?`,
 
   ({ nome, cidade, link }) =>
     `${nome} · ${cidade}
@@ -163,7 +163,7 @@ Site modelo MYN pronto:
 
 ${link}
 
-Pitch curto: setup no dia 0, R$ 70/mês após 30 dias, 0% por pedido, Pix direto. Nos marketplaces a conta costuma chegar a ~27%. Combinado um print no celular?`,
+Pitch curto: setup no dia 0, R$ 70/mês após 30 dias, 0% por pedido, Pix direto, IA nas fotos. Apps de Entrega Tradicionais ≈ 27%. Combinado um print no celular?`,
 
   ({ nome, cidade, link }) =>
     `Fala, ${nome}!
@@ -172,21 +172,21 @@ Montei o site modelo de vocês em ${cidade}:
 
 👉 ${link}
 
-No MYN: criação hoje, R$ 70/mês só após 30 dias. Nos apps, ~27% come a margem. Quer ver o link agora?`,
+No MYN: criação hoje, R$ 70/mês só após 30 dias. Nos Apps de Entrega Tradicionais, ~27% come a margem. Quer ver o link agora?`,
 
   ({ nome, cidade, link }) =>
     `Oi! Site modelo da ${nome} em ${cidade}:
 
 ${link}
 
-Se vocês faturam bem no delivery, trocar ~27% por setup hoje + R$ 70/mês após 30 dias muda o mês. Posso te mostrar em 30 segundos?`,
+Se vocês faturam bem no delivery, trocar ~27% dos Apps de Entrega Tradicionais por setup hoje + R$ 70/mês após 30 dias muda o mês. Posso te mostrar em 30 segundos?`,
 
   ({ nome, cidade, link }) =>
-    `${nome}, preparei um site modelo (não é marketplace) pra ${cidade}.
+    `${nome}, preparei um site modelo próprio pra ${cidade} — sem Cardápio Antigo / Engessado.
 
 👉 ${link}
 
-MYN = criação no dia 0 + R$ 70/mês após 30 dias + 0% por pedido. Apps ≈ 27%. Quer o passo a passo de ativação?`,
+MYN = criação no dia 0 + R$ 70/mês após 30 dias + 0% por pedido + 4K + IA. Apps de Entrega Tradicionais ≈ 27%. Quer o passo a passo de ativação?`,
 
   ({ nome, cidade, link }) =>
     `Olá, ${nome}! Tudo bem por aí em ${cidade}?
@@ -195,16 +195,16 @@ Segue o site modelo que montei:
 
 ${link}
 
-Comparativo: ~27% nos apps × setup hoje e R$ 70/mês só após 30 dias. Se curtir, ativamos. Combinado?`,
+Comparativo: ~27% nos Apps de Entrega Tradicionais × setup hoje e R$ 70/mês só após 30 dias na MYN. Se curtir, ativamos. Combinado?`,
 
   ({ nome, cidade, link }) =>
     `Oi, ${nome}!
 
-Site modelo da loja em ${cidade} — pedidos + Pix:
+Site modelo da loja em ${cidade} — pedidos + Pix na hora:
 
 👉 ${link}
 
-A ideia é simples: menos ~27% de taxa, mais margem. Hoje só a criação; R$ 70/mês após 30 dias. Quer que eu abra com vocês agora?`,
+A ideia é simples: menos ~27% de taxa dos Apps de Entrega Tradicionais, mais margem. Hoje só a criação; R$ 70/mês após 30 dias. Quer que eu abra com vocês agora?`,
 ];
 
 export function buildFilaTurboMessage(opts: {

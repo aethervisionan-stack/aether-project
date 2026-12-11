@@ -107,36 +107,43 @@ const STEPS: { n: string; title: string; body: string; icon: LucideIcon }[] = [
   },
 ];
 
-const COMPARE_ROWS = [
+const COMPARE_COLUMNS = [
   {
-    label: "Papel na operação",
-    apps: "Captação de cliente novo",
-    myn: "Casa do cliente recorrente",
+    id: "apps",
+    title: "Apps de Entrega Tradicionais",
+    subtitle: "Taxas altas · cliente do aplicativo",
+    highlight: false as const,
+    points: [
+      `~${APP_FEE_PCT}% de comissão em cada venda`,
+      "Seu cliente pertence ao aplicativo",
+      "Repasse demorado com taxas",
+      "Sua marca diluída no meio dos concorrentes",
+    ],
   },
   {
-    label: "Comissão por pedido",
-    apps: `~${APP_FEE_PCT}% do faturamento`,
-    myn: "0%",
+    id: "legacy",
+    title: "Cardápios Antigos / Engessados",
+    subtitle: "PC pesado · visual genérico",
+    highlight: false as const,
+    points: [
+      "Exigem computador e programas pesados",
+      "Visual genérico sem impacto 4K",
+      "Cadastro manual demorado sem IA",
+      "Recursos essenciais travados em planos caros",
+    ],
   },
   {
-    label: "Cliente e dados",
-    apps: "Ficam no app",
-    myn: "Seus — WhatsApp e site",
-  },
-  {
-    label: "Marca na vitrine",
-    apps: "Dilui no feed do app",
-    myn: "Sua marca, domínio e SEO",
-  },
-  {
-    label: "Recebimento",
-    apps: "Repasse com taxa",
-    myn: "Pix direto na sua conta",
-  },
-  {
-    label: "Margem no recorrente",
-    apps: "Consome a cada pedido",
-    myn: "Multiplica com 0% comissão",
+    id: "myn",
+    title: "Plataforma M Y N",
+    subtitle: "0% comissão · celular em 2 min",
+    highlight: true as const,
+    points: [
+      "0% de comissão · Pix direto na sua conta na hora",
+      "100% pelo celular em 2 minutos (zero instalação)",
+      "Vitrine 4K em movimento + IA que legenda suas fotos",
+      "Delivery + Agenda de Serviços + Domínio .com.br no Google",
+      "Tudo liberado com 30 dias de carência na mensalidade",
+    ],
   },
 ] as const;
 
@@ -310,66 +317,85 @@ export function LandingHome() {
       {/* 4 · Modelos */}
       <HomeLiveDemos />
 
-      {/* 5 · Comparativo */}
+      {/* 5 · Comparativo executivo — 3 colunas */}
       <section
-        aria-label="Comparativo Apps versus MYN"
+        aria-label="Comparativo Apps de Entrega, Cardápios Antigos e M Y N"
         className={vt.darkSection}
       >
         <div className={`${vt.container} ${vt.sectionPad}`}>
           <div className="mx-auto max-w-3xl text-center">
             <span className={`${vt.glassBadgeDark} mx-auto`}>
               <GlassIcon icon={Scale} size="xs" />
-              Comparativo
+              Comparativo executivo
             </span>
             <h2 className={`mt-4 ${vt.darkHeading}`}>
-              Apps captam · MYN multiplica a margem
+              Por que a M Y N multiplica a margem
             </h2>
             <p className={vt.darkLead}>
-              Use os apps para atrair clientes novos e migre o recorrente para o
-              seu site — onde a comissão deixa de comer o lucro.
+              Apps de Entrega Tradicionais captam — e cobram. Cardápios Antigos /
+              Engessados travam a operação. A M Y N une vitrine 4K, Pix 0% e
+              celular em 2 minutos.
             </p>
           </div>
 
-          <div className={`${vt.darkTableWrap} mx-auto mt-12 max-w-4xl`}>
-            <table className="w-full min-w-[32rem] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-white/10 bg-white/[0.04]">
-                  <th className="px-5 py-4 text-[12px] font-medium uppercase tracking-[0.08em] text-white/40 sm:px-6">
-                    Critério
-                  </th>
-                  <th className="px-5 py-4 text-[13px] font-semibold tracking-tight text-white/65 sm:px-6">
-                    Apps (iFood / 99Food)
-                  </th>
-                  <th className="px-5 py-4 text-[13px] font-semibold tracking-tight text-white sm:px-6">
-                    <span className="inline-flex items-center gap-2">
-                      <GlassIcon icon={Store} size="sm" />
-                      <VitrineLogo size="sm" href={false} inverted />
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {COMPARE_ROWS.map((row) => (
-                  <tr
-                    key={row.label}
-                    className="border-b border-white/10 last:border-0"
-                  >
-                    <th
-                      scope="row"
-                      className="px-5 py-4 text-[13px] font-medium tracking-tight text-white/75 sm:px-6"
+          <div className="mx-auto mt-12 grid max-w-6xl items-stretch gap-4 lg:grid-cols-3">
+            {COMPARE_COLUMNS.map((col) => (
+              <article
+                key={col.id}
+                className={`relative flex h-full flex-col ${vt.darkCard} ${
+                  col.highlight
+                    ? "border-white/30 bg-gradient-to-b from-white/[0.12] to-white/[0.04] ring-1 ring-emerald-400/30 shadow-[0_0_40px_-12px_rgba(16,185,129,0.45)]"
+                    : "opacity-95"
+                }`}
+              >
+                {col.highlight ? (
+                  <span className="absolute -top-3 left-6 inline-flex items-center rounded-full border border-emerald-400/30 bg-zinc-950 px-3 py-1 text-[11px] font-semibold tracking-tight text-emerald-300">
+                    Em destaque
+                  </span>
+                ) : null}
+                <div className="flex items-start gap-3">
+                  {col.highlight ? (
+                    <GlassIcon icon={Store} size="sm" />
+                  ) : (
+                    <GlassIcon icon={Scale} size="sm" />
+                  )}
+                  <div className="min-w-0">
+                    <h3 className="text-[1.05rem] font-semibold tracking-tight text-white sm:text-[1.15rem]">
+                      {col.title}
+                    </h3>
+                    <p className="mt-1 text-[12px] leading-relaxed text-white/45">
+                      {col.subtitle}
+                    </p>
+                  </div>
+                </div>
+                {col.highlight ? (
+                  <div className="mt-3">
+                    <VitrineLogo size="sm" href={false} inverted />
+                  </div>
+                ) : null}
+                <ul className="mt-5 flex flex-1 flex-col gap-3">
+                  {col.points.map((point) => (
+                    <li
+                      key={point}
+                      className={`inline-flex items-start gap-2 text-[13px] leading-relaxed ${
+                        col.highlight
+                          ? "font-medium text-white"
+                          : "text-white/55"
+                      }`}
                     >
-                      {row.label}
-                    </th>
-                    <td className="px-5 py-4 text-[13px] text-white/45 sm:px-6">
-                      {row.apps}
-                    </td>
-                    <td className="px-5 py-4 text-[13px] font-semibold tracking-tight text-white sm:px-6">
-                      {row.myn}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <Check
+                        className={`mt-0.5 size-3.5 shrink-0 ${
+                          col.highlight ? "text-emerald-400" : "text-white/35"
+                        }`}
+                        strokeWidth={2}
+                        aria-hidden
+                      />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
           </div>
         </div>
       </section>

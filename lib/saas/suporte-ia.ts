@@ -50,9 +50,12 @@ Respostas CURTAS: no máximo 3 ou 4 parágrafos curtos. Sem listas enormes. Se p
 - WhatsApp: ${SUPORTE_WA}
 - Se a pessoa quiser falar com gente de verdade ou com o dono, oriente o botão do WhatsApp no chat.
 
-## Comparação com iFood / apps
-- Apps costumam cobrar cerca de 27% por pedido. No M Y N a comissão por pedido é 0%.
-- Por isso o R$ 70/mês costuma sair bem mais barato do que ficar só no app.
+## Comparação (nunca cite marcas de concorrentes pelo nome)
+- Use sempre os termos: "Apps de Entrega Tradicionais" e "Cardápios Antigos / Engessados".
+- Apps de Entrega Tradicionais: ~27% de comissão em cada venda; o cliente fica no aplicativo; repasse demorado com taxas; marca diluída.
+- Cardápios Antigos / Engessados: exigem computador e programas pesados; visual genérico sem 4K; cadastro manual sem IA; recursos essenciais em planos caros.
+- Plataforma M Y N: 0% de comissão e Pix direto na conta na hora; 100% pelo celular em ~2 minutos (zero instalação); vitrine 4K em movimento + IA que legenda fotos; Delivery + Agenda + domínio .com.br no Google; tudo liberado com 30 dias de carência na mensalidade.
+- Por isso o R$ 70/mês costuma sair bem mais barato do que ficar só nos Apps de Entrega Tradicionais — e bem mais ágil do que Cardápios Antigos / Engessados.
 
 Tom: simples, acolhedor, sem pressão. Se não souber, diga e mande para o WhatsApp. Sempre pt-BR.`;
 
@@ -143,14 +146,14 @@ export function keywordFallbackReply(userText: string): string {
   }
 
   if (
-    /(preco|preço|plano|custa|quanto|ifood|i food|mensalidade|r\$\s*70|r\$\s*100|r\$\s*300|comiss)/.test(
+    /(preco|preço|plano|custa|quanto|ifood|i food|99food|app de entrega|cardapio antigo|cardápio antigo|engessad|diferenca|diferença|concorr|mensalidade|r\$\s*70|r\$\s*100|r\$\s*300|comiss)/.test(
       t,
     )
   ) {
     return [
       "Plano 1: R$ 100 (subdomínio). Plano 2: R$ 200 (site .com.br + SEO). Depois de 30 dias, R$ 70 por mês.",
       "Também existe o Projeto Sob Medida (sem preço fixo): orçamento sob consulta no WhatsApp, feito por um especialista.",
-      "Comissão por pedido no M Y N: 0%. Em apps tipo iFood a taxa costuma ficar perto de 27% — por isso muita gente troca.",
+      "Diferença clara: Apps de Entrega Tradicionais costumam ficar perto de 27% por pedido; Cardápios Antigos / Engessados pedem PC, visual genérico e planos caros. Na M Y N: 0% de comissão, Pix na hora, celular em ~2 minutos, vitrine 4K + IA, delivery + agenda + Google, com 30 dias de carência.",
       CTA,
     ].join("\n\n");
   }

@@ -14,16 +14,16 @@ const FAQ_ITEMS = [
     a: "Zero. Na M Y N você não paga comissão por venda nem por agendamento: o cliente paga via Pix ou Cartão direto na sua conta bancária, e você fica com 100% do valor de cada venda.",
   },
   {
-    q: "Preciso abandonar o iFood ou 99Food para usar a M Y N?",
-    a: "Não. Você mantém sua loja nos aplicativos para atrair clientes novos e usa nosso Plano Inteligente de Migração (cartãozinho na sacola + link da bio com desconto exclusivo) para trazer esses compradores recorrentes para o seu site próprio, onde você economiza os ~27% de taxa.",
+    q: "Preciso abandonar os Apps de Entrega Tradicionais para usar a M Y N?",
+    a: "Não. Você mantém esses apps para atrair clientes novos e usa nosso Plano Inteligente de Migração (cartãozinho na sacola + link da bio com desconto exclusivo) para trazer o recorrente ao site próprio — onde você economiza os ~27% de taxa e não fica preso a Cardápios Antigos / Engessados.",
   },
   {
-    q: "Como meus clientes vão me encontrar fora dos aplicativos?",
-    a: "Além de compartilhar o link direto na bio do Instagram, status e WhatsApp, sua loja já nasce configurada com SEO para aparecer nas buscas do Google da sua cidade — e você ainda conta com ferramentas de recompra para trazer o cliente de volta.",
+    q: "Como meus clientes vão me encontrar fora dos Apps de Entrega Tradicionais?",
+    a: "Além de compartilhar o link direto na bio do Instagram, status e WhatsApp, sua loja já nasce com SEO para o Google da sua cidade — e você ainda conta com recompra no WhatsApp.",
   },
   {
     q: "Preciso ter conhecimento técnico ou computador?",
-    a: "Nenhum. Todo o painel foi desenhado para ser usado direto pelo celular: você troca preços, altera fundos em 4K e ainda tira foto do prato ou procedimento para a nossa IA escrever o nome e a legenda automaticamente.",
+    a: "Nenhum — diferente de Cardápios Antigos / Engessados. O painel é 100% pelo celular em cerca de 2 minutos: você troca preços, fundos 4K e a IA legenda as fotos automaticamente.",
   },
   {
     q: "Posso testar antes de decidir?",
