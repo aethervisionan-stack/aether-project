@@ -305,6 +305,7 @@ export function TestDriveEditor({
     setTextoNitidez(normalizeTextoNitidez(content.texto_nitidez));
     setLogoFile(null);
     setBannerFile(null);
+    setBackgroundFile(null);
     const catalog = normalizeCatalogo(content.catalogo, {
       nomeEmpresa: site.nome_empresa,
     });
