@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { formatBRLFromCentavos } from "@/lib/saas/afiliados";
 import { solicitarSaqueAfiliado } from "@/lib/saas/afiliados-server";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
+import { enforceIpRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -9,8 +10,14 @@ export const runtime = "nodejs";
  * POST — solicita saque apenas do saldo disponível
  * (comissões com available_at <= now; valores em liberação CDC Art. 49 ficam de fora).
  */
-export async function POST() {
+export async function POST(request: Request) {
   try {
+    const limited = enforceIpRateLimit(request, "afiliados-saque", {
+      limit: 5,
+      windowMs: 60_000,
+    });
+    if (limited) return limited;
+
     const user = await getSupabaseAuthUser();
     if (!user) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });

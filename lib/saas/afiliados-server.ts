@@ -1061,6 +1061,41 @@ export async function listSaquesDoAfiliado(
   }));
 }
 
+/** In-flight saque locks per user (prevents double-click / concurrent POSTs). */
+const saqueInFlight = new Map<string, Promise<{
+  saque: AfiliadoSaqueRecord;
+  valor_centavos: number;
+  sites_marcados: number;
+}>>();
+
+function assertPixChaveSaque(pixTipo: string, pixChave: string): void {
+  const tipo = String(pixTipo || "").trim().toLowerCase();
+  const chave = String(pixChave || "").trim();
+  if (!tipo || !chave) {
+    throw new Error(
+      "Cadastre e salve sua chave Pix antes de solicitar o saque.",
+    );
+  }
+  if (chave.length < 5 || chave.length > 120) {
+    throw new Error("Chave Pix inválida. Revise e salve novamente no perfil.");
+  }
+  if (tipo === "cpf" || tipo === "cnpj" || tipo === "telefone") {
+    const digits = chave.replace(/\D+/g, "");
+    if (tipo === "cpf" && digits.length !== 11) {
+      throw new Error("Chave Pix CPF inválida (11 dígitos).");
+    }
+    if (tipo === "cnpj" && digits.length !== 14) {
+      throw new Error("Chave Pix CNPJ inválida (14 dígitos).");
+    }
+    if (tipo === "telefone" && digits.length < 10) {
+      throw new Error("Chave Pix telefone inválida.");
+    }
+  }
+  if (tipo === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(chave)) {
+    throw new Error("Chave Pix e-mail inválida.");
+  }
+}
+
 export async function solicitarSaqueAfiliado(opts: {
   userId: string;
 }): Promise<{
@@ -1068,17 +1103,40 @@ export async function solicitarSaqueAfiliado(opts: {
   valor_centavos: number;
   sites_marcados: number;
 }> {
+  const userId = String(opts.userId || "").trim();
+  if (!userId) throw new Error("Usuário inválido para saque.");
+
+  const existing = saqueInFlight.get(userId);
+  if (existing) {
+    throw new Error(
+      "Já existe um saque em processamento. Aguarde a confirmação antes de solicitar outro.",
+    );
+  }
+
+  const run = (async () => {
   const { afiliado, tableReady } = await ensureAfiliadoForUser({
-    userId: opts.userId,
+    userId,
   });
   if (!tableReady) {
     throw new Error(
       "Aplique supabase/migrations/20260322_afiliados.sql para solicitar saques.",
     );
   }
-  if (!afiliado.pix_chave || !afiliado.pix_tipo) {
+  assertPixChaveSaque(String(afiliado.pix_tipo || ""), String(afiliado.pix_chave || ""));
+
+  const supabase = getSupabaseAdmin();
+
+  // Atomic guard: reject if there is already an open withdrawal request.
+  const { data: openSaques } = await supabase
+    .from("afiliado_saques")
+    .select("id, status, created_at")
+    .eq("afiliado_id", afiliado.id)
+    .in("status", ["solicitado", "pendente", "processando"])
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (Array.isArray(openSaques) && openSaques.length > 0) {
     throw new Error(
-      "Cadastre e salve sua chave Pix antes de solicitar o saque.",
+      "Você já possui um saque em andamento. Aguarde o pagamento (até 24h) antes de solicitar outro.",
     );
   }
 
@@ -1113,12 +1171,11 @@ export async function solicitarSaqueAfiliado(opts: {
     );
   }
 
-  const supabase = getSupabaseAdmin();
   const { data: saque, error } = await supabase
     .from("afiliado_saques")
     .insert({
       afiliado_id: afiliado.id,
-      user_id: opts.userId,
+      user_id: userId,
       codigo: afiliado.codigo,
       valor_centavos: valor,
       pix_tipo: afiliado.pix_tipo,
@@ -1181,17 +1238,26 @@ export async function solicitarSaqueAfiliado(opts: {
         extrato_rede: extrato.slice(0, 200),
         updated_at: new Date().toISOString(),
       })
-      .eq("user_id", opts.userId);
+      .eq("user_id", userId);
   }
 
-  return {
+  const pixTipoParsed = parsePixTipo(saque.pix_tipo);
+  if (!pixTipoParsed) {
+    throw new Error("Chave Pix inválida no registro de saque.");
+  }
+
+  const result: {
+    saque: AfiliadoSaqueRecord;
+    valor_centavos: number;
+    sites_marcados: number;
+  } = {
     saque: {
       id: String(saque.id),
       afiliado_id: String(saque.afiliado_id),
       user_id: String(saque.user_id),
       codigo: normalizeAfiliadoCodigo(saque.codigo),
       valor_centavos: Number(saque.valor_centavos) || valor,
-      pix_tipo: parsePixTipo(saque.pix_tipo),
+      pix_tipo: pixTipoParsed,
       pix_chave: String(saque.pix_chave || "").trim(),
       status: "solicitado",
       created_at: saque.created_at ? String(saque.created_at) : undefined,
@@ -1199,6 +1265,15 @@ export async function solicitarSaqueAfiliado(opts: {
     valor_centavos: valor,
     sites_marcados,
   };
+  return result;
+  })();
+
+  saqueInFlight.set(userId, run);
+  try {
+    return await run;
+  } finally {
+    saqueInFlight.delete(userId);
+  }
 }
 
 export type PartnerCommissionRow = {

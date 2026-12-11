@@ -11,6 +11,7 @@ import {
 } from "@/lib/saas/painel-session";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
+import { enforceIpRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -46,6 +47,12 @@ function publicSite(row: Record<string, unknown>) {
 
 export async function POST(request: Request) {
   try {
+    const limited = enforceIpRateLimit(request, "painel-login", {
+      limit: 12,
+      windowMs: 60_000,
+    });
+    if (limited) return limited;
+
     const body = (await request.json().catch(() => ({}))) as Body;
     const supabase = getSupabaseAdmin();
 

@@ -13,6 +13,7 @@ import {
   resolveNichePhotoPackId,
 } from "@/lib/saas/niche-photos";
 import { resolvePreviaDemoMedia } from "@/lib/saas/previa-demo-media";
+import { isReservedSensitiveSlug } from "@/lib/slug-guard";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -1394,13 +1395,19 @@ export function slugifyPrevia(value: string): string {
 }
 
 export function makePreviaSlug(nome: string): string {
-  const base = slugifyPrevia(nome) || "previa";
+  let base = slugifyPrevia(nome) || "previa";
+  if (isReservedSensitiveSlug(base) || isReservedSensitiveSlug(nome)) {
+    base = "previa";
+  }
   const alphabet = "abcdefghijklmnopqrstuvwxyz23456789";
   let suffix = "";
   for (let i = 0; i < 4; i++) {
     suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
   }
-  return `${base}-${suffix}`;
+  const candidate = `${base}-${suffix}`;
+  return isReservedSensitiveSlug(candidate)
+    ? `previa-${suffix}`
+    : candidate;
 }
 
 export type BuildPreviaCatalogItem = {

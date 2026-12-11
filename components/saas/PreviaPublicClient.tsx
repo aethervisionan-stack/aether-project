@@ -132,6 +132,7 @@ export function PreviaPublicClient({
   const search = useSearchParams();
   const [site, setSite] = useState(initialSite);
   const [activating, setActivating] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -445,6 +446,12 @@ export function PreviaPublicClient({
   }
 
   async function handleAtivar() {
+    if (!termsAccepted) {
+      setError(
+        "Aceite os Termos de Uso e a Política de Privacidade para continuar.",
+      );
+      return;
+    }
     setActivating(true);
     setError(null);
     try {
@@ -462,6 +469,7 @@ export function PreviaPublicClient({
             domainType: affiliatePricing.domainType,
             setupFee: affiliatePricing.setupFee,
             tipo_dominio: affiliatePricing.tipoDominio,
+            acceptedTerms: true,
           }),
         });
         const data = (await res.json()) as { url?: string; error?: string };
@@ -522,6 +530,9 @@ export function PreviaPublicClient({
           onCustomize={() => setEditingMode(true)}
           onPublish={() => void handleAtivar()}
           accent={accent}
+          requireTerms
+          termsAccepted={termsAccepted}
+          onTermsAcceptedChange={setTermsAccepted}
         />
       ) : null}
 

@@ -31,6 +31,7 @@ import {
   type EditStudioTab,
 } from "@/components/saas/PersonalizarVisual";
 import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
+import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
@@ -396,6 +397,7 @@ export function PainelGerenciarClient() {
   const [saveFlash, setSaveFlash] = useState(false);
   const [stripeLoading, setStripeLoading] = useState(false);
   const [stripeError, setStripeError] = useState<string | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [appointments, setAppointments] = useState<PainelAppointment[]>([]);
   const [stripeConnectAvailable, setStripeConnectAvailable] = useState(false);
   const [pixTipo, setPixTipo] = useState<PixTipoLoja | "">("");
@@ -844,6 +846,12 @@ export function PainelGerenciarClient() {
 
   async function startStripeCheckout() {
     if (!site) return;
+    if (!termsAccepted) {
+      setStripeError(
+        "Aceite os Termos de Uso e a Política de Privacidade para continuar.",
+      );
+      return;
+    }
     setStripeLoading(true);
     setStripeError(null);
     try {
@@ -861,6 +869,7 @@ export function PainelGerenciarClient() {
           emailCliente: email,
           afiliado_ref:
             site.conteudo_json?.afiliado_ref || undefined,
+          acceptedTerms: true,
         }),
       });
       const data = (await res.json()) as { url?: string; error?: string };
@@ -1179,9 +1188,16 @@ export function PainelGerenciarClient() {
                 <h3 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950">
                   Prévia pronta — ative o domínio .com.br
                 </h3>
+                <div className="mt-4">
+                  <TermsAcceptCheckbox
+                    checked={termsAccepted}
+                    onChange={setTermsAccepted}
+                    id="painel-aceitou-termos"
+                  />
+                </div>
                 <button
                   type="button"
-                  disabled={stripeLoading}
+                  disabled={stripeLoading || !termsAccepted}
                   onClick={() => void startStripeCheckout()}
                   className={`mt-4 ${vt.btnDark}`}
                 >

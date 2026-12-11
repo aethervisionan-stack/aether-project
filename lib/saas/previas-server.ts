@@ -24,6 +24,10 @@ import {
   type NichoPreviaId,
 } from "@/lib/saas/previas";
 import { isPaletaPreset, type PaletaPreset } from "@/lib/saas/personalization";
+import {
+  isReservedSensitiveSlug,
+  reservedSlugErrorMessage,
+} from "@/lib/slug-guard";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import {
   normalizeHex,
@@ -103,6 +107,9 @@ export async function createPreviaRapida(opts: {
   const nomeEmpresa = String(opts.nomeEmpresa || "").trim();
   if (!nomeEmpresa) {
     throw new Error("Informe o nome do negócio.");
+  }
+  if (isReservedSensitiveSlug(nomeEmpresa)) {
+    throw new Error(reservedSlugErrorMessage(nomeEmpresa));
   }
 
   const { afiliado, tableReady } = await ensureAfiliadoForUser({

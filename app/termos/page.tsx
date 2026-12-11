@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/termos" },
 };
 
-const UPDATED = "7 de dezembro de 2026";
+const UPDATED = "11 de dezembro de 2026";
 
 export default function TermosPage() {
   return (
@@ -51,27 +51,40 @@ export default function TermosPage() {
               <strong className="font-semibold text-zinc-900">
                 M Y N
               </strong>{" "}
-              (“MYN”, “nós”) é um software como serviço (SaaS) operado por{" "}
+              (“MYN”, “nós”) é um software como serviço (SaaS) de natureza{" "}
+              <strong className="font-semibold text-zinc-900">
+                estritamente tecnológica
+              </strong>
+              , operado por{" "}
               <strong className="font-semibold text-zinc-900">
                 GUILHERME CAMILO DA SILVA
               </strong>
-              , CNPJ <strong className="font-semibold text-zinc-900">58.581.666/0001-60</strong>
-              , com sede em Bauru, SP — Brasil.
-              Oferecemos ferramentas de criação e hospedagem de sites e lojas
-              locais com IA, cobrança recorrente e integrações de pagamento
-              (incluindo Asaas/Pix).
+              , CNPJ{" "}
+              <strong className="font-semibold text-zinc-900">
+                58.581.666/0001-60
+              </strong>
+              , com sede em Bauru, SP — Brasil. Licenciamos ferramentas de
+              criação e hospedagem de sites e lojas locais com IA, cobrança
+              recorrente e integrações de pagamento (incluindo Stripe Connect e
+              Pix).
             </p>
           </section>
 
           <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
             <h2 className={vt.sectionTitle}>2. Objeto do serviço</h2>
             <p>
-              O MYN disponibiliza, sob assinatura mensal, recursos para
-              montar vitrines digitais, receber pedidos/pagamentos conforme as
-              integrações ativas e gerenciar conteúdo comercial lícito. O
-              serviço é prestado “como disponível”; melhorias e correções podem
-              ocorrer a qualquer momento sem alterar o valor do plano vigente,
-              salvo comunicação prévia quando a lei exigir.
+              O MYN disponibiliza, sob assinatura mensal,{" "}
+              <strong className="font-semibold text-zinc-900">
+                licenciamento de software SaaS
+              </strong>{" "}
+              para montar vitrines digitais, receber pedidos/pagamentos conforme
+              as integrações ativas e gerenciar conteúdo comercial lícito. Não
+              somos marketplace, intermediário de venda, transportadora nem
+              instituição financeira: cada loja é operada de forma independente
+              pelo respectivo lojista. O serviço é prestado “como disponível”;
+              melhorias e correções podem ocorrer a qualquer momento sem alterar
+              o valor do plano vigente, salvo comunicação prévia quando a lei
+              exigir.
             </p>
           </section>
 
@@ -104,11 +117,17 @@ export default function TermosPage() {
             </h2>
             <p>
               Você é o único responsável pelo conteúdo da loja/site, preços,
-              estoque, entregas, atendimento ao consumidor final e cumprimento
-              de obrigações fiscais, sanitárias e consumeristas. O MYN não
-              intermediária a venda dos produtos físicos/serviços do lojista
-              perante o cliente final, salvo quando expressamente indicado por
-              uma integração específica.
+              estoque, entregas, atendimento ao consumidor final, qualidade dos
+              produtos/serviços, estornos, chargebacks e cumprimento de
+              obrigações fiscais, sanitárias, tributárias e consumeristas. O MYN
+              não intermedia a venda dos produtos físicos/serviços do lojista
+              perante o cliente final e{" "}
+              <strong className="font-semibold text-zinc-900">
+                não responde por produtos, entregas, tributos ou estornos das
+                lojas independentes
+              </strong>
+              , salvo quando expressamente indicado por uma integração
+              específica ou por dolo/culpa grave da plataforma.
             </p>
           </section>
 
@@ -184,7 +203,7 @@ export default function TermosPage() {
           </section>
 
           <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
-            <h2 className={vt.sectionTitle}>9. Privacidade</h2>
+            <h2 className={vt.sectionTitle}>9. Privacidade e LGPD</h2>
             <p>
               O tratamento de dados pessoais segue a{" "}
               <Link
@@ -193,7 +212,15 @@ export default function TermosPage() {
               >
                 Política de Privacidade
               </Link>{" "}
-              e a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).
+              e a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018). O
+              encarregado de dados / canal oficial de privacidade é{" "}
+              <a
+                href="mailto:mystore.an@gmail.com"
+                className="font-medium text-zinc-900 underline underline-offset-2"
+              >
+                mystore.an@gmail.com
+              </a>
+              .
             </p>
           </section>
 

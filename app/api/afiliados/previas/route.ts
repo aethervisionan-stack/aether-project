@@ -8,6 +8,11 @@ import {
 import { ensureAfiliadoForUser } from "@/lib/saas/afiliados-server";
 import { parseNichoPreviaId } from "@/lib/saas/previas";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
+import { enforceIpRateLimit } from "@/lib/rate-limit";
+import {
+  isReservedSensitiveSlug,
+  reservedSlugErrorMessage,
+} from "@/lib/slug-guard";
 
 export const runtime = "nodejs";
 
@@ -91,6 +96,12 @@ export async function DELETE(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const limited = enforceIpRateLimit(request, "afiliados-previas", {
+      limit: 15,
+      windowMs: 60_000,
+    });
+    if (limited) return limited;
+
     const user = await getSupabaseAuthUser();
     if (!user) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
@@ -122,6 +133,12 @@ export async function POST(request: Request) {
     if (!nomeEmpresa) {
       return NextResponse.json(
         { error: "Nome do negócio é obrigatório." },
+        { status: 400 },
+      );
+    }
+    if (isReservedSensitiveSlug(nomeEmpresa)) {
+      return NextResponse.json(
+        { error: reservedSlugErrorMessage(nomeEmpresa) },
         { status: 400 },
       );
     }

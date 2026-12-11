@@ -66,15 +66,23 @@ export async function POST(request: Request) {
         content.stripe_account_id ||
         "",
     ).trim();
+    const connectReady =
+      Boolean(stripeAccountId) &&
+      stripeAccountId.startsWith("acct_") &&
+      content.stripe_connect_enabled === true;
 
-    if (!stripeAccountId || !content.stripe_connect_enabled) {
+    if (!connectReady) {
+      const waDigits = String(site.whatsapp || "")
+        .replace(/\D+/g, "")
+        .trim();
       return NextResponse.json(
         {
           error: "stripe_connect_required",
           message:
-            "Loja ainda não conectou a conta bancária. Use WhatsApp para pedidos.",
+            "Checkout online bloqueado: a loja ainda não concluiu a verificação bancária Stripe Connect. Peça direto pelo WhatsApp da loja — o pagamento só é liberado após conta bancária verificada (PCI-DSS / antifraude).",
           whatsappFallback: true,
-          stripe_connect_enabled: Boolean(content.stripe_connect_enabled),
+          whatsapp: waDigits || null,
+          stripe_connect_enabled: false,
           stripe_account_id: stripeAccountId || "",
         },
         { status: 409 },

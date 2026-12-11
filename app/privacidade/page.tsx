@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacidade" },
 };
 
-const UPDATED = "7 de dezembro de 2026";
+const UPDATED = "11 de dezembro de 2026";
 
 export default function PrivacidadePage() {
   return (
@@ -47,7 +47,7 @@ export default function PrivacidadePage() {
           </header>
 
           <section className="space-y-3 text-[15px] leading-relaxed text-zinc-700">
-            <h2 className={vt.sectionTitle}>1. Controlador</h2>
+            <h2 className={vt.sectionTitle}>1. Controlador e encarregado</h2>
             <p>
               Controlador:{" "}
               <strong className="font-semibold text-zinc-900">
@@ -56,14 +56,16 @@ export default function PrivacidadePage() {
               , marca{" "}
               <strong className="font-semibold text-zinc-900">
                 M Y N
-              </strong>
-              , CNPJ{" "}
+              </strong>{" "}
+              (software SaaS de natureza estritamente tecnológica — CNPJ{" "}
               <strong className="font-semibold text-zinc-900">
                 58.581.666/0001-60
               </strong>
-              , Bauru, SP — Brasil. Para exercer
-              direitos de titular ou tirar dúvidas sobre privacidade, use o
-              suporte oficial:{" "}
+              ), Bauru, SP — Brasil. Em conformidade com a{" "}
+              <strong className="font-semibold text-zinc-900">
+                LGPD (Lei nº 13.709/2018)
+              </strong>
+              , o canal oficial do encarregado de dados (DPO / privacidade) é{" "}
               <a
                 href="mailto:mystore.an@gmail.com"
                 className="font-medium text-zinc-900 underline underline-offset-2"
@@ -79,7 +81,10 @@ export default function PrivacidadePage() {
               >
                 WhatsApp (14) 99199-7866
               </a>
-              .
+              . A M Y N licencia a plataforma; cada lojista é controlador
+              independente dos dados de seus clientes finais (pedidos, entrega,
+              atendimento) e responde por produtos, tributos e estornos da
+              respectiva loja.
             </p>
           </section>
 

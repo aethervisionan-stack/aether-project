@@ -1,3 +1,8 @@
+import {
+  isReservedSensitiveSlug,
+  RESERVED_SENSITIVE_SLUGS,
+} from "@/lib/slug-guard";
+
 /** Platform free-subdomain apex (stores: slug.mynewstore.com.br). */
 export const VITRINEAPP_ROOT_DOMAIN = "mynewstore.com.br";
 
@@ -15,25 +20,24 @@ const ALL_PLATFORM_ROOT_DOMAINS: readonly string[] = [
 /**
  * Platform / product hosts that must never be claimed as a store slug.
  * admin.mynewstore.com.br etc. stay on the SaaS app (no /loja rewrite).
+ * Includes anti-phishing sensitive tokens (pix, stripe, gov, …).
  */
 export const RESERVED_PLATFORM_SUBDOMAINS = [
-  "www",
-  "app",
-  "admin",
-  "parceiros",
-  "painel",
-  "api",
-  "suporte",
-  "loja",
+  ...new Set([
+    "www",
+    "app",
+    "admin",
+    "parceiros",
+    "painel",
+    "api",
+    "suporte",
+    "loja",
+    ...RESERVED_SENSITIVE_SLUGS,
+  ]),
 ] as const;
 
-const RESERVED_PLATFORM_SUBDOMAIN_SET = new Set<string>(
-  RESERVED_PLATFORM_SUBDOMAINS,
-);
-
 export function isReservedPlatformSubdomain(slugRaw: string): boolean {
-  const slug = sanitizeDomainSlug(slugRaw);
-  return Boolean(slug) && RESERVED_PLATFORM_SUBDOMAIN_SET.has(slug);
+  return isReservedSensitiveSlug(slugRaw);
 }
 
 export type TipoDominio = "subdominio_gratis" | "dominio_proprio";

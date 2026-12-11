@@ -45,6 +45,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const [site, setSite] = useState(initialSite);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [stripeLoading, setStripeLoading] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [stripeError, setStripeError] = useState<string | null>(null);
   const [cancelNotice, setCancelNotice] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -251,6 +252,12 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const ctaPriceLabel = `🚀 Publicar Loja Oficial (hoje ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70/mês após 30 dias)`;
 
   async function startStripeCheckout() {
+    if (!termsAccepted) {
+      setStripeError(
+        "Aceite os Termos de Uso e a Política de Privacidade para continuar.",
+      );
+      return;
+    }
     setStripeLoading(true);
     setStripeError(null);
     setCancelNotice(false);
@@ -272,6 +279,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           domainType: affiliatePricing.domainType,
           setupFee: affiliatePricing.setupFee,
           tipo_dominio: affiliatePricing.tipoDominio,
+          acceptedTerms: true,
         }),
       });
       const data = (await res.json()) as { url?: string; error?: string };
@@ -372,6 +380,9 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           onCustomize={() => setEditingMode(true)}
           onPublish={() => void startStripeCheckout()}
           accent="#047857"
+          requireTerms
+          termsAccepted={termsAccepted}
+          onTermsAcceptedChange={setTermsAccepted}
           leading={
             <span className="hidden shrink-0 text-[11px] font-medium text-zinc-500 sm:inline">
               {site.dominio}

@@ -2,6 +2,7 @@
 
 import { Loader2, Minimize2, Pencil, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 
 type PreviaStickyCtaBarProps = {
   priceBarLabel: string;
@@ -14,6 +15,10 @@ type PreviaStickyCtaBarProps = {
   onPublish: () => void;
   accent?: string;
   leading?: ReactNode;
+  /** When set, publish stays disabled until terms are accepted. */
+  requireTerms?: boolean;
+  termsAccepted?: boolean;
+  onTermsAcceptedChange?: (next: boolean) => void;
 };
 
 /**
@@ -30,8 +35,15 @@ export function PreviaStickyCtaBar({
   onPublish,
   accent,
   leading,
+  requireTerms = true,
+  termsAccepted,
+  onTermsAcceptedChange,
 }: PreviaStickyCtaBarProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [localTerms, setLocalTerms] = useState(false);
+  const accepted = termsAccepted ?? localTerms;
+  const setAccepted = onTermsAcceptedChange ?? setLocalTerms;
+  const publishBlocked = requireTerms && !accepted;
 
   useEffect(() => {
     try {
@@ -117,7 +129,7 @@ export function PreviaStickyCtaBar({
           ) : null}
           <button
             type="button"
-            disabled={publishing}
+            disabled={publishing || publishBlocked}
             onClick={onPublish}
             className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-1.5 text-left text-[12px] font-semibold leading-snug text-white shadow-sm transition hover:brightness-110 disabled:opacity-60 sm:w-auto sm:whitespace-normal"
             style={{ background: accent || "#18181B" }}
@@ -133,6 +145,15 @@ export function PreviaStickyCtaBar({
           </button>
         </div>
       </div>
+      {requireTerms ? (
+        <div className="mx-auto w-full max-w-6xl border-t border-zinc-100 px-3 py-2 sm:px-5 lg:px-8">
+          <TermsAcceptCheckbox
+            checked={accepted}
+            onChange={setAccepted}
+            id="previa-sticky-aceitou-termos"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

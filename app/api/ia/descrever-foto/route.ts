@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { descreverFotoProduto } from "@/lib/saas/descrever-foto";
+import { enforceIpRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -18,6 +19,12 @@ type Body = {
  */
 export async function POST(req: Request) {
   try {
+    const limited = enforceIpRateLimit(req, "ia-descrever-foto", {
+      limit: 20,
+      windowMs: 60_000,
+    });
+    if (limited) return limited;
+
     let body: Body = {};
     try {
       body = (await req.json()) as Body;

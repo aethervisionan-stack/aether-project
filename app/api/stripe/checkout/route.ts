@@ -40,12 +40,27 @@ export async function POST(request: Request) {
       /** @deprecated ignored — monthly locked at 70 */
       customMonthlyPrice?: number | string;
       custom_monthly_price?: number | string;
+      acceptedTerms?: boolean;
+      aceitouTermos?: boolean;
     };
 
     const siteId = String(body.siteId || "").trim();
     if (!siteId) {
       return NextResponse.json(
         { error: "siteId é obrigatório." },
+        { status: 400 },
+      );
+    }
+
+    const acceptedTerms =
+      body.acceptedTerms === true || body.aceitouTermos === true;
+    if (!acceptedTerms) {
+      return NextResponse.json(
+        {
+          error: "terms_required",
+          message:
+            "Aceite os Termos de Uso e a Política de Privacidade antes de finalizar o cadastro/pagamento.",
+        },
         { status: 400 },
       );
     }

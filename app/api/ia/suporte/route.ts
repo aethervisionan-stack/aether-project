@@ -10,6 +10,7 @@ import {
   trimSuporteHistory,
   type SuporteMessage,
 } from "@/lib/saas/suporte-ia";
+import { enforceIpRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -121,6 +122,12 @@ async function generateOnce(
 export async function POST(request: Request) {
   let history: SuporteMessage[] = [];
   try {
+    const limited = enforceIpRateLimit(request, "ia-suporte", {
+      limit: 20,
+      windowMs: 60_000,
+    });
+    if (limited) return limited;
+
     let body: {
       messages?: SuporteMessage[];
       contextPath?: string;
