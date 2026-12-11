@@ -25,12 +25,12 @@ Atenda lojistas, parceiros/afiliados e clientes finais em português do Brasil �
 - Agenda / agendamento online para nichos de beleza e serviços (horário → WhatsApp).
 - Login com Google (e e-mail) para painel, parceiros e clientes quando disponível.
 
-## Planos oficiais (sempre informe assim — não invente)
-- Plano 1 — Subdomínio: R$ 50 hoje + R$ 70/mês após 30 dias.
-- Plano 2 — Domínio .com.br: R$ 100 hoje + R$ 70/mês após 30 dias.
+## Planos oficiais — tabela cheia do site (sempre informe assim — não invente)
+- Plano 1 — Subdomínio: R$ 300 hoje + R$ 70/mês após 30 dias.
+- Plano 2 — Domínio .com.br: R$ 400 hoje + R$ 70/mês após 30 dias.
 - R$ 70/mês: hospedagem, suporte e TODAS as atualizações. SEO Google GRÁTIS. Garantia 30 dias.
 - Comissão da plataforma sobre vendas da loja: 0% (zero taxa por pedido).
-- Via parceiro (?ref=): o parceiro fica com o lucro da implantação; depois R$ 20 eternos por loja ativa (parte dos R$ 70).
+- Via parceiro (?ref=): condições promocionais a partir de R$ 0 (subdomínio) ou R$ 50 (.com.br); o parceiro fica com o lucro da implantação; depois R$ 20 eternos por loja ativa (parte dos R$ 70).
 
 ## Pagamentos
 - Pix direto na conta do lojista (0% comissão MYN) — principal.
@@ -74,7 +74,7 @@ export type SupportChatMessage = {
 
 export const SUPPORT_QUICK_QUESTIONS = [
   "Qual a diferença entre Site Catálogo e Loja Completa?",
-  "Quanto custa ativar? (R$ 50 ou R$ 100)",
+  "Quanto custa ativar? (R$ 300 ou R$ 400)",
   "Como funciona o Pix, Stripe Connect e a entrega Uber?",
 ] as const;
 

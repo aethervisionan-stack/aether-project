@@ -238,7 +238,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   );
   const domainTypeForPricing =
     liveContent.domain_type || tipoDominioToDomainType(tipoDominioAtivo);
-  // Direct lojista: lock R$ 50 / R$ 100. Partner path keeps adjustable implant.
+  // Direct lojista: lock tabela cheia R$300 / R$400. Partner path keeps adjustable implant.
   const affiliatePricing = hasAfiliadoRef
     ? resolveAffiliateCustomPricing({
         domainType: domainTypeForPricing,

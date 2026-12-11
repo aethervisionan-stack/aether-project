@@ -17,7 +17,7 @@ import {
 /** v2 — force-refresh welcome after Mentora → I.A Assistente rename. */
 const STORAGE_KEY = "vitrine_ia_assistente_partners_v2";
 const WELCOME =
-  "Olá! Sou o I.A Assistente. Posso explicar planos (R$ 50 / R$ 100 + R$ 70 após 30 dias), Express/Personalizada, Pix/Stripe Connect, Uber/entrega própria, Estúdio IA, agenda, CEP, login Google, 7 dias CDC, 10% rede e Premiação Trimestral.";
+  "Olá! Sou o I.A Assistente. Posso explicar planos oficiais (R$ 300 / R$ 400 + R$ 70 após 30 dias) e condições de parceiro (a partir de R$ 0 / R$ 50), Express/Personalizada, Pix/Stripe Connect, Estúdio IA, agenda, CEP, login Google, 7 dias CDC, 10% rede e Premiação Trimestral.";
 
 type StoredState = {
   messages: MentorIAMessage[];

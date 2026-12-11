@@ -6,21 +6,22 @@ export const AFILIADO_REF_KEY = "afiliado_ref";
 export const CONVITE_PARCEIRO_KEY = "convite_parceiro";
 export const AFILIADO_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
-/** Direct sale activation with paid .com.br (no affiliate): R$ 100,00 */
-export const PRECO_ATIVACAO_DIRETO_CENTAVOS = 10_000;
+/** Direct sale activation with paid .com.br (no affiliate): R$ 400,00 (tabela cheia). */
+export const PRECO_ATIVACAO_DIRETO_CENTAVOS = 40_000;
 
 /**
  * Affiliate sale with paid .com.br (legacy / VIP path):
- * default implant R$ 100,00 (piso plataforma R$ 50 + lucro parceiro).
+ * default implant still respects partner floor (R$ 50 platform + lucro).
  */
 export const PRECO_ATIVACAO_AFILIADO_CENTAVOS = 10_000;
 
 /**
- * Official Home/direct lojista setup (no affiliate custom implant):
- * Plano 1 subdomain R$50 · Plano 2 domain .com.br R$100.
+ * Official Home/direct lojista setup (no affiliate custom implant) — tabela cheia:
+ * Plano 1 subdomain R$300 · Plano 2 domain .com.br R$400.
+ * Affiliate links keep floors R$0 / R$50 separately.
  */
-export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS = 50;
-export const OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS = 100;
+export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS = 300;
+export const OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS = 400;
 export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_CENTAVOS =
   OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS * 100;
 export const OFFICIAL_DIRECT_SETUP_DOMAIN_CENTAVOS =
@@ -418,7 +419,7 @@ export function resolveAffiliateCustomPricing(opts: {
 
 /**
  * Official direct lojista pricing (Home / no affiliate ref).
- * Ignores partner-adjustable implant — always R$50 subdomain or R$100 domain.
+ * Ignores partner-adjustable implant — always R$300 subdomain or R$400 domain.
  */
 export function resolveOfficialDirectPricing(opts: {
   domainType?: unknown;

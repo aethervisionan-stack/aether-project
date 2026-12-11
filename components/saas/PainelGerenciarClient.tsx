@@ -1102,7 +1102,7 @@ export function PainelGerenciarClient() {
             <PedidosEntregaPanel
               siteId={site.id}
               storeName={site.nome_empresa}
-              storePhone={String(content.whatsapp || site.whatsapp || "").trim()}
+              storePhone={String(site.whatsapp || "").trim()}
               appointments={appointments}
               onStatsChange={setOrderStats}
               onConfirmAppointmentWa={(appt) =>

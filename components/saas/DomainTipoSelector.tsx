@@ -35,7 +35,7 @@ type OptionCard = {
   bullets: string[];
 };
 
-/** Official cards only — R$50 subdomain / R$100 .com.br · R$70/mês após 30 dias · 0% comissão. */
+/** Official cards only — R$300 subdomain / R$400 .com.br · R$70/mês após 30 dias · 0% comissão. */
 const OFFICIAL_OPTIONS: OptionCard[] = [
   {
     id: "subdominio_gratis",

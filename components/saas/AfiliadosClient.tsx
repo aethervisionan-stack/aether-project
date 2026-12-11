@@ -39,6 +39,7 @@ import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AffiliatePriceAnchorCard } from "@/components/saas/AffiliatePriceAnchorCard";
 import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSelector";
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
@@ -2578,6 +2579,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       é sua
                     </p>
                   </div>
+                  <AffiliatePriceAnchorCard
+                    chosenSetupFee={affiliatePricing.setupFee}
+                  />
                   <AffiliatePricingSelector
                     value={{
                       domainType: affiliatePricing.domainType,
@@ -3968,10 +3972,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Gerar material de venda
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    R$ 50 / R$ 100 + R$ 70 após 30 dias · 0% por pedido · Pix ·
-                    Entrega própria com taxa fixa e retirada na loja (Entregas
-                    automáticas 99 e Uber Direct em breve). Scripts prontos na
-                    aba{" "}
+                    Âncora oficial R$ 300 / R$ 400 · seu link a partir de R$ 0 /
+                    R$ 50 + R$ 70 após 30 dias · 0% por pedido · Pix. Scripts
+                    prontos na aba{" "}
                     <button
                       type="button"
                       onClick={() => goSection("treinamento")}
@@ -5503,9 +5506,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Treinamento & Scripts de Venda
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    Módulos 1–5 · Scripts 1–6 prontos · Planos R$ 50 / R$ 100 + R$ 70 após 30 dias · 0% por pedido · Pix · Entrega própria com
-                    taxa fixa e retirada na loja (Entregas automáticas 99 e Uber
-                    Direct em breve)
+                    Módulos 1–5 · Scripts 1–6 prontos · Tabela oficial R$ 300 /
+                    R$ 400 (âncora) · seu link promocional a partir de R$ 0 / R$
+                    50 + R$ 70 após 30 dias · 0% por pedido · Pix · Entrega
+                    própria
                   </p>
                   <p className="mt-2 text-[12px] text-zinc-500">
                     Estúdio IA (gerar copy com Gemini) fica na aba{" "}
@@ -5519,6 +5523,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     .
                   </p>
                 </div>
+
+                <AffiliatePriceAnchorCard
+                  chosenSetupFee={affiliatePricing.setupFee}
+                />
 
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">

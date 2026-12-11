@@ -29,7 +29,7 @@ export function CheckoutModal({
   open,
   siteId,
   dominio,
-  ativacaoLabel = "R$ 50",
+  ativacaoLabel = "R$ 300",
   ativacaoDetalhe = `Hoje só a criação do site — ${MENSAL_LABEL} após 30 dias`,
   onClose,
   onPublished,
