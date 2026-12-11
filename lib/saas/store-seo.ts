@@ -365,7 +365,7 @@ export function buildStoreMetadata(
   const manual = isManualServiceStore(content, nicho);
   const title = manual
     ? `${site.nome_empresa} — Agendamento Online em ${cidade}`
-    : `${site.nome_empresa} — Cardápio Digital & Pedidos Online em ${cidade}`;
+    : `${site.nome_empresa} — Cardápio Digital & Pedidos em ${cidade}`;
   const description = storeDescription(site);
   const index = opts?.index ?? isActiveStoreStatus(site.status_pagamento);
   const slug =

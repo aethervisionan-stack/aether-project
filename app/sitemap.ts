@@ -6,9 +6,13 @@ import {
   storefrontSlugFromDominio,
 } from "@/lib/saas/store-seo";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
-import { SITE_URL } from "@/lib/site";
 
 export const revalidate = 3600;
+
+/** Canonical crawl host used by Google Search Console for M Y N. */
+const SEO_ORIGIN =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "") ||
+  "https://saas-fawn-nine-85.vercel.app";
 
 /** Public indexable platform routes (never /painel or /api). */
 const PLATFORM_ROUTES: {
@@ -20,6 +24,8 @@ const PLATFORM_ROUTES: {
   { path: "/parceiros", changeFrequency: "weekly", priority: 0.9 },
   { path: "/criar", changeFrequency: "weekly", priority: 0.85 },
   { path: "/criar-loja", changeFrequency: "weekly", priority: 0.85 },
+  // /express aliases the express/create flow when present; keep discoverable.
+  { path: "/express", changeFrequency: "weekly", priority: 0.8 },
   { path: "/termos", changeFrequency: "yearly", priority: 0.3 },
   { path: "/privacidade", changeFrequency: "yearly", priority: 0.3 },
 ];
@@ -37,17 +43,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   for (const route of PLATFORM_ROUTES) {
     push({
-      url: route.path ? `${SITE_URL}${route.path}` : SITE_URL,
+      url: route.path ? `${SEO_ORIGIN}${route.path}` : SEO_ORIGIN,
       lastModified: now,
       changeFrequency: route.changeFrequency,
       priority: route.priority,
     });
   }
 
-  // Public demos
   for (const nicho of demoNicheSlugs()) {
     push({
-      url: `${SITE_URL}/demo/${nicho}`,
+      url: `${SEO_ORIGIN}/demo/${nicho}`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.7,
@@ -74,12 +79,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           String((row as { updated_at?: string }).updated_at || "") ||
           String((row as { created_at?: string }).created_at || "");
         const lastModified = updatedRaw ? new Date(updatedRaw) : now;
-        const safeLast =
-          Number.isFinite(lastModified.getTime()) ? lastModified : now;
+        const safeLast = Number.isFinite(lastModified.getTime())
+          ? lastModified
+          : now;
 
         if (slug) {
           push({
-            url: `${SITE_URL}/loja/${slug}`,
+            url: `${SEO_ORIGIN}/loja/${slug}`,
             lastModified: safeLast,
             changeFrequency: "daily",
             priority: 0.9,
@@ -92,7 +98,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             .split("/")[0]
             .split(":")[0]
             .toLowerCase();
-          // Index platform subdomains (slug.mynewstore.com.br) and custom .com.br
           if (
             host &&
             (isCustomComBrDomain(dominio) ||

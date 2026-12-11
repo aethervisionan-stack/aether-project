@@ -10,6 +10,23 @@ import {
 } from "@/lib/site";
 import "./globals.css";
 
+/** Accept token or a full <meta … content="…"> paste from Search Console. */
+function googleSiteVerificationToken(): string {
+  const raw = String(
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "",
+  ).trim();
+  if (!raw) return "";
+  const fromAttr =
+    raw.match(/content\s*=\s*"([^"]+)"/i)?.[1] ||
+    raw.match(/content\s*=\s*'([^']+)'/i)?.[1] ||
+    raw.match(/content\s*=\s*([^\s>]+)/i)?.[1];
+  const token = (fromAttr || raw).trim();
+  if (!token || /[<>]/.test(token)) return "";
+  return token;
+}
+
+const GOOGLE_SITE_VERIFICATION = googleSiteVerificationToken();
+
 export const viewport: Viewport = {
   themeColor: "#030305",
   width: "device-width",
@@ -29,7 +46,7 @@ export const metadata: Metadata = {
   creator: SITE_NAME,
   robots: { index: true, follow: true },
   verification: {
-    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "",
+    google: GOOGLE_SITE_VERIFICATION || "",
   },
   alternates: { canonical: "/" },
   openGraph: {
@@ -134,6 +151,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className="overflow-x-hidden" suppressHydrationWarning>
+      <head>
+        {GOOGLE_SITE_VERIFICATION ? (
+          <meta
+            name="google-site-verification"
+            content={GOOGLE_SITE_VERIFICATION}
+          />
+        ) : null}
+      </head>
       <body
         className="overflow-x-hidden bg-onyx text-ink antialiased font-sans"
         suppressHydrationWarning
