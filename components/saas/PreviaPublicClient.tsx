@@ -518,7 +518,7 @@ export function PreviaPublicClient({
           publishLabel={ctaPriceLabel}
           publishing={activating}
           showCustomize
-          editLabel="✏️ Editar Esta Loja Agora"
+          editLabel="✏️ Personalizar Minha Loja Agora"
           onCustomize={() => setEditingMode(true)}
           onPublish={() => void handleAtivar()}
           accent={accent}

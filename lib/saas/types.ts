@@ -214,6 +214,20 @@ export type ConteudoSite = {
   background_url: string;
   /** Minimum order value in BRL (0 = no minimum) */
   pedido_minimo: number;
+  /** Instagram handle or URL (live studio) */
+  instagram: string;
+  /** Storefront open/closed toggle */
+  loja_aberta: boolean;
+  /** Human ETA text (e.g. 25–40 min) */
+  eta_texto: string;
+  /** Fixed delivery fee in BRL */
+  taxa_entrega: number;
+  /** Free-delivery threshold in BRL (0 = unset) */
+  frete_gratis_min: number;
+  /** Accept orders via WhatsApp */
+  pedido_whatsapp: boolean;
+  /** Accept online Pix/card checkout */
+  pagamento_online: boolean;
   /** Uber Direct — mirrored from sites columns for storefront/painel */
   uber_direct_enabled: boolean;
   uber_direct_mode: "demo" | "production";
@@ -605,6 +619,48 @@ export function withContentDefaults(
     enderecoSugestao: String(
       raw?.enderecoSugestao ||
         `Atendimento em ${fallbacks?.cidade || "sua cidade"} e região`,
+    ),
+    instagram: String(
+      raw?.instagram ||
+        (raw as { instagram_url?: string } | null | undefined)?.instagram_url ||
+        "",
+    ).trim(),
+    loja_aberta:
+      raw?.loja_aberta === false ||
+      (raw as { lojaAberta?: boolean } | null | undefined)?.lojaAberta === false
+        ? false
+        : true,
+    eta_texto: String(
+      raw?.eta_texto ||
+        (raw as { etaTexto?: string } | null | undefined)?.etaTexto ||
+        "",
+    ).trim(),
+    taxa_entrega: (() => {
+      const n = Number(
+        raw?.taxa_entrega ??
+          (raw as { taxaEntrega?: unknown } | null | undefined)?.taxaEntrega,
+      );
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    })(),
+    frete_gratis_min: (() => {
+      const n = Number(
+        raw?.frete_gratis_min ??
+          (raw as { freteGratisMin?: unknown } | null | undefined)
+            ?.freteGratisMin,
+      );
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    })(),
+    pedido_whatsapp:
+      raw?.pedido_whatsapp === false ||
+      (raw as { pedidoWhatsapp?: boolean } | null | undefined)
+        ?.pedidoWhatsapp === false
+        ? false
+        : true,
+    pagamento_online: Boolean(
+      raw?.pagamento_online ??
+        (raw as { pagamentoOnline?: boolean } | null | undefined)
+          ?.pagamentoOnline ??
+        false,
     ),
     chavePix: String(
       raw?.chavePix ||

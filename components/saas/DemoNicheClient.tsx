@@ -350,7 +350,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
           >
             <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
             <span className="truncate">
-              ✏️ Editar Esta Loja Agora (Teste o Poder de Edição)
+              ✏️ Personalizar Minha Loja Agora
             </span>
           </button>
         </div>

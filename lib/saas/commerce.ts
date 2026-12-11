@@ -232,6 +232,12 @@ export type CatalogoProduto = {
   badge?: string;
   /** Optional paid add-ons for the product modal */
   adicionais?: CatalogAddon[];
+  /** Strikethrough “De R$ X” promotional compare-at price */
+  precoDe?: number;
+  /** Service duration in minutes (agenda niches) */
+  duracaoMin?: number;
+  /** Soft-hide item without deleting */
+  pausado?: boolean;
 };
 
 export const RECURSOS_VENDAS: {
@@ -397,6 +403,8 @@ export function normalizeCatalogo(
         };
       })
       .filter(Boolean) as CatalogAddon[];
+    const precoDeRaw = parsePriceInput(row.precoDe ?? row.preco_de);
+    const duracaoMin = Number(row.duracaoMin ?? row.duracao_min ?? 0);
     return {
       id: String(row.id || slugId("item", nome, index)),
       nome,
@@ -407,6 +415,11 @@ export function normalizeCatalogo(
       ...(photoUrl ? { imagemUrl: photoUrl, photoUrl } : {}),
       ...(badge ? { badge } : {}),
       ...(adicionais.length ? { adicionais } : {}),
+      ...(precoDeRaw > 0 ? { precoDe: precoDeRaw } : {}),
+      ...(Number.isFinite(duracaoMin) && duracaoMin > 0
+        ? { duracaoMin: Math.round(duracaoMin) }
+        : {}),
+      ...(row.pausado ? { pausado: true } : {}),
     };
   });
 }

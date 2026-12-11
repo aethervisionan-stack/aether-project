@@ -42,18 +42,20 @@ import {
   type SiteRecord,
 } from "@/lib/saas/types";
 
-export type StudioTab = "identidade" | "tema" | "cardapio";
+export type StudioTab =
+  | "identidade"
+  | "tema"
+  | "cardapio"
+  | "operacao"
+  | "pagamentos";
 
 type Props = {
   site: SiteRecord;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (site: SiteRecord) => void;
-  /** Prefer previa_slug; falls back to site.id for /preview/[id]. */
   slug?: string;
-  /** Full-viewport editor when opened via ?editar=1 / isEditing. */
   fullPanel?: boolean;
-  /** Live preview while editing (no persist). */
   onLiveChange?: (patch: {
     site?: Partial<SiteRecord>;
     content?: Partial<ConteudoSite>;
@@ -67,9 +69,20 @@ type DraftItem = {
   categoria: string;
   descricao: string;
   preco: string;
+  precoDe: string;
+  duracaoMin: string;
+  destaque: boolean;
+  pausado: boolean;
   photoUrl: string;
   photoFile?: File | null;
 };
+
+function maskWhatsapp(raw: string): string {
+  const d = raw.replace(/\D+/g, "").slice(0, 11);
+  if (d.length <= 2) return d;
+  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
 
 function catalogToDrafts(catalog: CatalogoProduto[]): DraftItem[] {
   return catalog.map((item, i) => ({
@@ -81,6 +94,16 @@ function catalogToDrafts(catalog: CatalogoProduto[]): DraftItem[] {
       item.preco != null && Number.isFinite(item.preco)
         ? String(item.preco)
         : "",
+    precoDe:
+      item.precoDe != null && Number.isFinite(item.precoDe) && item.precoDe > 0
+        ? String(item.precoDe)
+        : "",
+    duracaoMin:
+      item.duracaoMin != null && item.duracaoMin > 0
+        ? String(item.duracaoMin)
+        : "",
+    destaque: Boolean(item.destaque) || item.badge === "Mais Pedido",
+    pausado: Boolean(item.pausado),
     photoUrl: String(item.photoUrl || item.imagemUrl || "").trim(),
     photoFile: null,
   }));
@@ -91,23 +114,35 @@ function draftsToCatalog(drafts: DraftItem[]): CatalogoProduto[] {
     .filter((d) => d.nome.trim())
     .map((d, i) => {
       const photo = d.photoUrl.trim();
+      const precoDe = parsePriceInput(d.precoDe);
+      const duracaoMin = Number.parseInt(d.duracaoMin, 10);
       return {
         id: d.id || slugId("item", d.nome, i),
         nome: d.nome.trim(),
         categoria: d.categoria.trim() || "Geral",
         descricao: d.descricao.trim(),
         preco: parsePriceInput(d.preco),
-        destaque: i < 2,
+        destaque: d.destaque,
+        ...(d.destaque ? { badge: "Mais Pedido" } : {}),
         ...(photo ? { photoUrl: photo, imagemUrl: photo } : {}),
+        ...(precoDe > 0 ? { precoDe } : {}),
+        ...(Number.isFinite(duracaoMin) && duracaoMin > 0
+          ? { duracaoMin }
+          : {}),
+        ...(d.pausado ? { pausado: true } : {}),
       };
     });
 }
 
 const TABS: { id: StudioTab; label: string }[] = [
-  { id: "identidade", label: "Identidade" },
-  { id: "tema", label: "🎨 Tema & Fundo" },
-  { id: "cardapio", label: "Cardápio" },
+  { id: "identidade", label: "1 · Identidade" },
+  { id: "tema", label: "2 · Fundo 4K" },
+  { id: "cardapio", label: "3 · Cardápio" },
+  { id: "operacao", label: "4 · Operação" },
+  { id: "pagamentos", label: "5 · Pagamentos" },
 ];
+
+const DEMO_STORAGE_KEY = "myn-demo-studio-v1";
 
 export function TestDriveEditor({
   site,
@@ -136,10 +171,26 @@ export function TestDriveEditor({
   const [nome, setNome] = useState(site.nome_empresa);
   const [slogan, setSlogan] = useState(content.subheadline || "");
   const [whatsapp, setWhatsapp] = useState(site.whatsapp || "");
+  const [instagram, setInstagram] = useState(content.instagram || "");
+  const [endereco, setEndereco] = useState(content.enderecoSugestao || "");
   const [cidade, setCidade] = useState(site.cidade || "");
   const [horario, setHorario] = useState(content.horarioFuncionamento || "");
+  const [lojaAberta, setLojaAberta] = useState(content.loja_aberta !== false);
+  const [etaTexto, setEtaTexto] = useState(content.eta_texto || "");
   const [pedidoMinimo, setPedidoMinimo] = useState(
     content.pedido_minimo > 0 ? String(content.pedido_minimo) : "",
+  );
+  const [taxaEntrega, setTaxaEntrega] = useState(
+    content.taxa_entrega > 0 ? String(content.taxa_entrega) : "",
+  );
+  const [freteGratisMin, setFreteGratisMin] = useState(
+    content.frete_gratis_min > 0 ? String(content.frete_gratis_min) : "",
+  );
+  const [pedidoWhatsapp, setPedidoWhatsapp] = useState(
+    content.pedido_whatsapp !== false,
+  );
+  const [pagamentoOnline, setPagamentoOnline] = useState(
+    Boolean(content.pagamento_online),
   );
   const [brandColor, setBrandColor] = useState(content.corPrimaria);
   const [paleta, setPaleta] = useState<PaletaPreset>(
@@ -169,6 +220,17 @@ export function TestDriveEditor({
       }),
     ),
   );
+  const [categoriasOrdem, setCategoriasOrdem] = useState<string[]>(() =>
+    content.categoriasOrdem?.length
+      ? content.categoriasOrdem
+      : Array.from(
+          new Set(
+            normalizeCatalogo(content.catalogo).map(
+              (c) => c.categoria || "Geral",
+            ),
+          ),
+        ),
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -187,17 +249,34 @@ export function TestDriveEditor({
     return Array.from(new Set(urls)).slice(0, 6);
   }, [nicho]);
 
+  const isBeauty =
+    /beleza|salao|salão|nails|estetica|estética|spa|barbearia|manicure/.test(
+      String(nicho).toLowerCase(),
+    );
+
   useEffect(() => {
     if (!open) return;
     setTab(initialTab);
     setNome(site.nome_empresa);
     setSlogan(content.subheadline || "");
     setWhatsapp(site.whatsapp || "");
+    setInstagram(content.instagram || "");
+    setEndereco(content.enderecoSugestao || "");
     setCidade(site.cidade || "");
     setHorario(content.horarioFuncionamento || "");
+    setLojaAberta(content.loja_aberta !== false);
+    setEtaTexto(content.eta_texto || "");
     setPedidoMinimo(
       content.pedido_minimo > 0 ? String(content.pedido_minimo) : "",
     );
+    setTaxaEntrega(
+      content.taxa_entrega > 0 ? String(content.taxa_entrega) : "",
+    );
+    setFreteGratisMin(
+      content.frete_gratis_min > 0 ? String(content.frete_gratis_min) : "",
+    );
+    setPedidoWhatsapp(content.pedido_whatsapp !== false);
+    setPagamentoOnline(Boolean(content.pagamento_online));
     setBrandColor(content.corPrimaria);
     setPaleta(content.paletaPreset || "vermelho_apetite");
     setLogoPreview((site.imagens_urls || [])[0] || "");
@@ -209,12 +288,14 @@ export function TestDriveEditor({
     setBackgroundUrl(content.background_url || "");
     setLogoFile(null);
     setBannerFile(null);
-    setItems(
-      catalogToDrafts(
-        normalizeCatalogo(content.catalogo, {
-          nomeEmpresa: site.nome_empresa,
-        }),
-      ),
+    const catalog = normalizeCatalogo(content.catalogo, {
+      nomeEmpresa: site.nome_empresa,
+    });
+    setItems(catalogToDrafts(catalog));
+    setCategoriasOrdem(
+      content.categoriasOrdem?.length
+        ? content.categoriasOrdem
+        : Array.from(new Set(catalog.map((c) => c.categoria || "Geral"))),
     );
     setError(null);
   }, [open, site, content, initialTab]);
@@ -225,6 +306,40 @@ export function TestDriveEditor({
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  function buildContentPatch(
+    partial?: Partial<ConteudoSite>,
+  ): Partial<ConteudoSite> {
+    const theme = getBackgroundTheme(backgroundTheme);
+    return {
+      headline: nome,
+      subheadline: slogan,
+      horarioFuncionamento: horario,
+      enderecoSugestao: endereco,
+      instagram,
+      loja_aberta: lojaAberta,
+      eta_texto: etaTexto,
+      pedido_minimo: parsePriceInput(pedidoMinimo),
+      taxa_entrega: parsePriceInput(taxaEntrega),
+      frete_gratis_min: parsePriceInput(freteGratisMin),
+      pedido_whatsapp: pedidoWhatsapp,
+      pagamento_online: pagamentoOnline,
+      corPrimaria: brandColor,
+      paletaPreset: paleta,
+      hero_photo_url: bannerPreview.startsWith("blob:")
+        ? content.hero_photo_url
+        : bannerPreview,
+      hero_video_url: heroVideoUrl.trim(),
+      background_theme: backgroundTheme,
+      background_url:
+        backgroundUrl ||
+        (theme.kind === "photo" ? theme.imageUrl || "" : ""),
+      corFundo: theme.wash,
+      catalogo: draftsToCatalog(items),
+      categoriasOrdem,
+      ...partial,
+    };
+  }
+
   function emitLive(partial?: {
     site?: Partial<SiteRecord>;
     content?: Partial<ConteudoSite>;
@@ -232,7 +347,6 @@ export function TestDriveEditor({
     if (!onLiveChange) return;
     if (liveTimer.current) window.clearTimeout(liveTimer.current);
     liveTimer.current = window.setTimeout(() => {
-      const theme = getBackgroundTheme(backgroundTheme);
       onLiveChange({
         site: {
           nome_empresa: nome,
@@ -240,25 +354,7 @@ export function TestDriveEditor({
           cidade,
           ...partial?.site,
         },
-        content: {
-          headline: nome,
-          subheadline: slogan,
-          horarioFuncionamento: horario,
-          pedido_minimo: parsePriceInput(pedidoMinimo),
-          corPrimaria: brandColor,
-          paletaPreset: paleta,
-          hero_photo_url: bannerPreview.startsWith("blob:")
-            ? content.hero_photo_url
-            : bannerPreview,
-          hero_video_url: heroVideoUrl.trim(),
-          background_theme: backgroundTheme,
-          background_url:
-            backgroundUrl ||
-            (theme.kind === "photo" ? theme.imageUrl || "" : ""),
-          corFundo: theme.wash,
-          catalogo: draftsToCatalog(items),
-          ...partial?.content,
-        },
+        content: buildContentPatch(partial?.content),
       });
     }, 120);
   }
@@ -280,9 +376,8 @@ export function TestDriveEditor({
     try {
       const compressed = await compressImageFile(file, { maxWidth: 1600 });
       setBannerFile(compressed);
-      const url = URL.createObjectURL(compressed);
-      setBannerPreview(url);
-      emitLive({ content: { hero_photo_url: content.hero_photo_url } });
+      setBannerPreview(URL.createObjectURL(compressed));
+      emitLive();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha no banner.");
     }
@@ -440,14 +535,19 @@ export function TestDriveEditor({
   }
 
   function addItem() {
+    const cat = categoriasOrdem[0] || "Geral";
     setItems((prev) => [
       ...prev,
       {
         id: slugId("item", "novo", prev.length),
         nome: "",
-        categoria: "Geral",
+        categoria: cat,
         descricao: "",
         preco: "",
+        precoDe: "",
+        duracaoMin: isBeauty ? "60" : "",
+        destaque: false,
+        pausado: false,
         photoUrl: "",
         photoFile: null,
       },
@@ -456,6 +556,62 @@ export function TestDriveEditor({
 
   function removeItem(index: number) {
     setItems((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function applyMigrationDiscount(pct: 17 | 10 | 5) {
+    setItems((prev) =>
+      prev.map((row) => {
+        const price = parsePriceInput(row.preco);
+        if (!(price > 0)) return row;
+        const de = row.precoDe ? parsePriceInput(row.precoDe) : price;
+        const next = Math.round(price * (1 - pct / 100) * 100) / 100;
+        return {
+          ...row,
+          precoDe: String(de),
+          preco: String(next),
+        };
+      }),
+    );
+    setToast(`Escada −${pct}% aplicada nos preços`);
+    emitLive();
+  }
+
+  function renameCategory(from: string, to: string) {
+    const next = to.trim() || from;
+    if (!next || next === from) return;
+    setCategoriasOrdem((prev) =>
+      prev.map((c) => (c === from ? next : c)),
+    );
+    setItems((prev) =>
+      prev.map((row) =>
+        row.categoria === from ? { ...row, categoria: next } : row,
+      ),
+    );
+    emitLive();
+  }
+
+  function removeCategory(name: string) {
+    setCategoriasOrdem((prev) => prev.filter((c) => c !== name));
+    setItems((prev) =>
+      prev.map((row) =>
+        row.categoria === name ? { ...row, categoria: "Geral" } : row,
+      ),
+    );
+    setCategoriasOrdem((prev) =>
+      prev.includes("Geral") ? prev : [...prev, "Geral"],
+    );
+    emitLive();
+  }
+
+  function moveCategory(index: number, dir: -1 | 1) {
+    setCategoriasOrdem((prev) => {
+      const next = [...prev];
+      const j = index + dir;
+      if (j < 0 || j >= next.length) return prev;
+      [next[index], next[j]] = [next[j], next[index]];
+      return next;
+    });
+    emitLive();
   }
 
   async function save() {
@@ -474,10 +630,11 @@ export function TestDriveEditor({
       const catalogo = draftsToCatalog(items);
       const conteudo_json: ConteudoSite = {
         ...content,
+        ...buildContentPatch(),
         headline: nome.trim() || site.nome_empresa,
         subheadline: slogan.trim(),
         horarioFuncionamento: horario.trim() || content.horarioFuncionamento,
-        pedido_minimo: parsePriceInput(pedidoMinimo),
+        enderecoSugestao: endereco.trim() || content.enderecoSugestao,
         paletaPreset: paleta === "custom" ? "custom" : paleta,
         corPrimaria: colors.primary,
         corSecundaria: colors.secondary,
@@ -492,11 +649,12 @@ export function TestDriveEditor({
         previa_slug: content.previa_slug || routeSlug,
         is_previa: true,
         nicho: content.nicho,
+        categoriasOrdem,
       };
 
       const form = new FormData();
       form.set("nome_empresa", nome.trim() || site.nome_empresa);
-      form.set("whatsapp", whatsapp.trim());
+      form.set("whatsapp", whatsapp.replace(/\D+/g, "").trim());
       form.set("cidade", cidade.trim() || site.cidade || "");
       form.set("conteudo_json", JSON.stringify(conteudo_json));
       form.set("catalogo", JSON.stringify(catalogo));
@@ -530,7 +688,7 @@ export function TestDriveEditor({
         );
       }
       onSaved(data.site);
-      setToast(data.toast || "✓ Alterações salvas na sua prévia");
+      setToast(data.toast || "✓ Todas as alterações foram salvas");
       onOpenChange(false);
     } catch (err) {
       setError(
@@ -541,10 +699,15 @@ export function TestDriveEditor({
     }
   }
 
-  const isBeauty =
-    /beleza|salao|salão|nails|estetica|estética|spa|barbearia/.test(
-      String(nicho).toLowerCase(),
+  function patchItem(index: number, patch: Partial<DraftItem>) {
+    setItems((prev) =>
+      prev.map((row, i) => (i === index ? { ...row, ...patch } : row)),
     );
+  }
+
+  const field =
+    "mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5";
+  const label = "block text-[12px] font-medium text-zinc-500";
 
   return (
     <>
@@ -563,7 +726,7 @@ export function TestDriveEditor({
           }`}
           role="dialog"
           aria-modal="true"
-          aria-label="Estúdio de personalização ao vivo"
+          aria-label="Estúdio de personalização total da loja"
         >
           <button
             type="button"
@@ -581,10 +744,10 @@ export function TestDriveEditor({
             <div className="flex items-center justify-between border-b border-zinc-200/80 px-5 py-3.5">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                  Estúdio ao vivo
+                  Estúdio completo · 5 abas
                 </p>
                 <h2 className="text-[16px] font-semibold text-[#18181B]">
-                  Personalizar loja completa
+                  Personalizar Minha Loja Agora
                 </h2>
               </div>
               <button
@@ -608,7 +771,9 @@ export function TestDriveEditor({
                       : "bg-zinc-50 text-zinc-600"
                   }`}
                 >
-                  {t.id === "cardapio" && isBeauty ? "Serviços" : t.label}
+                  {t.id === "cardapio" && isBeauty
+                    ? "3 · Serviços"
+                    : t.label}
                 </button>
               ))}
             </div>
@@ -618,9 +783,9 @@ export function TestDriveEditor({
                 <>
                   <section className="space-y-3">
                     <h3 className="text-[13px] font-semibold text-zinc-900">
-                      Identidade & capa
+                      Identidade & visual da marca
                     </h3>
-                    <label className="block text-[12px] font-medium text-zinc-500">
+                    <label className={label}>
                       Nome da loja
                       <input
                         value={nome}
@@ -631,11 +796,11 @@ export function TestDriveEditor({
                             content: { headline: e.target.value },
                           });
                         }}
-                        className="mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
+                        className={field}
                       />
                     </label>
-                    <label className="block text-[12px] font-medium text-zinc-500">
-                      Slogan / descrição
+                    <label className={label}>
+                      Slogan / Bio
                       <textarea
                         value={slogan}
                         onChange={(e) => {
@@ -646,55 +811,47 @@ export function TestDriveEditor({
                         className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-[14px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
                       />
                     </label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className="block text-[12px] font-medium text-zinc-500">
-                        Horário
-                        <input
-                          value={horario}
-                          onChange={(e) => {
-                            setHorario(e.target.value);
-                            emitLive({
-                              content: {
-                                horarioFuncionamento: e.target.value,
-                              },
-                            });
-                          }}
-                          placeholder="Seg–Sáb · 11h–23h"
-                          className="mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[13px] text-zinc-900 outline-none focus:border-zinc-400"
-                        />
-                      </label>
-                      <label className="block text-[12px] font-medium text-zinc-500">
-                        Pedido mínimo (R$)
-                        <input
-                          value={pedidoMinimo}
-                          onChange={(e) => {
-                            setPedidoMinimo(e.target.value);
-                            emitLive({
-                              content: {
-                                pedido_minimo: parsePriceInput(e.target.value),
-                              },
-                            });
-                          }}
-                          inputMode="decimal"
-                          placeholder="0 = sem mínimo"
-                          className="mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[13px] text-zinc-900 outline-none focus:border-zinc-400"
-                        />
-                      </label>
-                    </div>
-                    <label className="block text-[12px] font-medium text-zinc-500">
-                      WhatsApp
+                    <label className={label}>
+                      Telefone / WhatsApp
                       <input
-                        value={whatsapp}
+                        value={maskWhatsapp(whatsapp)}
                         onChange={(e) => {
-                          setWhatsapp(e.target.value);
-                          emitLive({ site: { whatsapp: e.target.value } });
+                          const digits = e.target.value.replace(/\D+/g, "");
+                          setWhatsapp(digits);
+                          emitLive({ site: { whatsapp: digits } });
                         }}
                         inputMode="tel"
-                        placeholder="11999999999"
-                        className="mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
+                        placeholder="(14) 99999-9999"
+                        className={field}
                       />
                     </label>
-                    <label className="block text-[12px] font-medium text-zinc-500">
+                    <label className={label}>
+                      Instagram
+                      <input
+                        value={instagram}
+                        onChange={(e) => {
+                          setInstagram(e.target.value);
+                          emitLive({ content: { instagram: e.target.value } });
+                        }}
+                        placeholder="@sua_loja"
+                        className={field}
+                      />
+                    </label>
+                    <label className={label}>
+                      Endereço completo
+                      <input
+                        value={endereco}
+                        onChange={(e) => {
+                          setEndereco(e.target.value);
+                          emitLive({
+                            content: { enderecoSugestao: e.target.value },
+                          });
+                        }}
+                        placeholder="Rua, número, bairro — cidade"
+                        className={field}
+                      />
+                    </label>
+                    <label className={label}>
                       Cidade
                       <input
                         value={cidade}
@@ -702,13 +859,11 @@ export function TestDriveEditor({
                           setCidade(e.target.value);
                           emitLive({ site: { cidade: e.target.value } });
                         }}
-                        placeholder="Ex.: Campinas, SP"
-                        autoComplete="address-level2"
-                        className="mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
+                        className={field}
                       />
                     </label>
                     <label className="flex items-center gap-3 text-[12px] font-medium text-zinc-500">
-                      Cor da marca
+                      Cor principal da marca
                       <input
                         type="color"
                         value={brandColor}
@@ -732,7 +887,7 @@ export function TestDriveEditor({
 
                   <section className="space-y-3">
                     <h3 className="text-[13px] font-semibold text-zinc-900">
-                      Cor principal (paletas)
+                      Paleta rápida
                     </h3>
                     <div className="grid grid-cols-2 gap-2">
                       {PALETAS_ALTA_CONVERSAO.map((p) => {
@@ -781,22 +936,8 @@ export function TestDriveEditor({
 
                   <section className="space-y-3">
                     <h3 className="text-[13px] font-semibold text-zinc-900">
-                      Logo e banner
+                      Logo e banner de capa
                     </h3>
-                    <label className="block text-[12px] font-medium text-zinc-500">
-                      Vídeo / GIF do hero (cole mp4, webm ou gif)
-                      <input
-                        value={heroVideoUrl}
-                        onChange={(e) => {
-                          setHeroVideoUrl(e.target.value);
-                          emitLive({
-                            content: { hero_video_url: e.target.value },
-                          });
-                        }}
-                        placeholder="https://…/banner.mp4"
-                        className="mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[13px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
-                      />
-                    </label>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <p className="mb-1.5 text-[12px] font-medium text-zinc-500">
@@ -820,7 +961,7 @@ export function TestDriveEditor({
                                 M Y N
                               </span>
                               <span className="text-[10px] text-zinc-400">
-                                Logo padrão · toque para enviar a sua
+                                Toque para enviar
                               </span>
                             </span>
                           )}
@@ -872,7 +1013,7 @@ export function TestDriveEditor({
                     {bannerSuggestions.length > 0 ? (
                       <div>
                         <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
-                          Sugestões 4K do nicho
+                          Banners 4K do nicho
                         </p>
                         <div className="grid grid-cols-3 gap-2">
                           {bannerSuggestions.map((url) => {
@@ -911,7 +1052,10 @@ export function TestDriveEditor({
               ) : null}
 
               {tab === "tema" ? (
-                <section>
+                <section className="space-y-3">
+                  <h3 className="text-[13px] font-semibold text-zinc-900">
+                    Fundo imersivo 4K & motion
+                  </h3>
                   <BackgroundThemeGallery
                     nicho={nicho}
                     activeThemeId={backgroundTheme}
@@ -924,163 +1068,411 @@ export function TestDriveEditor({
               ) : null}
 
               {tab === "cardapio" ? (
-                <section className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-[13px] font-semibold text-zinc-900">
-                      {isBeauty ? "Serviços" : "Cardápio"} · CRUD + IA Vision
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={addItem}
-                      className="inline-flex h-9 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 text-[12px] font-semibold text-zinc-800 hover:bg-zinc-50"
-                    >
-                      <Plus className="size-3.5" aria-hidden />
-                      Add
-                    </button>
-                  </div>
-                  <ul className="space-y-3">
-                    {items.map((item, index) => (
-                      <li
-                        key={item.id}
-                        className="rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-3"
+                <section className="space-y-4">
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h3 className="text-[13px] font-semibold text-zinc-900">
+                        Categorias
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const name = `Nova categoria ${categoriasOrdem.length + 1}`;
+                          setCategoriasOrdem((prev) => [...prev, name]);
+                          emitLive();
+                        }}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 px-2 text-[11px] font-semibold"
                       >
-                        <div className="flex gap-3">
-                          <label className="relative flex size-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-white">
-                            {item.photoUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={item.photoUrl}
-                                alt=""
-                                className="h-full w-full object-cover"
-                                onError={(e) => {
-                                  const img = e.currentTarget;
-                                  img.style.display = "none";
-                                }}
-                              />
-                            ) : (
-                              <ImagePlus
-                                className="size-4 text-zinc-400"
-                                aria-hidden
-                              />
-                            )}
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={(e) =>
-                                void onPickItemPhoto(
-                                  index,
-                                  e.target.files?.[0] || null,
-                                )
-                              }
-                            />
-                          </label>
-                          <div className="min-w-0 flex-1 space-y-2">
-                            <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
-                              Nome do item
-                              <input
-                                value={item.nome}
-                                onChange={(e) =>
-                                  setItems((prev) =>
-                                    prev.map((row, i) =>
-                                      i === index
-                                        ? { ...row, nome: e.target.value }
-                                        : row,
-                                    ),
-                                  )
-                                }
-                                placeholder="Ex.: Smash Burger Duplo"
-                                className="mt-1 h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
-                              />
-                            </label>
-                            <div className="grid grid-cols-2 gap-2">
-                              <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
-                                Categoria
-                                <input
-                                  value={item.categoria}
-                                  onChange={(e) =>
-                                    setItems((prev) =>
-                                      prev.map((row, i) =>
-                                        i === index
-                                          ? { ...row, categoria: e.target.value }
-                                          : row,
-                                      ),
-                                    )
-                                  }
-                                  placeholder="Ex.: Burgers"
-                                  className="mt-1 h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
-                                />
-                              </label>
-                              <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
-                                Preço (R$)
-                                <input
-                                  value={item.preco}
-                                  onChange={(e) =>
-                                    setItems((prev) =>
-                                      prev.map((row, i) =>
-                                        i === index
-                                          ? { ...row, preco: e.target.value }
-                                          : row,
-                                      ),
-                                    )
-                                  }
-                                  placeholder="29,90"
-                                  inputMode="decimal"
-                                  className="mt-1 h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
-                                />
-                              </label>
-                            </div>
-                            <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
-                              Descrição
-                              <textarea
-                                value={item.descricao}
-                                onChange={(e) =>
-                                  setItems((prev) =>
-                                    prev.map((row, i) =>
-                                      i === index
-                                        ? { ...row, descricao: e.target.value }
-                                        : row,
-                                    ),
-                                  )
-                                }
-                                rows={2}
-                                placeholder="Ingredientes e detalhes que vendem"
-                                className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[13px] outline-none focus:border-zinc-400"
-                              />
-                            </label>
-                            {iaAnalyzingIndex === index ? (
-                              <p className="text-[11px] font-medium text-amber-700">
-                                {IA_ANALISANDO_LABEL}
-                              </p>
-                            ) : null}
-                            <button
-                              type="button"
-                              disabled={
-                                iaAnalyzingIndex === index ||
-                                (!item.photoUrl && !item.photoFile)
-                              }
-                              onClick={() => void onGerarNomeLegenda(index)}
-                              className="inline-flex w-full items-center justify-center rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
-                            >
-                              {IA_GERAR_BOTAO_LABEL}
-                            </button>
-                            <p className="text-[11px] font-medium text-zinc-400">
-                              Toque na miniatura — IA Vision preenche nome e
-                              legenda
-                            </p>
-                          </div>
+                        <Plus className="size-3" aria-hidden />
+                        Categoria
+                      </button>
+                    </div>
+                    <ul className="space-y-2">
+                      {categoriasOrdem.map((cat, index) => (
+                        <li
+                          key={`${cat}-${index}`}
+                          className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-2 py-1.5"
+                        >
+                          <input
+                            value={cat}
+                            onChange={(e) =>
+                              renameCategory(cat, e.target.value)
+                            }
+                            className="h-9 min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2 text-[13px]"
+                          />
                           <button
                             type="button"
-                            onClick={() => removeItem(index)}
-                            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-red-50 hover:text-red-600"
-                            aria-label="Remover item"
+                            onClick={() => moveCategory(index, -1)}
+                            className="rounded-lg px-2 text-[12px] font-semibold text-zinc-500"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveCategory(index, 1)}
+                            className="rounded-lg px-2 text-[12px] font-semibold text-zinc-500"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeCategory(cat)}
+                            className="rounded-lg p-2 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                            aria-label="Excluir categoria"
                           >
                             <Trash2 className="size-3.5" aria-hidden />
                           </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-[13px] font-semibold text-zinc-900">
+                        {isBeauty ? "Serviços" : "Itens"} · CRUD + IA Vision
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={addItem}
+                        className="inline-flex h-9 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 text-[12px] font-semibold text-zinc-800 hover:bg-zinc-50"
+                      >
+                        <Plus className="size-3.5" aria-hidden />
+                        Add item
+                      </button>
+                    </div>
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      <span className="w-full text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
+                        Escada inteligente de migração
+                      </span>
+                      {([17, 10, 5] as const).map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => applyMigrationDiscount(pct)}
+                          className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12px] font-semibold text-emerald-800"
+                        >
+                          −{pct}% nos preços
+                        </button>
+                      ))}
+                    </div>
+                    <ul className="space-y-3">
+                      {items.map((item, index) => (
+                        <li
+                          key={item.id}
+                          className={`rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-3 ${
+                            item.pausado ? "opacity-60" : ""
+                          }`}
+                        >
+                          <div className="flex gap-3">
+                            <label className="relative flex size-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-white">
+                              {item.photoUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={item.photoUrl}
+                                  alt=""
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <ImagePlus
+                                  className="size-4 text-zinc-400"
+                                  aria-hidden
+                                />
+                              )}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) =>
+                                  void onPickItemPhoto(
+                                    index,
+                                    e.target.files?.[0] || null,
+                                  )
+                                }
+                              />
+                            </label>
+                            <div className="min-w-0 flex-1 space-y-2">
+                              <input
+                                value={item.nome}
+                                onChange={(e) =>
+                                  patchItem(index, { nome: e.target.value })
+                                }
+                                placeholder="Nome do item"
+                                className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] outline-none focus:border-zinc-400"
+                              />
+                              <div className="grid grid-cols-2 gap-2">
+                                <select
+                                  value={item.categoria}
+                                  onChange={(e) =>
+                                    patchItem(index, {
+                                      categoria: e.target.value,
+                                    })
+                                  }
+                                  className="h-9 rounded-lg border border-zinc-200 bg-white px-2 text-[12px]"
+                                >
+                                  {categoriasOrdem.map((c) => (
+                                    <option key={c} value={c}>
+                                      {c}
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  value={item.preco}
+                                  onChange={(e) =>
+                                    patchItem(index, { preco: e.target.value })
+                                  }
+                                  placeholder="Preço R$"
+                                  inputMode="decimal"
+                                  className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px]"
+                                />
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <input
+                                  value={item.precoDe}
+                                  onChange={(e) =>
+                                    patchItem(index, {
+                                      precoDe: e.target.value,
+                                    })
+                                  }
+                                  placeholder="De R$ (riscado)"
+                                  inputMode="decimal"
+                                  className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px]"
+                                />
+                                {isBeauty ? (
+                                  <input
+                                    value={item.duracaoMin}
+                                    onChange={(e) =>
+                                      patchItem(index, {
+                                        duracaoMin: e.target.value,
+                                      })
+                                    }
+                                    placeholder="Duração min"
+                                    inputMode="numeric"
+                                    className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px]"
+                                  />
+                                ) : (
+                                  <span />
+                                )}
+                              </div>
+                              <textarea
+                                value={item.descricao}
+                                onChange={(e) =>
+                                  patchItem(index, {
+                                    descricao: e.target.value,
+                                  })
+                                }
+                                rows={2}
+                                placeholder="Descrição detalhada"
+                                className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[13px]"
+                              />
+                              <div className="flex flex-wrap gap-2">
+                                <label className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold">
+                                  <input
+                                    type="checkbox"
+                                    checked={item.destaque}
+                                    onChange={(e) =>
+                                      patchItem(index, {
+                                        destaque: e.target.checked,
+                                      })
+                                    }
+                                  />
+                                  Mais Pedido
+                                </label>
+                                <label className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold">
+                                  <input
+                                    type="checkbox"
+                                    checked={item.pausado}
+                                    onChange={(e) =>
+                                      patchItem(index, {
+                                        pausado: e.target.checked,
+                                      })
+                                    }
+                                  />
+                                  Pausar
+                                </label>
+                              </div>
+                              {iaAnalyzingIndex === index ? (
+                                <p className="text-[11px] font-medium text-amber-700">
+                                  {IA_ANALISANDO_LABEL}
+                                </p>
+                              ) : null}
+                              <button
+                                type="button"
+                                disabled={
+                                  iaAnalyzingIndex === index ||
+                                  (!item.photoUrl && !item.photoFile)
+                                }
+                                onClick={() => void onGerarNomeLegenda(index)}
+                                className="inline-flex w-full items-center justify-center rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                              >
+                                {IA_GERAR_BOTAO_LABEL}
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeItem(index)}
+                              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                              aria-label="Remover item"
+                            >
+                              <Trash2 className="size-3.5" aria-hidden />
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </section>
+              ) : null}
+
+              {tab === "operacao" ? (
+                <section className="space-y-3">
+                  <h3 className="text-[13px] font-semibold text-zinc-900">
+                    Funcionamento &{" "}
+                    {isBeauty ? "agenda" : "entrega"}
+                  </h3>
+                  <label className={label}>
+                    Horário de funcionamento
+                    <input
+                      value={horario}
+                      onChange={(e) => {
+                        setHorario(e.target.value);
+                        emitLive({
+                          content: { horarioFuncionamento: e.target.value },
+                        });
+                      }}
+                      placeholder="Seg a Dom · 18h às 23h30"
+                      className={field}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold text-zinc-800">
+                    Aberto agora
+                    <input
+                      type="checkbox"
+                      checked={lojaAberta}
+                      onChange={(e) => {
+                        setLojaAberta(e.target.checked);
+                        emitLive({
+                          content: { loja_aberta: e.target.checked },
+                        });
+                      }}
+                      className="size-4"
+                    />
+                  </label>
+                  <label className={label}>
+                    Tempo estimado de{" "}
+                    {isBeauty ? "atendimento" : "entrega"}
+                    <input
+                      value={etaTexto}
+                      onChange={(e) => {
+                        setEtaTexto(e.target.value);
+                        emitLive({ content: { eta_texto: e.target.value } });
+                      }}
+                      placeholder={
+                        isBeauty ? "40–60 min" : "25–40 min"
+                      }
+                      className={field}
+                    />
+                  </label>
+                  {!isBeauty ? (
+                    <>
+                      <label className={label}>
+                        Pedido mínimo (R$)
+                        <input
+                          value={pedidoMinimo}
+                          onChange={(e) => {
+                            setPedidoMinimo(e.target.value);
+                            emitLive({
+                              content: {
+                                pedido_minimo: parsePriceInput(e.target.value),
+                              },
+                            });
+                          }}
+                          inputMode="decimal"
+                          placeholder="0 = sem mínimo"
+                          className={field}
+                        />
+                      </label>
+                      <label className={label}>
+                        Taxa fixa de entrega (R$)
+                        <input
+                          value={taxaEntrega}
+                          onChange={(e) => {
+                            setTaxaEntrega(e.target.value);
+                            emitLive({
+                              content: {
+                                taxa_entrega: parsePriceInput(e.target.value),
+                              },
+                            });
+                          }}
+                          inputMode="decimal"
+                          className={field}
+                        />
+                      </label>
+                      <label className={label}>
+                        Frete grátis a partir de (R$)
+                        <input
+                          value={freteGratisMin}
+                          onChange={(e) => {
+                            setFreteGratisMin(e.target.value);
+                            emitLive({
+                              content: {
+                                frete_gratis_min: parsePriceInput(
+                                  e.target.value,
+                                ),
+                              },
+                            });
+                          }}
+                          inputMode="decimal"
+                          className={field}
+                        />
+                      </label>
+                    </>
+                  ) : (
+                    <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[12px] text-zinc-600">
+                      Nos nichos de serviços, use a duração por item na aba
+                      Cardápio/Serviços e o horário acima para a agenda.
+                    </p>
+                  )}
+                </section>
+              ) : null}
+
+              {tab === "pagamentos" ? (
+                <section className="space-y-3">
+                  <h3 className="text-[13px] font-semibold text-zinc-900">
+                    Pagamentos & salvar
+                  </h3>
+                  <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold text-zinc-800">
+                    Pedido pelo WhatsApp
+                    <input
+                      type="checkbox"
+                      checked={pedidoWhatsapp}
+                      onChange={(e) => {
+                        setPedidoWhatsapp(e.target.checked);
+                        emitLive({
+                          content: { pedido_whatsapp: e.target.checked },
+                        });
+                      }}
+                      className="size-4"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold text-zinc-800">
+                    Pagamento online (Pix / Cartão)
+                    <input
+                      type="checkbox"
+                      checked={pagamentoOnline}
+                      onChange={(e) => {
+                        setPagamentoOnline(e.target.checked);
+                        emitLive({
+                          content: { pagamento_online: e.target.checked },
+                        });
+                      }}
+                      className="size-4"
+                    />
+                  </label>
+                  <p className="text-[12px] leading-relaxed text-zinc-500">
+                    Use o botão abaixo para persistir tudo no Supabase (prévias)
+                    ou no estado ao vivo + localStorage (demos).
+                  </p>
                 </section>
               ) : null}
 
@@ -1100,14 +1492,11 @@ export function TestDriveEditor({
               >
                 {saving ? (
                   <>
-                    <Loader2
-                      className="size-4 animate-spin"
-                      aria-hidden
-                    />
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
                     Salvando…
                   </>
                 ) : (
-                  "Salvar alterações na prévia"
+                  "💾 Salvar Todas as Alterações Agora"
                 )}
               </button>
             </div>
@@ -1118,13 +1507,21 @@ export function TestDriveEditor({
   );
 }
 
-/** Demo-only studio: live try without persist + CTA to create account. */
+/** Demo-only studio: live try + localStorage persistence + CTA to create. */
 export type DemoStudioState = {
   storeName: string;
   slogan: string;
   horario: string;
   pedidoMinimo: string;
   whatsapp: string;
+  instagram?: string;
+  endereco?: string;
+  lojaAberta?: boolean;
+  etaTexto?: string;
+  taxaEntrega?: string;
+  freteGratisMin?: string;
+  pedidoWhatsapp?: boolean;
+  pagamentoOnline?: boolean;
   brandColor: string;
   logoPreview: string;
   bannerPreview: string;
@@ -1135,11 +1532,15 @@ export type DemoStudioState = {
     label: string;
     descricao: string;
     preco: number;
+    precoDe?: number;
     categoria: string;
     photoUrl: string;
     destaque: boolean;
     badge?: string;
+    pausado?: boolean;
+    duracaoMin?: number;
   }>;
+  categoriasOrdem?: string[];
 };
 
 type DemoStudioProps = {
@@ -1173,10 +1574,46 @@ export function DemoLiveStudio({
     return Array.from(new Set(urls)).slice(0, 6);
   }, [nicho]);
 
+  useEffect(() => {
+    if (!open) return;
+    try {
+      const raw = localStorage.getItem(`${DEMO_STORAGE_KEY}:${nicho}`);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as DemoStudioState;
+      if (parsed?.storeName) onChange({ ...state, ...parsed });
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, nicho]);
+
   if (!open) return null;
 
   function patch(partial: Partial<DemoStudioState>) {
-    onChange({ ...state, ...partial });
+    const next = { ...state, ...partial };
+    onChange(next);
+    try {
+      localStorage.setItem(
+        `${DEMO_STORAGE_KEY}:${nicho}`,
+        JSON.stringify(next),
+      );
+    } catch {
+      /* ignore quota */
+    }
+  }
+
+  function applyDiscount(pct: 17 | 10 | 5) {
+    patch({
+      items: state.items.map((row) => {
+        if (!(row.preco > 0)) return row;
+        const de = row.precoDe && row.precoDe > 0 ? row.precoDe : row.preco;
+        return {
+          ...row,
+          precoDe: de,
+          preco: Math.round(row.preco * (1 - pct / 100) * 100) / 100,
+        };
+      }),
+    });
   }
 
   return (
@@ -1184,7 +1621,7 @@ export function DemoLiveStudio({
       className="fixed inset-0 z-[80] flex justify-end"
       role="dialog"
       aria-modal="true"
-      aria-label="Estúdio de personalização ao vivo (demo)"
+      aria-label="Estúdio de personalização total (demo)"
     >
       <button
         type="button"
@@ -1199,7 +1636,7 @@ export function DemoLiveStudio({
               Demo ao vivo · {nicheLabel}
             </p>
             <h2 className="text-[16px] font-semibold text-[#18181B]">
-              Estúdio de personalização
+              Personalizar Minha Loja Agora
             </h2>
           </div>
           <button
@@ -1230,8 +1667,8 @@ export function DemoLiveStudio({
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           <p className="rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-950">
-            Experimente tudo ao vivo nesta demo. Para publicar de verdade, crie
-            sua conta.
+            Experimente 100% da loja ao vivo. Alterações ficam nesta demo
+            (localStorage). Para publicar de verdade, crie sua conta.
           </p>
 
           {tab === "identidade" ? (
@@ -1252,30 +1689,29 @@ export function DemoLiveStudio({
                   className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[14px] outline-none focus:border-zinc-400"
                 />
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block text-[12px] font-medium text-zinc-500">
-                  Horário
-                  <input
-                    value={state.horario}
-                    onChange={(e) => patch({ horario: e.target.value })}
-                    className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px] outline-none focus:border-zinc-400"
-                  />
-                </label>
-                <label className="block text-[12px] font-medium text-zinc-500">
-                  Pedido mín. (R$)
-                  <input
-                    value={state.pedidoMinimo}
-                    onChange={(e) => patch({ pedidoMinimo: e.target.value })}
-                    inputMode="decimal"
-                    className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px] outline-none focus:border-zinc-400"
-                  />
-                </label>
-              </div>
               <label className="block text-[12px] font-medium text-zinc-500">
                 WhatsApp
                 <input
-                  value={state.whatsapp}
-                  onChange={(e) => patch({ whatsapp: e.target.value })}
+                  value={maskWhatsapp(state.whatsapp)}
+                  onChange={(e) =>
+                    patch({ whatsapp: e.target.value.replace(/\D+/g, "") })
+                  }
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[14px] outline-none focus:border-zinc-400"
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-zinc-500">
+                Instagram
+                <input
+                  value={state.instagram || ""}
+                  onChange={(e) => patch({ instagram: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[14px] outline-none focus:border-zinc-400"
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-zinc-500">
+                Endereço
+                <input
+                  value={state.endereco || ""}
+                  onChange={(e) => patch({ endereco: e.target.value })}
                   className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[14px] outline-none focus:border-zinc-400"
                 />
               </label>
@@ -1327,10 +1763,15 @@ export function DemoLiveStudio({
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  patch({ logoPreview: URL.createObjectURL(f) });
+                  try {
+                    const c = await compressImageFile(f, { maxWidth: 800 });
+                    patch({ logoPreview: URL.createObjectURL(c) });
+                  } catch {
+                    patch({ logoPreview: URL.createObjectURL(f) });
+                  }
                 }}
               />
               <input
@@ -1338,10 +1779,15 @@ export function DemoLiveStudio({
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  patch({ bannerPreview: URL.createObjectURL(f) });
+                  try {
+                    const c = await compressImageFile(f, { maxWidth: 1600 });
+                    patch({ bannerPreview: URL.createObjectURL(c) });
+                  } catch {
+                    patch({ bannerPreview: URL.createObjectURL(f) });
+                  }
                 }}
               />
               <div className="grid grid-cols-3 gap-2">
@@ -1399,80 +1845,211 @@ export function DemoLiveStudio({
           ) : null}
 
           {tab === "cardapio" ? (
-            <ul className="space-y-3">
-              {state.items.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3"
-                >
-                  <div className="flex gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={item.photoUrl}
-                      alt=""
-                      className="size-14 rounded-xl object-cover"
-                    />
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <input
-                        value={item.label}
-                        onChange={(e) =>
-                          patch({
-                            items: state.items.map((row) =>
-                              row.id === item.id
-                                ? { ...row, label: e.target.value }
-                                : row,
-                            ),
-                          })
-                        }
-                        className="h-9 w-full rounded-lg border border-zinc-200 px-2 text-[13px] font-semibold"
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {([17, 10, 5] as const).map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => applyDiscount(pct)}
+                    className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12px] font-semibold text-emerald-800"
+                  >
+                    −{pct}%
+                  </button>
+                ))}
+              </div>
+              <ul className="space-y-3">
+                {state.items.map((item) => (
+                  <li
+                    key={item.id}
+                    className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3"
+                  >
+                    <div className="flex gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.photoUrl}
+                        alt=""
+                        className="size-14 rounded-xl object-cover"
                       />
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={item.preco}
-                        onChange={(e) =>
-                          patch({
-                            items: state.items.map((row) =>
-                              row.id === item.id
-                                ? {
-                                    ...row,
-                                    preco:
-                                      Number.parseFloat(e.target.value) || 0,
-                                  }
-                                : row,
-                            ),
-                          })
-                        }
-                        className="h-9 w-full rounded-lg border border-zinc-200 px-2 text-[13px]"
-                      />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <input
+                          value={item.label}
+                          onChange={(e) =>
+                            patch({
+                              items: state.items.map((row) =>
+                                row.id === item.id
+                                  ? { ...row, label: e.target.value }
+                                  : row,
+                              ),
+                            })
+                          }
+                          className="h-9 w-full rounded-lg border border-zinc-200 px-2 text-[13px] font-semibold"
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={item.preco}
+                            onChange={(e) =>
+                              patch({
+                                items: state.items.map((row) =>
+                                  row.id === item.id
+                                    ? {
+                                        ...row,
+                                        preco:
+                                          Number.parseFloat(e.target.value) ||
+                                          0,
+                                      }
+                                    : row,
+                                ),
+                              })
+                            }
+                            className="h-9 w-full rounded-lg border border-zinc-200 px-2 text-[13px]"
+                          />
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={item.precoDe || ""}
+                            placeholder="De R$"
+                            onChange={(e) =>
+                              patch({
+                                items: state.items.map((row) =>
+                                  row.id === item.id
+                                    ? {
+                                        ...row,
+                                        precoDe:
+                                          Number.parseFloat(e.target.value) ||
+                                          undefined,
+                                      }
+                                    : row,
+                                ),
+                              })
+                            }
+                            className="h-9 w-full rounded-lg border border-zinc-200 px-2 text-[13px]"
+                          />
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      items: [
+                        ...state.items,
+                        {
+                          id: `demo-${Date.now()}`,
+                          label: "Novo item",
+                          descricao: "Descrição do item",
+                          preco: 19.9,
+                          categoria: "Geral",
+                          photoUrl: bannerSuggestions[0] || "",
+                          destaque: false,
+                        },
+                      ],
+                    })
+                  }
+                  className="inline-flex h-10 w-full items-center justify-center gap-1 rounded-xl border border-zinc-200 text-[13px] font-semibold"
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                  Adicionar item
+                </button>
+              </ul>
+            </div>
+          ) : null}
+
+          {tab === "operacao" ? (
+            <div className="space-y-3">
+              <label className="block text-[12px] font-medium text-zinc-500">
+                Horário
+                <input
+                  value={state.horario}
+                  onChange={(e) => patch({ horario: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold">
+                Aberto agora
+                <input
+                  type="checkbox"
+                  checked={state.lojaAberta !== false}
+                  onChange={(e) => patch({ lojaAberta: e.target.checked })}
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-zinc-500">
+                Tempo estimado
+                <input
+                  value={state.etaTexto || ""}
+                  onChange={(e) => patch({ etaTexto: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-zinc-500">
+                Pedido mín. (R$)
+                <input
+                  value={state.pedidoMinimo}
+                  onChange={(e) => patch({ pedidoMinimo: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-zinc-500">
+                Taxa entrega (R$)
+                <input
+                  value={state.taxaEntrega || ""}
+                  onChange={(e) => patch({ taxaEntrega: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-zinc-500">
+                Frete grátis a partir de (R$)
+                <input
+                  value={state.freteGratisMin || ""}
+                  onChange={(e) => patch({ freteGratisMin: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {tab === "pagamentos" ? (
+            <div className="space-y-3">
+              <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold">
+                Pedido pelo WhatsApp
+                <input
+                  type="checkbox"
+                  checked={state.pedidoWhatsapp !== false}
+                  onChange={(e) => patch({ pedidoWhatsapp: e.target.checked })}
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold">
+                Pagamento online (Pix / Cartão)
+                <input
+                  type="checkbox"
+                  checked={Boolean(state.pagamentoOnline)}
+                  onChange={(e) =>
+                    patch({ pagamentoOnline: e.target.checked })
+                  }
+                />
+              </label>
               <button
                 type="button"
-                onClick={() =>
-                  patch({
-                    items: [
-                      ...state.items,
-                      {
-                        id: `demo-${Date.now()}`,
-                        label: "Novo item",
-                        descricao: "Descrição do item",
-                        preco: 19.9,
-                        categoria: "Geral",
-                        photoUrl: bannerSuggestions[0] || "",
-                        destaque: false,
-                      },
-                    ],
-                  })
-                }
-                className="inline-flex h-10 w-full items-center justify-center gap-1 rounded-xl border border-zinc-200 text-[13px] font-semibold"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(
+                      `${DEMO_STORAGE_KEY}:${nicho}`,
+                      JSON.stringify(state),
+                    );
+                  } catch {
+                    /* ignore */
+                  }
+                  onOpenChange(false);
+                }}
+                className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#18181B] text-[14px] font-semibold text-white"
               >
-                <Plus className="size-3.5" aria-hidden />
-                Adicionar item
+                💾 Salvar Todas as Alterações Agora
               </button>
-            </ul>
+            </div>
           ) : null}
         </div>
 

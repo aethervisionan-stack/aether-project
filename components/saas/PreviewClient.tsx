@@ -368,7 +368,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           publishLabel={ctaPriceLabel}
           publishing={stripeLoading}
           showCustomize={stillPrevia}
-          editLabel="✏️ Editar Esta Loja Agora"
+          editLabel="✏️ Personalizar Minha Loja Agora"
           onCustomize={() => setEditingMode(true)}
           onPublish={() => void startStripeCheckout()}
           accent="#047857"
