@@ -20,6 +20,7 @@ import {
   Store,
   TrendingUp,
   UtensilsCrossed,
+  Volume2,
   WalletCards,
 } from "lucide-react";
 import Link from "next/link";
@@ -420,6 +421,7 @@ export function PainelGerenciarClient() {
   const [emptySites, setEmptySites] = useState(false);
   const [authMode, setAuthMode] = useState<string>("");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [gerenteOpen, setGerenteOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<EditStudioTab>("visual");
   const [portalMsg, setPortalMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -1308,7 +1310,7 @@ export function PainelGerenciarClient() {
             </div>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-0 lg:pb-6">
+          <main className="min-w-0 flex-1 px-4 pb-[calc(10.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-40">
             <div className="mb-4 space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 lg:hidden">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -2287,10 +2289,59 @@ export function PainelGerenciarClient() {
         </nav>
       </div>
 
+      <div className="fixed inset-x-0 z-[45] px-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:bottom-5 lg:right-6 lg:w-60 lg:px-0">
+        <div className="mx-auto grid max-w-lg grid-cols-2 gap-2 lg:mx-0 lg:max-w-none lg:grid-cols-1">
+          <button
+            type="button"
+            aria-label="Editar site: cores, textos e cardápio"
+            onClick={() => {
+              setGerenteOpen(false);
+              setDrawerOpen(true);
+            }}
+            className="flex min-h-14 items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-left shadow-[0_10px_30px_-16px_rgba(0,0,0,0.45)]"
+          >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-zinc-950 text-white">
+              <Palette className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold leading-tight text-zinc-950">
+                Editar site
+              </span>
+              <span className="block text-[11px] leading-tight text-zinc-500">
+                Cores e cardápio
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-label={
+              gerenteOpen
+                ? "Fechar o gerente da loja"
+                : "Gerente IA: vendas, Pix e WhatsApp"
+            }
+            onClick={() => setGerenteOpen((value) => !value)}
+            aria-expanded={gerenteOpen}
+            className="flex min-h-14 items-center gap-2 rounded-2xl bg-zinc-950 px-3 py-2 text-left text-white shadow-[0_10px_30px_-16px_rgba(0,0,0,0.55)]"
+          >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10">
+              <Volume2 className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold leading-tight">
+                {gerenteOpen ? "Fechar gerente" : "Gerente IA"}
+              </span>
+              <span className="block text-[11px] leading-tight text-white/70">
+                Vendas e Pix
+              </span>
+            </span>
+          </button>
+        </div>
+      </div>
       <PersonalizarVisual
         site={site}
         content={content}
         initialTab={studioTab}
+        hideLauncher
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         onChange={(partial) => {
@@ -2328,6 +2379,9 @@ export function PainelGerenciarClient() {
       <MerchantVoiceAssistant
         siteId={site.id}
         storeName={site.nome_empresa}
+        open={gerenteOpen}
+        onOpenChange={setGerenteOpen}
+        hideLauncher
       />
     </>
   );

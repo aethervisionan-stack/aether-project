@@ -75,11 +75,22 @@ export function ManagerVoiceBar() {
 export function MerchantVoiceAssistant({
   siteId,
   storeName,
+  open: openProp,
+  onOpenChange,
+  hideLauncher = false,
 }: {
   siteId: string;
   storeName: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideLauncher?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = openProp ?? internalOpen;
+  function setOpen(next: boolean) {
+    onOpenChange?.(next);
+    if (openProp === undefined) setInternalOpen(next);
+  }
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -154,9 +165,9 @@ export function MerchantVoiceAssistant({
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-[95] flex flex-col items-end gap-3">
+    <>
       {open ? (
-        <section className="flex max-h-[min(70vh,34rem)] w-[min(100vw-2.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+        <section className="fixed right-3 z-[46] flex max-h-[min(52vh,28rem)] w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl bottom-[calc(9rem+env(safe-area-inset-bottom))] lg:bottom-44 lg:right-6">
           <header className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
@@ -250,14 +261,16 @@ export function MerchantVoiceAssistant({
           </form>
         </section>
       ) : null}
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-14 items-center gap-2 rounded-full border border-white/20 bg-zinc-950/80 px-5 text-[14px] font-semibold text-white shadow-[0_16px_40px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xl"
-      >
-        <Volume2 className="size-4" aria-hidden />
-        🎙️ Gerente IA da Loja
-      </button>
-    </div>
+      {hideLauncher ? null : (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          className="fixed bottom-5 right-5 z-[45] inline-flex h-14 items-center gap-2 rounded-full border border-white/20 bg-zinc-950/80 px-5 text-[14px] font-semibold text-white shadow-[0_16px_40px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+        >
+          <Volume2 className="size-4" aria-hidden />
+          Gerente IA da Loja
+        </button>
+      )}
+    </>
   );
 }

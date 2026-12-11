@@ -100,29 +100,49 @@ function saveStored(messages: ChatMessage[]) {
   }
 }
 
-function defaultPos(): FabPos {
+/** Keeps the support icon above the painel menu and the edit/gerente dock. */
+function bottomReserve(pathname: string): number {
+  if (typeof window === "undefined") return EDGE_PAD;
+  if (!pathname.startsWith("/painel")) return EDGE_PAD;
+  return window.innerWidth < 1024 ? 156 : 168;
+}
+
+function defaultPos(pathname = ""): FabPos {
   if (typeof window === "undefined") return { x: 20, y: 20 };
   return {
     x: Math.max(EDGE_PAD, window.innerWidth - FAB_SIZE - EDGE_PAD),
-    y: Math.max(EDGE_PAD, window.innerHeight - FAB_SIZE - EDGE_PAD),
+    y: Math.max(
+      EDGE_PAD,
+      window.innerHeight - FAB_SIZE - bottomReserve(pathname),
+    ),
   };
 }
 
-function clampPos(pos: FabPos): FabPos {
+function clampPos(pos: FabPos, pathname = ""): FabPos {
   if (typeof window === "undefined") return pos;
   const maxX = Math.max(EDGE_PAD, window.innerWidth - FAB_SIZE - EDGE_PAD);
-  const maxY = Math.max(EDGE_PAD, window.innerHeight - FAB_SIZE - EDGE_PAD);
+  let maxY = Math.max(EDGE_PAD, window.innerHeight - FAB_SIZE - EDGE_PAD);
+  if (pathname.startsWith("/painel")) {
+    const mobile = window.innerWidth < 1024;
+    const overDock = mobile || pos.x > window.innerWidth - 280;
+    if (overDock) {
+      maxY = Math.max(
+        EDGE_PAD,
+        window.innerHeight - FAB_SIZE - bottomReserve(pathname),
+      );
+    }
+  }
   return {
     x: Math.min(maxX, Math.max(EDGE_PAD, pos.x)),
     y: Math.min(maxY, Math.max(EDGE_PAD, pos.y)),
   };
 }
 
-function loadPos(): FabPos {
+function loadPos(pathname = ""): FabPos {
   if (typeof window === "undefined") return { x: 20, y: 20 };
   try {
     const raw = localStorage.getItem(POS_KEY);
-    if (!raw) return defaultPos();
+    if (!raw) return defaultPos(pathname);
     const parsed = JSON.parse(raw) as FabPos;
     if (
       typeof parsed?.x === "number" &&
@@ -130,17 +150,17 @@ function loadPos(): FabPos {
       Number.isFinite(parsed.x) &&
       Number.isFinite(parsed.y)
     ) {
-      return clampPos(parsed);
+      return clampPos(parsed, pathname);
     }
   } catch {
     /* ignore */
   }
-  return defaultPos();
+  return defaultPos(pathname);
 }
 
-function savePos(pos: FabPos) {
+function savePos(pos: FabPos, pathname = "") {
   try {
-    localStorage.setItem(POS_KEY, JSON.stringify(clampPos(pos)));
+    localStorage.setItem(POS_KEY, JSON.stringify(clampPos(pos, pathname)));
   } catch {
     /* ignore */
   }
@@ -174,6 +194,8 @@ function pathAllowsChat(
     pathname.startsWith("/loja/") ||
     pathname.startsWith("/site/");
   if (onStorefront && hideActiveStorefront) return false;
+  // The client area has its own edit and store-manager buttons above the menu.
+  if (pathname.startsWith("/painel")) return false;
   return true;
 }
 
@@ -230,10 +252,10 @@ export function SupportBotWidget() {
 
   useEffect(() => {
     setMessages(loadStored());
-    setPos(loadPos());
+    setPos(loadPos(pathname));
     setHidden(loadHidden());
     setHydrated(true);
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -251,11 +273,11 @@ export function SupportBotWidget() {
 
   useEffect(() => {
     function onResize() {
-      setPos((p) => clampPos(p));
+      setPos((p) => clampPos(p, pathname));
     }
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -340,10 +362,13 @@ export function SupportBotWidget() {
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     drag.moved = true;
     setPos(
-      clampPos({
-        x: drag.originX + dx,
-        y: drag.originY + dy,
-      }),
+      clampPos(
+        {
+          x: drag.originX + dx,
+          y: drag.originY + dy,
+        },
+        pathname,
+      ),
     );
   }
 
@@ -360,8 +385,8 @@ export function SupportBotWidget() {
     setDragging(false);
     if (wasDrag) {
       setPos((p) => {
-        const next = clampPos(p);
-        savePos(next);
+        const next = clampPos(p, pathname);
+        savePos(next, pathname);
         return next;
       });
       return;
@@ -378,8 +403,8 @@ export function SupportBotWidget() {
   function restoreFab() {
     setHidden(false);
     saveHidden(false);
-    setPos(defaultPos());
-    savePos(defaultPos());
+    setPos(defaultPos(pathname));
+    savePos(defaultPos(pathname), pathname);
   }
 
   if (!visible || !hydrated) return null;

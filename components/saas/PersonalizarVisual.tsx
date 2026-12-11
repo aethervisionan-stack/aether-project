@@ -45,6 +45,8 @@ type Props = {
   onSaved?: (site: SiteRecord) => void;
   /** Open Edit Studio on a specific tab (painel shortcuts). */
   initialTab?: EditStudioTab;
+  /** Painel draws its own launcher so this one does not cover the mobile menu. */
+  hideLauncher?: boolean;
 };
 
 const TABS: { id: EditStudioTab; label: string }[] = [
@@ -63,6 +65,7 @@ export function PersonalizarVisual({
   onOpenChange,
   onSaved,
   initialTab = "visual",
+  hideLauncher = false,
 }: Props) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
@@ -463,14 +466,16 @@ export function PersonalizarVisual({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-sm"
-      >
-        <Palette className="size-4" aria-hidden />
-        Personalizar e editar site
-      </button>
+      {hideLauncher ? null : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-sm"
+        >
+          <Palette className="size-4" aria-hidden />
+          Personalizar e editar site
+        </button>
+      )}
 
       {open && (
         <div
