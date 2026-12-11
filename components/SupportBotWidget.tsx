@@ -168,7 +168,12 @@ function pathAllowsChat(
   pathname: string,
   hideActiveStorefront: boolean,
 ): boolean {
-  if (pathname.startsWith("/preview/")) return !hideActiveStorefront;
+  const onStorefront =
+    pathname.startsWith("/preview/") ||
+    pathname.startsWith("/previa/") ||
+    pathname.startsWith("/loja/") ||
+    pathname.startsWith("/site/");
+  if (onStorefront && hideActiveStorefront) return false;
   return true;
 }
 

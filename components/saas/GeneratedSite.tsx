@@ -117,6 +117,7 @@ export function GeneratedSite({
           onContentChange={onContentChange}
           theme={theme}
         />
+        <StorefrontCredit />
       </div>
     );
   }
@@ -124,6 +125,17 @@ export function GeneratedSite({
   return (
     <div className={fontVars}>
       <Layout {...layoutProps} content={contentForLayout} />
+      <StorefrontCredit />
     </div>
+  );
+}
+
+function StorefrontCredit() {
+  return (
+    <footer className="relative z-10 border-t border-black/5 bg-white/80 px-4 py-6 text-center">
+      <p className="text-[11px] font-medium tracking-[0.16em] text-zinc-400">
+        Powered by M Y N
+      </p>
+    </footer>
   );
 }

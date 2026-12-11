@@ -43,6 +43,11 @@ import {
   sanitizeDomainSlug,
   storefrontSlugFromDominio,
 } from "@/lib/saas/domain";
+import {
+  officialCustomerStoreUrl,
+  STRIPE_CONNECT_VERIFIED_BADGE,
+  WELCOME_LOJA_ATIVA,
+} from "@/lib/saas/storefront-public";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 import {
   withContentDefaults,
@@ -88,7 +93,7 @@ const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
 
 const PIX_ATIVO_STATUS =
   "Recebimento via Pix Ativo (0% de comissão) — QR Code BR Code e “Copiar Código Pix” prontos no checkout da loja.";
-const STRIPE_CONECTADO_STATUS = "Conta Bancária Conectada";
+const STRIPE_CONECTADO_STATUS = STRIPE_CONNECT_VERIFIED_BADGE;
 const APP_FEE_PCT = 27;
 
 type PainelDashTab =
@@ -419,6 +424,7 @@ export function PainelGerenciarClient() {
     faturamentoMes: 0,
   });
   const [activationWelcome, setActivationWelcome] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [activationBusy, setActivationBusy] = useState(false);
   const [activationError, setActivationError] = useState<string | null>(null);
 
@@ -449,13 +455,30 @@ export function PainelGerenciarClient() {
         return;
       }
       setSites(list);
-      setSite(list[0]);
+      const preferredId = String(search.get("siteId") || "").trim();
+      const preferredSlug = String(search.get("slug") || "")
+        .trim()
+        .toLowerCase();
+      const match = list.find((item) => {
+        if (preferredId && item.id === preferredId) return true;
+        if (!preferredSlug) return false;
+        const fromSlug = sanitizeDomainSlug(String(item.slug || ""));
+        const fromDominio = storefrontSlugFromDominio(item.dominio);
+        const fromNome = sanitizeDomainSlug(item.nome_empresa);
+        return (
+          fromSlug === preferredSlug ||
+          fromDominio === preferredSlug ||
+          fromNome === preferredSlug ||
+          item.id === preferredSlug
+        );
+      });
+      setSite(match || list[0]);
     } catch {
       setError("Falha ao carregar o painel.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [search]);
 
   useEffect(() => {
     const tab = search.get("tab");
@@ -568,9 +591,11 @@ export function PainelGerenciarClient() {
   // After Stripe Connect Account Link return/refresh, sync charges_enabled.
   useEffect(() => {
     const flag = search.get("stripe_connect");
-    if (flag !== "return" && flag !== "refresh") return;
-    const siteId = site?.id;
+    const justConnected = search.get("stripe_connected") === "1";
+    if (flag !== "return" && flag !== "refresh" && !justConnected) return;
+    const siteId = String(search.get("siteId") || site?.id || "").trim();
     if (!siteId) return;
+    if (justConnected) setDashTab("pix");
     let cancelled = false;
     void (async () => {
       try {
@@ -1054,17 +1079,42 @@ export function PainelGerenciarClient() {
     ) ||
     sanitizeDomainSlug(current.nome_empresa);
   const subdomainUrl = storeSlug ? platformStorefrontUrl(storeSlug) : "";
-  const siteUrl = isActive
-    ? subdomainUrl || `https://${current.dominio}`
-    : `/preview/${current.id}`;
+  const officialUrl = isActive
+    ? officialCustomerStoreUrl({
+        slug: storeSlug,
+        dominio: current.dominio,
+        tipoDominio: content.tipo_dominio,
+      })
+    : "";
+  const siteUrl = isActive ? officialUrl : `/preview/${current.id}`;
   const publicLabel = isActive
-    ? subdomainUrl.replace(/^https?:\/\//, "") || current.dominio
+    ? officialUrl.replace(/^https?:\/\//, "") ||
+      subdomainUrl.replace(/^https?:\/\//, "") ||
+      current.dominio
     : `preview/${current.id.slice(0, 8)}`;
+
+  async function copyOfficialLink() {
+    if (!officialUrl) return;
+    try {
+      await navigator.clipboard.writeText(officialUrl);
+    } catch {
+      const input = document.createElement("textarea");
+      input.value = officialUrl;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand("copy");
+      input.remove();
+    }
+    setLinkCopied(true);
+    window.setTimeout(() => setLinkCopied(false), 2000);
+  }
 
   function shareWhatsApp() {
     const absolute = isActive
-      ? subdomainUrl || `https://${current.dominio}`
+      ? officialUrl
       : `${window.location.origin}/preview/${current.id}`;
+    if (!absolute) return;
+    if (isActive && /\/previa\/|\/preview\//i.test(absolute)) return;
     const msg = `Olá! Conheça ${current.nome_empresa}: ${absolute}`;
     window.open(
       `https://wa.me/?text=${encodeURIComponent(msg)}`,
@@ -1073,9 +1123,7 @@ export function PainelGerenciarClient() {
     );
   }
 
-  const storefrontAbsolute = isActive
-    ? subdomainUrl || `https://${current.dominio}`
-    : "";
+  const storefrontAbsolute = isActive ? officialUrl : "";
 
   function openRecompraWhatsApp(client: {
     name: string;
@@ -1281,36 +1329,73 @@ export function PainelGerenciarClient() {
               </div>
             ) : null}
 
-            {isActive ? (
-              <div className="mb-6 overflow-hidden rounded-2xl border border-emerald-300/80 bg-gradient-to-br from-emerald-50 via-white to-emerald-50/40 p-4 shadow-[0_10px_30px_-18px_rgba(16,185,129,0.55)] sm:p-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-emerald-950">
-                    <Check className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden />
-                    Loja ativa · verificada
-                  </span>
-                  {!isPreviaContent ? (
-                    <span className="inline-flex items-center rounded-full border border-emerald-600/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
-                      Loja oficial (não é prévia)
-                    </span>
-                  ) : null}
-                  {activationBusy ? (
-                    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-emerald-800">
-                      <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} aria-hidden />
-                      Confirmando pagamento…
-                    </span>
-                  ) : null}
+            {isActive && officialUrl ? (
+              <section
+                aria-label="Link Oficial da Sua Loja"
+                className="mb-6 rounded-3xl border-2 border-zinc-950 bg-zinc-950 p-5 text-white shadow-[0_18px_40px_-24px_rgba(0,0,0,0.7)] sm:p-6"
+              >
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+                  Link Oficial da Sua Loja
+                </p>
+                <p className="mt-2 break-all text-[1.05rem] font-semibold tracking-tight text-white sm:text-[1.25rem]">
+                  {officialUrl}
+                </p>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => void copyOfficialLink()}
+                    className="inline-flex h-12 items-center justify-center rounded-2xl bg-white px-4 text-[14px] font-semibold text-zinc-950"
+                  >
+                    {linkCopied ? "Copiado!" : "📋 Copiar Link da Minha Loja"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => shareWhatsApp()}
+                    className="inline-flex h-12 items-center justify-center rounded-2xl bg-emerald-500 px-4 text-[14px] font-semibold text-white"
+                  >
+                    📲 Compartilhar no WhatsApp
+                  </button>
+                  <a
+                    href={officialUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-12 items-center justify-center rounded-2xl border border-white/20 px-4 text-[14px] font-semibold text-white"
+                  >
+                    👁️ Abrir Loja como Cliente ↗
+                  </a>
                 </div>
-                {(activationWelcome || search.get("ativado") === "1") && (
-                  <p className="mt-3 text-[14px] font-medium leading-relaxed text-emerald-950 sm:text-[15px]">
-                    🎉 Sua loja oficial está ativa! Agora conclua a conexão
-                    bancária abaixo para começar a receber automaticamente.
+              </section>
+            ) : null}
+
+            {(activationWelcome || search.get("ativado") === "1") && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-6 rounded-2xl border-2 border-emerald-400 bg-gradient-to-br from-emerald-50 via-white to-emerald-50/80 p-4 shadow-[0_10px_30px_-18px_rgba(16,185,129,0.55)] sm:p-5"
+              >
+                <h2 className="text-[1.05rem] font-semibold tracking-tight text-zinc-950 sm:text-[1.2rem]">
+                  {WELCOME_LOJA_ATIVA}
+                </h2>
+                {activationBusy ? (
+                  <p className="mt-2 inline-flex items-center gap-2 text-[13px] font-medium text-emerald-900">
+                    <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} aria-hidden />
+                    Confirmando pagamento…
                   </p>
-                )}
+                ) : null}
                 {activationError ? (
                   <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                     {activationError}
                   </p>
                 ) : null}
+              </div>
+            )}
+
+            {content.stripe_connect_enabled ? (
+              <div
+                role="status"
+                className="mb-6 rounded-2xl border-2 border-emerald-500 bg-emerald-600 px-4 py-4 text-[15px] font-semibold leading-snug text-white shadow-[0_12px_30px_-16px_rgba(5,150,105,0.8)]"
+              >
+                {STRIPE_CONNECT_VERIFIED_BADGE}
               </div>
             ) : null}
 

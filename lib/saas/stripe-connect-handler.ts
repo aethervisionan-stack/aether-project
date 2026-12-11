@@ -60,12 +60,12 @@ export async function handleStripeConnectPost(
     ).trim();
 
     const base = appBaseUrl(request);
+    const callback = `${base}/api/stripe/connect/callback?siteId=${encodeURIComponent(siteId)}`;
     const refreshUrl = String(
-      body.refreshUrl || `${base}/painel?stripe_connect=refresh`,
+      body.refreshUrl ||
+        `${base}/painel?stripe_connect=refresh&siteId=${encodeURIComponent(siteId)}`,
     ).trim();
-    const returnUrl = String(
-      body.returnUrl || `${base}/painel?stripe_connect=return`,
-    ).trim();
+    const returnUrl = String(body.returnUrl || callback).trim();
 
     let accountId = String(
       body.stripeAccountId ||

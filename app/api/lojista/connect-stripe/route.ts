@@ -36,12 +36,16 @@ export async function POST(request: Request) {
     ).trim();
 
     const base = appBaseUrl(request);
+    const callback = siteId
+      ? `${base}/api/stripe/connect/callback?siteId=${encodeURIComponent(siteId)}`
+      : `${base}/painel?stripe_connected=1`;
     const refreshUrl = String(
-      body.refreshUrl || `${base}/painel?stripe_connect=refresh`,
+      body.refreshUrl ||
+        `${base}/painel?stripe_connect=refresh${
+          siteId ? `&siteId=${encodeURIComponent(siteId)}` : ""
+        }`,
     ).trim();
-    const returnUrl = String(
-      body.returnUrl || `${base}/painel?stripe_connect=return`,
-    ).trim();
+    const returnUrl = String(body.returnUrl || callback).trim();
 
     let existingAccountId = String(
       body.stripeAccountId || body.stripe_account_id || "",

@@ -31,6 +31,7 @@ import {
   type TipoDominio,
 } from "@/lib/saas/domain";
 import { isStatusPrevia } from "@/lib/saas/previas";
+import { isOfficialPublishedStore } from "@/lib/saas/storefront-public";
 import {
   claimSiteIfNeeded,
   ensureGoogleThenEdit,
@@ -421,6 +422,16 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     } finally {
       setSavingDomain(false);
     }
+  }
+
+  if (isOfficialPublishedStore(site.status_pagamento)) {
+    return (
+      <GeneratedSite
+        site={{ ...site, conteudo_json: content }}
+        device="desktop"
+        contentOverride={content}
+      />
+    );
   }
 
   return (

@@ -647,21 +647,7 @@ export function PreviaPublicClient({
           termsAccepted={termsAccepted}
           onTermsAcceptedChange={setTermsAccepted}
         />
-      ) : (
-        <div className="sticky top-0 z-50 border-b border-emerald-200/80 bg-emerald-50/95 text-emerald-950 backdrop-blur-xl">
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5 lg:px-8">
-            <p className="text-[13px] font-semibold">
-              ✓ Loja oficial · ativa — esta não é mais uma prévia
-            </p>
-            <a
-              href="/painel/gerenciar"
-              className="inline-flex h-9 items-center rounded-xl bg-emerald-700 px-3 text-[12px] font-semibold text-white"
-            >
-              Abrir painel
-            </a>
-          </div>
-        </div>
-      )}
+      ) : null}
 
       <StorefrontHero
         nomeEmpresa={site.nome_empresa}
@@ -910,7 +896,9 @@ export function PreviaPublicClient({
           </ul>
           <p className="mt-4 text-[13px] leading-relaxed text-zinc-500">
             {content.sobreNos ||
-              `Prévia demonstrativa de ${site.nome_empresa}. Ative o domínio oficial e publique de verdade.`}
+              (stillPrevia
+                ? `Prévia demonstrativa de ${site.nome_empresa}. Ative o domínio oficial e publique de verdade.`
+                : "")}
           </p>
         </ScrollReveal>
         </div>
@@ -1029,7 +1017,7 @@ export function PreviaPublicClient({
                     <MessageCircle className="size-4" strokeWidth={1.75} aria-hidden />
                     Finalizar no WhatsApp · Pix
                   </a>
-                ) : (
+                ) : stillPrevia ? (
                   <button
                     type="button"
                     disabled={cart.length === 0}
@@ -1042,24 +1030,32 @@ export function PreviaPublicClient({
                   >
                     Pix · ativar loja
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCartOpen(false);
-                    void handleAtivar();
-                  }}
-                  className="flex h-11 w-full items-center justify-center rounded-xl border border-zinc-200 bg-white text-[13px] font-semibold text-[#18181B] transition hover:bg-zinc-50"
-                >
-                  Publicar loja oficial ·{" "}
-                  {formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês
-                </button>
+                ) : null}
+                {stillPrevia ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCartOpen(false);
+                      void handleAtivar();
+                    }}
+                    className="flex h-11 w-full items-center justify-center rounded-xl border border-zinc-200 bg-white text-[13px] font-semibold text-[#18181B] transition hover:bg-zinc-50"
+                  >
+                    Publicar loja oficial ·{" "}
+                    {formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês
+                  </button>
+                ) : null}
               </div>
-              <p className="mt-2 text-center text-[11px] leading-relaxed text-zinc-400">
-                {isService
-                  ? "Agendamento demonstrativo · confirmação no WhatsApp"
-                  : "Pedido demonstrativo · Pix/WhatsApp sem taxa de app"}
-              </p>
+              {stillPrevia ? (
+                <p className="mt-2 text-center text-[11px] leading-relaxed text-zinc-400">
+                  {isService
+                    ? "Agendamento demonstrativo · confirmação no WhatsApp"
+                    : "Pedido demonstrativo · Pix/WhatsApp sem taxa de app"}
+                </p>
+              ) : (
+                <p className="mt-2 text-center text-[11px] font-medium tracking-[0.14em] text-zinc-400">
+                  Powered by M Y N
+                </p>
+              )}
             </div>
           </aside>
         </div>
@@ -1091,10 +1087,18 @@ export function PreviaPublicClient({
 
       <footer className="border-t border-zinc-200/70 bg-white/80 px-5 py-8 sm:px-8 lg:px-12">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 text-center">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-400">
-            Feito com
-          </p>
-          <VitrineLogo size="sm" href="/" />
+          {stillPrevia ? (
+            <>
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-400">
+                Feito com
+              </p>
+              <VitrineLogo size="sm" href="/" />
+            </>
+          ) : (
+            <p className="text-[11px] font-medium tracking-[0.16em] text-zinc-400">
+              Powered by M Y N
+            </p>
+          )}
         </div>
       </footer>
 
@@ -1136,6 +1140,7 @@ export function PreviaPublicClient({
         enabled={!isService}
       />
 
+      {stillPrevia ? (
       <TestDriveEditor
         site={site}
         slug={previaSlug}
@@ -1173,6 +1178,7 @@ export function PreviaPublicClient({
           setSaveToast("✓ Alterações salvas na sua prévia");
         }}
       />
+      ) : null}
     </div>
   );
 }
