@@ -47,6 +47,7 @@ import {
 } from "@/lib/saas/domain";
 import { getNichePhotoPack } from "@/lib/saas/niche-photos";
 import {
+  nicheLiveBackgroundFields,
   resolveDemoNicheForPrevia,
   resolvePreviaDemoMedia,
 } from "@/lib/saas/previa-demo-media";
@@ -325,7 +326,17 @@ export async function POST(request: Request) {
     const supabase = getSupabaseAdmin();
     // Resolve owner early so Storage objects land under {uid}/sites/…
     const authUserEarly = await getSupabaseAuthUser();
-    const ownerIdEarly = authUserEarly?.id || "";
+    if (!authUserEarly) {
+      return NextResponse.json(
+        {
+          error: "auth_required",
+          message:
+            "Entre com o Google para criar sua loja. A prévia fica salva na sua conta.",
+        },
+        { status: 401 },
+      );
+    }
+    const ownerIdEarly = authUserEarly.id || "";
     const siteKeyEarly = `${Date.now()}-${slugify(nomeEmpresa) || "empresa"}`;
     const imagensUrls: string[] = [];
 
@@ -681,6 +692,9 @@ export async function POST(request: Request) {
           conteudo.layout_tipo === "ifood-express"
             ? ""
             : conteudo.layout_tipo,
+        ...(isAfiliadoCodigoAtivo(afiliadoRef)
+          ? nicheLiveBackgroundFields(nichoKey || nichoHint)
+          : {}),
         ...(makePrevia && previaSlug
           ? {
               is_previa: true,

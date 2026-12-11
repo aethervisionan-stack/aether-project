@@ -21,6 +21,7 @@ import {
   createSupabaseBrowserClient,
 } from "@/lib/saas/supabase-browser";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
+import { ensureGoogleThenEdit } from "@/lib/saas/google-edit-auth";
 import {
   analyzeProductPhotoSafe,
   IA_ANALISANDO_LABEL,
@@ -1836,6 +1837,16 @@ export function DemoLiveStudio({
     setPublishBusy(true);
     setPublishError(null);
     try {
+      const gate = await ensureGoogleThenEdit({
+        returnPath:
+          typeof window !== "undefined"
+            ? `${window.location.pathname}${window.location.search}`
+            : "/",
+      });
+      if (!gate.ready) {
+        setPublishBusy(false);
+        return;
+      }
       try {
         localStorage.setItem(
           `${DEMO_STORAGE_KEY}:${nicho}`,

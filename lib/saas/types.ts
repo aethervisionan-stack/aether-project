@@ -196,7 +196,18 @@ export type ConteudoSite = {
   /** Commission amount in centavos (R$ 150 = 15000 when affiliate path) */
   comissao_afiliado_centavos: number;
   /** Commission lifecycle for partner Pix payout */
-  comissao_status: "pendente" | "liberado" | "solicitado" | "pago";
+  comissao_status:
+    | "pendente"
+    | "em_liberacao"
+    | "liberado"
+    | "solicitado"
+    | "pago";
+  /** ISO time when the setup commission may enter the withdrawable balance. */
+  comissao_disponivel_em: string;
+  /** Gross setup commission before the 1% Stripe processing fee. */
+  comissao_bruta_centavos: number;
+  /** 1% Stripe processing fee withheld from the setup commission. */
+  comissao_taxa_stripe_centavos: number;
   /** Idempotency: R$15 network referral bonus already credited to indicator */
   bonus_indicacao_creditado: boolean;
   /** Quick affiliate preview metadata (conteudo_json) */
@@ -210,8 +221,14 @@ export type ConteudoSite = {
   hero_video_url: string;
   /** Live studio page background theme id (classic_light, night, niche photos, animated) */
   background_theme: string;
-  /** Optional custom / curated page background image URL */
+  /** Optional custom / curated page background image or video URL */
   background_url: string;
+  /** video = official niche loop is the page background */
+  background_type: "" | "video" | "photo" | "animated";
+  /** Official niche MP4. Played when background_type is video. */
+  background_video_url: string;
+  /** 4K still shown behind the video and on cards. */
+  poster_url: string;
   /** Minimum order value in BRL (0 = no minimum) */
   pedido_minimo: number;
   /** Instagram handle or URL (live studio) */
@@ -912,11 +929,21 @@ export function withContentDefaults(
         v === "liberado" ||
         v === "solicitado" ||
         v === "pago" ||
-        v === "pendente"
+        v === "pendente" ||
+        v === "em_liberacao"
       ) {
         return v;
       }
       return "pendente";
+    })(),
+    comissao_disponivel_em: String(raw?.comissao_disponivel_em || "").trim(),
+    comissao_bruta_centavos: (() => {
+      const n = Number(raw?.comissao_bruta_centavos);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    })(),
+    comissao_taxa_stripe_centavos: (() => {
+      const n = Number(raw?.comissao_taxa_stripe_centavos);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
     })(),
     bonus_indicacao_creditado: (() => {
       const v = raw?.bonus_indicacao_creditado as unknown;
@@ -960,6 +987,26 @@ export function withContentDefaults(
     background_url: String(
       (raw as { background_url?: unknown } | null | undefined)
         ?.background_url || "",
+    ).trim(),
+    background_type: (() => {
+      const v = String(
+        (raw as { background_type?: unknown } | null | undefined)
+          ?.background_type || "",
+      )
+        .trim()
+        .toLowerCase();
+      if (v === "video" || v === "photo" || v === "animated") return v;
+      return "" as const;
+    })(),
+    background_video_url: String(
+      (raw as { background_video_url?: unknown } | null | undefined)
+        ?.background_video_url || "",
+    ).trim(),
+    poster_url: String(
+      (raw as { poster_url?: unknown; posterUrl?: unknown } | null | undefined)
+        ?.poster_url ||
+        (raw as { posterUrl?: unknown } | null | undefined)?.posterUrl ||
+        "",
     ).trim(),
     pedido_minimo: (() => {
       const rawMin = (raw as { pedido_minimo?: unknown } | null | undefined)

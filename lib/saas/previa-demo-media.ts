@@ -5,7 +5,10 @@
 
 import { DEMO_NICHES, getDemoNiche, type DemoNiche } from "@/lib/saas/demo-niches";
 import { photosForPreviaNicho } from "@/lib/saas/niche-photos";
-import { gifMotionBackgroundsForNiche } from "@/lib/store-backgrounds";
+import {
+  gifMotionBackgroundsForNiche,
+  officialNicheLiveBackground,
+} from "@/lib/store-backgrounds";
 
 /** Map prévia / free-text nicho → home demo slug. */
 const DEMO_ALIAS: Record<string, string> = {
@@ -38,6 +41,11 @@ const DEMO_ALIAS: Record<string, string> = {
   marmitaria: "marmitaria",
   marmita: "marmitaria",
   restaurante: "marmitaria",
+  barbearia: "salao",
+  barber: "salao",
+  pet: "marmitaria",
+  petshop: "marmitaria",
+  "pet shop": "marmitaria",
 };
 
 export type PreviaDemoMedia = {
@@ -109,14 +117,16 @@ export function resolvePreviaDemoMedia(
   nicho: string | null | undefined,
   opts?: { storeName?: string; accentHex?: string },
 ): PreviaDemoMedia {
+  const official = officialNicheLiveBackground(nicho);
   const demo = resolveDemoNicheForPrevia(nicho);
   if (demo) {
     return {
       still4kUrl: demo.still4kUrl || demo.bannerPhotoUrl,
       logoUrl: demo.logoUrl,
-      backgroundTheme: demo.backgroundTheme,
-      backgroundMotionUrl: demo.backgroundMotionUrl,
-      backgroundPosterUrl: demo.backgroundPosterUrl,
+      backgroundTheme: official.themeId || demo.backgroundTheme,
+      backgroundMotionUrl:
+        official.background_video_url || demo.backgroundMotionUrl,
+      backgroundPosterUrl: official.posterUrl || demo.backgroundPosterUrl,
       brandColor: demo.brandColor,
       fromDemo: true,
     };
@@ -136,11 +146,33 @@ export function resolvePreviaDemoMedia(
       accent,
       secondary: "#18181B",
     }),
-    backgroundTheme: motion?.id || "classic_light",
-    backgroundMotionUrl: String(motion?.videoUrl || "").trim(),
+    backgroundTheme: official.themeId || motion?.id || "classic_light",
+    backgroundMotionUrl:
+      official.background_video_url || String(motion?.videoUrl || "").trim(),
     backgroundPosterUrl:
-      String(motion?.imageUrl || "").trim() || pack.heroUrl,
+      official.posterUrl ||
+      String(motion?.imageUrl || "").trim() ||
+      pack.heroUrl,
     brandColor: accent,
     fromDemo: false,
+  };
+}
+
+/** Fields persisted on every affiliate prévia so the niche video is on by default. */
+export function nicheLiveBackgroundFields(nicho: string | null | undefined): {
+  background_theme: string;
+  background_url: string;
+  background_type: "video";
+  background_video_url: string;
+  poster_url: string;
+} {
+  const media = resolvePreviaDemoMedia(nicho);
+  const video = media.backgroundMotionUrl;
+  return {
+    background_theme: media.backgroundTheme,
+    background_url: video,
+    background_type: "video",
+    background_video_url: video,
+    poster_url: media.backgroundPosterUrl,
   };
 }

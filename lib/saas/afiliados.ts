@@ -110,6 +110,61 @@ export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
  */
 export const COMISSAO_GARANTIA_DIAS = 7;
 
+/** Stripe processing fee withheld from affiliate setup profit. */
+export const STRIPE_TAXA_OPERACIONAL = 0.01;
+
+/** Net = gross × 0.99. Example: R$ 10,00 → R$ 9,90. */
+export function aplicarTaxaStripeCentavos(brutoCentavos: number): {
+  bruto: number;
+  taxa: number;
+  liquido: number;
+} {
+  const bruto = Math.max(0, Math.round(Number(brutoCentavos) || 0));
+  const liquido = Math.round(bruto * (1 - STRIPE_TAXA_OPERACIONAL));
+  const taxa = Math.max(0, bruto - liquido);
+  return { bruto, taxa, liquido };
+}
+
+/** True while the commission must stay out of the withdrawable balance. */
+export function comissaoEstaEmLiberacao(opts: {
+  status?: string | null;
+  disponivelEm?: string | null;
+  now?: Date;
+}): boolean {
+  const status = String(opts.status || "")
+    .trim()
+    .toLowerCase();
+  if (status === "pago" || status === "solicitado") return false;
+  const now = opts.now ?? new Date();
+  const at = opts.disponivelEm ? new Date(opts.disponivelEm) : null;
+  const future = Boolean(
+    at && !Number.isNaN(at.getTime()) && at.getTime() > now.getTime(),
+  );
+  if (
+    status === "em_liberacao" ||
+    status === "pendente_garantia" ||
+    status === "pendente"
+  ) {
+    return true;
+  }
+  return status === "liberado" && future;
+}
+
+/**
+ * Setup profit is stored on the site row and also inserted in partner_commissions.
+ * Skip the partner row when it is the same amount so the wallet does not double it.
+ */
+export function partnerCommissionDuplicatesSiteSetup(
+  row: { site_id?: string; valor_centavos?: number },
+  sites: Array<{ id: string; comissao_centavos: number }>,
+): boolean {
+  const site = sites.find((item) => item.id === String(row.site_id || ""));
+  if (!site || site.comissao_centavos <= 0) return false;
+  const valor = Math.round(Number(row.valor_centavos) || 0);
+  const delta = Math.abs(valor - site.comissao_centavos);
+  return delta <= Math.max(1, Math.round(site.comissao_centavos * 0.02));
+}
+
 /** Exact CDC Art. 49 text (Lei 8.078/90) — wallet / painel parceiro. */
 export const CDC_ART_49_TEXTO =
   "Art. 49. O consumidor pode desistir do contrato, no prazo de 7 dias a contar de sua assinatura ou do ato de recebimento do produto ou serviço, sempre que a contratação de fornecimento de produtos e serviços ocorrer fora do estabelecimento comercial, especialmente por telefone ou a domicílio.";
@@ -932,6 +987,7 @@ export type PixTipo = "cpf" | "email" | "telefone" | "aleatoria";
 
 export type ComissaoStatus =
   | "pendente"
+  | "em_liberacao"
   | "pendente_garantia"
   | "liberado"
   | "solicitado"
@@ -956,6 +1012,8 @@ export type PartnerCommissionHistoryItem = {
   source_ref_code?: string;
   created_at?: string;
   available_at?: string;
+  valor_bruto_centavos?: number;
+  taxa_stripe_centavos?: number;
   /** True when available_at <= now (withdrawable if still liberado/pendente_garantia). */
   disponivel: boolean;
   /** Badge label: countdown or "Disponível". */
@@ -1048,6 +1106,9 @@ export type AfiliadoClienteRow = {
   status_pagamento: string;
   comissao_status: ComissaoStatus;
   comissao_centavos: number;
+  comissao_bruta_centavos?: number;
+  comissao_taxa_stripe_centavos?: number;
+  comissao_disponivel_em?: string;
   created_label: string;
 };
 
@@ -1221,7 +1282,8 @@ export function parseComissaoStatus(raw: unknown): ComissaoStatus {
     v === "solicitado" ||
     v === "pago" ||
     v === "pendente" ||
-    v === "pendente_garantia"
+    v === "pendente_garantia" ||
+    v === "em_liberacao"
   ) {
     return v;
   }

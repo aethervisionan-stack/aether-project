@@ -7,7 +7,6 @@ import { ImpactoLocalLayout } from "@/components/saas/layouts/ImpactoLocal";
 import { TechConversaoLayout } from "@/components/saas/layouts/TechConversao";
 import { StorePageBackground } from "@/components/saas/storefront";
 import { TransactionPanel } from "@/components/saas/TransactionPanel";
-import { getBackgroundTheme } from "@/lib/saas/background-themes";
 import { themeForStorefront } from "@/lib/saas/commerce";
 import {
   withContentDefaults,
@@ -88,19 +87,21 @@ export function GeneratedSite({
       layout_tipo: content.layout_tipo,
       templateLoja: content.templateLoja,
     });
-    const bg = getBackgroundTheme(content.background_theme);
     return (
       <div
         className={`${fontVars} relative min-h-screen`}
         style={{
           background: "transparent",
-          color: bg.dark ? "#FAFAFA" : theme.text,
+          color: theme.text,
         }}
       >
         {/* Same motion / photo plate as landing /demo and /previa */}
         <StorePageBackground
           themeId={content.background_theme}
-          backgroundUrl={content.background_url}
+          backgroundUrl={
+            content.background_video_url || content.background_url
+          }
+          posterUrl={content.poster_url}
           accent={content.corPrimaria}
         />
         <TransactionPanel

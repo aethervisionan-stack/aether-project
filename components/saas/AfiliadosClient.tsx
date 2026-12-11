@@ -4174,6 +4174,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Meus Ganhos & Saque Pix (finance only) */}
             {dashTab === "ganhos" ? (
               <section className="space-y-4">
+                <p className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-[13px] leading-relaxed text-sky-950">
+                  ℹ️ Taxa Bancária: É descontado automaticamente 1% sobre o valor das vendas de implantação referente à tarifa de processamento bancário da Stripe. O valor exibido no seu saldo já é 100% líquido para saque.
+                </p>
                 <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
                     <p className={labelMuted}>Saldo disponível</p>
@@ -4273,6 +4276,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 : "—"}
                               {item.site_id ? ` · loja ${item.site_id.slice(0, 8)}` : ""}
                             </p>
+                            {item.taxa_stripe_centavos ? (
+                              <p className="mt-0.5 text-[12px] text-zinc-500">
+                                Bruto {formatBRLFromCentavos(item.valor_bruto_centavos || item.valor_centavos)} − 1% Stripe {formatBRLFromCentavos(item.taxa_stripe_centavos)}
+                              </p>
+                            ) : null}
                           </div>
                           <span
                             className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${historyBadgeClass[item.badge_tone]}`}

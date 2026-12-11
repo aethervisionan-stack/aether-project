@@ -13,6 +13,7 @@ import {
   formatBRLFromCentavos,
   formatGarantiaCountdown,
   gerarCodigoAfiliado,
+  comissaoEstaEmLiberacao,
   isComissaoDisponivelParaSaque,
   labelTrimestreAtual,
   mascararParceiroLabel,
@@ -1005,11 +1006,24 @@ export async function listClientesDoAfiliado(
     .map((row) => {
       const c = withContentDefaults(row.conteudo_json, {});
       const status = String(row.status_pagamento || "pendente");
-      const comissao_status = parseComissaoStatus(
-        status === "ativo" && c.comissao_status === "pendente"
-          ? "liberado"
-          : c.comissao_status,
-      );
+      const storedStatus = parseComissaoStatus(c.comissao_status);
+      const createdAt = row.created_at ? new Date(String(row.created_at)) : null;
+      const implicitHold =
+        createdAt && !Number.isNaN(createdAt.getTime())
+          ? availableAtFromCreatedAt(createdAt, COMISSAO_GARANTIA_DIAS).toISOString()
+          : "";
+      const disponivelEm =
+        String(c.comissao_disponivel_em || "").trim() ||
+        (storedStatus === "liberado" ||
+        storedStatus === "pendente" ||
+        storedStatus === "em_liberacao"
+          ? implicitHold
+          : "");
+      const emHold = comissaoEstaEmLiberacao({
+        status: storedStatus,
+        disponivelEm,
+      });
+      const comissao_status = emHold ? "em_liberacao" : storedStatus;
       return {
         id: String(row.id),
         nome_empresa: String(row.nome_empresa || "Cliente"),
@@ -1023,6 +1037,10 @@ export async function listClientesDoAfiliado(
           if (Number.isFinite(raw) && raw >= 0) return Math.round(raw);
           return COMISSAO_AFILIADO_CENTAVOS;
         })(),
+        comissao_bruta_centavos: c.comissao_bruta_centavos || undefined,
+        comissao_taxa_stripe_centavos:
+          c.comissao_taxa_stripe_centavos || undefined,
+        comissao_disponivel_em: disponivelEm || undefined,
         created_label: row.created_at
           ? new Date(row.created_at).toLocaleDateString("pt-BR")
           : "—",
@@ -1143,8 +1161,7 @@ export async function solicitarSaqueAfiliado(opts: {
   const clientes = await listClientesDoAfiliado(afiliado.codigo);
   const liberados = clientes.filter(
     (c) =>
-      c.status_pagamento === "ativo" &&
-      (c.comissao_status === "liberado" || c.comissao_status === "pendente"),
+      c.status_pagamento === "ativo" && c.comissao_status === "liberado",
   );
   // Only commissions past CDC Art. 49 hold (available_at <= now).
   const recorrentes = await listComissoesRecorrentesDisponiveis(afiliado.codigo);
@@ -1288,6 +1305,8 @@ export type PartnerCommissionRow = {
   source_ref_code?: string;
   created_at?: string;
   available_at?: string;
+  valor_bruto_centavos?: number;
+  taxa_stripe_centavos?: number;
 };
 
 function mapPartnerCommissionRow(
@@ -1300,6 +1319,8 @@ function mapPartnerCommissionRow(
       ? availableAtFromCreatedAt(created_at).toISOString()
       : undefined;
   const netRaw = Number(row.net_affiliate_commission_cents);
+  const brutoRaw = Number(row.valor_bruto_centavos);
+  const taxaRaw = Number(row.taxa_stripe_centavos);
   return {
     id: String(row.id),
     invoice_id: String(row.invoice_id || ""),
@@ -1317,6 +1338,10 @@ function mapPartnerCommissionRow(
       : undefined,
     created_at,
     available_at: availableRaw,
+    valor_bruto_centavos:
+      Number.isFinite(brutoRaw) && brutoRaw > 0 ? Math.round(brutoRaw) : undefined,
+    taxa_stripe_centavos:
+      Number.isFinite(taxaRaw) && taxaRaw > 0 ? Math.round(taxaRaw) : undefined,
   };
 }
 
@@ -1541,6 +1566,8 @@ export async function listHistoricoComissoesRecorrentes(
     return {
       ...r,
       commission_type: r.commission_type || COMMISSION_TYPE_AFFILIATE,
+      valor_bruto_centavos: r.valor_bruto_centavos,
+      taxa_stripe_centavos: r.taxa_stripe_centavos,
       disponivel,
       badge_label,
       badge_tone,
@@ -1558,6 +1585,8 @@ export async function creditComissaoMensalRecorrente(opts: {
   siteId?: string;
   stripeSubscriptionId?: string;
   valorCentavos?: number;
+  valorBrutoCentavos?: number;
+  taxaStripeCentavos?: number;
 }): Promise<{
   credited: boolean;
   duplicate: boolean;
@@ -1598,12 +1627,34 @@ export async function creditComissaoMensalRecorrente(opts: {
     created_at: createdAt.toISOString(),
     commission_type: COMMISSION_TYPE_AFFILIATE,
     net_affiliate_commission_cents: valor,
+    ...(Number(opts.valorBrutoCentavos) > 0
+      ? { valor_bruto_centavos: Math.round(Number(opts.valorBrutoCentavos)) }
+      : {}),
+    ...(Number(opts.taxaStripeCentavos) > 0
+      ? { taxa_stripe_centavos: Math.round(Number(opts.taxaStripeCentavos)) }
+      : {}),
   };
 
   let data: Record<string, unknown> | null = null;
   let error: { message?: string; code?: string } | null = null;
 
   {
+    const res = await supabase
+      .from("partner_commissions")
+      .insert(insertWithHold)
+      .select(partnerCommissionSelect(true))
+      .maybeSingle();
+    data = (res.data as Record<string, unknown> | null) || null;
+    error = res.error;
+  }
+
+  if (
+    error &&
+    (isMissingColumn(error, "valor_bruto_centavos") ||
+      isMissingColumn(error, "taxa_stripe_centavos"))
+  ) {
+    delete insertWithHold.valor_bruto_centavos;
+    delete insertWithHold.taxa_stripe_centavos;
     const res = await supabase
       .from("partner_commissions")
       .insert(insertWithHold)

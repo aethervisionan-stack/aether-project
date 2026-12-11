@@ -9,6 +9,7 @@ import {
   COMISSAO_MENSAL_RECORRENTE_REAIS,
   PRECO_MENSAL_CENTAVOS,
   affiliateSetupProfitCentavos,
+  aplicarTaxaStripeCentavos,
   normalizeAfiliadoCodigo,
   parseAffiliateDomainType,
 } from "@/lib/saas/afiliados";
@@ -246,6 +247,17 @@ export async function POST(request: Request) {
         const afiliado_ref = String(
           session.metadata?.afiliado_ref || "",
         ).trim();
+        const owner_id = String(
+          session.metadata?.user_id || session.metadata?.owner_id || "",
+        ).trim();
+        const owner_email = String(
+          session.metadata?.owner_email ||
+            session.customer_details?.email ||
+            session.customer_email ||
+            "",
+        )
+          .trim()
+          .toLowerCase();
         const comissao_centavos = Number(
           session.metadata?.comissao_afiliado ||
             (session.metadata?.comissao
@@ -263,6 +275,7 @@ export async function POST(request: Request) {
           ...(tipoRaw === "subdominio_gratis" || tipoRaw === "dominio_proprio"
             ? { tipo_dominio: tipoRaw }
             : {}),
+          ...(owner_id ? { owner_id, owner_email } : {}),
         });
         return NextResponse.json({
           received: true,
@@ -396,10 +409,13 @@ export async function POST(request: Request) {
         }
 
         // Setup invoice → setup profit only; recurring after trial → R$20 only.
+        const setupFee = isSetupInvoice
+          ? aplicarTaxaStripeCentavos(Math.max(0, setupProfitCentavos))
+          : { bruto: 0, taxa: 0, liquido: 0 };
         const comissaoCentavos = isRecurringInvoice
           ? COMISSAO_MENSAL_RECORRENTE_CENTAVOS
           : isSetupInvoice
-            ? Math.max(0, setupProfitCentavos)
+            ? setupFee.liquido
             : 0;
 
         let subAffiliate:
@@ -420,6 +436,12 @@ export async function POST(request: Request) {
             siteId: fromSub,
             stripeSubscriptionId: subId || "",
             valorCentavos: comissaoCentavos,
+            ...(isSetupInvoice
+              ? {
+                  valorBrutoCentavos: setupFee.bruto,
+                  taxaStripeCentavos: setupFee.taxa,
+                }
+              : {}),
           });
           // 10% of net affiliate commission only (never of GMV) + 7d hold.
           if (commission.credited || commission.duplicate) {

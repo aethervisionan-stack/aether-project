@@ -2133,6 +2133,58 @@ export function isStoreBackgroundId(value: unknown): value is string {
   return typeof value === "string" && value in BY_ID;
 }
 
+export type OfficialNicheMotion = {
+  background_type: "video";
+  background_video_url: string;
+  posterUrl: string;
+  themeId: string;
+};
+
+const NICHE_MOTION_ALIAS: Record<string, string> = {
+  "disk bebidas": "bebidas",
+  "salao & beleza": "salao",
+  "salao e beleza": "salao",
+  beleza: "salao",
+  "manicure & unhas": "manicure",
+  "manicure e unhas": "manicure",
+  unhas: "unhas",
+  "pet shop": "pet",
+  petshop: "pet",
+  generico: "loja",
+  generic: "loja",
+  geral: "loja",
+  outro: "loja",
+};
+
+/**
+ * Official looping niche video + 4K still poster from this catalog.
+ * Generic / unknown niches use the varejo loop.
+ */
+export function officialNicheLiveBackground(
+  nicho?: string | null,
+): OfficialNicheMotion {
+  const key = normalizeNicheKey(nicho).replace(/&/g, " e ");
+  const aliased = NICHE_MOTION_ALIAS[key] || key;
+  const group = groupForNiche(aliased) || groupForNiche(key) || "loja";
+  const videos = STORE_BACKGROUNDS.filter(
+    (item) => item.kind === "video" && item.group === group && item.videoUrl,
+  );
+  const photos = STORE_BACKGROUNDS.filter(
+    (item) => item.kind === "photo" && item.group === group && item.imageUrl,
+  );
+  const video = videos[0] || STORE_BACKGROUNDS.find((item) => item.kind === "video" && item.videoUrl);
+  const poster =
+    photos[0]?.imageUrl ||
+    video?.imageUrl ||
+    "";
+  return {
+    background_type: "video",
+    background_video_url: String(video?.videoUrl || "").trim(),
+    posterUrl: poster,
+    themeId: video?.id || "classic_light",
+  };
+}
+
 /** Resolve which gallery group best matches a store niche. */
 export function groupForNiche(
   nicho?: string | null,

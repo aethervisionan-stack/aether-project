@@ -44,6 +44,8 @@ type Props = {
   themeId?: string | null;
   /** Override URL (custom upload / curated pick) */
   backgroundUrl?: string | null;
+  /** 4K still behind a looping video */
+  posterUrl?: string | null;
   accent?: string;
 };
 
@@ -54,6 +56,7 @@ function looksLikeVideoUrl(url: string): boolean {
 export function resolveStoreBackground(
   themeId?: string | null,
   backgroundUrl?: string | null,
+  posterOverride?: string | null,
 ): BackgroundTheme & {
   resolvedUrl?: string;
   loopVideo?: boolean;
@@ -83,13 +86,15 @@ export function resolveStoreBackground(
     };
   }
 
-  if (theme.kind === "video") {
+  if (theme.kind === "video" || looksLikeVideoUrl(url)) {
     const videoSrc = url || theme.videoUrl || "";
+    const poster = String(posterOverride || "").trim() || theme.imageUrl;
     return {
       ...theme,
+      kind: "video",
       resolvedUrl: videoSrc || undefined,
       loopVideo: Boolean(videoSrc),
-      posterUrl: theme.imageUrl,
+      posterUrl: poster,
       overlay: theme.overlay ?? 0.35,
     };
   }
@@ -161,9 +166,10 @@ function LoopVideoBackground({
 export function StorePageBackground({
   themeId,
   backgroundUrl,
+  posterUrl,
   accent = "#18181B",
 }: Props) {
-  const theme = resolveStoreBackground(themeId, backgroundUrl);
+  const theme = resolveStoreBackground(themeId, backgroundUrl, posterUrl);
 
   if (theme.kind === "animated") {
     return <AnimatedPageBackground themeId={theme.id} />;

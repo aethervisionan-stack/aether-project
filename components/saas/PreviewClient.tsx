@@ -354,6 +354,17 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     setStripeError(null);
     setCancelNotice(false);
     try {
+      const gate = await ensureGoogleThenEdit({
+        returnPath:
+          typeof window !== "undefined"
+            ? `${window.location.pathname}${window.location.search}`
+            : `/preview/${site.id}`,
+        siteId: site.id,
+      });
+      if (!gate.ready) {
+        setStripeLoading(false);
+        return;
+      }
       const email =
         userEmail ||
         site.owner_email ||

@@ -20,6 +20,7 @@ import {
 } from "@/lib/saas/domain";
 import { appBaseUrl, getStripe } from "@/lib/saas/stripe";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 import { isStatusPrevia } from "@/lib/saas/previas";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
@@ -55,6 +56,18 @@ export async function POST(request: Request) {
 
     const acceptedTerms =
       body.acceptedTerms === true || body.aceitouTermos === true;
+    const authUser = await getSupabaseAuthUser();
+    if (!authUser) {
+      return NextResponse.json(
+        {
+          error: "auth_required",
+          message:
+            "Entre com o Google para ativar a loja. Depois do login você volta para esta prévia.",
+        },
+        { status: 401 },
+      );
+    }
+
     if (!acceptedTerms) {
       return NextResponse.json(
         {
@@ -140,7 +153,11 @@ export async function POST(request: Request) {
     const nomeEmpresa = String(
       body.nomeEmpresa || site.nome_empresa || "Sua empresa",
     ).trim();
-    const emailCliente = String(body.emailCliente || "").trim().toLowerCase();
+    const emailCliente = String(
+      body.emailCliente || authUser.email || "",
+    )
+      .trim()
+      .toLowerCase();
 
     const nextConteudo = withContentDefaults(
       {
@@ -166,6 +183,8 @@ export async function POST(request: Request) {
         ...(isStatusPrevia(String(site.status_pagamento || ""))
           ? { is_previa: false }
           : {}),
+        owner_id: authUser.id,
+        owner_email: emailCliente || String(authUser.email || "").toLowerCase(),
       },
       {},
     );
@@ -181,6 +200,7 @@ export async function POST(request: Request) {
     if (isStatusPrevia(String(site.status_pagamento || ""))) {
       patch.status_pagamento = "pendente";
     }
+    patch.owner_id = authUser.id;
 
     // Persist pricing columns; ignore if migration not applied yet.
     {
@@ -202,6 +222,7 @@ export async function POST(request: Request) {
             .update({
               conteudo_json: nextConteudo,
               dominio,
+              owner_id: authUser.id,
               ...(isStatusPrevia(String(site.status_pagamento || ""))
                 ? { status_pagamento: "pendente" }
                 : {}),
@@ -228,6 +249,9 @@ export async function POST(request: Request) {
       first_month_price: String(finalPricing.firstMonthPrice),
       affiliate_monthly_profit: String(finalPricing.affiliateMonthlyProfit),
       affiliate_setup_profit: String(finalPricing.affiliateSetupProfit),
+      user_id: authUser.id,
+      owner_id: authUser.id,
+      owner_email: emailCliente || String(authUser.email || "").toLowerCase(),
     };
     if (afiliadoRef) {
       metadata.ref_code = afiliadoRef;

@@ -36,6 +36,7 @@ import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPan
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
+import { ensureGoogleThenEdit } from "@/lib/saas/google-edit-auth";
 import {
   matchPlatformRootDomain,
   platformStorefrontUrl,
@@ -855,6 +856,17 @@ export function PainelGerenciarClient() {
     setStripeLoading(true);
     setStripeError(null);
     try {
+      const gate = await ensureGoogleThenEdit({
+        returnPath:
+          typeof window !== "undefined"
+            ? `${window.location.pathname}${window.location.search}`
+            : "/painel/gerenciar",
+        siteId: site.id,
+      });
+      if (!gate.ready) {
+        setStripeLoading(false);
+        return;
+      }
       const email =
         site.owner_email ||
         site.conteudo_json?.owner_email ||

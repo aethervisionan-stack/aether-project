@@ -12,7 +12,10 @@ import {
   photosForPreviaNicho,
   resolveNichePhotoPackId,
 } from "@/lib/saas/niche-photos";
-import { resolvePreviaDemoMedia } from "@/lib/saas/previa-demo-media";
+import {
+  nicheLiveBackgroundFields,
+  resolvePreviaDemoMedia,
+} from "@/lib/saas/previa-demo-media";
 import { isReservedSensitiveSlug } from "@/lib/slug-guard";
 import {
   withContentDefaults,
@@ -1464,6 +1467,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
   const estilo = estiloFromArquitetura(nicho.arquitetura);
   const paleta = input.paletaPreset || nicho.paletaPreset;
   const photoBank = photosForPreviaNicho(nicho.id);
+  const liveBg = nicheLiveBackgroundFields(nicho.id);
   const demoMedia = resolvePreviaDemoMedia(nicho.id, {
     storeName: nome,
     accentHex: input.corPrimaria || photoBank.accentHex,
@@ -1563,9 +1567,8 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       previa_slug: input.previaSlug,
       nicho: nicho.id,
       hero_photo_url: heroUrl,
-      // Sharp 4K motion plate (demo / niche GIF) — StorePageBackground uses no blur
-      background_theme: demoMedia.backgroundTheme,
-      background_url: demoMedia.backgroundMotionUrl,
+      // Official niche 4K loop — on by default for every affiliate prévia.
+      ...liveBg,
       enderecoSugestao: cidade !== "sua cidade" ? cidade : "",
       horarioFuncionamento: "Seg–Sáb · 09h–19h",
       urgenciaTexto: "Prévia demonstrativa — ative para publicar de verdade.",
@@ -1637,8 +1640,7 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
     previa_slug: input.previaSlug,
     nicho: nicho.id,
     hero_photo_url: heroUrl,
-    background_theme: demoMedia.backgroundTheme,
-    background_url: demoMedia.backgroundMotionUrl,
+    ...liveBg,
     corPrimaria: accentHex,
     corFundo: "#FAFAFA",
     delivery_mode: "both" as const,

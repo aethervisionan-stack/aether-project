@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AutoGoogleLoginPrompt } from "@/components/AutoGoogleLoginPrompt";
 import { SupportBotWidget } from "@/components/SupportBotWidget";
 import { AppProviders } from "./providers";
 import {
@@ -179,6 +180,7 @@ export default function RootLayout({
         />
         <AppProviders>
           {children}
+          <AutoGoogleLoginPrompt />
           <SupportBotWidget />
         </AppProviders>
       </body>

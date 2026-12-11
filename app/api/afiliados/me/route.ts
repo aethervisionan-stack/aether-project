@@ -14,6 +14,7 @@ import {
   displayNomeAfiliado,
   formatBRLFromCentavos,
   normalizeAfiliadoCodigo,
+  partnerCommissionDuplicatesSiteSetup,
   parsePixTipo,
   PODIO_PREMIOS,
   RANKING_EMPTY_STATE_PT,
@@ -27,11 +28,11 @@ import {
   ensureAfiliadoForUser,
   listClientesDoAfiliado,
   listConvidadosDoAfiliado,
+  listComissoesRecorrentesDisponiveis,
+  listComissoesRecorrentesEmLiberacao,
   listHistoricoComissoesRecorrentes,
   listSaquesDoAfiliado,
   loadVipResgates,
-  sumComissoesRecorrentesEmLiberacao,
-  sumComissoesRecorrentesLiberadas,
   sumSubAffiliateBonusCentavos,
   updateAfiliadoPerfil,
 } from "@/lib/saas/afiliados-server";
@@ -163,20 +164,49 @@ export async function GET(req: Request) {
       legacyGanhosRedeCentavos + subAffiliateBonusCentavos;
 
     const saldoComissoes = vendasAtivadas
+      .filter((c) => c.comissao_status === "liberado")
+      .reduce((sum, c) => sum + (c.comissao_centavos || 0), 0);
+    const siteEmLiberacaoCentavos = vendasAtivadas
       .filter(
         (c) =>
-          c.comissao_status === "liberado" || c.comissao_status === "pendente",
+          c.comissao_status === "em_liberacao" ||
+          c.comissao_status === "pendente" ||
+          c.comissao_status === "pendente_garantia",
       )
-      .reduce((sum, c) => sum + (c.comissao_centavos || comissaoAtual), 0);
-    const comissoesRecorrentesCentavos = tableReady
-      ? await sumComissoesRecorrentesLiberadas(afiliado.codigo)
-      : 0;
-    const comissoesEmLiberacaoCentavos = tableReady
-      ? await sumComissoesRecorrentesEmLiberacao(afiliado.codigo)
-      : 0;
-    const historicoComissoes = tableReady
+      .reduce((sum, c) => sum + (c.comissao_centavos || 0), 0);
+    const partnerDisponiveis = tableReady
+      ? await listComissoesRecorrentesDisponiveis(afiliado.codigo)
+      : [];
+    const partnerEmLiberacao = tableReady
+      ? await listComissoesRecorrentesEmLiberacao(afiliado.codigo)
+      : [];
+    const notDuplicate = (row: { site_id?: string; valor_centavos?: number }) =>
+      !partnerCommissionDuplicatesSiteSetup(row, vendasAtivadas);
+    const comissoesRecorrentesCentavos = partnerDisponiveis
+      .filter(notDuplicate)
+      .reduce((sum, row) => sum + (row.valor_centavos || 0), 0);
+    const comissoesEmLiberacaoCentavos =
+      siteEmLiberacaoCentavos +
+      partnerEmLiberacao
+        .filter(notDuplicate)
+        .reduce((sum, row) => sum + (row.valor_centavos || 0), 0);
+    const historicoBase = tableReady
       ? await listHistoricoComissoesRecorrentes(afiliado.codigo)
       : [];
+    const historicoComissoes = historicoBase.map((item) => {
+      const site = vendasAtivadas.find((row) => row.id === item.site_id);
+      if (
+        !site?.comissao_bruta_centavos ||
+        !partnerCommissionDuplicatesSiteSetup(item, vendasAtivadas)
+      ) {
+        return item;
+      }
+      return {
+        ...item,
+        valor_bruto_centavos: site.comissao_bruta_centavos,
+        taxa_stripe_centavos: site.comissao_taxa_stripe_centavos,
+      };
+    });
     // Withdrawable: site commissions + available partner_commissions (incl.
     // sub_affiliate_bonus past hold) + legacy ganhos_rede only (no double count).
     const saldoDisponivelCentavos =

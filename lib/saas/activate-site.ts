@@ -4,7 +4,10 @@ import {
 } from "@/lib/saas/access-code";
 import {
   COMISSAO_AFILIADO_CENTAVOS,
+  COMISSAO_GARANTIA_DIAS,
   COMISSAO_SUBDOMINIO_PISO_CENTAVOS,
+  aplicarTaxaStripeCentavos,
+  availableAtFromCreatedAt,
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
 } from "@/lib/saas/afiliados";
@@ -29,6 +32,8 @@ export async function activateSiteAfterPayment(opts: {
   afiliado_ref?: string;
   comissao_centavos?: number;
   tipo_dominio?: TipoDominio;
+  owner_id?: string;
+  owner_email?: string;
 }) {
   const siteId = opts.siteId.trim();
   if (!siteId) throw new Error("siteId ausente.");
@@ -102,13 +107,27 @@ export async function activateSiteAfterPayment(opts: {
     return comissaoFallback;
   })();
   const priorComissao = prev.comissao_status;
+  const alreadyNetted = Number(prev.comissao_taxa_stripe_centavos) > 0;
+  const priced = alreadyNetted
+    ? {
+        bruto: Number(prev.comissao_bruta_centavos) || comissaoCentavos,
+        taxa: Number(prev.comissao_taxa_stripe_centavos) || 0,
+        liquido: comissaoCentavos,
+      }
+    : aplicarTaxaStripeCentavos(comissaoCentavos);
+  const netCentavos = afiliadoAtivo ? priced.liquido : 0;
+  const disponivelEm =
+    String(prev.comissao_disponivel_em || "").trim() ||
+    availableAtFromCreatedAt(new Date(), COMISSAO_GARANTIA_DIAS).toISOString();
   const comissao_status = afiliadoAtivo
-    ? priorComissao === "pago" ||
-      priorComissao === "solicitado" ||
-      priorComissao === "liberado"
+    ? priorComissao === "pago" || priorComissao === "solicitado"
       ? priorComissao
-      : ("liberado" as const)
+      : ("em_liberacao" as const)
     : prev.comissao_status;
+  const ownerId = String(opts.owner_id || prev.owner_id || "").trim();
+  const ownerEmail = String(opts.owner_email || prev.owner_email || "")
+    .trim()
+    .toLowerCase();
 
   const conteudo = withContentDefaults(
     {
@@ -122,10 +141,14 @@ export async function activateSiteAfterPayment(opts: {
       ...(afiliadoAtivo
         ? {
             afiliado_ref: afiliadoRef,
-            comissao_afiliado_centavos: comissaoCentavos,
+            comissao_afiliado_centavos: netCentavos,
+            comissao_bruta_centavos: priced.bruto,
+            comissao_taxa_stripe_centavos: priced.taxa,
+            comissao_disponivel_em: disponivelEm,
             comissao_status,
           }
         : {}),
+      ...(ownerId ? { owner_id: ownerId, owner_email: ownerEmail } : {}),
     },
     { cidade: existing.cidade, estilo: existing.estilo },
   );
@@ -136,6 +159,7 @@ export async function activateSiteAfterPayment(opts: {
       status_pagamento: "ativo",
       dominio: provision.dominio,
       conteudo_json: conteudo,
+      ...(ownerId ? { owner_id: ownerId } : {}),
     })
     .eq("id", siteId)
     .select("id, status_pagamento, dominio, conteudo_json")

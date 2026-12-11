@@ -344,7 +344,9 @@ export function PreviaPublicClient({
     String(content.previa_slug || "").trim() || site.id;
   const freeDeliveryMin = freeDeliveryMinForNiche(nichoKey);
   const storedBgTheme = String(content.background_theme || "").trim();
-  const storedBgUrl = String(content.background_url || "").trim();
+  const storedVideo = String(content.background_video_url || "").trim();
+  const storedPoster = String(content.poster_url || "").trim();
+  const storedBgUrl = storedVideo || String(content.background_url || "").trim();
   // Respect any theme the lojista picked (including classic_light). Demo media
   // is only a fallback when nothing was saved yet — never pin the motion URL
   // after they change Fundo 4K in the studio.
@@ -545,6 +547,17 @@ export function PreviaPublicClient({
     setActivating(true);
     setError(null);
     try {
+      const gate = await ensureGoogleThenEdit({
+        returnPath:
+          typeof window !== "undefined"
+            ? `${window.location.pathname}${window.location.search}`
+            : `/previa/${site.id}?editar=1`,
+        siteId: site.id,
+      });
+      if (!gate.ready) {
+        setActivating(false);
+        return;
+      }
       if (afiliadoRef) persistAfiliadoRefClient(afiliadoRef);
 
       if (stillPrevia) {
@@ -607,6 +620,7 @@ export function PreviaPublicClient({
       <StorePageBackground
         themeId={bgThemeId}
         backgroundUrl={bgUrl}
+        posterUrl={storedPoster}
         accent={accent}
       />
 
