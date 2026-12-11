@@ -9,7 +9,11 @@ import {
   Plus,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { announceOrderByVoice } from "@/lib/voice-announcer";
+import {
+  announceOrderByVoice,
+  markOrdersAnnounced,
+  wasOrderAnnounced,
+} from "@/lib/voice-announcer";
 import { formatBRL } from "@/lib/saas/commerce";
 import { waLink } from "@/components/saas/layouts/shared";
 import { printThermalReceipt } from "@/components/saas/ThermalReceiptPrint";
@@ -309,17 +313,21 @@ export function PedidosEntregaPanel({
   const unackedKey = unackedNovos.map((order) => order.id).join("|");
   useEffect(() => {
     if (announcedRef.current === null) {
-      announcedRef.current = new Set(unackedNovos.map((order) => order.id));
+      const ids = unackedNovos.map((order) => order.id);
+      announcedRef.current = new Set(ids);
+      markOrdersAnnounced(ids);
       return;
     }
     const fresh = unackedNovos.filter(
-      (order) => !announcedRef.current?.has(order.id),
+      (order) =>
+        !announcedRef.current?.has(order.id) && !wasOrderAnnounced(order.id),
     );
     if (fresh.length === 0) return;
     for (const order of fresh) announcedRef.current.add(order.id);
     const timer = window.setTimeout(() => {
       for (const order of fresh) {
         announceOrderByVoice({
+          id: order.id,
           customerName: order.customerName,
           items: order.items,
           total: order.total,

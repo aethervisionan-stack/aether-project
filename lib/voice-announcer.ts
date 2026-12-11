@@ -5,7 +5,14 @@
 
 const ENABLED_KEY = "myn-gerente-voz";
 const SETTINGS_KEY = "myn-gerente-voz-ajustes";
+const ANNOUNCED_KEY = "myn-gerente-voz-anunciados";
 const VOICE_EVENT = "myn-gerente-voz";
+const QUEUE_GAP_MS = 700;
+const WATCHDOG_MS = 15_000;
+const BURST_MIN = 3;
+const ANNOUNCED_LIMIT = 200;
+const NORMAL_RATE = 1;
+const FAST_RATE = 1.65;
 
 export type VoiceRate = "normal" | "fast";
 
@@ -23,6 +30,9 @@ export type ListedVoice = {
 };
 
 export type VoiceOrderAnnouncement = {
+  id?: string;
+  /** Número curto falado no modo turbo. Sem isso, usa o começo do id. */
+  orderNumber?: string;
   customerName?: string;
   items?: { nome: string; qty: number }[];
   total: number;
@@ -193,42 +203,236 @@ function pickVoice(
   return best;
 }
 
-function withVoices(run: (voices: SpeechSynthesisVoice[]) => void): void {
-  const synth = window.speechSynthesis;
-  const ready = synth.getVoices();
-  if (ready.length > 0) {
-    run(ready);
+type SpeechJob =
+  | { kind: "order"; order: VoiceOrderAnnouncement; repeat?: boolean }
+  | { kind: "text"; text: string };
+
+let queue: SpeechJob[] = [];
+let speaking = false;
+let currentKind: SpeechJob["kind"] | null = null;
+let activeToken = 0;
+let gapTimer: number | null = null;
+let watchdogTimer: number | null = null;
+let lastOrder: VoiceOrderAnnouncement | null = null;
+
+function cleanPhrase(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function loadAnnouncedIds(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(ANNOUNCED_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === "string" && id.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+function saveAnnouncedIds(ids: string[]): void {
+  if (typeof window === "undefined") return;
+  const trimmed = ids.slice(-ANNOUNCED_LIMIT);
+  window.localStorage.setItem(ANNOUNCED_KEY, JSON.stringify(trimmed));
+}
+
+export function wasOrderAnnounced(id: string): boolean {
+  const key = id.trim();
+  if (!key) return false;
+  return loadAnnouncedIds().includes(key);
+}
+
+/** Remember ids that are already on the board so a reload does not read them again. */
+export function markOrdersAnnounced(ids: string[]): void {
+  const incoming = ids.map((id) => id.trim()).filter(Boolean);
+  if (incoming.length === 0 || typeof window === "undefined") return;
+  const merged = loadAnnouncedIds();
+  for (const id of incoming) {
+    if (!merged.includes(id)) merged.push(id);
+  }
+  saveAnnouncedIds(merged);
+}
+
+function rememberAnnounced(id: string | undefined): void {
+  const key = String(id || "").trim();
+  if (!key) return;
+  const ids = loadAnnouncedIds().filter((item) => item !== key);
+  ids.push(key);
+  saveAnnouncedIds(ids);
+}
+
+function spokenTicket(order: VoiceOrderAnnouncement): string {
+  const explicit = String(order.orderNumber || "").trim();
+  if (explicit) return explicit;
+  const compact = String(order.id || "").replace(/[^a-z0-9]/gi, "");
+  if (compact.length >= 4) return compact.slice(0, 4).toUpperCase();
+  return compact.toUpperCase() || "novo";
+}
+
+function itemsAndExtras(order: VoiceOrderAnnouncement): string {
+  const items = itemSummary(order.items);
+  if (!getVoiceSettings().readExtras) return items;
+  const notes = String(order.notes || "").trim();
+  if (!notes) return items;
+  const short = notes.length > 80 ? `${notes.slice(0, 77)}...` : notes;
+  return `${items}, ${short}`;
+}
+
+function pendingOrderCount(): number {
+  return queue.filter((job) => job.kind === "order").length;
+}
+
+function turboAnnouncement(order: VoiceOrderAnnouncement, pending: number): string {
+  const nome = String(order.customerName || "").trim() || "cliente";
+  return `Atenção, ${pending} pedidos na fila! Pedido ${spokenTicket(order)}, ${nome}: ${itemsAndExtras(order)}, ${fulfillmentLabel(order.fulfillment)}.`;
+}
+
+function jobText(job: SpeechJob): string {
+  if (job.kind === "text") return job.text;
+  const pending = pendingOrderCount();
+  if (pending >= BURST_MIN) return turboAnnouncement(job.order, pending);
+  return orderAnnouncementText(job.order);
+}
+
+function clearWatchdog(): void {
+  if (watchdogTimer !== null) {
+    window.clearTimeout(watchdogTimer);
+    watchdogTimer = null;
+  }
+}
+
+function clearGap(): void {
+  if (gapTimer !== null) {
+    window.clearTimeout(gapTimer);
+    gapTimer = null;
+  }
+}
+
+function finishUtterance(token: number): void {
+  if (token !== activeToken || !speaking) return;
+  speaking = false;
+  currentKind = null;
+  clearWatchdog();
+  gapTimer = window.setTimeout(() => {
+    gapTimer = null;
+    pumpQueue();
+  }, QUEUE_GAP_MS);
+}
+
+function pumpQueue(): void {
+  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  if (speaking || gapTimer !== null || queue.length === 0) return;
+  const job = queue[0];
+  if (!job) return;
+  const phrase = cleanPhrase(jobText(job));
+  if (!phrase) {
+    queue.shift();
+    pumpQueue();
     return;
   }
-  const onVoices = () => {
+  speaking = true;
+  currentKind = job.kind;
+  queue.shift();
+  if (job.kind === "order") rememberAnnounced(job.order.id);
+  const token = ++activeToken;
+  const synth = window.speechSynthesis;
+  let started = false;
+  const begin = (voices: SpeechSynthesisVoice[]) => {
+    if (started || token !== activeToken) return;
+    started = true;
     synth.removeEventListener("voiceschanged", onVoices);
-    run(synth.getVoices());
+    const settings = getVoiceSettings();
+    const utterance = new SpeechSynthesisUtterance(phrase);
+    const voice = pickVoice(voices, settings.voiceURI);
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang || "pt-BR";
+    utterance.volume = 1;
+    utterance.pitch = 1;
+    utterance.rate = settings.rate === "fast" ? FAST_RATE : NORMAL_RATE;
+    utterance.onend = () => finishUtterance(token);
+    utterance.onerror = () => finishUtterance(token);
+    clearWatchdog();
+    watchdogTimer = window.setTimeout(() => {
+      if (token !== activeToken) return;
+      synth.cancel();
+      finishUtterance(token);
+    }, WATCHDOG_MS);
+    synth.speak(utterance);
   };
+  const onVoices = () => begin(synth.getVoices());
+  const ready = synth.getVoices();
+  if (ready.length > 0) {
+    begin(ready);
+    return;
+  }
   synth.addEventListener("voiceschanged", onVoices);
   synth.getVoices();
+  window.setTimeout(() => begin(synth.getVoices()), 400);
+}
+
+function enqueue(job: SpeechJob): void {
+  queue.push(job);
+  pumpQueue();
 }
 
 export function speakPtBr(text: string, opts?: { interrupt?: boolean }): void {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
-  const phrase = text.replace(/\s+/g, " ").trim();
+  const phrase = cleanPhrase(text);
   if (!phrase) return;
-  const settings = getVoiceSettings();
-  withVoices((voices) => {
-    if (opts?.interrupt) window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(phrase);
-    const voice = pickVoice(voices, settings.voiceURI);
-    utterance.lang = voice?.lang || "pt-BR";
-    utterance.rate = settings.rate === "fast" ? 1.16 : 1;
-    utterance.volume = 1;
-    if (voice) utterance.voice = voice;
-    window.speechSynthesis.speak(utterance);
-  });
+  const ordersWaiting =
+    currentKind === "order" || queue.some((job) => job.kind === "order");
+  if (opts?.interrupt && !ordersWaiting) {
+    activeToken += 1;
+    speaking = false;
+    currentKind = null;
+    clearWatchdog();
+    clearGap();
+    window.speechSynthesis.cancel();
+    queue = queue.filter((job) => job.kind === "order");
+    queue.unshift({ kind: "text", text: phrase });
+    pumpQueue();
+    return;
+  }
+  enqueue({ kind: "text", text: phrase });
 }
 
 /** Announces a confirmed order. Stays quiet when the merchant paused the voice. */
 export function announceOrderByVoice(order: VoiceOrderAnnouncement): void {
-  if (!isManagerVoiceEnabled()) return;
-  speakPtBr(orderAnnouncementText(order));
+  if (typeof window === "undefined" || !isManagerVoiceEnabled()) return;
+  const id = String(order.id || "").trim();
+  if (id && wasOrderAnnounced(id)) return;
+  if (
+    id &&
+    queue.some(
+      (job) => job.kind === "order" && !job.repeat && job.order.id === id,
+    )
+  ) {
+    return;
+  }
+  lastOrder = order;
+  enqueue({ kind: "order", order });
+}
+
+export function repeatLastOrder(): void {
+  if (!lastOrder) {
+    speakPtBr("Ainda não há um pedido recente para repetir.", { interrupt: true });
+    return;
+  }
+  queue.unshift({ kind: "order", order: lastOrder, repeat: true });
+  pumpQueue();
+}
+
+/** Drops every pending line and stops the one that is playing. */
+export function silenceSpeechQueue(): void {
+  if (typeof window === "undefined") return;
+  activeToken += 1;
+  queue = [];
+  speaking = false;
+  currentKind = null;
+  clearWatchdog();
+  clearGap();
+  window.speechSynthesis?.cancel();
 }
 
 export function testManagerVoice(): void {

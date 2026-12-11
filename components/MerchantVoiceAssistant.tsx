@@ -4,7 +4,9 @@ import { Mic, Send, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   isManagerVoiceEnabled,
+  repeatLastOrder,
   setManagerVoiceEnabled,
+  silenceSpeechQueue,
   speakPtBr,
   subscribeManagerVoice,
   testManagerVoice,
@@ -75,6 +77,20 @@ export function ManagerVoiceBar() {
           className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950"
         >
           Testar Voz Agora
+        </button>
+        <button
+          type="button"
+          onClick={() => repeatLastOrder()}
+          className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950"
+        >
+          🔁 Repetir Último Pedido
+        </button>
+        <button
+          type="button"
+          onClick={() => silenceSpeechQueue()}
+          className="inline-flex h-11 items-center rounded-full border border-zinc-950 bg-zinc-950 px-4 text-[13px] font-semibold text-white"
+        >
+          🔇 Silenciar Fila Atual
         </button>
       </div>
     </div>
