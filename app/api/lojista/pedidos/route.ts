@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
-import { listSiteOrdersBySiteId } from "@/lib/saas/site-orders";
+import {
+  createSiteOrder,
+  getSiteOrder,
+  listSiteOrdersBySiteId,
+  patchSiteOrder,
+} from "@/lib/saas/site-orders";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
@@ -83,18 +88,138 @@ export async function GET(request: Request) {
       delivery_option: o.delivery_option,
       fulfillment_status: o.fulfillment_status,
       customerName: o.customerName,
+      whatsapp: o.whatsapp,
       address: o.address,
+      notes: o.notes,
       total: o.total,
       createdAt: o.createdAt,
       paidAt: o.paidAt,
       uberDirectId: o.uberDirectId,
       uberDirectStatus: o.uberDirectStatus,
       uberTrackingUrl: o.uberTrackingUrl,
+      items: o.items,
+      empresa: o.empresa,
+      external_source: (o as { external_source?: string }).external_source,
     }));
 
     return NextResponse.json({ ok: true, orders });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao listar";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = (await request.json().catch(() => ({}))) as {
+      siteId?: string;
+      orderId?: string;
+      fulfillment_status?: string;
+    };
+    const resolved = await resolveOwnerSiteId(body.siteId);
+    if ("error" in resolved) {
+      return NextResponse.json(
+        { error: resolved.error },
+        { status: resolved.status },
+      );
+    }
+    const orderId = String(body.orderId || "").trim();
+    if (!orderId) {
+      return NextResponse.json({ error: "orderId obrigatório." }, { status: 400 });
+    }
+    const existing = getSiteOrder(orderId);
+    if (!existing || existing.siteId !== resolved.siteId) {
+      return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
+    }
+    const next = patchSiteOrder(orderId, {
+      fulfillment_status: String(body.fulfillment_status || "").trim() || existing.fulfillment_status,
+    });
+    return NextResponse.json({ ok: true, order: next });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Falha ao atualizar";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json().catch(() => ({}))) as {
+      siteId?: string;
+      customerName?: string;
+      whatsapp?: string;
+      total?: number | string;
+      notes?: string;
+      external_source?: string;
+      fulfillment?: "delivery" | "pickup";
+      empresa?: string;
+    };
+    const resolved = await resolveOwnerSiteId(body.siteId);
+    if ("error" in resolved) {
+      return NextResponse.json(
+        { error: resolved.error },
+        { status: resolved.status },
+      );
+    }
+
+    const total = Number(body.total);
+    const customerName = String(body.customerName || "").trim();
+    if (!customerName || !Number.isFinite(total) || total <= 0) {
+      return NextResponse.json(
+        { error: "Informe cliente e total válidos." },
+        { status: 400 },
+      );
+    }
+
+    let empresa = String(body.empresa || "").trim();
+    if (!empresa) {
+      const supabase = getSupabaseAdmin();
+      const { data } = await supabase
+        .from("sites")
+        .select("nome_empresa")
+        .eq("id", resolved.siteId)
+        .maybeSingle();
+      empresa = String(data?.nome_empresa || "Loja").trim() || "Loja";
+    }
+
+    const notes = String(body.notes || "").trim();
+    const source = String(body.external_source || "Externo").trim() || "Externo";
+    const created = createSiteOrder({
+      siteId: resolved.siteId,
+      empresa,
+      whatsapp: String(body.whatsapp || "").replace(/\D+/g, ""),
+      payMethod: "on_delivery",
+      fulfillment: body.fulfillment === "pickup" ? "pickup" : "delivery",
+      customerName,
+      address: "",
+      notes: notes ? `[${source}] ${notes}` : `[${source}]`,
+      lines: [
+        {
+          product: {
+            id: "external",
+            nome: notes || `Pedido ${source}`,
+            descricao: "",
+            preco: total,
+            categoria: "Externo",
+            destaque: false,
+          },
+          qty: 1,
+          subtotal: total,
+        },
+      ],
+      total,
+      fulfillment_status: "new",
+      external_source: source,
+    });
+
+    const patched = patchSiteOrder(created.id, {
+      status: "paid",
+      paidAt: new Date().toISOString(),
+      external_source: source,
+    });
+
+    return NextResponse.json({ ok: true, order: patched || created });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Falha ao criar";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

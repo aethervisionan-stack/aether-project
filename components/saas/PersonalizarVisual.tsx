@@ -386,6 +386,7 @@ export function PersonalizarVisual({
       preco: String(c.preco),
       categoria: c.categoria,
       descricao: c.descricao,
+      pausado: Boolean(c.pausado),
       imagemPreviewUrl: c.imagemUrl,
       imagemFile: null,
     }));
@@ -436,6 +437,7 @@ export function PersonalizarVisual({
         categoria: d.categoria.trim() || "Geral",
         destaque: matched?.destaque ?? i < 2,
         imagemUrl: d.imagemPreviewUrl || matched?.imagemUrl,
+        ...(d.pausado ? { pausado: true } : {}),
       };
     });
   }

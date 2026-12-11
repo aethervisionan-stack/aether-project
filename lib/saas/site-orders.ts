@@ -56,6 +56,8 @@ export type SiteOrder = {
     | "out_for_delivery"
     | "delivered"
     | string;
+  /** Manual launch from iFood / 99Food board */
+  external_source?: string;
 };
 
 export type CreateSiteOrderInput = {
@@ -83,6 +85,7 @@ export type CreateSiteOrderInput = {
   customer_fee_cents?: number;
   delivery_option?: "uber" | "own";
   fulfillment_status?: SiteOrder["fulfillment_status"];
+  external_source?: string;
 };
 
 const g = globalThis as typeof globalThis & {
@@ -188,6 +191,7 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     customer_fee_cents: input.customer_fee_cents,
     delivery_option: input.delivery_option,
     fulfillment_status: input.fulfillment_status,
+    external_source: input.external_source,
     createdAt: new Date().toISOString(),
   };
   const order: SiteOrder = {

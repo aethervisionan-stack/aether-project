@@ -317,8 +317,31 @@ export function CategoryOrganizer({
               {items.map(({ d, i }) => (
                 <div
                   key={i}
-                  className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-2 sm:grid-cols-2"
+                  className={`grid gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-2 sm:grid-cols-2 ${
+                    d.pausado ? "opacity-70" : ""
+                  }`}
                 >
+                  <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() =>
+                        updateDraft(i, { pausado: !Boolean(d.pausado) })
+                      }
+                      className={`inline-flex min-h-8 items-center rounded-full border px-3 text-[11px] font-semibold ${
+                        d.pausado
+                          ? "border-amber-300 bg-amber-50 text-amber-950"
+                          : "border-emerald-300 bg-emerald-50 text-emerald-950"
+                      }`}
+                    >
+                      {d.pausado
+                        ? "Esgotado hoje"
+                        : "Disponível"}
+                    </button>
+                    <span className="text-[11px] font-medium text-slate-600">
+                      1 clique · Disponível / Esgotado hoje
+                    </span>
+                  </div>
                   <input
                     value={d.nome}
                     onChange={(e) => updateDraft(i, { nome: e.target.value })}

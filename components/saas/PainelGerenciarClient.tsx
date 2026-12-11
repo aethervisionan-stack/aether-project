@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Palette,
   ShoppingBag,
+  Store,
   WalletCards,
 } from "lucide-react";
 import Link from "next/link";
@@ -79,6 +80,20 @@ const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
 
 const PIX_ATIVO_STATUS = "Recebimento via Pix Ativo (0% de comissão)";
 const STRIPE_CONECTADO_STATUS = "Conta Bancária Conectada";
+const APP_FEE_PCT = 27;
+
+type PainelDashTab = "operacao" | "cardapio" | "pagamentos" | "marketing";
+
+const PAINEL_TABS: {
+  id: PainelDashTab;
+  label: string;
+  short: string;
+}[] = [
+  { id: "operacao", label: "📦 Pedidos & Agenda Ao Vivo", short: "Pedidos" },
+  { id: "cardapio", label: "🎨 Cardápio & Visual", short: "Cardápio" },
+  { id: "pagamentos", label: "💰 Pagamentos & Entrega", short: "Pagamentos" },
+  { id: "marketing", label: "🚀 Marketing & Assinatura", short: "Marketing" },
+];
 
 type PainelAppointment = {
   id: string;
@@ -266,6 +281,13 @@ export function PainelGerenciarClient() {
   const [ga4MeasurementId, setGa4MeasurementId] = useState("");
   const [marketingSaving, setMarketingSaving] = useState(false);
   const [marketingMsg, setMarketingMsg] = useState<string | null>(null);
+  const [dashTab, setDashTab] = useState<PainelDashTab>("operacao");
+  const [lojaAberta, setLojaAberta] = useState(true);
+  const [lojaToggleBusy, setLojaToggleBusy] = useState(false);
+  const [orderStats, setOrderStats] = useState({
+    vendasHoje: 0,
+    faturamentoMes: 0,
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -434,6 +456,7 @@ export function PainelGerenciarClient() {
 
   useEffect(() => {
     if (!site || !content) return;
+    setLojaAberta(content.loja_aberta !== false);
     const tipo = String(
       site.pix_tipo || content.pixTipo || "",
     ).toLowerCase() as PixTipoLoja | "";
@@ -606,6 +629,61 @@ export function PainelGerenciarClient() {
   function openStudio(tab: EditStudioTab) {
     setStudioTab(tab);
     setDrawerOpen(true);
+  }
+
+  async function toggleLojaAberta(next: boolean) {
+    if (!site) return;
+    setLojaToggleBusy(true);
+    const prev = lojaAberta;
+    setLojaAberta(next);
+    try {
+      const form = new FormData();
+      form.append("id", site.id);
+      form.append(
+        "conteudo_json",
+        JSON.stringify({ loja_aberta: next }),
+      );
+      const res = await fetch("/api/update-site", {
+        method: "POST",
+        body: form,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        site?: SiteRecord;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Não foi possível atualizar a loja.");
+      }
+      if (data.site) {
+        setSite(data.site);
+        setSites((list) =>
+          list.map((s) => (s.id === data.site!.id ? data.site! : s)),
+        );
+      } else {
+        setSite((cur) => {
+          if (!cur) return cur;
+          const nextSite = {
+            ...cur,
+            conteudo_json: withContentDefaults(
+              { ...cur.conteudo_json, loja_aberta: next },
+              { cidade: cur.cidade, estilo: cur.estilo },
+            ),
+          };
+          setSites((list) =>
+            list.map((s) => (s.id === nextSite.id ? nextSite : s)),
+          );
+          return nextSite;
+        });
+      }
+      flashSaved();
+    } catch (err) {
+      setLojaAberta(prev);
+      setPortalMsg(
+        err instanceof Error ? err.message : "Falha ao alterar Loja Aberta/Fechada.",
+      );
+    } finally {
+      setLojaToggleBusy(false);
+    }
   }
 
   function flashSaved() {
@@ -815,838 +893,982 @@ export function PainelGerenciarClient() {
 
       <VitrineShellHeader active="painel" trailing={logoutBtn} />
 
-      <main className={vt.main}>
-        {/* Top: title + hero */}
-        <div className="space-y-6">
+      <main className={`${vt.main} pb-24`}>
+        {/* Sticky operational header */}
+        <div className="sticky top-16 z-30 -mx-1 mb-6 space-y-3 rounded-2xl border border-zinc-200/80 bg-white/95 p-4 shadow-[0_8px_30px_-18px_rgba(24,24,27,0.35)] backdrop-blur-xl sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <div className={`flex flex-wrap items-center gap-2 ${vt.label}`}>
                 <span>
-                  {authMode === "demo"
-                    ? "Simulação"
-                    : "Painel da Sua Loja"}
+                  {authMode === "demo" ? "Simulação" : "Painel da Sua Loja"}
                 </span>
                 <span aria-hidden>·</span>
                 <VitrineLogo size="sm" href={false} className="text-zinc-500" />
               </div>
-              <h1 className={`mt-1 ${vt.title}`}>{site.nome_empresa}</h1>
-              <p className={`mt-1 ${vt.subtitle}`}>
+              <h1 className={`mt-1 truncate text-[1.35rem] font-semibold tracking-tight text-zinc-950 sm:text-[1.6rem]`}>
+                {site.nome_empresa}
+              </h1>
+              <p className="mt-1 text-[13px] font-medium text-zinc-700">
+                {publicLabel}
+                {" · "}
+                {content.dominio_status || (isActive ? "ativo" : "pendente")}
+                {" · "}
+                <span className="tabular-nums">{planLabel}</span>
+                {" · "}
                 Modo {isLoja ? "Loja Completa" : "Site Catálogo"}
-                <AjudaTooltip texto={AJUDA.siteVitrineVsLoja} className="ml-1" />
               </p>
             </div>
-            {sites.length > 1 && (
-              <div className={vt.tabsScroll}>
-                <div
-                  role="tablist"
-                  aria-label="Seus sites"
-                  className="inline-flex min-w-max gap-2"
-                >
-                  {sites.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={s.id === site.id}
-                      onClick={() => setSite(s)}
-                      className={`h-9 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition ${
-                        s.id === site.id
-                          ? "bg-zinc-950 text-white"
-                          : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
-                      }`}
-                    >
-                      {s.nome_empresa}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {!isActive && (
-            <div className={`${vt.card} border-amber-200/80`}>
-              <p className="text-[13px] font-medium text-amber-700">
-                Domínio oficial
-              </p>
-              <h3 className="mt-1 text-lg font-semibold tracking-tight text-zinc-900">
-                Prévia pronta — ative o domínio .com.br
-              </h3>
-              <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
-                A ativação libera o endereço oficial, SSL e o plano mensal com 30
-                dias de trial.
-              </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={siteUrl}
+                target={isActive ? "_blank" : undefined}
+                rel={isActive ? "noreferrer" : undefined}
+                className={vt.btnDark}
+              >
+                <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
+                Abrir Site
+              </a>
               <button
                 type="button"
-                disabled={stripeLoading}
-                onClick={() => void startStripeCheckout()}
-                className={`mt-4 ${vt.btnDark}`}
+                onClick={() =>
+                  void copyLink(isActive ? subdomainUrl || siteUrl : siteUrl)
+                }
+                className={vt.btnGhost}
               >
-                {stripeLoading ? (
-                  <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
-                ) : null}
-                Ativar domínio oficial
+                {copied ? (
+                  <Check className="size-4" strokeWidth={1.5} aria-hidden />
+                ) : (
+                  <Copy className="size-4" strokeWidth={1.5} aria-hidden />
+                )}
+                {copied ? "Copiado" : "Copiar Link"}
               </button>
-              {stripeError && (
-                <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                  {stripeError}
-                </p>
-              )}
+              <button
+                type="button"
+                onClick={shareWhatsApp}
+                className={vt.btnGhost}
+              >
+                <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
+                WhatsApp
+              </button>
             </div>
-          )}
+          </div>
 
-          <section className={vt.hero}>
-            <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50/90 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Store className="size-5 text-zinc-800" strokeWidth={1.5} aria-hidden />
               <div>
-                <div className="inline-flex items-center gap-2 text-[13px] font-medium text-white/60">
-                  <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
-                  Online e seguro
-                  <AjudaTooltip texto={AJUDA.sslSeguranca} />
-                </div>
-                <p className="mt-3 font-mono text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
-                  {publicLabel}
+                <p className="text-[13px] font-semibold text-zinc-950">
+                  Loja Aberta / Fechada Agora
                 </p>
-                <p className="mt-2 text-[13px] text-white/45">
-                  Link da loja · *.mynewstore.com.br
-                  <AjudaTooltip texto={AJUDA.subdominioGratis} className="ml-1" />
-                  {" · "}
-                  {content.dominio_status || (isActive ? "ativo" : "pendente")}
-                  {" · "}
-                  <span className="tabular-nums">{planLabel}</span>
+                <p className="text-[12px] font-medium text-zinc-700">
+                  Interruptor em 1 clique · clientes veem o status na vitrine
                 </p>
-                {isActive && subdomainUrl ? (
-                  <a
-                    href={subdomainUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-3 inline-block break-all text-sm font-medium text-white/80 underline-offset-2 hover:underline"
-                  >
-                    {subdomainUrl}
-                  </a>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={siteUrl}
-                  target={isActive ? "_blank" : undefined}
-                  rel={isActive ? "noreferrer" : undefined}
-                  className={vt.btnLight}
-                >
-                  <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
-                  Abrir Site
-                </a>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void copyLink(isActive ? subdomainUrl || siteUrl : siteUrl)
-                  }
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-[15px] font-medium text-white transition hover:bg-white/15"
-                >
-                  {copied ? (
-                    <Check className="size-4" strokeWidth={1.5} aria-hidden />
-                  ) : (
-                    <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                  )}
-                  {copied ? "Copiado" : "Copiar Link"}
-                </button>
-                <button
-                  type="button"
-                  onClick={shareWhatsApp}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-[15px] font-medium text-white transition hover:bg-white/15"
-                >
-                  <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                  WhatsApp
-                </button>
               </div>
             </div>
-            {isActive && subdomainUrl ? (
-              <p className="mt-4 max-w-xl text-[13px] text-white/45">
-                Cole este link no WhatsApp, Instagram ou cartãozinho da sacola —
-                seus clientes abrem direto a vitrine.
-              </p>
-            ) : null}
-          </section>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={lojaAberta}
+              disabled={lojaToggleBusy}
+              onClick={() => void toggleLojaAberta(!lojaAberta)}
+              className={`relative inline-flex h-12 min-w-[11.5rem] items-center rounded-full px-2 text-[13px] font-semibold transition disabled:opacity-60 ${
+                lojaAberta
+                  ? "bg-emerald-600 text-white"
+                  : "bg-zinc-900 text-white"
+              }`}
+            >
+              <span
+                className={`absolute top-1 size-10 rounded-full bg-white shadow transition ${
+                  lojaAberta ? "left-[calc(100%-2.75rem)]" : "left-1"
+                }`}
+              />
+              <span className={`relative z-10 w-full text-center ${lojaAberta ? "pr-8" : "pl-8"}`}>
+                {lojaToggleBusy
+                  ? "Salvando…"
+                  : lojaAberta
+                    ? "Loja Aberta"
+                    : "Loja Fechada"}
+              </span>
+            </button>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-3">
+            {[
+              {
+                label: "Vendas / Agendamentos Hoje",
+                value: String(
+                  orderStats.vendasHoje +
+                    appointments.filter((a) => {
+                      const d = String(a.createdAt || "").slice(0, 10);
+                      const today = new Date().toISOString().slice(0, 10);
+                      return d === today;
+                    }).length,
+                ),
+              },
+              {
+                label: "Faturamento do Mês",
+                value: new Intl.NumberFormat("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                }).format(orderStats.faturamentoMes || 0),
+              },
+              {
+                label: `Lucro Salvo dos Apps (~${APP_FEE_PCT}%)`,
+                value: new Intl.NumberFormat("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                }).format((orderStats.faturamentoMes || 0) * (APP_FEE_PCT / 100)),
+              },
+            ].map((card) => (
+              <div
+                key={card.label}
+                className="rounded-xl border border-zinc-200 bg-white px-3.5 py-3"
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-700">
+                  {card.label}
+                </p>
+                <p className="mt-1 text-[1.15rem] font-semibold tabular-nums tracking-tight text-zinc-950">
+                  {card.value}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {sites.length > 1 ? (
+            <div className={vt.tabsScroll}>
+              <div
+                role="tablist"
+                aria-label="Seus sites"
+                className="inline-flex min-w-max gap-2"
+              >
+                {sites.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={s.id === site.id}
+                    onClick={() => setSite(s)}
+                    className={`h-9 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition ${
+                      s.id === site.id
+                        ? "bg-zinc-950 text-white"
+                        : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                    }`}
+                  >
+                    {s.nome_empresa}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
 
-        {/* Plano Inteligente de Migração — escada −17% → −10% → −5% */}
-        <section className={`${vt.card} border-zinc-200/80`}>
-          <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-            Plano Inteligente de Migração · −17% → −10% → −5%
-          </p>
-          <h2 className="mt-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.25rem]">
-            Plano Inteligente de Migração: transformar clientes do iFood/99Food
-            em clientes fixos do seu site
-          </h2>
-          <ol className="mt-5 space-y-3.5 text-[14px] leading-relaxed text-zinc-600">
-            <li className="flex gap-3">
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
-                1
-              </span>
-              <span>
-                Mantenha iFood e 99Food ligados como{" "}
-                <strong className="font-medium text-zinc-900">
-                  captura de clientes novos
-                </strong>{" "}
-                — não desligue os apps.
-              </span>
-            </li>
-            <li className="flex gap-3">
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
-                2
-              </span>
-              <span>
-                Coloque o{" "}
-                <strong className="font-medium text-zinc-900">cartãozinho</strong>{" "}
-                em toda sacola e o link do site na bio do Instagram/WhatsApp —
-                o cliente pede direto no seu canal.
-              </span>
-            </li>
-            <li className="flex gap-3">
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
-                3
-              </span>
-              <span>
-                Nos meses 1–6, deixe a escada visível: cardápio a{" "}
-                <strong className="font-medium text-zinc-900">−17%</strong> vs
-                apps — você ainda fica com cerca de{" "}
-                <strong className="font-medium text-zinc-900">+10% líquido</strong>{" "}
-                (apps ~27% de comissão).
-              </span>
-            </li>
-            <li className="flex gap-3">
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
-                4
-              </span>
-              <span>
-                Depois de 6 meses, suba para{" "}
-                <strong className="font-medium text-zinc-900">−10%</strong> ou{" "}
-                <strong className="font-medium text-zinc-900">−5%</strong> eterno —
-                margem líquida sobe para cerca de{" "}
-                <strong className="font-medium text-zinc-900">
-                  +17% a +22%
-                </strong>
-                .
-              </span>
-            </li>
-          </ol>
-          <p className="mt-5 rounded-xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-500">
-            Dica: se a conversão cair, volte ao{" "}
-            <strong className="font-medium text-zinc-800">−17%</strong>{" "}
-            temporariamente. Aplique a escada em 1 clique no editor de Cardápio /
-            Produtos.
-          </p>
-          <button
-            type="button"
-            onClick={() => openStudio("catalogo")}
-            className={`mt-4 ${vt.btnGhost}`}
+        {!isActive && (
+          <div className={`${vt.card} mb-6 border-amber-200/80`}>
+            <p className="text-[13px] font-medium text-amber-700">
+              Domínio oficial
+            </p>
+            <h3 className="mt-1 text-lg font-semibold tracking-tight text-zinc-900">
+              Prévia pronta — ative o domínio .com.br
+            </h3>
+            <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
+              A ativação libera o endereço oficial, SSL e o plano mensal com 30
+              dias de trial.
+            </p>
+            <button
+              type="button"
+              disabled={stripeLoading}
+              onClick={() => void startStripeCheckout()}
+              className={`mt-4 ${vt.btnDark}`}
+            >
+              {stripeLoading ? (
+                <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+              ) : null}
+              Ativar domínio oficial
+            </button>
+            {stripeError && (
+              <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {stripeError}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="mb-5 overflow-x-auto">
+          <div
+            role="tablist"
+            aria-label="Áreas do painel"
+            className="inline-flex min-w-max gap-1.5 rounded-2xl border border-zinc-200 bg-zinc-50/90 p-1.5"
           >
-            Abrir editor de preços
-          </button>
-        </section>
-
-        {/* Clientes — reactivation via WhatsApp (no external CRM) */}
-        <section className="space-y-4">
-          <div>
-            <h2 className={vt.sectionTitle}>
-              <span className="inline-flex items-center gap-2">
-                <MessageCircle className="size-5" strokeWidth={1.5} aria-hidden />
-                Clientes
-              </span>
-            </h2>
-            <p className={`mt-1 ${vt.subtitle}`}>
-              Quem já agendou pela loja. Chame no WhatsApp com mensagem pronta de
-              recompra e desconto exclusivo no seu site.
-            </p>
+            {PAINEL_TABS.map((t) => {
+              const active = dashTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setDashTab(t.id)}
+                  className={`rounded-xl px-3.5 py-2.5 text-[12px] font-semibold transition sm:text-[13px] ${
+                    active
+                      ? "bg-zinc-950 text-white shadow-sm"
+                      : "text-zinc-700 hover:bg-white hover:text-zinc-950"
+                  }`}
+                >
+                  <span className="sm:hidden">{t.short}</span>
+                  <span className="hidden sm:inline">{t.label}</span>
+                </button>
+              );
+            })}
           </div>
-          {merchantClients.length === 0 ? (
-            <div className={vt.card}>
-              <p className="text-[14px] text-zinc-600">
-                Nenhum cliente com WhatsApp ainda. Assim que alguém agendar na
-                loja, o contato aparece aqui para reativação.
-              </p>
-            </div>
-          ) : (
-            <ul className="space-y-3">
-              {merchantClients.slice(0, 24).map((client) => (
-                <li key={client.whatsapp} className={vt.card}>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-zinc-900">
-                        {client.name}
-                      </p>
-                      <p className="mt-0.5 text-[13px] tabular-nums text-zinc-500">
-                        {client.whatsapp}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openRecompraWhatsApp(client)}
-                      className={vt.btnDark}
-                    >
-                      🔁 Chamar para Recompra no WhatsApp
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        </div>
 
-        {/* Agenda — appointments from storefront booking */}
-        <section className="space-y-4">
-          <div>
-            <h2 className={vt.sectionTitle}>
-              <span className="inline-flex items-center gap-2">
-                <CalendarClock className="size-5" strokeWidth={1.5} aria-hidden />
-                Central de Agendamentos
-              </span>
-            </h2>
-            <p className={`mt-1 ${vt.subtitle}`}>
-              Solicitações enviadas pela loja (serviços com hora marcada). Confirme
-              no WhatsApp do cliente — sem pré-pagamento obrigatório.
-            </p>
-          </div>
-          {appointments.length === 0 ? (
-            <div className={vt.card}>
-              <p className="text-[14px] text-zinc-600">
-                Nenhum agendamento recente. Quando um cliente confirmar horário na
-                loja, o registro aparece aqui.
-              </p>
-            </div>
-          ) : (
-            <ul className="space-y-3">
-              {appointments.slice(0, 12).map((appt) => {
-                const lista = appt.services
-                  .map((s) => (s.qty > 1 ? `${s.qty}× ${s.nome}` : s.nome))
-                  .join(", ");
-                return (
-                  <li key={appt.id} className={vt.card}>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-[15px] font-semibold text-zinc-900">
-                          {appt.customerName}
-                        </p>
-                        <p className="mt-0.5 text-[13px] text-zinc-500">
-                          {appt.dateLabel} às {appt.timeSlot}
-                          {" · "}
-                          <span className="tabular-nums">
-                            {appt.customerWhatsapp}
-                          </span>
-                        </p>
-                        <p className="mt-2 text-[13px] text-zinc-700">{lista}</p>
-                      </div>
-                      <div className="flex flex-col items-end gap-2">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-700">
-                          Aguardando
-                        </p>
-                        <p className="text-[14px] font-semibold tabular-nums text-zinc-900">
-                          {new Intl.NumberFormat("pt-BR", {
-                            style: "currency",
-                            currency: "BRL",
-                          }).format(appt.total)}
-                        </p>
+        {dashTab === "operacao" ? (
+          <div className="space-y-6">
+            {isLoja ? (
+              <PedidosEntregaPanel
+                siteId={site.id}
+                storeName={site.nome_empresa}
+                onStatsChange={setOrderStats}
+              />
+            ) : (
+              <div className={vt.card}>
+                <p className="text-[14px] font-medium text-zinc-800">
+                  Central de Pedidos fica ativa no modo Loja Completa. No Site
+                  Catálogo, use a agenda e o WhatsApp abaixo.
+                </p>
+              </div>
+            )}
+
+            <section className="space-y-4">
+              <div>
+                <h2 className={vt.sectionTitle}>
+                  <span className="inline-flex items-center gap-2">
+                    <CalendarClock className="size-5" strokeWidth={1.5} aria-hidden />
+                    Central de Agendamentos
+                  </span>
+                </h2>
+                <p className={`mt-1 ${vt.subtitle}`}>
+                  Solicitações enviadas pela loja (serviços com hora marcada). Confirme
+                  no WhatsApp do cliente — sem pré-pagamento obrigatório.
+                </p>
+              </div>
+              {appointments.length === 0 ? (
+                <div className={vt.card}>
+                  <p className="text-[14px] text-zinc-600">
+                    Nenhum agendamento recente. Quando um cliente confirmar horário na
+                    loja, o registro aparece aqui.
+                  </p>
+                </div>
+              ) : (
+                <ul className="space-y-3">
+                  {appointments.slice(0, 12).map((appt) => {
+                    const lista = appt.services
+                      .map((s) => (s.qty > 1 ? `${s.qty}× ${s.nome}` : s.nome))
+                      .join(", ");
+                    return (
+                      <li key={appt.id} className={vt.card}>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-[15px] font-semibold text-zinc-900">
+                              {appt.customerName}
+                            </p>
+                            <p className="mt-0.5 text-[13px] text-zinc-500">
+                              {appt.dateLabel} às {appt.timeSlot}
+                              {" · "}
+                              <span className="tabular-nums">
+                                {appt.customerWhatsapp}
+                              </span>
+                            </p>
+                            <p className="mt-2 text-[13px] text-zinc-700">{lista}</p>
+                          </div>
+                          <div className="flex flex-col items-end gap-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-700">
+                              Aguardando
+                            </p>
+                            <p className="text-[14px] font-semibold tabular-nums text-zinc-900">
+                              {new Intl.NumberFormat("pt-BR", {
+                                style: "currency",
+                                currency: "BRL",
+                              }).format(appt.total)}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openRecompraWhatsApp({
+                                  name: appt.customerName,
+                                  whatsapp: appt.customerWhatsapp,
+                                })
+                              }
+                              className={vt.btnGhost}
+                            >
+                              Confirmar no WhatsApp
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section className="space-y-4">
+              <div>
+                <h2 className={vt.sectionTitle}>
+                  <span className="inline-flex items-center gap-2">
+                    <MessageCircle className="size-5" strokeWidth={1.5} aria-hidden />
+                    Lista de Clientes & Recompra no WhatsApp
+                  </span>
+                </h2>
+                <p className={`mt-1 ${vt.subtitle}`}>
+                  Quem já agendou pela loja. Chame no WhatsApp com mensagem pronta de
+                  recompra e desconto exclusivo no seu site.
+                </p>
+              </div>
+              {merchantClients.length === 0 ? (
+                <div className={vt.card}>
+                  <p className="text-[14px] text-zinc-600">
+                    Nenhum cliente com WhatsApp ainda. Assim que alguém agendar na
+                    loja, o contato aparece aqui para reativação.
+                  </p>
+                </div>
+              ) : (
+                <ul className="space-y-3">
+                  {merchantClients.slice(0, 24).map((client) => (
+                    <li key={client.whatsapp} className={vt.card}>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[15px] font-semibold text-zinc-900">
+                            {client.name}
+                          </p>
+                          <p className="mt-0.5 text-[13px] tabular-nums text-zinc-500">
+                            {client.whatsapp}
+                          </p>
+                        </div>
                         <button
                           type="button"
-                          onClick={() =>
-                            openRecompraWhatsApp({
-                              name: appt.customerName,
-                              whatsapp: appt.customerWhatsapp,
-                            })
-                          }
-                          className={vt.btnGhost}
+                          onClick={() => openRecompraWhatsApp(client)}
+                          className={vt.btnDark}
                         >
                           🔁 Chamar para Recompra no WhatsApp
                         </button>
                       </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        {/* Middle: 2×2 actions */}
-        <section className="space-y-4">
-          <div>
-            <h2 className={vt.sectionTitle}>Ações rápidas</h2>
-            <p className={`mt-1 ${vt.subtitle}`}>
-              Edite catálogo, visual, pagamentos e local — alterações salvam ao vivo.
-            </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
-          <div className="grid grid-cols-1 items-stretch gap-4 min-[480px]:grid-cols-2">
-            {ACTION_TILES.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openStudio(item.tab)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      openStudio(item.tab);
-                    }
-                  }}
-                  className={`${vt.card} flex h-full min-h-[5.5rem] cursor-pointer items-center justify-between gap-4 text-left transition hover:border-zinc-300 active:scale-[0.99]`}
-                >
-                  <span className="rounded-2xl border border-zinc-200/70 bg-zinc-50/90 p-3 text-zinc-700 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-sm">
-                    <Icon className="size-5" strokeWidth={1.5} aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-[15px] font-semibold text-zinc-900">
-                      {item.title}
-                      {item.ajuda ? <AjudaTooltip texto={item.ajuda} /> : null}
-                    </span>
-                    <span className="mt-0.5 block text-[13px] text-zinc-500">
-                      {item.desc}
-                    </span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+        ) : null}
 
-          {content && site ? (
-            <div className={vt.card}>
-              <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
-                Marketing · Pixel & Analytics
-              </h3>
-              <p className={`mt-1 ${vt.subtitle}`}>
-                Opcional. Cole o Meta Pixel ID e/ou o GA4 Measurement ID da sua
-                conta. A vitrine dispara PageView, AddToCart, Purchase e Schedule
-                automaticamente.
+        {dashTab === "cardapio" ? (
+          <div className="space-y-6">
+            <section className={`${vt.card} border-zinc-200/80`}>
+              <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+                Plano Inteligente de Migração · −17% → −10% → −5%
               </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="block text-[13px] font-medium text-zinc-700">
-                  Meta Pixel ID
-                  <input
-                    type="text"
-                    value={metaPixelId}
-                    onChange={(e) => setMetaPixelId(e.target.value)}
-                    placeholder="Ex.: 123456789012345"
-                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                    autoComplete="off"
-                    inputMode="numeric"
-                  />
-                </label>
-                <label className="block text-[13px] font-medium text-zinc-700">
-                  GA4 Measurement ID
-                  <input
-                    type="text"
-                    value={ga4MeasurementId}
-                    onChange={(e) => setGa4MeasurementId(e.target.value)}
-                    placeholder="Ex.: G-XXXXXXXXXX"
-                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                    autoComplete="off"
-                  />
-                </label>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={marketingSaving}
-                  onClick={() => void saveMarketingTracking()}
-                  className={vt.btnDark}
-                >
-                  {marketingSaving ? (
-                    <Loader2
-                      className="size-4 animate-spin"
-                      strokeWidth={1.5}
-                      aria-hidden
-                    />
-                  ) : null}
-                  Salvar tracking
-                </button>
-              </div>
-              {marketingMsg ? (
-                <p className="mt-2 text-[12px] text-zinc-600">{marketingMsg}</p>
-              ) : null}
-            </div>
-          ) : null}
-
-          {isLoja && content && site && (
-            <div className={vt.card}>
-              <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
-                <WalletCards className="size-4" strokeWidth={1.5} aria-hidden />
-                Receba pedidos no Pix (direto na sua conta)
-                <AjudaTooltip texto={AJUDA.chavePixCarteira} />
-              </h3>
-              <p className={`mt-1 ${vt.subtitle}`}>
-                Cadastre sua chave Pix. No checkout o cliente vê o QR Code
-                (BR Code / EMV) e pode copiar o código — 0% de comissão da
-                MYN. Sem chave, os pedidos seguem pelo WhatsApp.
+              <h2 className="mt-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.25rem]">
+                Plano Inteligente de Migração: transformar clientes do iFood/99Food
+                em clientes fixos do seu site
+              </h2>
+              <ol className="mt-5 space-y-3.5 text-[14px] leading-relaxed text-zinc-600">
+                <li className="flex gap-3">
+                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
+                    1
+                  </span>
+                  <span>
+                    Mantenha iFood e 99Food ligados como{" "}
+                    <strong className="font-medium text-zinc-900">
+                      captura de clientes novos
+                    </strong>{" "}
+                    — não desligue os apps.
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
+                    2
+                  </span>
+                  <span>
+                    Coloque o{" "}
+                    <strong className="font-medium text-zinc-900">cartãozinho</strong>{" "}
+                    em toda sacola e o link do site na bio do Instagram/WhatsApp —
+                    o cliente pede direto no seu canal.
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
+                    3
+                  </span>
+                  <span>
+                    Nos meses 1–6, deixe a escada visível: cardápio a{" "}
+                    <strong className="font-medium text-zinc-900">−17%</strong> vs
+                    apps — você ainda fica com cerca de{" "}
+                    <strong className="font-medium text-zinc-900">+10% líquido</strong>{" "}
+                    (apps ~27% de comissão).
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
+                    4
+                  </span>
+                  <span>
+                    Depois de 6 meses, suba para{" "}
+                    <strong className="font-medium text-zinc-900">−10%</strong> ou{" "}
+                    <strong className="font-medium text-zinc-900">−5%</strong> eterno —
+                    margem líquida sobe para cerca de{" "}
+                    <strong className="font-medium text-zinc-900">
+                      +17% a +22%
+                    </strong>
+                    .
+                  </span>
+                </li>
+              </ol>
+              <p className="mt-5 rounded-xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-500">
+                Dica: se a conversão cair, volte ao{" "}
+                <strong className="font-medium text-zinc-800">−17%</strong>{" "}
+                temporariamente. Aplique a escada em 1 clique no editor de Cardápio /
+                Produtos.
               </p>
-              <p
-                className={`mt-4 inline-flex w-full items-start gap-2 rounded-2xl border px-4 py-3 text-[13px] leading-relaxed backdrop-blur-sm ${
-                  pixAtivo
-                    ? "border-emerald-200/70 bg-emerald-50/90 text-emerald-800"
-                    : "border-amber-200/70 bg-amber-50/90 text-amber-800"
-                }`}
+              <button
+                type="button"
+                onClick={() => openStudio("catalogo")}
+                className={`mt-4 ${vt.btnGhost}`}
               >
-                {pixAtivo ? (
-                  <Check className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-                ) : null}
-                {pixAtivo
-                  ? PIX_ATIVO_STATUS
-                  : "Status: cadastre sua chave Pix para ativar o recebimento"}
-              </p>
+                Abrir editor de preços
+              </button>
+            </section>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="block text-[13px] font-medium text-zinc-700">
-                  Tipo da chave
-                  <select
-                    value={pixTipo}
-                    onChange={(e) =>
-                      setPixTipo(e.target.value as PixTipoLoja | "")
-                    }
-                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                  >
-                    <option value="">Selecione</option>
-                    {PIX_TIPO_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block text-[13px] font-medium text-zinc-700">
-                  Chave Pix
-                  <input
-                    type="text"
-                    value={pixChave}
-                    onChange={(e) => setPixChave(e.target.value)}
-                    placeholder="CPF, e-mail, telefone ou aleatória"
-                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                    autoComplete="off"
-                  />
-                </label>
-                <label className="block text-[13px] font-medium text-zinc-700">
-                  Nome do titular
-                  <input
-                    type="text"
-                    value={pixTitularNome}
-                    onChange={(e) => setPixTitularNome(e.target.value)}
-                    placeholder="Como no extrato / banco"
-                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                    maxLength={120}
-                  />
-                </label>
-                <label className="block text-[13px] font-medium text-zinc-700">
-                  Cidade
-                  <input
-                    type="text"
-                    value={pixCidade}
-                    onChange={(e) => setPixCidade(e.target.value)}
-                    placeholder="Cidade do recebedor"
-                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                    maxLength={60}
-                  />
-                </label>
+            <section className="space-y-4">
+              <div>
+                <h2 className={vt.sectionTitle}>Edição Completa · Cardápio / Serviços</h2>
+                <p className={`mt-1 ${vt.subtitle}`}>
+                  Disponível / Esgotado hoje em 1 clique por item · IA Vision nas fotos.
+                </p>
               </div>
-
-              <div className="mt-4 flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-1 items-stretch gap-4 min-[480px]:grid-cols-2">
+                {ACTION_TILES.filter((t) => t.id === "catalogo" || t.id === "identidade").map(
+                  (item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => openStudio(item.tab)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openStudio(item.tab);
+                          }
+                        }}
+                        className={`${vt.card} flex h-full min-h-[5.5rem] cursor-pointer items-center justify-between gap-4 text-left transition hover:border-zinc-300 active:scale-[0.99]`}
+                      >
+                        <span className="rounded-2xl border border-zinc-200/70 bg-zinc-50/90 p-3 text-zinc-700 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-sm">
+                          <Icon className="size-5" strokeWidth={1.5} aria-hidden />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5 text-[15px] font-semibold text-zinc-900">
+                            {item.title}
+                            {item.ajuda ? <AjudaTooltip texto={item.ajuda} /> : null}
+                          </span>
+                          <span className="mt-0.5 block text-[13px] text-zinc-500">
+                            {item.desc}
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  },
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={pixSaving}
-                  onClick={() => void savePixDireto()}
+                  onClick={() => openStudio("fotos")}
+                  className={vt.btnGhost}
+                >
+                  <ImageIcon className="size-4" strokeWidth={1.5} aria-hidden />
+                  Fotos &amp; logo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openStudio("visual")}
                   className={vt.btnDark}
                 >
-                  {pixSaving ? (
-                    <Loader2
-                      className="size-4 animate-spin"
-                      strokeWidth={1.5}
-                      aria-hidden
-                    />
-                  ) : null}
-                  {pixAtivo ? "Atualizar chave Pix" : "Salvar chave Pix"}
+                  <Palette className="size-4" strokeWidth={1.5} aria-hidden />
+                  Edição Completa · Visual (Logo, Banner, Paleta, Fundos 4K)
                 </button>
+              </div>
+            </section>
+          </div>
+        ) : null}
+
+        {dashTab === "pagamentos" ? (
+          <div className="space-y-6">
+            {isLoja && content && site ? (
+              <div className={vt.card}>
+                <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
+                  <WalletCards className="size-4" strokeWidth={1.5} aria-hidden />
+                  Receba pedidos no Pix (direto na sua conta)
+                  <AjudaTooltip texto={AJUDA.chavePixCarteira} />
+                </h3>
+                <p className={`mt-1 ${vt.subtitle}`}>
+                  Cadastre sua chave Pix. No checkout o cliente vê o QR Code
+                  (BR Code / EMV) e pode copiar o código — 0% de comissão da
+                  MYN. Sem chave, os pedidos seguem pelo WhatsApp.
+                </p>
+                <p
+                  className={`mt-4 inline-flex w-full items-start gap-2 rounded-2xl border px-4 py-3 text-[13px] leading-relaxed backdrop-blur-sm ${
+                    pixAtivo
+                      ? "border-emerald-200/70 bg-emerald-50/90 text-emerald-800"
+                      : "border-amber-200/70 bg-amber-50/90 text-amber-800"
+                  }`}
+                >
+                  {pixAtivo ? (
+                    <Check className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+                  ) : null}
+                  {pixAtivo
+                    ? PIX_ATIVO_STATUS
+                    : "Status: cadastre sua chave Pix para ativar o recebimento"}
+                </p>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <label className="block text-[13px] font-medium text-zinc-700">
+                    Tipo da chave
+                    <select
+                      value={pixTipo}
+                      onChange={(e) =>
+                        setPixTipo(e.target.value as PixTipoLoja | "")
+                      }
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                    >
+                      <option value="">Selecione</option>
+                      {PIX_TIPO_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-[13px] font-medium text-zinc-700">
+                    Chave Pix
+                    <input
+                      type="text"
+                      value={pixChave}
+                      onChange={(e) => setPixChave(e.target.value)}
+                      placeholder="CPF, e-mail, telefone ou aleatória"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label className="block text-[13px] font-medium text-zinc-700">
+                    Nome do titular
+                    <input
+                      type="text"
+                      value={pixTitularNome}
+                      onChange={(e) => setPixTitularNome(e.target.value)}
+                      placeholder="Como no extrato / banco"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                      maxLength={120}
+                    />
+                  </label>
+                  <label className="block text-[13px] font-medium text-zinc-700">
+                    Cidade
+                    <input
+                      type="text"
+                      value={pixCidade}
+                      onChange={(e) => setPixCidade(e.target.value)}
+                      placeholder="Cidade do recebedor"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                      maxLength={60}
+                    />
+                  </label>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pixSaving}
+                    onClick={() => void savePixDireto()}
+                    className={vt.btnDark}
+                  >
+                    {pixSaving ? (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
+                    ) : null}
+                    {pixAtivo ? "Atualizar chave Pix" : "Salvar chave Pix"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openStudio("textos")}
+                    className={vt.btnGhost}
+                  >
+                    Editar dados do lojista no studio
+                  </button>
+                </div>
+                {pixMsg ? (
+                  <p className="mt-2 text-[12px] text-zinc-600">{pixMsg}</p>
+                ) : null}
+
+                {stripeConnectAvailable ? (
+                  <div className="mt-4 space-y-2 border-t border-zinc-100 pt-4">
+                    <h3 className="text-[15px] font-semibold text-zinc-900">
+                      Conexão Bancária · Stripe Connect Express (Brasil)
+                    </h3>
+                    <p
+                      className={`rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
+                        content.stripe_connect_enabled
+                          ? "bg-emerald-50 text-emerald-800"
+                          : content.stripe_account_id
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-zinc-50 text-zinc-600"
+                      }`}
+                    >
+                      {content.stripe_connect_enabled
+                        ? STRIPE_CONECTADO_STATUS
+                        : content.stripe_account_id
+                          ? "Status: onboarding Stripe em andamento"
+                          : "Status: conecte a conta bancária (cartão / split Uber)"}
+                    </p>
+                    <ConnectStripeButton
+                      siteId={site.id}
+                      email={content.lojista_email}
+                      businessName={
+                        content.lojista_razao_social || site.nome_empresa
+                      }
+                      cpfCnpj={content.lojista_cpf_cnpj}
+                      alreadyLinked={Boolean(content.stripe_account_id)}
+                      enabled={Boolean(content.stripe_connect_enabled)}
+                      onLinked={(accountId, enabled) => {
+                        setSite((prev) => {
+                          if (!prev) return prev;
+                          const nextContent = withContentDefaults(
+                            {
+                              ...prev.conteudo_json,
+                              stripe_account_id: accountId,
+                              stripe_connect_enabled: enabled,
+                              asaas_wallet_id: "",
+                            },
+                            { cidade: prev.cidade, estilo: prev.estilo },
+                          );
+                          const next = { ...prev, conteudo_json: nextContent };
+                          setSites((list) =>
+                            list.map((s) => (s.id === next.id ? next : s)),
+                          );
+                          return next;
+                        });
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div className={vt.card}>
+                <p className="text-[14px] font-medium text-zinc-800">
+                  Pix e Stripe Connect ficam disponíveis no modo Loja Completa.
+                </p>
                 <button
                   type="button"
                   onClick={() => openStudio("textos")}
-                  className={vt.btnGhost}
+                  className={`mt-3 ${vt.btnGhost}`}
                 >
-                  Editar dados do lojista no studio
+                  Abrir Conexão Bancária & Pix no studio
                 </button>
               </div>
-              {pixMsg ? (
-                <p className="mt-2 text-[12px] text-zinc-600">{pixMsg}</p>
-              ) : null}
+            )}
 
-              {stripeConnectAvailable ? (
-                <div className="mt-4 space-y-2 border-t border-zinc-100 pt-4">
-                  <p
-                    className={`rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
-                      content.stripe_connect_enabled
-                        ? "bg-emerald-50 text-emerald-800"
-                        : content.stripe_account_id
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-zinc-50 text-zinc-600"
-                    }`}
-                  >
-                    {content.stripe_connect_enabled
-                      ? STRIPE_CONECTADO_STATUS
-                      : content.stripe_account_id
-                        ? "Status: onboarding Stripe em andamento"
-                        : "Status: conecte a conta bancária (cartão / split Uber)"}
-                  </p>
-                  <ConnectStripeButton
-                    siteId={site.id}
-                    email={content.lojista_email}
-                    businessName={
-                      content.lojista_razao_social || site.nome_empresa
-                    }
-                    cpfCnpj={content.lojista_cpf_cnpj}
-                    alreadyLinked={Boolean(content.stripe_account_id)}
-                    enabled={Boolean(content.stripe_connect_enabled)}
-                    onLinked={(accountId, enabled) => {
-                      setSite((prev) => {
-                        if (!prev) return prev;
-                        const nextContent = withContentDefaults(
-                          {
-                            ...prev.conteudo_json,
-                            stripe_account_id: accountId,
-                            stripe_connect_enabled: enabled,
-                            asaas_wallet_id: "",
-                          },
-                          { cidade: prev.cidade, estilo: prev.estilo },
-                        );
-                        const next = { ...prev, conteudo_json: nextContent };
-                        setSites((list) =>
-                          list.map((s) => (s.id === next.id ? next : s)),
-                        );
-                        return next;
-                      });
-                    }}
-                  />
-                </div>
-              ) : null}
+            <div className="flex flex-wrap gap-2">
+              {ACTION_TILES.filter((t) => t.id === "pix" || t.id === "local").map(
+                (item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => openStudio(item.tab)}
+                      className={vt.btnGhost}
+                    >
+                      <Icon className="size-4" strokeWidth={1.5} aria-hidden />
+                      {item.title}
+                    </button>
+                  );
+                },
+              )}
+              <button
+                type="button"
+                onClick={() => openStudio("textos")}
+                className={vt.btnGhost}
+              >
+                <Clock3 className="size-4" strokeWidth={1.5} aria-hidden />
+                Horários
+              </button>
             </div>
-          )}
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => openStudio("fotos")}
-              className={vt.btnGhost}
-            >
-              <ImageIcon className="size-4" strokeWidth={1.5} aria-hidden />
-              Fotos &amp; logo
-            </button>
-            <button
-              type="button"
-              onClick={() => openStudio("textos")}
-              className={vt.btnGhost}
-            >
-              <Clock3 className="size-4" strokeWidth={1.5} aria-hidden />
-              Horários
-            </button>
-          </div>
-        </section>
-
-        {isLoja ? (
-          <>
-            <UberDirectSettingsPanel
-              siteId={site.id}
-              content={content}
-              storeName={site.nome_empresa}
-              onSaved={(uber) => {
-                setSite((prev) => {
-                  if (!prev) return prev;
-                  const modeResolved:
-                    | "uber_auto"
-                    | "own_delivery"
-                    | "both"
-                    | null =
-                    uber.delivery_mode === "uber_auto" ||
-                    uber.delivery_mode === "own_delivery" ||
-                    uber.delivery_mode === "both"
-                      ? uber.delivery_mode
-                      : null;
-                  const nextContent = withContentDefaults(
-                    {
-                      ...prev.conteudo_json,
+            {isLoja ? (
+              <UberDirectSettingsPanel
+                siteId={site.id}
+                content={content}
+                storeName={site.nome_empresa}
+                onSaved={(uber) => {
+                  setSite((prev) => {
+                    if (!prev) return prev;
+                    const modeResolved:
+                      | "uber_auto"
+                      | "own_delivery"
+                      | "both"
+                      | null =
+                      uber.delivery_mode === "uber_auto" ||
+                      uber.delivery_mode === "own_delivery" ||
+                      uber.delivery_mode === "both"
+                        ? uber.delivery_mode
+                        : null;
+                    const nextContent = withContentDefaults(
+                      {
+                        ...prev.conteudo_json,
+                        uber_direct_enabled: uber.uber_direct_enabled,
+                        uber_direct_mode: uber.uber_direct_mode,
+                        uber_pickup_address: uber.uber_pickup_address,
+                        uber_pickup_phone: uber.uber_pickup_phone,
+                        uber_pickup_name: uber.uber_pickup_name,
+                        delivery_mode: modeResolved || "",
+                        own_delivery_fee_type:
+                          uber.own_delivery_fee_type || "fixed",
+                        own_delivery_fixed_fee: uber.own_delivery_fixed_fee || 0,
+                        own_delivery_estimated_minutes:
+                          uber.own_delivery_estimated_minutes || 40,
+                        own_delivery_enabled:
+                          uber.own_delivery_enabled !== false,
+                        pickup_enabled: uber.pickup_enabled !== false,
+                        own_delivery_free_threshold:
+                          uber.own_delivery_free_threshold || 6000,
+                        own_delivery_eta_min: uber.own_delivery_eta_min || 30,
+                        own_delivery_eta_max: uber.own_delivery_eta_max || 45,
+                        lalamove_enabled: false,
+                        lalamove_api_key: "",
+                        lalamove_api_secret: "",
+                        lalamove_market: "BR_SAO",
+                        lalamove_configured: false,
+                        uber_customer_id: "",
+                        uber_client_id: "",
+                        uber_client_secret: "",
+                      },
+                      { cidade: prev.cidade, estilo: prev.estilo },
+                    );
+                    const next: typeof prev = {
+                      ...prev,
+                      conteudo_json: nextContent,
                       uber_direct_enabled: uber.uber_direct_enabled,
                       uber_direct_mode: uber.uber_direct_mode,
                       uber_pickup_address: uber.uber_pickup_address,
                       uber_pickup_phone: uber.uber_pickup_phone,
                       uber_pickup_name: uber.uber_pickup_name,
-                      delivery_mode: modeResolved || "",
+                      delivery_mode: modeResolved,
                       own_delivery_fee_type:
                         uber.own_delivery_fee_type || "fixed",
                       own_delivery_fixed_fee: uber.own_delivery_fixed_fee || 0,
                       own_delivery_estimated_minutes:
                         uber.own_delivery_estimated_minutes || 40,
-                      own_delivery_enabled:
-                        uber.own_delivery_enabled !== false,
+                      own_delivery_enabled: uber.own_delivery_enabled !== false,
                       pickup_enabled: uber.pickup_enabled !== false,
                       own_delivery_free_threshold:
                         uber.own_delivery_free_threshold || 6000,
                       own_delivery_eta_min: uber.own_delivery_eta_min || 30,
                       own_delivery_eta_max: uber.own_delivery_eta_max || 45,
                       lalamove_enabled: false,
-                      lalamove_api_key: "",
-                      lalamove_api_secret: "",
                       lalamove_market: "BR_SAO",
-                      lalamove_configured: false,
-                      uber_customer_id: "",
-                      uber_client_id: "",
-                      uber_client_secret: "",
-                    },
-                    { cidade: prev.cidade, estilo: prev.estilo },
-                  );
-                  const next: typeof prev = {
-                    ...prev,
-                    conteudo_json: nextContent,
-                    uber_direct_enabled: uber.uber_direct_enabled,
-                    uber_direct_mode: uber.uber_direct_mode,
-                    uber_pickup_address: uber.uber_pickup_address,
-                    uber_pickup_phone: uber.uber_pickup_phone,
-                    uber_pickup_name: uber.uber_pickup_name,
-                    delivery_mode: modeResolved,
-                    own_delivery_fee_type:
-                      uber.own_delivery_fee_type || "fixed",
-                    own_delivery_fixed_fee: uber.own_delivery_fixed_fee || 0,
-                    own_delivery_estimated_minutes:
-                      uber.own_delivery_estimated_minutes || 40,
-                    own_delivery_enabled: uber.own_delivery_enabled !== false,
-                    pickup_enabled: uber.pickup_enabled !== false,
-                    own_delivery_free_threshold:
-                      uber.own_delivery_free_threshold || 6000,
-                    own_delivery_eta_min: uber.own_delivery_eta_min || 30,
-                    own_delivery_eta_max: uber.own_delivery_eta_max || 45,
-                    lalamove_enabled: false,
-                    lalamove_market: "BR_SAO",
-                  };
-                  setSites((list) =>
-                    list.map((s) => (s.id === next.id ? next : s)),
-                  );
-                  return next;
-                });
-              }}
-            />
-            <PedidosEntregaPanel siteId={site.id} />
-          </>
+                    };
+                    setSites((list) =>
+                      list.map((s) => (s.id === next.id ? next : s)),
+                    );
+                    return next;
+                  });
+                }}
+              />
+            ) : null}
+          </div>
         ) : null}
 
-        {/* Google da cidade — discreet, always-on notice */}
-        <section className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 px-5 py-4 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-sm sm:px-6">
-          <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
-            Sua loja no Google
-          </p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-600">
-            Sua loja aparecendo nas buscas do Google da sua cidade (Grátis) —
-            nome, cidade, telefone e cardápio já vão automaticamente.
-          </p>
-          {isActive && isOwnedComBrDomain(current.dominio) ? (
-            <div className="mt-3 border-t border-zinc-200/80 pt-3">
-              <p className="text-[12px] font-medium text-zinc-700">
-                Ferramenta do Google · domínio .com.br
+        {dashTab === "marketing" ? (
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 px-5 py-4 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-sm sm:px-6">
+              <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
+                Sua loja no Google (SEO Grátis)
               </p>
-              <ol className="mt-2 list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-zinc-500">
-                <li>
-                  Abra a{" "}
-                  <a
-                    href="https://search.google.com/search-console"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-2 hover:text-zinc-800"
-                  >
-                    ferramenta do Google
-                  </a>{" "}
-                  e adicione o site{" "}
-                  <span className="font-mono text-zinc-700">
-                    {current.dominio}
-                  </span>
-                  .
-                </li>
-                <li>Confirme a propriedade no Registro.br ou no site.</li>
-                <li>
-                  Envie o mapa do site{" "}
-                  <span className="font-mono text-zinc-700">/sitemap.xml</span>{" "}
-                  do domínio da plataforma.
-                </li>
-              </ol>
-            </div>
-          ) : null}
-        </section>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-600">
+                Sua loja aparecendo nas buscas do Google da sua cidade (Grátis) —
+                nome, cidade, telefone e cardápio já vão automaticamente.
+              </p>
+              {isActive && isOwnedComBrDomain(current.dominio) ? (
+                <div className="mt-3 border-t border-zinc-200/80 pt-3">
+                  <p className="text-[12px] font-medium text-zinc-700">
+                    Ferramenta do Google · domínio .com.br
+                  </p>
+                  <ol className="mt-2 list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-zinc-500">
+                    <li>
+                      Abra a{" "}
+                      <a
+                        href="https://search.google.com/search-console"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-2 hover:text-zinc-800"
+                      >
+                        ferramenta do Google
+                      </a>{" "}
+                      e adicione o site{" "}
+                      <span className="font-mono text-zinc-700">
+                        {current.dominio}
+                      </span>
+                      .
+                    </li>
+                    <li>Confirme a propriedade no Registro.br ou no site.</li>
+                    <li>
+                      Envie o mapa do site{" "}
+                      <span className="font-mono text-zinc-700">/sitemap.xml</span>{" "}
+                      do domínio da plataforma.
+                    </li>
+                  </ol>
+                </div>
+              ) : null}
+            </section>
 
-        {/* Base: assinatura / domínio */}
-        <section className={vt.card}>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className={`flex items-center gap-2 ${vt.sectionTitle}`}>
-                Assinatura &amp; Domínio
-                <AjudaTooltip texto={AJUDA.dominioComBr} />
-              </h2>
-              <p className="mt-3 flex items-center gap-2 text-sm text-zinc-600">
-                <CalendarClock className="size-4 text-zinc-400" strokeWidth={1.5} aria-hidden />
-                Próxima cobrança de R$ 70:{" "}
-                <strong className="font-medium tabular-nums text-zinc-900">
-                  {formatDateBR(content.assinatura_proxima_cobranca)}
-                </strong>
-              </p>
-              <p className="mt-1 text-[13px] text-zinc-500">
-                Status:{" "}
-                {content.assinatura_status || (isActive ? "ativa" : "pendente")} ·
-                Domínio{" "}
-                {content.dominio_status || (isActive ? "ativo" : "pendente")} · SSL{" "}
-                <AjudaTooltip texto={AJUDA.sslSeguranca} />
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                setPortalMsg(
-                  "Portal de assinatura Stripe em breve. Por enquanto este botão é um stub.",
-                )
-              }
-              className={vt.btnGhost}
-            >
-              Gerenciar / Cancelar
-            </button>
+            {content && site ? (
+              <div className={vt.card}>
+                <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
+                  Marketing · Meta Pixel & Google Analytics (GA4)
+                </h3>
+                <p className={`mt-1 ${vt.subtitle}`}>
+                  Opcional. Cole o Meta Pixel ID e/ou o GA4 Measurement ID da sua
+                  conta. A vitrine dispara PageView, AddToCart, Purchase e Schedule
+                  automaticamente.
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <label className="block text-[13px] font-medium text-zinc-700">
+                    Meta Pixel ID
+                    <input
+                      type="text"
+                      value={metaPixelId}
+                      onChange={(e) => setMetaPixelId(e.target.value)}
+                      placeholder="Ex.: 123456789012345"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                      autoComplete="off"
+                      inputMode="numeric"
+                    />
+                  </label>
+                  <label className="block text-[13px] font-medium text-zinc-700">
+                    GA4 Measurement ID
+                    <input
+                      type="text"
+                      value={ga4MeasurementId}
+                      onChange={(e) => setGa4MeasurementId(e.target.value)}
+                      placeholder="Ex.: G-XXXXXXXXXX"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                      autoComplete="off"
+                    />
+                  </label>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={marketingSaving}
+                    onClick={() => void saveMarketingTracking()}
+                    className={vt.btnDark}
+                  >
+                    {marketingSaving ? (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
+                    ) : null}
+                    Salvar tracking
+                  </button>
+                </div>
+                {marketingMsg ? (
+                  <p className="mt-2 text-[12px] text-zinc-600">{marketingMsg}</p>
+                ) : null}
+              </div>
+            ) : null}
+
+            <section className={vt.card}>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className={`flex items-center gap-2 ${vt.sectionTitle}`}>
+                    Assinatura &amp; Domínio
+                    <AjudaTooltip texto={AJUDA.dominioComBr} />
+                  </h2>
+                  <p className="mt-3 flex items-center gap-2 text-sm text-zinc-600">
+                    <CalendarClock className="size-4 text-zinc-400" strokeWidth={1.5} aria-hidden />
+                    Próxima cobrança de R$ 70:{" "}
+                    <strong className="font-medium tabular-nums text-zinc-900">
+                      {formatDateBR(content.assinatura_proxima_cobranca)}
+                    </strong>
+                  </p>
+                  <p className="mt-1 text-[13px] text-zinc-500">
+                    Status:{" "}
+                    {content.assinatura_status || (isActive ? "ativa" : "pendente")} ·
+                    Domínio{" "}
+                    {content.dominio_status || (isActive ? "ativo" : "pendente")} · SSL{" "}
+                    <AjudaTooltip texto={AJUDA.sslSeguranca} />
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPortalMsg(
+                      "Portal de assinatura Stripe em breve. Por enquanto este botão é um stub.",
+                    )
+                  }
+                  className={vt.btnGhost}
+                >
+                  Gerenciar / Cancelar
+                </button>
+              </div>
+              {portalMsg && (
+                <p className="mt-4 rounded-xl bg-[#F5F5F7] px-3 py-2 text-sm text-zinc-500">
+                  {portalMsg}
+                </p>
+              )}
+              <div className={`mt-6 ${vt.tableWrap}`}>
+                <table className="min-w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-zinc-200 text-[12px] font-medium text-zinc-500">
+                      <th className="px-4 py-3 text-left">Item</th>
+                      <th className="px-4 py-3 text-right">Valor</th>
+                      <th className="px-4 py-3 text-left">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="text-zinc-900">
+                    <tr className="border-b border-zinc-100">
+                      <td className="px-4 py-3.5 text-left">Plano mensal</td>
+                      <td className="px-4 py-3.5 text-right tabular-nums">R$ 70,00</td>
+                      <td className="px-4 py-3.5 text-left">{planLabel}</td>
+                    </tr>
+                    <tr className="border-b border-zinc-100">
+                      <td className="px-4 py-3.5 text-left">Domínio .com.br</td>
+                      <td className="px-4 py-3.5 text-right font-mono text-[13px]">
+                        {publicLabel}
+                      </td>
+                      <td className="px-4 py-3.5 text-left">
+                        {content.dominio_status || (isActive ? "ativo" : "pendente")}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-4 py-3.5 text-left">SSL</td>
+                      <td className="px-4 py-3.5 text-right">Incluso</td>
+                      <td className="px-4 py-3.5 text-left">
+                        {isActive ? "ativo" : "na prévia"}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
-          {portalMsg && (
-            <p className="mt-4 rounded-xl bg-[#F5F5F7] px-3 py-2 text-sm text-zinc-500">
-              {portalMsg}
-            </p>
-          )}
-          <div className={`mt-6 ${vt.tableWrap}`}>
-            <table className="min-w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-zinc-200 text-[12px] font-medium text-zinc-500">
-                  <th className="px-4 py-3 text-left">Item</th>
-                  <th className="px-4 py-3 text-right">Valor</th>
-                  <th className="px-4 py-3 text-left">Status</th>
-                </tr>
-              </thead>
-              <tbody className="text-zinc-900">
-                <tr className="border-b border-zinc-100">
-                  <td className="px-4 py-3.5 text-left">Plano mensal</td>
-                  <td className="px-4 py-3.5 text-right tabular-nums">R$ 70,00</td>
-                  <td className="px-4 py-3.5 text-left">{planLabel}</td>
-                </tr>
-                <tr className="border-b border-zinc-100">
-                  <td className="px-4 py-3.5 text-left">Domínio .com.br</td>
-                  <td className="px-4 py-3.5 text-right font-mono text-[13px]">
-                    {publicLabel}
-                  </td>
-                  <td className="px-4 py-3.5 text-left">
-                    {content.dominio_status || (isActive ? "ativo" : "pendente")}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-3.5 text-left">SSL</td>
-                  <td className="px-4 py-3.5 text-right">Incluso</td>
-                  <td className="px-4 py-3.5 text-left">
-                    {isActive ? "ativo" : "na prévia"}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+        ) : null}
       </main>
+
 
       <PersonalizarVisual
         site={site}

@@ -429,6 +429,8 @@ export type ManualCatalogDraft = {
   preco: string;
   categoria: string;
   descricao: string;
+  /** Soft-hide / sold-out today */
+  pausado?: boolean;
   /** Local object URL for UI preview only */
   imagemPreviewUrl?: string;
   /** Optional attached File (client-side only; not JSON-serialized) */
@@ -447,6 +449,7 @@ export function draftsToCatalog(
       preco: parsePriceInput(d.preco),
       categoria: d.categoria.trim() || "Geral",
       destaque: i < 2,
+      ...(d.pausado ? { pausado: true } : {}),
     }));
 }
 
