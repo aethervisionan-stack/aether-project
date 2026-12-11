@@ -13,6 +13,93 @@ import {
 } from "@/lib/voice-announcer";
 
 export const GERENTE_ASK_EVENT = "myn-gerente-ask";
+const MIC_EVENT = "myn-gerente-mic";
+const MIC_STATE_EVENT = "myn-gerente-mic-state";
+
+type MicState = {
+  listening: boolean;
+  heard: string;
+  busy: boolean;
+  micReady: boolean;
+};
+
+export function LiveTalkButton({ size = "bar" }: { size?: "bar" | "panel" }) {
+  const [state, setState] = useState<MicState>({
+    listening: false,
+    heard: "",
+    busy: false,
+    micReady: true,
+  });
+  const holding = useRef(false);
+  const pressAt = useRef(0);
+
+  useEffect(() => {
+    const onState = (event: Event) => {
+      const detail = (event as CustomEvent<MicState>).detail;
+      if (detail) setState(detail);
+    };
+    window.addEventListener(MIC_STATE_EVENT, onState);
+    return () => window.removeEventListener(MIC_STATE_EVENT, onState);
+  }, []);
+
+  function send(action: "down" | "up") {
+    window.dispatchEvent(new CustomEvent(MIC_EVENT, { detail: action }));
+  }
+
+  const tone = state.listening
+    ? "bg-red-600 text-white"
+    : state.busy
+      ? "bg-sky-600 text-white"
+      : "bg-emerald-600 text-white";
+  const title = state.listening
+    ? "Ouvindo você"
+    : state.busy
+      ? "Gerente respondendo"
+      : "Falar ao vivo";
+  const detail = state.listening
+    ? state.heard || "Pode falar"
+    : state.micReady
+      ? "Toque ou segure"
+      : "Digite a pergunta";
+
+  return (
+    <button
+      type="button"
+      onPointerDown={(event) => {
+        event.preventDefault();
+        holding.current = true;
+        pressAt.current = Date.now();
+        send("down");
+      }}
+      onPointerUp={() => {
+        if (!holding.current) return;
+        holding.current = false;
+        if (Date.now() - pressAt.current > 400) send("up");
+      }}
+      onPointerLeave={() => {
+        if (!holding.current) return;
+        holding.current = false;
+        if (Date.now() - pressAt.current > 400) send("up");
+      }}
+      className={`inline-flex touch-none items-center gap-2 font-semibold shadow-[0_10px_24px_-16px_rgba(0,0,0,0.45)] ${tone} ${
+        state.listening ? "animate-pulse" : ""
+      } ${
+        size === "panel"
+          ? "min-h-14 w-full justify-center rounded-2xl px-4 text-[15px]"
+          : "h-11 max-w-full rounded-full px-4 text-[13px]"
+      }`}
+      aria-pressed={state.listening}
+    >
+      <Mic className={size === "panel" ? "size-5 shrink-0" : "size-4 shrink-0"} aria-hidden />
+      <span className="min-w-0 text-left">
+        <span className="block truncate leading-tight">{title}</span>
+        <span className={`block truncate font-medium leading-tight ${size === "panel" ? "text-[12px] text-white/85" : "text-[11px] text-white/80"}`}>
+          {detail}
+        </span>
+      </span>
+    </button>
+  );
+}
 
 export function askStoreManager(question: string): void {
   if (typeof window === "undefined") return;
@@ -65,6 +152,7 @@ export function ManagerVoiceBar() {
   return (
     <div className="border-b border-zinc-200 bg-white/90">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-4 py-2.5 lg:px-6">
+        <LiveTalkButton />
         <button
           type="button"
           onClick={() => setManagerVoiceEnabled(!enabled)}
@@ -253,12 +341,13 @@ export function MerchantVoiceAssistant({
   }
 
   function pressMic() {
-    holdingMic.current = true;
-    pressAt.current = Date.now();
     if (listening) {
+      holdingMic.current = false;
       stopListen();
       return;
     }
+    holdingMic.current = true;
+    pressAt.current = Date.now();
     beginListen();
   }
 
@@ -269,8 +358,32 @@ export function MerchantVoiceAssistant({
     if (held > 400) stopListen();
   }
 
+  const pressRef = useRef(pressMic);
+  const releaseRef = useRef(releaseMic);
+  pressRef.current = pressMic;
+  releaseRef.current = releaseMic;
+
   useEffect(() => {
     setMicReady(Boolean(speechCtor()));
+  }, []);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent(MIC_STATE_EVENT, {
+        detail: { listening, heard, busy, micReady },
+      }),
+    );
+  }, [listening, heard, busy, micReady]);
+
+  useEffect(() => {
+    const onMic = (event: Event) => {
+      const action = String((event as CustomEvent<string>).detail || "");
+      setOpen(true);
+      if (action === "down") pressRef.current();
+      if (action === "up") releaseRef.current();
+    };
+    window.addEventListener(MIC_EVENT, onMic);
+    return () => window.removeEventListener(MIC_EVENT, onMic);
   }, []);
 
   const askRef = useRef(ask);
@@ -290,7 +403,7 @@ export function MerchantVoiceAssistant({
   return (
     <>
       {open ? (
-        <section className="fixed right-3 z-[46] flex max-h-[min(52vh,28rem)] w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl bottom-[calc(9rem+env(safe-area-inset-bottom))] lg:bottom-44 lg:right-6">
+        <section className="fixed right-3 z-[46] flex max-h-[min(46vh,26rem)] w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl bottom-[calc(14rem+env(safe-area-inset-bottom))] lg:bottom-[18rem] lg:right-6">
           <header className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
@@ -351,20 +464,10 @@ export function MerchantVoiceAssistant({
             ) : null}
           </div>
           <div className="px-3 pb-2">
-            <button
-              type="button"
-              onPointerDown={pressMic}
-              onPointerUp={releaseMic}
-              onPointerLeave={releaseMic}
-              className={`flex min-h-12 w-full items-center justify-center rounded-full px-4 text-[14px] font-semibold ${
-                listening ? "animate-pulse bg-red-500 text-white" : "bg-white text-zinc-950"
-              }`}
-            >
-              {listening ? "Ouvindo você..." : "🎙️ Segurar ou Clicar para Falar"}
-            </button>
+            <LiveTalkButton size="panel" />
             <p className="mt-1 text-center text-[11px] text-white/55">
               {micReady
-                ? "Clique e fale, ou segure o botão. A resposta sai em voz alta."
+                ? "Verde para falar. Fica vermelho enquanto ouve e azul enquanto responde."
                 : "Este navegador não liberou o microfone. Digite a pergunta abaixo."}
             </p>
           </div>
@@ -383,16 +486,6 @@ export function MerchantVoiceAssistant({
               void ask(input);
             }}
           >
-            <button
-              type="button"
-              onClick={() => (listening ? stopListen() : beginListen())}
-              className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/15 ${
-                listening ? "bg-red-500 text-white" : "bg-white/10 text-white"
-              }`}
-              aria-label="Falar com a IA"
-            >
-              <Mic className="size-4" />
-            </button>
             <input
               value={input}
               onChange={(event) => setInput(event.target.value)}

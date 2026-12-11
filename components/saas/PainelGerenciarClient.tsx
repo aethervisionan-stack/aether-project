@@ -29,6 +29,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ManagerVoiceBar,
   MerchantVoiceAssistant,
+  LiveTalkButton,
 } from "@/components/MerchantVoiceAssistant";
 import { GerenteVozGuide } from "@/components/saas/GerenteVozGuide";
 import { DesempenhoFaturamento } from "@/components/saas/DesempenhoFaturamento";
@@ -2415,7 +2416,9 @@ export function PainelGerenciarClient() {
       </div>
 
       <div className="fixed inset-x-0 z-[45] px-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:bottom-5 lg:right-6 lg:w-60 lg:px-0">
-        <div className="mx-auto grid max-w-lg grid-cols-2 gap-2 lg:mx-0 lg:max-w-none lg:grid-cols-1">
+        <div className="mx-auto grid max-w-lg grid-cols-1 gap-2 lg:mx-0 lg:max-w-none">
+          <LiveTalkButton size="panel" />
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
           <button
             type="button"
             aria-label="Editar site: cores, textos e cardápio"
@@ -2460,6 +2463,7 @@ export function PainelGerenciarClient() {
               </span>
             </span>
           </button>
+          </div>
         </div>
       </div>
       <PersonalizarVisual
