@@ -8,9 +8,15 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { compressImageFile } from "@/lib/saas/compress-image";
+import {
+  OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS,
+  OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS,
+  PRECO_MENSAL_CENTAVOS,
+} from "@/lib/saas/afiliados";
+import { sanitizeDomainSlug } from "@/lib/saas/domain";
 import {
   analyzeProductPhotoSafe,
   IA_ANALISANDO_LABEL,
@@ -1561,8 +1567,12 @@ type DemoStudioProps = {
   nicheLabel: string;
   state: DemoStudioState;
   onChange: (next: DemoStudioState) => void;
+  /** @deprecated kept for callers — publish is now inline (plans + Stripe). */
   createAccountHref?: string;
+  cidade?: string;
 };
+
+type DemoPublishPhase = "edit" | "plans" | "checkout";
 
 export function DemoLiveStudio({
   open,
@@ -1571,11 +1581,20 @@ export function DemoLiveStudio({
   nicheLabel,
   state,
   onChange,
-  createAccountHref = "/#criar",
+  createAccountHref: _createAccountHref = "/#criar",
+  cidade = "Brasil",
 }: DemoStudioProps) {
+  void _createAccountHref;
   const [tab, setTab] = useState<StudioTab>("identidade");
+  const [publishPhase, setPublishPhase] = useState<DemoPublishPhase>("edit");
+  const [selectedPlan, setSelectedPlan] = useState<1 | 2 | null>(null);
+  const [checkoutEmail, setCheckoutEmail] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const bannerRef = useRef<HTMLInputElement>(null);
   const logoRef = useRef<HTMLInputElement>(null);
+  const monthlyReais = Math.round(PRECO_MENSAL_CENTAVOS / 100);
   const bannerSuggestions = useMemo(() => {
     const pack = getNichePhotoPack(nicho);
     const urls = [
@@ -1597,6 +1616,16 @@ export function DemoLiveStudio({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, nicho]);
+
+  useEffect(() => {
+    if (!open) {
+      setPublishPhase("edit");
+      setSelectedPlan(null);
+      setPublishError(null);
+      setPublishBusy(false);
+      setTermsAccepted(false);
+    }
+  }, [open]);
 
   if (!open) return null;
 
@@ -1627,6 +1656,132 @@ export function DemoLiveStudio({
     });
   }
 
+  function closeStudio() {
+    setPublishPhase("edit");
+    setSelectedPlan(null);
+    setPublishError(null);
+    onOpenChange(false);
+  }
+
+  async function runInlineCheckout() {
+    if (!selectedPlan) {
+      setPublishError("Escolha o Plano 1 ou o Plano 2 para continuar.");
+      return;
+    }
+    if (!termsAccepted) {
+      setPublishError(
+        "Aceite os Termos de Uso e a Política de Privacidade para continuar.",
+      );
+      return;
+    }
+    const email = checkoutEmail.trim().toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setPublishError("Informe um e-mail válido para o checkout seguro.");
+      return;
+    }
+    const nome = String(state.storeName || "").trim();
+    if (!nome) {
+      setPublishError("Informe o nome da loja na aba Identidade.");
+      return;
+    }
+
+    setPublishBusy(true);
+    setPublishError(null);
+    try {
+      try {
+        localStorage.setItem(
+          `${DEMO_STORAGE_KEY}:${nicho}`,
+          JSON.stringify(state),
+        );
+      } catch {
+        /* ignore */
+      }
+
+      const domainType = selectedPlan === 2 ? "paid" : "free";
+      const tipoDominio =
+        selectedPlan === 2 ? "dominio_proprio" : "subdominio_gratis";
+      const slug =
+        sanitizeDomainSlug(nome) ||
+        sanitizeDomainSlug(nicho) ||
+        `loja${Date.now().toString(36).slice(-4)}`;
+
+      const form = new FormData();
+      form.set("nomeEmpresa", nome);
+      form.set("whatsapp", String(state.whatsapp || "").replace(/\D+/g, ""));
+      form.set("cidade", String(cidade || "Brasil").trim() || "Brasil");
+      form.set("dominio", slug);
+      form.set("tipo_dominio", tipoDominio);
+      form.set("modoPrincipal", "loja");
+      form.set("descricao", String(state.slogan || "").trim());
+      form.set("corPrimaria", String(state.brandColor || "#18181B"));
+      form.set("lojista_email", email);
+      form.set(
+        "catalogoManual",
+        JSON.stringify(
+          (state.items || []).map((item) => ({
+            nome: item.label,
+            descricao: item.descricao,
+            preco: String(item.preco ?? ""),
+            categoria: item.categoria || "Geral",
+          })),
+        ),
+      );
+      const banner = String(state.bannerPreview || "").trim();
+      if (banner && !banner.startsWith("blob:")) {
+        form.set("hero_photo_url", banner);
+      }
+
+      const genRes = await fetch("/api/generate-site", {
+        method: "POST",
+        body: form,
+      });
+      const genData = (await genRes.json()) as {
+        id?: string;
+        error?: string;
+      };
+      if (!genRes.ok || !genData.id) {
+        throw new Error(
+          genData.error ||
+            "Não foi possível criar a loja agora. Tente de novo.",
+        );
+      }
+
+      const payRes = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId: genData.id,
+          dominio: slug,
+          nomeEmpresa: nome,
+          emailCliente: email,
+          domainType,
+          tipo_dominio: tipoDominio,
+          acceptedTerms: true,
+        }),
+      });
+      const payData = (await payRes.json()) as {
+        url?: string;
+        error?: string;
+        message?: string;
+      };
+      if (!payRes.ok || !payData.url) {
+        throw new Error(
+          payData.message ||
+            payData.error ||
+            "Não foi possível abrir o checkout. Tente de novo.",
+        );
+      }
+      window.location.href = payData.url;
+    } catch (err) {
+      setPublishError(
+        err instanceof Error
+          ? err.message
+          : "Falha ao iniciar o pagamento. Tente novamente.",
+      );
+      setPublishBusy(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-[80] flex justify-end"
@@ -1638,7 +1793,7 @@ export function DemoLiveStudio({
         type="button"
         aria-label="Fechar"
         className="absolute inset-0 bg-black/45 backdrop-blur-[3px]"
-        onClick={() => onOpenChange(false)}
+        onClick={closeStudio}
       />
       <aside className="relative flex h-full w-full max-w-lg flex-col bg-white text-[#0a0a0a] shadow-2xl [color-scheme:light]">
         <div className="flex items-center justify-between border-b border-zinc-200/80 px-5 py-3.5">
@@ -1647,39 +1802,198 @@ export function DemoLiveStudio({
               Demo ao vivo · {nicheLabel}
             </p>
             <h2 className="text-[16px] font-semibold text-[#0a0a0a]">
-              Personalizar Minha Loja Agora
+              {publishPhase === "plans"
+                ? "Escolha seu plano"
+                : publishPhase === "checkout"
+                  ? "Checkout seguro"
+                  : "Personalizar Minha Loja Agora"}
             </h2>
           </div>
           <button
             type="button"
-            onClick={() => onOpenChange(false)}
+            onClick={closeStudio}
             className="inline-flex size-9 items-center justify-center rounded-xl text-zinc-700 hover:bg-zinc-100"
           >
             <X className="size-4" aria-hidden />
           </button>
         </div>
 
-        <div className="flex gap-1 overflow-x-auto border-b border-zinc-100 px-3 py-2">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                tab === t.id
-                  ? "bg-zinc-900 text-white"
-                  : "bg-zinc-100 text-zinc-800"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        {publishPhase === "edit" ? (
+          <div className="flex gap-1 overflow-x-auto border-b border-zinc-100 px-3 py-2">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  tab === t.id
+                    ? "bg-zinc-900 text-white"
+                    : "bg-zinc-100 text-zinc-800"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-[#0a0a0a]">
+          {publishPhase === "plans" ? (
+            <div className="space-y-4">
+              <p className="text-[13px] font-medium leading-relaxed text-zinc-800">
+                Escolha o plano aqui mesmo. Em seguida abrimos o checkout
+                seguro da Stripe sem sair desta tela.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPlan(1);
+                  setPublishPhase("checkout");
+                  setPublishError(null);
+                }}
+                className={`w-full rounded-2xl border-2 p-4 text-left transition ${
+                  selectedPlan === 1
+                    ? "border-zinc-950 bg-zinc-50"
+                    : "border-zinc-300 bg-white hover:border-zinc-500"
+                }`}
+              >
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-zinc-600">
+                  Plano 1
+                </p>
+                <p className="mt-1 text-[16px] font-semibold text-[#0a0a0a]">
+                  Subdomínio M Y N
+                </p>
+                <p className="mt-2 text-[1.5rem] font-semibold tabular-nums text-[#0a0a0a]">
+                  R$ {OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS}
+                  <span className="ml-1 text-[13px] font-medium text-zinc-600">
+                    hoje
+                  </span>
+                </p>
+                <p className="mt-1 text-[13px] font-medium text-zinc-700">
+                  Depois R$ {monthlyReais}/mês após 30 dias · 0% de comissão M Y
+                  N
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPlan(2);
+                  setPublishPhase("checkout");
+                  setPublishError(null);
+                }}
+                className={`relative w-full rounded-2xl border-2 p-4 text-left transition ${
+                  selectedPlan === 2
+                    ? "border-zinc-950 bg-zinc-50"
+                    : "border-zinc-900 bg-white hover:border-zinc-700"
+                }`}
+              >
+                <span className="absolute -top-2.5 left-4 rounded-full bg-zinc-950 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                  Recomendado
+                </span>
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-zinc-600">
+                  Plano 2
+                </p>
+                <p className="mt-1 text-[16px] font-semibold text-[#0a0a0a]">
+                  Domínio .com.br + Google
+                </p>
+                <p className="mt-2 text-[1.5rem] font-semibold tabular-nums text-[#0a0a0a]">
+                  R$ {OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS}
+                  <span className="ml-1 text-[13px] font-medium text-zinc-600">
+                    hoje
+                  </span>
+                </p>
+                <p className="mt-1 text-[13px] font-medium text-zinc-700">
+                  Ativação com domínio próprio · depois R$ {monthlyReais}/mês
+                  após 30 dias
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPublishPhase("edit");
+                  setPublishError(null);
+                }}
+                className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-zinc-300 text-[13px] font-semibold text-zinc-800"
+              >
+                Voltar a personalizar
+              </button>
+            </div>
+          ) : null}
+
+          {publishPhase === "checkout" && selectedPlan ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-zinc-300 bg-zinc-50 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-zinc-600">
+                  Plano escolhido
+                </p>
+                <p className="mt-1 text-[15px] font-semibold text-[#0a0a0a]">
+                  {selectedPlan === 1
+                    ? `Plano 1 · Subdomínio · R$ ${OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS} hoje`
+                    : `Plano 2 · Domínio .com.br · R$ ${OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS} hoje`}
+                </p>
+                <p className="mt-1 text-[13px] font-medium text-zinc-700">
+                  Loja: {state.storeName || "Sua loja"} · depois R${" "}
+                  {monthlyReais}/mês após 30 dias
+                </p>
+              </div>
+              <label className="block text-[12px] font-semibold text-zinc-900">
+                E-mail para o checkout
+                <input
+                  type="email"
+                  value={checkoutEmail}
+                  onChange={(e) => setCheckoutEmail(e.target.value)}
+                  placeholder="seu@email.com"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
+                />
+              </label>
+              <TermsAcceptCheckbox
+                checked={termsAccepted}
+                onChange={setTermsAccepted}
+                id="demo-studio-aceitou-termos"
+              />
+              {publishError ? (
+                <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-800">
+                  {publishError}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                disabled={publishBusy}
+                onClick={() => void runInlineCheckout()}
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#18181B] text-[14px] font-semibold text-white hover:bg-black disabled:opacity-60"
+              >
+                {publishBusy ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <Check className="size-4" aria-hidden />
+                )}
+                {publishBusy
+                  ? "Abrindo checkout seguro…"
+                  : `Pagar R$ ${
+                      selectedPlan === 1
+                        ? OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS
+                        : OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS
+                    } e publicar`}
+              </button>
+              <button
+                type="button"
+                disabled={publishBusy}
+                onClick={() => {
+                  setPublishPhase("plans");
+                  setPublishError(null);
+                }}
+                className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-zinc-300 text-[13px] font-semibold text-zinc-800"
+              >
+                Trocar plano
+              </button>
+            </div>
+          ) : null}
+
+          {publishPhase === "edit" ? (
+            <>
           <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] font-medium leading-relaxed text-amber-950">
             Experimente 100% da loja ao vivo. Alterações ficam nesta demo
-            (localStorage). Para publicar de verdade, crie sua conta.
+            (localStorage). Para publicar de verdade, escolha o plano abaixo.
           </p>
 
           {tab === "identidade" ? (
@@ -2090,23 +2404,31 @@ export function DemoLiveStudio({
               </button>
             </div>
           ) : null}
+            </>
+          ) : null}
         </div>
 
-        <div className="space-y-2 border-t border-zinc-200/80 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <Link
-            href={createAccountHref}
-            className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#18181B] text-[14px] font-semibold text-white hover:bg-black"
-          >
-            Criar conta e publicar esta loja
-          </Link>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-zinc-200 text-[13px] font-semibold text-zinc-700"
-          >
-            Continuar testando
-          </button>
-        </div>
+        {publishPhase === "edit" ? (
+          <div className="space-y-2 border-t border-zinc-200/80 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              onClick={() => {
+                setPublishPhase("plans");
+                setPublishError(null);
+              }}
+              className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#18181B] text-[14px] font-semibold text-white hover:bg-black"
+            >
+              Criar conta e publicar esta loja
+            </button>
+            <button
+              type="button"
+              onClick={closeStudio}
+              className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-zinc-300 text-[13px] font-semibold text-zinc-800"
+            >
+              Continuar testando
+            </button>
+          </div>
+        ) : null}
       </aside>
     </div>
   );

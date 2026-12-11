@@ -882,7 +882,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         nicheLabel={demo.nicheLabel}
         state={studio}
         onChange={setStudio}
-        createAccountHref="/#criar"
+        cidade={demo.cidade || "Brasil"}
       />
 
       <footer
