@@ -33,3 +33,5 @@ client/node_modules/
 # Exclusive local port claim
 .cursor/dev-port-*.lock
 
+
+supabase/.temp/
