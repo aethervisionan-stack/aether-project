@@ -147,8 +147,7 @@ export async function handleStripeConnectPost(
       merchantEmail: resolvedEmail,
     });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "connect_onboarding_failed";
+    const message = thrownMessage(err);
     const permissionHint =
       /connected_account_write|more_permissions_required|Permission denied|signed up for Connect|not enabled/i.test(
         message,
@@ -164,6 +163,18 @@ export async function handleStripeConnectPost(
       { status: 400 },
     );
   }
+}
+
+const SITE_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function thrownMessage(err: unknown): string {
+  if (err instanceof Error && err.message.trim()) return err.message.trim();
+  if (err && typeof err === "object" && "message" in err) {
+    const message = String((err as { message?: unknown }).message || "").trim();
+    if (message) return message;
+  }
+  return "Não foi possível abrir o Stripe Connect.";
 }
 
 type OwnerOk = {
@@ -185,6 +196,9 @@ async function resolveOwnerContext(
 ): Promise<OwnerOk | { error: string; status: number }> {
   const supabase = getSupabaseAdmin();
   const want = String(requestedId || "").trim();
+  if (want && !SITE_UUID_RE.test(want)) {
+    return { error: "Loja não encontrada.", status: 404 };
+  }
   let authEmail = "";
 
   try {

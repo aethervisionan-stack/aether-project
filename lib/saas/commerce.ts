@@ -441,16 +441,19 @@ export function draftsToCatalog(
   drafts: ManualCatalogDraft[],
 ): CatalogoProduto[] {
   return drafts
-    .filter((d) => d.nome.trim())
-    .map((d, i) => ({
-      id: slugId("manual", d.nome, i),
-      nome: d.nome.trim(),
-      descricao: d.descricao.trim(),
-      preco: parsePriceInput(d.preco),
-      categoria: d.categoria.trim() || "Geral",
-      destaque: i < 2,
-      ...(d.pausado ? { pausado: true } : {}),
-    }));
+    .filter((d) => String(d?.nome || "").trim())
+    .map((d, i) => {
+      const nome = String(d.nome || "").trim();
+      return {
+        id: slugId("manual", nome, i),
+        nome,
+        descricao: String(d.descricao || "").trim(),
+        preco: parsePriceInput(d.preco),
+        categoria: String(d.categoria || "").trim() || "Geral",
+        destaque: i < 2,
+        ...(d.pausado ? { pausado: true } : {}),
+      };
+    });
 }
 
 export function cityToMerchantCity(cidade: string): string {

@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
-const MODEL = "gemini-2.5-flash";
+const MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite"] as const;
 const MAX_DESCRICAO = 140;
 
 export type DescreverFotoInput = {
@@ -118,68 +118,77 @@ export async function descreverFotoProduto(
     return { ok: false, error: "Imagem inválida.", code: "BAD_IMAGE" };
   }
 
-  try {
-    const ai = new GoogleGenAI({ apiKey: apiKey! });
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { text: buildPrompt(input.nicho, input.nomeAtual) },
-            { inlineData: { mimeType, data: base64 } },
-          ],
+  const ai = new GoogleGenAI({ apiKey: apiKey! });
+  let lastError: unknown = null;
+  for (const model of MODELS) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: buildPrompt(input.nicho, input.nomeAtual) },
+              { inlineData: { mimeType, data: base64 } },
+            ],
+          },
+        ],
+        config: {
+          temperature: 0.4,
+          maxOutputTokens: 400,
+          responseMimeType: "application/json",
         },
-      ],
-      config: {
-        temperature: 0.4,
-        maxOutputTokens: 400,
-        responseMimeType: "application/json",
-      },
-    });
+      });
 
-    const rawText =
-      typeof response.text === "string" ? response.text.trim() : "";
-    if (!rawText) {
+      const rawText =
+        typeof response.text === "string" ? response.text.trim() : "";
+      if (!rawText) {
+        lastError = new Error("empty");
+        continue;
+      }
+
+      const parsed = extractJsonObject(rawText);
+      const nome = String(parsed.nome || "").trim();
+      let descricao = String(parsed.descricao || "").trim();
+      if (!nome) {
+        return {
+          ok: false,
+          error:
+            "Não entendemos bem esta foto. Digite o nome do item ou envie outra imagem.",
+          code: "BAD_PAYLOAD",
+        };
+      }
+      if (descricao.length > MAX_DESCRICAO) {
+        descricao = descricao.slice(0, MAX_DESCRICAO).trim();
+      }
+
       return {
-        ok: false,
-        error:
-          "A IA não conseguiu ler esta foto. Tente outra imagem ou digite o nome.",
-        code: "EMPTY_REPLY",
+        ok: true,
+        nome,
+        descricao,
+        model,
       };
+    } catch (err) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : String(err || "");
+      const lower = msg.toLowerCase();
+      const unavailable =
+        lower.includes("no longer available") ||
+        lower.includes("not found") ||
+        lower.includes('"code":404') ||
+        lower.includes("not_found");
+      if (!unavailable) break;
     }
-
-    const parsed = extractJsonObject(rawText);
-    const nome = String(parsed.nome || "").trim();
-    let descricao = String(parsed.descricao || "").trim();
-    if (!nome) {
-      return {
-        ok: false,
-        error:
-          "Não entendemos bem esta foto. Digite o nome do item ou envie outra imagem.",
-        code: "BAD_PAYLOAD",
-      };
-    }
-    if (descricao.length > MAX_DESCRICAO) {
-      descricao = descricao.slice(0, MAX_DESCRICAO).trim();
-    }
-
-    return {
-      ok: true,
-      nome,
-      descricao,
-      model: MODEL,
-    };
-  } catch (err) {
-    console.error(
-      "[descrever-foto]",
-      err instanceof Error ? err.message : err,
-    );
-    return {
-      ok: false,
-      error:
-        "Não conseguimos analisar a foto agora. Sua imagem já está salva — edite nome e descrição quando quiser.",
-      code: "GEMINI_ERROR",
-    };
   }
+
+  console.error(
+    "[descrever-foto]",
+    lastError instanceof Error ? lastError.message : lastError,
+  );
+  return {
+    ok: false,
+    error:
+      "Não conseguimos analisar a foto agora. Sua imagem já está salva — edite nome e descrição quando quiser.",
+    code: "GEMINI_ERROR",
+  };
 }
