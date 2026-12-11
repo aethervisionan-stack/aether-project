@@ -3,13 +3,11 @@
 import {
   BarChart3,
   Bell,
-  Bike,
   CalendarClock,
   Check,
   Clock3,
   Copy,
   ExternalLink,
-  ImageIcon,
   Loader2,
   LogOut,
   MapPin,
@@ -18,8 +16,6 @@ import {
   Settings,
   ShieldAlert,
   ShoppingBag,
-  Store,
-  TrendingUp,
   UtensilsCrossed,
   Volume2,
   WalletCards,
@@ -57,8 +53,6 @@ import {
 } from "@/lib/saas/domain";
 import {
   officialCustomerStoreUrl,
-  STRIPE_CONNECT_VERIFIED_BADGE,
-  STRIPE_CONNECT_VERIFIED_BODY,
   STRIPE_CONNECT_VERIFIED_TITLE,
   WELCOME_LOJA_ATIVA,
 } from "@/lib/saas/storefront-public";
@@ -107,17 +101,8 @@ const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
 
 const PIX_ATIVO_STATUS =
   "Recebimento via Pix Ativo (0% de comissão) — QR Code BR Code e “Copiar Código Pix” prontos no checkout da loja.";
-const APP_FEE_PCT = 27;
 
-type PainelDashTab =
-  | "operacao"
-  | "desempenho"
-  | "cardapio"
-  | "entrega"
-  | "pix"
-  | "marketing"
-  | "voz"
-  | "assinatura";
+type PainelDashTab = "operacao" | "desempenho" | "loja" | "config";
 
 const PAINEL_TABS: {
   id: PainelDashTab;
@@ -125,14 +110,10 @@ const PAINEL_TABS: {
   short: string;
   icon: typeof Bell;
 }[] = [
-  { id: "operacao", label: "🔔 Pedidos & Agenda (Ao Vivo)", short: "Pedidos", icon: Bell },
-  { id: "desempenho", label: "📊 Desempenho & Métricas", short: "Métricas", icon: BarChart3 },
-  { id: "cardapio", label: "🍔 Cardápio / Serviços & IA", short: "Cardápio", icon: UtensilsCrossed },
-  { id: "entrega", label: "🛵 Entrega & Horários", short: "Entrega", icon: Bike },
-  { id: "pix", label: "💰 Pix & Conta Bancária (0% Taxa)", short: "Pix", icon: WalletCards },
-  { id: "marketing", label: "📈 Lucro Salvo & Marketing", short: "Marketing", icon: TrendingUp },
-  { id: "voz", label: "🎙️ Gerente IA & Voz", short: "Voz", icon: Volume2 },
-  { id: "assinatura", label: "⚙️ Minha Assinatura & Domínio", short: "Assinatura", icon: Settings },
+  { id: "operacao", label: "Ao Vivo", short: "Ao Vivo", icon: Bell },
+  { id: "desempenho", label: "Métricas", short: "Métricas", icon: BarChart3 },
+  { id: "loja", label: "Loja & Cardápio", short: "Loja", icon: UtensilsCrossed },
+  { id: "config", label: "Configurações", short: "Ajustes", icon: Settings },
 ];
 
 type PainelAppointment = {
@@ -353,26 +334,6 @@ function ConnectStripeButton({
   );
 }
 
-function StripeConnectVerifiedCard() {
-  return (
-    <section
-      role="status"
-      aria-live="polite"
-      className="mb-6 rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 text-emerald-950 sm:p-5"
-    >
-      <p className="inline-flex items-center rounded-full border border-emerald-600/40 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-emerald-950">
-        {STRIPE_CONNECT_VERIFIED_BADGE}
-      </p>
-      <h2 className="mt-3 text-[1.05rem] font-semibold tracking-tight text-emerald-950 sm:text-[1.2rem]">
-        {STRIPE_CONNECT_VERIFIED_TITLE}
-      </h2>
-      <p className="mt-2 text-[13px] font-medium leading-relaxed text-emerald-950 sm:text-[14px]">
-        {STRIPE_CONNECT_VERIFIED_BODY}
-      </p>
-    </section>
-  );
-}
-
 function StripeConnectMandatoryBanner({
   siteId,
   email,
@@ -434,7 +395,7 @@ export function PainelGerenciarClient() {
   const [authMode, setAuthMode] = useState<string>("");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [gerenteOpen, setGerenteOpen] = useState(false);
-  const [studioTab, setStudioTab] = useState<EditStudioTab>("visual");
+  const [studioTab, setStudioTab] = useState<EditStudioTab>("catalogo");
   const [portalMsg, setPortalMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [saveFlash, setSaveFlash] = useState(false);
@@ -456,7 +417,7 @@ export function PainelGerenciarClient() {
   const [dashTab, setDashTab] = useState<PainelDashTab>("operacao");
   const [lojaAberta, setLojaAberta] = useState(true);
   const [lojaToggleBusy, setLojaToggleBusy] = useState(false);
-  const [orderStats, setOrderStats] = useState({
+  const [, setOrderStats] = useState({
     vendasHoje: 0,
     faturamentoMes: 0,
   });
@@ -636,7 +597,7 @@ export function PainelGerenciarClient() {
     const accountId = String(site?.conteudo_json?.stripe_account_id || "").trim();
     if (!siteId) return;
     if (!justConnected && !accountId) return;
-    if (justConnected) setDashTab("pix");
+    if (justConnected) setDashTab("config");
     let cancelled = false;
     void (async () => {
       try {
@@ -891,7 +852,39 @@ export function PainelGerenciarClient() {
 
   function openStudio(tab: EditStudioTab) {
     setStudioTab(tab);
-    setDrawerOpen(true);
+    if (dashTab !== "loja") setDrawerOpen(true);
+  }
+
+  function applyStudioContent(
+    partial: Parameters<typeof withContentDefaults>[0],
+  ) {
+    setSite((prev) => {
+      if (!prev) return prev;
+      const next = {
+        ...prev,
+        conteudo_json: withContentDefaults(
+          { ...prev.conteudo_json, ...partial },
+          { cidade: prev.cidade, estilo: prev.estilo },
+        ),
+      };
+      setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
+      return next;
+    });
+  }
+
+  function applyStudioMeta(patch: Partial<SiteRecord>) {
+    setSite((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
+      return next;
+    });
+  }
+
+  function applyStudioSaved(next: SiteRecord) {
+    setSite(next);
+    setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
+    flashSaved();
   }
 
   async function toggleLojaAberta(next: boolean) {
@@ -1283,66 +1276,13 @@ export function PainelGerenciarClient() {
 
             <div className="min-h-screen bg-[#F5F5F7]">
         <VitrineShellHeader active="painel" trailing={logoutBtn} />
-        <ManagerVoiceBar />
 
         <div className="mx-auto flex w-full max-w-7xl gap-0 lg:gap-6 lg:px-6 lg:pb-10 lg:pt-4">
-          <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-72 shrink-0 flex-col overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-4 shadow-[0_8px_30px_-18px_rgba(24,24,27,0.35)] lg:flex">
-            <div className="border-b border-zinc-100 pb-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-700">
-                {authMode === "demo" ? "Simulação" : "Área do Cliente"}
-              </p>
-              <h1 className="mt-1 truncate text-[1.15rem] font-semibold tracking-tight text-zinc-950">
-                {site.nome_empresa}
-              </h1>
-              <p
-                className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.05em] ${
-                  isActive
-                    ? "border border-emerald-500/40 bg-emerald-100 text-emerald-950"
-                    : "border border-amber-400/50 bg-amber-50 text-amber-950"
-                }`}
-              >
-                {isActive ? (
-                  <>
-                    <Check className="size-3 shrink-0" strokeWidth={2.5} aria-hidden />
-                    Loja ativa · verificada
-                  </>
-                ) : (
-                  "Prévia · não oficial"
-                )}
-              </p>
-              <button
-                type="button"
-                disabled={lojaToggleBusy}
-                onClick={() => void toggleLojaAberta(!lojaAberta)}
-                className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[14px] font-semibold text-white opacity-100 transition disabled:opacity-40 ${
-                  lojaAberta ? "bg-emerald-600 hover:bg-emerald-700" : "bg-red-600 hover:bg-red-700"
-                }`}
-              >
-                {lojaToggleBusy
-                  ? "Salvando…"
-                  : lojaAberta
-                    ? "🟢 Loja Aberta"
-                    : "🔴 Loja Fechada"}
-              </button>
-              <div className="mt-3">
-                <RolloverHourField
-                  compact
-                  value={content?.daily_rollover_hour || 0}
-                  saving={rolloverSaving}
-                  onChange={(hour) => void saveRolloverHour(hour)}
-                />
-              </div>
-              <a
-                href={siteUrl}
-                target={isActive ? "_blank" : undefined}
-                rel={isActive ? "noreferrer" : undefined}
-                className={`mt-2 inline-flex w-full items-center justify-center gap-2 ${vt.btnBlackGlass}`}
-              >
-                Ver Minha Loja ↗
-              </a>
-            </div>
-
-            <nav className="mt-3 flex flex-1 flex-col gap-1" aria-label="Menu do painel">
+          <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-56 shrink-0 flex-col overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-3 lg:flex">
+            <p className="px-2 pb-2 text-[11px] font-medium text-zinc-500">
+              {authMode === "demo" ? "Simulação" : "Área do Cliente"}
+            </p>
+            <nav className="flex flex-1 flex-col gap-1" aria-label="Menu do painel">
               {PAINEL_TABS.map((t) => {
                 const Icon = t.icon;
                 const active = dashTab === t.id;
@@ -1351,12 +1291,10 @@ export function PainelGerenciarClient() {
                     key={t.id}
                     type="button"
                     onClick={() => setDashTab(t.id)}
-                    className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold opacity-100 transition ${
+                    className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition ${
                       active
                         ? "bg-zinc-950 text-white"
-                        : t.id === "desempenho"
-                          ? "bg-emerald-50 text-emerald-950 ring-1 ring-emerald-300 hover:bg-emerald-100"
-                          : "text-zinc-950 hover:bg-zinc-100"
+                        : "text-zinc-700 hover:bg-zinc-100"
                     }`}
                   >
                     <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
@@ -1365,89 +1303,54 @@ export function PainelGerenciarClient() {
                 );
               })}
             </nav>
-
-            <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3">
-              {[
-                {
-                  label: "Hoje",
-                  value: String(
-                    orderStats.vendasHoje +
-                      appointments.filter((a) => {
-                        const d = String(a.createdAt || "").slice(0, 10);
-                        const today = new Date().toISOString().slice(0, 10);
-                        return d === today;
-                      }).length,
-                  ),
-                },
-                {
-                  label: "Mês",
-                  value: new Intl.NumberFormat("pt-BR", {
-                    style: "currency",
-                    currency: "BRL",
-                  }).format(orderStats.faturamentoMes || 0),
-                },
-                {
-                  label: `Lucro ~${APP_FEE_PCT}%`,
-                  value: new Intl.NumberFormat("pt-BR", {
-                    style: "currency",
-                    currency: "BRL",
-                  }).format((orderStats.faturamentoMes || 0) * (APP_FEE_PCT / 100)),
-                },
-              ].map((card) => (
-                <div
-                  key={card.label}
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2"
-                >
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-zinc-700">
-                    {card.label}
-                  </p>
-                  <p className="text-[14px] font-semibold tabular-nums text-zinc-950">
-                    {card.value}
-                  </p>
-                </div>
-              ))}
-              {logoutBtn}
-            </div>
+            <div className="mt-3 border-t border-zinc-100 pt-3">{logoutBtn}</div>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-24">
-            <div className="mb-4 space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 lg:hidden">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h1 className="truncate text-[1.25rem] font-semibold text-zinc-950">
-                    {site.nome_empresa}
-                  </h1>
-                  <p className="mt-0.5 text-[12px] font-medium text-zinc-800">
-                    {publicLabel} · {planLabel}
-                  </p>
-                </div>
-                <a
-                  href={siteUrl}
-                  target={isActive ? "_blank" : undefined}
-                  rel={isActive ? "noreferrer" : undefined}
-                  className="inline-flex h-10 items-center rounded-full bg-zinc-950 px-3 text-[12px] font-semibold text-white"
-                >
-                  Ver Loja ↗
-                </a>
-              </div>
+          <main className="min-w-0 flex-1 px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-10">
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-2.5">
+              <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight text-zinc-950">
+                {site.nome_empresa}
+              </h1>
               <button
                 type="button"
                 disabled={lojaToggleBusy}
                 onClick={() => void toggleLojaAberta(!lojaAberta)}
-                className={`inline-flex w-full items-center justify-center rounded-2xl px-3 py-3 text-[14px] font-semibold text-white ${
+                className={`inline-flex h-9 items-center rounded-full px-3 text-[12px] font-semibold text-white disabled:opacity-40 ${
                   lojaAberta ? "bg-emerald-600" : "bg-red-600"
                 }`}
               >
-                {lojaAberta ? "🟢 Loja Aberta" : "🔴 Loja Fechada"}
+                {lojaToggleBusy
+                  ? "Salvando…"
+                  : lojaAberta
+                    ? "🟢 Loja Aberta"
+                    : "🔴 Fechada"}
               </button>
-              <div className="mt-3">
-                <RolloverHourField
-                  compact
-                  value={content?.daily_rollover_hour || 0}
-                  saving={rolloverSaving}
-                  onChange={(hour) => void saveRolloverHour(hour)}
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => void copyOfficialLink()}
+                disabled={!officialUrl}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[12px] font-semibold text-zinc-950 disabled:opacity-40"
+              >
+                <Copy className="size-3.5" strokeWidth={1.75} aria-hidden />
+                {linkCopied ? "Copiado" : "Copiar Link"}
+              </button>
+              <button
+                type="button"
+                onClick={() => shareWhatsApp()}
+                className="inline-flex h-9 items-center rounded-full border border-zinc-200 bg-white px-3 text-[12px] font-semibold text-zinc-950"
+                aria-label="Compartilhar no WhatsApp"
+              >
+                <MessageCircle className="size-3.5" strokeWidth={1.75} aria-hidden />
+              </button>
+              <a
+                href={siteUrl}
+                target={isActive ? "_blank" : undefined}
+                rel={isActive ? "noreferrer" : undefined}
+                className="inline-flex h-9 items-center gap-1 rounded-full bg-zinc-950 px-3 text-[12px] font-semibold text-white"
+              >
+                Ver Loja
+                <ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden />
+              </a>
             </div>
 
             {sites.length > 1 ? (
@@ -1471,43 +1374,6 @@ export function PainelGerenciarClient() {
               </div>
             ) : null}
 
-            {dashTab === "operacao" && isActive && officialUrl ? (
-              <section
-                aria-label="Link Oficial da Sua Loja"
-                className="mb-6 rounded-3xl border-2 border-zinc-950 bg-zinc-950 p-5 text-white shadow-[0_18px_40px_-24px_rgba(0,0,0,0.7)] sm:p-6"
-              >
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300">
-                  Link Oficial da Sua Loja
-                </p>
-                <p className="mt-2 break-all text-[1.05rem] font-semibold tracking-tight text-white sm:text-[1.25rem]">
-                  {officialUrl}
-                </p>
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => void copyOfficialLink()}
-                    className="inline-flex h-12 items-center justify-center rounded-2xl bg-white px-4 text-[14px] font-semibold text-zinc-950"
-                  >
-                    {linkCopied ? "Copiado!" : "📋 Copiar Link da Minha Loja"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => shareWhatsApp()}
-                    className="inline-flex h-12 items-center justify-center rounded-2xl bg-emerald-500 px-4 text-[14px] font-semibold text-white"
-                  >
-                    📲 Compartilhar no WhatsApp
-                  </button>
-                  <a
-                    href={officialUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-12 items-center justify-center rounded-2xl border border-white/20 px-4 text-[14px] font-semibold text-white"
-                  >
-                    👁️ Abrir Loja como Cliente ↗
-                  </a>
-                </div>
-              </section>
-            ) : null}
 
             {(activationWelcome || search.get("ativado") === "1") && (
               <div
@@ -1532,8 +1398,10 @@ export function PainelGerenciarClient() {
               </div>
             )}
 
-            {dashTab === "operacao" && content.stripe_connect_enabled ? (
-              <StripeConnectVerifiedCard />
+            {isLoja && content?.stripe_connect_enabled ? (
+              <p className="mb-4 inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[12px] font-semibold text-emerald-800">
+                ✅ Recebimento Automático Ativo
+              </p>
             ) : null}
 
             {!isActive && (
@@ -1568,7 +1436,7 @@ export function PainelGerenciarClient() {
               </div>
             )}
 
-            {dashTab === "operacao" && isLoja && content && !content.stripe_connect_enabled ? (
+            {isLoja && content && !content.stripe_connect_enabled ? (
               <StripeConnectMandatoryBanner
                 siteId={site.id}
                 email={content.lojista_email}
@@ -1600,7 +1468,8 @@ export function PainelGerenciarClient() {
             ) : null}
 
             {dashTab === "operacao" ? (
-          <div className="space-y-6">
+          <div className="space-y-4">
+            <ManagerVoiceBar />
             <PedidosEntregaPanel
               siteId={site.id}
               storeName={site.nome_empresa}
@@ -1614,212 +1483,75 @@ export function PainelGerenciarClient() {
                 })
               }
             />
-            {!isLoja ? (
-              <div className={vt.card}>
-                <p className="text-[14px] font-medium text-zinc-800">
-                  Dica: no modo Site Catálogo a esteira de delivery fica limitada —
-                  agenda (aba 4) e recompra no WhatsApp continuam ativas.
-                </p>
-              </div>
-            ) : null}
-
-            <section className="space-y-4">
-              <div>
-                <h2 className={vt.sectionTitle}>
-                  <span className="inline-flex items-center gap-2">
-                    <MessageCircle className="size-5" strokeWidth={1.5} aria-hidden />
-                    Lista de Clientes & Recompra no WhatsApp
-                  </span>
-                </h2>
-                <p className={`mt-1 ${vt.subtitle}`}>
-                  Quem já agendou pela loja. Chame no WhatsApp com mensagem pronta de
-                  recompra e desconto exclusivo no seu site.
-                </p>
-              </div>
-              {merchantClients.length === 0 ? (
-                <div className={vt.card}>
-                  <p className="text-[14px] text-zinc-600">
-                    Nenhum cliente com WhatsApp ainda. Assim que alguém agendar na
-                    loja, o contato aparece aqui para reativação.
-                  </p>
+            {content && site ? (
+              <details className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
+                <summary className="cursor-pointer text-[13px] font-semibold text-zinc-950">
+                  Sirene e locutor de voz
+                </summary>
+                <div className="mt-4">
+                  <GerenteVozGuide
+                    storeName={site.nome_empresa}
+                    city={site.cidade}
+                    sampleItemName={content.catalogo?.[0]?.nome}
+                    sampleItemPrice={Number(content.catalogo?.[0]?.preco) || 0}
+                  />
                 </div>
-              ) : (
-                <ul className="space-y-3">
-                  {merchantClients.slice(0, 24).map((client) => (
-                    <li key={client.whatsapp} className={vt.card}>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-[15px] font-semibold text-zinc-900">
-                            {client.name}
-                          </p>
-                          <p className="mt-0.5 text-[13px] tabular-nums text-zinc-500">
-                            {client.whatsapp}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => openRecompraWhatsApp(client)}
-                          className={vt.btnDark}
-                        >
-                          🔁 Chamar para Recompra no WhatsApp
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+              </details>
+            ) : null}
           </div>
         ) : null}
 
-        {dashTab === "cardapio" ? (
-          <div className="space-y-6">
-            <section className={`${vt.card} border-zinc-200/80`}>
-              <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-                Plano Inteligente de Migração · −17% → −10% → −5%
-              </p>
-              <h2 className="mt-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.25rem]">
-                Plano Inteligente de Migração: transformar clientes do iFood/99Food
-                em clientes fixos do seu site
-              </h2>
-              <ol className="mt-5 space-y-3.5 text-[14px] leading-relaxed text-zinc-600">
-                <li className="flex gap-3">
-                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
-                    1
-                  </span>
-                  <span>
-                    Mantenha iFood e 99Food ligados como{" "}
-                    <strong className="font-medium text-zinc-900">
-                      captura de clientes novos
-                    </strong>{" "}
-                    — não desligue os apps.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
-                    2
-                  </span>
-                  <span>
-                    Coloque o{" "}
-                    <strong className="font-medium text-zinc-900">cartãozinho</strong>{" "}
-                    em toda sacola e o link do site na bio do Instagram/WhatsApp —
-                    o cliente pede direto no seu canal.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
-                    3
-                  </span>
-                  <span>
-                    Nos meses 1–6, deixe a escada visível: cardápio a{" "}
-                    <strong className="font-medium text-zinc-900">−17%</strong> vs
-                    apps — você ainda fica com cerca de{" "}
-                    <strong className="font-medium text-zinc-900">+10% líquido</strong>{" "}
-                    (apps ~27% de comissão).
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
-                    4
-                  </span>
-                  <span>
-                    Depois de 6 meses, suba para{" "}
-                    <strong className="font-medium text-zinc-900">−10%</strong> ou{" "}
-                    <strong className="font-medium text-zinc-900">−5%</strong> eterno —
-                    margem líquida sobe para cerca de{" "}
-                    <strong className="font-medium text-zinc-900">
-                      +17% a +22%
-                    </strong>
-                    .
-                  </span>
-                </li>
+        {dashTab === "loja" ? (
+          <div className="space-y-4">
+            <details className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
+              <summary className="cursor-pointer text-[13px] font-semibold text-zinc-950">
+                Visual · Banner, logo e fundo 4K
+              </summary>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => openStudio("visual")} className={vt.btnDark}>
+                  Banner, paleta e fundos
+                </button>
+                <button type="button" onClick={() => openStudio("fotos")} className={vt.btnGhost}>
+                  Logo e fotos
+                </button>
+              </div>
+            </details>
+            <details className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
+              <summary className="cursor-pointer text-[13px] font-semibold text-zinc-950">
+                Plano de migração · −17% / −10% / −5%
+              </summary>
+              <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-[13px] leading-relaxed text-zinc-600">
+                <li>Mantenha iFood e 99Food como captura de clientes novos.</li>
+                <li>Coloque o cartãozinho na sacola e o link na bio do Instagram e do WhatsApp.</li>
+                <li>Nos meses 1–6, deixe o cardápio a −17% em relação aos apps (~27% de comissão).</li>
+                <li>Depois suba para −10% ou −5%. Se a conversão cair, volte ao −17%.</li>
               </ol>
-              <p className="mt-5 rounded-xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-500">
-                Dica: se a conversão cair, volte ao{" "}
-                <strong className="font-medium text-zinc-800">−17%</strong>{" "}
-                temporariamente. Aplique a escada em 1 clique no editor de Cardápio /
-                Produtos.
-              </p>
-              <button
-                type="button"
-                onClick={() => openStudio("catalogo")}
-                className={`mt-4 ${vt.btnGhost}`}
-              >
-                Abrir editor de preços
+              <button type="button" onClick={() => openStudio("catalogo")} className={"mt-3 " + vt.btnGhost}>
+                Aplicar a escada no cardápio
               </button>
-            </section>
-
-            <section className="space-y-4">
-              <div>
-                <h2 className={vt.sectionTitle}>Edição Completa · Cardápio / Serviços</h2>
-                <p className={`mt-1 ${vt.subtitle}`}>
-                  Disponível / Esgotado hoje em 1 clique por item · IA Vision nas fotos.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 items-stretch gap-4 min-[480px]:grid-cols-2">
-                {ACTION_TILES.filter((t) => t.id === "catalogo" || t.id === "identidade").map(
-                  (item) => {
-                    const Icon = item.icon;
-                    return (
-                      <div
-                        key={item.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => openStudio(item.tab)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            openStudio(item.tab);
-                          }
-                        }}
-                        className={`${vt.card} flex h-full min-h-[5.5rem] cursor-pointer items-center justify-between gap-4 text-left transition hover:border-zinc-300 active:scale-[0.99]`}
-                      >
-                        <span className="rounded-2xl border border-zinc-200/70 bg-zinc-50/90 p-3 text-zinc-700 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-sm">
-                          <Icon className="size-5" strokeWidth={1.5} aria-hidden />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5 text-[15px] font-semibold text-zinc-900">
-                            {item.title}
-                            {item.ajuda ? <AjudaTooltip texto={item.ajuda} /> : null}
-                          </span>
-                          <span className="mt-0.5 block text-[13px] text-zinc-500">
-                            {item.desc}
-                          </span>
-                        </span>
-                      </div>
-                    );
-                  },
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => openStudio("fotos")}
-                  className={vt.btnGhost}
-                >
-                  <ImageIcon className="size-4" strokeWidth={1.5} aria-hidden />
-                  Fotos &amp; logo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openStudio("visual")}
-                  className={vt.btnDark}
-                >
-                  <Palette className="size-4" strokeWidth={1.5} aria-hidden />
-                  Edição Completa · Visual (Logo, Banner, Paleta, Fundos 4K)
-                </button>
-              </div>
-            </section>
+            </details>
+            <PersonalizarVisual
+              site={site}
+              content={content}
+              initialTab={studioTab}
+              hideLauncher
+              embedded
+              open
+              onOpenChange={setDrawerOpen}
+              onChange={applyStudioContent}
+              onSiteMetaChange={applyStudioMeta}
+              onSaved={applyStudioSaved}
+            />
           </div>
         ) : null}
 
-        {dashTab === "pix" ? (
+        {dashTab === "config" ? (
           <div className="space-y-6">
             {isLoja && content && site ? (
               <div className={vt.card}>
                 <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
                   <WalletCards className="size-4" strokeWidth={1.5} aria-hidden />
-                  Receba pedidos no Pix (direto na sua conta)
+                  Recebimentos
                   <AjudaTooltip texto={AJUDA.chavePixCarteira} />
                 </h3>
                 <p className={`mt-1 ${vt.subtitle}`}>
@@ -1925,120 +1657,39 @@ export function PainelGerenciarClient() {
 
                 {stripeConnectAvailable ? (
                   <div className="mt-4 space-y-3 border-t border-zinc-100 pt-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-[15px] font-semibold text-zinc-900">
-                        Conexão Bancária · Stripe Connect Express (Brasil)
-                      </h3>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.04em] text-emerald-900">
-                        <ShieldAlert className="size-3.5" strokeWidth={2} aria-hidden />
-                        Segurança Bancária Internacional & Antifraude
-                      </span>
-                    </div>
-                    <p className="text-[13px] font-medium leading-relaxed text-zinc-700">
-                      A M Y N fica com{" "}
-                      <strong className="font-semibold text-zinc-950">
-                        0% de comissão
-                      </strong>
-                      . O repasse automático para sua conta bancária só ocorre
-                      após a verificação segura da Stripe (PCI-DSS + 3D Secure).
-                    </p>
-                    {content.stripe_connect_enabled ? (
-                      <StripeConnectVerifiedCard />
-                    ) : (
-                    <p
-                      className={`rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
-                        content.stripe_account_id
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-zinc-50 text-zinc-600"
-                      }`}
-                    >
-                      {content.stripe_account_id
-                        ? "Status: falta concluir a verificação bancária na Stripe. Recebimentos ainda não estão ativos."
-                        : "Status: conecte a conta bancária (cartão / split Uber)"}
-                    </p>
-                    )}
-                    {!content.stripe_connect_enabled ? (
-                      <div className="rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-zinc-950">
-                        <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-amber-950">
-                          ⚠️ AÇÃO OBRIGATÓRIA PARA RECEBER VENDAS
-                        </p>
-                        <p className="mt-2 text-[13px] font-medium leading-relaxed text-zinc-900">
-                          {content.stripe_account_id
-                            ? "Falta concluir a verificação bancária na Stripe. Enquanto os recebimentos não estiverem ativos, o cartão online fica aguardando e o cliente pode pagar pelo Pix Direto ou WhatsApp."
-                            : "Conclua o onboarding Stripe para o valor das vendas cair automaticamente na sua conta. Checkout com certificação PCI-DSS e antifraude 3D Secure."}
-                        </p>
-                        <div className="mt-3">
-                          <ConnectStripeButton
-                            siteId={site.id}
-                            email={content.lojista_email}
-                            businessName={
-                              content.lojista_razao_social || site.nome_empresa
-                            }
-                            cpfCnpj={content.lojista_cpf_cnpj}
-                            alreadyLinked={Boolean(content.stripe_account_id)}
-                            enabled={false}
-                            urgent
-                            onLinked={(accountId, enabled) => {
-                              setSite((prev) => {
-                                if (!prev) return prev;
-                                const nextContent = withContentDefaults(
-                                  {
-                                    ...prev.conteudo_json,
-                                    stripe_account_id: accountId,
-                                    stripe_connect_enabled: enabled,
-                                    asaas_wallet_id: "",
-                                  },
-                                  { cidade: prev.cidade, estilo: prev.estilo },
-                                );
-                                const next = {
-                                  ...prev,
-                                  conteudo_json: nextContent,
-                                };
-                                setSites((list) =>
-                                  list.map((s) =>
-                                    s.id === next.id ? next : s,
-                                  ),
-                                );
-                                return next;
-                              });
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <ConnectStripeButton
-                        siteId={site.id}
-                        email={content.lojista_email}
-                        businessName={
-                          content.lojista_razao_social || site.nome_empresa
-                        }
-                        cpfCnpj={content.lojista_cpf_cnpj}
-                        alreadyLinked={Boolean(content.stripe_account_id)}
-                        enabled={Boolean(content.stripe_connect_enabled)}
-                        onLinked={(accountId, enabled) => {
-                          setSite((prev) => {
-                            if (!prev) return prev;
-                            const nextContent = withContentDefaults(
-                              {
-                                ...prev.conteudo_json,
-                                stripe_account_id: accountId,
-                                stripe_connect_enabled: enabled,
-                                asaas_wallet_id: "",
-                              },
-                              { cidade: prev.cidade, estilo: prev.estilo },
-                            );
-                            const next = {
-                              ...prev,
-                              conteudo_json: nextContent,
-                            };
-                            setSites((list) =>
-                              list.map((s) => (s.id === next.id ? next : s)),
-                            );
-                            return next;
-                          });
-                        }}
-                      />
-                    )}
+                    <h3 className="text-[15px] font-semibold text-zinc-900">
+                      Stripe Connect
+                    </h3>
+                    <ConnectStripeButton
+                      siteId={site.id}
+                      email={content.lojista_email}
+                      businessName={
+                        content.lojista_razao_social || site.nome_empresa
+                      }
+                      cpfCnpj={content.lojista_cpf_cnpj}
+                      alreadyLinked={Boolean(content.stripe_account_id)}
+                      enabled={Boolean(content.stripe_connect_enabled)}
+                      urgent={!content.stripe_connect_enabled}
+                      onLinked={(accountId, enabled) => {
+                        setSite((prev) => {
+                          if (!prev) return prev;
+                          const nextContent = withContentDefaults(
+                            {
+                              ...prev.conteudo_json,
+                              stripe_account_id: accountId,
+                              stripe_connect_enabled: enabled,
+                              asaas_wallet_id: "",
+                            },
+                            { cidade: prev.cidade, estilo: prev.estilo },
+                          );
+                          const next = { ...prev, conteudo_json: nextContent };
+                          setSites((list) =>
+                            list.map((s) => (s.id === next.id ? next : s)),
+                          );
+                          return next;
+                        });
+                      }}
+                    />
                   </div>
                 ) : null}
               </div>
@@ -2060,8 +1711,11 @@ export function PainelGerenciarClient() {
           </div>
         ) : null}
 
-        {dashTab === "entrega" ? (
+        {dashTab === "config" ? (
           <div className="space-y-6">
+            <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
+              Entrega e horários
+            </h2>
             <div className="flex flex-wrap gap-2">
               {ACTION_TILES.filter((t) => t.id === "local").map(
                 (item) => {
@@ -2189,24 +1843,12 @@ export function PainelGerenciarClient() {
           />
         ) : null}
 
-        {dashTab === "marketing" ? (
+        {dashTab === "config" ? (
           <div className="space-y-6">
-            <section className={vt.card}>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-700">
-                Lucro Salvo dos Apps (~{APP_FEE_PCT}%)
-              </p>
-              <p className="mt-2 text-[1.75rem] font-semibold tabular-nums text-zinc-950">
-                {new Intl.NumberFormat("pt-BR", {
-                  style: "currency",
-                  currency: "BRL",
-                }).format((orderStats.faturamentoMes || 0) * (APP_FEE_PCT / 100))}
-              </p>
-              <p className="mt-1 text-[13px] font-medium text-zinc-800">
-                Estimativa do mês vs comissão típica dos Apps de Entrega
-                Tradicionais.
-              </p>
-            </section>
-            <section className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 px-5 py-4 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-sm sm:px-6">
+            <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
+              Google e assinatura
+            </h2>
+            <section className="rounded-2xl border border-zinc-200 bg-white px-5 py-4">
               <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
                 Sua loja no Google (SEO Grátis)
               </p>
@@ -2308,17 +1950,43 @@ export function PainelGerenciarClient() {
                       </div>
         ) : null}
 
-        {dashTab === "voz" && content && site ? (
-          <GerenteVozGuide
-            storeName={site.nome_empresa}
-            city={site.cidade}
-            sampleItemName={content.catalogo?.[0]?.nome}
-            sampleItemPrice={Number(content.catalogo?.[0]?.preco) || 0}
-          />
-        ) : null}
-
-        {dashTab === "assinatura" ? (
+        {dashTab === "config" ? (
           <div className="space-y-6">
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <h2 className="text-[15px] font-semibold text-zinc-950">
+                Clientes e recompra
+              </h2>
+              {merchantClients.length === 0 ? (
+                <p className="mt-2 text-[13px] text-zinc-500">
+                  Nenhum cliente com WhatsApp ainda.
+                </p>
+              ) : (
+                <ul className="mt-3 divide-y divide-zinc-100">
+                  {merchantClients.slice(0, 24).map((client) => (
+                    <li
+                      key={client.whatsapp}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-zinc-950">
+                          {client.name}
+                        </p>
+                        <p className="text-[12px] tabular-nums text-zinc-500">
+                          {client.whatsapp}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openRecompraWhatsApp(client)}
+                        className="inline-flex h-9 items-center rounded-full bg-zinc-950 px-3 text-[12px] font-semibold text-white"
+                      >
+                        Chamar no WhatsApp
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 <section className={vt.card}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -2411,12 +2079,8 @@ export function PainelGerenciarClient() {
                   key={t.id}
                   type="button"
                   onClick={() => setDashTab(t.id)}
-                  className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold opacity-100 ${
-                    active
-                      ? "bg-zinc-950 text-white"
-                      : t.id === "desempenho"
-                        ? "bg-emerald-600 text-white"
-                        : "text-zinc-950"
+                  className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[11px] font-medium ${
+                    active ? "bg-zinc-950 text-white" : "text-zinc-600"
                   }`}
                 >
                   <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
@@ -2428,21 +2092,9 @@ export function PainelGerenciarClient() {
         </nav>
       </div>
 
-      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-end px-3 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] lg:bottom-4 lg:right-4 lg:px-0">
+      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-end px-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5 lg:right-5 lg:px-0">
         <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-200/80 bg-white/95 p-1 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.55)] backdrop-blur-xl">
           <LiveTalkButton size="dock" />
-          <button
-            type="button"
-            aria-label="Editar site: cores, textos e cardápio"
-            onClick={() => {
-              setGerenteOpen(false);
-              setDrawerOpen(true);
-            }}
-            className="inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-zinc-950"
-          >
-            <Palette className="size-3.5 shrink-0" aria-hidden />
-            Editar
-          </button>
           <button
             type="button"
             aria-label={
@@ -2462,45 +2114,19 @@ export function PainelGerenciarClient() {
           </button>
         </div>
       </div>
-      <PersonalizarVisual
-        site={site}
-        content={content}
-        initialTab={studioTab}
-        hideLauncher
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        onChange={(partial) => {
-          setSite((prev) => {
-            if (!prev) return prev;
-            const next = {
-              ...prev,
-              conteudo_json: withContentDefaults(
-                { ...prev.conteudo_json, ...partial },
-                { cidade: prev.cidade, estilo: prev.estilo },
-              ),
-            };
-            setSites((list) =>
-              list.map((s) => (s.id === next.id ? next : s)),
-            );
-            return next;
-          });
-        }}
-        onSiteMetaChange={(patch) =>
-          setSite((prev) => {
-            if (!prev) return prev;
-            const next = { ...prev, ...patch };
-            setSites((list) =>
-              list.map((s) => (s.id === next.id ? next : s)),
-            );
-            return next;
-          })
-        }
-        onSaved={(next) => {
-          setSite(next);
-          setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
-          flashSaved();
-        }}
-      />
+      {dashTab === "loja" ? null : (
+        <PersonalizarVisual
+          site={site}
+          content={content}
+          initialTab={studioTab}
+          hideLauncher
+          open={drawerOpen}
+          onOpenChange={setDrawerOpen}
+          onChange={applyStudioContent}
+          onSiteMetaChange={applyStudioMeta}
+          onSaved={applyStudioSaved}
+        />
+      )}
       <MerchantVoiceAssistant
         siteId={site.id}
         storeName={site.nome_empresa}

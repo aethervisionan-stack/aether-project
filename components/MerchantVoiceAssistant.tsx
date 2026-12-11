@@ -260,47 +260,48 @@ export function ManagerVoiceBar() {
   }, []);
 
   return (
-    <div className="border-b border-zinc-200 bg-white/90">
-      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-4 py-2.5 lg:px-6">
-        <LiveTalkButton />
+    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-2.5">
         <button
           type="button"
           onClick={() => {
             unlockBrowserAudio();
             setManagerVoiceEnabled(!enabled);
           }}
-          className={`inline-flex h-11 items-center rounded-full px-4 text-[13px] font-semibold ${
+          aria-label={
+            enabled ? "Som e voz do balcão ativos" : "Ativar som e voz do balcão"
+          }
+          className={`inline-flex h-9 items-center rounded-full px-3 text-[12px] font-semibold ${
             enabled
               ? "bg-zinc-950 text-white"
               : "border border-zinc-300 bg-white text-zinc-950"
           }`}
         >
-          {enabled
-            ? "🔊 Som & Voz do Balcão ativos"
-            : "🔊 Ativar Som & Voz do Balcão"}
+          {enabled ? "🔊 Sirene ativa" : "🔊 Ativar sirene"}
         </button>
         <button
           type="button"
           onClick={() => testManagerVoice()}
-          className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950"
+          aria-label="Testar voz agora"
+          className="inline-flex h-9 items-center rounded-full border border-zinc-300 bg-white px-3 text-[12px] font-semibold text-zinc-950"
         >
-          Testar Voz Agora
+          Testar voz
         </button>
         <button
           type="button"
           onClick={() => repeatLastOrder()}
-          className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950"
+          aria-label="Repetir último pedido"
+          className="inline-flex h-9 items-center rounded-full border border-zinc-300 bg-white px-3 text-[12px] font-semibold text-zinc-950"
         >
-          🔁 Repetir Último Pedido
+          Repetir último
         </button>
         <button
           type="button"
           onClick={() => silenceSpeechQueue()}
-          className="inline-flex h-11 items-center rounded-full border border-zinc-950 bg-zinc-950 px-4 text-[13px] font-semibold text-white"
+          aria-label="Silenciar fila atual"
+          className="inline-flex h-9 items-center rounded-full bg-zinc-950 px-3 text-[12px] font-semibold text-white"
         >
-          🔇 Silenciar Fila Atual
+          Silenciar
         </button>
-      </div>
     </div>
   );
 }

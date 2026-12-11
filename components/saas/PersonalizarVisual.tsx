@@ -47,6 +47,8 @@ type Props = {
   initialTab?: EditStudioTab;
   /** Painel draws its own launcher so this one does not cover the mobile menu. */
   hideLauncher?: boolean;
+  /** Render the editor in the page flow instead of a modal drawer. */
+  embedded?: boolean;
 };
 
 const TABS: { id: EditStudioTab; label: string }[] = [
@@ -66,6 +68,7 @@ export function PersonalizarVisual({
   onSaved,
   initialTab = "visual",
   hideLauncher = false,
+  embedded = false,
 }: Props) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
@@ -466,7 +469,7 @@ export function PersonalizarVisual({
 
   return (
     <>
-      {hideLauncher ? null : (
+      {hideLauncher || embedded ? null : (
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -479,13 +482,24 @@ export function PersonalizarVisual({
 
       {open && (
         <div
-          className="fixed inset-0 z-[85] flex items-end justify-center bg-slate-900/40 sm:items-stretch sm:justify-end"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setOpen(false)}
+          className={
+            embedded
+              ? "flex w-full flex-col"
+              : "fixed inset-0 z-[85] flex items-end justify-center bg-slate-900/40 sm:items-stretch sm:justify-end"
+          }
+          role={embedded ? "region" : "dialog"}
+          aria-modal={embedded ? undefined : true}
+          aria-label="Estúdio de edição"
+          onClick={() => {
+            if (!embedded) setOpen(false);
+          }}
         >
           <div
-            className="flex h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white text-slate-900 shadow-sm sm:h-full sm:rounded-none sm:rounded-l-2xl"
+            className={
+              embedded
+                ? "flex max-h-[72vh] w-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-slate-900"
+                : "flex h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white text-slate-900 shadow-sm sm:h-full sm:rounded-none sm:rounded-l-2xl"
+            }
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
@@ -503,14 +517,16 @@ export function PersonalizarVisual({
                         : "Mudanças aparecem ao vivo"}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-full bg-slate-100 p-2"
-                aria-label="Fechar"
-              >
-                <X className="size-4" />
-              </button>
+              {embedded ? null : (
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="rounded-full bg-slate-100 p-2"
+                  aria-label="Fechar"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
             </div>
 
             <div className="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 py-2">
@@ -912,11 +928,12 @@ export function PersonalizarVisual({
                     </p>
                   ) : (
                     <>
-                      <div className="rounded-2xl border border-slate-200/80 bg-[#F8F8FA] p-3.5">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                          Escada de preços · 1 clique
-                        </p>
-                        <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
+                      <details className="rounded-2xl border border-slate-200/80 bg-[#F8F8FA]">
+                        <summary className="cursor-pointer list-none px-3.5 py-3 text-[13px] font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
+                          Escada de desconto · −17% / −10% / −5%
+                        </summary>
+                        <div className="px-3.5 pb-3.5">
+                        <p className="text-[12px] leading-relaxed text-slate-500">
                           Recalcula a partir dos preços atuais e salva no painel.
                           Confirme antes de aplicar.
                         </p>
@@ -961,7 +978,8 @@ export function PersonalizarVisual({
                             Aplicar -5% (Desconto Eterno)
                           </button>
                         </div>
-                      </div>
+                        </div>
+                      </details>
                       <CategoryOrganizer
                         categories={localCats}
                         onCategoriesChange={(cats) => {

@@ -18,7 +18,7 @@ import { formatBRL } from "@/lib/saas/commerce";
 import { waLink } from "@/components/saas/layouts/shared";
 import { printThermalReceipt } from "@/components/saas/ThermalReceiptPrint";
 
-type BoardLane = "novos" | "preparo" | "entrega" | "agenda";
+type BoardLane = "novos" | "preparo" | "entrega" | "concluidos" | "agenda";
 
 type OrderRow = {
   id: string;
@@ -70,10 +70,11 @@ type Props = {
 };
 
 const LANES: { id: BoardLane; label: string }[] = [
-  { id: "novos", label: "1. Novos (Aceitar)" },
-  { id: "preparo", label: "2. Em Preparo" },
-  { id: "entrega", label: "3. Em Rota / Prontos" },
-  { id: "agenda", label: "4. Agendamentos" },
+  { id: "novos", label: "Novos" },
+  { id: "preparo", label: "Preparo" },
+  { id: "entrega", label: "Entrega" },
+  { id: "concluidos", label: "Concluídos" },
+  { id: "agenda", label: "Agenda" },
 ];
 
 function isAwaitingPayment(o: OrderRow): boolean {
@@ -367,9 +368,8 @@ export function PedidosEntregaPanel({
       orders.filter((o) => {
         if (lane === "agenda") return false;
         if (isAwaitingPayment(o)) return false;
-        if (lane === "entrega") {
-          return laneForOrder(o) === "entrega" && !isConcluded(o);
-        }
+        if (lane === "concluidos") return isConcluded(o);
+        if (isConcluded(o)) return false;
         return laneForOrder(o) === lane;
       }),
     [orders, lane],
@@ -380,12 +380,17 @@ export function PedidosEntregaPanel({
       novos: 0,
       preparo: 0,
       entrega: 0,
+      concluidos: 0,
       agenda: appointments.length,
     };
     for (const o of orders) {
-      if (isConcluded(o) || isAwaitingPayment(o)) continue;
+      if (isAwaitingPayment(o)) continue;
+      if (isConcluded(o)) {
+        c.concluidos += 1;
+        continue;
+      }
       const l = laneForOrder(o);
-      if (l !== "agenda") c[l] += 1;
+      if (l !== "agenda" && l !== "concluidos") c[l] += 1;
     }
     return c;
   }, [orders, appointments.length]);
@@ -541,18 +546,10 @@ export function PedidosEntregaPanel({
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-800">
-            Esteira ao vivo · estilo Gestor de Pedidos
-          </p>
-          <h2 className="mt-1 flex items-center gap-2 text-[1.15rem] font-semibold tracking-tight text-zinc-950">
+          <h2 className="flex items-center gap-2 text-[1.05rem] font-semibold tracking-tight text-zinc-950">
             <Package className="size-5" strokeWidth={1.5} aria-hidden />
-            Pedidos & Agenda (Ao Vivo)
+            Pedidos
           </h2>
-          <p className="mt-1 max-w-xl text-[13px] font-medium text-zinc-800">
-            Novos confirmados → Preparo → Rota/Prontos. A campainha toca até
-            você abrir o pedido ou aceitar. Comanda térmica 80mm só depois do
-            pagamento confirmado.
-          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white">
@@ -593,9 +590,6 @@ export function PedidosEntregaPanel({
         <div className="mt-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
           <p className="text-[13px] font-semibold text-zinc-950">
             Lançar Pedido Externo (iFood / 99)
-          </p>
-          <p className="mt-1 text-[12px] font-medium text-zinc-800">
-            Puxe o cliente dos apps para a lista de recompra no mesmo quadro.
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <label className="text-[12px] font-semibold text-zinc-900">
@@ -809,10 +803,21 @@ export function PedidosEntregaPanel({
                         strokeWidth={1.75}
                         aria-hidden
                       />
-                      WhatsApp
+                      Despachar WhatsApp
                     </a>
                   ) : null}
-                  {current === "entrega" ? (
+                  {o.uberTrackingUrl ? (
+                    <a
+                      href={o.uberTrackingUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(event) => event.stopPropagation()}
+                      className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-[12px] font-semibold text-zinc-950 hover:border-zinc-900"
+                    >
+                      Chamar 99/Uber
+                    </a>
+                  ) : null}
+                  {isConcluded(o) ? null : current === "entrega" ? (
                     <button
                       type="button"
                       disabled={busyId === o.id}
