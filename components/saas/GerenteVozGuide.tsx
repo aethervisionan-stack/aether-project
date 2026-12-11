@@ -7,6 +7,7 @@ import {
   isManagerVoiceEnabled,
   listPortugueseVoices,
   setManagerVoiceEnabled,
+  unlockBrowserAudio,
   setVoiceSettings,
   subscribeManagerVoice,
   testStoreOrderVoice,
@@ -118,7 +119,10 @@ export function GerenteVozGuide({
           </div>
           <button
             type="button"
-            onClick={() => setManagerVoiceEnabled(!enabled)}
+            onClick={() => {
+              unlockBrowserAudio();
+              setManagerVoiceEnabled(!enabled);
+            }}
             className={`inline-flex h-11 min-w-28 items-center justify-center rounded-full px-4 text-[13px] font-semibold ${
               enabled ? "bg-white text-zinc-950" : "bg-white/10 text-white"
             }`}

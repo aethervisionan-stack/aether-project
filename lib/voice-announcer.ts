@@ -48,6 +48,28 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   readExtras: true,
 };
 
+let sharedAudio: AudioContext | null = null;
+
+/** Prime speech and the audio graph inside a click, so later playback is allowed. */
+export function unlockBrowserAudio(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
+  } catch {
+    /* o navegador recusou a fala vazia */
+  }
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    if (!sharedAudio || sharedAudio.state === "closed") sharedAudio = new Ctx();
+    void sharedAudio.resume();
+  } catch {
+    /* este aparelho não abriu o contexto de áudio */
+  }
+}
+
 export function isManagerVoiceEnabled(): boolean {
   if (typeof window === "undefined") return true;
   return window.localStorage.getItem(ENABLED_KEY) !== "0";

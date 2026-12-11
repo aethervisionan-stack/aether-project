@@ -324,6 +324,59 @@ DADOS_REAIS_AO_VIVO:
 ${JSON.stringify(live)}`;
 }
 
+const AUDIO_MIMES = new Set([
+  "audio/webm",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/ogg",
+  "audio/aac",
+  "audio/flac",
+]);
+
+function canonicalAudioMime(raw: string): string | null {
+  const base = raw.toLowerCase().split(";")[0]?.trim() || "";
+  if (base === "audio/mp3") return "audio/mpeg";
+  if (base === "audio/wave" || base === "audio/x-wav") return "audio/wav";
+  return AUDIO_MIMES.has(base) ? base : null;
+}
+
+function readAudioPayload(
+  raw: unknown,
+  mimeRaw: unknown,
+): { data: string; mime: string } | { invalid: true } | null {
+  const source = String(raw || "").trim();
+  if (!source) return null;
+  const comma = source.indexOf(",");
+  const data = (comma >= 0 ? source.slice(comma + 1) : source).replace(/\s/g, "");
+  const mime = canonicalAudioMime(String(mimeRaw || "audio/webm"));
+  if (!mime || data.length < 32 || data.length > 2_800_000) return { invalid: true };
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return { invalid: true };
+  return { data, mime };
+}
+
+function parseSpokenAnswer(raw: string): { transcript: string; reply: string } {
+  const trimmed = raw.trim();
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    try {
+      const parsed = JSON.parse(trimmed.slice(start, end + 1)) as {
+        transcricao?: unknown;
+        transcript?: unknown;
+        resposta?: unknown;
+        reply?: unknown;
+      };
+      const transcript = String(parsed.transcricao || parsed.transcript || "").trim();
+      const reply = String(parsed.resposta || parsed.reply || "").trim();
+      if (reply) return { transcript: transcript.slice(0, 600), reply };
+    } catch {
+      /* a resposta veio em texto corrido */
+    }
+  }
+  return { transcript: "", reply: trimmed };
+}
+
 function extractText(response: unknown): string {
   if (!response || typeof response !== "object") return "";
   const row = response as {
@@ -450,6 +503,8 @@ export async function POST(request: Request) {
     siteId?: string;
     slug?: string;
     messages?: ChatTurn[];
+    audioBase64?: string;
+    mimeType?: string;
   } = {};
   try {
     body = (await request.json()) as typeof body;
@@ -460,7 +515,11 @@ export async function POST(request: Request) {
   const siteId = String(body.siteId || "").trim();
   const slug = String(body.slug || "").trim().toLowerCase();
   const question = String(body.question || "").trim().slice(0, 600);
-  if ((!siteId && !slug) || !question) {
+  const audio = readAudioPayload(body.audioBase64, body.mimeType);
+  if (audio && "invalid" in audio) {
+    return NextResponse.json({ error: "Áudio inválido." }, { status: 400 });
+  }
+  if ((!siteId && !slug) || (!question && !audio)) {
     return NextResponse.json(
       { error: "Informe a loja e a pergunta." },
       { status: 400 },
@@ -526,6 +585,12 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (isPlaceholderKey(apiKey)) {
+    if (audio) {
+      return NextResponse.json({
+        reply: "Não consegui transcrever o áudio agora. Digite a pergunta.",
+        source: "loja",
+      });
+    }
     return NextResponse.json({ reply: localReply(question, live), source: "loja" });
   }
 
@@ -542,7 +607,17 @@ export async function POST(request: Request) {
       role: turn.role,
       parts: [{ text: turn.text }],
     })),
-    { role: "user", parts: [{ text: question }] },
+    {
+      role: "user",
+      parts: audio
+        ? [
+            { inlineData: { mimeType: audio.mime, data: audio.data } },
+            {
+              text: "O áudio anexo é a pergunta falada do lojista, em português do Brasil. Transcreva o que ele disse e responda só com os DADOS_REAIS_AO_VIVO. Devolva apenas JSON válido: {\"transcricao\":\"texto ouvido\",\"resposta\":\"fala do gerente em no máximo 6 frases\"}.",
+            },
+          ]
+        : [{ text: question }],
+    },
   ];
 
   try {
@@ -566,12 +641,28 @@ export async function POST(request: Request) {
         if (!/not found|no longer available|404/i.test(message)) break;
       }
     }
+    if (audio) {
+      const spoken = parseSpokenAnswer(reply);
+      return NextResponse.json({
+        reply:
+          spoken.reply ||
+          "Não consegui entender o áudio. Fale de novo ou digite a pergunta.",
+        transcript: spoken.transcript,
+        source: spoken.reply ? "gerente" : "loja",
+      });
+    }
     return NextResponse.json({
       reply: reply || localReply(question, live),
       source: reply ? "gerente" : "loja",
     });
   } catch (err) {
     console.error("[assistente-lojista]", err);
+    if (audio) {
+      return NextResponse.json({
+        reply: "Não consegui transcrever o áudio agora. Digite a pergunta.",
+        source: "loja",
+      });
+    }
     return NextResponse.json({ reply: localReply(question, live), source: "loja" });
   }
 }

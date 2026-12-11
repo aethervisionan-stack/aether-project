@@ -10,6 +10,7 @@ import {
   speakPtBr,
   subscribeManagerVoice,
   testManagerVoice,
+  unlockBrowserAudio,
 } from "@/lib/voice-announcer";
 
 export const GERENTE_ASK_EVENT = "myn-gerente-ask";
@@ -43,6 +44,7 @@ export function LiveTalkButton({ size = "bar" }: { size?: "bar" | "panel" }) {
   }, []);
 
   function send(action: "down" | "up") {
+    if (action === "down") unlockBrowserAudio();
     window.dispatchEvent(new CustomEvent(MIC_EVENT, { detail: action }));
   }
 
@@ -132,6 +134,9 @@ type SpeechCtor = new () => {
   stop: () => void;
 };
 
+const MIC_DENIED =
+  "Toque no cadeado ou em Ajustes ao lado do endereço do site e ative Microfone → Permitir.";
+
 function speechCtor(): SpeechCtor | null {
   if (typeof window === "undefined") return null;
   const host = window as Window & {
@@ -139,6 +144,37 @@ function speechCtor(): SpeechCtor | null {
     webkitSpeechRecognition?: SpeechCtor;
   };
   return host.SpeechRecognition || host.webkitSpeechRecognition || null;
+}
+
+function canRecordAudio(): boolean {
+  return typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+}
+
+function isMicDenied(error: unknown): boolean {
+  const name =
+    error && typeof error === "object" && "name" in error
+      ? String((error as { name?: string }).name || "")
+      : "";
+  return name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError";
+}
+
+function recorderMime(): string {
+  if (typeof MediaRecorder === "undefined") return "";
+  const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+  return types.find((type) => MediaRecorder.isTypeSupported(type)) || "";
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || "");
+      const comma = raw.indexOf(",");
+      resolve(comma >= 0 ? raw.slice(comma + 1) : raw);
+    };
+    reader.onerror = () => reject(reader.error || new Error("Falha ao ler o áudio"));
+    reader.readAsDataURL(blob);
+  });
 }
 
 export function ManagerVoiceBar() {
@@ -155,7 +191,10 @@ export function ManagerVoiceBar() {
         <LiveTalkButton />
         <button
           type="button"
-          onClick={() => setManagerVoiceEnabled(!enabled)}
+          onClick={() => {
+            unlockBrowserAudio();
+            setManagerVoiceEnabled(!enabled);
+          }}
           className={`inline-flex h-11 items-center rounded-full px-4 text-[13px] font-semibold ${
             enabled
               ? "bg-zinc-950 text-white"
@@ -163,8 +202,8 @@ export function ManagerVoiceBar() {
           }`}
         >
           {enabled
-            ? "🔊 Voz do Gerente Ativa / Mudar"
-            : "🔇 Voz do Gerente Desligada / Mudar"}
+            ? "🔊 Som & Voz do Balcão ativos"
+            : "🔊 Ativar Som & Voz do Balcão"}
         </button>
         <button
           type="button"
@@ -220,17 +259,25 @@ export function MerchantVoiceAssistant({
   const [micReady, setMicReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recRef = useRef<InstanceType<SpeechCtor> | null>(null);
+  const mediaRecRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
   const voiceSent = useRef(false);
   const pressAt = useRef(0);
   const holdingMic = useRef(false);
+  const mounted = useRef(true);
 
-  async function ask(question: string, opts?: { speak?: boolean }) {
+  async function ask(
+    question: string,
+    opts?: { speak?: boolean; audioBase64?: string; mimeType?: string },
+  ) {
     const text = question.trim();
-    if (!text || busy) return;
+    const audioBase64 = opts?.audioBase64?.trim() || "";
+    if ((!text && !audioBase64) || busy) return;
     setInput("");
     setError(null);
     const history = turns;
-    setTurns((prev) => [...prev, { role: "user", content: text }]);
+    const shown = text || "Mensagem de voz";
+    setTurns((prev) => [...prev, { role: "user", content: shown }]);
     setBusy(true);
     try {
       const res = await fetch("/api/ia/assistente-lojista", {
@@ -240,10 +287,17 @@ export function MerchantVoiceAssistant({
         body: JSON.stringify({
           siteId,
           question: text,
+          audioBase64: audioBase64 || undefined,
+          mimeType: audioBase64 ? opts?.mimeType : undefined,
           messages: history,
         }),
       });
-      const data = (await res.json()) as { reply?: string; message?: string; error?: string };
+      const data = (await res.json()) as {
+        reply?: string;
+        transcript?: string;
+        message?: string;
+        error?: string;
+      };
       if (res.status === 429) {
         setError(data.message || "Muitas perguntas agora. Espere um instante.");
         return;
@@ -257,7 +311,20 @@ export function MerchantVoiceAssistant({
         setError("O gerente não respondeu. Tente de novo.");
         return;
       }
-      setTurns((prev) => [...prev, { role: "assistant", content: reply }]);
+      const transcript = String(data.transcript || "").trim();
+      setTurns((prev) => {
+        const next = [...prev];
+        if (transcript) {
+          for (let i = next.length - 1; i >= 0; i -= 1) {
+            if (next[i]?.role === "user") {
+              next[i] = { role: "user", content: transcript };
+              break;
+            }
+          }
+        }
+        next.push({ role: "assistant", content: reply });
+        return next;
+      });
       if (opts?.speak || speakReply) speakPtBr(reply, { interrupt: true });
     } catch {
       setError("Sem conexão para falar com o gerente.");
@@ -266,10 +333,77 @@ export function MerchantVoiceAssistant({
     }
   }
 
+  function releaseStream() {
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    mediaStreamRef.current = null;
+  }
+
+  async function startRecorder() {
+    if (!canRecordAudio() || typeof MediaRecorder === "undefined") {
+      setListening(false);
+      setError("Este navegador não liberou o microfone. Digite a pergunta abaixo.");
+      return;
+    }
+    setListening(true);
+    setError(null);
+    setHeard("Gravando sua fala");
+    voiceSent.current = false;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      mediaStreamRef.current = stream;
+      const mime = recorderMime();
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (event) => {
+        if (event.data.size > 0) chunks.push(event.data);
+      };
+      rec.onerror = () => {
+        setListening(false);
+        setHeard("");
+        setError("Não consegui gravar. Tente de novo ou digite a pergunta.");
+        releaseStream();
+      };
+      rec.onstop = () => {
+        mediaRecRef.current = null;
+        releaseStream();
+        setListening(false);
+        setHeard("");
+        if (!mounted.current) return;
+        const blob = new Blob(chunks, { type: rec.mimeType || mime || "audio/webm" });
+        if (blob.size < 200 || voiceSent.current) {
+          if (blob.size < 200) setError("Não ouvi a frase. Fale de novo ou digite a pergunta.");
+          return;
+        }
+        voiceSent.current = true;
+        void blobToBase64(blob)
+          .then((audioBase64) =>
+            ask("", { speak: true, audioBase64, mimeType: blob.type || mime || "audio/webm" }),
+          )
+          .catch(() => setError("Não consegui enviar o áudio. Digite a pergunta."));
+      };
+      mediaRecRef.current = rec;
+      rec.start();
+    } catch (error) {
+      setListening(false);
+      setHeard("");
+      releaseStream();
+      setError(
+        isMicDenied(error)
+          ? MIC_DENIED
+          : "Não consegui abrir o microfone. Digite a pergunta abaixo.",
+      );
+    }
+  }
+
   function beginListen() {
+    unlockBrowserAudio();
     const Ctor = speechCtor();
     if (!Ctor) {
-      setError("Este navegador não liberou o microfone. Digite a pergunta normalmente.");
+      void startRecorder();
       return;
     }
     try {
@@ -284,6 +418,8 @@ export function MerchantVoiceAssistant({
     voiceSent.current = false;
     let finalSaid = "";
     let liveSaid = "";
+    let denied = false;
+    let handoff = false;
     rec.onresult = (event) => {
       let finalText = "";
       let interim = "";
@@ -298,17 +434,28 @@ export function MerchantVoiceAssistant({
     };
     rec.onerror = (event) => {
       const code = String(event.error || "");
-      if (code === "not-allowed" || code === "service-not-allowed") {
-        setError("O navegador bloqueou o microfone. Libere o acesso ou digite a pergunta.");
-      } else if (code !== "no-speech" && code !== "aborted") {
-        setError("Não consegui ouvir. Tente de novo ou digite.");
+      if (code === "not-allowed") {
+        denied = true;
+        setError(MIC_DENIED);
+        setListening(false);
+        return;
       }
-      setListening(false);
+      if (code === "no-speech" || code === "aborted") return;
+      handoff = true;
     };
     rec.onend = () => {
+      recRef.current = null;
+      if (denied) {
+        setListening(false);
+        setHeard("");
+        return;
+      }
+      if (handoff) {
+        void startRecorder();
+        return;
+      }
       setListening(false);
       const said = (finalSaid || liveSaid).trim();
-      recRef.current = null;
       setHeard("");
       if (!said || voiceSent.current) {
         if (!said) setError("Não ouvi a frase. Fale de novo ou digite a pergunta.");
@@ -324,23 +471,38 @@ export function MerchantVoiceAssistant({
     try {
       rec.start();
     } catch {
-      setListening(false);
+      rec.onend = null;
+      rec.onerror = null;
       recRef.current = null;
-      setError("Não consegui abrir o microfone. Digite a pergunta normalmente.");
+      void startRecorder();
     }
   }
 
   function stopListen() {
     const rec = recRef.current;
-    if (!rec) return;
-    try {
-      rec.stop();
-    } catch {
-      setListening(false);
+    if (rec) {
+      try {
+        rec.stop();
+      } catch {
+        setListening(false);
+      }
+      return;
     }
+    const media = mediaRecRef.current;
+    if (media && media.state !== "inactive") {
+      try {
+        media.stop();
+      } catch {
+        setListening(false);
+        releaseStream();
+      }
+      return;
+    }
+    setListening(false);
   }
 
   function pressMic() {
+    unlockBrowserAudio();
     if (listening) {
       holdingMic.current = false;
       stopListen();
@@ -364,7 +526,27 @@ export function MerchantVoiceAssistant({
   releaseRef.current = releaseMic;
 
   useEffect(() => {
-    setMicReady(Boolean(speechCtor()));
+    setMicReady(Boolean(speechCtor()) || canRecordAudio());
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      try {
+        recRef.current?.stop();
+      } catch {
+        /* reconhecimento já encerrou */
+      }
+      try {
+        if (mediaRecRef.current && mediaRecRef.current.state !== "inactive") {
+          mediaRecRef.current.stop();
+        }
+      } catch {
+        /* gravador já encerrou */
+      }
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
   }, []);
 
   useEffect(() => {
@@ -506,7 +688,10 @@ export function MerchantVoiceAssistant({
       {hideLauncher ? null : (
         <button
           type="button"
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            unlockBrowserAudio();
+            setOpen(!open);
+          }}
           className="fixed bottom-5 right-5 z-[45] inline-flex h-14 items-center gap-2 rounded-full border border-white/20 bg-zinc-950/80 px-5 text-[14px] font-semibold text-white shadow-[0_16px_40px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xl"
         >
           <Volume2 className="size-4" aria-hidden />

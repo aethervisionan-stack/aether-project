@@ -35,6 +35,7 @@ import { GerenteVozGuide } from "@/components/saas/GerenteVozGuide";
 import { DesempenhoFaturamento } from "@/components/saas/DesempenhoFaturamento";
 import { RolloverHourField } from "@/components/saas/RolloverHourField";
 import { reconcileOpenSessions } from "@/lib/saas/store-performance";
+import { unlockBrowserAudio } from "@/lib/voice-announcer";
 import { AjudaTooltip } from "@/components/saas/AjudaTooltip";
 import {
   PersonalizarVisual,
@@ -2445,9 +2446,12 @@ export function PainelGerenciarClient() {
             aria-label={
               gerenteOpen
                 ? "Fechar o gerente da loja"
-                : "Gerente IA: vendas, Pix e WhatsApp"
+                : "Falar com Gerente IA: vendas, Pix e WhatsApp"
             }
-            onClick={() => setGerenteOpen((value) => !value)}
+            onClick={() => {
+              unlockBrowserAudio();
+              setGerenteOpen((value) => !value);
+            }}
             aria-expanded={gerenteOpen}
             className="flex min-h-14 items-center gap-2 rounded-2xl bg-zinc-950 px-3 py-2 text-left text-white shadow-[0_10px_30px_-16px_rgba(0,0,0,0.55)]"
           >
@@ -2456,7 +2460,7 @@ export function PainelGerenciarClient() {
             </span>
             <span className="min-w-0">
               <span className="block text-[13px] font-semibold leading-tight">
-                {gerenteOpen ? "Fechar gerente" : "Gerente IA"}
+                {gerenteOpen ? "Fechar gerente" : "Falar com Gerente IA"}
               </span>
               <span className="block text-[11px] leading-tight text-white/70">
                 Vendas e Pix
