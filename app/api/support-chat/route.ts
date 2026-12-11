@@ -106,7 +106,7 @@ export async function POST(request: Request) {
           error: "Resposta vazia do modelo. Tente de novo.",
           code: "EMPTY_REPLY",
           reply:
-            "Desculpe, não consegui montar a resposta agora. Pergunte de novo em instantes — posso explicar Site vs Loja, preços (R$ 100 subdomínio ou R$ 200 .com.br + R$ 70/mês após 30 dias) ou o Pix split.",
+            "Desculpe, não consegui montar a resposta agora. Pergunte de novo em instantes — posso explicar Site vs Loja, preços (R$ 50 subdomínio ou R$ 100 .com.br + R$ 70/mês após 30 dias) ou o Pix split.",
         },
         { status: 200 },
       );
@@ -130,7 +130,7 @@ export async function POST(request: Request) {
           error: "Cota do Gemini esgotada. Tente em instantes.",
           code: "QUOTA",
           reply:
-            "Estou temporariamente sem cota de IA. Enquanto isso: ativação R$ 100 (subdomínio) ou R$ 200 (.com.br) e depois R$ 70/mês após 30 dias; Loja Completa recebe Pix com 0% de comissão da plataforma.",
+            "Estou temporariamente sem cota de IA. Enquanto isso: ativação R$ 50 (subdomínio) ou R$ 100 (.com.br) e depois R$ 70/mês após 30 dias; Loja Completa recebe Pix com 0% de comissão da plataforma.",
         },
         { status: 429 },
       );

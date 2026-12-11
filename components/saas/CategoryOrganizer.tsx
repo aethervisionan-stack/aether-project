@@ -169,7 +169,17 @@ export function CategoryOrganizer({
       }
       return;
     }
-    applyIaSuggestion(globalIndex, result, opts);
+    applyIaSuggestion(globalIndex, result, {
+      forceNome: true,
+      forceDescricao: true,
+      ...opts,
+    });
+    if (result.error && result.error !== "cancelado") {
+      // Soft notice — draft was filled; never silent.
+      window.setTimeout(() => {
+        window.alert(result.error);
+      }, 50);
+    }
   }
 
   async function onGerarNomeLegenda(globalIndex: number) {
@@ -431,7 +441,7 @@ export function CategoryOrganizer({
                         (!d.imagemPreviewUrl && !d.imagemFile)
                       }
                       onClick={() => void onGerarNomeLegenda(i)}
-                      className="inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                      className="inline-flex items-center rounded-full bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white opacity-100 transition hover:bg-zinc-800 disabled:opacity-40"
                     >
                       {IA_GERAR_BOTAO_LABEL}
                     </button>

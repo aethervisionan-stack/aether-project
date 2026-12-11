@@ -16,7 +16,7 @@ export const MENTOR_IA_QUICK_BUTTONS = [
     id: "whatsapp-copy",
     label: "Copy WhatsApp",
     prompt:
-      "Me dê um copy curto de WhatsApp para oferecer Prévia Rápida a um dono de restaurante local. Tom parceiro MYN, CTA claro. Use preços oficiais R$ 100 / R$ 200 + R$ 70 após 30 dias.",
+      "Me dê um copy curto de WhatsApp para oferecer Prévia Rápida a um dono de restaurante local. Tom parceiro MYN, CTA claro. Use preços oficiais R$ 50 / R$ 100 + R$ 70 após 30 dias.",
   },
   {
     id: "objecao-ifood",
@@ -28,7 +28,7 @@ export const MENTOR_IA_QUICK_BUTTONS = [
     id: "planos-oficiais",
     label: "Planos oficiais",
     prompt:
-      "Explique os planos oficiais MYN (R$ 100 subdomínio e R$ 200 .com.br + R$ 70/mês após 30 dias), Express vs Personalizada, Pix/Stripe Connect, Uber/entrega própria, Estúdio IA e fotos 4K / Vision.",
+      "Explique os planos oficiais MYN (R$ 50 subdomínio e R$ 100 .com.br + R$ 70/mês após 30 dias), Express vs Personalizada, Pix/Stripe Connect, Uber/entrega própria, Estúdio IA e fotos 4K / Vision.",
   },
   {
     id: "subir-vip-3",
@@ -48,8 +48,8 @@ Sempre assine mentalmente como "I.A Assistente".
 - Cliente final: pedido, Pix, Uber/entrega própria, agendar, login Google.
 
 ## Planos oficiais (sempre informe assim — não invente)
-- Plano 1 — Subdomínio: R$ 100 hoje + R$ 70/mês após 30 dias.
-- Plano 2 — Domínio .com.br: R$ 200 hoje + R$ 70/mês após 30 dias.
+- Plano 1 — Subdomínio: R$ 50 hoje + R$ 70/mês após 30 dias.
+- Plano 2 — Domínio .com.br: R$ 100 hoje + R$ 70/mês após 30 dias.
 - R$ 70/mês inclui hospedagem, suporte e TODAS as atualizações futuras.
 - Comissão da plataforma sobre vendas da loja: 0% (zero taxa por pedido).
 - Via parceiro (?ref=): o parceiro fica com 100% do lucro da implantação acima do piso; depois R$ 20/mês eternos por loja ativa (parte dos R$ 70).
@@ -90,7 +90,7 @@ Sempre assine mentalmente como "I.A Assistente".
 ## Objeções
 - “Já uso Apps de Entrega Tradicionais”: mantenha a captação + canal próprio · ~27% vs 0% · cartãozinho 10% · R$ 70 só após 30 dias · vs Cardápios Antigos / Engessados (PC, visual genérico).
 - “Vou pensar”: prévia grátis agora + follow-up 24h.
-- “Está caro”: compare 1 mês de comissão de marketplace com R$ 100/R$ 200 + R$ 70 previsível.
+- “Está caro”: compare 1 mês de comissão de marketplace com R$ 50 / R$ 100 + R$ 70 previsível.
 
 ## Tom e limites
 - Português simples. Sem jargão desnecessário.

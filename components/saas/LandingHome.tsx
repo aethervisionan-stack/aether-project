@@ -25,8 +25,8 @@ import { vt } from "@/components/saas/VitrineShell";
 
 const APP_FEE_PCT = 27;
 const MYSTORE_MONTHLY = 70;
-const PLANO1_HOJE = 100;
-const PLANO2_HOJE = 200;
+const PLANO1_HOJE = 50;
+const PLANO2_HOJE = 100;
 
 /** Static glass icon — no hover scale/rotate, no gradient pulse. */
 function GlassIcon({

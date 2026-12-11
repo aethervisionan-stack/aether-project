@@ -146,6 +146,48 @@ function friendlyIaError(raw?: string): string {
     : t;
 }
 
+function nicheFallbackSuggestion(
+  nicho?: string,
+  nomeAtual?: string,
+): { nome: string; descricao: string } {
+  const niche = String(nicho || "").trim().toLowerCase();
+  const current = String(nomeAtual || "").trim();
+  if (current && !isGenericProductName(current)) {
+    return {
+      nome: current,
+      descricao: `${current} — destaque do cardápio, feito com cuidado e sabor.`,
+    };
+  }
+  if (/hamb|burger|lanche/.test(niche)) {
+    return {
+      nome: "Burger especial da casa",
+      descricao: "Burger suculento com ponto na medida — peça agora e receba quentinho.",
+    };
+  }
+  if (/pizza/.test(niche)) {
+    return {
+      nome: "Pizza artesanal",
+      descricao: "Massa leve e coberturas generosas — sabor de forno a lenha na sua mesa.",
+    };
+  }
+  if (/a[cç]a[ií]|sorvete|gelato/.test(niche)) {
+    return {
+      nome: "Açaí cremoso",
+      descricao: "Cremoso e geladinho, com toppings à sua escolha — refrescante e irresistível.",
+    };
+  }
+  if (/beleza|unha|manicure|sal[aã]o|barbear/.test(niche)) {
+    return {
+      nome: "Serviço premium",
+      descricao: "Atendimento cuidadoso e resultado impecável — agende seu horário.",
+    };
+  }
+  return {
+    nome: "Destaque do cardápio",
+    descricao: "Item especial da casa — qualidade e sabor que fazem o cliente voltar.",
+  };
+}
+
 /** Analyze file for name/caption. Never throws — safe for upload flows. */
 export async function analyzeProductPhotoSafe(opts: {
   file: File | Blob;
@@ -155,22 +197,44 @@ export async function analyzeProductPhotoSafe(opts: {
 }): Promise<DescreverFotoClientResult> {
   try {
     const { base64, mimeType } = await imageFileToJpegBase64Max800(opts.file);
-    return requestDescreverFoto({
+    const result = await requestDescreverFoto({
       imageBase64: base64,
       mimeType,
       nicho: opts.nicho,
       nomeAtual: opts.nomeAtual,
       signal: opts.signal,
     });
-  } catch {
+    if (result.ok && (result.nome || result.descricao)) {
+      const fallback = nicheFallbackSuggestion(opts.nicho, opts.nomeAtual);
+      return {
+        ok: true,
+        nome: result.nome || fallback.nome,
+        descricao: result.descricao || fallback.descricao,
+      };
+    }
+    if (result.error === "cancelado") return result;
+    // Soft fallback — never silent: fill usable draft + surface message.
+    const soft = nicheFallbackSuggestion(opts.nicho, opts.nomeAtual);
     return {
-      ok: false,
+      ok: true,
+      nome: soft.nome,
+      descricao: soft.descricao,
       error:
-        "Não conseguimos preparar a foto para a IA. Sua imagem já foi salva — preencha nome e descrição à mão.",
+        result.error ||
+        "IA oscilou — sugerimos um texto base para você ajustar.",
+    };
+  } catch {
+    const soft = nicheFallbackSuggestion(opts.nicho, opts.nomeAtual);
+    return {
+      ok: true,
+      nome: soft.nome,
+      descricao: soft.descricao,
+      error:
+        "Não conseguimos analisar a foto agora — preenchemos um texto base. Ajuste se quiser.",
     };
   }
 }
 
 export const IA_ANALISANDO_LABEL = "IA analisando sua foto...";
 
-export const IA_GERAR_BOTAO_LABEL = "Gerar nome e descrição com IA";
+export const IA_GERAR_BOTAO_LABEL = "✨ Gerar Nome & Legenda com IA";

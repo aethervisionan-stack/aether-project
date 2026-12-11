@@ -70,10 +70,10 @@ export const TREINAMENTO_MODULOS: TreinamentoModulo[] = [
     n: 4,
     titulo: "Feche com Prévia Detalhada + planos oficiais",
     resumo:
-      "Peça a logo, mostre Vision 4K e feche nos planos R$ 100 / R$ 200.",
+      "Peça a logo, mostre Vision 4K e feche nos planos R$ 50 / R$ 100.",
     pontos: [
-      "Plano subdomínio: R$ 100 hoje + R$ 70/mês após 30 dias.",
-      "Plano .com.br: R$ 200 hoje + R$ 70/mês após 30 dias.",
+      "Plano subdomínio: R$ 50 hoje + R$ 70/mês após 30 dias.",
+      "Plano .com.br: R$ 100 hoje + R$ 70/mês após 30 dias.",
       "0% comissão da plataforma nas vendas · Pix direto · Uber ou entrega própria.",
       "IA Vision / Estúdio 4K para fotos de cardápio nítidas.",
     ],
@@ -95,7 +95,7 @@ export const TREINAMENTO_MODULOS: TreinamentoModulo[] = [
 
 /**
  * Scripts oficiais 1–6 — texto exato para copiar (pt-BR simples).
- * Preços: R$ 100 / R$ 200 + R$ 70 após 30 dias · 0% taxa por pedido.
+ * Preços: R$ 50 / R$ 100 + R$ 70 após 30 dias · 0% taxa por pedido.
  */
 export const SCRIPTS_VENDA_OFICIAIS: ScriptVendaOficial[] = [
   {
@@ -107,8 +107,8 @@ export const SCRIPTS_VENDA_OFICIAIS: ScriptVendaOficial[] = [
 
 Você escolhe o visual, eu mostro a prévia agora no celular e te mando o link. Se gostar, ativa com cartão:
 
-• Subdomínio: R$ 100 hoje
-• Domínio .com.br: R$ 200 hoje
+• Subdomínio: R$ 50 hoje
+• Domínio .com.br: R$ 100 hoje
 • Depois: R$ 70/mês só após 30 dias (hospedagem, suporte e todas as atualizações)
 
 Pix direto na sua conta · 0% de comissão por pedido · entrega Uber ou a sua própria.
@@ -124,7 +124,7 @@ Quer que eu monte a prévia com o nome da sua empresa agora?`,
 Sou parceiro MYN e monto sites/lojas digitais pra negócios locais — com fotos 4K e Pix sem comissão.
 
 Em poucos minutos crio uma prévia com o nome da sua empresa. Se curtir, ativa assim:
-• R$ 100 (subdomínio) ou R$ 200 (.com.br) hoje
+• R$ 50 (subdomínio) ou R$ 100 (.com.br) hoje
 • R$ 70/mês só depois de 30 dias
 • 0% por pedido · Pix direto · Uber ou entrega própria
 
@@ -141,7 +141,7 @@ Posso montar a prévia agora e te mandar o link? É só me passar:
     texto: `Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular?
 
 Se quiser, ajusto as cores com a logo de vocês hoje ainda. Resumo rápido:
-• Hoje só a criação: R$ 100 ou R$ 200
+• Hoje só a criação: R$ 50 ou R$ 100
 • R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações)
 • 0% por pedido · Pix direto · Uber ou entrega própria
 
@@ -162,7 +162,7 @@ No MYN você mantém a captação e soma o canal próprio (site + WhatsApp + Pix
 • Diferente de Cardápios Antigos / Engessados: 100% pelo celular em 2 minutos, vitrine 4K + IA nas fotos
 • Cardápio 10% mais barato + cartãozinho na sacola → o cliente pede de novo pelo seu WhatsApp
 
-Hoje paga só a criação (R$ 100 ou R$ 200). R$ 70/mês só após 30 dias de carência. Delivery + agenda + domínio .com.br no Google.
+Hoje paga só a criação (R$ 50 ou R$ 100). R$ 70/mês só após 30 dias de carência. Delivery + agenda + domínio .com.br no Google.
 
 Quer ver a conta com a prévia do seu negócio no celular?`,
   },
@@ -174,7 +174,7 @@ Quer ver a conta com a prévia do seu negócio no celular?`,
     texto: `Seu negócio ainda sem site ou cardápio digital?
 
 Eu sou parceiro MYN: monto a prévia em minutos, com fotos 4K.
-Ativação R$ 100 (subdomínio) ou R$ 200 (.com.br) + R$ 70/mês só depois de 30 dias.
+Ativação R$ 50 (subdomínio) ou R$ 100 (.com.br) + R$ 70/mês só depois de 30 dias.
 Zero taxa por pedido. Pix direto. Entrega Uber ou própria.
 
 Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e te mando no WhatsApp.`,
@@ -186,7 +186,7 @@ Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e t
     canal: "Fechamento",
     texto: `Olha só a conta: Apps de Entrega Tradicionais costumam ficar perto de 27% por pedido. Cardápios Antigos / Engessados exigem PC, visual genérico e planos caros.
 
-No MYN você mantém a captação dos apps e soma o site próprio — hoje só a criação (R$ 100 ou R$ 200); R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações), 0% de comissão, Pix na hora, vitrine 4K + IA, delivery + agenda + Google.
+No MYN você mantém a captação dos apps e soma o site próprio — hoje só a criação (R$ 50 ou R$ 100); R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações), 0% de comissão, Pix na hora, vitrine 4K + IA, delivery + agenda + Google.
 
 No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
 
@@ -218,7 +218,7 @@ export const TREINAMENTO_YOUTUBE_PLACEHOLDERS: YoutubePlaceholder[] = [
   },
   {
     id: "yt-4",
-    titulo: "Módulo 4 — Fechar nos planos R$ 100 / R$ 200",
+    titulo: "Módulo 4 — Fechar nos planos R$ 50 / R$ 100",
     duracao: "07:45",
     modulo: 4,
   },

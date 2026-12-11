@@ -344,7 +344,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
               studioOpen
                 ? "bg-amber-500 text-white"
                 : bgTheme.dark
-                  ? "border border-white/20 bg-white/10 text-white hover:bg-white/15"
+                  ? "bg-zinc-950 text-white font-semibold opacity-100 hover:bg-zinc-800"
                   : "border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50"
             }`}
           >

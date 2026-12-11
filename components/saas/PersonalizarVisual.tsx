@@ -290,7 +290,7 @@ export function PersonalizarVisual({
       form.set("imagens_urls", JSON.stringify(site.imagens_urls || []));
       form.append(
         `catalogoImagem_${index}`,
-        await compressImageFile(file),
+        await compressImageFile(file, { maxWidth: 800 }),
       );
       const res = await fetch("/api/update-site", { method: "POST", body: form });
       const data = (await res.json()) as { site?: SiteRecord; error?: string };

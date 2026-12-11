@@ -45,20 +45,20 @@ export const vt = {
   btn:
     "inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
   btnDark:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 text-[15px] font-medium text-white shadow-xl backdrop-blur-xl transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 text-[15px] font-semibold text-white opacity-100 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40",
   btnGhost:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-200/80 bg-white px-5 text-[15px] font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-5 text-[15px] font-semibold text-zinc-950 opacity-100 transition hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40",
   btnLight:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-medium text-zinc-950 transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40",
-  /** Static dark glass — primary CTAs (no pulse) */
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-5 text-[15px] font-semibold text-zinc-950 opacity-100 transition hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40",
+  /** Solid primary CTAs — high contrast */
   btnBlackGlass:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 text-[15px] font-medium text-white shadow-xl backdrop-blur-xl transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40",
-  /** Alias — same static glass (pulse removed) */
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 text-[15px] font-semibold text-white opacity-100 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40",
+  /** Alias — same solid primary */
   btnBlackGlassPulse:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 text-[15px] font-semibold tracking-tight text-white shadow-xl backdrop-blur-xl transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40",
-  /** Secondary on dark surfaces */
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 text-[15px] font-semibold tracking-tight text-white opacity-100 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40",
+  /** Secondary solid light */
   btnBlackGlassGhost:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-transparent px-5 text-[15px] font-medium text-white/90 backdrop-blur-xl transition hover:border-white/30 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-5 text-[15px] font-semibold text-zinc-950 opacity-100 transition hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40",
   glassBadgeDark:
     "inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium tracking-tight text-white/85 shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] backdrop-blur-md",
   /** Full-page dark glass landing tokens */

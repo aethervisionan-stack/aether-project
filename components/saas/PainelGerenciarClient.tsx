@@ -78,7 +78,8 @@ const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
   { value: "aleatoria", label: "Aleatória" },
 ];
 
-const PIX_ATIVO_STATUS = "Recebimento via Pix Ativo (0% de comissão)";
+const PIX_ATIVO_STATUS =
+  "Recebimento via Pix Ativo (0% de comissão) — QR Code BR Code e “Copiar Código Pix” prontos no checkout da loja.";
 const STRIPE_CONECTADO_STATUS = "Conta Bancária Conectada";
 const APP_FEE_PCT = 27;
 
@@ -213,15 +214,22 @@ function ConnectStripeButton({
         window.location.href = link;
         return;
       }
-      setMsg(
-        data.simulated
-          ? "Conta bancária simulada — ambiente de teste."
-          : "Conta bancária vinculada.",
-      );
+      if (data.simulated) {
+        setMsg(
+          data.hint ||
+            "Stripe Connect ainda não está configurado neste ambiente (STRIPE_SECRET_KEY ausente ou inválida). O Pix direto da loja continua funcionando normalmente. Quando a chave sk_live_… estiver no painel Vercel, este botão abre o onboarding oficial da Stripe.",
+        );
+        return;
+      }
+      setMsg("Conta bancária vinculada. Redirecionando ao onboarding Stripe…");
     } catch (err) {
-      setMsg(
-        err instanceof Error ? err.message : "Erro ao conectar conta bancária",
-      );
+      const raw = err instanceof Error ? err.message : "Erro ao conectar conta bancária";
+      const friendly = /STRIPE_SECRET|Configure STRIPE|secret key|Invalid API Key|sk_/i.test(
+        raw,
+      )
+        ? "Não foi possível abrir o Stripe Connect: a chave secreta (STRIPE_SECRET_KEY) está ausente ou inválida. Configure uma sk_live_… na Vercel. Enquanto isso, use o Pix direto da loja (0% de comissão M Y N)."
+        : raw;
+      setMsg(friendly);
     } finally {
       setBusy(false);
     }
@@ -229,15 +237,15 @@ function ConnectStripeButton({
 
   return (
     <div className="space-y-2">
-      <p className="text-[12px] text-zinc-500">
+      <p className="text-[13px] font-medium text-zinc-800">
         Conexão Bancária · Stripe Connect Express (Brasil) · Pix direto
-        permanece ativo
+        permanece ativo (0% M Y N)
       </p>
       <button
         type="button"
         disabled={busy}
         onClick={() => void startOnboarding()}
-        className={vt.btnGhost}
+        className={vt.btnBlackGlass}
       >
         {busy ? (
           <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
@@ -248,7 +256,11 @@ function ConnectStripeButton({
             ? "Continuar onboarding Stripe"
             : "Ativar Stripe Connect Express"}
       </button>
-      {msg ? <p className="text-[12px] text-zinc-500">{msg}</p> : null}
+      {msg ? (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] font-medium leading-relaxed text-amber-950">
+          {msg}
+        </p>
+      ) : null}
     </div>
   );
 }

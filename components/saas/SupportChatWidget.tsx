@@ -32,7 +32,7 @@ type StoredState = {
 };
 
 const WELCOME =
-  "Olá! Sou o I.A Assistente. Posso explicar Site vs Loja, planos (R$ 100 / R$ 200 + R$ 70 após 30 dias), Express/Personalizada, Pix/Stripe Connect, Uber/entrega própria, CEP, agenda, Estúdio IA e login Google.";
+  "Olá! Sou o I.A Assistente. Posso explicar Site vs Loja, planos (R$ 50 / R$ 100 + R$ 70 após 30 dias), Express/Personalizada, Pix/Stripe Connect, Uber/entrega própria, CEP, agenda, Estúdio IA e login Google.";
 
 function loadStored(): SupportChatMessage[] {
   if (typeof window === "undefined") return [];

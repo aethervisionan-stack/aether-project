@@ -23,8 +23,8 @@ Respostas CURTAS: no máximo 3 ou 4 parágrafos curtos. Sem listas enormes. Se p
 - Comissão do M Y N por pedido: 0% (zero).
 
 ## Preços
-- Plano 1 (subdomínio): R$ 100 hoje + R$ 70 por mês depois de 30 dias.
-- Plano 2 (site .com.br + SEO): R$ 200 hoje + R$ 70 por mês depois de 30 dias.
+- Plano 1 (subdomínio): R$ 50 hoje + R$ 70 por mês depois de 30 dias.
+- Plano 2 (site .com.br + SEO): R$ 100 hoje + R$ 70 por mês depois de 30 dias.
 - Projeto Sob Medida (especialista M Y N): sem preço fixo — orçamento sob consulta pelo WhatsApp ${SUPORTE_WA}. Site ou loja desenhados do zero, com acompanhamento 1 a 1.
 - Nos primeiros 30 dias dos planos 1 e 2 paga só a criação; a mensalidade começa depois.
 - Os R$ 70 cobrem hospedagem, suporte e atualizações.
@@ -146,12 +146,12 @@ export function keywordFallbackReply(userText: string): string {
   }
 
   if (
-    /(preco|preço|plano|custa|quanto|ifood|i food|99food|app de entrega|cardapio antigo|cardápio antigo|engessad|diferenca|diferença|concorr|mensalidade|r\$\s*70|r\$\s*100|r\$\s*300|comiss)/.test(
+    /(preco|preço|plano|custa|quanto|ifood|i food|99food|app de entrega|cardapio antigo|cardápio antigo|engessad|diferenca|diferença|concorr|mensalidade|r\$\s*70|r\$\s*50|r\$\s*100|r\$\s*300|comiss)/.test(
       t,
     )
   ) {
     return [
-      "Plano 1: R$ 100 (subdomínio). Plano 2: R$ 200 (site .com.br + SEO). Depois de 30 dias, R$ 70 por mês.",
+      "Plano 1: R$ 50 (subdomínio). Plano 2: R$ 100 (site .com.br + SEO). Depois de 30 dias, R$ 70 por mês.",
       "Também existe o Projeto Sob Medida (sem preço fixo): orçamento sob consulta no WhatsApp, feito por um especialista.",
       "Diferença clara: Apps de Entrega Tradicionais costumam ficar perto de 27% por pedido; Cardápios Antigos / Engessados pedem PC, visual genérico e planos caros. Na M Y N: 0% de comissão, Pix na hora, celular em ~2 minutos, vitrine 4K + IA, delivery + agenda + Google, com 30 dias de carência.",
       CTA,
@@ -171,7 +171,7 @@ export function keywordFallbackReply(userText: string): string {
   }
 
   return [
-    "Posso ajudar com preços (R$ 100, R$ 200 + R$ 70 após 30 dias, ou Sob Medida sob consulta), Pix, agenda, entrega e parceria.",
+    "Posso ajudar com preços (R$ 50, R$ 100 + R$ 70 após 30 dias, ou Sob Medida sob consulta), Pix, agenda, entrega e parceria.",
     "Resumindo: site ou agenda em poucos minutos, 0% de comissão por pedido, e o dinheiro do Pix vai para a conta do lojista.",
     CTA,
   ].join("\n\n");

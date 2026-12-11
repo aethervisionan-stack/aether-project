@@ -1402,7 +1402,7 @@ export function SiteGeneratorForm() {
                             }
                           })();
                         }}
-                        className="inline-flex w-full items-center justify-center rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                        className="inline-flex w-full items-center justify-center rounded-xl bg-zinc-950 px-3 py-2 text-[11px] font-semibold text-white opacity-100 transition hover:bg-zinc-800 disabled:opacity-40"
                       >
                         {IA_GERAR_BOTAO_LABEL}
                       </button>

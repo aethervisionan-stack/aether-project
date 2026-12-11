@@ -137,6 +137,9 @@ export async function handleStripeConnectPost(
       url: onboardingUrl,
       onboardingUrl,
       simulated,
+      hint: simulated
+        ? "STRIPE_SECRET_KEY ausente ou inválida neste ambiente. Configure sk_live_… na Vercel para abrir o onboarding oficial. O Pix direto da loja continua ativo."
+        : undefined,
       country: "BR",
       siteId,
       site: updated,
