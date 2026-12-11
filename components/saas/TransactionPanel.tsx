@@ -190,6 +190,7 @@ export function TransactionPanel({
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [splitBusy, setSplitBusy] = useState(false);
+  const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
   const [paidBanner, setPaidBanner] = useState<{
     orderId: string;
     ticketMessage: string;
@@ -571,9 +572,10 @@ export function TransactionPanel({
   }
 
   async function startStripeConnectCheckout() {
-    if (lines.length === 0 || splitBusy || !hasStripeConnect) return;
+    if (lines.length === 0 || splitBusy) return;
     setSplitBusy(true);
     setPaidBanner(null);
+    setCheckoutNotice(null);
     try {
       const res = await fetch("/api/checkout/loja", {
         method: "POST",
@@ -634,34 +636,29 @@ export function TransactionPanel({
         whatsappFallback?: boolean;
       };
       if (res.status === 409 || data.whatsappFallback) {
-        throw new Error(
+        setCheckoutNotice(
           data.message ||
-            "Recebimento online ainda não está pronto. Envie o pedido pelo WhatsApp.",
+            "O pagamento por cartão está aguardando a verificação bancária da loja. Escolha Pix Instantâneo ou Pagar no WhatsApp / Entrega.",
         );
+        return;
       }
       if (!res.ok) {
-        throw new Error(
-          data.error || data.message || "Falha ao abrir a tela de pagamento",
-        );
+        const raw = data.message || data.error || "Não foi possível abrir o checkout do cartão.";
+        setCheckoutNotice(raw.replace(/req_[A-Za-z0-9]+/g, "").trim());
+        return;
       }
       if (data.url) {
         window.location.href = data.url;
         return;
       }
-      if (data.simulated) {
-        window.alert(
-          "Pagamento em simulação (ambiente de teste). Use WhatsApp em produção.",
-        );
-        return;
-      }
-      throw new Error("Não foi possível abrir a tela de pagamento.");
+      setCheckoutNotice(
+        data.simulated
+          ? "Checkout de cartão em simulação neste ambiente. Em produção o navegador abre a tela segura da Stripe."
+          : "Não foi possível abrir o checkout do cartão.",
+      );
     } catch (err) {
       console.error(err);
-      window.alert(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível abrir a tela de pagamento.",
-      );
+      setCheckoutNotice("Não foi possível abrir o checkout do cartão. Tente de novo.");
     } finally {
       setSplitBusy(false);
     }
@@ -669,13 +666,15 @@ export function TransactionPanel({
 
   async function confirmOrder() {
     if (lines.length === 0 || confirming) return;
-    // Direct Pix (merchant key → QR BR Code/EMV) takes priority over Stripe.
-    // Stripe Connect Express: card / link, or pix only when no merchant Pix key.
+    if (payMethod === "card") {
+      await startStripeConnectCheckout();
+      return;
+    }
+    // Direct Pix (merchant key → QR BR Code/EMV) stays on this screen.
+    // Link uses Stripe only when Connect is already active.
     if (
       hasStripeConnect &&
-      (payMethod === "card" ||
-        payMethod === "link" ||
-        (payMethod === "pix" && !hasMerchantPix))
+      (payMethod === "link" || (payMethod === "pix" && !hasMerchantPix))
     ) {
       await startStripeConnectCheckout();
       return;
@@ -760,7 +759,9 @@ export function TransactionPanel({
         value: total,
         numItems: lines.reduce((n, l) => n + l.qty, 0),
       });
-      window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
+      if (payMethod === "on_delivery") {
+        window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
+      }
       setCart([]);
       setDrawerOpen(false);
     } catch (err) {
@@ -776,11 +777,9 @@ export function TransactionPanel({
       const payLabel =
         payMethod === "pix"
           ? "Pix Instantâneo"
-          : payMethod === "card"
-            ? "Cartão"
-            : payMethod === "on_delivery"
-              ? "Pagar na entrega/retirada"
-              : "Link de pagamento";
+          : payMethod === "on_delivery"
+            ? "Pagar no WhatsApp / Entrega"
+            : "Link de pagamento";
       let msg = `*Novo pedido — ${site.nome_empresa}*\n\n${itemsText}\n\n*Total:* ${formatBRL(total)}\n*Modalidade:* ${fulfillmentLabel}\n*Pagamento:* ${payLabel}\n*Cliente:* ${customerName || "—"}\n`;
       if (fulfillment === "delivery") msg += `*Endereço:* ${address || "—"}\n`;
       if (notes.trim()) msg += `*Obs.:* ${notes.trim()}\n`;
@@ -788,7 +787,13 @@ export function TransactionPanel({
         value: total,
         numItems: lines.reduce((n, l) => n + l.qty, 0),
       });
-      window.open(waLink(site.whatsapp, msg), "_blank", "noopener,noreferrer");
+      if (payMethod === "on_delivery") {
+        window.open(waLink(site.whatsapp, msg), "_blank", "noopener,noreferrer");
+      } else {
+        setCheckoutNotice(
+          "Não foi possível confirmar este pedido. Tente de novo ou escolha Pagar no WhatsApp / Entrega.",
+        );
+      }
     } finally {
       setConfirming(false);
     }
@@ -1526,16 +1531,19 @@ export function TransactionPanel({
                     {(
                       [
                         ["pix", "Pix Instantâneo"],
-                        ["card", "Cartão"],
-                        ["on_delivery", "Na entrega"],
+                        ["card", "Cartão de Crédito"],
+                        ["on_delivery", "Pagar no WhatsApp / Entrega"],
                         ["link", "Link"],
                       ] as const
                     ).map(([id, label]) => (
                       <button
                         key={id}
                         type="button"
-                        onClick={() => setPayMethod(id)}
-                        className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                        onClick={() => {
+                          setPayMethod(id);
+                          setCheckoutNotice(null);
+                        }}
+                        className={`rounded-xl border px-3 py-2 text-xs font-semibold leading-snug ${
                           payMethod === id
                             ? "border-transparent"
                             : "border-slate-200"
@@ -1645,6 +1653,14 @@ export function TransactionPanel({
                   />
                 </div>
               ) : null}
+              {checkoutNotice ? (
+                <p
+                  role="status"
+                  className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium leading-relaxed text-amber-950"
+                >
+                  {checkoutNotice}
+                </p>
+              ) : null}
               <div className="mb-3 flex items-center justify-between text-sm">
                 <span className="text-slate-600">
                   {isService ? "Valor estimado" : "Total"}
@@ -1670,17 +1686,24 @@ export function TransactionPanel({
                   disabled={
                     lines.length === 0 ||
                     confirming ||
+                    splitBusy ||
                     (payMethod === "pix" && !hasMerchantPix && !hasStripeConnect)
                   }
                   onClick={() => void confirmOrder()}
                   className="w-full rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-50"
                   style={{ background: primary, color: onPrimary }}
                 >
-                  {confirming
-                    ? "Confirmando pagamento…"
-                    : payMethod === "pix"
-                      ? "Pagar no Pix"
-                      : "Confirmar pagamento e pedir"}
+                  {splitBusy
+                    ? "Abrindo checkout seguro…"
+                    : confirming
+                      ? "Confirmando pagamento…"
+                      : payMethod === "card"
+                        ? "Pagar com cartão"
+                        : payMethod === "pix"
+                          ? "Pagar no Pix"
+                          : payMethod === "on_delivery"
+                            ? "Pagar no WhatsApp / Entrega"
+                            : "Confirmar pagamento e pedir"}
                 </button>
               )}
             </div>
