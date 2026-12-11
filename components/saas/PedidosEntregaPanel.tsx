@@ -61,14 +61,15 @@ export function PedidosEntregaPanel({ siteId }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-            Pedidos · Despacho
+            Central de Pedidos · Despacho
           </p>
           <h2 className="mt-1 flex items-center gap-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900">
             <Package className="size-5" strokeWidth={1.5} aria-hidden />
-            Pedidos recentes
+            Central de Pedidos / Agendamentos
           </h2>
           <p className="mt-1 max-w-xl text-[13px] text-zinc-500">
-            Acompanhe pedidos com entrega própria ou retirada na loja.
+            Acompanhe pedidos com entrega própria, retirada na loja e status de
+            despacho.
           </p>
         </div>
         <button

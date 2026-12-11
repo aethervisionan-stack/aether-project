@@ -104,23 +104,23 @@ type ActionTile = {
 const ACTION_TILES: ActionTile[] = [
   {
     id: "catalogo",
-    title: "Cardápio / Produtos",
-    desc: "Itens, preços e categorias",
+    title: "Edição Completa · Cardápio",
+    desc: "Itens, preços, categorias e escada −17/−10/−5%",
     tab: "catalogo",
     icon: ShoppingBag,
   },
   {
     id: "identidade",
-    title: "Identidade Visual",
-    desc: "Logo, fotos e paleta",
+    title: "Edição Completa · Visual",
+    desc: "Logo, fotos, banner e paleta",
     tab: "visual",
     icon: Palette,
     ajuda: AJUDA.paletaConversao,
   },
   {
     id: "pix",
-    title: "Pagamentos",
-    desc: "Conta bancária e Pix",
+    title: "Conexão Bancária & Pix",
+    desc: "Stripe Connect, Pix e cartão",
     tab: "textos",
     icon: WalletCards,
     ajuda: AJUDA.chavePixCarteira,
@@ -215,7 +215,7 @@ function ConnectStripeButton({
   return (
     <div className="space-y-2">
       <p className="text-[12px] text-zinc-500">
-        Opcional · cartão via Stripe Connect Express (Brasil) · Pix direto
+        Conexão Bancária · Stripe Connect Express (Brasil) · Pix direto
         permanece ativo
       </p>
       <button
@@ -967,14 +967,14 @@ export function PainelGerenciarClient() {
           </section>
         </div>
 
-        {/* Plano Recomendado — escada de preços / cartãozinho */}
+        {/* Plano Inteligente de Migração — escada −17% → −10% → −5% */}
         <section className={`${vt.card} border-zinc-200/80`}>
           <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-            Playbook · margem própria
+            Plano Inteligente de Migração · −17% → −10% → −5%
           </p>
           <h2 className="mt-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.25rem]">
-            Plano Recomendado: Como Transformar Clientes do iFood/99Food em
-            Clientes Fixos do Seu Site
+            Plano Inteligente de Migração: transformar clientes do iFood/99Food
+            em clientes fixos do seu site
           </h2>
           <ol className="mt-5 space-y-3.5 text-[14px] leading-relaxed text-zinc-600">
             <li className="flex gap-3">
@@ -1097,7 +1097,7 @@ export function PainelGerenciarClient() {
             <h2 className={vt.sectionTitle}>
               <span className="inline-flex items-center gap-2">
                 <CalendarClock className="size-5" strokeWidth={1.5} aria-hidden />
-                Agenda & agendamentos
+                Central de Agendamentos
               </span>
             </h2>
             <p className={`mt-1 ${vt.subtitle}`}>
