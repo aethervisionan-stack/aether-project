@@ -43,6 +43,11 @@ import {
   resolveDominioFqdn,
   sanitizeDomainSlug,
 } from "@/lib/saas/domain";
+import { getNichePhotoPack } from "@/lib/saas/niche-photos";
+import {
+  resolveDemoNicheForPrevia,
+  resolvePreviaDemoMedia,
+} from "@/lib/saas/previa-demo-media";
 import { isStorefrontSlugAvailable } from "@/lib/saas/store-seo";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
@@ -589,6 +594,70 @@ export async function POST(request: Request) {
     ) {
       // Second gallery image often used as cover when no explicit banner.
       conteudo = { ...conteudo, hero_photo_url: imagensUrls[1] };
+    }
+
+    // Unify with landing /demo + /previa: same shell media (hero, motion bg, nicho).
+    // Only names / uploaded photos / gifs should diverge for brand identity.
+    if (modoPrincipal === "loja") {
+      const nichoHint = String(
+        form.get("nicho") || descricao || nomeEmpresa || "",
+      ).trim();
+      const demoNiche = resolveDemoNicheForPrevia(nichoHint);
+      const nichoKey =
+        demoNiche?.packId ||
+        demoNiche?.slug ||
+        String(conteudo.nicho || "").trim() ||
+        nichoHint.slice(0, 48);
+      const demoMedia = resolvePreviaDemoMedia(nichoKey || nichoHint, {
+        storeName: nomeEmpresa,
+        accentHex: corPrimaria,
+      });
+
+      if (!imagensUrls[0] && demoMedia.logoUrl) {
+        imagensUrls.unshift(demoMedia.logoUrl);
+      }
+      if (
+        imagensUrls.length > 0 &&
+        !imagensUrls[1] &&
+        demoMedia.still4kUrl &&
+        imagensUrls[0] !== demoMedia.still4kUrl
+      ) {
+        imagensUrls.push(demoMedia.still4kUrl);
+      }
+
+      const pack = getNichePhotoPack(nichoKey || "hamburgueria");
+      const catalogWithPhotos = (
+        Array.isArray(conteudo.catalogo) ? conteudo.catalogo : []
+      ).map((item, i) => {
+        if (String(item.photoUrl || item.imagemUrl || "").trim()) return item;
+        const packItem =
+          pack.items[i % Math.max(pack.items.length, 1)] || pack.items[0];
+        const url = String(packItem?.photoUrl || pack.heroUrl || "").trim();
+        return url
+          ? { ...item, photoUrl: url, imagemUrl: url }
+          : item;
+      });
+
+      conteudo = {
+        ...conteudo,
+        nicho: nichoKey || conteudo.nicho || "hamburgueria",
+        tipoSite: "completo" as const,
+        background_theme:
+          String(conteudo.background_theme || "").trim() ||
+          demoMedia.backgroundTheme,
+        background_url:
+          String(conteudo.background_url || "").trim() ||
+          demoMedia.backgroundMotionUrl,
+        hero_photo_url:
+          String(conteudo.hero_photo_url || "").trim() ||
+          demoMedia.still4kUrl,
+        catalogo: catalogWithPhotos,
+        // Match prévia shell (not the old short iFood banner path).
+        layout_tipo:
+          conteudo.layout_tipo === "ifood-express"
+            ? ""
+            : conteudo.layout_tipo,
+      };
     }
 
     const storeSlug =

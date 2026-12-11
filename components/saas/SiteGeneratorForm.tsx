@@ -517,12 +517,14 @@ export function SiteGeneratorForm() {
       form.set("dominio", sanitizeDomainSlug(dominio));
       form.set("tipo_dominio", tipoDominio);
       form.set("descricao", autoDesc);
+      form.set("nicho", autoDesc || nomeEmpresa.trim());
       form.set("objetivo", "catalogo");
       form.set("arquitetura", "impacto_local");
       form.set("estiloVisual", "delivery_comercial");
       form.set("templateLoja", "delivery_rapido");
-      form.set("layoutTipo", "ifood-express");
-      form.set("layout_tipo", "ifood-express");
+      // Same storefront shell as landing /demo prévias (StorefrontHero).
+      form.set("layoutTipo", "");
+      form.set("layout_tipo", "");
       form.set("paletaPreset", "custom");
       form.set("corPrimaria", IFOOD_EXPRESS_COLORS.primary);
       form.set("corSecundaria", IFOOD_EXPRESS_COLORS.secondary);
@@ -647,6 +649,10 @@ export function SiteGeneratorForm() {
       form.set("dominio", sanitizeDomainSlug(dominio));
       form.set("tipo_dominio", tipoDominio);
       form.set("descricao", descricao.trim());
+      form.set(
+        "nicho",
+        descricao.trim() || nomeEmpresa.trim() || estiloVisual || "",
+      );
       const resolvedObjetivo: ObjetivoSite =
         modoPrincipal === "loja" ? "catalogo" : objetivo;
       form.set("objetivo", resolvedObjetivo);

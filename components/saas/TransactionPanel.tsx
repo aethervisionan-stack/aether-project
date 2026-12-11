@@ -8,8 +8,6 @@ import {
   Heart,
   MessageCircle,
   Minus,
-  Pause,
-  Play,
   Plus,
   Search,
   ShoppingBag,
@@ -20,7 +18,6 @@ import {
 import {
   useEffect,
   useMemo,
-  useRef,
   useState,
   type CSSProperties,
   type Dispatch,
@@ -33,8 +30,10 @@ import {
   ProductBadgePill,
   ProductDetailModal,
   ScrollReveal,
+  StorefrontHero,
   cartPulseClass,
 } from "@/components/saas/storefront";
+import { resolveDemoNicheForPrevia } from "@/lib/saas/previa-demo-media";
 import {
   cityToMerchantCity,
   formatBRL,
@@ -51,7 +50,6 @@ import {
 import {
   freeDeliveryMinForNiche,
   getNicheTheme,
-  isMediaVideoUrl,
   nicheThemeCssVars,
   type CatalogAddon,
 } from "@/lib/saas/niche-themes";
@@ -171,14 +169,12 @@ export function TransactionPanel({
   const [detailItem, setDetailItem] = useState<CatalogoProduto | null>(null);
   const [detailIndex, setDetailIndex] = useState(0);
   const [cartPulse, setCartPulse] = useState(false);
-  const [heroPlaying, setHeroPlaying] = useState(true);
-  const [heroVideoFailed, setHeroVideoFailed] = useState(false);
-  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
-  const useHeroVideo =
-    Boolean(heroVideoUrl) &&
-    isMediaVideoUrl(heroVideoUrl) &&
-    !heroVideoFailed;
   const pickupOk = canShowPickup(content);
+  const demoNiche = resolveDemoNicheForPrevia(
+    content.nicho || site.estilo || site.nome_empresa,
+  );
+  const nicheLabel =
+    demoNiche?.nicheLabel || nicheTheme.label || content.nicho || undefined;
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">(
     () => "delivery",
   );
@@ -236,16 +232,6 @@ export function TransactionPanel({
       setCategory(categoryTabs[0]);
     }
   }, [category, categoryTabs]);
-
-  useEffect(() => {
-    const el = heroVideoRef.current;
-    if (!el || !useHeroVideo) return;
-    if (heroPlaying) {
-      void el.play().catch(() => setHeroPlaying(false));
-    } else {
-      el.pause();
-    }
-  }, [heroPlaying, useHeroVideo, heroVideoUrl]);
 
   const matchQuery = (item: CatalogoProduto) => {
     const q = query.trim().toLowerCase();
@@ -823,9 +809,6 @@ export function TransactionPanel({
 
   if (!lojaOn && !scheduleOn) return null;
 
-  const etaMinutes = 35;
-  const rating = "4.9";
-
   return (
     <section
       className="relative z-30 pb-28"
@@ -861,152 +844,47 @@ export function TransactionPanel({
       )}
 
       {lojaOn && (
-        <div className="mx-auto max-w-3xl">
-          {/* Banner + logo card */}
-          <div className="relative">
-            <div
-              className="relative h-44 w-full overflow-hidden sm:h-56"
-              style={{
-                background: `linear-gradient(135deg, ${primary} 0%, ${secondary} 100%)`,
-              }}
-            >
-              {useHeroVideo ? (
-                <video
-                  ref={heroVideoRef}
-                  key={heroVideoUrl}
-                  className="size-full object-cover"
-                  src={heroVideoUrl}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  poster={banner || undefined}
-                  onError={() => setHeroVideoFailed(true)}
+        <div className="mx-auto w-full max-w-6xl">
+          {/* Same full-bleed hero shell as landing /demo and /previa */}
+          <StorefrontHero
+            nomeEmpresa={site.nome_empresa}
+            cidade={site.cidade}
+            subheadline={
+              content.subheadline ||
+              (isService
+                ? "Tabela de serviços pronta — agende direto no WhatsApp."
+                : "Cardápio digital pronto — peça direto no Pix, sem taxa de aplicativo.")
+            }
+            nicho={content.nicho || demoNiche?.packId || site.estilo}
+            heroPhotoUrl={banner}
+            heroVideoUrl={heroVideoUrl || undefined}
+            logoUrl={logo || null}
+            nicheLabel={nicheLabel}
+            serviceMode={isService}
+            openBadge={!isService}
+          />
+          {ownerMode && isCompleto ? (
+            <div className="px-4 pt-3 sm:px-8 lg:px-12">
+              <label className="block text-xs font-semibold text-slate-600">
+                Chave Pix
+                <input
+                  value={content.chavePix}
+                  onChange={(e) =>
+                    onContentChange?.({
+                      ...content,
+                      chavePix: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
                 />
-              ) : banner ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={banner}
-                  alt=""
-                  className="size-full scale-105 object-cover opacity-90 motion-safe:animate-[previa-kenburns_22s_ease-in-out_infinite_alternate]"
-                />
-              ) : (
-                <div
-                  aria-hidden
-                  className={`size-full ${nicheTheme.heroFallbackClass}`}
-                />
-              )}
-              <div
-                aria-hidden
-                className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/20 to-transparent"
-              />
-              {useHeroVideo ? (
-                <button
-                  type="button"
-                  onClick={() => setHeroPlaying((p) => !p)}
-                  aria-label={heroPlaying ? "Pausar banner" : "Reproduzir banner"}
-                  className="absolute bottom-3 right-3 z-10 inline-flex size-9 items-center justify-center rounded-full border border-white/35 bg-black/45 text-white backdrop-blur-md"
-                >
-                  {heroPlaying ? (
-                    <Pause className="size-3.5" strokeWidth={2.25} />
-                  ) : (
-                    <Play className="size-3.5" strokeWidth={2.25} />
-                  )}
-                </button>
-              ) : null}
+              </label>
             </div>
-            <div className="relative z-10 -mt-10 px-4 sm:px-5">
-              <div
-                className="rounded-2xl border bg-white p-4 shadow-sm"
-                style={{ borderColor: theme.cardBorder }}
-              >
-                <div className="flex gap-3">
-                  {logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={logo}
-                      alt=""
-                      className="size-16 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-black/5"
-                    />
-                  ) : (
-                    <MediaPlaceholder
-                      primary={primary}
-                      secondary={secondary}
-                      initials={site.nome_empresa}
-                      variant="logo"
-                      className="size-16 shrink-0 rounded-2xl"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <h1 className="truncate text-lg font-bold tracking-tight text-slate-900">
-                      {site.nome_empresa}
-                    </h1>
-                    <p className="truncate text-xs text-slate-500">
-                      {site.cidade} · {content.horarioFuncionamento}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                      {isService ? (
-                        <>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
-                            <span className="relative flex size-1.5">
-                              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                              <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-                            </span>
-                            Atendimento · {SERVICE_BOOKING_COPY.infoAtendimento}
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">
-                            <Clock3 className="size-3" />
-                            Duração · {SERVICE_BOOKING_COPY.infoDuracao}
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
-                            Pagamento · {SERVICE_BOOKING_COPY.infoPagamento}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
-                            <span className="relative flex size-1.5">
-                              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                              <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-                            </span>
-                            Aberto agora
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">
-                            <Star className="size-3 fill-amber-500 text-amber-500" />
-                            {rating}
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
-                            <Clock3 className="size-3" />
-                            {etaMinutes}–{etaMinutes + 15} min
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                {ownerMode && isCompleto && (
-                  <label className="mt-3 block text-xs font-semibold text-slate-600">
-                    Chave Pix
-                    <input
-                      value={content.chavePix}
-                      onChange={(e) =>
-                        onContentChange?.({
-                          ...content,
-                          chavePix: e.target.value,
-                        })
-                      }
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                      placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
-                    />
-                  </label>
-                )}
-              </div>
-            </div>
-          </div>
+          ) : null}
 
           {/* Sticky search + category tabs */}
           <div
-            className="sticky top-0 z-30 mt-4 border-b bg-white/95 px-4 pb-3 pt-2 backdrop-blur sm:px-5"
+            className="sticky top-0 z-30 mt-0 border-b bg-white/95 px-4 pb-3 pt-2 backdrop-blur sm:px-8 lg:px-12"
             style={{ borderColor: theme.cardBorder }}
           >
             <div className="relative">
