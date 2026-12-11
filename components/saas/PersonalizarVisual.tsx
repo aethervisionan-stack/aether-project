@@ -1,7 +1,7 @@
 "use client";
 
 import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
-import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
+import { ImportarCardapioStudio } from "@/components/saas/ImportarCardapioButton";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
   parsePriceInput,
@@ -10,7 +10,10 @@ import {
   type CatalogoProduto,
   type ManualCatalogDraft,
 } from "@/lib/saas/commerce";
-import { catalogoFromImport } from "@/lib/saas/cardapio-importado";
+import {
+  catalogoFromImport,
+  type CardapioImportado,
+} from "@/lib/saas/cardapio-importado";
 import {
   ESTILOS_VISUAIS,
   estiloToArquitetura,
@@ -112,7 +115,7 @@ export function PersonalizarVisual({
   }
 
   async function persist(
-    opts?: { silent?: boolean; conteudo?: ConteudoSite },
+    opts?: { silent?: boolean; conteudo?: ConteudoSite; nomeEmpresa?: string },
   ) {
     const payload = opts?.conteudo ?? content;
     setSaving(true);
@@ -125,7 +128,7 @@ export function PersonalizarVisual({
           id: site.id,
           conteudo_json: payload,
           imagens_urls: site.imagens_urls,
-          nome_empresa: site.nome_empresa,
+          nome_empresa: opts?.nomeEmpresa ?? site.nome_empresa,
           whatsapp: site.whatsapp,
           cidade: site.cidade,
         }),
@@ -181,9 +184,47 @@ export function PersonalizarVisual({
     await persist({ conteudo: nextContent });
   }
 
+  async function applyImportedMenu(
+    menu: CardapioImportado,
+    mode: "replace" | "append",
+  ) {
+    const added = catalogoFromImport(menu);
+    if (!added.length) {
+      throw new Error("Nenhum item veio nessa leitura.");
+    }
+    const merged = mode === "replace" ? added : [...content.catalogo, ...added];
+    const importedCats = added.map((item) => item.categoria || "Geral");
+    const cats =
+      mode === "replace"
+        ? Array.from(new Set(importedCats))
+        : Array.from(
+            new Set([...(content.categoriasOrdem || []), ...importedCats]),
+          );
+    const nextNome =
+      menu.nomeLoja && !site.nome_empresa.trim() ? menu.nomeLoja : site.nome_empresa;
+    const nextContent: ConteudoSite = {
+      ...content,
+      catalogo: merged,
+      categoriasOrdem: cats,
+    };
+    if (autosaveTimer.current) {
+      window.clearTimeout(autosaveTimer.current);
+      autosaveTimer.current = null;
+    }
+    await persist({
+      conteudo: nextContent,
+      nomeEmpresa: nextNome,
+    });
+    onChange({ catalogo: merged, categoriasOrdem: cats });
+    syncOrganizerFromContent(merged, cats);
+    if (nextNome !== site.nome_empresa) {
+      onSiteMetaChange?.({ nome_empresa: nextNome });
+    }
+  }
+
   // Autosave when dirty
   useEffect(() => {
-    if (!dirty || !open) return;
+    if (!dirty || !open || saving) return;
     if (autosaveTimer.current) window.clearTimeout(autosaveTimer.current);
     autosaveTimer.current = window.setTimeout(() => {
       void persist({ silent: true });
@@ -192,7 +233,7 @@ export function PersonalizarVisual({
       if (autosaveTimer.current) window.clearTimeout(autosaveTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dirty, content, site.imagens_urls, site.nome_empresa, site.whatsapp, site.cidade, open]);
+  }, [dirty, content, site.imagens_urls, site.nome_empresa, site.whatsapp, site.cidade, open, saving]);
 
   async function uploadBanner(file: File | null) {
     if (!file) return;
@@ -925,26 +966,12 @@ export function PersonalizarVisual({
 
               {tab === "catalogo" && (
                 <div className="space-y-3">
-                  <ImportarCardapioButton
-                    nicho={content.nicho || site.estilo || ""}
-                    prominent={false}
-                    label="📸 Importar Cardápio (Foto / Print / PDF)"
-                    onImported={(menu) => {
-                      const added = catalogoFromImport(menu);
-                      const merged = [...content.catalogo, ...added];
-                      const cats = Array.from(
-                        new Set([
-                          ...(content.categoriasOrdem || []),
-                          ...added.map((item) => item.categoria || "Geral"),
-                        ]),
-                      );
-                      markDirty({ catalogo: merged, categoriasOrdem: cats });
-                      syncOrganizerFromContent(merged, cats);
-                      if (menu.nomeLoja && !site.nome_empresa.trim()) {
-                        onSiteMetaChange?.({ nome_empresa: menu.nomeLoja });
-                      }
-                    }}
-                  />
+                  {content.modoPrincipal === "loja" ? (
+                    <ImportarCardapioStudio
+                      nicho={content.nicho || site.estilo || ""}
+                      onApply={(menu, mode) => applyImportedMenu(menu, mode)}
+                    />
+                  ) : null}
                   {content.modoPrincipal !== "loja" ? (
                     <p className="rounded-2xl bg-slate-50 px-3 py-2 text-sm text-slate-500">
                       O cardápio fica disponível no modo Loja.

@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
-import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
+import { ImportarCardapioStudio } from "@/components/saas/ImportarCardapioButton";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
   OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS,
@@ -37,7 +37,10 @@ import {
   type CatalogAddon,
   type CatalogoProduto,
 } from "@/lib/saas/commerce";
-import { catalogoFromImport } from "@/lib/saas/cardapio-importado";
+import {
+  catalogoFromImport,
+  type CardapioImportado,
+} from "@/lib/saas/cardapio-importado";
 import {
   getBackgroundTheme,
   normalizeTextoNitidez,
@@ -682,6 +685,61 @@ export function TestDriveEditor({
     emitLive();
   }
 
+  async function applyImportedMenu(
+    menu: CardapioImportado,
+    mode: "replace" | "append",
+  ) {
+    const added = catalogoFromImport(menu);
+    if (!added.length) {
+      throw new Error("Nenhum item veio nessa leitura.");
+    }
+    const drafts = catalogToDrafts(added);
+    const nextItems = mode === "replace" ? drafts : [...items, ...drafts];
+    const importedCats = added.map((item) => item.categoria || "Geral");
+    const nextCats =
+      mode === "replace"
+        ? Array.from(new Set(importedCats))
+        : Array.from(new Set([...categoriasOrdem, ...importedCats]));
+    const nextNome = menu.nomeLoja && !nome.trim() ? menu.nomeLoja : nome;
+    const catalogo = draftsToCatalog(nextItems);
+    const res = await fetch(`/api/previa/${encodeURIComponent(routeSlug)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nome_empresa: nextNome.trim() || site.nome_empresa,
+        catalogo,
+        conteudo_json: {
+          catalogo,
+          categoriasOrdem: nextCats,
+          nicho: content.nicho,
+          is_previa: true,
+          previa_slug: content.previa_slug || routeSlug,
+        },
+      }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      site?: SiteRecord;
+      error?: string;
+    };
+    if (!res.ok || !data.site) {
+      throw new Error(data.error || "Não foi possível salvar o cardápio na prévia.");
+    }
+    setItems(nextItems);
+    setCategoriasOrdem(nextCats);
+    if (nextNome !== nome) setNome(nextNome);
+    emitLive({
+      content: { catalogo, categoriasOrdem: nextCats },
+      site:
+        nextNome !== nome ? { nome_empresa: nextNome } : undefined,
+    });
+    onSaved(data.site);
+    setToast(
+      mode === "replace"
+        ? "Cardápio substituído e salvo."
+        : `${added.length} itens adicionados e salvos.`,
+    );
+  }
+
   async function save() {
     setSaving(true);
     setError(null);
@@ -1141,36 +1199,9 @@ export function TestDriveEditor({
 
               {tab === "cardapio" ? (
                 <section className="space-y-4">
-                  <ImportarCardapioButton
+                  <ImportarCardapioStudio
                     nicho={nicho}
-                    prominent={false}
-                    label="📸 Importar Cardápio (Foto / Print / PDF)"
-                    onImported={(menu) => {
-                      const added = catalogoFromImport(menu);
-                      const drafts = catalogToDrafts(added);
-                      const nextItems = [...items, ...drafts];
-                      const nextCats = Array.from(
-                        new Set([
-                          ...categoriasOrdem,
-                          ...added.map((item) => item.categoria || "Geral"),
-                        ]),
-                      );
-                      setItems(nextItems);
-                      setCategoriasOrdem(nextCats);
-                      if (menu.nomeLoja && !nome.trim()) setNome(menu.nomeLoja);
-                      emitLive({
-                        content: {
-                          catalogo: draftsToCatalog(nextItems),
-                          categoriasOrdem: nextCats,
-                        },
-                        site: menu.nomeLoja && !nome.trim()
-                          ? { nome_empresa: menu.nomeLoja }
-                          : undefined,
-                      });
-                      setToast(
-                        `${added.length} itens importados para o cardápio.`,
-                      );
-                    }}
+                    onApply={applyImportedMenu}
                   />
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2">
@@ -1642,8 +1673,10 @@ export type DemoStudioState = {
     badge?: string;
     pausado?: boolean;
     duracaoMin?: number;
+    adicionais?: CatalogAddon[];
   }>;
   categoriasOrdem?: string[];
+  catalogoImportado?: boolean;
 };
 
 export const DEMO_PUBLISH_RESUME_KEY = "myn-demo-publish-v1";
@@ -1774,6 +1807,41 @@ export function DemoLiveStudio({
     } catch {
       /* ignore quota */
     }
+  }
+
+  function applyImportedMenu(
+    menu: CardapioImportado,
+    mode: "replace" | "append",
+  ) {
+    const added = catalogoFromImport(menu).map((item) => ({
+      id: item.id,
+      label: item.nome,
+      descricao: item.descricao,
+      preco: item.preco,
+      categoria: item.categoria || "Geral",
+      photoUrl: item.photoUrl || item.imagemUrl || "",
+      destaque: Boolean(item.destaque),
+      ...(item.adicionais?.length ? { adicionais: item.adicionais } : {}),
+    }));
+    if (!added.length) {
+      throw new Error("Nenhum item veio nessa leitura.");
+    }
+    const importedCats = added.map((item) => item.categoria || "Geral");
+    const nextCats =
+      mode === "replace"
+        ? Array.from(new Set(importedCats))
+        : Array.from(
+            new Set([...(state.categoriasOrdem || []), ...importedCats]),
+          );
+    patch({
+      items: mode === "replace" ? added : [...state.items, ...added],
+      categoriasOrdem: nextCats,
+      catalogoImportado: true,
+      storeName:
+        menu.nomeLoja && !state.storeName.trim()
+          ? menu.nomeLoja
+          : state.storeName,
+    });
   }
 
   function applyDiscount(pct: 17 | 10 | 5) {
@@ -1919,9 +1987,12 @@ export function DemoLiveStudio({
             descricao: item.descricao,
             preco: String(item.preco ?? ""),
             categoria: item.categoria || "Geral",
+            ...(item.photoUrl ? { photoUrl: item.photoUrl, imagemUrl: item.photoUrl } : {}),
+            ...(item.adicionais?.length ? { adicionais: item.adicionais } : {}),
           })),
         ),
       );
+      if (state.catalogoImportado) form.set("catalogoImportado", "1");
       const banner = String(state.bannerPreview || "").trim();
       if (banner && !banner.startsWith("blob:")) {
         form.set("hero_photo_url", banner);
@@ -2442,6 +2513,7 @@ export function DemoLiveStudio({
 
           {tab === "cardapio" ? (
             <div className="space-y-3">
+              <ImportarCardapioStudio nicho={nicho} onApply={applyImportedMenu} />
               <div className="flex flex-wrap gap-2">
                 {([17, 10, 5] as const).map((pct) => (
                   <button

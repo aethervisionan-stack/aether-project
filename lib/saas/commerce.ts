@@ -383,7 +383,7 @@ export function normalizeCatalogo(
     ];
   }
 
-  return raw.slice(0, Math.max(1, fallbacks?.max ?? 12)).map((item, index) => {
+  return raw.slice(0, Math.max(1, fallbacks?.max ?? 80)).map((item, index) => {
     const row = (item || {}) as Record<string, unknown>;
     const nome = String(row.nome || `Item ${index + 1}`);
     const photoUrl = String(

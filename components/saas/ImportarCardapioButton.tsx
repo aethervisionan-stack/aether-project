@@ -20,6 +20,180 @@ function fileToBase64(file: Blob): Promise<string> {
   });
 }
 
+export function ImportarCardapioStudio({
+  nicho,
+  onApply,
+}: {
+  nicho: string;
+  onApply: (
+    menu: CardapioImportado,
+    mode: "replace" | "append",
+  ) => void | Promise<void>;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [applying, setApplying] = useState<"replace" | "append" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [pending, setPending] = useState<CardapioImportado | null>(null);
+
+  async function onPick(list: FileList | null) {
+    const all = Array.from(list || []);
+    const files = all.slice(0, MAX_FILES);
+    if (inputRef.current) inputRef.current.value = "";
+    if (!files.length) return;
+    if (!nicho.trim()) {
+      setError("Escolha o nicho da loja antes de importar o cardápio.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    setPending(null);
+    try {
+      const menu = await readMenuFromFiles(files, nicho);
+      setPending(menu);
+      const extra =
+        all.length > MAX_FILES ? " Usei os 5 primeiros arquivos." : "";
+      setNote(
+        `${countMenuItems(menu)} itens em ${menu.categorias.length} categorias.${extra}`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao importar o cardápio.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function choose(mode: "replace" | "append") {
+    if (!pending || applying) return;
+    setApplying(mode);
+    setError(null);
+    try {
+      await onApply(pending, mode);
+      setPending(null);
+      setNote(
+        mode === "replace"
+          ? "Cardápio substituído e salvo."
+          : "Itens adicionados e salvos.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível salvar o cardápio.",
+      );
+    } finally {
+      setApplying(null);
+    }
+  }
+
+  const locked = busy || applying !== null;
+
+  return (
+    <div className="rounded-2xl bg-zinc-950 p-4 text-white">
+      <p className="text-[13px] font-semibold">Cardápio real em 1 clique</p>
+      <p className="mt-1 text-[12px] leading-relaxed text-zinc-300">
+        Até 5 prints de celular, fotos da galeria ou da câmera, ou um PDF.
+      </p>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf"
+        multiple
+        className="sr-only"
+        onChange={(event) => void onPick(event.target.files)}
+      />
+      <button
+        type="button"
+        disabled={locked}
+        onClick={() => inputRef.current?.click()}
+        className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-left text-[14px] font-semibold text-zinc-950 disabled:opacity-50"
+      >
+        {busy ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /> : null}
+        {busy ? "Lendo cardápio…" : "📸 Importar Cardápio via Print ou Foto (IA)"}
+      </button>
+      {pending ? (
+        <div className="mt-3 space-y-2">
+          <p className="text-[12px] leading-relaxed text-zinc-200">
+            {countMenuItems(pending)} itens prontos. O que fazer com o cardápio atual?
+          </p>
+          <button
+            type="button"
+            disabled={locked}
+            onClick={() => void choose("replace")}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-white px-3 py-2 text-left text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
+          >
+            {applying === "replace" ? "Salvando…" : "Substituir cardápio atual pelos itens importados"}
+          </button>
+          <button
+            type="button"
+            disabled={locked}
+            onClick={() => void choose("append")}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-white/30 bg-transparent px-3 py-2 text-left text-[13px] font-semibold text-white disabled:opacity-50"
+          >
+            {applying === "append" ? "Salvando…" : "Adicionar aos itens existentes"}
+          </button>
+        </div>
+      ) : null}
+      {note && !pending ? (
+        <p className="mt-2 text-[12px] font-medium text-emerald-300">{note}</p>
+      ) : null}
+      {note && pending ? (
+        <p className="mt-2 text-[12px] font-medium text-emerald-300">{note}</p>
+      ) : null}
+      {error ? (
+        <p className="mt-2 text-[12px] font-medium text-red-300" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+async function readMenuFromFiles(
+  files: File[],
+  nicho: string,
+): Promise<CardapioImportado> {
+  const arquivos = [];
+  for (const file of files) {
+    const isPdf =
+      file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    if (isPdf && file.size > 4 * 1024 * 1024) {
+      throw new Error("O PDF precisa ter até 4 MB.");
+    }
+    const prepared = isPdf ? file : await compressImageFile(file);
+    const base64 = await fileToBase64(prepared);
+    arquivos.push({
+      nome: file.name,
+      mimeType: isPdf ? "application/pdf" : prepared.type || "image/jpeg",
+      base64,
+    });
+  }
+  const res = await fetch("/api/ia/importar-cardapio", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nicho, arquivos }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    message?: string;
+    nomeLoja?: string;
+    categorias?: CardapioImportado["categorias"];
+    totalItens?: number;
+  };
+  if (!res.ok || !data.ok || !data.categorias?.length) {
+    throw new Error(data.message || data.error || "Não foi possível ler esse cardápio.");
+  }
+  return {
+    nomeLoja: String(data.nomeLoja || "").trim(),
+    categorias: data.categorias,
+  };
+}
+
+function countMenuItems(menu: CardapioImportado): number {
+  return menu.categorias.reduce((sum, cat) => sum + cat.itens.length, 0);
+}
+
 export function ImportarCardapioButton({
   nicho,
   onImported,
@@ -37,7 +211,8 @@ export function ImportarCardapioButton({
   const [note, setNote] = useState<string | null>(null);
 
   async function onPick(list: FileList | null) {
-    const files = Array.from(list || []).slice(0, MAX_FILES);
+    const all = Array.from(list || []);
+    const files = all.slice(0, MAX_FILES);
     if (inputRef.current) inputRef.current.value = "";
     if (!files.length) return;
     if (!nicho.trim()) {
@@ -48,47 +223,11 @@ export function ImportarCardapioButton({
     setError(null);
     setNote(null);
     try {
-      const arquivos = [];
-      for (const file of files) {
-        const isPdf =
-          file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-        if (isPdf && file.size > 4 * 1024 * 1024) {
-          throw new Error("O PDF precisa ter até 4 MB.");
-        }
-        const prepared = isPdf ? file : await compressImageFile(file);
-        const base64 = await fileToBase64(prepared);
-        arquivos.push({
-          nome: file.name,
-          mimeType: isPdf ? "application/pdf" : prepared.type || "image/jpeg",
-          base64,
-        });
-      }
-      const res = await fetch("/api/ia/importar-cardapio", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nicho, arquivos }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        message?: string;
-        nomeLoja?: string;
-        categorias?: CardapioImportado["categorias"];
-        totalItens?: number;
-      };
-      if (!res.ok || !data.ok || !data.categorias?.length) {
-        throw new Error(
-          data.message || data.error || "Não foi possível ler esse cardápio.",
-        );
-      }
-      const menu: CardapioImportado = {
-        nomeLoja: String(data.nomeLoja || "").trim(),
-        categorias: data.categorias,
-      };
+      const menu = await readMenuFromFiles(files, nicho);
       onImported(menu);
-      const extra = files.length > MAX_FILES ? " Usei os 5 primeiros arquivos." : "";
+      const extra = all.length > MAX_FILES ? " Usei os 5 primeiros arquivos." : "";
       setNote(
-        `${data.totalItens || 0} itens em ${menu.categorias.length} categorias.${extra}`,
+        `${countMenuItems(menu)} itens em ${menu.categorias.length} categorias.${extra}`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao importar o cardápio.");
