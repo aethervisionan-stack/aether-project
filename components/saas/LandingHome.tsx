@@ -213,14 +213,10 @@ export function LandingHome() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => scrollToId("criar")}
-                className={vt.btnBlackGlass}
-              >
+              <Link href="/criar-loja" className={vt.btnBlackGlass}>
                 Criar minha loja
                 <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-              </button>
+              </Link>
               <button
                 type="button"
                 onClick={() => scrollToId("demos")}
@@ -512,10 +508,19 @@ export function LandingHome() {
 
             <article
               aria-label="Projeto Sob Medida · Especialista M Y N"
-              className={`flex h-full flex-col ${vt.darkCard}`}
+              className="relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-zinc-950/95 via-zinc-900/90 to-black/95 p-6 text-white shadow-[0_28px_70px_-15px_rgba(0,0,0,0.65),0_0_40px_-10px_rgba(16,185,129,0.28)] ring-1 ring-inset ring-white/15 backdrop-blur-2xl sm:p-8"
             >
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -top-24 -right-24 h-56 w-56 rounded-full bg-emerald-400/20 blur-3xl"
+              />
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent"
+              />
+              <div className="relative z-10 flex h-full flex-col">
               <GlassIcon icon={Sparkles} />
-              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.14em] text-white/40">
+              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-300">
                 Plano 3 · Sob Medida
               </p>
               <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-white">
@@ -524,13 +529,13 @@ export function LandingHome() {
               <p className="mt-3 text-[1.65rem] font-semibold tracking-tight text-white sm:text-[1.85rem]">
                 Orçamento no WhatsApp
               </p>
-              <p className="mt-2 text-[14px] leading-relaxed text-white/55">
+              <p className="mt-2 text-[14px] leading-relaxed text-zinc-200">
                 Projeto do zero conforme a complexidade do seu negócio.
               </p>
               <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-300">
                 +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
               </p>
-              <ul className="mt-4 space-y-2 text-[13px] text-white/65">
+              <ul className="mt-4 space-y-2 text-[13px] text-zinc-200">
                 {(
                   [
                     "Plano Inteligente de Migração incluso",
@@ -556,7 +561,7 @@ export function LandingHome() {
                   href="https://wa.me/5514991997866?text=Ol%C3%A1!%20Tenho%20interesse%20no%20projeto%20Sob%20Medida%20da%20M%20Y%20N%20e%20gostaria%20de%20contar%20como%20quero%20que%20seja%20feito%20o%20meu%20site%2Floja."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`w-full ${vt.btnBlackGlass}`}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-zinc-950 shadow-lg transition hover:bg-zinc-100"
                 >
                   Falar no WhatsApp
                   <MessageCircle
@@ -565,6 +570,7 @@ export function LandingHome() {
                     aria-hidden
                   />
                 </a>
+              </div>
               </div>
             </article>
           </div>
