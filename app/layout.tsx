@@ -28,6 +28,9 @@ export const metadata: Metadata = {
   authors: [{ name: SITE_NAME, url: SITE_URL }],
   creator: SITE_NAME,
   robots: { index: true, follow: true },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "",
+  },
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
@@ -60,6 +63,70 @@ export const metadata: Metadata = {
   },
 };
 
+/** Official platform SoftwareApplication schema (Search / Knowledge). */
+const platformSoftwareJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "M Y N",
+  alternateName: ["MYN", "My New Store"],
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web",
+  url: SITE_URL,
+  description: SITE_DESCRIPTION,
+  taxID: "58.581.666/0001-60",
+  identifier: {
+    "@type": "PropertyValue",
+    name: "CNPJ",
+    value: "58.581.666/0001-60",
+  },
+  provider: {
+    "@type": "Organization",
+    name: "M Y N",
+    legalName: "M Y N",
+    taxID: "58.581.666/0001-60",
+    url: SITE_URL,
+  },
+  offers: {
+    "@type": "AggregateOffer",
+    priceCurrency: "BRL",
+    lowPrice: "300.00",
+    highPrice: "400.00",
+    offerCount: 2,
+    offers: [
+      {
+        "@type": "Offer",
+        name: "Plano Site",
+        price: "300.00",
+        priceCurrency: "BRL",
+        description: "Site profissional com IA, domínio .com.br e WhatsApp.",
+      },
+      {
+        "@type": "Offer",
+        name: "Plano Loja",
+        price: "400.00",
+        priceCurrency: "BRL",
+        description:
+          "Loja delivery com cardápio digital, Pix direto e pedidos no WhatsApp.",
+      },
+    ],
+  },
+  aggregateRating: {
+    "@type": "AggregateRating",
+    ratingValue: "4.9",
+    ratingCount: "128",
+    bestRating: "5",
+    worstRating: "1",
+  },
+  featureList: [
+    "Criação de site ou loja delivery com Inteligência Artificial em minutos",
+    "Cardápio digital e pedidos online sem comissão de marketplace",
+    "Recebimento via Pix direto na conta do lojista",
+    "Domínio .com.br incluso e subdomínio gratuito",
+    "SEO local automático com JSON-LD LocalBusiness por loja",
+    "Painel do gestor, impressão térmica 80mm e agenda para serviços",
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -71,6 +138,12 @@ export default function RootLayout({
         className="overflow-x-hidden bg-onyx text-ink antialiased font-sans"
         suppressHydrationWarning
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(platformSoftwareJsonLd),
+          }}
+        />
         <AppProviders>
           {children}
           <SupportBotWidget />

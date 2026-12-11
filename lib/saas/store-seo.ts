@@ -11,6 +11,10 @@ import {
 } from "@/lib/saas/domain";
 
 export { storefrontSlugFromDominio };
+import {
+  isBeautyServiceNiche,
+  isFoodNiche,
+} from "@/lib/saas/niche-photos";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import {
@@ -240,17 +244,112 @@ export async function loadSiteByStorefrontSlug(
   }
 }
 
-export function storeDescription(
-  site: Pick<SiteRecord, "nome_empresa" | "cidade" | "conteudo_json">,
-): string {
+function cityLabel(cidade: string): string {
+  return String(cidade || "")
+    .split(",")[0]
+    ?.trim() || "sua cidade";
+}
+
+function cityStateParts(cidade: string): {
+  locality: string;
+  region?: string;
+} {
+  const raw = String(cidade || "").trim();
+  if (!raw) return { locality: "Brasil" };
+  const parts = raw.split(/[,\-/]/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    return { locality: parts[0], region: parts[parts.length - 1] };
+  }
+  return { locality: parts[0] || raw };
+}
+
+function isManualServiceStore(content: ConteudoSite, nicho: string): boolean {
+  if (isBeautyServiceNiche(nicho)) return true;
+  if (content.objetivo === "agendamento") return true;
+  if (content.modoPrincipal === "site" && !isFoodNiche(nicho)) return true;
+  return false;
+}
+
+function isFoodStore(content: ConteudoSite, nicho: string): boolean {
+  if (isFoodNiche(nicho)) return true;
+  if (content.layout_tipo === "ifood-express") return true;
+  if (content.modoPrincipal === "loja" && !isBeautyServiceNiche(nicho)) {
+    return true;
+  }
+  return false;
+}
+
+/** Absolute logo + 4K/hero banner for OG / Twitter share cards. */
+export function storeShareImages(site: SiteRecord): {
+  logo?: string;
+  banner?: string;
+  images: string[];
+} {
   const content = withContentDefaults(site.conteudo_json, {
     cidade: site.cidade,
+    estilo: site.estilo,
   });
-  return (
-    content.subheadline ||
-    content.sobreNos ||
-    `${site.nome_empresa} em ${site.cidade}. Cardápio digital, pedidos e atendimento local.`
+  const urls = Array.isArray(site.imagens_urls)
+    ? site.imagens_urls.map((u) => String(u || "").trim()).filter(Boolean)
+    : [];
+  const logo = urls[0] || undefined;
+  const banner =
+    String(content.hero_photo_url || "").trim() ||
+    urls[1] ||
+    urls.find((u) => u !== logo) ||
+    logo ||
+    undefined;
+  const images = Array.from(
+    new Set([banner, logo].filter((u): u is string => Boolean(u))),
   );
+  return { logo, banner, images };
+}
+
+export function storeDescription(site: SiteRecord): string {
+  const content = withContentDefaults(site.conteudo_json, {
+    cidade: site.cidade,
+    estilo: site.estilo,
+  });
+  const cidade = cityLabel(site.cidade);
+  const nicho = String(content.nicho || site.conteudo_json?.nicho || "");
+  const manual = isManualServiceStore(content, nicho);
+  const topItems = (content.catalogo || [])
+    .filter((item) => String(item?.nome || "").trim())
+    .slice(0, 4)
+    .map((item) => String(item.nome).trim());
+  const topServices = (content.servicos || [])
+    .filter((s) => String(s?.titulo || "").trim())
+    .slice(0, 3)
+    .map((s) => String(s.titulo).trim());
+  const highlights =
+    topItems.length > 0
+      ? topItems.join(", ")
+      : topServices.length > 0
+        ? topServices.join(", ")
+        : "";
+  const address = String(content.enderecoSugestao || "").trim();
+  const placeBit = address
+    ? `${address}${cidade ? ` · ${cidade}` : ""}`
+    : cidade;
+
+  const base =
+    content.subheadline?.trim() ||
+    content.sobreNos?.trim() ||
+    (manual
+      ? `${site.nome_empresa} — agendamento online em ${cidade}.`
+      : `${site.nome_empresa} — cardápio digital e pedidos online em ${cidade}.`);
+
+  const bits = [base];
+  if (highlights) {
+    bits.push(
+      manual
+        ? `Serviços: ${highlights}.`
+        : `Destaques: ${highlights}.`,
+    );
+  }
+  if (placeBit) bits.push(placeBit + ".");
+  bits.push("Peça rápido pelo WhatsApp com pagamento via Pix.");
+  return bits.join(" ").replace(/\s+/g, " ").trim().slice(0, 320);
 }
 
 export function buildStoreMetadata(
@@ -261,12 +360,34 @@ export function buildStoreMetadata(
     cidade: site.cidade,
     estilo: site.estilo,
   });
-  const title = `${site.nome_empresa} em ${site.cidade}`;
+  const cidade = cityLabel(site.cidade);
+  const nicho = String(content.nicho || "");
+  const manual = isManualServiceStore(content, nicho);
+  const title = manual
+    ? `${site.nome_empresa} — Agendamento Online em ${cidade}`
+    : `${site.nome_empresa} — Cardápio Digital & Pedidos Online em ${cidade}`;
   const description = storeDescription(site);
   const index = opts?.index ?? isActiveStoreStatus(site.status_pagamento);
-  const canonicalPath =
-    opts?.path ||
-    `/loja/${storefrontSlugFromDominio(site.dominio) || sanitizeDomainSlug(site.nome_empresa)}`;
+  const slug =
+    storefrontSlugFromDominio(site.dominio) ||
+    sanitizeDomainSlug(site.nome_empresa);
+  const canonicalPath = opts?.path || `/loja/${slug}`;
+  const canonicalUrl = isCustomComBrDomain(site.dominio)
+    ? `https://${String(site.dominio)
+        .replace(/^https?:\/\//, "")
+        .split("/")[0]
+        .split(":")[0]}`
+    : `${SITE_URL}${canonicalPath}`;
+  const { images: shareImages, banner } = storeShareImages(site);
+  const ogImages =
+    shareImages.length > 0
+      ? shareImages.map((url) => ({
+          url,
+          width: 1200,
+          height: 630,
+          alt: `${site.nome_empresa} — ${cidade}`,
+        }))
+      : undefined;
 
   return {
     title,
@@ -279,22 +400,33 @@ export function buildStoreMetadata(
       description,
       locale: "pt_BR",
       type: "website",
-      siteName: SITE_NAME,
-      url: `${SITE_URL}${canonicalPath}`,
+      siteName: site.nome_empresa || SITE_NAME,
+      url: canonicalUrl,
+      ...(ogImages ? { images: ogImages } : {}),
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
+      ...(banner ? { images: [banner] } : ogImages ? { images: shareImages } : {}),
     },
     alternates: {
-      canonical: `${SITE_URL}${canonicalPath}`,
+      canonical: canonicalUrl,
     },
     other: {
-      "geo.placename": site.cidade,
+      "geo.placename": cidade,
     },
   };
 }
+
+type OfferSchema = {
+  "@type": "Offer";
+  name: string;
+  description?: string;
+  price?: string;
+  priceCurrency?: "BRL";
+  url?: string;
+};
 
 type MenuSchemaItem = {
   "@type": "MenuItem";
@@ -307,7 +439,7 @@ type MenuSchemaItem = {
   };
 };
 
-/** Restaurant / LocalBusiness JSON-LD for public storefronts. */
+/** Restaurant / FoodEstablishment / BeautySalon / LocalBusiness JSON-LD. */
 export function buildLocalBusinessJsonLd(
   site: SiteRecord,
   opts?: { url?: string },
@@ -331,11 +463,13 @@ export function buildLocalBusinessJsonLd(
       : `+55${phoneDigits}`
     : undefined;
 
-  const addressLocality = String(site.cidade || "")
-    .split(",")[0]
-    ?.trim();
+  const { locality, region } = cityStateParts(site.cidade);
   const street =
     String(content.enderecoSugestao || "").trim() || undefined;
+  const nicho = String(content.nicho || "");
+  const food = isFoodStore(content, nicho);
+  const beauty = isBeautyServiceNiche(nicho) || content.objetivo === "agendamento";
+  const { logo, banner, images } = storeShareImages(site);
 
   const menuItems: MenuSchemaItem[] = (content.catalogo || [])
     .filter((item) => String(item?.nome || "").trim())
@@ -357,31 +491,66 @@ export function buildLocalBusinessJsonLd(
       return entry;
     });
 
-  const isFood =
-    content.modoPrincipal === "loja" ||
-    content.layout_tipo === "ifood-express" ||
-    menuItems.length > 0;
+  const offers: OfferSchema[] = [];
+  for (const item of content.catalogo || []) {
+    const name = String(item?.nome || "").trim();
+    if (!name) continue;
+    const offer: OfferSchema = {
+      "@type": "Offer",
+      name,
+      url: pageUrl,
+    };
+    const desc = String(item.descricao || "").trim();
+    if (desc) offer.description = desc;
+    if (typeof item.preco === "number" && Number.isFinite(item.preco)) {
+      offer.price = item.preco.toFixed(2);
+      offer.priceCurrency = "BRL";
+    }
+    offers.push(offer);
+    if (offers.length >= 40) break;
+  }
+  if (offers.length < 40) {
+    for (const s of content.servicos || []) {
+      const name = String(s?.titulo || "").trim();
+      if (!name) continue;
+      offers.push({
+        "@type": "Offer",
+        name,
+        description: String(s.descricao || "").trim() || undefined,
+        url: pageUrl,
+      });
+      if (offers.length >= 40) break;
+    }
+  }
+
+  const schemaType = food
+    ? (["Restaurant", "FoodEstablishment", "LocalBusiness"] as const)
+    : beauty
+      ? (["BeautySalon", "LocalBusiness"] as const)
+      : ("LocalBusiness" as const);
 
   const jsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
-    "@type": isFood ? ["Restaurant", "LocalBusiness"] : "LocalBusiness",
+    "@type": schemaType,
     name: site.nome_empresa,
     url: pageUrl,
     description: storeDescription(site),
     ...(telephone ? { telephone } : {}),
+    ...(logo ? { logo, image: images.length > 0 ? images : logo } : banner ? { image: banner } : {}),
     address: {
       "@type": "PostalAddress",
-      addressLocality: addressLocality || site.cidade,
+      addressLocality: locality,
       addressCountry: "BR",
+      ...(region ? { addressRegion: region } : {}),
       ...(street ? { streetAddress: street } : {}),
     },
     areaServed: {
       "@type": "City",
-      name: addressLocality || site.cidade,
+      name: locality,
     },
   };
 
-  if (menuItems.length > 0) {
+  if (food && menuItems.length > 0) {
     jsonLd.hasMenu = {
       "@type": "Menu",
       hasMenuSection: [
@@ -392,6 +561,10 @@ export function buildLocalBusinessJsonLd(
         },
       ],
     };
+  }
+
+  if (offers.length > 0) {
+    jsonLd.makesOffer = offers;
   }
 
   if (content.horarioFuncionamento) {
