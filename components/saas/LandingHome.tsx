@@ -10,11 +10,17 @@ import {
   ImageIcon,
   Lock,
   MessageCircle,
+  PenLine,
+  Rocket,
+  Scale,
   Sparkles,
+  Store,
   Wallet,
   Zap,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import { VibrantIconBadge } from "@/components/VibrantIconBadge";
+import type { VibrantIconTheme } from "@/components/VibrantIconBadge";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { HomeBurgerMiniPreview } from "@/components/saas/HomeBurgerMiniPreview";
 import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
@@ -28,80 +34,108 @@ const PLANO2_HOJE = 300;
 const FEATURES: {
   title: string;
   body: string;
-  icon: ReactNode;
+  icon: LucideIcon;
+  theme: VibrantIconTheme;
 }[] = [
   {
     title: "Pix direto na sua conta",
     body: "Cliente paga e o dinheiro cai no seu Pix — sem app intermediário comendo a margem.",
-    icon: <Wallet className="size-5" strokeWidth={1.75} aria-hidden />,
+    icon: Wallet,
+    theme: "emerald",
   },
   {
     title: "Agenda automática para serviços",
     body: "Salão, manicure, barbearia, estética e pet: cliente escolhe horário e confirma no WhatsApp.",
-    icon: <CalendarDays className="size-5" strokeWidth={1.75} aria-hidden />,
+    icon: CalendarDays,
+    theme: "violet",
   },
   {
     title: "Fotos com IA Vision",
     body: "Envie a foto do prato ou do procedimento — a IA nomeia, descreve e deixa a vitrine irresistível.",
-    icon: <Sparkles className="size-5" strokeWidth={1.75} aria-hidden />,
+    icon: Sparkles,
+    theme: "sky",
   },
   {
     title: "Fundos em motion 4K",
     body: "Sua loja respira com vídeos e atmosferas reais — não parece template genérico.",
-    icon: <ImageIcon className="size-5" strokeWidth={1.75} aria-hidden />,
+    icon: ImageIcon,
+    theme: "amber",
   },
   {
     title: ".com.br no Google",
     body: "Domínio próprio e sua loja aparecendo nas buscas do Google da sua cidade — o cliente te acha antes do concorrente no app.",
-    icon: <Globe2 className="size-5" strokeWidth={1.75} aria-hidden />,
+    icon: Globe2,
+    theme: "rose",
   },
   {
     title: "Pedidos e reservas no WhatsApp",
     body: "Tudo fecha onde você já atende — ticket limpo, confirmação rápida, zero comissão por pedido.",
-    icon: <MessageCircle className="size-5" strokeWidth={1.75} aria-hidden />,
+    icon: MessageCircle,
+    theme: "zinc",
   },
 ];
 
-const STEPS = [
+const STEPS: {
+  n: string;
+  title: string;
+  body: string;
+  icon: LucideIcon;
+  theme: VibrantIconTheme;
+}[] = [
   {
     n: "1",
     title: "Diga o nome do negócio",
     body: "Nicho e cidade. Menos de um minuto — sem briefing eterno.",
+    icon: PenLine,
+    theme: "sky",
   },
   {
     n: "2",
     title: "A IA monta a vitrine",
     body: "Cardápio ou tabela de serviços HD, cores e layout prontos para editar no celular.",
+    icon: Sparkles,
+    theme: "violet",
   },
   {
     n: "3",
     title: "Primeira venda ou agenda",
     body: "Ative WhatsApp + Pix. Em minutos o cliente já pede ou marca horário com você.",
+    icon: Rocket,
+    theme: "emerald",
   },
 ];
 
-const INFRA = [
+const INFRA: {
+  label: string;
+  body: string;
+  icon: LucideIcon;
+  theme: VibrantIconTheme;
+}[] = [
   {
     label: "Stripe",
     body: "Pagamentos e Connect",
-    icon: <Wallet className="size-4" strokeWidth={1.75} aria-hidden />,
+    icon: Wallet,
+    theme: "violet",
   },
   {
     label: "Gemini",
     body: "IA Vision & copy",
-    icon: <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />,
+    icon: Sparkles,
+    theme: "sky",
   },
   {
     label: "Edge",
     body: "CDN global",
-    icon: <Cloud className="size-4" strokeWidth={1.75} aria-hidden />,
+    icon: Cloud,
+    theme: "emerald",
   },
   {
     label: "SSL",
     body: "HTTPS em toda loja",
-    icon: <Lock className="size-4" strokeWidth={1.75} aria-hidden />,
+    icon: Lock,
+    theme: "zinc",
   },
-] as const;
+];
 
 const COMPARE_ROWS = [
   {
@@ -170,8 +204,8 @@ export function LandingHome() {
           className={`${vt.container} grid items-center gap-12 py-20 sm:gap-14 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:py-28`}
         >
           <div className="min-w-0">
-            <span className={vt.glassBadge}>
-              <Zap className="size-3.5 text-zinc-700" strokeWidth={1.75} aria-hidden />
+            <span className={`${vt.glassBadge} group`}>
+              <VibrantIconBadge icon={Zap} theme="amber" size="xs" />
               Prévia ao vivo · foto 4K
             </span>
             <h1 className="mt-5 text-[2rem] font-semibold tracking-tight text-zinc-900 sm:text-[2.75rem] sm:leading-[1.12]">
@@ -188,13 +222,14 @@ export function LandingHome() {
               <button
                 type="button"
                 onClick={scrollToCriar}
-                className={vt.btnDark}
+                className={`group ${vt.btnDark}`}
               >
                 Criar minha loja
-                <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+                <VibrantIconBadge icon={ArrowRight} theme="emerald" size="xs" />
               </button>
-              <Link href="/demo/hamburgueria" className={vt.btnGhost}>
+              <Link href="/demo/hamburgueria" className={`group ${vt.btnGhost}`}>
                 Ver prévia ao vivo
+                <VibrantIconBadge icon={Store} theme="sky" size="xs" />
               </Link>
             </div>
 
@@ -211,7 +246,7 @@ export function LandingHome() {
                 <li key={item} className="inline-flex items-center gap-1.5">
                   <Check
                     className="size-3.5 text-emerald-600"
-                    strokeWidth={1.75}
+                    strokeWidth={2}
                     aria-hidden
                   />
                   {item}
@@ -234,11 +269,13 @@ export function LandingHome() {
             {INFRA.map((item) => (
               <li
                 key={item.label}
-                className="flex items-center gap-3 rounded-2xl border border-zinc-200/70 bg-zinc-50/70 px-4 py-3.5 shadow-[0_1px_0_rgba(255,255,255,0.75)_inset] backdrop-blur-md"
+                className="group flex items-center gap-3 rounded-2xl border border-zinc-200/70 bg-zinc-50/70 px-4 py-3.5 shadow-[0_1px_0_rgba(255,255,255,0.75)_inset] backdrop-blur-md transition duration-200 hover:border-zinc-300/80 hover:bg-white/90"
               >
-                <span className="inline-flex size-9 items-center justify-center rounded-xl bg-zinc-950 text-white">
-                  {item.icon}
-                </span>
+                <VibrantIconBadge
+                  icon={item.icon}
+                  theme={item.theme}
+                  size="sm"
+                />
                 <div className="min-w-0">
                   <p className="text-[13px] font-semibold tracking-tight text-zinc-900">
                     {item.label}
@@ -264,11 +301,9 @@ export function LandingHome() {
             {FEATURES.map((f) => (
               <li
                 key={f.title}
-                className="flex h-full flex-col rounded-2xl border border-zinc-200/70 bg-[#FAFAFA]/90 p-6 shadow-[0_2px_24px_rgba(24,24,27,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-zinc-300/80 hover:shadow-[0_16px_40px_-16px_rgba(24,24,27,0.16)]"
+                className="group flex h-full flex-col rounded-2xl border border-zinc-200/70 bg-[#FAFAFA]/90 p-6 shadow-[0_2px_24px_rgba(24,24,27,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-zinc-300/80 hover:shadow-[0_16px_40px_-16px_rgba(24,24,27,0.16)]"
               >
-                <span className="inline-flex size-10 items-center justify-center rounded-xl bg-zinc-950 text-white">
-                  {f.icon}
-                </span>
+                <VibrantIconBadge icon={f.icon} theme={f.theme} />
                 <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-zinc-900">
                   {f.title}
                 </h3>
@@ -294,11 +329,14 @@ export function LandingHome() {
             {STEPS.map((s) => (
               <li
                 key={s.n}
-                className="relative flex h-full flex-col rounded-2xl border border-zinc-200/70 bg-white/90 p-7 shadow-[0_2px_24px_rgba(24,24,27,0.03)] backdrop-blur-sm"
+                className="group relative flex h-full flex-col rounded-2xl border border-zinc-200/70 bg-white/90 p-7 shadow-[0_2px_24px_rgba(24,24,27,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-zinc-300/80 hover:shadow-[0_16px_40px_-16px_rgba(24,24,27,0.14)]"
               >
-                <span className="inline-flex size-9 items-center justify-center rounded-full bg-zinc-950 text-[13px] font-semibold text-white">
-                  {s.n}
-                </span>
+                <div className="flex items-center gap-3">
+                  <VibrantIconBadge icon={s.icon} theme={s.theme} />
+                  <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                    Passo {s.n}
+                  </span>
+                </div>
                 <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-zinc-900">
                   {s.title}
                 </h3>
@@ -321,7 +359,10 @@ export function LandingHome() {
       >
         <div className={`${vt.container} py-20 sm:py-28`}>
           <div className="mx-auto max-w-3xl text-center">
-            <span className={vt.glassBadge}>Comparativo</span>
+            <span className={`${vt.glassBadge} group mx-auto`}>
+              <VibrantIconBadge icon={Scale} theme="amber" size="xs" />
+              Comparativo
+            </span>
             <h2 className="mt-4 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
               Apps comem cerca de 1/3 · MYN fica do seu lado
             </h2>
@@ -342,7 +383,12 @@ export function LandingHome() {
                     Apps (iFood / 99Food)
                   </th>
                   <th className="px-5 py-4 text-[13px] font-semibold tracking-tight text-zinc-950 sm:px-6">
-                    <span className="inline-flex items-center gap-2">
+                    <span className="group inline-flex items-center gap-2">
+                      <VibrantIconBadge
+                        icon={Store}
+                        theme="emerald"
+                        size="sm"
+                      />
                       <VitrineLogo size="sm" href={false} />
                     </span>
                   </th>
@@ -386,8 +432,9 @@ export function LandingHome() {
         </div>
 
         <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-3">
-          <article className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-[0_2px_24px_rgba(24,24,27,0.04)] backdrop-blur-sm sm:p-8">
-            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+          <article className="group flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-[0_2px_24px_rgba(24,24,27,0.04)] backdrop-blur-sm sm:p-8">
+            <VibrantIconBadge icon={Store} theme="zinc" />
+            <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
               Plano 1
             </p>
             <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
@@ -444,7 +491,7 @@ export function LandingHome() {
                 >
                   <Check
                     className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
-                    strokeWidth={1.75}
+                    strokeWidth={2}
                     aria-hidden
                   />
                   {item.text}
@@ -452,22 +499,19 @@ export function LandingHome() {
               ))}
             </ul>
             <div className="mt-auto pt-6">
-              <Link href="/criar-loja?plano=1" className={vt.btnGhost}>
+              <Link href="/criar-loja?plano=1" className={`group ${vt.btnGhost}`}>
                 Escolher Plano 1
-                <ArrowRight
-                  className="size-4"
-                  strokeWidth={1.75}
-                  aria-hidden
-                />
+                <VibrantIconBadge icon={ArrowRight} theme="zinc" size="xs" />
               </Link>
             </div>
           </article>
 
-          <article className="relative flex h-full flex-col rounded-2xl border-2 border-zinc-950 bg-white p-6 shadow-[0_12px_40px_-16px_rgba(24,24,27,0.35)] sm:p-8">
+          <article className="group relative flex h-full flex-col rounded-2xl border-2 border-zinc-950 bg-white p-6 shadow-[0_12px_40px_-16px_rgba(24,24,27,0.35)] sm:p-8">
             <span className="absolute -top-3 left-6 inline-flex items-center rounded-full bg-zinc-950 px-3 py-1 text-[11px] font-semibold tracking-tight text-white">
               Recomendado
             </span>
-            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-500">
+            <VibrantIconBadge icon={Globe2} theme="emerald" />
+            <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-500">
               Plano 2 · Recomendado
             </p>
             <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
@@ -524,7 +568,7 @@ export function LandingHome() {
                 >
                   <Check
                     className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
-                    strokeWidth={1.75}
+                    strokeWidth={2}
                     aria-hidden
                   />
                   {item.text}
@@ -532,26 +576,23 @@ export function LandingHome() {
               ))}
             </ul>
             <div className="mt-auto pt-6">
-              <Link href="/criar-loja?plano=2" className={vt.btnDark}>
+              <Link href="/criar-loja?plano=2" className={`group ${vt.btnDark}`}>
                 Escolher Plano 2
-                <ArrowRight
-                  className="size-4"
-                  strokeWidth={1.75}
-                  aria-hidden
-                />
+                <VibrantIconBadge icon={ArrowRight} theme="emerald" size="xs" />
               </Link>
             </div>
           </article>
 
           <article
             aria-label="Projeto Sob Medida · Especialista M Y N"
-            className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-800/15 bg-[linear-gradient(165deg,#fafafa_0%,#f4f4f5_42%,#ececef_100%)] p-6 shadow-[0_8px_40px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.04] sm:p-8"
+            className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-800/15 bg-[linear-gradient(165deg,#fafafa_0%,#f4f4f5_42%,#ececef_100%)] p-6 shadow-[0_8px_40px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.04] sm:p-8"
           >
             <div
               aria-hidden
               className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-zinc-400/40 to-transparent"
             />
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">
+            <VibrantIconBadge icon={Sparkles} theme="violet" />
+            <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">
               Sob Medida · Exclusivo
             </p>
             <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
@@ -578,7 +619,7 @@ export function LandingHome() {
                 <li key={text} className="inline-flex items-start gap-1.5">
                   <Check
                     className="mt-0.5 size-3.5 shrink-0 text-zinc-800"
-                    strokeWidth={1.75}
+                    strokeWidth={2}
                     aria-hidden
                   />
                   {text}
@@ -590,13 +631,13 @@ export function LandingHome() {
                 href="https://wa.me/5514991997866?text=Ol%C3%A1!%20Tenho%20interesse%20no%20projeto%20Sob%20Medida%20da%20M%20Y%20N%20e%20gostaria%20de%20contar%20como%20quero%20que%20seja%20feito%20o%20meu%20site%2Floja."
                 target="_blank"
                 rel="noopener noreferrer"
-                className={vt.btnDark}
+                className={`group ${vt.btnDark}`}
               >
                 Falar com Especialista no WhatsApp
-                <MessageCircle
-                  className="size-4"
-                  strokeWidth={1.75}
-                  aria-hidden
+                <VibrantIconBadge
+                  icon={MessageCircle}
+                  theme="emerald"
+                  size="xs"
                 />
               </a>
             </div>
