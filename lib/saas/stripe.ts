@@ -211,6 +211,8 @@ export async function createConnectOnboardingLink(
     return { url: opts.returnUrl, simulated: true };
   }
 
+  await repairConnectTransferCapability(id);
+
   const link = await getStripe().accountLinks.create({
     account: id,
     refresh_url: opts.refreshUrl,
@@ -399,25 +401,67 @@ export async function createDestinationCheckoutSession(
   };
 }
 
-/** Sync Connect readiness flags from a Stripe Account object. */
-export function connectAccountReadyFlags(account: {
+export const CARD_CHECKOUT_AWAITING_BANK_MESSAGE =
+  "O pagamento online por cartão está aguardando a conclusão da verificação bancária da loja. Finalize pelo Pix Direto ou pelo WhatsApp da loja — a venda continua disponível.";
+
+type ConnectCapabilityAccount = {
   charges_enabled?: boolean | null;
   details_submitted?: boolean | null;
   payouts_enabled?: boolean | null;
-}): {
+  capabilities?: {
+    transfers?: string | null;
+    card_payments?: string | null;
+  } | null;
+};
+
+/** `active` | `pending` | `inactive` | "" when Stripe has not reported it. */
+export function connectTransfersState(
+  account: ConnectCapabilityAccount,
+): string {
+  return String(account.capabilities?.transfers || "")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Request card_payments + transfers when an existing account never asked
+ * for them. `active` and `pending` are left untouched.
+ */
+export async function repairConnectTransferCapability(
+  accountId: string,
+): Promise<Stripe.Account | null> {
+  const id = String(accountId || "").trim();
+  if (!id || !hasStripeSecretKey() || id.startsWith("acct_sim_")) return null;
+  const stripeClient = getStripe();
+  let account = await stripeClient.accounts.retrieve(id);
+  const transfers = connectTransfersState(account);
+  if (transfers === "active" || transfers === "pending") return account;
+  account = await stripeClient.accounts.update(id, {
+    capabilities: {
+      card_payments: { requested: true },
+      transfers: { requested: true },
+    },
+  });
+  return account;
+}
+
+/** Sync Connect readiness flags from a Stripe Account object. */
+export function connectAccountReadyFlags(account: ConnectCapabilityAccount): {
   charges_enabled: boolean;
   details_submitted: boolean;
   payouts_enabled: boolean;
+  transfers: string;
   stripe_connect_enabled: boolean;
 } {
-  const charges_enabled = Boolean(account.charges_enabled);
+  const charges_enabled = account.charges_enabled === true;
   const details_submitted = Boolean(account.details_submitted);
   const payouts_enabled = Boolean(account.payouts_enabled);
+  const transfers = connectTransfersState(account);
   return {
     charges_enabled,
     details_submitted,
     payouts_enabled,
-    // Onboarding finished (details submitted) or charges already live.
-    stripe_connect_enabled: details_submitted || charges_enabled,
+    transfers,
+    stripe_connect_enabled: charges_enabled && transfers === "active",
   };
 }

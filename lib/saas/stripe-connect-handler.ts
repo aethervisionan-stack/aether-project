@@ -169,12 +169,14 @@ const SITE_UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function thrownMessage(err: unknown): string {
-  if (err instanceof Error && err.message.trim()) return err.message.trim();
-  if (err && typeof err === "object" && "message" in err) {
-    const message = String((err as { message?: unknown }).message || "").trim();
-    if (message) return message;
-  }
-  return "Não foi possível abrir o Stripe Connect.";
+  const raw =
+    err instanceof Error && err.message.trim()
+      ? err.message.trim()
+      : err && typeof err === "object" && "message" in err
+        ? String((err as { message?: unknown }).message || "").trim()
+        : "";
+  const cleaned = raw.replace(/\(req_[A-Za-z0-9]+\)/g, "").replace(/req_[A-Za-z0-9]+/g, "").trim();
+  return cleaned || "Não foi possível abrir o Stripe Connect.";
 }
 
 type OwnerOk = {

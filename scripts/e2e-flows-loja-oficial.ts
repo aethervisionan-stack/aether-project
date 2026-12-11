@@ -88,7 +88,7 @@ assert(
   "lojista: callback verifica e redireciona com stripe_connected=1",
 );
 assert(
-  sync.includes("accounts.retrieve") &&
+  sync.includes("repairConnectTransferCapability") &&
     sync.includes("charges_enabled") &&
     sync.includes("details_submitted") &&
     sync.includes("stripe_connect_enabled"),
@@ -108,19 +108,22 @@ assert(
   "lojista: card verde confirmado no painel",
 );
 assert(
-  connectAccountReadyFlags({
+  !connectAccountReadyFlags({
     details_submitted: true,
     charges_enabled: false,
+    capabilities: { transfers: "active" },
   }).stripe_connect_enabled &&
-    connectAccountReadyFlags({
-      details_submitted: false,
-      charges_enabled: true,
-    }).stripe_connect_enabled &&
     !connectAccountReadyFlags({
-      details_submitted: false,
-      charges_enabled: false,
+      details_submitted: true,
+      charges_enabled: true,
+      capabilities: { transfers: "pending" },
+    }).stripe_connect_enabled &&
+    connectAccountReadyFlags({
+      details_submitted: true,
+      charges_enabled: true,
+      capabilities: { transfers: "active" },
     }).stripe_connect_enabled,
-  "lojista: details_submitted ou charges_enabled marca a conta conectada",
+  "lojista: conta conectada só com charges_enabled e transfers active",
 );
 assert(
   painel.includes("📋 Copiar Link da Minha Loja") &&

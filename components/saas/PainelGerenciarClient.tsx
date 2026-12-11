@@ -386,11 +386,9 @@ function StripeConnectMandatoryBanner({
         automaticamente
       </h2>
       <p className="mt-2 text-[13px] font-medium leading-relaxed text-zinc-900 sm:text-[14px]">
-        É obrigatório concluir a ativação do onboarding Stripe para que o valor
-        das suas vendas caia automaticamente na sua conta bancária. O checkout
-        oficial da Stripe possui certificação internacional de segurança
-        bancária (PCI-DSS e proteção antifraude 3D Secure), blindando sua loja e
-        seus clientes contra golpes e fraudes bancárias.
+        {alreadyLinked
+          ? "Sua conta Stripe já está vinculada, mas a verificação bancária ainda não liberou os recebimentos. Enquanto transfers estiver pendente ou inativo, este alerta permanece e o cartão online fica aguardando. Conclua a verificação na Stripe para o valor cair na sua conta."
+          : "É obrigatório concluir a ativação do onboarding Stripe para que o valor das suas vendas caia automaticamente na sua conta bancária. O checkout oficial da Stripe possui certificação internacional de segurança bancária (PCI-DSS e proteção antifraude 3D Secure), blindando sua loja e seus clientes contra golpes e fraudes bancárias."}
       </p>
       <div className="mt-4">
         <ConnectStripeButton
@@ -1838,7 +1836,7 @@ export function PainelGerenciarClient() {
                       }`}
                     >
                       {content.stripe_account_id
-                        ? "Status: onboarding Stripe em andamento"
+                        ? "Status: falta concluir a verificação bancária na Stripe. Recebimentos ainda não estão ativos."
                         : "Status: conecte a conta bancária (cartão / split Uber)"}
                     </p>
                     )}
@@ -1848,9 +1846,9 @@ export function PainelGerenciarClient() {
                           ⚠️ AÇÃO OBRIGATÓRIA PARA RECEBER VENDAS
                         </p>
                         <p className="mt-2 text-[13px] font-medium leading-relaxed text-zinc-900">
-                          Conclua o onboarding Stripe para o valor das vendas
-                          cair automaticamente na sua conta. Checkout com
-                          certificação PCI-DSS e antifraude 3D Secure.
+                          {content.stripe_account_id
+                            ? "Falta concluir a verificação bancária na Stripe. Enquanto os recebimentos não estiverem ativos, o cartão online fica aguardando e o cliente pode pagar pelo Pix Direto ou WhatsApp."
+                            : "Conclua o onboarding Stripe para o valor das vendas cair automaticamente na sua conta. Checkout com certificação PCI-DSS e antifraude 3D Secure."}
                         </p>
                         <div className="mt-3">
                           <ConnectStripeButton

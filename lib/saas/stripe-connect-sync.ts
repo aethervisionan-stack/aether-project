@@ -1,7 +1,7 @@
 import {
   connectAccountReadyFlags,
-  getStripe,
   hasStripeSecretKey,
+  repairConnectTransferCapability,
 } from "@/lib/saas/stripe";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
@@ -19,13 +19,14 @@ export type ConnectSyncResult =
       charges_enabled: boolean;
       details_submitted: boolean;
       payouts_enabled: boolean;
+      transfers?: string;
       stripe_connect_enabled: boolean;
       connected: boolean;
     };
 
 /**
- * Reads stripe.accounts.retrieve and persists stripe_connect_enabled when
- * details_submitted or charges_enabled is true.
+ * Reads the Express account, requests transfers when missing, and persists
+ * stripe_connect_enabled only when charges_enabled and transfers are active.
  */
 export async function syncStripeConnectStatus(
   siteId: string,
@@ -77,7 +78,21 @@ export async function syncStripeConnectStatus(
     };
   }
 
-  const account = await getStripe().accounts.retrieve(accountId);
+  const account = await repairConnectTransferCapability(accountId);
+  if (!account) {
+    return {
+      ok: true,
+      siteId: id,
+      stripeAccountId: accountId,
+      stripe_connect_enabled: false,
+      connected: false,
+      charges_enabled: false,
+      details_submitted: false,
+      payouts_enabled: false,
+      transfers: "",
+      linked: true,
+    };
+  }
   const flags = connectAccountReadyFlags(account);
 
   if (flags.stripe_connect_enabled !== prev.stripe_connect_enabled) {

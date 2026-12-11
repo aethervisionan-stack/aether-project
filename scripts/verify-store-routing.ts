@@ -98,6 +98,21 @@ assert(
   "domínio próprio entra na busca mesmo com maiúsculas",
 );
 
+const stripeLib = readFileSync(resolve(root, "lib/saas/stripe.ts"), "utf8");
+const createStart = stripeLib.indexOf("accounts.create");
+const createEnd = stripeLib.indexOf("accountLinks.create", createStart);
+const createBlock = stripeLib.slice(createStart, createEnd);
+assert(
+  createBlock.includes("transfers: { requested: true }") &&
+    createBlock.includes("card_payments: { requested: true }"),
+  "criação da conta Connect pede card_payments e transfers",
+);
+assert(
+  stripeLib.includes('transfers === "active"') &&
+    stripeLib.includes("charges_enabled && transfers === \"active\""),
+  "Connect só fica ativo com charges_enabled e transfers active",
+);
+
 if (failed > 0) {
   console.error(`\n${failed} verificação(ões) de roteamento falharam.`);
   process.exit(1);

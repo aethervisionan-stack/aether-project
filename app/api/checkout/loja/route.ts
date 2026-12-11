@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import {
   appBaseUrl,
+  CARD_CHECKOUT_AWAITING_BANK_MESSAGE,
+  connectTransfersState,
   createDestinationCheckoutSession,
+  hasStripeSecretKey,
+  repairConnectTransferCapability,
 } from "@/lib/saas/stripe";
 import {
   createSiteOrder,
@@ -32,6 +36,8 @@ export const dynamic = "force-dynamic";
  * Card + Pix (Pix fallback).
  */
 export async function POST(request: Request) {
+  let fallbackWhatsapp = "";
+  let fallbackAccountId = "";
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const siteId = String(body.siteId || "").trim();
@@ -56,6 +62,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "site_not_found" }, { status: 404 });
     }
 
+    fallbackWhatsapp = String(site.whatsapp || "");
     const content = withContentDefaults(
       site.conteudo_json as Record<string, unknown>,
       { cidade: String(site.cidade || ""), estilo: site.estilo },
@@ -66,27 +73,14 @@ export async function POST(request: Request) {
         content.stripe_account_id ||
         "",
     ).trim();
+    fallbackAccountId = stripeAccountId;
     const connectReady =
       Boolean(stripeAccountId) &&
       stripeAccountId.startsWith("acct_") &&
       content.stripe_connect_enabled === true;
 
     if (!connectReady) {
-      const waDigits = String(site.whatsapp || "")
-        .replace(/\D+/g, "")
-        .trim();
-      return NextResponse.json(
-        {
-          error: "stripe_connect_required",
-          message:
-            "Checkout online bloqueado: a loja ainda não concluiu a verificação bancária Stripe Connect. Peça direto pelo WhatsApp da loja — o pagamento só é liberado após conta bancária verificada (PCI-DSS / antifraude).",
-          whatsappFallback: true,
-          whatsapp: waDigits || null,
-          stripe_connect_enabled: false,
-          stripe_account_id: stripeAccountId || "",
-        },
-        { status: 409 },
-      );
+      return cardCheckoutAwaitingBank(site.whatsapp, stripeAccountId);
     }
 
     const fulfillment =
@@ -252,6 +246,22 @@ export async function POST(request: Request) {
         `${base}/loja/${slugOrId}?pedido=cancelado&order_id=${encodeURIComponent(order.id)}`,
     ).trim();
 
+    if (
+      hasStripeSecretKey() &&
+      stripeAccountId.startsWith("acct_") &&
+      !stripeAccountId.startsWith("acct_sim_")
+    ) {
+      try {
+        const acct = await repairConnectTransferCapability(stripeAccountId);
+        if (!acct || connectTransfersState(acct) !== "active") {
+          return cardCheckoutAwaitingBank(site.whatsapp, stripeAccountId);
+        }
+      } catch (err) {
+        console.error("[checkout/loja] transfers capability", err);
+        return cardCheckoutAwaitingBank(site.whatsapp, stripeAccountId);
+      }
+    }
+
     const checkout = await createDestinationCheckoutSession({
       orderId: order.id,
       siteId,
@@ -297,8 +307,34 @@ export async function POST(request: Request) {
       status: "pending",
     });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "checkout_loja_failed";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const raw = err instanceof Error ? err.message : "checkout_loja_failed";
+    if (/req_[A-Za-z0-9]+|destination account needs|capabilities enabled:\s*transfers/i.test(raw)) {
+      return cardCheckoutAwaitingBank(fallbackWhatsapp, fallbackAccountId);
+    }
+    return NextResponse.json(
+      { error: raw.replace(/\(req_[A-Za-z0-9]+\)/g, "").trim() },
+      { status: 400 },
+    );
   }
+}
+
+function cardCheckoutAwaitingBank(
+  whatsappRaw: unknown,
+  stripeAccountId: string,
+) {
+  const waDigits = String(whatsappRaw || "")
+    .replace(/\D+/g, "")
+    .trim();
+  return NextResponse.json(
+    {
+      error: "stripe_connect_required",
+      message: CARD_CHECKOUT_AWAITING_BANK_MESSAGE,
+      whatsappFallback: true,
+      pixDireto: true,
+      whatsapp: waDigits || null,
+      stripe_connect_enabled: false,
+      stripe_account_id: stripeAccountId || "",
+    },
+    { status: 409 },
+  );
 }

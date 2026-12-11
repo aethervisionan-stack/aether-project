@@ -17,7 +17,13 @@ import {
   creditComissaoMensalRecorrente,
   creditSubAffiliateBonus,
 } from "@/lib/saas/afiliados-server";
-import { connectAccountReadyFlags, getStripe } from "@/lib/saas/stripe";
+import {
+  connectAccountReadyFlags,
+  connectTransfersState,
+  getStripe,
+  hasStripeSecretKey,
+  repairConnectTransferCapability,
+} from "@/lib/saas/stripe";
 import {
   findSiteOrderByStripeSessionId,
   getSiteOrder,
@@ -499,7 +505,16 @@ export async function POST(request: Request) {
         });
       }
       case "account.updated": {
-        const account = event.data.object as Stripe.Account;
+        let account = event.data.object as Stripe.Account;
+        if (
+          account.id &&
+          hasStripeSecretKey() &&
+          connectTransfersState(account) !== "active" &&
+          connectTransfersState(account) !== "pending"
+        ) {
+          const repaired = await repairConnectTransferCapability(account.id);
+          if (repaired) account = repaired;
+        }
         const siteId = String(account.metadata?.siteId || "").trim();
         const accountId = String(account.id || "").trim();
         const flags = connectAccountReadyFlags(account);
