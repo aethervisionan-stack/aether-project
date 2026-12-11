@@ -136,24 +136,35 @@ function scrollToCriar() {
   if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+/** Subtle gastronomic slow-motion loop behind the frosted hero glass. */
+const HERO_LIVE_VIDEO =
+  "https://assets.mixkit.co/videos/47159/47159-720.mp4";
+/** Matched 4K still (Unsplash w=2560) used as video poster. */
+const HERO_LIVE_POSTER =
+  "https://images.unsplash.com/photo-1553979459-d2229ba7433b?auto=format&fit=crop&w=2560&q=92&fm=jpg";
+
 /** Client landing — prices only in the final Home “Monte em minutos” section. */
 export function LandingHome() {
   return (
     <>
       {/* 2 · Hero */}
       <section className="relative isolate overflow-hidden border-b border-zinc-200/60">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10"
-          style={{
-            background: `
-              radial-gradient(ellipse 70% 55% at 12% 18%, rgba(16, 185, 129, 0.12), transparent 58%),
-              radial-gradient(ellipse 55% 45% at 88% 12%, rgba(245, 158, 11, 0.10), transparent 55%),
-              radial-gradient(ellipse 50% 40% at 70% 85%, rgba(16, 185, 129, 0.06), transparent 60%),
-              linear-gradient(180deg, #FAFAFA 0%, #F3F4F6 100%)
-            `,
-          }}
-        />
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          <video
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            poster={HERO_LIVE_POSTER}
+            className="absolute inset-0 h-full w-full scale-105 object-cover"
+          >
+            <source src={HERO_LIVE_VIDEO} type="video/mp4" />
+          </video>
+          {/* Frosted glass so MYN type + Gordo Burguer mini preview stay crisp */}
+          <div className="absolute inset-0 bg-white/88 backdrop-blur-md" />
+          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-white via-white/80 to-transparent" />
+        </div>
 
         <div
           className={`${vt.container} grid items-center gap-12 py-20 sm:gap-14 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:py-28`}
