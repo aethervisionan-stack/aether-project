@@ -20,24 +20,14 @@ export function HomeBurgerMiniPreview() {
 
   return (
     <div className="relative mx-auto w-full max-w-[24rem] lg:max-w-none">
-      {/* Premium browser chrome behind the phone */}
+      {/* Soft illuminated glass aura — no browser chrome */}
       <div
         aria-hidden
-        className="absolute inset-x-0 top-6 -z-10 mx-auto hidden max-w-[22rem] overflow-hidden rounded-[1.25rem] border border-zinc-200/80 bg-white/70 shadow-[0_24px_60px_-28px_rgba(24,24,27,0.35)] backdrop-blur-xl sm:block lg:max-w-none"
-      >
-        <div className="flex items-center gap-1.5 border-b border-zinc-200/70 bg-zinc-50/90 px-3 py-2.5">
-          <span className="size-2 rounded-full bg-zinc-300" />
-          <span className="size-2 rounded-full bg-zinc-300" />
-          <span className="size-2 rounded-full bg-zinc-300" />
-          <span className="ml-2 truncate rounded-full bg-white/90 px-3 py-1 text-[10px] font-medium tracking-tight text-zinc-400 ring-1 ring-zinc-200/80">
-            mynewstore.com.br/demo/hamburgueria
-          </span>
-        </div>
-        <div className="aspect-[16/9] bg-gradient-to-br from-zinc-100 via-zinc-50 to-amber-50/40" />
-      </div>
+        className="pointer-events-none absolute inset-x-6 top-10 bottom-6 -z-10 mx-auto rounded-[2.75rem] border border-white/50 bg-white/35 shadow-[0_28px_70px_-24px_rgba(24,24,27,0.32),0_0_48px_-10px_rgba(255,255,255,0.65)] backdrop-blur-xl ring-1 ring-white/40"
+      />
 
-      <div className="relative mx-auto w-[min(100%,17.75rem)] lg:translate-x-2">
-        <div className="rounded-[2.35rem] border border-zinc-900/90 bg-zinc-950 p-[0.65rem] shadow-[0_32px_70px_-20px_rgba(24,24,27,0.55)] ring-1 ring-white/10">
+      <div className="relative mx-auto w-[min(100%,17.75rem)]">
+        <div className="rounded-[2.35rem] border border-zinc-900/90 bg-zinc-950/95 p-[0.65rem] shadow-[0_32px_70px_-20px_rgba(24,24,27,0.55),0_0_0_1px_rgba(255,255,255,0.1)] ring-1 ring-white/15 backdrop-blur-sm">
           <div className="overflow-hidden rounded-[1.85rem] bg-white">
             <div className="flex items-center justify-between gap-2 border-b border-zinc-100/80 bg-white/90 px-3 py-2.5 backdrop-blur-md">
               <div className="flex min-w-0 items-center gap-2">
