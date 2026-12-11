@@ -241,6 +241,62 @@ function cleanPhrase(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/** Drops markdown, hashes and raw URLs so the voice reads a spoken sentence. */
+export function spokenForConversation(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/www\.\S+/gi, "")
+    .replace(/[#*_`>~]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+let liveSpeakToken = 0;
+
+/** Stops the current spoken line immediately so the merchant can talk over it. */
+export function interruptForLiveCall(): void {
+  liveSpeakToken += 1;
+  silenceSpeechQueue();
+}
+
+/** Speaks a live reply and calls back when the browser finishes or is cut off. */
+export function speakConversational(text: string, onend?: () => void): void {
+  if (typeof window === "undefined" || !window.speechSynthesis) {
+    onend?.();
+    return;
+  }
+  const phrase = spokenForConversation(text);
+  if (!phrase) {
+    onend?.();
+    return;
+  }
+  liveSpeakToken += 1;
+  silenceSpeechQueue();
+  const token = liveSpeakToken;
+  const synth = window.speechSynthesis;
+  const utterance = new SpeechSynthesisUtterance(phrase);
+  const settings = getVoiceSettings();
+  const voice = pickVoice(synth.getVoices(), settings.voiceURI);
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice?.lang || "pt-BR";
+  utterance.volume = 1;
+  utterance.pitch = 1;
+  utterance.rate = settings.rate === "fast" ? FAST_RATE : NORMAL_RATE;
+  const finish = () => {
+    if (token !== liveSpeakToken) return;
+    onend?.();
+  };
+  utterance.onend = finish;
+  utterance.onerror = finish;
+  try {
+    if (sharedAudio && sharedAudio.state === "suspended") void sharedAudio.resume();
+  } catch {
+    /* o contexto já estava ativo */
+  }
+  synth.speak(utterance);
+}
+
 function loadAnnouncedIds(): string[] {
   if (typeof window === "undefined") return [];
   try {

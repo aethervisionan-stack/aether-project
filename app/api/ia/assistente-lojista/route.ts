@@ -303,8 +303,12 @@ function localReply(question: string, live: LiveSnapshot): string {
   return `Hoje a ${loja.nome} fechou ${live.hoje.pedidosPagos} pedido(s) confirmado(s), somando ${live.hoje.faturamentoBrutoFormatado}. No mês: ${live.mes.faturamentoBrutoFormatado}, ticket médio ${live.mes.ticketMedioFormatado}. A estimativa de 27% dos apps é ${live.economiaEstimadaApps.valorFormatado}.${acao} ${loja.recebimento}`;
 }
 
-function systemPrompt(live: LiveSnapshot): string {
+function systemPrompt(live: LiveSnapshot, voiceMode = false): string {
+  const voice = voiceMode
+    ? "\nEsta fala é uma ligação ao vivo. Responda em tom de conversa falada: frases curtas, humanas e diretas, indo ao ponto com os números reais da loja. Não use listas, markdown, asteriscos, hashtags nem cole um link cru. Se precisar do site, diga o link da loja.\n"
+    : "";
   return `Você é o gerente comercial da loja "${live.loja.nome}". Fale em português do Brasil, curto, direto e amigável, como quem está no balcão. No máximo 6 frases.
+${voice}
 
 Responda exclusivamente com base nos números de DADOS_REAIS_AO_VIVO. Nunca invente ou estime vendas que não estejam nos registros. Se o faturamento de hoje ainda for R$ 0,00, informe R$ 0,00 com transparência e sugira uma ação prática imediata para gerar os primeiros pedidos agora.
 
@@ -505,6 +509,7 @@ export async function POST(request: Request) {
     messages?: ChatTurn[];
     audioBase64?: string;
     mimeType?: string;
+    voice?: boolean;
   } = {};
   try {
     body = (await request.json()) as typeof body;
@@ -515,6 +520,7 @@ export async function POST(request: Request) {
   const siteId = String(body.siteId || "").trim();
   const slug = String(body.slug || "").trim().toLowerCase();
   const question = String(body.question || "").trim().slice(0, 600);
+  const voiceMode = body.voice === true;
   const audio = readAudioPayload(body.audioBase64, body.mimeType);
   if (audio && "invalid" in audio) {
     return NextResponse.json({ error: "Áudio inválido." }, { status: 400 });
@@ -613,7 +619,9 @@ export async function POST(request: Request) {
         ? [
             { inlineData: { mimeType: audio.mime, data: audio.data } },
             {
-              text: "O áudio anexo é a pergunta falada do lojista, em português do Brasil. Transcreva o que ele disse e responda só com os DADOS_REAIS_AO_VIVO. Devolva apenas JSON válido: {\"transcricao\":\"texto ouvido\",\"resposta\":\"fala do gerente em no máximo 6 frases\"}.",
+              text: voiceMode
+                ? "O áudio anexo é a fala do lojista numa ligação ao vivo, em português do Brasil. Transcreva e responda só com os DADOS_REAIS_AO_VIVO, em tom de conversa falada, sem markdown. Devolva apenas JSON válido: {\"transcricao\":\"texto ouvido\",\"resposta\":\"fala curta do gerente\"}."
+                : "O áudio anexo é a pergunta falada do lojista, em português do Brasil. Transcreva o que ele disse e responda só com os DADOS_REAIS_AO_VIVO. Devolva apenas JSON válido: {\"transcricao\":\"texto ouvido\",\"resposta\":\"fala do gerente em no máximo 6 frases\"}.",
             },
           ]
         : [{ text: question }],
@@ -629,7 +637,7 @@ export async function POST(request: Request) {
           model,
           contents,
           config: {
-            systemInstruction: systemPrompt(live),
+            systemInstruction: systemPrompt(live, voiceMode),
             temperature: 0.4,
             maxOutputTokens: 420,
           },

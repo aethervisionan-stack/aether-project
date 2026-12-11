@@ -6,7 +6,9 @@ import {
   isManagerVoiceEnabled,
   repeatLastOrder,
   setManagerVoiceEnabled,
+  interruptForLiveCall,
   silenceSpeechQueue,
+  speakConversational,
   speakPtBr,
   subscribeManagerVoice,
   testManagerVoice,
@@ -136,6 +138,70 @@ type SpeechCtor = new () => {
 
 const MIC_DENIED =
   "Toque no cadeado ou em Ajustes ao lado do endereço do site e ative Microfone → Permitir.";
+const SPEECH_RMS = 0.06;
+const BARGE_MS = 250;
+const ENDPOINT_MS = 1200;
+
+type LivePhase = "idle" | "listening" | "thinking" | "speaking";
+
+type LiveBag = {
+  active: boolean;
+  phase: LivePhase;
+  stream: MediaStream | null;
+  ctx: AudioContext | null;
+  analyser: AnalyserNode | null;
+  time: Uint8Array;
+  raf: number;
+  bargeSince: number;
+  heard: string;
+  finalHeard: string;
+  silenceTimer: number;
+  rec: InstanceType<SpeechCtor> | null;
+  recorder: MediaRecorder | null;
+  chunks: Blob[];
+  voiced: boolean;
+  quietSince: number;
+  useRecorder: boolean;
+  flushRecorder: boolean;
+  generation: number;
+  lastLevelPaint: number;
+};
+
+function emptyLiveBag(): LiveBag {
+  return {
+    active: false,
+    phase: "idle",
+    stream: null,
+    ctx: null,
+    analyser: null,
+    time: new Uint8Array(0),
+    raf: 0,
+    bargeSince: 0,
+    heard: "",
+    finalHeard: "",
+    silenceTimer: 0,
+    rec: null,
+    recorder: null,
+    chunks: [],
+    voiced: false,
+    quietSince: 0,
+    useRecorder: false,
+    flushRecorder: false,
+    generation: 0,
+    lastLevelPaint: 0,
+  };
+}
+
+function readRms(analyser: AnalyserNode, bucket: Uint8Array): number {
+  if (bucket.length === 0) return 0;
+  analyser.getByteTimeDomainData(bucket as Uint8Array<ArrayBuffer>);
+  let sum = 0;
+  for (let i = 0; i < bucket.length; i += 1) {
+    const sample = ((bucket[i] ?? 128) - 128) / 128;
+    sum += sample * sample;
+  }
+  return Math.sqrt(sum / bucket.length);
+}
 
 function speechCtor(): SpeechCtor | null {
   if (typeof window === "undefined") return null;
@@ -258,6 +324,9 @@ export function MerchantVoiceAssistant({
   const [heard, setHeard] = useState("");
   const [micReady, setMicReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [liveOn, setLiveOn] = useState(false);
+  const [livePhase, setLivePhase] = useState<LivePhase>("idle");
+  const [level, setLevel] = useState(0);
   const recRef = useRef<InstanceType<SpeechCtor> | null>(null);
   const mediaRecRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -265,14 +334,24 @@ export function MerchantVoiceAssistant({
   const pressAt = useRef(0);
   const holdingMic = useRef(false);
   const mounted = useRef(true);
+  const liveRef = useRef<LiveBag>(emptyLiveBag());
+  const askLiveRef = useRef<(question: string, audioBase64?: string, mimeType?: string) => void>(() => {});
+  const hangupRef = useRef<() => void>(() => {});
 
   async function ask(
     question: string,
-    opts?: { speak?: boolean; audioBase64?: string; mimeType?: string },
-  ) {
+    opts?: {
+      speak?: boolean;
+      audioBase64?: string;
+      mimeType?: string;
+      voice?: boolean;
+      live?: boolean;
+      generation?: number;
+    },
+  ): Promise<string | null> {
     const text = question.trim();
     const audioBase64 = opts?.audioBase64?.trim() || "";
-    if ((!text && !audioBase64) || busy) return;
+    if ((!text && !audioBase64) || (busy && !opts?.live)) return null;
     setInput("");
     setError(null);
     const history = turns;
@@ -289,6 +368,7 @@ export function MerchantVoiceAssistant({
           question: text,
           audioBase64: audioBase64 || undefined,
           mimeType: audioBase64 ? opts?.mimeType : undefined,
+          voice: opts?.voice || undefined,
           messages: history,
         }),
       });
@@ -298,19 +378,21 @@ export function MerchantVoiceAssistant({
         message?: string;
         error?: string;
       };
+      if (opts?.live && opts.generation !== liveRef.current.generation) return null;
       if (res.status === 429) {
         setError(data.message || "Muitas perguntas agora. Espere um instante.");
-        return;
+        return null;
       }
       if (!res.ok) {
         setError(data.message || data.error || "Não foi possível falar com o gerente.");
-        return;
+        return null;
       }
       const reply = String(data.reply || "").trim();
       if (!reply) {
         setError("O gerente não respondeu. Tente de novo.");
-        return;
+        return null;
       }
+      if (opts?.live && opts.generation !== liveRef.current.generation) return null;
       const transcript = String(data.transcript || "").trim();
       setTurns((prev) => {
         const next = [...prev];
@@ -325,9 +407,12 @@ export function MerchantVoiceAssistant({
         next.push({ role: "assistant", content: reply });
         return next;
       });
-      if (opts?.speak || speakReply) speakPtBr(reply, { interrupt: true });
+      if (!opts?.live && (opts?.speak || speakReply)) speakPtBr(reply, { interrupt: true });
+      return reply;
     } catch {
+      if (opts?.live && opts.generation !== liveRef.current.generation) return null;
       setError("Sem conexão para falar com o gerente.");
+      return null;
     } finally {
       setBusy(false);
     }
@@ -501,8 +586,339 @@ export function MerchantVoiceAssistant({
     setListening(false);
   }
 
+  function stopLiveRecorder(flush: boolean) {
+    const bag = liveRef.current;
+    const rec = bag.recorder;
+    if (!rec || rec.state === "inactive") {
+      bag.recorder = null;
+      return;
+    }
+    bag.flushRecorder = flush;
+    try {
+      rec.stop();
+    } catch {
+      bag.flushRecorder = false;
+    }
+  }
+
+  function pauseLiveCapture() {
+    const bag = liveRef.current;
+    window.clearTimeout(bag.silenceTimer);
+    const rec = bag.rec;
+    bag.rec = null;
+    if (rec) {
+      rec.onend = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      try {
+        rec.stop();
+      } catch {
+        /* reconhecimento já encerrou */
+      }
+    }
+    stopLiveRecorder(false);
+  }
+
+  function armLiveRecorder() {
+    const bag = liveRef.current;
+    if (!bag.active || !bag.stream || typeof MediaRecorder === "undefined") return;
+    bag.useRecorder = true;
+    if (bag.recorder && bag.recorder.state === "recording") return;
+    const mime = recorderMime();
+    const rec = mime
+      ? new MediaRecorder(bag.stream, { mimeType: mime })
+      : new MediaRecorder(bag.stream);
+    bag.chunks = [];
+    bag.voiced = false;
+    bag.quietSince = 0;
+    rec.ondataavailable = (event) => {
+      if (event.data.size > 0) bag.chunks.push(event.data);
+    };
+    rec.onstop = () => {
+      const chunks = bag.chunks;
+      bag.chunks = [];
+      bag.recorder = null;
+      if (!bag.flushRecorder) return;
+      bag.flushRecorder = false;
+      if (!bag.active) return;
+      const blob = new Blob(chunks, { type: rec.mimeType || mime || "audio/webm" });
+      if (blob.size < 800) {
+        if (bag.phase === "listening") armLiveRecorder();
+        else resumeLiveCapture();
+        return;
+      }
+      void blobToBase64(blob)
+        .then((audioBase64) => {
+          askLiveRef.current("", audioBase64, blob.type || mime || "audio/webm");
+        })
+        .catch(() => {
+          setError("Não consegui enviar o áudio. Fale de novo.");
+          resumeLiveCapture();
+        });
+    };
+    bag.recorder = rec;
+    rec.start(250);
+  }
+
+  function armLiveRecognition() {
+    const bag = liveRef.current;
+    const Ctor = speechCtor();
+    if (!Ctor) {
+      armLiveRecorder();
+      return;
+    }
+    const previous = bag.rec;
+    bag.rec = null;
+    if (previous) {
+      previous.onend = null;
+      previous.onresult = null;
+      previous.onerror = null;
+      try {
+        previous.stop();
+      } catch {
+        /* reconhecimento já encerrou */
+      }
+    }
+    const rec = new Ctor();
+    rec.lang = "pt-BR";
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.onresult = (event) => {
+      if (!bag.active || bag.phase !== "listening") return;
+      let finalText = "";
+      let interim = "";
+      for (let i = 0; i < event.results.length; i += 1) {
+        const piece = String(event.results[i]?.[0]?.transcript || "");
+        if (event.results[i]?.isFinal) finalText += piece;
+        else interim += piece;
+      }
+      bag.finalHeard = finalText.trim();
+      bag.heard = `${finalText} ${interim}`.trim();
+      setHeard(bag.heard);
+      window.clearTimeout(bag.silenceTimer);
+      bag.silenceTimer = window.setTimeout(() => {
+        const said = (bag.finalHeard || bag.heard).trim();
+        if (!bag.active || bag.phase !== "listening" || said.length < 2) return;
+        bag.heard = "";
+        bag.finalHeard = "";
+        setHeard("");
+        askLiveRef.current(said);
+      }, ENDPOINT_MS);
+    };
+    rec.onerror = (event) => {
+      const code = String(event.error || "");
+      if (code === "not-allowed") {
+        setError(MIC_DENIED);
+        hangupLive();
+        return;
+      }
+      if (code === "no-speech" || code === "aborted") return;
+      bag.useRecorder = true;
+      armLiveRecorder();
+    };
+    rec.onend = () => {
+      if (bag.rec !== rec) return;
+      bag.rec = null;
+      if (bag.active && bag.phase === "listening" && !bag.useRecorder) armLiveRecognition();
+    };
+    bag.rec = rec;
+    try {
+      rec.start();
+    } catch {
+      bag.rec = null;
+      armLiveRecorder();
+    }
+  }
+
+  function resumeLiveCapture() {
+    const bag = liveRef.current;
+    if (!bag.active) return;
+    bag.phase = "listening";
+    bag.heard = "";
+    bag.finalHeard = "";
+    bag.bargeSince = 0;
+    bag.voiced = false;
+    bag.quietSince = 0;
+    setLivePhase("listening");
+    setListening(true);
+    setHeard("");
+    if (bag.useRecorder || !speechCtor()) armLiveRecorder();
+    else armLiveRecognition();
+  }
+
+  function hangupLive() {
+    const bag = liveRef.current;
+    bag.generation += 1;
+    if (!bag.active) return;
+    bag.active = false;
+    bag.phase = "idle";
+    window.clearTimeout(bag.silenceTimer);
+    if (bag.raf) cancelAnimationFrame(bag.raf);
+    bag.raf = 0;
+    pauseLiveCapture();
+    bag.stream?.getTracks().forEach((track) => track.stop());
+    bag.stream = null;
+    void bag.ctx?.close().catch(() => undefined);
+    bag.ctx = null;
+    bag.analyser = null;
+    window.speechSynthesis?.cancel();
+    interruptForLiveCall();
+    setLiveOn(false);
+    setLivePhase("idle");
+    setListening(false);
+    setHeard("");
+    setLevel(0);
+  }
+
+  function bargeIn() {
+    const bag = liveRef.current;
+    if (!bag.active) return;
+    const aiTalking =
+      bag.phase === "speaking" ||
+      bag.phase === "thinking" ||
+      Boolean(window.speechSynthesis?.speaking);
+    bag.generation += 1;
+    bag.bargeSince = 0;
+    window.speechSynthesis?.cancel();
+    interruptForLiveCall();
+    if (!aiTalking) return;
+    setBusy(false);
+    resumeLiveCapture();
+  }
+
+  function paintLiveFrame() {
+    const bag = liveRef.current;
+    if (!bag.active || !bag.analyser) return;
+    const rms = readRms(bag.analyser, bag.time);
+    const now = performance.now();
+    if (now - bag.lastLevelPaint > 50) {
+      bag.lastLevelPaint = now;
+      setLevel(rms);
+    }
+    const aiSpeaking =
+      Boolean(window.speechSynthesis?.speaking) || bag.phase === "speaking";
+    if (aiSpeaking && rms >= SPEECH_RMS) {
+      if (!bag.bargeSince) bag.bargeSince = now;
+      else if (now - bag.bargeSince >= BARGE_MS) {
+        bag.bargeSince = 0;
+        bargeIn();
+      }
+    } else {
+      bag.bargeSince = 0;
+    }
+    if (bag.useRecorder && bag.phase === "listening" && bag.recorder?.state === "recording") {
+      if (rms >= SPEECH_RMS) {
+        bag.voiced = true;
+        bag.quietSince = 0;
+      } else if (bag.voiced) {
+        if (!bag.quietSince) bag.quietSince = now;
+        else if (now - bag.quietSince >= ENDPOINT_MS) {
+          bag.voiced = false;
+          bag.quietSince = 0;
+          bag.phase = "thinking";
+          setLivePhase("thinking");
+          setListening(false);
+          stopLiveRecorder(true);
+        }
+      }
+    }
+    bag.raf = requestAnimationFrame(() => paintLiveFrame());
+  }
+
+  async function askLive(question: string, audioBase64?: string, mimeType?: string) {
+    const bag = liveRef.current;
+    if (!bag.active) return;
+    bag.generation += 1;
+    const generation = bag.generation;
+    pauseLiveCapture();
+    bag.phase = "thinking";
+    setLivePhase("thinking");
+    setListening(false);
+    setHeard("");
+    const reply = await ask(question, {
+      live: true,
+      voice: true,
+      speak: false,
+      audioBase64,
+      mimeType,
+      generation,
+    });
+    if (!bag.active || bag.generation !== generation) return;
+    if (!reply) {
+      resumeLiveCapture();
+      return;
+    }
+    bag.phase = "speaking";
+    setLivePhase("speaking");
+    speakConversational(reply, () => {
+      if (!bag.active || bag.generation !== generation) return;
+      resumeLiveCapture();
+    });
+  }
+  askLiveRef.current = askLive;
+  hangupRef.current = hangupLive;
+
+  async function startLiveCall() {
+    unlockBrowserAudio();
+    setOpen(true);
+    const bag = liveRef.current;
+    if (bag.active) return;
+    bag.generation += 1;
+    const generation = bag.generation;
+    if (listening) stopListen();
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      if (!mounted.current || bag.generation !== generation) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const Ctx =
+        window.AudioContext ||
+        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) {
+        stream.getTracks().forEach((track) => track.stop());
+        setError("Este navegador não abriu o áudio da conversa.");
+        return;
+      }
+      const ctx = new Ctx();
+      await ctx.resume();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.35;
+      source.connect(analyser);
+      bag.active = true;
+      bag.phase = "listening";
+      bag.stream = stream;
+      bag.ctx = ctx;
+      bag.analyser = analyser;
+      bag.time = new Uint8Array(analyser.fftSize);
+      bag.useRecorder = !speechCtor();
+      setLiveOn(true);
+      setLivePhase("listening");
+      setListening(true);
+      setHeard("");
+      if (bag.useRecorder) armLiveRecorder();
+      else armLiveRecognition();
+      bag.raf = requestAnimationFrame(() => paintLiveFrame());
+    } catch (error) {
+      setError(
+        isMicDenied(error)
+          ? MIC_DENIED
+          : "Não consegui abrir o microfone. Digite a pergunta abaixo.",
+      );
+    }
+  }
+
   function pressMic() {
     unlockBrowserAudio();
+    if (liveRef.current.active) {
+      bargeIn();
+      return;
+    }
     if (listening) {
       holdingMic.current = false;
       stopListen();
@@ -530,9 +946,14 @@ export function MerchantVoiceAssistant({
   }, []);
 
   useEffect(() => {
+    if (!open) hangupRef.current();
+  }, [open]);
+
+  useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      hangupRef.current();
       try {
         recRef.current?.stop();
       } catch {
@@ -585,7 +1006,7 @@ export function MerchantVoiceAssistant({
   return (
     <>
       {open ? (
-        <section className="fixed right-3 z-[46] flex max-h-[min(46vh,26rem)] w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl bottom-[calc(14rem+env(safe-area-inset-bottom))] lg:bottom-[18rem] lg:right-6">
+        <section className={`fixed right-3 z-[46] flex w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl bottom-[calc(14rem+env(safe-area-inset-bottom))] lg:bottom-[18rem] lg:right-6 ${liveOn ? "max-h-[min(72vh,38rem)]" : "max-h-[min(46vh,26rem)]"}`}>
           <header className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
@@ -639,18 +1060,72 @@ export function MerchantVoiceAssistant({
               ))
             )}
             {error ? <p className="text-[12px] text-amber-200">{error}</p> : null}
-            {listening ? (
+            {liveOn && livePhase === "listening" ? (
+              <p className="text-[13px] font-medium text-emerald-200">
+                🎙️ Ouvindo você... {heard}
+              </p>
+            ) : listening ? (
               <p className="text-[13px] font-medium text-emerald-200">
                 Ouvindo você... {heard || "fale a pergunta"}
               </p>
             ) : null}
           </div>
           <div className="px-3 pb-2">
-            <LiveTalkButton size="panel" />
+            {liveOn ? (
+              <div className="flex flex-col items-center gap-2 py-1">
+                <div
+                  className={`size-16 rounded-full ${
+                    livePhase === "speaking"
+                      ? "animate-pulse bg-indigo-500 shadow-[0_0_28px_rgba(99,102,241,0.75)]"
+                      : "bg-emerald-500 shadow-[0_0_24px_rgba(16,185,129,0.65)]"
+                  }`}
+                  style={{
+                    transform: `scale(${(1 + Math.min(level / SPEECH_RMS, 1) * 0.42).toFixed(3)})`,
+                  }}
+                  aria-hidden
+                />
+                <p className="text-center text-[13px] font-semibold text-white">
+                  {livePhase === "speaking"
+                    ? "Gerente falando"
+                    : livePhase === "thinking"
+                      ? "Pensando..."
+                      : "🎙️ Ouvindo você..."}
+                </p>
+                <div className="grid w-full grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={bargeIn}
+                    className="min-h-11 rounded-full bg-white px-3 text-[13px] font-semibold text-zinc-950"
+                  >
+                    ✋ Interromper
+                  </button>
+                  <button
+                    type="button"
+                    onClick={hangupLive}
+                    className="min-h-11 rounded-full bg-red-600 px-3 text-[13px] font-semibold text-white"
+                  >
+                    🔴 Encerrar Conversa
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void startLiveCall()}
+                className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 text-[15px] font-semibold text-white"
+              >
+                📞 Conversa Ao Vivo (Mãos Livres)
+              </button>
+            )}
+            <div className="mt-2">
+              <LiveTalkButton size="panel" />
+            </div>
             <p className="mt-1 text-center text-[11px] text-white/55">
-              {micReady
-                ? "Verde para falar. Fica vermelho enquanto ouve e azul enquanto responde."
-                : "Este navegador não liberou o microfone. Digite a pergunta abaixo."}
+              {liveOn
+                ? "Fale quando quiser. Se começar a falar por cima, a IA para na hora."
+                : micReady
+                  ? "Verde para falar. Fica vermelho enquanto ouve e azul enquanto responde."
+                  : "Este navegador não liberou o microfone. Digite a pergunta abaixo."}
             </p>
           </div>
           <label className="flex items-center gap-2 px-3 pb-2 text-[12px] text-white/80">
