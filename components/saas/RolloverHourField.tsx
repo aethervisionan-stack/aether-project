@@ -3,7 +3,7 @@
 const HOURS = [0, 1, 2, 3, 4, 5, 6] as const;
 
 const NOTE =
-  "Ideal para deliverys e bares que operam na madrugada: se você escolher 03:00, todas as vendas e horas abertas até 02:59 continuam somando no caixa da noite anterior e reiniciam zeradas às 03:00.";
+  "Fuso America/Sao_Paulo. O padrão é 00:00. De 01:00 a 06:00, as vendas e as horas abertas antes desse horário continuam no caixa do dia anterior. Exemplo: virada às 03:00 soma até 02:59 na noite anterior e zera às 03:00.";
 
 function labelFor(hour: number): string {
   if (hour === 0) return "00:00 (Meia-noite — Padrão)";
@@ -25,7 +25,7 @@ export function RolloverHourField({
   return (
     <div>
       <p className={compact ? "text-[12px] font-semibold text-zinc-800" : "text-[13px] font-semibold text-zinc-950"}>
-        🕛 Horário de virada do novo dia (reinício das métricas diárias)
+        🕛 Virada do Caixa Diário
       </p>
       {compact ? (
         <select

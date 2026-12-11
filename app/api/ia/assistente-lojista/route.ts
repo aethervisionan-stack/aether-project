@@ -127,13 +127,14 @@ function operationBucket(
 }
 
 function desempenhoAoVivo(report: ReturnType<typeof buildStorePerformance>) {
-  const slim = (id: "hoje" | "7d" | "semana" | "mes" | "ano") => {
+  const slim = (id: "hoje" | "7d" | "30d" | "semana" | "mes" | "ano") => {
     const { dias, ...rest } = report.periodos[id];
     return rest;
   };
   return {
     hoje: slim("hoje"),
     dias7: slim("7d"),
+    dias30: slim("30d"),
     semana: slim("semana"),
     mes: slim("mes"),
     ano: slim("ano"),
@@ -277,6 +278,15 @@ function localReply(question: string, live: LiveSnapshot): string {
   if (q.includes("voz") || q.includes("cozinha") || q.includes("sirene")) {
     return `Deixe esta tela aberta no balcão. Com a loja ${loja.status}, a sirene toca quando o pagamento confirma e a voz lê o pedido. Agora há ${live.operacao.novo} pedido(s) novo(s), ${live.operacao.em_preparo} em preparo e ${live.operacao.em_entrega} em entrega.`;
   }
+  if (
+    q.includes("desempenho") ||
+    q.includes("métrica") ||
+    q.includes("metrica") ||
+    q.includes("faturamento")
+  ) {
+    const d = live.desempenho;
+    return `Hoje a ${loja.nome} faturou ${d.hoje.faturamentoBrutoFormatado}, com ${d.hoje.pedidos} pedido(s) e ${d.hoje.horasAbertasTexto} aberta. Em 7 dias: ${d.dias7.faturamentoBrutoFormatado}. Em 30 dias: ${d.dias30.faturamentoBrutoFormatado}. No ano: ${d.ano.faturamentoBrutoFormatado}. Estornos do mês: ${d.mes.estornosQtd}, ${d.mes.estornosFormatado}. O dia da semana que mais fatura é ${d.diaSemanaCampeao.dia}. A virada do caixa é ${loja.horarioViradaCaixa}.`;
+  }
   if (q.includes("dia da semana") || q.includes("mais vendo") || q.includes("campe")) {
     const campeao = live.desempenho.diaSemanaCampeao;
     const dia = live.desempenho.diaCampeao;
@@ -321,7 +331,7 @@ Se pedirem recebimento, use somente loja.recebimento, loja.pixConfigurado e loja
 Se perguntarem qual dia da semana mais vende, use desempenho.diaSemanaCampeao e desempenho.diaCampeao.
 Se perguntarem estornos ou cancelamentos, use desempenho.mes.estornosQtd, estornosFormatado e liquidoFormatado.
 Se perguntarem horas abertas, use desempenho.hoje, desempenho.semana, desempenho.dias7, desempenho.mes e desempenho.ano, no campo horasAbertasTexto.
-Faturamento de hoje, 7 dias, mês e ano está em desempenho, já com o líquido depois dos estornos.
+Faturamento, estornos, líquido, ticket, lucro de 27% e horasAbertasTexto de hoje, 7 dias, 30 dias, mês e ano estão em desempenho.hoje, desempenho.dias7, desempenho.dias30, desempenho.mes e desempenho.ano. São os mesmos números da aba Desempenho e Métricas.
 O dia operacional começa em loja.horarioViradaCaixa no fuso America/Sao_Paulo. Vendas, estornos e horas abertas antes desse horário pertencem ao caixa do dia anterior.
 
 DADOS_REAIS_AO_VIVO:

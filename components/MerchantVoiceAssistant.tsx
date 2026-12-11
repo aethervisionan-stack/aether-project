@@ -1014,7 +1014,7 @@ export function MerchantVoiceAssistant({
   return (
     <>
       {open ? (
-        <section className={`fixed right-3 z-[46] flex w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl bottom-[calc(8rem+env(safe-area-inset-bottom))] lg:bottom-24 lg:right-5 ${liveOn ? "max-h-[min(72vh,38rem)]" : "max-h-[min(46vh,26rem)]"}`}>
+        <section className={`fixed right-3 z-[46] flex w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl bottom-[calc(11.25rem+env(safe-area-inset-bottom))] lg:bottom-24 lg:right-5 ${liveOn ? "max-h-[min(72vh,38rem)]" : "max-h-[min(46vh,26rem)]"}`}>
           <header className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">

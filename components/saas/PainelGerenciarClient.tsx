@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import {
+  BarChart3,
   Bell,
   Bike,
   CalendarClock,
@@ -110,6 +111,7 @@ const APP_FEE_PCT = 27;
 
 type PainelDashTab =
   | "operacao"
+  | "desempenho"
   | "cardapio"
   | "entrega"
   | "pix"
@@ -124,6 +126,7 @@ const PAINEL_TABS: {
   icon: typeof Bell;
 }[] = [
   { id: "operacao", label: "🔔 Pedidos & Agenda (Ao Vivo)", short: "Pedidos", icon: Bell },
+  { id: "desempenho", label: "📊 Desempenho & Métricas", short: "Métricas", icon: BarChart3 },
   { id: "cardapio", label: "🍔 Cardápio / Serviços & IA", short: "Cardápio", icon: UtensilsCrossed },
   { id: "entrega", label: "🛵 Entrega & Horários", short: "Entrega", icon: Bike },
   { id: "pix", label: "💰 Pix & Conta Bancária (0% Taxa)", short: "Pix", icon: WalletCards },
@@ -1351,7 +1354,9 @@ export function PainelGerenciarClient() {
                     className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold opacity-100 transition ${
                       active
                         ? "bg-zinc-950 text-white"
-                        : "text-zinc-950 hover:bg-zinc-100"
+                        : t.id === "desempenho"
+                          ? "bg-emerald-50 text-emerald-950 ring-1 ring-emerald-300 hover:bg-emerald-100"
+                          : "text-zinc-950 hover:bg-zinc-100"
                     }`}
                   >
                     <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
@@ -1405,7 +1410,7 @@ export function PainelGerenciarClient() {
             </div>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-24">
+          <main className="min-w-0 flex-1 px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-24">
             <div className="mb-4 space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 lg:hidden">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -2166,23 +2171,24 @@ export function PainelGerenciarClient() {
           </div>
         ) : null}
 
+        {dashTab === "desempenho" && site ? (
+          <DesempenhoFaturamento
+            siteId={site.id}
+            sessions={content?.loja_aberta_sessoes || []}
+            rolloverHour={content?.daily_rollover_hour || 0}
+            rolloverSaving={rolloverSaving}
+            onRolloverHourChange={(hour) => void saveRolloverHour(hour)}
+            appointments={appointments.map((appt) => ({
+              status: appt.status,
+              total: appt.total,
+              createdAt: appt.createdAt,
+              dateIso: appt.dateIso || "",
+            }))}
+          />
+        ) : null}
+
         {dashTab === "marketing" ? (
           <div className="space-y-6">
-            {site ? (
-              <DesempenhoFaturamento
-                siteId={site.id}
-                sessions={content?.loja_aberta_sessoes || []}
-                rolloverHour={content?.daily_rollover_hour || 0}
-                rolloverSaving={rolloverSaving}
-                onRolloverHourChange={(hour) => void saveRolloverHour(hour)}
-                appointments={appointments.map((appt) => ({
-                  status: appt.status,
-                  total: appt.total,
-                  createdAt: appt.createdAt,
-                  dateIso: appt.dateIso || "",
-                }))}
-              />
-            ) : null}
             <section className={vt.card}>
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-700">
                 Lucro Salvo dos Apps (~{APP_FEE_PCT}%)
@@ -2394,7 +2400,7 @@ export function PainelGerenciarClient() {
           aria-label="Menu inferior"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
         >
-          <div className="mx-auto grid max-w-lg grid-cols-7 gap-0.5">
+          <div className="mx-auto grid max-w-lg grid-cols-4 gap-1">
             {PAINEL_TABS.map((t) => {
               const Icon = t.icon;
               const active = dashTab === t.id;
@@ -2403,8 +2409,12 @@ export function PainelGerenciarClient() {
                   key={t.id}
                   type="button"
                   onClick={() => setDashTab(t.id)}
-                  className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[9px] font-semibold opacity-100 ${
-                    active ? "bg-zinc-950 text-white" : "text-zinc-950"
+                  className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold opacity-100 ${
+                    active
+                      ? "bg-zinc-950 text-white"
+                      : t.id === "desempenho"
+                        ? "bg-emerald-600 text-white"
+                        : "text-zinc-950"
                   }`}
                 >
                   <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
@@ -2416,7 +2426,7 @@ export function PainelGerenciarClient() {
         </nav>
       </div>
 
-      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-end px-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 lg:right-4 lg:px-0">
+      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-end px-3 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] lg:bottom-4 lg:right-4 lg:px-0">
         <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-200/80 bg-white/95 p-1 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.55)] backdrop-blur-xl">
           <LiveTalkButton size="dock" />
           <button

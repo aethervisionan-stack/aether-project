@@ -83,16 +83,13 @@ export function DesempenhoFaturamento({
   );
   const current = report.periodos[period];
   const choice = CHOICES.find((item) => item.id === period) || CHOICES[0];
-  const chartRows =
-    period === "ano"
-      ? weekdayBars(current.dias)
-      : current.dias.map((day) => ({
-          label: day.diaSemana.slice(0, 3),
-          hint: day.data.slice(8),
-          value: day.faturamentoBruto,
-          campeao: day.campeao,
-        }));
-  const maxBar = Math.max(1, ...chartRows.map((row) => row.value));
+  const dailyRows = current.dias.map((day) => ({
+    label: day.diaSemana.slice(0, 3),
+    hint: day.data.slice(8),
+    value: day.faturamentoBruto,
+    campeao: day.campeao,
+  }));
+  const maxBar = Math.max(1, ...dailyRows.map((row) => row.value));
   const tableDays =
     period === "ano"
       ? [...current.dias]
@@ -111,7 +108,7 @@ export function DesempenhoFaturamento({
     <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="text-[1.15rem] font-semibold text-zinc-950">
+          <h3 className="text-[1.45rem] font-semibold leading-tight text-zinc-950">
             📊 Desempenho & Faturamento Completo
           </h3>
           <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-zinc-600">
@@ -147,36 +144,45 @@ export function DesempenhoFaturamento({
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Kpi
-          label="Faturamento bruto confirmado"
+          label="Faturamento Bruto Confirmado"
           value={current.faturamentoBrutoFormatado}
         />
         <Kpi
-          label="Lucro extra salvo (~27%)"
+          label="Lucro Líquido Salvo (~27% economizados dos apps)"
           value={current.lucroExtraSalvoFormatado}
-          hint="Estimativa do que iria para os apps, sobre o líquido."
+          hint="Estimativa sobre o líquido, depois dos estornos."
         />
         <Kpi
-          label="Pedidos / agendamentos"
+          label="Pedidos / Agendamentos Concluídos"
           value={`${current.pedidos + current.agendamentos}`}
-          hint={`${current.pedidos} pedidos · ${current.agendamentos} agendamentos · ticket ${current.ticketMedioFormatado}`}
+          hint={`Ticket médio ${current.ticketMedioFormatado}`}
         />
         <Kpi
-          label="Estornos / cancelamentos"
-          value={`${current.estornosQtd} · ${current.estornosFormatado}`}
-          hint={`Líquido ${current.liquidoFormatado}`}
+          label="Estornos / Cancelamentos"
+          value={current.estornosFormatado}
+          hint={`${current.estornosQtd} no período, já descontados do líquido`}
         />
         <Kpi
-          label="Tempo de loja aberta"
-          value={`${current.horasAbertasTexto} ${choice.hoursSuffix}`}
+          label="Tempo Total de Loja Aberta"
+          value={current.horasAbertasTexto}
+          hint={choice.hoursSuffix}
         />
       </div>
 
       <div className="mt-5">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-zinc-950">
+          Dias da semana que mais faturam
+        </p>
+        <WeekdayRank rows={weekdayBars(current.dias)} />
+      </div>
+
+      {period === "ano" ? null : (
+      <div className="mt-5">
         <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
-          {period === "ano" ? "Faturamento por dia da semana" : "Faturamento por dia"}
+          Faturamento por dia
         </p>
         <div className="mt-3 space-y-2">
-          {chartRows.map((row) => (
+          {dailyRows.map((row) => (
             <div key={`${row.label}-${row.hint || ""}`} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-2">
               <span className="truncate text-[12px] capitalize text-zinc-600">
                 {row.label}
@@ -195,8 +201,14 @@ export function DesempenhoFaturamento({
           ))}
         </div>
       </div>
+      )}
 
-      <div className="mt-5 max-h-80 overflow-auto rounded-xl border border-zinc-200">
+      <div className="mt-5">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-zinc-950">
+          Histórico dia a dia
+        </p>
+      </div>
+      <div className="mt-2 max-h-[36rem] overflow-auto rounded-xl border-2 border-zinc-950">
         <table className="min-w-[40rem] w-full text-left text-[12px]">
           <thead className="sticky top-0 bg-zinc-50 text-zinc-500">
             <tr>
@@ -223,7 +235,7 @@ export function DesempenhoFaturamento({
                     <span className="mt-0.5 block text-zinc-500">{day.data.split("-").reverse().join("/")}</span>
                     {day.campeao && day.faturamentoBruto > 0 ? (
                       <span className="mt-1 inline-flex rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-800">
-                        🔥 Dia Campeão de Vendas
+                        🔥 Dia Mais Lucrativo
                       </span>
                     ) : null}
                   </td>
@@ -247,25 +259,60 @@ export function DesempenhoFaturamento({
   );
 }
 
-function weekdayBars(days: { diaSemana: string; faturamentoBruto: number; campeao: boolean }[]) {
+function weekdayBars(days: { diaSemana: string; faturamentoBruto: number }[]) {
   const order = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"];
-  return order.map((label) => {
+  const rows = order.map((label) => {
     const matches = days.filter((day) => day.diaSemana === label);
     return {
       label: label.replace("-feira", ""),
-      hint: "",
       value: matches.reduce((sum, day) => sum + day.faturamentoBruto, 0),
-      campeao: matches.some((day) => day.campeao),
     };
   });
+  const max = Math.max(0, ...rows.map((row) => row.value));
+  return rows.map((row) => ({
+    ...row,
+    campeao: max > 0 && row.value === max,
+  }));
+}
+
+function WeekdayRank({
+  rows,
+}: {
+  rows: { label: string; value: number; campeao: boolean }[];
+}) {
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <div className="mt-3 grid gap-2 sm:grid-cols-7">
+      {rows.map((row) => (
+        <div
+          key={row.label}
+          className={`rounded-2xl border-2 px-2 py-2 ${
+            row.campeao ? "border-orange-500 bg-orange-50" : "border-zinc-950 bg-white"
+          }`}
+        >
+          <p className="truncate text-[11px] font-semibold capitalize text-zinc-950">
+            {row.campeao ? "🔥 " : ""}
+            {row.label}
+          </p>
+          <p className="mt-1 text-[13px] font-semibold tabular-nums text-zinc-950">{moneyBR(row.value)}</p>
+          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-zinc-200">
+            <span
+              className={`block h-full rounded-full ${row.campeao ? "bg-orange-500" : "bg-zinc-950"}`}
+              style={{ width: `${Math.max(row.value > 0 ? 8 : 0, (row.value / max) * 100)}%` }}
+            />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <article className="rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-500">{label}</p>
-      <p className="mt-1 text-[1.05rem] font-semibold tabular-nums text-zinc-950">{value}</p>
-      {hint ? <p className="mt-1 text-[11px] leading-snug text-zinc-500">{hint}</p> : null}
+    <article className="rounded-2xl border-2 border-zinc-950 bg-zinc-950 px-3 py-3 text-white">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-white/75">{label}</p>
+      <p className="mt-1 text-[1.35rem] font-semibold tabular-nums leading-tight">{value}</p>
+      {hint ? <p className="mt-1 text-[11px] leading-snug text-white/70">{hint}</p> : null}
     </article>
   );
 }
