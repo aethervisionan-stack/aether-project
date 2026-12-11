@@ -13,37 +13,38 @@ export function HomeLiveDemos() {
       aria-label="Prévia ao vivo por nicho"
       className="scroll-mt-24 border-b border-zinc-200/70 bg-white"
     >
-      <div className={`${vt.container} py-12 sm:py-16`}>
+      <div className={`${vt.container} py-20 sm:py-28`}>
         <div className="mx-auto max-w-3xl text-center">
-          <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-            Experimente antes de decidir
-          </p>
-          <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
+          <span className={vt.glassBadge}>Experimente antes de decidir</span>
+          <h2 className="mt-4 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
             Abra uma loja real do seu nicho — e edite ao vivo
           </h2>
-          <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
+          <p className="mx-auto mt-3 max-w-xl text-[14px] leading-relaxed text-zinc-500">
             Sinta o cardápio, a agenda e o visual HD na pele. Troque fotos e
             textos agora — só depois escolha o plano.
           </p>
         </div>
 
-        <ul className="mx-auto mt-8 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mx-auto mt-12 grid max-w-6xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {DEMO_NICHES.map((demo) => {
             const bannerSrc =
               demo.bannerPhotoUrl || demo.still4kUrl || demo.backgroundPosterUrl;
             return (
               <li key={demo.slug} className="h-full">
-                <article className="group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-zinc-200/80 bg-white shadow-[0_18px_50px_-28px_rgba(24,24,27,0.35)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_50px_-20px_rgba(24,24,27,0.4)]">
+                <article className="group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-zinc-200/70 bg-white/90 shadow-[0_18px_50px_-28px_rgba(24,24,27,0.35)] backdrop-blur-sm transition duration-300 hover:-translate-y-1.5 hover:border-zinc-300/90 hover:shadow-[0_28px_60px_-24px_rgba(24,24,27,0.45)]">
                   <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={bannerSrc}
                       alt={`${demo.storeName} — capa 4K`}
-                      className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]"
+                      className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.05]"
                       loading="lazy"
                       decoding="async"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+                    <span className="absolute right-3 top-3 inline-flex items-center rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-md">
+                      4K
+                    </span>
                     <div className="absolute inset-x-0 bottom-0 p-5">
                       <div className="flex items-end gap-3">
                         <DemoLogoBadge
@@ -69,7 +70,7 @@ export function HomeLiveDemos() {
                     </p>
                     <Link
                       href={`/demo/${demo.slug}`}
-                      className="mt-auto inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[14px] font-semibold text-white transition hover:brightness-110"
+                      className="mt-auto inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[14px] font-semibold tracking-tight text-white transition hover:brightness-110"
                       style={{ background: demo.brandColor }}
                     >
                       Quero testar este nicho agora

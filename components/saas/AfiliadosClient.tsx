@@ -2195,7 +2195,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         {header}
         <main className={vt.main}>
           <div>
-            <h1 className={vt.title}>Parceiros</h1>
+            <span className={vt.glassBadge}>MYN Partners</span>
+            <h1 className={`mt-4 ${vt.title}`}>Parceiros</h1>
             <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
               Criar Conta de Parceiro ou Entrar — VIP, Pix e vendas ficam
               vinculados à sua conta.
@@ -2206,7 +2207,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               O botão I.A Assistente (canto inferior) já responde agora.
             </p>
           </div>
-          <div className="mx-auto w-full max-w-md">
+          <div className={`${vt.card} mx-auto w-full max-w-md`}>
             <ClientAuthPanel
               variant="parceiro"
               initialMode="criar"
@@ -2322,9 +2323,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             aria-selected={active}
             title={t.label}
             onClick={() => goSection(t.id)}
-            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition ${
+            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold tracking-tight transition ${
               active
-                ? "bg-[#18181B] text-white shadow-sm"
+                ? "bg-zinc-950 text-white shadow-sm"
                 : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
             }`}
           >
@@ -2345,15 +2346,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       {header}
       <div className="relative isolate min-h-[calc(100vh-4rem)] lg:flex">
         {/* Desktop fixed left sidebar */}
-        <aside className="fixed bottom-0 left-0 top-16 z-30 hidden w-64 shrink-0 flex-col border-r border-zinc-200/80 bg-white/90 backdrop-blur-xl lg:flex">
+        <aside className="fixed bottom-0 left-0 top-16 z-30 hidden w-64 shrink-0 flex-col border-r border-zinc-200/70 bg-white/75 backdrop-blur-2xl lg:flex">
           <div className="border-b border-zinc-200/70 px-4 py-4">
             <div className="flex flex-wrap items-center gap-2">
               <VitrineLogo size="sm" href={false} className="text-zinc-500" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+              <span className={`${vt.glassBadge} !px-2 !py-0.5 !text-[10px] uppercase tracking-[0.14em]`}>
                 Partners
               </span>
             </div>
-            <p className="mt-1 truncate text-[14px] font-semibold text-zinc-900">
+            <p className="mt-2 truncate text-[14px] font-semibold tracking-tight text-zinc-900">
               {headerDisplayName}
             </p>
             <p className="mt-0.5 font-mono text-[11px] text-zinc-500">{codigo}</p>
@@ -2364,11 +2365,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               type="button"
               onClick={() => void loadMe()}
               disabled={loading}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white text-[13px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-zinc-200/80 bg-white/80 text-[13px] font-medium tracking-tight text-zinc-700 backdrop-blur-sm hover:bg-zinc-50 disabled:opacity-40"
             >
               <RefreshCw
                 className={`size-3.5 ${loading ? "animate-spin" : ""}`}
-                strokeWidth={1.5}
+                strokeWidth={1.75}
                 aria-hidden
               />
               Atualizar

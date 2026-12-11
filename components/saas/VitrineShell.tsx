@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { VitrineLogo } from "@/components/VitrineLogo";
 
-/** Shared Apple / Linear design tokens (aligned with home) */
+/** Shared Apple / Stripe / Linear design tokens (Executivo Enterprise) */
 export const vt = {
   page: "vitrine-shell relative isolate min-h-screen overflow-x-hidden bg-[#FAFAFA] text-zinc-900 antialiased",
   /** Soft luminous atmosphere behind content (home parity) */
@@ -15,16 +16,21 @@ export const vt = {
   atmosphereClean: "pointer-events-none absolute inset-0 -z-10 bg-[#FAFAFA]",
   /** Horizontal rhythm shared by header + main + footer */
   container: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0",
-  main: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0 space-y-8 py-8 pb-36 sm:pb-40",
+  main: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0 space-y-8 py-10 pb-36 sm:py-14 sm:pb-40",
   footer: "max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 w-full min-w-0",
   card:
-    "rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-8",
+    "rounded-2xl border border-zinc-200/70 bg-white/80 p-6 shadow-[0_2px_24px_rgba(24,24,27,0.04)] backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-zinc-300/80 hover:shadow-[0_16px_40px_-16px_rgba(24,24,27,0.18)] sm:p-8",
   cardFlush:
-    "rounded-2xl border border-zinc-200/80 bg-white/90 shadow-[0_2px_20px_rgba(0,0,0,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)]",
+    "rounded-2xl border border-zinc-200/70 bg-white/80 shadow-[0_2px_24px_rgba(24,24,27,0.04)] backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-zinc-300/80 hover:shadow-[0_16px_40px_-16px_rgba(24,24,27,0.18)]",
   cardSub:
-    "rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.14)] sm:p-8",
-  hero: "rounded-2xl bg-[#18181B] p-6 text-white sm:p-8",
-  tableWrap: "overflow-x-auto rounded-2xl border border-zinc-200/80",
+    "rounded-2xl border border-zinc-200/70 bg-white/80 p-6 shadow-[0_2px_24px_rgba(24,24,27,0.04)] backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-zinc-300/80 hover:shadow-[0_16px_40px_-16px_rgba(24,24,27,0.18)] sm:p-8",
+  cardZinc:
+    "rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-6 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-md transition duration-200 hover:border-zinc-300/90 hover:bg-white/90 sm:p-8",
+  glassBadge:
+    "inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/55 px-3 py-1 text-[11px] font-medium tracking-tight text-zinc-600 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset] backdrop-blur-md ring-1 ring-zinc-900/5",
+  hero: "rounded-2xl bg-zinc-950 p-6 text-white sm:p-8",
+  tableWrap:
+    "overflow-x-auto rounded-2xl border border-zinc-200/70 bg-white/80 shadow-[0_2px_24px_rgba(24,24,27,0.04)] backdrop-blur-xl",
   tabsScroll:
     "relative overflow-x-hidden -mx-1 px-1 md:mx-0 md:px-0",
   skeleton: "animate-pulse rounded-2xl bg-zinc-100",
@@ -33,15 +39,15 @@ export const vt = {
   sectionTitle: "text-lg font-semibold tracking-tight text-zinc-900",
   label: "text-[13px] font-medium leading-relaxed text-zinc-500",
   input:
-    "h-11 w-full rounded-xl border border-zinc-200 bg-white px-4 text-[15px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5",
+    "h-11 w-full rounded-xl border border-zinc-200 bg-white/90 px-4 text-[15px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5",
   btn:
     "inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
   btnDark:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#18181B] px-5 text-[15px] font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 text-[15px] font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-40",
   btnGhost:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-200 bg-white px-5 text-[15px] font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-200/90 bg-white/80 px-5 text-[15px] font-medium text-zinc-900 backdrop-blur-sm transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40",
   btnLight:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-medium text-[#18181B] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-medium text-zinc-950 transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40",
 } as const;
 
 export type VitrineNavId = "criar" | "painel" | "afiliados";
@@ -88,7 +94,7 @@ export function VitrineShellHeader({
     <header
       className={`${
         sticky ? "sticky top-0 z-40" : ""
-      } border-b border-zinc-200/70 bg-white/80 backdrop-blur-xl`}
+      } border-b border-zinc-200/60 bg-white/70 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset] backdrop-blur-2xl`}
     >
       <div
         className={`${vt.container} flex h-16 items-center justify-between gap-3`}
@@ -101,7 +107,7 @@ export function VitrineShellHeader({
           >
             ·
           </span>
-          <span className="hidden truncate text-[13px] text-zinc-500 sm:inline">
+          <span className="hidden truncate text-[13px] tracking-tight text-zinc-500 sm:inline">
             {CONTEXT[current]}
           </span>
         </div>
@@ -109,7 +115,7 @@ export function VitrineShellHeader({
         <div className="flex items-center gap-1.5 sm:gap-2">
           <nav
             aria-label="Navegação MYN"
-            className="flex items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1"
+            className="flex items-center gap-1 rounded-full border border-white/70 bg-white/50 p-1 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset] backdrop-blur-md ring-1 ring-zinc-900/5"
           >
             {NAV.map((item) => {
               const isActive = item.id === current;
@@ -118,9 +124,9 @@ export function VitrineShellHeader({
                   key={item.id}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition sm:px-3 sm:text-[13px] ${
+                  className={`rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight transition sm:px-3 sm:text-[13px] ${
                     isActive
-                      ? "bg-[#18181B] text-white shadow-sm"
+                      ? "bg-zinc-950 text-white shadow-sm"
                       : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
@@ -129,6 +135,23 @@ export function VitrineShellHeader({
               );
             })}
           </nav>
+          {current !== "criar" ? (
+            <Link
+              href="/#criar"
+              className="hidden h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-[13px] font-medium tracking-tight text-white transition hover:bg-black sm:inline-flex"
+            >
+              Criar loja
+              <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+            </Link>
+          ) : (
+            <Link
+              href="/#criar"
+              className="hidden h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-[13px] font-medium tracking-tight text-white transition hover:bg-black lg:inline-flex"
+            >
+              Começar
+              <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+            </Link>
+          )}
           {trailing}
         </div>
       </div>

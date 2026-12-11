@@ -39,10 +39,16 @@ export default async function PainelLoginPage() {
     >
       <main className={vt.main}>
         <div>
-          <VitrineLogo size="sm" href={false} className="text-zinc-500" />
+          <span className={vt.glassBadge}>Cliente</span>
+          <div className="mt-4 flex items-center gap-2">
+            <VitrineLogo size="sm" href={false} className="text-zinc-500" />
+          </div>
           <h1 className={`mt-2 ${vt.title}`}>Área do Cliente</h1>
+          <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
+            Acesse o painel para editar cardápio, identidade visual e pedidos.
+          </p>
         </div>
-        <div className={vt.card}>
+        <div className={`${vt.card} mx-auto w-full max-w-lg border-zinc-200/80 bg-zinc-50/40`}>
           <Suspense
             fallback={
               <div className="space-y-4" aria-busy="true" aria-label="Carregando login">

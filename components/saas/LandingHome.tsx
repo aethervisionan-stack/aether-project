@@ -5,11 +5,14 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  Cloud,
   Globe2,
   ImageIcon,
+  Lock,
   MessageCircle,
   Sparkles,
   Wallet,
+  Zap,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { VitrineLogo } from "@/components/VitrineLogo";
@@ -77,6 +80,57 @@ const STEPS = [
   },
 ];
 
+const INFRA = [
+  {
+    label: "Stripe",
+    body: "Pagamentos e Connect",
+    icon: <Wallet className="size-4" strokeWidth={1.75} aria-hidden />,
+  },
+  {
+    label: "Gemini",
+    body: "IA Vision & copy",
+    icon: <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />,
+  },
+  {
+    label: "Edge",
+    body: "CDN global",
+    icon: <Cloud className="size-4" strokeWidth={1.75} aria-hidden />,
+  },
+  {
+    label: "SSL",
+    body: "HTTPS em toda loja",
+    icon: <Lock className="size-4" strokeWidth={1.75} aria-hidden />,
+  },
+] as const;
+
+const COMPARE_ROWS = [
+  {
+    label: "Comissão por pedido",
+    apps: `~${APP_FEE_PCT}% do faturamento`,
+    myn: "0%",
+  },
+  {
+    label: "Cliente e dados",
+    apps: "Ficam no app",
+    myn: "Seus — WhatsApp e site",
+  },
+  {
+    label: "Marca na vitrine",
+    apps: "Dilui no feed do app",
+    myn: "Sua marca, domínio e SEO",
+  },
+  {
+    label: "Recebimento",
+    apps: "Repasse com taxa",
+    myn: "Pix direto na sua conta",
+  },
+  {
+    label: "Custo mensal",
+    apps: "Sobe com o volume",
+    myn: `R$ ${MYSTORE_MONTHLY}/mês após 30 dias`,
+  },
+] as const;
+
 function scrollToCriar() {
   const el = document.getElementById("criar");
   if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -102,20 +156,24 @@ export function LandingHome() {
         />
 
         <div
-          className={`${vt.container} grid items-center gap-10 py-12 sm:gap-12 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-20`}
+          className={`${vt.container} grid items-center gap-12 py-20 sm:gap-14 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:py-28`}
         >
           <div className="min-w-0">
-            <h1 className="text-[2rem] font-semibold tracking-tight text-zinc-900 sm:text-[2.75rem] sm:leading-[1.12]">
+            <span className={vt.glassBadge}>
+              <Zap className="size-3.5 text-zinc-700" strokeWidth={1.75} aria-hidden />
+              Prévia ao vivo · foto 4K
+            </span>
+            <h1 className="mt-5 text-[2rem] font-semibold tracking-tight text-zinc-900 sm:text-[2.75rem] sm:leading-[1.12]">
               Pare de perder cerca de 1/3 do faturamento para os apps
             </h1>
-            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-500 sm:text-[16px]">
+            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-zinc-500 sm:text-[16px]">
               Tenha um site e uma agenda que impressionam na hora. Pedidos e
               reservas no WhatsApp, Pix direto na sua conta — a marca MYN
               trabalha para você com uma proposta que vai fazer você faturar
               mais fora dos apps, vamos fazer seu lucro crescer.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={scrollToCriar}
@@ -129,7 +187,11 @@ export function LandingHome() {
               </Link>
             </div>
 
-            <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-zinc-500">
+            <p className="mt-6 text-[13px] font-medium tracking-tight text-zinc-600">
+              Infraestrutura Stripe · Gemini · Edge · SSL — padrão enterprise.
+            </p>
+
+            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-zinc-500">
               {[
                 "Pix direto na conta",
                 "Agenda automática",
@@ -138,7 +200,7 @@ export function LandingHome() {
                 <li key={item} className="inline-flex items-center gap-1.5">
                   <Check
                     className="size-3.5 text-emerald-600"
-                    strokeWidth={2}
+                    strokeWidth={1.75}
                     aria-hidden
                   />
                   {item}
@@ -151,27 +213,52 @@ export function LandingHome() {
         </div>
       </section>
 
+      {/* 2b · Infra strip */}
+      <section
+        aria-label="Infraestrutura"
+        className="border-b border-zinc-200/60 bg-white/70 backdrop-blur-sm"
+      >
+        <div className={`${vt.container} py-8 sm:py-10`}>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+            {INFRA.map((item) => (
+              <li
+                key={item.label}
+                className="flex items-center gap-3 rounded-2xl border border-zinc-200/70 bg-zinc-50/70 px-4 py-3.5 shadow-[0_1px_0_rgba(255,255,255,0.75)_inset] backdrop-blur-md"
+              >
+                <span className="inline-flex size-9 items-center justify-center rounded-xl bg-zinc-950 text-white">
+                  {item.icon}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold tracking-tight text-zinc-900">
+                    {item.label}
+                  </p>
+                  <p className="truncate text-[12px] text-zinc-500">{item.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       {/* 3 · Features */}
       <section className="border-b border-zinc-200/70 bg-white">
-        <div className={`${vt.container} py-10 sm:py-14`}>
+        <div className={`${vt.container} py-20 sm:py-28`}>
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-              Por que MYN
-            </p>
-            <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
+            <span className={vt.glassBadge}>Por que MYN</span>
+            <h2 className="mt-4 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
               Tudo que o app promete — sem entregar sua margem
             </h2>
           </div>
-          <ul className="mx-auto mt-8 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
               <li
                 key={f.title}
-                className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-5 shadow-[0_2px_20px_rgba(0,0,0,0.02)]"
+                className="flex h-full flex-col rounded-2xl border border-zinc-200/70 bg-[#FAFAFA]/90 p-6 shadow-[0_2px_24px_rgba(24,24,27,0.03)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-zinc-300/80 hover:shadow-[0_16px_40px_-16px_rgba(24,24,27,0.16)]"
               >
-                <span className="inline-flex size-10 items-center justify-center rounded-xl bg-zinc-900 text-white">
+                <span className="inline-flex size-10 items-center justify-center rounded-xl bg-zinc-950 text-white">
                   {f.icon}
                 </span>
-                <h3 className="mt-4 text-[15px] font-semibold text-zinc-900">
+                <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-zinc-900">
                   {f.title}
                 </h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500">
@@ -185,25 +272,23 @@ export function LandingHome() {
 
       {/* 4 · Steps */}
       <section className="border-b border-zinc-200/70 bg-[#FAFAFA]">
-        <div className={`${vt.container} py-10 sm:py-14`}>
+        <div className={`${vt.container} py-20 sm:py-28`}>
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-              Como funciona
-            </p>
-            <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
+            <span className={vt.glassBadge}>Como funciona</span>
+            <h2 className="mt-4 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
               Do zero à primeira venda ou agenda — em minutos
             </h2>
           </div>
-          <ol className="mx-auto mt-8 grid max-w-5xl gap-4 sm:grid-cols-3">
+          <ol className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-3">
             {STEPS.map((s) => (
               <li
                 key={s.n}
-                className="relative flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)]"
+                className="relative flex h-full flex-col rounded-2xl border border-zinc-200/70 bg-white/90 p-7 shadow-[0_2px_24px_rgba(24,24,27,0.03)] backdrop-blur-sm"
               >
-                <span className="inline-flex size-9 items-center justify-center rounded-full bg-zinc-900 text-[13px] font-semibold text-white">
+                <span className="inline-flex size-9 items-center justify-center rounded-full bg-zinc-950 text-[13px] font-semibold text-white">
                   {s.n}
                 </span>
-                <h3 className="mt-4 text-[15px] font-semibold text-zinc-900">
+                <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-zinc-900">
                   {s.title}
                 </h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500">
@@ -218,77 +303,79 @@ export function LandingHome() {
       {/* 5 · Niche demos */}
       <HomeLiveDemos />
 
-      {/* 6 · Comparativo (sem preços de ativação) */}
+      {/* 6 · Comparativo table */}
       <section
         aria-label="Comparativo Apps versus MYN"
         className="border-b border-zinc-200/70 bg-[#F3F4F6]/80"
       >
-        <div className={`${vt.container} py-10 sm:py-12`}>
+        <div className={`${vt.container} py-20 sm:py-28`}>
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-              Comparativo
-            </p>
-            <h2 className="mt-2 text-[1.35rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.6rem]">
+            <span className={vt.glassBadge}>Comparativo</span>
+            <h2 className="mt-4 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
               Apps comem cerca de 1/3 · MYN fica do seu lado
             </h2>
-            <p className="mx-auto mt-2 max-w-xl text-[14px] leading-relaxed text-zinc-500">
+            <p className="mx-auto mt-3 max-w-xl text-[14px] leading-relaxed text-zinc-500">
               Nos apps a comissão sobe com cada pedido. No MYN você fica
               com 100% das vendas — e só vê valores na hora de escolher o plano.
             </p>
           </div>
 
-          <div className="mx-auto mt-8 grid max-w-3xl items-stretch gap-4 sm:grid-cols-2">
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(24,24,27,0.18)] sm:p-8">
-              <div>
-                <p className="text-[12px] font-medium text-zinc-500">
-                  iFood / 99Food
-                </p>
-                <p className="mt-2 text-[2rem] font-semibold tracking-tight text-zinc-900">
-                  ~1/3
-                </p>
-                <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                  Do faturamento some em comissão — e sobe com o volume.
-                </p>
-              </div>
-              <p className="mt-5 text-[13px] font-medium text-zinc-700">
-                Quanto mais vende, mais o app lucra em cima de você
-              </p>
-            </div>
-
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-emerald-200/70 bg-gradient-to-br from-white to-emerald-50/60 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] ring-1 ring-amber-200/30 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(16,185,129,0.25)] sm:p-8">
-              <div>
-                <VitrineLogo
-                  size="sm"
-                  href={false}
-                  className="text-emerald-800"
-                />
-                <p className="mt-2 text-[2rem] font-semibold tracking-tight text-zinc-900">
-                  100%
-                </p>
-                <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                  Das vendas na sua conta · pedidos e agendas no WhatsApp.
-                </p>
-              </div>
-              <p className="mt-5 text-[13px] font-medium text-emerald-800">
-                Sua marca, seu cliente, sua margem
-              </p>
-            </div>
+          <div className={`${vt.tableWrap} mx-auto mt-12 max-w-4xl`}>
+            <table className="w-full min-w-[32rem] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-zinc-200/80 bg-zinc-50/80">
+                  <th className="px-5 py-4 text-[12px] font-medium uppercase tracking-[0.08em] text-zinc-400 sm:px-6">
+                    Critério
+                  </th>
+                  <th className="px-5 py-4 text-[13px] font-semibold tracking-tight text-zinc-600 sm:px-6">
+                    Apps (iFood / 99Food)
+                  </th>
+                  <th className="px-5 py-4 text-[13px] font-semibold tracking-tight text-zinc-950 sm:px-6">
+                    <span className="inline-flex items-center gap-2">
+                      <VitrineLogo size="sm" href={false} />
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARE_ROWS.map((row) => (
+                  <tr
+                    key={row.label}
+                    className="border-b border-zinc-100 last:border-0"
+                  >
+                    <th
+                      scope="row"
+                      className="px-5 py-4 text-[13px] font-medium tracking-tight text-zinc-700 sm:px-6"
+                    >
+                      {row.label}
+                    </th>
+                    <td className="px-5 py-4 text-[13px] text-zinc-500 sm:px-6">
+                      {row.apps}
+                    </td>
+                    <td className="px-5 py-4 text-[13px] font-semibold tracking-tight text-zinc-900 sm:px-6">
+                      {row.myn}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
 
       {/* 7 · Monte em minutos — ÚNICOS preços de ativação */}
-      <main id="criar" className={`${vt.main} scroll-mt-24`}>
+      <main id="criar" className={`${vt.main} scroll-mt-24 py-20 sm:py-28`}>
         <div>
-          <h2 className={vt.title}>Escolha o plano e monte em minutos</h2>
-          <p className={`mt-2 max-w-2xl ${vt.subtitle}`}>
+          <span className={vt.glassBadge}>Planos</span>
+          <h2 className={`mt-4 ${vt.title}`}>Escolha o plano e monte em minutos</h2>
+          <p className={`mt-3 max-w-2xl ${vt.subtitle}`}>
             Aqui entram os valores. Ative a loja ou a agenda, publique e comece
             a vender — a IA monta tudo a partir do nome do negócio.
           </p>
         </div>
 
-        <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-3">
-          <article className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
+        <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-3">
+          <article className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-[0_2px_24px_rgba(24,24,27,0.04)] backdrop-blur-sm sm:p-8">
             <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
               Plano 1
             </p>
@@ -305,7 +392,7 @@ export function LandingHome() {
               R$&nbsp;{PLANO1_HOJE} de ativação · depois R$&nbsp;
               {MYSTORE_MONTHLY}/mês após 30 dias de carência.
             </p>
-            <p className="mt-3 inline-flex w-fit items-center rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-800 ring-1 ring-emerald-500/20">
+            <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-800 backdrop-blur-sm">
               +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
             </p>
             <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
@@ -340,13 +427,13 @@ export function LandingHome() {
                   key={item.text}
                   className={
                     item.highlight
-                      ? "inline-flex items-start gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-900 ring-1 ring-emerald-500/20"
+                      ? "inline-flex items-start gap-1.5 rounded-xl border border-emerald-500/15 bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-900"
                       : "inline-flex items-center gap-1.5"
                   }
                 >
                   <Check
                     className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
-                    strokeWidth={2}
+                    strokeWidth={1.75}
                     aria-hidden
                   />
                   {item.text}
@@ -365,8 +452,11 @@ export function LandingHome() {
             </div>
           </article>
 
-          <article className="flex h-full flex-col rounded-2xl border border-emerald-200/70 bg-gradient-to-br from-white to-emerald-50/50 p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] ring-1 ring-emerald-100 sm:p-8">
-            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-emerald-700/80">
+          <article className="relative flex h-full flex-col rounded-2xl border-2 border-zinc-950 bg-white p-6 shadow-[0_12px_40px_-16px_rgba(24,24,27,0.35)] sm:p-8">
+            <span className="absolute -top-3 left-6 inline-flex items-center rounded-full bg-zinc-950 px-3 py-1 text-[11px] font-semibold tracking-tight text-white">
+              Recomendado
+            </span>
+            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-500">
               Plano 2 · Recomendado
             </p>
             <h3 className="mt-2 text-[1.25rem] font-semibold tracking-tight text-zinc-900">
@@ -382,7 +472,7 @@ export function LandingHome() {
               R$&nbsp;{PLANO2_HOJE} de ativação com domínio .com.br · depois
               R$&nbsp;{MYSTORE_MONTHLY}/mês após 30 dias.
             </p>
-            <p className="mt-3 inline-flex w-fit items-center rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-800 ring-1 ring-emerald-500/20">
+            <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-800 backdrop-blur-sm">
               +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
             </p>
             <ul className="mt-4 space-y-2 text-[13px] text-zinc-600">
@@ -417,13 +507,13 @@ export function LandingHome() {
                   key={item.text}
                   className={
                     item.highlight
-                      ? "inline-flex items-start gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-900 ring-1 ring-emerald-500/20"
+                      ? "inline-flex items-start gap-1.5 rounded-xl border border-emerald-500/15 bg-emerald-500/10 px-2.5 py-1.5 text-[13px] font-semibold text-emerald-900"
                       : "inline-flex items-center gap-1.5"
                   }
                 >
                   <Check
                     className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
-                    strokeWidth={2}
+                    strokeWidth={1.75}
                     aria-hidden
                   />
                   {item.text}
@@ -444,7 +534,7 @@ export function LandingHome() {
 
           <article
             aria-label="Projeto Sob Medida · Especialista M Y N"
-            className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-800/10 bg-[linear-gradient(165deg,#fafafa_0%,#f4f4f5_42%,#ececef_100%)] p-6 shadow-[0_8px_40px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.04] sm:p-8"
+            className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-800/15 bg-[linear-gradient(165deg,#fafafa_0%,#f4f4f5_42%,#ececef_100%)] p-6 shadow-[0_8px_40px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.04] sm:p-8"
           >
             <div
               aria-hidden
@@ -477,7 +567,7 @@ export function LandingHome() {
                 <li key={text} className="inline-flex items-start gap-1.5">
                   <Check
                     className="mt-0.5 size-3.5 shrink-0 text-zinc-800"
-                    strokeWidth={2}
+                    strokeWidth={1.75}
                     aria-hidden
                   />
                   {text}

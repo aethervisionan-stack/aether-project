@@ -77,8 +77,8 @@ const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
   { value: "aleatoria", label: "Aleatória" },
 ];
 
-const PIX_ATIVO_STATUS = "✅ Recebimento via Pix Ativo (0% de comissão)";
-const STRIPE_CONECTADO_STATUS = "✅ Conta Bancária Conectada";
+const PIX_ATIVO_STATUS = "Recebimento via Pix Ativo (0% de comissão)";
+const STRIPE_CONECTADO_STATUS = "Conta Bancária Conectada";
 
 type PainelAppointment = {
   id: string;
@@ -851,7 +851,7 @@ export function PainelGerenciarClient() {
                       onClick={() => setSite(s)}
                       className={`h-9 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition ${
                         s.id === site.id
-                          ? "bg-[#18181B] text-white"
+                          ? "bg-zinc-950 text-white"
                           : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
                       }`}
                     >
@@ -968,17 +968,17 @@ export function PainelGerenciarClient() {
         </div>
 
         {/* Plano Recomendado — escada de preços / cartãozinho */}
-        <section className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
+        <section className={`${vt.card} border-zinc-200/80`}>
           <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
             Playbook · margem própria
           </p>
           <h2 className="mt-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.25rem]">
-            🎯 Plano Recomendado: Como Transformar Clientes do iFood/99Food em
+            Plano Recomendado: Como Transformar Clientes do iFood/99Food em
             Clientes Fixos do Seu Site
           </h2>
           <ol className="mt-5 space-y-3.5 text-[14px] leading-relaxed text-zinc-600">
             <li className="flex gap-3">
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-semibold text-white">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
                 1
               </span>
               <span>
@@ -990,7 +990,7 @@ export function PainelGerenciarClient() {
               </span>
             </li>
             <li className="flex gap-3">
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-semibold text-white">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
                 2
               </span>
               <span>
@@ -1001,7 +1001,7 @@ export function PainelGerenciarClient() {
               </span>
             </li>
             <li className="flex gap-3">
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-semibold text-white">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
                 3
               </span>
               <span>
@@ -1013,7 +1013,7 @@ export function PainelGerenciarClient() {
               </span>
             </li>
             <li className="flex gap-3">
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[11px] font-semibold text-white">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[11px] font-semibold text-white">
                 4
               </span>
               <span>
@@ -1190,7 +1190,7 @@ export function PainelGerenciarClient() {
                   }}
                   className={`${vt.card} flex h-full min-h-[5.5rem] cursor-pointer items-center justify-between gap-4 text-left transition hover:border-zinc-300 active:scale-[0.99]`}
                 >
-                  <span className="rounded-2xl border border-zinc-200/80 bg-[#F5F5F7] p-3 text-zinc-700">
+                  <span className="rounded-2xl border border-zinc-200/70 bg-zinc-50/90 p-3 text-zinc-700 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-sm">
                     <Icon className="size-5" strokeWidth={1.5} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -1278,12 +1278,15 @@ export function PainelGerenciarClient() {
                 MYN. Sem chave, os pedidos seguem pelo WhatsApp.
               </p>
               <p
-                className={`mt-4 rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
+                className={`mt-4 inline-flex w-full items-start gap-2 rounded-2xl border px-4 py-3 text-[13px] leading-relaxed backdrop-blur-sm ${
                   pixAtivo
-                    ? "bg-emerald-50 text-emerald-800"
-                    : "bg-amber-50 text-amber-800"
+                    ? "border-emerald-200/70 bg-emerald-50/90 text-emerald-800"
+                    : "border-amber-200/70 bg-amber-50/90 text-amber-800"
                 }`}
               >
+                {pixAtivo ? (
+                  <Check className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+                ) : null}
                 {pixAtivo
                   ? PIX_ATIVO_STATUS
                   : "Status: cadastre sua chave Pix para ativar o recebimento"}
@@ -1527,7 +1530,7 @@ export function PainelGerenciarClient() {
         ) : null}
 
         {/* Google da cidade — discreet, always-on notice */}
-        <section className="rounded-2xl border border-zinc-200/70 bg-[#F8F8FA] px-5 py-4 sm:px-6">
+        <section className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 px-5 py-4 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-sm sm:px-6">
           <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
             Sua loja no Google
           </p>
