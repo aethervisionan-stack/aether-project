@@ -59,6 +59,11 @@ import {
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import {
+  FONTE_TITULO_OPCOES,
+  normalizeFonteTitulo,
+  type FonteTituloId,
+} from "@/lib/saas/studio-fonts";
+import {
   withContentDefaults,
   type ConteudoSite,
   type SiteRecord,
@@ -83,6 +88,11 @@ type Props = {
     content?: Partial<ConteudoSite>;
   }) => void;
   initialTab?: StudioTab;
+  /** Estúdio Mãos na Massa (?studio=1): same tools plus Publicar Minha Loja. */
+  handsOn?: boolean;
+  onPublish?: () => void;
+  publishBusy?: boolean;
+  publishLabel?: string;
 };
 
 type DraftItem = {
@@ -183,6 +193,10 @@ export function TestDriveEditor({
   fullPanel = false,
   onLiveChange,
   initialTab = "identidade",
+  handsOn = false,
+  onPublish,
+  publishBusy = false,
+  publishLabel,
 }: Props) {
   const content = useMemo(
     () =>
@@ -222,6 +236,11 @@ export function TestDriveEditor({
   const [pagamentoOnline, setPagamentoOnline] = useState(
     Boolean(content.pagamento_online),
   );
+  const [chavePix, setChavePix] = useState(content.chavePix || "");
+  const [fonteTitulo, setFonteTitulo] = useState<FonteTituloId>(
+    normalizeFonteTitulo(content.fonte_titulo),
+  );
+  const [publishTerms, setPublishTerms] = useState(false);
   const [brandColor, setBrandColor] = useState(content.corPrimaria);
   const [paleta, setPaleta] = useState<PaletaPreset>(
     content.paletaPreset || "vermelho_apetite",
@@ -318,6 +337,8 @@ export function TestDriveEditor({
     );
     setPedidoWhatsapp(content.pedido_whatsapp !== false);
     setPagamentoOnline(Boolean(content.pagamento_online));
+    setChavePix(content.chavePix || "");
+    setFonteTitulo(normalizeFonteTitulo(content.fonte_titulo));
     setBrandColor(content.corPrimaria);
     setPaleta(content.paletaPreset || "vermelho_apetite");
     setLogoPreview((site.imagens_urls || [])[0] || "");
@@ -366,6 +387,8 @@ export function TestDriveEditor({
       frete_gratis_min: parsePriceInput(freteGratisMin),
       pedido_whatsapp: pedidoWhatsapp,
       pagamento_online: pagamentoOnline,
+      chavePix: chavePix.trim(),
+      fonte_titulo: fonteTitulo,
       corPrimaria: brandColor,
       paletaPreset: paleta,
       // Allow blob: URLs for instant live preview in prévias/demos; save uploads to storage on persist.
@@ -775,7 +798,7 @@ export function TestDriveEditor({
     );
   }
 
-  async function save() {
+  async function save(opts?: { keepOpen?: boolean }): Promise<boolean> {
     setSaving(true);
     setError(null);
     try {
@@ -856,11 +879,13 @@ export function TestDriveEditor({
       }
       onSaved(data.site);
       setToast(data.toast || "✓ Todas as alterações foram salvas");
-      onOpenChange(false);
+      if (!opts?.keepOpen) onOpenChange(false);
+      return true;
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Erro ao salvar a prévia.",
       );
+      return false;
     } finally {
       setSaving(false);
     }
@@ -915,10 +940,14 @@ export function TestDriveEditor({
             <div className="flex items-center justify-between border-b border-zinc-200/80 px-5 py-3.5">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
-                  Estúdio completo · 5 abas
+                  {handsOn
+                    ? "Estúdio Mãos na Massa · ao vivo"
+                    : "Estúdio completo · 5 abas"}
                 </p>
                 <h2 className="text-[16px] font-semibold text-[#0a0a0a]">
-                  Personalizar Minha Loja Agora
+                  {handsOn
+                    ? "Modele com as próprias mãos"
+                    : "Personalizar Minha Loja Agora"}
                 </h2>
               </div>
               <button
@@ -1098,6 +1127,44 @@ export function TestDriveEditor({
                                   aria-hidden
                                 />
                               ) : null}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  <section className="space-y-3">
+                    <h3 className="text-[13px] font-semibold text-zinc-900">
+                      Tipografia
+                    </h3>
+                    <div className="grid grid-cols-3 gap-2">
+                      {FONTE_TITULO_OPCOES.map((option) => {
+                        const active = fonteTitulo === option.id;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => {
+                              setFonteTitulo(option.id);
+                              emitLive({
+                                content: { fonte_titulo: option.id },
+                              });
+                            }}
+                            className={`rounded-xl border px-2 py-2.5 text-left transition ${
+                              active
+                                ? "border-zinc-900 bg-white shadow-sm"
+                                : "border-zinc-200 bg-zinc-50 hover:border-zinc-300"
+                            }`}
+                          >
+                            <span
+                              className="block text-[14px] text-zinc-950"
+                              style={{ fontFamily: option.stack }}
+                            >
+                              Aa
+                            </span>
+                            <span className="mt-1 block text-[11px] font-semibold text-zinc-700">
+                              {option.label}
                             </span>
                           </button>
                         );
@@ -1644,6 +1711,19 @@ export function TestDriveEditor({
                       className="size-4 accent-zinc-950"
                     />
                   </label>
+                  <label className={label}>
+                    Chave Pix direta
+                    <input
+                      value={chavePix}
+                      onChange={(e) => {
+                        setChavePix(e.target.value);
+                        emitLive({ content: { chavePix: e.target.value } });
+                      }}
+                      placeholder="CPF, e-mail, telefone ou aleatória"
+                      className={field}
+                      autoComplete="off"
+                    />
+                  </label>
                   <p className="text-[12px] font-medium leading-relaxed text-zinc-800">
                     Use o botão abaixo para persistir tudo no Supabase (prévias)
                     ou no estado ao vivo + localStorage (demos).
@@ -1659,6 +1739,29 @@ export function TestDriveEditor({
             </div>
 
             <div className="border-t border-zinc-200/80 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {handsOn && onPublish ? (
+                <div className="mb-3 space-y-3">
+                  <TermsAcceptCheckbox
+                    checked={publishTerms}
+                    onChange={setPublishTerms}
+                  />
+                  <button
+                    type="button"
+                    disabled={publishBusy || saving || !publishTerms}
+                    onClick={() => {
+                      void (async () => {
+                        const ok = await save({ keepOpen: true });
+                        if (ok) onPublish();
+                      })();
+                    }}
+                    className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-emerald-600 text-[14px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    {publishBusy
+                      ? "Abrindo checkout…"
+                      : publishLabel || "Publicar Minha Loja"}
+                  </button>
+                </div>
+              ) : null}
               <button
                 type="button"
                 disabled={saving}

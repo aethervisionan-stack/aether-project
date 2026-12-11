@@ -33,6 +33,7 @@ import {
   type SelectedComplement,
 } from "@/lib/saas/complementos";
 import type { ComplementGroup } from "@/lib/saas/commerce";
+import { fonteTituloStack } from "@/lib/saas/studio-fonts";
 import {
   getBackgroundTheme,
   storefrontCardClass,
@@ -164,6 +165,10 @@ export function PreviaPublicClient({
     const editar = String(search.get("editar") || "").trim().toLowerCase();
     return editar === "1" || editar === "true" || editar === "sim";
   }, [search]);
+  const handsOnStudio = useMemo(() => {
+    const studio = String(search.get("studio") || "").trim().toLowerCase();
+    return studio === "1" || studio === "true" || studio === "sim";
+  }, [search]);
 
   function buildEditReturnPath() {
     const params = new URLSearchParams(search.toString());
@@ -180,6 +185,7 @@ export function PreviaPublicClient({
     if (next) params.set("editar", "1");
     else {
       params.delete("editar");
+      params.delete("studio");
       params.delete("claim");
     }
     const qs = params.toString();
@@ -552,8 +558,8 @@ export function PreviaPublicClient({
     );
   }
 
-  async function handleAtivar() {
-    if (!termsAccepted) {
+  async function handleAtivar(forceTerms = false) {
+    if (!termsAccepted && !forceTerms) {
       setError(
         "Aceite os Termos de Uso e a Política de Privacidade para continuar.",
       );
@@ -629,6 +635,7 @@ export function PreviaPublicClient({
         {
           "--previa-accent": accent,
           ...nicheThemeCssVars(nicheTheme),
+          fontFamily: fonteTituloStack(content.fonte_titulo),
         } as CSSProperties
       }
     >
@@ -1155,8 +1162,18 @@ export function PreviaPublicClient({
       <TestDriveEditor
         site={site}
         slug={previaSlug}
-        open={editorOpen || isEditing}
-        fullPanel={isEditing || editorOpen}
+        open={editorOpen || isEditing || handsOnStudio}
+        fullPanel={isEditing || editorOpen || handsOnStudio}
+        handsOn={handsOnStudio}
+        publishBusy={activating}
+        publishLabel={ctaPriceLabel.replace(
+          "🚀 Publicar Loja Oficial",
+          "Publicar Minha Loja",
+        )}
+        onPublish={() => {
+          setTermsAccepted(true);
+          void handleAtivar(true);
+        }}
         onOpenChange={setEditingMode}
         onLiveChange={(patch) => {
           setSite((prev) => {

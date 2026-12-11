@@ -20,6 +20,7 @@ import type { LucideIcon } from "lucide-react";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { HomeBurgerMiniPreview } from "@/components/saas/HomeBurgerMiniPreview";
 import { HomeFaq } from "@/components/saas/HomeFaq";
+import { HandsOnStudioSection } from "@/components/saas/HandsOnStudioSection";
 import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
 import { vt } from "@/components/saas/VitrineShell";
 
@@ -312,6 +313,8 @@ export function LandingHome() {
 
       {/* 4 · Modelos */}
       <HomeLiveDemos />
+
+      <HandsOnStudioSection />
 
       {/* 5 · Comparativo executivo — 3 colunas */}
       <section

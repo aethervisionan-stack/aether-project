@@ -61,6 +61,16 @@ export function AfiliadoRefCapture() {
       modo === "detalhado"
     ) {
       qs.set("modo", "personalizada");
+    } else if (modo === "studio") {
+      qs.set("modo", "studio");
+      const nome = String(search.get("nome") || "").trim();
+      const nicho = String(search.get("nicho") || "").trim();
+      const preco = String(
+        search.get("preco") || search.get("setup") || search.get("setup_fee") || "",
+      ).trim();
+      if (nome) qs.set("nome", nome);
+      if (nicho) qs.set("nicho", nicho);
+      if (preco) qs.set("preco", preco);
     } else {
       return;
     }

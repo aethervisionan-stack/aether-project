@@ -254,6 +254,8 @@ export type ConteudoSite = {
    * nitido = high-contrast ink (default); medio = balanced; suave = softer muted.
    */
   texto_nitidez: "nitido" | "medio" | "suave";
+  /** Hands-on studio typeface: moderna | editorial | impacto */
+  fonte_titulo: "moderna" | "editorial" | "impacto";
   /** Uber Direct — mirrored from sites columns for storefront/painel */
   uber_direct_enabled: boolean;
   uber_direct_mode: "demo" | "production";
@@ -720,6 +722,19 @@ export function withContentDefaults(
         return v === "médio" ? ("medio" as const) : (v as "suave" | "medio");
       }
       return "nitido" as const;
+    })(),
+    fonte_titulo: (() => {
+      const v = String(
+        raw?.fonte_titulo ||
+          (raw as { fonteTitulo?: string } | null | undefined)?.fonteTitulo ||
+          "",
+      )
+        .trim()
+        .toLowerCase();
+      if (v === "editorial" || v === "impacto") {
+        return v as "editorial" | "impacto";
+      }
+      return "moderna" as const;
     })(),
     chavePix: String(
       raw?.chavePix ||

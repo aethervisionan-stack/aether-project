@@ -139,7 +139,7 @@ export function CleanCreateWizard() {
   const plano = String(search.get("plano") || "").trim();
   const ref = String(search.get("ref") || "").trim();
   const setupFromLink = String(
-    search.get("setup") || search.get("setup_fee") || "",
+    search.get("setup") || search.get("setup_fee") || search.get("preco") || "",
   ).trim();
   const hasPartner = isAfiliadoCodigoAtivo(ref);
   const domainType = plano === "2" ? "paid" : "free";
@@ -373,28 +373,43 @@ export function CleanCreateWizard() {
     }
   }
 
-  async function generate() {
-    const err = validateStep(3);
-    if (err) {
-      setError(err);
-      return;
+  async function generate(opts?: { studio?: boolean }) {
+    const studio = Boolean(opts?.studio);
+    if (!studio) {
+      const err = validateStep(3);
+      if (err) {
+        setError(err);
+        return;
+      }
     }
     setBusy(true);
     setError(null);
     try {
-      const nicho = draft.nicho || "hamburgueria";
+      const nomeEmpresa = (
+        studio
+          ? String(search.get("nome") || "").trim() || "Minha Loja"
+          : draft.nomeEmpresa
+      ).trim();
+      const nichoParam = String(search.get("nicho") || "")
+        .trim()
+        .toLowerCase();
+      const nicho = studio
+        ? nichoParam || "hamburgueria"
+        : draft.nicho || "hamburgueria";
       const nichePack = getNichePhotoPack(nicho);
       const media = resolvePreviaDemoMedia(nicho, {
-        storeName: draft.nomeEmpresa,
+        storeName: nomeEmpresa,
         accentHex: nichePack.accentHex,
       });
-      const cidadeLabel = draft.onlyCity
-        ? draft.cidade.trim()
-        : formatCidadeUf(draft.cidade, draft.uf) ||
-          draft.cidade.trim() ||
-          "Brasil";
+      const cidadeLabel = studio
+        ? "Sua cidade"
+        : draft.onlyCity
+          ? draft.cidade.trim()
+          : formatCidadeUf(draft.cidade, draft.uf) ||
+            draft.cidade.trim() ||
+            "Brasil";
       const slug =
-        sanitizeDomainSlug(draft.nomeEmpresa) ||
+        sanitizeDomainSlug(nomeEmpresa) ||
         sanitizeDomainSlug(nicho) ||
         `loja${Date.now().toString(36).slice(-4)}`;
       const tipoDominio =
@@ -420,16 +435,21 @@ export function CleanCreateWizard() {
           }));
 
       const form = new FormData();
-      form.set("nomeEmpresa", draft.nomeEmpresa.trim());
-      form.set("whatsapp", draft.whatsapp.replace(/\D+/g, ""));
+      form.set("nomeEmpresa", nomeEmpresa);
+      form.set(
+        "whatsapp",
+        studio ? "11999999999" : draft.whatsapp.replace(/\D+/g, ""),
+      );
       form.set("cidade", cidadeLabel);
       form.set("dominio", slug);
       form.set("tipo_dominio", tipoDominio);
       form.set(
         "descricao",
-        draft.mode === "express"
-          ? `Delivery de ${draft.nomeEmpresa.trim()} em ${cidadeLabel}`
-          : `Loja ${draft.nomeEmpresa.trim()} · ${nicho} em ${cidadeLabel}`,
+        studio
+          ? `Loja ${nomeEmpresa} modelada no estúdio ao vivo`
+          : draft.mode === "express"
+            ? `Delivery de ${nomeEmpresa} em ${cidadeLabel}`
+            : `Loja ${nomeEmpresa} · ${nicho} em ${cidadeLabel}`,
       );
       form.set("nicho", nicho);
       form.set("objetivo", "catalogo");
@@ -531,7 +551,11 @@ export function CleanCreateWizard() {
         /* ignore */
       }
       const slugOut = data.previaSlug || slug;
-      router.push(`/previa/${encodeURIComponent(slugOut)}?editar=1`);
+      router.push(
+        `/previa/${encodeURIComponent(slugOut)}?editar=1${
+          studio ? "&studio=1" : ""
+        }`,
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -570,7 +594,49 @@ export function CleanCreateWizard() {
     }
   }
 
+  const studioLaunch = useRef(false);
+  useEffect(() => {
+    if (initialModo !== "studio" || studioLaunch.current) return;
+    studioLaunch.current = true;
+    void generate({ studio: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const progressPct = (draft.step / 3) * 100;
+
+  if (initialModo === "studio") {
+    return (
+      <main className={`${vt.main} scroll-mt-24`}>
+        <div className="mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center text-center">
+          {error ? (
+            <>
+              <p className="text-[15px] font-medium text-red-600">{error}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  studioLaunch.current = false;
+                  void generate({ studio: true });
+                }}
+                className="mt-4 inline-flex h-11 items-center rounded-full bg-zinc-950 px-5 text-[14px] font-semibold text-white"
+              >
+                Tentar abrir o estúdio de novo
+              </button>
+            </>
+          ) : (
+            <>
+              <Loader2 className="size-6 animate-spin text-zinc-900" aria-hidden />
+              <p className="mt-4 text-[15px] font-semibold text-zinc-950">
+                Abrindo o Estúdio Mãos na Massa…
+              </p>
+              <p className="mt-1 text-[13px] text-zinc-500">
+                A prévia abre com capa, cardápio e complementos prontos para você modelar.
+              </p>
+            </>
+          )}
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className={`${vt.main} scroll-mt-24`}>

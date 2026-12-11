@@ -13,6 +13,7 @@ import {
   type ConteudoSite,
   type SiteRecord,
 } from "@/lib/saas/types";
+import { fonteTituloStack } from "@/lib/saas/studio-fonts";
 
 const editorialDisplay = Cormorant_Garamond({
   subsets: ["latin"],
@@ -93,6 +94,7 @@ export function GeneratedSite({
         style={{
           background: "transparent",
           color: theme.text,
+          fontFamily: fonteTituloStack(content.fonte_titulo),
         }}
       >
         {/* Same motion / photo plate as landing /demo and /previa */}

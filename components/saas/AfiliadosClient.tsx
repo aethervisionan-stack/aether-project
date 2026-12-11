@@ -106,7 +106,10 @@ import {
   PLATFORM_FLOOR_MENSAL_REAIS,
   readAfiliadoPricingPrefsClient,
   readConviteParceiroClient,
+  normalizeSetupFee,
   resolveAffiliateCustomPricing,
+  SETUP_FEE_CAP_REAIS,
+  setupFeeFloorReais,
   type AffiliateDomainType,
   VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
@@ -644,6 +647,10 @@ export function AfiliadosClient() {
   const [previaModalOpen, setPreviaModalOpen] = useState(false);
   const [previaCreating, setPreviaCreating] = useState(false);
   const [previaNome, setPreviaNome] = useState("");
+  const [studioLeadNome, setStudioLeadNome] = useState("");
+  const [studioLeadNicho, setStudioLeadNicho] = useState("");
+  const [studioPlano, setStudioPlano] = useState<"1" | "2">("1");
+  const [studioPrecoDraft, setStudioPrecoDraft] = useState("0");
   const [menuImportado, setMenuImportado] = useState<CardapioImportado | null>(
     null,
   );
@@ -3081,6 +3088,125 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <Wand2 className="size-4" strokeWidth={1.5} aria-hidden />
                     )}
                     Gerar Prévia
+                  </button>
+                </div>
+
+                <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
+                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                    🎨 NOVO · ESTÚDIO INTERATIVO AO VIVO
+                  </p>
+                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+                    Gerar Link Estúdio &quot;Modele com as Próprias Mãos&quot;
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+                    O lead abre o estúdio, modela a loja ao vivo e, ao publicar,
+                    o checkout cobra exatamente o valor de ativação que você
+                    definir. Piso R$ 0 no subdomínio ou R$ 50 no .com.br, teto
+                    R$ 1.000, e R$ 70/mês após 30 dias. O repasse líquido segue
+                    a taxa operacional do Stripe e a trava de 7 dias (CDC Art.
+                    49).
+                  </p>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        ["1", "Subdomínio · piso R$ 0"],
+                        ["2", ".com.br · piso R$ 50"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setStudioPlano(id);
+                          const domain = id === "2" ? "paid" : "free";
+                          setStudioPrecoDraft(
+                            String(
+                              normalizeSetupFee(studioPrecoDraft, domain),
+                            ),
+                          );
+                        }}
+                        className={`rounded-2xl border px-3 py-2.5 text-left text-[12px] font-semibold ${
+                          studioPlano === id
+                            ? "border-zinc-950 bg-zinc-950 text-white"
+                            : "border-zinc-200 bg-white text-zinc-800"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="mt-4 block text-[13px] text-zinc-500">
+                    Valor de ativação (R$)
+                    <input
+                      value={studioPrecoDraft}
+                      onChange={(e) => setStudioPrecoDraft(e.target.value)}
+                      onBlur={() => {
+                        const domain = studioPlano === "2" ? "paid" : "free";
+                        setStudioPrecoDraft(
+                          String(normalizeSetupFee(studioPrecoDraft, domain)),
+                        );
+                      }}
+                      inputMode="decimal"
+                      className={`mt-1.5 ${inputApple}`}
+                    />
+                  </label>
+                  <p className="mt-1 text-[11px] text-zinc-400">
+                    Entre R${" "}
+                    {setupFeeFloorReais(studioPlano === "2" ? "paid" : "free")}{" "}
+                    e R$ {SETUP_FEE_CAP_REAIS.toLocaleString("pt-BR")}.
+                  </p>
+                  <label className="mt-3 block text-[13px] text-zinc-500">
+                    Nome do lead (opcional)
+                    <input
+                      value={studioLeadNome}
+                      onChange={(e) => setStudioLeadNome(e.target.value)}
+                      placeholder="Ex.: Burger do Zé"
+                      className={`mt-1.5 ${inputApple}`}
+                    />
+                  </label>
+                  <label className="mt-3 block text-[13px] text-zinc-500">
+                    Nicho (opcional)
+                    <select
+                      value={studioLeadNicho}
+                      onChange={(e) => setStudioLeadNicho(e.target.value)}
+                      className={`mt-1.5 ${inputApple}`}
+                    >
+                      <option value="">O lead escolhe no estúdio</option>
+                      {NICHOS_PREVIA.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const codigo = payload?.afiliado?.codigo || "";
+                      if (!codigo) return;
+                      const domain = studioPlano === "2" ? "paid" : "free";
+                      const preco = normalizeSetupFee(studioPrecoDraft, domain);
+                      setStudioPrecoDraft(String(preco));
+                      const qs = new URLSearchParams();
+                      qs.set("modo", "studio");
+                      qs.set("ref", codigo);
+                      qs.set("preco", String(preco));
+                      qs.set("plano", studioPlano);
+                      if (studioLeadNome.trim()) {
+                        qs.set("nome", studioLeadNome.trim());
+                      }
+                      if (studioLeadNicho) qs.set("nicho", studioLeadNicho);
+                      const origin = resolveClientAppOrigin();
+                      void copyText(
+                        "studio-link",
+                        `${origin}/criar-loja?${qs.toString()}`,
+                      );
+                    }}
+                    className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 py-3.5 text-[15px] font-semibold text-white shadow-lg transition hover:bg-zinc-800"
+                  >
+                    {copiedKey === "studio-link"
+                      ? "Link do estúdio copiado"
+                      : "Copiar Link Direto de Estúdio"}
                   </button>
                 </div>
                 {lastPrevia && dashTab === "criar" ? (
