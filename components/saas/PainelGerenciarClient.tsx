@@ -1405,7 +1405,7 @@ export function PainelGerenciarClient() {
             </div>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-[calc(10.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-40">
+          <main className="min-w-0 flex-1 px-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-24">
             <div className="mb-4 space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 lg:hidden">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -2416,10 +2416,9 @@ export function PainelGerenciarClient() {
         </nav>
       </div>
 
-      <div className="fixed inset-x-0 z-[45] px-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:bottom-5 lg:right-6 lg:w-60 lg:px-0">
-        <div className="mx-auto grid max-w-lg grid-cols-1 gap-2 lg:mx-0 lg:max-w-none">
-          <LiveTalkButton size="panel" />
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-end px-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 lg:right-4 lg:px-0">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-200/80 bg-white/95 p-1 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+          <LiveTalkButton size="dock" />
           <button
             type="button"
             aria-label="Editar site: cores, textos e cardápio"
@@ -2427,19 +2426,10 @@ export function PainelGerenciarClient() {
               setGerenteOpen(false);
               setDrawerOpen(true);
             }}
-            className="flex min-h-14 items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-left shadow-[0_10px_30px_-16px_rgba(0,0,0,0.45)]"
+            className="inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-zinc-950"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-zinc-950 text-white">
-              <Palette className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[13px] font-semibold leading-tight text-zinc-950">
-                Editar site
-              </span>
-              <span className="block text-[11px] leading-tight text-zinc-500">
-                Cores e cardápio
-              </span>
-            </span>
+            <Palette className="size-3.5 shrink-0" aria-hidden />
+            Editar
           </button>
           <button
             type="button"
@@ -2453,21 +2443,11 @@ export function PainelGerenciarClient() {
               setGerenteOpen((value) => !value);
             }}
             aria-expanded={gerenteOpen}
-            className="flex min-h-14 items-center gap-2 rounded-2xl bg-zinc-950 px-3 py-2 text-left text-white shadow-[0_10px_30px_-16px_rgba(0,0,0,0.55)]"
+            className="inline-flex h-10 items-center gap-1 rounded-full bg-zinc-950 px-2.5 text-[12px] font-semibold text-white"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10">
-              <Volume2 className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[13px] font-semibold leading-tight">
-                {gerenteOpen ? "Fechar gerente" : "Falar com Gerente IA"}
-              </span>
-              <span className="block text-[11px] leading-tight text-white/70">
-                Vendas e Pix
-              </span>
-            </span>
+            <Volume2 className="size-3.5 shrink-0" aria-hidden />
+            {gerenteOpen ? "Fechar" : "Gerente"}
           </button>
-          </div>
         </div>
       </div>
       <PersonalizarVisual

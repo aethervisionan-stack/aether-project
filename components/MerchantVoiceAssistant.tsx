@@ -26,7 +26,7 @@ type MicState = {
   micReady: boolean;
 };
 
-export function LiveTalkButton({ size = "bar" }: { size?: "bar" | "panel" }) {
+export function LiveTalkButton({ size = "bar" }: { size?: "bar" | "panel" | "dock" }) {
   const [state, setState] = useState<MicState>({
     listening: false,
     heard: "",
@@ -60,6 +60,7 @@ export function LiveTalkButton({ size = "bar" }: { size?: "bar" | "panel" }) {
     : state.busy
       ? "Gerente respondendo"
       : "Falar ao vivo";
+  const shortTitle = state.listening ? "Ouvindo" : state.busy ? "Responde" : "Ao vivo";
   const detail = state.listening
     ? state.heard || "Pode falar"
     : state.micReady
@@ -85,22 +86,29 @@ export function LiveTalkButton({ size = "bar" }: { size?: "bar" | "panel" }) {
         holding.current = false;
         if (Date.now() - pressAt.current > 400) send("up");
       }}
-      className={`inline-flex touch-none items-center gap-2 font-semibold shadow-[0_10px_24px_-16px_rgba(0,0,0,0.45)] ${tone} ${
+      aria-label={title}
+      className={`inline-flex touch-none items-center font-semibold ${tone} ${
         state.listening ? "animate-pulse" : ""
       } ${
-        size === "panel"
-          ? "min-h-14 w-full justify-center rounded-2xl px-4 text-[15px]"
-          : "h-11 max-w-full rounded-full px-4 text-[13px]"
+        size === "dock"
+          ? "h-10 gap-1 rounded-full px-2.5 text-[12px]"
+          : size === "panel"
+            ? "min-h-14 w-full justify-center gap-2 rounded-2xl px-4 text-[15px] shadow-[0_10px_24px_-16px_rgba(0,0,0,0.45)]"
+            : "h-11 max-w-full gap-2 rounded-full px-4 text-[13px] shadow-[0_10px_24px_-16px_rgba(0,0,0,0.45)]"
       }`}
       aria-pressed={state.listening}
     >
-      <Mic className={size === "panel" ? "size-5 shrink-0" : "size-4 shrink-0"} aria-hidden />
-      <span className="min-w-0 text-left">
-        <span className="block truncate leading-tight">{title}</span>
-        <span className={`block truncate font-medium leading-tight ${size === "panel" ? "text-[12px] text-white/85" : "text-[11px] text-white/80"}`}>
-          {detail}
+      <Mic className={size === "panel" ? "size-5 shrink-0" : "size-3.5 shrink-0"} aria-hidden />
+      {size === "dock" ? (
+        <span className="truncate leading-none">{shortTitle}</span>
+      ) : (
+        <span className="min-w-0 text-left">
+          <span className="block truncate leading-tight">{title}</span>
+          <span className={`block truncate font-medium leading-tight ${size === "panel" ? "text-[12px] text-white/85" : "text-[11px] text-white/80"}`}>
+            {detail}
+          </span>
         </span>
-      </span>
+      )}
     </button>
   );
 }
@@ -1006,7 +1014,7 @@ export function MerchantVoiceAssistant({
   return (
     <>
       {open ? (
-        <section className={`fixed right-3 z-[46] flex w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl bottom-[calc(14rem+env(safe-area-inset-bottom))] lg:bottom-[18rem] lg:right-6 ${liveOn ? "max-h-[min(72vh,38rem)]" : "max-h-[min(46vh,26rem)]"}`}>
+        <section className={`fixed right-3 z-[46] flex w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/80 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl bottom-[calc(8rem+env(safe-area-inset-bottom))] lg:bottom-24 lg:right-5 ${liveOn ? "max-h-[min(72vh,38rem)]" : "max-h-[min(46vh,26rem)]"}`}>
           <header className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
