@@ -235,6 +235,8 @@ export type ConteudoSite = {
   instagram: string;
   /** Storefront open/closed toggle */
   loja_aberta: boolean;
+  /** Intervals while Loja Aberta stayed on. fechouEm null means it is still open. */
+  loja_aberta_sessoes: { abriuEm: string; fechouEm: string | null }[];
   /** Human ETA text (e.g. 25–40 min) */
   eta_texto: string;
   /** Fixed delivery fee in BRL */
@@ -652,6 +654,22 @@ export function withContentDefaults(
       (raw as { lojaAberta?: boolean } | null | undefined)?.lojaAberta === false
         ? false
         : true,
+    loja_aberta_sessoes: Array.isArray(raw?.loja_aberta_sessoes)
+      ? raw.loja_aberta_sessoes.flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const row = item as { abriuEm?: unknown; fechouEm?: unknown };
+          const abriuEm = String(row.abriuEm || "");
+          if (!abriuEm || Number.isNaN(Date.parse(abriuEm))) return [];
+          const closed = row.fechouEm ? String(row.fechouEm) : "";
+          return [
+            {
+              abriuEm,
+              fechouEm:
+                closed && !Number.isNaN(Date.parse(closed)) ? closed : null,
+            },
+          ];
+        }).slice(-400)
+      : [],
     eta_texto: String(
       raw?.eta_texto ||
         (raw as { etaTexto?: string } | null | undefined)?.etaTexto ||

@@ -4,6 +4,8 @@ import { checkRateLimit, enforceIpRateLimit } from "@/lib/rate-limit";
 import { normalizeWhatsappDigits } from "@/lib/saas/access-code";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { listSiteOrdersBySiteId, type SiteOrder } from "@/lib/saas/site-orders";
+import { listSiteAppointments } from "@/lib/saas/appointments";
+import { buildStorePerformance, type OpenSession } from "@/lib/saas/store-performance";
 import { officialCustomerStoreUrl } from "@/lib/saas/storefront-public";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
@@ -84,6 +86,7 @@ type LiveSnapshot = {
     ultimoPedidoEm: string;
     diasSemPedir: number;
   }[];
+  desempenho: ReturnType<typeof desempenhoAoVivo>;
 };
 
 function dayKey(iso: string): string {
@@ -132,6 +135,23 @@ function operationBucket(
   return "novo";
 }
 
+function desempenhoAoVivo(report: ReturnType<typeof buildStorePerformance>) {
+  const slim = (id: "hoje" | "7d" | "semana" | "mes" | "ano") => {
+    const { dias, ...rest } = report.periodos[id];
+    return rest;
+  };
+  return {
+    hoje: slim("hoje"),
+    dias7: slim("7d"),
+    semana: slim("semana"),
+    mes: slim("mes"),
+    ano: slim("ano"),
+    diaSemanaCampeao: report.diaSemanaCampeao,
+    diaCampeao: report.diaCampeao,
+    produtosMaisVendidos: report.produtosMaisVendidos,
+  };
+}
+
 function buildLiveSnapshot(
   nome: string,
   link: string,
@@ -140,15 +160,12 @@ function buildLiveSnapshot(
   stripeOn: boolean,
   recebimento: string,
   orders: SiteOrder[],
+  sessions: OpenSession[],
+  appointments: { status?: string; total?: number; dateIso?: string; createdAt: string }[],
 ): LiveSnapshot {
   const nowIso = new Date().toISOString();
   const today = dayKey(nowIso);
-  const month = today.slice(0, 7);
   const paid = orders.filter(confirmed);
-  let vendasHoje = 0;
-  let faturamentoHoje = 0;
-  let vendasMes = 0;
-  let faturamentoMes = 0;
   const operacao = { novo: 0, em_preparo: 0, em_entrega: 0 };
   const itens = new Map<string, number>();
   const clientes = new Map<
@@ -165,15 +182,6 @@ function buildLiveSnapshot(
 
   for (const order of paid) {
     const when = order.paidAt || order.createdAt;
-    const key = dayKey(when);
-    if (key === today) {
-      vendasHoje += 1;
-      faturamentoHoje += order.total;
-    }
-    if (key.slice(0, 7) === month) {
-      vendasMes += 1;
-      faturamentoMes += order.total;
-    }
     for (const item of order.items || []) {
       const nomeItem = String(item.nome || "").trim();
       if (!nomeItem) continue;
@@ -207,8 +215,15 @@ function buildLiveSnapshot(
       ultimoPedidoEm: row.ultimo,
       diasSemPedir: todayNumber - dayNumber(dayKey(row.ultimo)),
     }));
-  const ticket = vendasMes > 0 ? faturamentoMes / vendasMes : 0;
-  const economia = faturamentoMes * 0.27;
+  const report = buildStorePerformance({
+    orders,
+    appointments,
+    sessions,
+    now: new Date(nowIso),
+  });
+  const desempenho = desempenhoAoVivo(report);
+  const hojePeriodo = report.periodos.hoje;
+  const mesPeriodo = report.periodos.mes;
 
   return {
     consultadoEm: nowIso,
@@ -223,31 +238,34 @@ function buildLiveSnapshot(
       recebimento,
     },
     hoje: {
-      pedidosPagos: vendasHoje,
-      faturamentoBruto: roundMoney(faturamentoHoje),
-      faturamentoBrutoFormatado: money(faturamentoHoje),
+      pedidosPagos: hojePeriodo.pedidos,
+      faturamentoBruto: hojePeriodo.faturamentoBruto,
+      faturamentoBrutoFormatado: hojePeriodo.faturamentoBrutoFormatado,
     },
     mes: {
-      pedidosPagos: vendasMes,
-      faturamentoBruto: roundMoney(faturamentoMes),
-      faturamentoBrutoFormatado: money(faturamentoMes),
-      ticketMedio: roundMoney(ticket),
-      ticketMedioFormatado: money(ticket),
+      pedidosPagos: mesPeriodo.pedidos,
+      faturamentoBruto: mesPeriodo.faturamentoBruto,
+      faturamentoBrutoFormatado: mesPeriodo.faturamentoBrutoFormatado,
+      ticketMedio: mesPeriodo.ticketMedio,
+      ticketMedioFormatado: mesPeriodo.ticketMedioFormatado,
     },
     economiaEstimadaApps: {
       percentual: 27,
-      valor: roundMoney(economia),
-      valorFormatado: money(economia),
+      valor: mesPeriodo.lucroExtraSalvo,
+      valorFormatado: mesPeriodo.lucroExtraSalvoFormatado,
       explicacao:
-        "Estimativa de 27% sobre o faturamento confirmado do mês. Não é uma venda extra.",
+        "Estimativa de 27% sobre o líquido do mês, depois dos estornos. Não é uma venda extra.",
     },
     operacao,
-    itensMaisVendidos: [...itens.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([nomeItem, quantidade]) => ({ nome: nomeItem, quantidade })),
+    itensMaisVendidos: desempenho.produtosMaisVendidos.length
+      ? desempenho.produtosMaisVendidos
+      : [...itens.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([nomeItem, quantidade]) => ({ nome: nomeItem, quantidade })),
     clientesRecentes,
     clientesSumidos,
+    desempenho,
   };
 }
 
@@ -264,6 +282,18 @@ function localReply(question: string, live: LiveSnapshot): string {
   }
   if (q.includes("voz") || q.includes("cozinha") || q.includes("sirene")) {
     return `Deixe esta tela aberta no balcão. Com a loja ${loja.status}, a sirene toca quando o pagamento confirma e a voz lê o pedido. Agora há ${live.operacao.novo} pedido(s) novo(s), ${live.operacao.em_preparo} em preparo e ${live.operacao.em_entrega} em entrega.`;
+  }
+  if (q.includes("dia da semana") || q.includes("mais vendo") || q.includes("campe")) {
+    const campeao = live.desempenho.diaSemanaCampeao;
+    const dia = live.desempenho.diaCampeao;
+    return `O dia da semana em que a ${loja.nome} mais fatura neste ano é ${campeao.dia}, com ${campeao.faturamentoFormatado}. O dia campeão foi ${dia.data ? `${dia.data.split("-").reverse().join("/")} (${dia.diaSemana})` : "ainda sem um dia com venda"}, somando ${dia.faturamentoFormatado}.`;
+  }
+  if (q.includes("estorn") || q.includes("cancel")) {
+    const mes = live.desempenho.mes;
+    return `Neste mês a ${loja.nome} teve ${mes.estornosQtd} estorno(s) ou cancelamento(s), no valor de ${mes.estornosFormatado}. O líquido do mês fica ${mes.liquidoFormatado}.`;
+  }
+  if (q.includes("hora") && (q.includes("abert") || q.includes("aberto") || q.includes("semana"))) {
+    return `Nesta semana a ${loja.nome} ficou aberta ${live.desempenho.semana.horasAbertasTexto}. Hoje: ${live.desempenho.hoje.horasAbertasTexto}. No mês: ${live.desempenho.mes.horasAbertasTexto}.`;
   }
   if (q.includes("app") || q.includes("recompra") || q.includes("puxar") || q.includes("convencer")) {
     const sumidos = live.clientesSumidos.length;
@@ -290,6 +320,10 @@ Se pedirem texto de WhatsApp, entregue a mensagem pronta com o link oficial e o 
 Se pedirem a cozinha ou a voz, use os números de operacao.
 Se pedirem recompra, use clientesSumidos e clientesRecentes, sem inventar nome ou telefone.
 Se pedirem recebimento, use somente loja.recebimento, loja.pixConfigurado e loja.stripeConnectEnabled.
+Se perguntarem qual dia da semana mais vende, use desempenho.diaSemanaCampeao e desempenho.diaCampeao.
+Se perguntarem estornos ou cancelamentos, use desempenho.mes.estornosQtd, estornosFormatado e liquidoFormatado.
+Se perguntarem horas abertas, use desempenho.hoje, desempenho.semana, desempenho.dias7, desempenho.mes e desempenho.ano, no campo horasAbertasTexto.
+Faturamento de hoje, 7 dias, mês e ano está em desempenho, já com o líquido depois dos estornos.
 
 DADOS_REAIS_AO_VIVO:
 ${JSON.stringify(live)}`;
@@ -485,6 +519,13 @@ export async function POST(request: Request) {
     stripeOn,
     recebimento,
     orders,
+    content.loja_aberta_sessoes || [],
+    listSiteAppointments(resolvedId).map((appt) => ({
+      status: appt.status,
+      total: appt.total,
+      dateIso: appt.dateIso,
+      createdAt: appt.createdAt,
+    })),
   );
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();

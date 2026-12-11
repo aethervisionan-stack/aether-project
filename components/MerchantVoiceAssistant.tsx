@@ -33,9 +33,16 @@ type Turn = { role: "user" | "assistant"; content: string };
 type SpeechCtor = new () => {
   lang: string;
   interimResults: boolean;
-  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: (() => void) | null;
+  continuous: boolean;
+  onresult:
+    | ((ev: {
+        results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
+      }) => void)
+    | null;
+  onerror: ((ev: { error?: string }) => void) | null;
+  onend: (() => void) | null;
   start: () => void;
+  stop: () => void;
 };
 
 function speechCtor(): SpeechCtor | null {
@@ -121,9 +128,15 @@ export function MerchantVoiceAssistant({
   const [busy, setBusy] = useState(false);
   const [speakReply, setSpeakReply] = useState(true);
   const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [micReady, setMicReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const recRef = useRef<InstanceType<SpeechCtor> | null>(null);
+  const voiceSent = useRef(false);
+  const pressAt = useRef(0);
+  const holdingMic = useRef(false);
 
-  async function ask(question: string) {
+  async function ask(question: string, opts?: { speak?: boolean }) {
     const text = question.trim();
     if (!text || busy) return;
     setInput("");
@@ -157,7 +170,7 @@ export function MerchantVoiceAssistant({
         return;
       }
       setTurns((prev) => [...prev, { role: "assistant", content: reply }]);
-      if (speakReply) speakPtBr(reply, { interrupt: true });
+      if (opts?.speak || speakReply) speakPtBr(reply, { interrupt: true });
     } catch {
       setError("Sem conexão para falar com o gerente.");
     } finally {
@@ -165,30 +178,100 @@ export function MerchantVoiceAssistant({
     }
   }
 
-  function listen() {
+  function beginListen() {
     const Ctor = speechCtor();
     if (!Ctor) {
-      setError("Este aparelho não liberou o microfone do navegador.");
+      setError("Este navegador não liberou o microfone. Digite a pergunta normalmente.");
       return;
+    }
+    try {
+      recRef.current?.stop();
+    } catch {
+      /* reconhecimento anterior já encerrou */
     }
     const rec = new Ctor();
     rec.lang = "pt-BR";
-    rec.interimResults = false;
+    rec.interimResults = true;
+    rec.continuous = false;
+    voiceSent.current = false;
+    let finalSaid = "";
+    let liveSaid = "";
     rec.onresult = (event) => {
-      const said = String(event.results?.[0]?.[0]?.transcript || "").trim();
-      if (said) setInput(said);
+      let finalText = "";
+      let interim = "";
+      for (let i = 0; i < event.results.length; i += 1) {
+        const piece = String(event.results[i]?.[0]?.transcript || "");
+        if (event.results[i]?.isFinal) finalText += piece;
+        else interim += piece;
+      }
+      finalSaid = finalText.trim();
+      liveSaid = `${finalText} ${interim}`.trim();
+      setHeard(liveSaid);
+    };
+    rec.onerror = (event) => {
+      const code = String(event.error || "");
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        setError("O navegador bloqueou o microfone. Libere o acesso ou digite a pergunta.");
+      } else if (code !== "no-speech" && code !== "aborted") {
+        setError("Não consegui ouvir. Tente de novo ou digite.");
+      }
       setListening(false);
     };
-    rec.onerror = () => setListening(false);
+    rec.onend = () => {
+      setListening(false);
+      const said = (finalSaid || liveSaid).trim();
+      recRef.current = null;
+      setHeard("");
+      if (!said || voiceSent.current) {
+        if (!said) setError("Não ouvi a frase. Fale de novo ou digite a pergunta.");
+        return;
+      }
+      voiceSent.current = true;
+      void ask(said, { speak: true });
+    };
+    recRef.current = rec;
     setListening(true);
     setError(null);
+    setHeard("");
     try {
       rec.start();
     } catch {
       setListening(false);
-      setError("Não consegui abrir o microfone.");
+      recRef.current = null;
+      setError("Não consegui abrir o microfone. Digite a pergunta normalmente.");
     }
   }
+
+  function stopListen() {
+    const rec = recRef.current;
+    if (!rec) return;
+    try {
+      rec.stop();
+    } catch {
+      setListening(false);
+    }
+  }
+
+  function pressMic() {
+    holdingMic.current = true;
+    pressAt.current = Date.now();
+    if (listening) {
+      stopListen();
+      return;
+    }
+    beginListen();
+  }
+
+  function releaseMic() {
+    if (!holdingMic.current) return;
+    const held = Date.now() - pressAt.current;
+    holdingMic.current = false;
+    if (held > 400) stopListen();
+  }
+
+  useEffect(() => {
+    setMicReady(Boolean(speechCtor()));
+  }, []);
 
   const askRef = useRef(ask);
   askRef.current = ask;
@@ -261,6 +344,29 @@ export function MerchantVoiceAssistant({
               ))
             )}
             {error ? <p className="text-[12px] text-amber-200">{error}</p> : null}
+            {listening ? (
+              <p className="text-[13px] font-medium text-emerald-200">
+                Ouvindo você... {heard || "fale a pergunta"}
+              </p>
+            ) : null}
+          </div>
+          <div className="px-3 pb-2">
+            <button
+              type="button"
+              onPointerDown={pressMic}
+              onPointerUp={releaseMic}
+              onPointerLeave={releaseMic}
+              className={`flex min-h-12 w-full items-center justify-center rounded-full px-4 text-[14px] font-semibold ${
+                listening ? "animate-pulse bg-red-500 text-white" : "bg-white text-zinc-950"
+              }`}
+            >
+              {listening ? "Ouvindo você..." : "🎙️ Segurar ou Clicar para Falar"}
+            </button>
+            <p className="mt-1 text-center text-[11px] text-white/55">
+              {micReady
+                ? "Clique e fale, ou segure o botão. A resposta sai em voz alta."
+                : "Este navegador não liberou o microfone. Digite a pergunta abaixo."}
+            </p>
           </div>
           <label className="flex items-center gap-2 px-3 pb-2 text-[12px] text-white/80">
             <input
@@ -279,11 +385,11 @@ export function MerchantVoiceAssistant({
           >
             <button
               type="button"
-              onClick={listen}
+              onClick={() => (listening ? stopListen() : beginListen())}
               className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/15 ${
                 listening ? "bg-red-500 text-white" : "bg-white/10 text-white"
               }`}
-              aria-label="Falar a pergunta"
+              aria-label="Falar com a IA"
             >
               <Mic className="size-4" />
             </button>

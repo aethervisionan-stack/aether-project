@@ -25,12 +25,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ManagerVoiceBar,
   MerchantVoiceAssistant,
 } from "@/components/MerchantVoiceAssistant";
 import { GerenteVozGuide } from "@/components/saas/GerenteVozGuide";
+import { DesempenhoFaturamento } from "@/components/saas/DesempenhoFaturamento";
+import { reconcileOpenSessions } from "@/lib/saas/store-performance";
 import { AjudaTooltip } from "@/components/saas/AjudaTooltip";
 import {
   PersonalizarVisual,
@@ -131,6 +133,7 @@ type PainelAppointment = {
   id: string;
   status: string;
   dateLabel: string;
+  dateIso?: string;
   timeSlot: string;
   customerName: string;
   customerWhatsapp: string;
@@ -895,7 +898,13 @@ export function PainelGerenciarClient() {
       form.append("id", site.id);
       form.append(
         "conteudo_json",
-        JSON.stringify({ loja_aberta: next }),
+        JSON.stringify({
+          loja_aberta: next,
+          loja_aberta_sessoes: reconcileOpenSessions(
+            content?.loja_aberta_sessoes || [],
+            next,
+          ),
+        }),
       );
       const res = await fetch("/api/update-site", {
         method: "POST",
@@ -939,6 +948,42 @@ export function PainelGerenciarClient() {
       setLojaToggleBusy(false);
     }
   }
+
+  const openHoursSync = useRef("");
+  useEffect(() => {
+    if (!site || !content || lojaToggleBusy) return;
+    const open = content.loja_aberta !== false;
+    const next = reconcileOpenSessions(content.loja_aberta_sessoes || [], open);
+    if (JSON.stringify(next) === JSON.stringify(content.loja_aberta_sessoes || [])) {
+      return;
+    }
+    const token = `${site.id}:${JSON.stringify(next)}`;
+    if (openHoursSync.current === token) return;
+    openHoursSync.current = token;
+    const siteId = site.id;
+    void (async () => {
+      try {
+        const form = new FormData();
+        form.append("id", siteId);
+        form.append(
+          "conteudo_json",
+          JSON.stringify({ loja_aberta: open, loja_aberta_sessoes: next }),
+        );
+        const res = await fetch("/api/update-site", { method: "POST", body: form });
+        const data = (await res.json().catch(() => ({}))) as { site?: SiteRecord };
+        if (res.ok && data.site) {
+          setSite(data.site);
+          setSites((list) =>
+            list.map((item) => (item.id === data.site!.id ? data.site! : item)),
+          );
+        } else {
+          openHoursSync.current = "";
+        }
+      } catch {
+        openHoursSync.current = "";
+      }
+    })();
+  }, [site, content, lojaToggleBusy]);
 
   function flashSaved() {
     setSaveFlash(true);
@@ -2068,6 +2113,18 @@ export function PainelGerenciarClient() {
 
         {dashTab === "marketing" ? (
           <div className="space-y-6">
+            {site ? (
+              <DesempenhoFaturamento
+                siteId={site.id}
+                sessions={content?.loja_aberta_sessoes || []}
+                appointments={appointments.map((appt) => ({
+                  status: appt.status,
+                  total: appt.total,
+                  createdAt: appt.createdAt,
+                  dateIso: appt.dateIso || "",
+                }))}
+              />
+            ) : null}
             <section className={vt.card}>
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-700">
                 Lucro Salvo dos Apps (~{APP_FEE_PCT}%)
