@@ -14,6 +14,7 @@ export type OpenSession = {
 };
 
 export type PerformanceOrder = {
+  id?: string;
   status?: string;
   fila_status?: string;
   fulfillment_status?: string;
@@ -21,6 +22,7 @@ export type PerformanceOrder = {
   total: number;
   createdAt: string;
   paidAt?: string;
+  customerName?: string;
   items?: { nome?: string; qty?: number }[];
 };
 
@@ -102,6 +104,192 @@ export const PERFORMANCE_TZ = "America/Sao_Paulo";
 
 export function dayKeyFromDate(date: Date, rolloverHour = 0): string {
   return operationalDayKey(date, rolloverHour);
+}
+
+export type CalendarSale = {
+  id: string;
+  customerName: string;
+  total: number;
+  itemsLabel: string;
+};
+
+export type CalendarDay = {
+  data: string;
+  dia: number;
+  diaSemana: string;
+  horasAbertasMs: number;
+  horasAbertasTexto: string;
+  pedidos: number;
+  agendamentos: number;
+  faturamentoBruto: number;
+  estornosQtd: number;
+  estornosValor: number;
+  liquido: number;
+  lucroApps: number;
+  ticketMedio: number;
+  campeao: boolean;
+  itemLider: { nome: string; quantidade: number } | null;
+  vendas: CalendarSale[];
+};
+
+export type CalendarMonth = {
+  dias: CalendarDay[];
+  faturamentoBruto: number;
+  pedidos: number;
+  agendamentos: number;
+  estornosQtd: number;
+  estornosValor: number;
+  horasAbertasTexto: string;
+  lucroApps: number;
+};
+
+function monthLastKey(year: number, month: number): string {
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  return addCalendarDays(
+    `${nextYear}-${String(nextMonth).padStart(2, "0")}-01`,
+    -1,
+  );
+}
+
+function leadingItem(
+  orders: PerformanceOrder[],
+  dayKey: string,
+  rolloverHour: number,
+): { nome: string; quantidade: number } | null {
+  const counts = new Map<string, number>();
+  for (const order of orders) {
+    if (!isPaidOrder(order) || isRefundOrder(order)) continue;
+    if (orderDay(order, rolloverHour) !== dayKey) continue;
+    for (const item of order.items || []) {
+      const nome = String(item.nome || "").trim();
+      if (!nome) continue;
+      counts.set(nome, (counts.get(nome) || 0) + (Number(item.qty) || 0));
+    }
+  }
+  let best = "";
+  let qty = 0;
+  for (const [nome, amount] of counts) {
+    if (amount > qty) {
+      best = nome;
+      qty = amount;
+    }
+  }
+  return best ? { nome: best, quantidade: qty } : null;
+}
+
+/** Full month of operational days, using the same rollover rules as the period totals. */
+export function buildCalendarMonth(input: {
+  year: number;
+  month: number;
+  orders: PerformanceOrder[];
+  appointments?: PerformanceAppointment[];
+  sessions?: OpenSession[];
+  now?: Date;
+  rolloverHour?: number;
+}): CalendarMonth {
+  const nowMs = (input.now || new Date()).getTime();
+  const rolloverHour = clampRolloverHour(input.rolloverHour);
+  const sessions = input.sessions || [];
+  const appointments = input.appointments || [];
+  const start = `${input.year}-${String(input.month).padStart(2, "0")}-01`;
+  const keys = eachOperationalDay(start, monthLastKey(input.year, input.month));
+  const dias: CalendarDay[] = keys.map((data) => {
+    const range = operationalDayRange(data, rolloverHour);
+    const horasAbertasMs = sessions.reduce(
+      (sum, session) => sum + sessionMs(session, range.startMs, range.endMs, nowMs),
+      0,
+    );
+    const vendas: CalendarSale[] = [];
+    let pedidos = 0;
+    let faturamentoBruto = 0;
+    let estornosQtd = 0;
+    let estornosValor = 0;
+    for (const order of input.orders) {
+      if (!isPaidOrder(order) || orderDay(order, rolloverHour) !== data) continue;
+      const total = Number(order.total) || 0;
+      if (isRefundOrder(order)) {
+        estornosQtd += 1;
+        estornosValor += total;
+        faturamentoBruto += total;
+        continue;
+      }
+      pedidos += 1;
+      faturamentoBruto += total;
+      const itemsLabel = (order.items || [])
+        .map((item) => {
+          const nome = String(item.nome || "").trim();
+          const qty = Number(item.qty) || 0;
+          if (!nome) return "";
+          return qty > 1 ? `${qty}× ${nome}` : nome;
+        })
+        .filter(Boolean)
+        .join(", ");
+      vendas.push({
+        id: String(order.id || `${data}-${vendas.length}`),
+        customerName: String(order.customerName || "").trim() || "Cliente",
+        total,
+        itemsLabel,
+      });
+    }
+    let agendamentos = 0;
+    for (const appt of appointments) {
+      if (appointmentDay(appt, rolloverHour) !== data) continue;
+      const status = String(appt.status || "").toLowerCase();
+      if (status === "cancelled" || status === "cancelado") {
+        estornosQtd += 1;
+        continue;
+      }
+      if (status === "confirmed" || status === "confirmado" || status === "concluido") {
+        agendamentos += 1;
+      }
+    }
+    faturamentoBruto = roundMoney(faturamentoBruto);
+    estornosValor = roundMoney(estornosValor);
+    const liquido = roundMoney(faturamentoBruto - estornosValor);
+    return {
+      data,
+      dia: Number(data.slice(8)),
+      diaSemana: weekdayNameFromKey(data),
+      horasAbertasMs,
+      horasAbertasTexto: formatOpenDuration(horasAbertasMs),
+      pedidos,
+      agendamentos,
+      faturamentoBruto,
+      estornosQtd,
+      estornosValor,
+      liquido,
+      lucroApps: roundMoney(liquido * 0.27),
+      ticketMedio: pedidos > 0 ? roundMoney(liquido / pedidos) : 0,
+      campeao: false,
+      itemLider: leadingItem(input.orders, data, rolloverHour),
+      vendas,
+    };
+  });
+  let champion = "";
+  let championValue = 0;
+  for (const day of dias) {
+    if (day.liquido > championValue) {
+      championValue = day.liquido;
+      champion = day.data;
+    }
+  }
+  if (champion) {
+    const row = dias.find((day) => day.data === champion);
+    if (row) row.campeao = true;
+  }
+  const liquido = roundMoney(dias.reduce((sum, day) => sum + day.liquido, 0));
+  const horas = dias.reduce((sum, day) => sum + day.horasAbertasMs, 0);
+  return {
+    dias,
+    faturamentoBruto: roundMoney(dias.reduce((sum, day) => sum + day.faturamentoBruto, 0)),
+    pedidos: dias.reduce((sum, day) => sum + day.pedidos, 0),
+    agendamentos: dias.reduce((sum, day) => sum + day.agendamentos, 0),
+    estornosQtd: dias.reduce((sum, day) => sum + day.estornosQtd, 0),
+    estornosValor: roundMoney(dias.reduce((sum, day) => sum + day.estornosValor, 0)),
+    horasAbertasTexto: formatOpenDuration(horas),
+    lucroApps: roundMoney(liquido * 0.27),
+  };
 }
 
 function periodBounds(id: PeriodId, today: string): {

@@ -141,6 +141,28 @@ function desempenhoAoVivo(report: ReturnType<typeof buildStorePerformance>) {
     diaSemanaCampeao: report.diaSemanaCampeao,
     diaCampeao: report.diaCampeao,
     produtosMaisVendidos: report.produtosMaisVendidos,
+    diasDoAno: report.periodos.ano.dias
+      .filter(
+        (day) =>
+          day.pedidos > 0 ||
+          day.agendamentos > 0 ||
+          day.estornosQtd > 0 ||
+          day.horasAbertasMs > 0 ||
+          day.faturamentoBruto > 0,
+      )
+      .map((day) => ({
+        data: day.data,
+        diaSemana: day.diaSemana,
+        faturamentoBrutoFormatado: money(day.faturamentoBruto),
+        liquidoFormatado: money(day.liquido),
+        pedidos: day.pedidos,
+        agendamentos: day.agendamentos,
+        estornosQtd: day.estornosQtd,
+        estornosFormatado: money(day.estornosValor),
+        horasAbertasTexto: day.horasAbertasTexto,
+        lucroAppsFormatado: money(roundMoney(day.liquido * 0.27)),
+        campeao: day.campeao,
+      })),
   };
 }
 
@@ -332,6 +354,7 @@ Se perguntarem qual dia da semana mais vende, use desempenho.diaSemanaCampeao e 
 Se perguntarem estornos ou cancelamentos, use desempenho.mes.estornosQtd, estornosFormatado e liquidoFormatado.
 Se perguntarem horas abertas, use desempenho.hoje, desempenho.semana, desempenho.dias7, desempenho.mes e desempenho.ano, no campo horasAbertasTexto.
 Faturamento, estornos, líquido, ticket, lucro de 27% e horasAbertasTexto de hoje, 7 dias, 30 dias, mês e ano estão em desempenho.hoje, desempenho.dias7, desempenho.dias30, desempenho.mes e desempenho.ano. São os mesmos números da aba Desempenho e Métricas.
+Se perguntarem um dia específico, use desempenho.diasDoAno com a data pedida. Se a data não estiver na lista, diga que não há movimento registrado nesse dia. Não invente o valor.
 O dia operacional começa em loja.horarioViradaCaixa no fuso America/Sao_Paulo. Vendas, estornos e horas abertas antes desse horário pertencem ao caixa do dia anterior.
 
 DADOS_REAIS_AO_VIVO:
