@@ -26,8 +26,10 @@ import {
 } from "@/lib/saas/commerce";
 import {
   getBackgroundTheme,
+  normalizeTextoNitidez,
   type BackgroundTheme,
   type BackgroundThemeId,
+  type TextoNitidez,
 } from "@/lib/saas/background-themes";
 import { BackgroundThemeGallery } from "@/components/saas/storefront/BackgroundThemeGallery";
 import { getNichePhotoPack } from "@/lib/saas/niche-photos";
@@ -211,6 +213,9 @@ export function TestDriveEditor({
   const [backgroundUrl, setBackgroundUrl] = useState(
     content.background_url || "",
   );
+  const [textoNitidez, setTextoNitidez] = useState<TextoNitidez>(() =>
+    normalizeTextoNitidez(content.texto_nitidez),
+  );
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [items, setItems] = useState<DraftItem[]>(() =>
@@ -286,6 +291,7 @@ export function TestDriveEditor({
     setHeroVideoUrl(content.hero_video_url || "");
     setBackgroundTheme(content.background_theme || "classic_light");
     setBackgroundUrl(content.background_url || "");
+    setTextoNitidez(normalizeTextoNitidez(content.texto_nitidez));
     setLogoFile(null);
     setBannerFile(null);
     const catalog = normalizeCatalogo(content.catalogo, {
@@ -333,6 +339,7 @@ export function TestDriveEditor({
       background_url:
         backgroundUrl ||
         (theme.kind === "photo" ? theme.imageUrl || "" : ""),
+      texto_nitidez: textoNitidez,
       corFundo: theme.wash,
       catalogo: draftsToCatalog(items),
       categoriasOrdem,
@@ -646,6 +653,7 @@ export function TestDriveEditor({
         hero_video_url: heroVideoUrl.trim(),
         background_theme: backgroundTheme,
         background_url: resolvedBgUrl,
+        texto_nitidez: textoNitidez,
         previa_slug: content.previa_slug || routeSlug,
         is_previa: true,
         nicho: content.nicho,
@@ -705,9 +713,13 @@ export function TestDriveEditor({
     );
   }
 
+  // Pin dark ink: global body uses light --color-ink; never inherit into the studio.
   const field =
-    "mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-900 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5";
-  const label = "block text-[12px] font-medium text-zinc-500";
+    "mt-1 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5";
+  const fieldSm =
+    "h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-400";
+  const label = "block text-[12px] font-semibold text-zinc-800";
+  const panelInk = "text-[#0a0a0a] [color-scheme:light]";
 
   return (
     <>
@@ -735,7 +747,7 @@ export function TestDriveEditor({
             onClick={() => onOpenChange(false)}
           />
           <aside
-            className={`relative flex h-full w-full flex-col bg-white shadow-2xl ${
+            className={`relative flex h-full w-full flex-col bg-white shadow-2xl ${panelInk} ${
               fullPanel
                 ? "max-w-3xl sm:max-h-[min(96dvh,920px)] sm:rounded-2xl sm:border sm:border-zinc-200"
                 : "max-w-lg"
@@ -743,10 +755,10 @@ export function TestDriveEditor({
           >
             <div className="flex items-center justify-between border-b border-zinc-200/80 px-5 py-3.5">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
                   Estúdio completo · 5 abas
                 </p>
-                <h2 className="text-[16px] font-semibold text-[#18181B]">
+                <h2 className="text-[16px] font-semibold text-[#0a0a0a]">
                   Personalizar Minha Loja Agora
                 </h2>
               </div>
@@ -936,83 +948,83 @@ export function TestDriveEditor({
 
                   <section className="space-y-3">
                     <h3 className="text-[13px] font-semibold text-zinc-900">
-                      Logo e banner de capa
+                      Logo da loja
                     </h3>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <p className="mb-1.5 text-[12px] font-medium text-zinc-500">
-                          Logo
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => logoRef.current?.click()}
-                          className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-zinc-50"
-                        >
-                          {logoPreview ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={logoPreview}
-                              alt="Logo"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <span className="inline-flex flex-col items-center gap-1 px-2 text-center text-zinc-500">
-                              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-800">
-                                M Y N
-                              </span>
-                              <span className="text-[10px] text-zinc-400">
-                                Toque para enviar
-                              </span>
-                            </span>
-                          )}
-                        </button>
-                        <input
-                          ref={logoRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) =>
-                            void onPickLogo(e.target.files?.[0] || null)
-                          }
+                    <button
+                      type="button"
+                      onClick={() => logoRef.current?.click()}
+                      className="relative flex aspect-[3/1] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-zinc-300 bg-zinc-50 sm:aspect-[4/1]"
+                    >
+                      {logoPreview ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={logoPreview}
+                          alt="Logo"
+                          className="h-full w-full object-contain p-3"
                         />
-                      </div>
-                      <div>
-                        <p className="mb-1.5 text-[12px] font-medium text-zinc-500">
-                          Banner / capa
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => bannerRef.current?.click()}
-                          className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-zinc-50"
-                        >
-                          {bannerPreview ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={bannerPreview}
-                              alt="Banner"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <span className="inline-flex flex-col items-center gap-1 text-zinc-400">
-                              <ImagePlus className="size-5" aria-hidden />
-                              <span className="text-[11px]">Enviar</span>
-                            </span>
-                          )}
-                        </button>
-                        <input
-                          ref={bannerRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) =>
-                            void onPickBanner(e.target.files?.[0] || null)
-                          }
-                        />
-                      </div>
+                      ) : (
+                        <span className="inline-flex flex-col items-center gap-1 px-2 text-center">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-900">
+                            M Y N
+                          </span>
+                          <span className="text-[12px] font-medium text-zinc-700">
+                            Toque para enviar o logo
+                          </span>
+                        </span>
+                      )}
+                    </button>
+                    <input
+                      ref={logoRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) =>
+                        void onPickLogo(e.target.files?.[0] || null)
+                      }
+                    />
+                  </section>
+
+                  <section className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50/80 p-3.5 sm:p-4">
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-zinc-950">
+                        Trocar o Banner da Loja
+                      </h3>
+                      <p className="mt-1 text-[12px] leading-relaxed text-zinc-700">
+                        Upload com compressão automática, galeria 4K do nicho e
+                        preview imediato — igual a Personalizar Minha Loja Agora.
+                      </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => bannerRef.current?.click()}
+                      className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-zinc-300 bg-white transition hover:border-zinc-900"
+                    >
+                      {bannerPreview ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={bannerPreview}
+                          alt="Banner da loja"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-zinc-800">
+                          <ImagePlus className="size-5" aria-hidden />
+                          Enviar banner de capa
+                        </span>
+                      )}
+                    </button>
+                    <input
+                      ref={bannerRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) =>
+                        void onPickBanner(e.target.files?.[0] || null)
+                      }
+                    />
                     {bannerSuggestions.length > 0 ? (
                       <div>
-                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-700">
                           Banners 4K do nicho
                         </p>
                         <div className="grid grid-cols-3 gap-2">
@@ -1029,10 +1041,10 @@ export function TestDriveEditor({
                                     content: { hero_photo_url: url },
                                   });
                                 }}
-                                className={`relative aspect-[4/3] overflow-hidden rounded-lg border ${
+                                className={`relative aspect-[4/3] overflow-hidden rounded-lg border-2 ${
                                   active
                                     ? "border-zinc-900 ring-2 ring-zinc-900/20"
-                                    : "border-zinc-200"
+                                    : "border-zinc-200 hover:border-zinc-400"
                                 }`}
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}

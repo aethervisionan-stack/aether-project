@@ -112,6 +112,10 @@ export async function POST(request: Request) {
       setup_fee?: number | string;
       customMonthlyPrice?: number | string;
       custom_monthly_price?: number | string;
+      heroPhotoUrl?: string;
+      hero_photo_url?: string;
+      bannerUrl?: string;
+      banner_url?: string;
     };
 
     const nomeEmpresa = String(body.nomeEmpresa || body.nome || "").trim();
@@ -134,6 +138,11 @@ export async function POST(request: Request) {
       cidade: body.cidade,
       domainType: body.domainType || body.domain_type,
       setupFee: body.setupFee ?? body.setup_fee,
+      heroPhotoUrl:
+        body.heroPhotoUrl ||
+        body.hero_photo_url ||
+        body.bannerUrl ||
+        body.banner_url,
     });
 
     return NextResponse.json({

@@ -30,6 +30,7 @@ import {
   Users,
   Utensils,
   Wallet,
+  ImagePlus,
   Wand2,
   X,
   Zap,
@@ -117,6 +118,7 @@ import {
   type VipResgateRecord,
 } from "@/lib/saas/afiliados";
 import { compressImageFile } from "@/lib/saas/compress-image";
+import { photosForPreviaNicho } from "@/lib/saas/niche-photos";
 import {
   NICHOS_PREVIA,
   parseNichoPreviaId,
@@ -641,6 +643,9 @@ export function AfiliadosClient() {
   const [previaWhatsapp, setPreviaWhatsapp] = useState("");
   const [previaCidade, setPreviaCidade] = useState("");
   const [previaChipId, setPreviaChipId] = useState<string>("restaurante");
+  const [previaBannerUrl, setPreviaBannerUrl] = useState("");
+  const [previaBannerPreview, setPreviaBannerPreview] = useState("");
+  const [previaBannerFile, setPreviaBannerFile] = useState<File | null>(null);
   const [lastPrevia, setLastPrevia] = useState<PreviaListItem | null>(null);
   const [previaDeletingId, setPreviaDeletingId] = useState<string | null>(null);
   const [previaSelectedIds, setPreviaSelectedIds] = useState<string[]>([]);
@@ -1196,6 +1201,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   const previaPalette =
     PALETAS_ALTA_CONVERSAO.find((p) => p.id === previaPaleta) ||
     PALETAS_ALTA_CONVERSAO[0];
+  const previaBannerSuggestions = useMemo(() => {
+    const pack = photosForPreviaNicho(previaNicho);
+    return Array.from(
+      new Set(
+        [
+          pack.heroUrl,
+          ...pack.items.slice(0, 5).map((i) => i.photoUrl),
+        ].filter(Boolean),
+      ),
+    ).slice(0, 6);
+  }, [previaNicho]);
 
   function absoluteLink(path: string) {
     const origin = resolveClientAppOrigin();
@@ -1683,6 +1699,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           corSecundaria: previaPalette.secondary,
           whatsapp: previaWhatsapp.trim() || undefined,
           cidade: previaCidade.trim() || undefined,
+          heroPhotoUrl: previaBannerUrl || undefined,
           ...pricingPayload(),
         }),
       });
@@ -1693,13 +1710,44 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       if (!res.ok || !data.previa) {
         throw new Error(data.error || "Falha ao criar prévia.");
       }
-      setLastPrevia(data.previa);
-      setNotice(`Prévia de ${data.previa.nome_empresa} criada.`);
+      let created = data.previa;
+      if (previaBannerFile && created.slug) {
+        try {
+          const form = new FormData();
+          form.append("banner", previaBannerFile);
+          const patchRes = await fetch(`/api/previa/${created.slug}`, {
+            method: "PATCH",
+            body: form,
+          });
+          if (!patchRes.ok) {
+            const patchData = (await patchRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            throw new Error(
+              patchData.error || "Prévia criada, mas o banner não foi salvo.",
+            );
+          }
+        } catch (bannerErr) {
+          setNotice(
+            bannerErr instanceof Error
+              ? bannerErr.message
+              : "Prévia criada; banner pendente — edite a loja para enviar.",
+          );
+        }
+      }
+      setLastPrevia(created);
+      setNotice(`Prévia de ${created.nome_empresa} criada.`);
       setPreviaNome("");
       setPreviaWhatsapp("");
       setPreviaCidade("");
+      setPreviaBannerUrl("");
+      setPreviaBannerFile(null);
+      if (previaBannerPreview.startsWith("blob:")) {
+        URL.revokeObjectURL(previaBannerPreview);
+      }
+      setPreviaBannerPreview("");
       await loadMe();
-      return data.previa;
+      return created;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao criar prévia.");
       return null;
@@ -2834,7 +2882,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         />
                       ) : null}
                     </div>
-                    <label className="block text-[13px] text-zinc-500">
+                    <label className="block text-[13px] font-medium text-zinc-700">
                       Cidade *
                       <input
                         value={previaCidade}
@@ -2844,6 +2892,104 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         autoComplete="address-level2"
                       />
                     </label>
+                  </div>
+
+                  <div className="mt-5 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4">
+                    <p className="text-[13px] font-semibold text-zinc-900">
+                      Banner de Capa da Loja
+                    </p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-zinc-700">
+                      Envie uma imagem ou escolha um banner 4K do nicho antes de
+                      gerar a prévia.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={previaCreating}
+                      onClick={() =>
+                        document.getElementById("previa-banner-upload")?.click()
+                      }
+                      className="relative mt-3 flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-zinc-300 bg-white transition hover:border-zinc-900"
+                    >
+                      {previaBannerPreview || previaBannerUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={previaBannerPreview || previaBannerUrl}
+                          alt="Banner escolhido"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-zinc-800">
+                          <ImagePlus className="size-4" aria-hidden />
+                          Enviar banner
+                        </span>
+                      )}
+                    </button>
+                    <input
+                      id="previa-banner-upload"
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={previaCreating}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0] || null;
+                        e.target.value = "";
+                        if (!file) return;
+                        try {
+                          const compressed = await compressImageFile(file, {
+                            maxWidth: 1600,
+                          });
+                          if (previaBannerPreview.startsWith("blob:")) {
+                            URL.revokeObjectURL(previaBannerPreview);
+                          }
+                          setPreviaBannerFile(compressed);
+                          setPreviaBannerUrl("");
+                          setPreviaBannerPreview(
+                            URL.createObjectURL(compressed),
+                          );
+                        } catch (err) {
+                          setError(
+                            err instanceof Error
+                              ? err.message
+                              : "Não foi possível ler o banner.",
+                          );
+                        }
+                      }}
+                    />
+                    {previaBannerSuggestions.length > 0 ? (
+                      <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                        {previaBannerSuggestions.map((url) => {
+                          const active =
+                            !previaBannerFile && previaBannerUrl === url;
+                          return (
+                            <button
+                              key={url}
+                              type="button"
+                              disabled={previaCreating}
+                              onClick={() => {
+                                if (previaBannerPreview.startsWith("blob:")) {
+                                  URL.revokeObjectURL(previaBannerPreview);
+                                }
+                                setPreviaBannerFile(null);
+                                setPreviaBannerPreview("");
+                                setPreviaBannerUrl(url);
+                              }}
+                              className={`aspect-[4/3] overflow-hidden rounded-lg border-2 ${
+                                active
+                                  ? "border-zinc-900 ring-2 ring-zinc-900/15"
+                                  : "border-zinc-200 hover:border-zinc-400"
+                              }`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={url}
+                                alt=""
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                   </div>
 
                   <button
@@ -2856,7 +3002,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         if (created) setPreviaModalOpen(true);
                       })();
                     }}
-                    className={`mt-5 w-full ${btnDark} disabled:opacity-50`}
+                    className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 py-3.5 text-[15px] font-semibold text-white shadow-lg transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {previaCreating ? (
                       <Loader2
@@ -3235,7 +3381,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     <div className="relative">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-400">
+                          <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-200">
                             <Radar
                               className="size-3.5 text-emerald-400"
                               strokeWidth={1.5}
@@ -3246,10 +3392,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           <h2 className="mt-1.5 text-[20px] font-semibold tracking-tight text-white sm:text-[22px]">
                             Hunter na Concorrência
                           </h2>
-                          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-400">
+                          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-200">
                             Scan profundo (50–80 lojas reais) · polos regionais × 8 plataformas.
                             Clone com fotos reais e dispare na Fila Turbo — R$&nbsp;70/mês,
-                            afiliado R$&nbsp;20 eterno.
+                            afiliado R$&nbsp;20 eterno · ativação até R$&nbsp;1.000.
                           </p>
                         </div>
                         {concSource ? (
@@ -3290,7 +3436,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             key={kpi.label}
                             className="rounded-xl bg-white/5 px-3.5 py-3 ring-1 ring-white/10"
                           >
-                            <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-300">
                               {kpi.label}
                             </p>
                             <p className="mt-1 text-[17px] font-semibold tabular-nums tracking-tight text-white">
@@ -5536,7 +5682,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </div>
 
                   <div>
-                    <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
+                    <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-700">
                       <Play className="size-3.5" strokeWidth={1.5} aria-hidden />
                       Vídeos (YouTube)
                     </p>
@@ -5545,26 +5691,29 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     >
                       Aulas em vídeo
                     </h2>
-                    <p className="mt-1 text-[13px] text-zinc-500">
-                      Placeholders — links oficiais em breve
+                    <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-800">
+                      As aulas gravadas estão sendo finalizadas e serão liberadas
+                      em breve. Scripts prontos de WhatsApp/E-mail continuam 100%
+                      liberados acima.
                     </p>
                     <div className="mt-4 grid gap-3">
                       {TREINAMENTO_YOUTUBE_PLACEHOLDERS.map((yt) => (
                         <div
                           key={yt.id}
-                          className={`${card} flex gap-3 overflow-hidden p-3 sm:p-4`}
+                          aria-disabled
+                          className={`${card} relative flex cursor-not-allowed gap-3 overflow-hidden p-3 opacity-90 sm:p-4`}
                         >
                           <div
                             className="relative flex aspect-video w-[7.5rem] shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white sm:w-36"
                             aria-hidden
                           >
-                            <Play className="size-7 opacity-90" strokeWidth={1.5} />
-                            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium tabular-nums">
+                            <Play className="size-7" strokeWidth={1.5} />
+                            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
                               {yt.duracao}
                             </span>
                           </div>
                           <div className="min-w-0 flex-1 py-0.5">
-                            <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-zinc-500">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-zinc-700">
                               Módulo {yt.modulo} · YouTube
                             </p>
                             <p
@@ -5572,10 +5721,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             >
                               {yt.titulo}
                             </p>
-                            <p className="mt-2 text-[12px] text-zinc-500">
-                              Vídeo em breve
-                            </p>
+                            <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-900">
+                              🔒 Em breve
+                            </span>
                           </div>
+                          <div
+                            className="pointer-events-none absolute inset-0 rounded-2xl bg-white/35"
+                            aria-hidden
+                          />
                         </div>
                       ))}
                     </div>
@@ -5832,10 +5985,80 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     required
                   />
                 </label>
+                <div className="rounded-2xl border border-zinc-200 bg-zinc-50/80 p-3">
+                  <p className="text-[13px] font-semibold text-zinc-900">
+                    Banner de Capa da Loja
+                  </p>
+                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                    {previaBannerSuggestions.map((url) => {
+                      const active =
+                        !previaBannerFile && previaBannerUrl === url;
+                      return (
+                        <button
+                          key={`modal-banner-${url}`}
+                          type="button"
+                          onClick={() => {
+                            if (previaBannerPreview.startsWith("blob:")) {
+                              URL.revokeObjectURL(previaBannerPreview);
+                            }
+                            setPreviaBannerFile(null);
+                            setPreviaBannerPreview("");
+                            setPreviaBannerUrl(url);
+                          }}
+                          className={`aspect-[4/3] overflow-hidden rounded-md border-2 ${
+                            active
+                              ? "border-zinc-900"
+                              : "border-zinc-200"
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={url}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-zinc-900">
+                    <ImagePlus className="size-3.5" aria-hidden />
+                    Enviar imagem própria
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0] || null;
+                        e.target.value = "";
+                        if (!file) return;
+                        try {
+                          const compressed = await compressImageFile(file, {
+                            maxWidth: 1600,
+                          });
+                          if (previaBannerPreview.startsWith("blob:")) {
+                            URL.revokeObjectURL(previaBannerPreview);
+                          }
+                          setPreviaBannerFile(compressed);
+                          setPreviaBannerUrl("");
+                          setPreviaBannerPreview(
+                            URL.createObjectURL(compressed),
+                          );
+                        } catch (err) {
+                          setError(
+                            err instanceof Error
+                              ? err.message
+                              : "Não foi possível ler o banner.",
+                          );
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
                 <button
                   type="submit"
                   disabled={previaCreating}
-                  className={`w-full ${btnDark}`}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 py-3.5 text-[15px] font-semibold text-white shadow-lg transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {previaCreating ? (
                     <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />

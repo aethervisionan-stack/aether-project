@@ -228,6 +228,11 @@ export type ConteudoSite = {
   pedido_whatsapp: boolean;
   /** Accept online Pix/card checkout */
   pagamento_online: boolean;
+  /**
+   * Storefront + studio card text sharpness.
+   * nitido = high-contrast ink (default); medio = balanced; suave = softer muted.
+   */
+  texto_nitidez: "nitido" | "medio" | "suave";
   /** Uber Direct — mirrored from sites columns for storefront/painel */
   uber_direct_enabled: boolean;
   uber_direct_mode: "demo" | "production";
@@ -662,6 +667,19 @@ export function withContentDefaults(
           ?.pagamentoOnline ??
         false,
     ),
+    texto_nitidez: (() => {
+      const v = String(
+        raw?.texto_nitidez ||
+          (raw as { textoNitidez?: string } | null | undefined)?.textoNitidez ||
+          "",
+      )
+        .trim()
+        .toLowerCase();
+      if (v === "suave" || v === "medio" || v === "médio") {
+        return v === "médio" ? ("medio" as const) : (v as "suave" | "medio");
+      }
+      return "nitido" as const;
+    })(),
     chavePix: String(
       raw?.chavePix ||
         (raw as { pix_chave?: string } | null | undefined)?.pix_chave ||

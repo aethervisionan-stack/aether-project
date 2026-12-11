@@ -88,8 +88,36 @@ export function allBackgroundThemes(): BackgroundTheme[] {
   return BACKGROUND_THEMES.slice();
 }
 
+export type TextoNitidez = "nitido" | "medio" | "suave";
+
+export function normalizeTextoNitidez(raw?: string | null): TextoNitidez {
+  const v = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (v === "suave") return "suave";
+  if (v === "medio" || v === "médio") return "medio";
+  return "nitido";
+}
+
+/** Title / price ink on storefront cards */
+export function storefrontCardTitleClass(nitidez?: string | null): string {
+  const mode = normalizeTextoNitidez(nitidez);
+  if (mode === "suave") return "font-medium text-zinc-600";
+  if (mode === "medio") return "font-semibold text-zinc-800";
+  return "font-semibold text-[#0a0a0a]";
+}
+
+/** Body / description ink on storefront cards */
+export function storefrontCardBodyClass(nitidez?: string | null): string {
+  const mode = normalizeTextoNitidez(nitidez);
+  if (mode === "suave") return "font-normal text-zinc-500";
+  if (mode === "medio") return "font-medium text-zinc-600";
+  return "font-medium text-zinc-700";
+}
+
 export function storefrontCardClass(theme: BackgroundTheme): string {
   // Solid translucent cards (no backdrop-blur) so page motion stays sharp
+  // Always pin dark ink so global body light-ink never bleeds into cards.
   if (
     theme.kind === "photo" ||
     theme.kind === "animated" ||
@@ -97,9 +125,9 @@ export function storefrontCardClass(theme: BackgroundTheme): string {
     theme.badge === "GIF" ||
     theme.dark
   ) {
-    return "border-white/50 bg-white/95 text-zinc-900 shadow-[0_12px_40px_-24px_rgba(24,24,27,0.45)]";
+    return "border-white/50 bg-white/95 text-[#0a0a0a] shadow-[0_12px_40px_-24px_rgba(24,24,27,0.45)]";
   }
-  return "border-zinc-200/70 bg-white/95 text-zinc-900 shadow-[0_12px_40px_-24px_rgba(24,24,27,0.35)]";
+  return "border-zinc-200/70 bg-white/95 text-[#0a0a0a] shadow-[0_12px_40px_-24px_rgba(24,24,27,0.35)]";
 }
 
 export function themesGifMotionForNiche(

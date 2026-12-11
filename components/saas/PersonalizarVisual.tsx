@@ -599,20 +599,20 @@ export function PersonalizarVisual({
                     </div>
                   </div>
 
-                  <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
+                  <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-                        Banner da loja
+                      <p className="text-[14px] font-semibold text-zinc-950">
+                        Trocar o Banner da Loja
                       </p>
-                      <p className="mt-1 text-[13px] text-slate-500">
+                      <p className="mt-1 text-[13px] leading-relaxed text-zinc-700">
                         Escolha um banner 4K do nicho ou envie o da sua
-                        preferência.
+                        preferência (compressão automática).
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => bannerRef.current?.click()}
-                      className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white"
+                      className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-white transition hover:border-zinc-900"
                     >
                       {content.hero_photo_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -622,11 +622,9 @@ export function PersonalizarVisual({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <span className="inline-flex flex-col items-center gap-1 text-slate-400">
+                        <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-zinc-800">
                           <ImagePlus className="size-5" aria-hidden />
-                          <span className="text-[12px] font-medium">
-                            Enviar banner
-                          </span>
+                          Enviar banner de capa
                         </span>
                       )}
                     </button>
@@ -642,7 +640,7 @@ export function PersonalizarVisual({
                     />
                     {bannerSuggestions.length > 0 ? (
                       <div>
-                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-700">
                           Banners 4K do nicho
                         </p>
                         <div className="grid grid-cols-3 gap-2">

@@ -5,8 +5,10 @@ import {
   COMISSAO_MENSAL_RECORRENTE_REAIS,
   LOW_TICKET_SETUP_PRESETS,
   PLATFORM_FLOOR_MENSAL_REAIS,
+  SETUP_FEE_CAP_REAIS,
   SETUP_FLOOR_PAID_REAIS,
   formatBRLFromCentavos,
+  normalizeSetupFee,
   persistAfiliadoPricingPrefsClient,
   resolveAffiliateCustomPricing,
   setupFeeFloorReais,
@@ -51,21 +53,11 @@ export function LowTicketPricingConfigurator({
     value?.domainType === "paid" ? "paid" : "free";
   const [domainType, setDomainType] =
     useState<AffiliateDomainType>(initialDomain);
-  const [setupFee, setSetupFee] = useState<number>(() => {
-    const floor = setupFeeFloorReais(initialDomain);
-    const raw = Number(value?.setupFee);
-    if (Number.isFinite(raw)) return Math.max(floor, raw);
-    return floor;
-  });
+  const [setupFee, setSetupFee] = useState<number>(() =>
+    normalizeSetupFee(value?.setupFee, initialDomain),
+  );
   const [setupDraft, setSetupDraft] = useState<string>(() =>
-    String(
-      Number.isFinite(Number(value?.setupFee))
-        ? Math.max(
-            setupFeeFloorReais(initialDomain),
-            Number(value?.setupFee),
-          )
-        : setupFeeFloorReais(initialDomain),
-    ),
+    String(normalizeSetupFee(value?.setupFee, initialDomain)),
   );
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -83,21 +75,17 @@ export function LowTicketPricingConfigurator({
     if (!value) return;
     const nextDomain: AffiliateDomainType =
       value.domainType === "paid" ? "paid" : "free";
-    const floor = setupFeeFloorReais(nextDomain);
-    const nextSetup = Math.max(
-      floor,
-      Number.isFinite(Number(value.setupFee)) ? Number(value.setupFee) : floor,
-    );
+    const nextSetup = normalizeSetupFee(value.setupFee, nextDomain);
     setDomainType(nextDomain);
     setSetupFee(nextSetup);
     setSetupDraft(String(nextSetup));
   }, [value?.domainType, value?.setupFee]);
 
   useEffect(() => {
-    const floor = setupFeeFloorReais(domainType);
-    if (setupFee < floor) {
-      setSetupFee(floor);
-      setSetupDraft(String(floor));
+    const next = normalizeSetupFee(setupFee, domainType);
+    if (next !== setupFee) {
+      setSetupFee(next);
+      setSetupDraft(String(next));
     }
   }, [domainType, setupFee]);
 
@@ -116,10 +104,11 @@ export function LowTicketPricingConfigurator({
   ]);
 
   const floor = setupFeeFloorReais(domainType);
+  const setupMax = SETUP_FEE_CAP_REAIS;
   const presets = LOW_TICKET_SETUP_PRESETS[domainType];
 
   function commitSetup(raw: number) {
-    const next = Math.max(floor, Math.round(raw * 100) / 100);
+    const next = normalizeSetupFee(raw, domainType);
     setSetupFee(next);
     setSetupDraft(String(next));
   }
@@ -220,6 +209,7 @@ export function LowTicketPricingConfigurator({
           <input
             type="number"
             min={floor}
+            max={setupMax}
             step={0.01}
             disabled={disabled}
             value={setupDraft}
@@ -228,8 +218,8 @@ export function LowTicketPricingConfigurator({
               setSetupDraft(raw);
               const n = Number(raw.replace(",", "."));
               if (!Number.isFinite(n)) return;
-              if (n < floor) {
-                // Block below floor visually after blur; keep draft for typing.
+              if (n < floor || n > setupMax) {
+                // Keep draft while typing; clamp on blur.
                 return;
               }
               setSetupFee(Math.round(n * 100) / 100);
@@ -241,9 +231,21 @@ export function LowTicketPricingConfigurator({
             className="h-9 w-28 rounded-lg border border-zinc-200 bg-white px-2.5 text-right text-[14px] font-semibold tabular-nums text-zinc-900 outline-none focus:border-zinc-400 disabled:opacity-50"
           />
         </div>
-        <p className="text-[11px] text-zinc-500">
-          Piso {domainType === "paid" ? `R$ ${SETUP_FLOOR_PAID_REAIS}` : "R$ 0"} —
-          valores abaixo são bloqueados.
+        <input
+          type="range"
+          min={floor}
+          max={setupMax}
+          step={1}
+          disabled={disabled}
+          value={Math.min(setupMax, Math.max(floor, setupFee))}
+          onChange={(e) => commitSetup(Number(e.target.value))}
+          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900 disabled:opacity-50"
+        />
+        <p className="text-[11px] font-medium text-zinc-700">
+          Piso {domainType === "paid" ? `R$ ${SETUP_FLOOR_PAID_REAIS}` : "R$ 0"} ·
+          teto R$&nbsp;{setupMax.toLocaleString("pt-BR")} · mensalidade R$&nbsp;
+          {PLATFORM_FLOOR_MENSAL_REAIS}/mês após 30 dias (R$&nbsp;
+          {COMISSAO_MENSAL_RECORRENTE_REAIS}/mês eternos para você).
         </p>
       </label>
 

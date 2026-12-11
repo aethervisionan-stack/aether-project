@@ -201,6 +201,8 @@ export const DOMAIN_SETUP_FEE_REAIS = 50;
 export const DOMAIN_SETUP_FEE_CENTAVOS = 5_000;
 export const SETUP_FLOOR_FREE_REAIS = 0;
 export const SETUP_FLOOR_PAID_REAIS = DOMAIN_SETUP_FEE_REAIS;
+/** Affiliate activation ceiling — Low Ticket up to R$ 1.000,00 */
+export const SETUP_FEE_CAP_REAIS = 1_000;
 
 /** Default setup examples for calculator / tools. */
 export const DEFAULT_SETUP_FEE_FREE_REAIS = 0;
@@ -224,15 +226,18 @@ export const LOW_TICKET_SETUP_PRESETS: Record<
 > = {
   free: [
     { value: 0, label: "R$0 Grátis" },
-    { value: 29.9, label: "R$29,90" },
-    { value: 49.9, label: "R$49,90" },
     { value: 97, label: "R$97" },
+    { value: 197, label: "R$197" },
+    { value: 500, label: "R$500" },
+    { value: 800, label: "R$800" },
+    { value: 1000, label: "R$1.000" },
   ],
   paid: [
-    { value: 50, label: "R$50 custo" },
-    { value: 79.9, label: "R$79,90" },
-    { value: 97, label: "R$97" },
-    { value: 147, label: "R$147" },
+    { value: 50, label: "R$50 piso" },
+    { value: 197, label: "R$197" },
+    { value: 500, label: "R$500" },
+    { value: 800, label: "R$800" },
+    { value: 1000, label: "R$1.000" },
   ],
 };
 
@@ -256,7 +261,8 @@ export function normalizeSetupFee(
   const floor = setupFeeFloorReais(domainType);
   const n = Number(raw);
   if (!Number.isFinite(n)) return floor;
-  return Math.max(floor, Math.round(n * 100) / 100);
+  const rounded = Math.round(n * 100) / 100;
+  return Math.min(SETUP_FEE_CAP_REAIS, Math.max(floor, rounded));
 }
 
 /** Affiliate recurring profit is always R$20 (locked monthly). */

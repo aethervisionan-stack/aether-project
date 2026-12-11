@@ -6,8 +6,10 @@ import {
   LOW_TICKET_SETUP_PRESETS,
   PLATFORM_FLOOR_MENSAL_REAIS,
   PLATFORM_SHARE_MENSAL_REAIS,
+  SETUP_FEE_CAP_REAIS,
   SETUP_FLOOR_PAID_REAIS,
   formatBRLFromCentavos,
+  normalizeSetupFee,
   persistAfiliadoPricingPrefsClient,
   readAfiliadoPricingPrefsClient,
   resolveAffiliateCustomPricing,
@@ -85,7 +87,7 @@ export function AffiliatePricingSelector({
   ]);
 
   const floor = setupFeeFloorReais(domainType);
-  const setupMax = 500;
+  const setupMax = SETUP_FEE_CAP_REAIS;
 
   return (
     <div
@@ -96,14 +98,14 @@ export function AffiliatePricingSelector({
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-[12px] font-medium text-zinc-500">
+          <p className="text-[12px] font-semibold text-zinc-700">
             Precificação do lojista
           </p>
           <h3 className="mt-0.5 text-[15px] font-semibold tracking-tight text-zinc-900">
             Taxa de implantação
           </h3>
         </div>
-        <p className="text-[12px] tabular-nums text-zinc-500">
+        <p className="text-[12px] font-medium tabular-nums text-zinc-700">
           Mensalidade fixa R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS}
           /mês
         </p>
@@ -142,7 +144,7 @@ export function AffiliatePricingSelector({
               </span>
               <span
                 className={`mt-1 block text-[11px] leading-relaxed ${
-                  selected ? "text-white/70" : "text-zinc-500"
+                  selected ? "text-white/85" : "text-zinc-700"
                 }`}
               >
                 {opt.detail}
@@ -154,7 +156,7 @@ export function AffiliatePricingSelector({
 
       <label className="mt-4 block space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-medium text-zinc-500">
+          <span className="text-[12px] font-semibold text-zinc-800">
             Taxa de implantação (R$)
           </span>
           <input
@@ -162,26 +164,30 @@ export function AffiliatePricingSelector({
             min={floor}
             step={0.01}
             value={setupFee}
+            max={setupMax}
             onChange={(e) =>
               setSetupFee(
-                Math.max(
-                  floor,
-                  Math.round((Number(e.target.value) || floor) * 100) / 100,
-                ),
+                normalizeSetupFee(Number(e.target.value) || floor, domainType),
               )
             }
-            className="h-9 w-24 rounded-lg border border-zinc-200 bg-white px-2.5 text-right text-[14px] font-semibold tabular-nums text-zinc-900 outline-none focus:border-zinc-400"
+            className="h-9 w-28 rounded-lg border border-zinc-200 bg-white px-2.5 text-right text-[14px] font-semibold tabular-nums text-zinc-900 outline-none focus:border-zinc-400"
           />
         </div>
         <input
           type="range"
           min={floor}
           max={setupMax}
-          step={0.1}
+          step={1}
           value={Math.min(setupMax, Math.max(floor, setupFee))}
-          onChange={(e) => setSetupFee(Number(e.target.value))}
+          onChange={(e) =>
+            setSetupFee(normalizeSetupFee(Number(e.target.value), domainType))
+          }
           className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
         />
+        <p className="text-[11px] text-zinc-600">
+          Piso R$&nbsp;{floor} · teto R$&nbsp;{setupMax.toLocaleString("pt-BR")} ·
+          mensalidade R$&nbsp;{PLATFORM_FLOOR_MENSAL_REAIS}/mês após 30 dias
+        </p>
         <div className="flex flex-wrap gap-1.5">
           {LOW_TICKET_SETUP_PRESETS[domainType].map((preset) => {
             const selected =
@@ -190,7 +196,9 @@ export function AffiliatePricingSelector({
               <button
                 key={`calc-${domainType}-${preset.value}`}
                 type="button"
-                onClick={() => setSetupFee(preset.value)}
+                onClick={() =>
+                  setSetupFee(normalizeSetupFee(preset.value, domainType))
+                }
                 className={`inline-flex min-h-8 items-center rounded-full border px-3 text-[12px] font-medium transition ${
                   selected
                     ? "border-zinc-900 bg-zinc-900 text-white"

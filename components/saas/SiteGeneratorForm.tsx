@@ -1980,11 +1980,12 @@ export function SiteGeneratorForm() {
             </div>
 
             <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4">
-              <p className="text-[13px] font-semibold text-zinc-800">
-                Banner da loja
+              <p className="text-[14px] font-semibold text-zinc-950">
+                Banner de Capa da Loja
               </p>
-              <p className="mt-1 text-[12px] text-zinc-500">
-                Escolha um banner 4K do nicho ou envie o da sua preferência.
+              <p className="mt-1 text-[12px] font-medium leading-relaxed text-zinc-700">
+                Escolha um banner 4K do nicho ou envie o da sua preferência
+                (compressão automática).
               </p>
               <button
                 type="button"

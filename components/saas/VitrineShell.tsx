@@ -39,7 +39,7 @@ export const vt = {
   title: "text-3xl font-semibold tracking-tight text-zinc-900 md:text-5xl",
   subtitle: "text-sm leading-relaxed text-zinc-500 sm:text-base",
   sectionTitle: "text-lg font-semibold tracking-tight text-zinc-900",
-  label: "text-[13px] font-medium leading-relaxed text-zinc-500",
+  label: "text-[13px] font-semibold leading-relaxed text-zinc-700",
   input:
     "h-11 w-full rounded-xl border border-zinc-200 bg-white/90 px-4 text-[15px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5",
   btn:
