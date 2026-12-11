@@ -1,6 +1,8 @@
 ﻿"use client";
 
 import {
+  Bell,
+  Bike,
   CalendarClock,
   Check,
   Clock3,
@@ -12,8 +14,11 @@ import {
   MapPin,
   MessageCircle,
   Palette,
+  Settings,
   ShoppingBag,
   Store,
+  TrendingUp,
+  UtensilsCrossed,
   WalletCards,
 } from "lucide-react";
 import Link from "next/link";
@@ -83,17 +88,26 @@ const PIX_ATIVO_STATUS =
 const STRIPE_CONECTADO_STATUS = "Conta Bancária Conectada";
 const APP_FEE_PCT = 27;
 
-type PainelDashTab = "operacao" | "cardapio" | "pagamentos" | "marketing";
+type PainelDashTab =
+  | "operacao"
+  | "cardapio"
+  | "entrega"
+  | "pix"
+  | "marketing"
+  | "assinatura";
 
 const PAINEL_TABS: {
   id: PainelDashTab;
   label: string;
   short: string;
+  icon: typeof Bell;
 }[] = [
-  { id: "operacao", label: "📦 Pedidos & Agenda Ao Vivo", short: "Pedidos" },
-  { id: "cardapio", label: "🎨 Cardápio & Visual", short: "Cardápio" },
-  { id: "pagamentos", label: "💰 Pagamentos & Entrega", short: "Pagamentos" },
-  { id: "marketing", label: "🚀 Marketing & Assinatura", short: "Marketing" },
+  { id: "operacao", label: "🔔 Pedidos & Agenda (Ao Vivo)", short: "Pedidos", icon: Bell },
+  { id: "cardapio", label: "🍔 Cardápio / Serviços & IA", short: "Cardápio", icon: UtensilsCrossed },
+  { id: "entrega", label: "🛵 Entrega & Horários", short: "Entrega", icon: Bike },
+  { id: "pix", label: "💰 Pix & Conta Bancária (0% Taxa)", short: "Pix", icon: WalletCards },
+  { id: "marketing", label: "📈 Lucro Salvo & Marketing", short: "Marketing", icon: TrendingUp },
+  { id: "assinatura", label: "⚙️ Minha Assinatura & Domínio", short: "Assinatura", icon: Settings },
 ];
 
 type PainelAppointment = {
@@ -903,326 +917,209 @@ export function PainelGerenciarClient() {
         </div>
       )}
 
-      <VitrineShellHeader active="painel" trailing={logoutBtn} />
+            <div className="min-h-screen bg-[#F5F5F7]">
+        <VitrineShellHeader active="painel" trailing={logoutBtn} />
 
-      <main className={`${vt.main} pb-24`}>
-        {/* Sticky operational header */}
-        <div className="sticky top-16 z-30 -mx-1 mb-6 space-y-3 rounded-2xl border border-zinc-200/80 bg-white/95 p-4 shadow-[0_8px_30px_-18px_rgba(24,24,27,0.35)] backdrop-blur-xl sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className={`flex flex-wrap items-center gap-2 ${vt.label}`}>
-                <span>
-                  {authMode === "demo" ? "Simulação" : "Painel da Sua Loja"}
-                </span>
-                <span aria-hidden>·</span>
-                <VitrineLogo size="sm" href={false} className="text-zinc-500" />
-              </div>
-              <h1 className={`mt-1 truncate text-[1.35rem] font-semibold tracking-tight text-zinc-950 sm:text-[1.6rem]`}>
+        <div className="mx-auto flex w-full max-w-7xl gap-0 lg:gap-6 lg:px-6 lg:pb-10 lg:pt-4">
+          <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-72 shrink-0 flex-col overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-4 shadow-[0_8px_30px_-18px_rgba(24,24,27,0.35)] lg:flex">
+            <div className="border-b border-zinc-100 pb-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-700">
+                {authMode === "demo" ? "Simulação" : "Área do Cliente"}
+              </p>
+              <h1 className="mt-1 truncate text-[1.15rem] font-semibold tracking-tight text-zinc-950">
                 {site.nome_empresa}
               </h1>
-              <p className="mt-1 text-[13px] font-medium text-zinc-700">
-                {publicLabel}
-                {" · "}
-                {content.dominio_status || (isActive ? "ativo" : "pendente")}
-                {" · "}
-                <span className="tabular-nums">{planLabel}</span>
-                {" · "}
-                Modo {isLoja ? "Loja Completa" : "Site Catálogo"}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={lojaToggleBusy}
+                onClick={() => void toggleLojaAberta(!lojaAberta)}
+                className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[14px] font-semibold text-white opacity-100 transition disabled:opacity-40 ${
+                  lojaAberta ? "bg-emerald-600 hover:bg-emerald-700" : "bg-red-600 hover:bg-red-700"
+                }`}
+              >
+                {lojaToggleBusy
+                  ? "Salvando…"
+                  : lojaAberta
+                    ? "🟢 Loja Aberta"
+                    : "🔴 Loja Fechada"}
+              </button>
               <a
                 href={siteUrl}
                 target={isActive ? "_blank" : undefined}
                 rel={isActive ? "noreferrer" : undefined}
-                className={vt.btnDark}
+                className={`mt-2 inline-flex w-full items-center justify-center gap-2 ${vt.btnBlackGlass}`}
               >
-                <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
-                Abrir Site
+                Ver Minha Loja ↗
               </a>
-              <button
-                type="button"
-                onClick={() =>
-                  void copyLink(isActive ? subdomainUrl || siteUrl : siteUrl)
-                }
-                className={vt.btnGhost}
-              >
-                {copied ? (
-                  <Check className="size-4" strokeWidth={1.5} aria-hidden />
-                ) : (
-                  <Copy className="size-4" strokeWidth={1.5} aria-hidden />
-                )}
-                {copied ? "Copiado" : "Copiar Link"}
-              </button>
-              <button
-                type="button"
-                onClick={shareWhatsApp}
-                className={vt.btnGhost}
-              >
-                <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                WhatsApp
-              </button>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50/90 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <Store className="size-5 text-zinc-800" strokeWidth={1.5} aria-hidden />
-              <div>
-                <p className="text-[13px] font-semibold text-zinc-950">
-                  Loja Aberta / Fechada Agora
-                </p>
-                <p className="text-[12px] font-medium text-zinc-700">
-                  Interruptor em 1 clique · clientes veem o status na vitrine
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={lojaAberta}
-              disabled={lojaToggleBusy}
-              onClick={() => void toggleLojaAberta(!lojaAberta)}
-              className={`relative inline-flex h-12 min-w-[11.5rem] items-center rounded-full px-2 text-[13px] font-semibold transition disabled:opacity-60 ${
-                lojaAberta
-                  ? "bg-emerald-600 text-white"
-                  : "bg-zinc-900 text-white"
-              }`}
-            >
-              <span
-                className={`absolute top-1 size-10 rounded-full bg-white shadow transition ${
-                  lojaAberta ? "left-[calc(100%-2.75rem)]" : "left-1"
-                }`}
-              />
-              <span className={`relative z-10 w-full text-center ${lojaAberta ? "pr-8" : "pl-8"}`}>
-                {lojaToggleBusy
-                  ? "Salvando…"
-                  : lojaAberta
-                    ? "Loja Aberta"
-                    : "Loja Fechada"}
-              </span>
-            </button>
-          </div>
-
-          <div className="grid gap-2 sm:grid-cols-3">
-            {[
-              {
-                label: "Vendas / Agendamentos Hoje",
-                value: String(
-                  orderStats.vendasHoje +
-                    appointments.filter((a) => {
-                      const d = String(a.createdAt || "").slice(0, 10);
-                      const today = new Date().toISOString().slice(0, 10);
-                      return d === today;
-                    }).length,
-                ),
-              },
-              {
-                label: "Faturamento do Mês",
-                value: new Intl.NumberFormat("pt-BR", {
-                  style: "currency",
-                  currency: "BRL",
-                }).format(orderStats.faturamentoMes || 0),
-              },
-              {
-                label: `Lucro Salvo dos Apps (~${APP_FEE_PCT}%)`,
-                value: new Intl.NumberFormat("pt-BR", {
-                  style: "currency",
-                  currency: "BRL",
-                }).format((orderStats.faturamentoMes || 0) * (APP_FEE_PCT / 100)),
-              },
-            ].map((card) => (
-              <div
-                key={card.label}
-                className="rounded-xl border border-zinc-200 bg-white px-3.5 py-3"
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-700">
-                  {card.label}
-                </p>
-                <p className="mt-1 text-[1.15rem] font-semibold tabular-nums tracking-tight text-zinc-950">
-                  {card.value}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {sites.length > 1 ? (
-            <div className={vt.tabsScroll}>
-              <div
-                role="tablist"
-                aria-label="Seus sites"
-                className="inline-flex min-w-max gap-2"
-              >
-                {sites.map((s) => (
+            <nav className="mt-3 flex flex-1 flex-col gap-1" aria-label="Menu do painel">
+              {PAINEL_TABS.map((t) => {
+                const Icon = t.icon;
+                const active = dashTab === t.id;
+                return (
                   <button
-                    key={s.id}
+                    key={t.id}
                     type="button"
-                    role="tab"
-                    aria-selected={s.id === site.id}
-                    onClick={() => setSite(s)}
-                    className={`h-9 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition ${
-                      s.id === site.id
+                    onClick={() => setDashTab(t.id)}
+                    className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold opacity-100 transition ${
+                      active
                         ? "bg-zinc-950 text-white"
-                        : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                        : "text-zinc-950 hover:bg-zinc-100"
                     }`}
                   >
-                    {s.nome_empresa}
+                    <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                    <span className="leading-snug">{t.label}</span>
                   </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
+                );
+              })}
+            </nav>
 
-        {!isActive && (
-          <div className={`${vt.card} mb-6 border-amber-200/80`}>
-            <p className="text-[13px] font-medium text-amber-700">
-              Domínio oficial
-            </p>
-            <h3 className="mt-1 text-lg font-semibold tracking-tight text-zinc-900">
-              Prévia pronta — ative o domínio .com.br
-            </h3>
-            <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
-              A ativação libera o endereço oficial, SSL e o plano mensal com 30
-              dias de trial.
-            </p>
-            <button
-              type="button"
-              disabled={stripeLoading}
-              onClick={() => void startStripeCheckout()}
-              className={`mt-4 ${vt.btnDark}`}
-            >
-              {stripeLoading ? (
-                <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
-              ) : null}
-              Ativar domínio oficial
-            </button>
-            {stripeError && (
-              <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {stripeError}
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="mb-5 overflow-x-auto">
-          <div
-            role="tablist"
-            aria-label="Áreas do painel"
-            className="inline-flex min-w-max gap-1.5 rounded-2xl border border-zinc-200 bg-zinc-50/90 p-1.5"
-          >
-            {PAINEL_TABS.map((t) => {
-              const active = dashTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setDashTab(t.id)}
-                  className={`rounded-xl px-3.5 py-2.5 text-[12px] font-semibold transition sm:text-[13px] ${
-                    active
-                      ? "bg-zinc-950 text-white shadow-sm"
-                      : "text-zinc-700 hover:bg-white hover:text-zinc-950"
-                  }`}
+            <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3">
+              {[
+                {
+                  label: "Hoje",
+                  value: String(
+                    orderStats.vendasHoje +
+                      appointments.filter((a) => {
+                        const d = String(a.createdAt || "").slice(0, 10);
+                        const today = new Date().toISOString().slice(0, 10);
+                        return d === today;
+                      }).length,
+                  ),
+                },
+                {
+                  label: "Mês",
+                  value: new Intl.NumberFormat("pt-BR", {
+                    style: "currency",
+                    currency: "BRL",
+                  }).format(orderStats.faturamentoMes || 0),
+                },
+                {
+                  label: `Lucro ~${APP_FEE_PCT}%`,
+                  value: new Intl.NumberFormat("pt-BR", {
+                    style: "currency",
+                    currency: "BRL",
+                  }).format((orderStats.faturamentoMes || 0) * (APP_FEE_PCT / 100)),
+                },
+              ].map((card) => (
+                <div
+                  key={card.label}
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2"
                 >
-                  <span className="sm:hidden">{t.short}</span>
-                  <span className="hidden sm:inline">{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {dashTab === "operacao" ? (
-          <div className="space-y-6">
-            {isLoja ? (
-              <PedidosEntregaPanel
-                siteId={site.id}
-                storeName={site.nome_empresa}
-                onStatsChange={setOrderStats}
-              />
-            ) : (
-              <div className={vt.card}>
-                <p className="text-[14px] font-medium text-zinc-800">
-                  Central de Pedidos fica ativa no modo Loja Completa. No Site
-                  Catálogo, use a agenda e o WhatsApp abaixo.
-                </p>
-              </div>
-            )}
-
-            <section className="space-y-4">
-              <div>
-                <h2 className={vt.sectionTitle}>
-                  <span className="inline-flex items-center gap-2">
-                    <CalendarClock className="size-5" strokeWidth={1.5} aria-hidden />
-                    Central de Agendamentos
-                  </span>
-                </h2>
-                <p className={`mt-1 ${vt.subtitle}`}>
-                  Solicitações enviadas pela loja (serviços com hora marcada). Confirme
-                  no WhatsApp do cliente — sem pré-pagamento obrigatório.
-                </p>
-              </div>
-              {appointments.length === 0 ? (
-                <div className={vt.card}>
-                  <p className="text-[14px] text-zinc-600">
-                    Nenhum agendamento recente. Quando um cliente confirmar horário na
-                    loja, o registro aparece aqui.
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-zinc-700">
+                    {card.label}
+                  </p>
+                  <p className="text-[14px] font-semibold tabular-nums text-zinc-950">
+                    {card.value}
                   </p>
                 </div>
-              ) : (
-                <ul className="space-y-3">
-                  {appointments.slice(0, 12).map((appt) => {
-                    const lista = appt.services
-                      .map((s) => (s.qty > 1 ? `${s.qty}× ${s.nome}` : s.nome))
-                      .join(", ");
-                    return (
-                      <li key={appt.id} className={vt.card}>
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-[15px] font-semibold text-zinc-900">
-                              {appt.customerName}
-                            </p>
-                            <p className="mt-0.5 text-[13px] text-zinc-500">
-                              {appt.dateLabel} às {appt.timeSlot}
-                              {" · "}
-                              <span className="tabular-nums">
-                                {appt.customerWhatsapp}
-                              </span>
-                            </p>
-                            <p className="mt-2 text-[13px] text-zinc-700">{lista}</p>
-                          </div>
-                          <div className="flex flex-col items-end gap-2">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-700">
-                              Aguardando
-                            </p>
-                            <p className="text-[14px] font-semibold tabular-nums text-zinc-900">
-                              {new Intl.NumberFormat("pt-BR", {
-                                style: "currency",
-                                currency: "BRL",
-                              }).format(appt.total)}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openRecompraWhatsApp({
-                                  name: appt.customerName,
-                                  whatsapp: appt.customerWhatsapp,
-                                })
-                              }
-                              className={vt.btnGhost}
-                            >
-                              Confirmar no WhatsApp
-                            </button>
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
+              ))}
+              {logoutBtn}
+            </div>
+          </aside>
+
+          <main className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-0 lg:pb-6">
+            <div className="mb-4 space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 lg:hidden">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="truncate text-[1.25rem] font-semibold text-zinc-950">
+                    {site.nome_empresa}
+                  </h1>
+                  <p className="mt-0.5 text-[12px] font-medium text-zinc-800">
+                    {publicLabel} · {planLabel}
+                  </p>
+                </div>
+                <a
+                  href={siteUrl}
+                  target={isActive ? "_blank" : undefined}
+                  rel={isActive ? "noreferrer" : undefined}
+                  className="inline-flex h-10 items-center rounded-full bg-zinc-950 px-3 text-[12px] font-semibold text-white"
+                >
+                  Ver Loja ↗
+                </a>
+              </div>
+              <button
+                type="button"
+                disabled={lojaToggleBusy}
+                onClick={() => void toggleLojaAberta(!lojaAberta)}
+                className={`inline-flex w-full items-center justify-center rounded-2xl px-3 py-3 text-[14px] font-semibold text-white ${
+                  lojaAberta ? "bg-emerald-600" : "bg-red-600"
+                }`}
+              >
+                {lojaAberta ? "🟢 Loja Aberta" : "🔴 Loja Fechada"}
+              </button>
+            </div>
+
+            {sites.length > 1 ? (
+              <div className="mb-4 overflow-x-auto">
+                <div className="inline-flex min-w-max gap-2">
+                  {sites.map((sItem) => (
+                    <button
+                      key={sItem.id}
+                      type="button"
+                      onClick={() => setSite(sItem)}
+                      className={`h-9 whitespace-nowrap rounded-full px-3 text-xs font-semibold ${
+                        sItem.id === site.id
+                          ? "bg-zinc-950 text-white"
+                          : "border border-zinc-300 bg-white text-zinc-950"
+                      }`}
+                    >
+                      {sItem.nome_empresa}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {!isActive && (
+              <div className={`${vt.card} mb-6 border-amber-200/80`}>
+                <p className="text-[13px] font-medium text-amber-800">Domínio oficial</p>
+                <h3 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950">
+                  Prévia pronta — ative o domínio .com.br
+                </h3>
+                <button
+                  type="button"
+                  disabled={stripeLoading}
+                  onClick={() => void startStripeCheckout()}
+                  className={`mt-4 ${vt.btnDark}`}
+                >
+                  {stripeLoading ? (
+                    <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+                  ) : null}
+                  Ativar domínio oficial
+                </button>
+                {stripeError && (
+                  <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                    {stripeError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {dashTab === "operacao" ? (
+          <div className="space-y-6">
+            <PedidosEntregaPanel
+              siteId={site.id}
+              storeName={site.nome_empresa}
+              storePhone={String(content.whatsapp || site.whatsapp || "").trim()}
+              appointments={appointments}
+              onStatsChange={setOrderStats}
+              onConfirmAppointmentWa={(appt) =>
+                openRecompraWhatsApp({
+                  name: appt.customerName,
+                  whatsapp: appt.customerWhatsapp,
+                })
+              }
+            />
+            {!isLoja ? (
+              <div className={vt.card}>
+                <p className="text-[14px] font-medium text-zinc-800">
+                  Dica: no modo Site Catálogo a esteira de delivery fica limitada —
+                  agenda (aba 4) e recompra no WhatsApp continuam ativas.
+                </p>
+              </div>
+            ) : null}
 
             <section className="space-y-4">
               <div>
@@ -1414,7 +1311,7 @@ export function PainelGerenciarClient() {
           </div>
         ) : null}
 
-        {dashTab === "pagamentos" ? (
+        {dashTab === "pix" ? (
           <div className="space-y-6">
             {isLoja && content && site ? (
               <div className={vt.card}>
@@ -1591,8 +1488,13 @@ export function PainelGerenciarClient() {
               </div>
             )}
 
+          </div>
+        ) : null}
+
+        {dashTab === "entrega" ? (
+          <div className="space-y-6">
             <div className="flex flex-wrap gap-2">
-              {ACTION_TILES.filter((t) => t.id === "pix" || t.id === "local").map(
+              {ACTION_TILES.filter((t) => t.id === "local").map(
                 (item) => {
                   const Icon = item.icon;
                   return (
@@ -1704,6 +1606,21 @@ export function PainelGerenciarClient() {
 
         {dashTab === "marketing" ? (
           <div className="space-y-6">
+            <section className={vt.card}>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-700">
+                Lucro Salvo dos Apps (~{APP_FEE_PCT}%)
+              </p>
+              <p className="mt-2 text-[1.75rem] font-semibold tabular-nums text-zinc-950">
+                {new Intl.NumberFormat("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                }).format((orderStats.faturamentoMes || 0) * (APP_FEE_PCT / 100))}
+              </p>
+              <p className="mt-1 text-[13px] font-medium text-zinc-800">
+                Estimativa do mês vs comissão típica dos Apps de Entrega
+                Tradicionais.
+              </p>
+            </section>
             <section className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 px-5 py-4 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] backdrop-blur-sm sm:px-6">
               <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
                 Sua loja no Google (SEO Grátis)
@@ -1803,7 +1720,12 @@ export function PainelGerenciarClient() {
               </div>
             ) : null}
 
-            <section className={vt.card}>
+                      </div>
+        ) : null}
+
+        {dashTab === "assinatura" ? (
+          <div className="space-y-6">
+<section className={vt.card}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h2 className={`flex items-center gap-2 ${vt.sectionTitle}`}>
@@ -1880,7 +1802,33 @@ export function PainelGerenciarClient() {
           </div>
         ) : null}
       </main>
+        </div>
 
+        <nav
+          aria-label="Menu inferior"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
+        >
+          <div className="mx-auto grid max-w-lg grid-cols-6 gap-0.5">
+            {PAINEL_TABS.map((t) => {
+              const Icon = t.icon;
+              const active = dashTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setDashTab(t.id)}
+                  className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[9px] font-semibold opacity-100 ${
+                    active ? "bg-zinc-950 text-white" : "text-zinc-950"
+                  }`}
+                >
+                  <Icon className="size-4" strokeWidth={1.75} aria-hidden />
+                  {t.short}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
 
       <PersonalizarVisual
         site={site}
