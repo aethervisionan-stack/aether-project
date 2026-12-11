@@ -10,6 +10,9 @@ export type ViaCepResult = {
   erro?: boolean;
 };
 
+/** Alias used by the clean create wizard. */
+export type ViaCepAddress = ViaCepResult;
+
 export function digitsOnlyCep(value: string): string {
   return String(value || "").replace(/\D+/g, "").slice(0, 8);
 }
@@ -45,9 +48,35 @@ export async function fetchViaCep(
     logradouro: String(data.logradouro || "").trim(),
     bairro: String(data.bairro || "").trim(),
     localidade: String(data.localidade || "").trim(),
-    uf: String(data.uf || "").trim().toUpperCase(),
+    uf: String(data.uf || "")
+      .trim()
+      .toUpperCase(),
     complemento: String(data.complemento || "").trim() || undefined,
   };
+}
+
+/** Wizard-friendly alias with a short timeout. */
+export async function lookupViaCep(
+  cepRaw: string,
+): Promise<ViaCepAddress | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    return await fetchViaCep(cepRaw, controller.signal);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function formatCidadeUf(localidade: string, uf: string): string {
+  const city = String(localidade || "").trim();
+  const state = String(uf || "")
+    .trim()
+    .toUpperCase();
+  if (city && state) return `${city}, ${state}`;
+  return city || state;
 }
 
 export type PickupAddressParts = {

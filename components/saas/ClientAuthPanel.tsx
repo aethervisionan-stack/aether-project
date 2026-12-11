@@ -337,10 +337,10 @@ export function ClientAuthPanel({
               type="button"
               disabled={loading}
               onClick={() => void google()}
-              className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-full border-2 border-zinc-300 bg-white px-5 text-[15px] font-semibold text-zinc-950 shadow-sm transition hover:border-zinc-900 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-full bg-zinc-950 px-5 text-[15px] font-semibold text-white shadow-sm transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
-                <Loader2 className="size-4 animate-spin text-zinc-900" strokeWidth={1.5} />
+                <Loader2 className="size-4 animate-spin text-white" strokeWidth={1.5} />
               ) : (
                 <svg
                   className="size-5 shrink-0"

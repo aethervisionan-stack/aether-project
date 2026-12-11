@@ -1159,19 +1159,19 @@ export function AfiliadosClient() {
   function criarLojaExpressParaCliente() {
     if (!payload?.afiliado?.codigo) return;
     persistAfiliadoRefClient(payload.afiliado.codigo);
-    window.location.href = `/criar-loja?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=express`;
+    window.location.href = `/criar-loja?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
   }
 
   function abrirPreviaDetalhada() {
     if (!payload?.afiliado?.codigo) return;
     persistAfiliadoRefClient(payload.afiliado.codigo);
-    window.location.href = `/criar-loja?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=personalizada`;
+    window.location.href = `/criar-loja?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
   }
 
   const detalhadaLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
     const origin = resolveClientAppOrigin();
-    return `${origin}/criar-loja?ref=${encodeURIComponent(payload.afiliado.codigo)}&modo=personalizada`;
+    return `${origin}/criar-loja?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
   }, [payload?.afiliado?.codigo]);
 
   const whatsappModosScript = useMemo(() => {
@@ -1180,7 +1180,7 @@ export function AfiliadosClient() {
     const linkRapida = referralLink || `${origin}/?ref=${codigo}`;
     const linkDetalhada =
       detalhadaLink ||
-      `${origin}/criar-loja?ref=${codigo}&modo=personalizada`;
+      `${origin}/criar-loja?ref=${codigo}`;
     const nome = lojaNomeTrim || "sua loja";
     const cidade = previaCidade.trim() || "sua cidade";
     return `${buildWhatsAppPreviaMsg({

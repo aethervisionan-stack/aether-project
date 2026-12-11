@@ -48,6 +48,7 @@ import {
   resolveDemoNicheForPrevia,
   resolvePreviaDemoMedia,
 } from "@/lib/saas/previa-demo-media";
+import { makePreviaSlug, STATUS_PREVIA } from "@/lib/saas/previas";
 import { isStorefrontSlugAvailable } from "@/lib/saas/store-seo";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
@@ -78,6 +79,16 @@ export async function POST(request: Request) {
       form.get("tipo_dominio") || form.get("tipoDominio") || "dominio_proprio",
     );
     const descricao = String(form.get("descricao") || "").trim();
+    const makePrevia =
+      String(form.get("make_previa") || form.get("as_previa") || "")
+        .trim()
+        .toLowerCase() === "1" ||
+      String(form.get("make_previa") || form.get("as_previa") || "")
+        .trim()
+        .toLowerCase() === "true";
+    const previaSlug = makePrevia
+      ? makePreviaSlug(nomeEmpresa || dominioBase || "loja")
+      : "";
 
     const objetivoRaw = String(form.get("objetivo") || "orcamentos").trim();
     const arquiteturaRaw = String(
@@ -657,6 +668,12 @@ export async function POST(request: Request) {
           conteudo.layout_tipo === "ifood-express"
             ? ""
             : conteudo.layout_tipo,
+        ...(makePrevia && previaSlug
+          ? {
+              is_previa: true,
+              previa_slug: previaSlug,
+            }
+          : {}),
       };
     }
 
@@ -721,7 +738,7 @@ export async function POST(request: Request) {
       estilo,
       conteudo_json: conteudoOwned,
       imagens_urls: imagensUrls,
-      status_pagamento: "pendente",
+      status_pagamento: makePrevia ? STATUS_PREVIA : "pendente",
       delivery_mode: conteudoOwned.delivery_mode || null,
       own_delivery_fee_type: conteudoOwned.own_delivery_fee_type || "fixed",
       own_delivery_fixed_fee: conteudoOwned.own_delivery_fixed_fee || 0,
@@ -807,6 +824,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       id: data.id,
       linked: Boolean(owner_id),
+      ...(makePrevia && previaSlug ? { previaSlug } : {}),
     });
   } catch (err) {
     const message =
