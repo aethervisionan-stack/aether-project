@@ -1159,20 +1159,37 @@ export function AfiliadosClient() {
   function criarLojaExpressParaCliente() {
     if (!payload?.afiliado?.codigo) return;
     persistAfiliadoRefClient(payload.afiliado.codigo);
-    window.location.href = `/criar-loja?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
+    window.location.href = `/criar-loja?${partnerCreateQuery()}`;
   }
 
   function abrirPreviaDetalhada() {
     if (!payload?.afiliado?.codigo) return;
     persistAfiliadoRefClient(payload.afiliado.codigo);
-    window.location.href = `/criar-loja?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
+    window.location.href = `/criar-loja?${partnerCreateQuery()}`;
+  }
+
+  function partnerCreateQuery() {
+    const codigo = payload?.afiliado?.codigo || "";
+    const qs = new URLSearchParams();
+    if (codigo) qs.set("ref", codigo);
+    qs.set("plano", affiliatePricing.domainType === "paid" ? "2" : "1");
+    qs.set("setup", String(affiliatePricing.setupFee));
+    return qs.toString();
   }
 
   const detalhadaLink = useMemo(() => {
     if (!payload?.afiliado?.codigo) return "";
     const origin = resolveClientAppOrigin();
-    return `${origin}/criar-loja?ref=${encodeURIComponent(payload.afiliado.codigo)}`;
-  }, [payload?.afiliado?.codigo]);
+    const qs = new URLSearchParams();
+    qs.set("ref", payload.afiliado.codigo);
+    qs.set("plano", affiliatePricing.domainType === "paid" ? "2" : "1");
+    qs.set("setup", String(affiliatePricing.setupFee));
+    return `${origin}/criar-loja?${qs.toString()}`;
+  }, [
+    payload?.afiliado?.codigo,
+    affiliatePricing.domainType,
+    affiliatePricing.setupFee,
+  ]);
 
   const whatsappModosScript = useMemo(() => {
     const codigo = payload?.afiliado?.codigo || "CODIGO";

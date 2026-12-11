@@ -4,6 +4,7 @@ import {
   PRECO_MENSAL_CENTAVOS,
   TRIAL_PERIOD_DAYS,
   affiliateSetupProfitCentavos,
+  isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
   parseAffiliateDomainType,
   resolveAffiliateCustomPricing,
@@ -83,9 +84,9 @@ export async function POST(request: Request) {
       site.conteudo_json as Partial<ConteudoSite>,
       {},
     );
-    const afiliadoRef = normalizeAfiliadoCodigo(
-      body.afiliado_ref || conteudo.afiliado_ref || "",
-    );
+    const afiliadoRef = isAfiliadoCodigoAtivo(conteudo.afiliado_ref)
+      ? normalizeAfiliadoCodigo(conteudo.afiliado_ref)
+      : "";
 
     const domainTypeRaw =
       body.domainType ||
@@ -95,10 +96,7 @@ export async function POST(request: Request) {
       conteudo.tipo_dominio ||
       inferTipoDominioFromFqdn(String(site.dominio || ""));
 
-    const setupRaw =
-      body.setupFee ??
-      body.setup_fee ??
-      (conteudo.setup_fee >= 0 ? conteudo.setup_fee : undefined);
+    const setupRaw = afiliadoRef ? conteudo.setup_fee : undefined;
 
     // Direct lojista (no affiliate): lock official tabela cheia R$300 / R$400.
     // Partner /parceiros path keeps adjustable implant via setupFee.

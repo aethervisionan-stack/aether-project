@@ -755,7 +755,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
       >
         <div className="mx-auto flex w-full max-w-6xl justify-center">
           <Link
-            href="/#criar"
+            href="/criar-loja"
             className="inline-flex h-12 w-full max-w-xl items-center justify-center gap-2 rounded-full bg-[#18181B] px-5 text-[14px] font-semibold text-white transition hover:bg-black sm:text-[15px]"
           >
             Criar minha loja oficial agora
@@ -937,7 +937,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
               </p>
               {!isService ? (
                 <Link
-                  href="/#criar"
+                  href="/criar-loja"
                   className="mt-2 flex h-11 w-full items-center justify-center rounded-xl border border-zinc-200 text-[13px] font-semibold text-zinc-800"
                 >
                   Criar minha loja oficial agora

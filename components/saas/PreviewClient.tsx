@@ -17,8 +17,7 @@ import { PreviaStickyCtaBar } from "@/components/saas/PreviaStickyCtaBar";
 import {
   formatBRLFromCentavos,
   isAfiliadoCodigoAtivo,
-  pricingForAfiliadoRef,
-  readAfiliadoRefClient,
+  normalizeAfiliadoCodigo,
   resolveAffiliateCustomPricing,
   resolveOfficialDirectPricing,
   tipoDominioToDomainType,
@@ -314,18 +313,19 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     };
   }, [search, authUser, router, site.dominio]);
 
+  const refFromQuery = normalizeAfiliadoCodigo(
+    search.get("ref") || search.get("afiliado") || "",
+  );
+  const refFromSite = normalizeAfiliadoCodigo(site.conteudo_json?.afiliado_ref);
   const afiliadoRefAtivo =
-    site.conteudo_json?.afiliado_ref || readAfiliadoRefClient();
+    (isAfiliadoCodigoAtivo(refFromQuery) && refFromQuery) ||
+    (isAfiliadoCodigoAtivo(refFromSite) && refFromSite) ||
+    "";
   const hasAfiliadoRef = isAfiliadoCodigoAtivo(afiliadoRefAtivo);
   const tipoDominioAtivo: TipoDominio =
     liveContent.tipo_dominio ||
     tipoDominio ||
     inferTipoDominioFromFqdn(site.dominio);
-  const pricing = pricingForAfiliadoRef(
-    afiliadoRefAtivo,
-    0,
-    tipoDominioAtivo,
-  );
   const domainTypeForPricing =
     liveContent.domain_type || tipoDominioToDomainType(tipoDominioAtivo);
   // Direct lojista: lock tabela cheia R$300 / R$400. Partner path keeps adjustable implant.
@@ -337,8 +337,11 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
     : resolveOfficialDirectPricing({
         domainType: domainTypeForPricing,
       });
-  const priceBarLabel = `Hoje só a criação (${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}) · ${formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}/mês após 30 dias · Google da sua cidade (Grátis) · 0% comissão`;
-  const ctaPriceLabel = `🚀 Publicar Loja Oficial (hoje ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)} · R$ 70/mês após 30 dias)`;
+  const setupLabel = formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
+  const monthlyLabel = formatBRLFromCentavos(affiliatePricing.monthlyCentavos);
+  const partnerNote = hasAfiliadoRef ? " · Condição promocional do parceiro" : "";
+  const priceBarLabel = `Hoje só a criação (${setupLabel}) · ${monthlyLabel}/mês após 30 dias · Google da sua cidade (Grátis) · 0% comissão${partnerNote}`;
+  const ctaPriceLabel = `🚀 Publicar Loja Oficial (hoje ${setupLabel} · R$ 70/mês após 30 dias)`;
 
   async function startStripeCheckout() {
     if (!termsAccepted) {
@@ -785,8 +788,8 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         open={checkoutOpen}
         siteId={site.id}
         dominio={site.dominio}
-        ativacaoLabel={pricing.bannerHtmlParts.preco}
-        ativacaoDetalhe={pricing.bannerHtmlParts.detalhe}
+        ativacaoLabel={setupLabel}
+        ativacaoDetalhe={`${monthlyLabel}/mês após 30 dias${partnerNote}`}
         onClose={() => setCheckoutOpen(false)}
         onPublished={(payload) => {
           const code = payload?.codigo_acesso;

@@ -35,7 +35,9 @@ import {
 import {
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
-  pricingForAfiliadoRef,
+  resolveAffiliateCustomPricing,
+  resolveOfficialDirectPricing,
+  tipoDominioToDomainType,
 } from "@/lib/saas/afiliados";
 import {
   isReservedPlatformSubdomain,
@@ -712,7 +714,19 @@ export async function POST(request: Request) {
       }
     }
     const dominio = resolveDominioFqdn(storeSlug, tipoDominio);
-    const pricing = pricingForAfiliadoRef(afiliadoRef, 0, tipoDominio);
+    const domainType = tipoDominioToDomainType(tipoDominio);
+    const setupFromForm = String(
+      form.get("setup_fee") || form.get("setupFee") || form.get("setup") || "",
+    ).trim();
+    const afiliadoAtivoEarly = isAfiliadoCodigoAtivo(afiliadoRef);
+    // Direct: always landing tabela cheia R$300 / R$400.
+    // Affiliate link: the setup the partner put on the link (floor 0 or 50, cap 1000).
+    const pricing = afiliadoAtivoEarly
+      ? resolveAffiliateCustomPricing({
+          domainType,
+          setupFee: setupFromForm || undefined,
+        })
+      : resolveOfficialDirectPricing({ domainType });
 
     // Auto-link to Supabase Auth user when already logged in (no “Salvar acesso” needed).
     const authUser = authUserEarly;
@@ -729,10 +743,16 @@ export async function POST(request: Request) {
         ...(owner_id
           ? { owner_id, owner_email, owner_phone }
           : {}),
+        setup_fee: pricing.setupFee,
+        domain_type: pricing.domainType,
+        custom_monthly_price: pricing.customMonthlyPrice,
+        first_month_price: pricing.firstMonthPrice,
         ...(afiliadoAtivo
           ? {
               afiliado_ref: afiliadoRef,
-              comissao_afiliado_centavos: pricing.comissaoCentavos,
+              comissao_afiliado_centavos: Math.round(
+                pricing.affiliateSetupProfit * 100,
+              ),
               comissao_status: "pendente" as const,
             }
           : {}),
@@ -750,6 +770,10 @@ export async function POST(request: Request) {
       conteudo_json: conteudoOwned,
       imagens_urls: imagensUrls,
       status_pagamento: makePrevia ? STATUS_PREVIA : "pendente",
+      setup_fee: pricing.setupFee,
+      domain_type: pricing.domainType,
+      custom_monthly_price: pricing.customMonthlyPrice,
+      first_month_price: pricing.firstMonthPrice,
       delivery_mode: conteudoOwned.delivery_mode || null,
       own_delivery_fee_type: conteudoOwned.own_delivery_fee_type || "fixed",
       own_delivery_fixed_fee: conteudoOwned.own_delivery_fixed_fee || 0,

@@ -36,7 +36,13 @@ import {
   lookupViaCep,
   maskCep,
 } from "@/lib/saas/viacep";
-import { readAfiliadoRefClient } from "@/lib/saas/afiliados";
+import {
+  formatBRLFromCentavos,
+  isAfiliadoCodigoAtivo,
+  PRECO_MENSAL_CENTAVOS,
+  resolveAffiliateCustomPricing,
+  resolveOfficialDirectPricing,
+} from "@/lib/saas/afiliados";
 
 const DRAFT_KEY = "myn-create-wizard-v1";
 
@@ -125,8 +131,20 @@ export function CleanCreateWizard() {
   const router = useRouter();
   const search = useSearchParams();
   const plano = String(search.get("plano") || "").trim();
-  const ref =
-    String(search.get("ref") || "").trim() || readAfiliadoRefClient() || "";
+  const ref = String(search.get("ref") || "").trim();
+  const setupFromLink = String(
+    search.get("setup") || search.get("setup_fee") || "",
+  ).trim();
+  const hasPartner = isAfiliadoCodigoAtivo(ref);
+  const domainType = plano === "2" ? "paid" : "free";
+  const activationPricing = hasPartner
+    ? resolveAffiliateCustomPricing({
+        domainType,
+        setupFee: setupFromLink || undefined,
+      })
+    : resolveOfficialDirectPricing({ domainType });
+  const monthlyLabel = formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS);
+  const setupLabel = formatBRLFromCentavos(activationPricing.setupFeeCentavos);
   const initialModo = String(search.get("modo") || "")
     .trim()
     .toLowerCase();
@@ -447,6 +465,9 @@ export function CleanCreateWizard() {
       form.set("background_theme", bgThemeId);
       form.set("background_url", bgUrl);
       if (ref) form.set("afiliado_ref", ref);
+      if (hasPartner) {
+        form.set("setup_fee", String(activationPricing.setupFee));
+      }
       if (!draft.onlyCity && draft.rua.trim()) {
         form.set(
           "enderecoSugestao",
@@ -547,6 +568,62 @@ export function CleanCreateWizard() {
           Rápido, limpo e sem formulário eterno — no estilo das melhores
           experiências de cadastro.
         </p>
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {(
+            [
+              ["1", "free", "Plano 1 · Subdomínio M Y N"],
+              ["2", "paid", "Plano 2 · Domínio .com.br"],
+            ] as const
+          ).map(([id, domain, label]) => {
+            const quote = hasPartner
+              ? resolveAffiliateCustomPricing({
+                  domainType: domain,
+                  setupFee: setupFromLink || undefined,
+                })
+              : resolveOfficialDirectPricing({ domainType: domain });
+            const active = (plano === "2" ? "2" : "1") === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(search.toString());
+                  next.set("plano", id);
+                  router.replace(`/criar-loja?${next.toString()}`);
+                }}
+                className={`rounded-2xl border px-4 py-3 text-left transition ${
+                  active
+                    ? "border-zinc-950 bg-zinc-950 text-white"
+                    : "border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400"
+                }`}
+              >
+                <span className="block text-[12px] font-semibold">{label}</span>
+                <span className="mt-1 block text-[18px] font-semibold tracking-tight">
+                  {formatBRLFromCentavos(quote.setupFeeCentavos)}
+                  <span className="text-[12px] font-medium opacity-80">
+                    {" "}
+                    na ativação
+                  </span>
+                </span>
+                <span
+                  className={`mt-0.5 block text-[12px] ${active ? "text-zinc-300" : "text-zinc-500"}`}
+                >
+                  {monthlyLabel}/mês após 30 dias
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {hasPartner ? (
+          <p className="mt-3 inline-flex rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-[11px] font-medium text-zinc-600">
+            Condição promocional do parceiro
+            {setupFromLink
+              ? ` · ativação ${setupLabel}`
+              : plano === "2"
+                ? " · piso do domínio próprio"
+                : " · condição do subdomínio"}
+          </p>
+        ) : null}
 
         <div className="mt-6">
           <div className="flex items-center justify-between text-[12px] font-semibold text-zinc-700">

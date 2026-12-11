@@ -42,7 +42,6 @@ import {
   isAfiliadoCodigoAtivo,
   normalizeAfiliadoCodigo,
   persistAfiliadoRefClient,
-  readAfiliadoRefClient,
   resolveAffiliateCustomPricing,
   resolveOfficialDirectPricing,
   tipoDominioToDomainType,
@@ -254,21 +253,18 @@ export function PreviaPublicClient({
   const refFromQuery = normalizeAfiliadoCodigo(
     search.get("ref") || search.get("afiliado") || "",
   );
-  const [clientAfiliadoRef, setClientAfiliadoRef] = useState("");
-
   useEffect(() => {
     const codigo =
       (isAfiliadoCodigoAtivo(refFromQuery) && refFromQuery) ||
       (isAfiliadoCodigoAtivo(refFromSite) && refFromSite) ||
       "";
     if (codigo) persistAfiliadoRefClient(codigo);
-    setClientAfiliadoRef(readAfiliadoRefClient());
   }, [refFromQuery, refFromSite]);
 
   const afiliadoRef =
     (isAfiliadoCodigoAtivo(refFromQuery) && refFromQuery) ||
     (isAfiliadoCodigoAtivo(refFromSite) && refFromSite) ||
-    clientAfiliadoRef;
+    "";
   const hasAfiliadoRef = isAfiliadoCodigoAtivo(afiliadoRef);
 
   const affiliatePricing = useMemo(() => {
@@ -294,7 +290,9 @@ export function PreviaPublicClient({
     const setup = hasAfiliadoRef
       ? formatAffiliateActivationPriceLabel(affiliatePricing)
       : formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
-    return `Hoje só a criação (${setup}) · ${mensal}/mês após 30 dias · Google da sua cidade (Grátis) · 0% comissão`;
+    return `Hoje só a criação (${setup}) · ${mensal}/mês após 30 dias · Google da sua cidade (Grátis) · 0% comissão${
+      hasAfiliadoRef ? " · Condição promocional do parceiro" : ""
+    }`;
   }, [affiliatePricing, hasAfiliadoRef]);
 
   const ctaPriceLabel = useMemo(() => {

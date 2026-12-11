@@ -177,7 +177,7 @@ export function VitrineShellHeader({
               Área do Parceiro
             </Link>
             <Link
-              href="/criar"
+              href="/criar-loja"
               className={`${vt.btnBlackGlass} h-9 px-3.5 text-[13px]`}
             >
               Criar minha loja
@@ -236,7 +236,7 @@ export function VitrineShellHeader({
                 Área do Parceiro
               </Link>
               <Link
-                href="/criar"
+                href="/criar-loja"
                 onClick={() => setMobileOpen(false)}
                 className={`${vt.btnBlackGlass} mt-1 h-11 w-full text-[14px]`}
               >
@@ -314,7 +314,7 @@ export function VitrineShellHeader({
             })}
           </nav>
           <Link
-            href="/criar"
+            href="/criar-loja"
             className={
               dark
                 ? `${vt.btnBlackGlass} hidden h-9 px-3.5 text-[13px] sm:inline-flex`
@@ -428,7 +428,7 @@ export function VitrineShellFooter({
                 Área do Parceiro
               </Link>
               <Link
-                href="/criar"
+                href="/criar-loja"
                 className={`text-[13px] font-semibold transition ${
                   dark
                     ? "text-white/85 hover:text-white"
