@@ -327,7 +327,7 @@ export function slugId(prefix: string, nome: string, index: number): string {
 
 export function normalizeCatalogo(
   raw: unknown,
-  fallbacks?: { nomeEmpresa?: string },
+  fallbacks?: { nomeEmpresa?: string; max?: number },
 ): CatalogoProduto[] {
   if (!Array.isArray(raw) || raw.length === 0) {
     const brand = fallbacks?.nomeEmpresa || "da casa";
@@ -383,7 +383,7 @@ export function normalizeCatalogo(
     ];
   }
 
-  return raw.slice(0, 12).map((item, index) => {
+  return raw.slice(0, Math.max(1, fallbacks?.max ?? 12)).map((item, index) => {
     const row = (item || {}) as Record<string, unknown>;
     const nome = String(row.nome || `Item ${index + 1}`);
     const photoUrl = String(

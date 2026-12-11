@@ -1420,6 +1420,7 @@ export type BuildPreviaCatalogItem = {
   descricao?: string;
   photoUrl?: string;
   imagemUrl?: string;
+  adicionais?: { nome: string; preco: number }[];
 };
 
 export type BuildPreviaInput = {
@@ -1490,6 +1491,15 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       categoria: String(item.categoria || "Cardápio").trim() || "Cardápio",
       descricao: String(item.descricao || "").trim(),
       photoUrl: String(item.photoUrl || item.imagemUrl || "").trim(),
+      adicionais: Array.isArray(item.adicionais)
+        ? item.adicionais
+            .map((addon) => ({
+              nome: String(addon?.nome || "").trim(),
+              preco: Number(addon?.preco) || 0,
+            }))
+            .filter((addon) => addon.nome)
+            .slice(0, 8)
+        : [],
     }))
     .filter((item) => item.nome.length > 0);
   const sourceCatalog =
@@ -1502,11 +1512,13 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
             categoria: item.categoria,
             descricao: item.descricao,
             photoUrl: item.photoUrl,
+            adicionais: [],
           }))
         : (nicho.catalogo || []).map((item) => ({
             ...item,
             descricao: item.descricao || "",
             photoUrl: "",
+            adicionais: [],
           }));
 
   const usedPhotos = new Set<string>();
@@ -1530,6 +1542,15 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
       imagemUrl: photoUrl,
       photoUrl,
       destaque: i === 0,
+      ...(item.adicionais?.length
+        ? {
+            adicionais: item.adicionais.map((addon, addonIndex) => ({
+              id: `previa-addon-${i + 1}-${addonIndex + 1}`,
+              nome: addon.nome,
+              preco: addon.preco,
+            })),
+          }
+        : {}),
     };
   });
 

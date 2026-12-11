@@ -127,6 +127,15 @@ export async function POST(request: Request) {
       hero_photo_url?: string;
       bannerUrl?: string;
       banner_url?: string;
+      catalogo?: {
+        nome?: string;
+        preco?: number;
+        categoria?: string;
+        descricao?: string;
+        photoUrl?: string;
+        imagemUrl?: string;
+        adicionais?: { nome?: string; preco?: number }[];
+      }[];
     };
 
     const nomeEmpresa = String(body.nomeEmpresa || body.nome || "").trim();
@@ -160,6 +169,28 @@ export async function POST(request: Request) {
         body.hero_photo_url ||
         body.bannerUrl ||
         body.banner_url,
+      catalogoOverride: Array.isArray(body.catalogo)
+        ? body.catalogo
+            .map((item) => ({
+              nome: String(item?.nome || "").trim(),
+              preco: Number(item?.preco) || 0,
+              categoria: String(item?.categoria || "").trim(),
+              descricao: String(item?.descricao || "").trim(),
+              photoUrl: String(item?.photoUrl || item?.imagemUrl || "").trim(),
+              imagemUrl: String(item?.imagemUrl || item?.photoUrl || "").trim(),
+              adicionais: Array.isArray(item?.adicionais)
+                ? item.adicionais
+                    .map((addon) => ({
+                      nome: String(addon?.nome || "").trim(),
+                      preco: Number(addon?.preco) || 0,
+                    }))
+                    .filter((addon) => addon.nome)
+                    .slice(0, 8)
+                : [],
+            }))
+            .filter((item) => item.nome)
+            .slice(0, 80)
+        : undefined,
     });
 
     return NextResponse.json({

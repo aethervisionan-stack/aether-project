@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
+import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
   OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS,
@@ -33,8 +34,10 @@ import {
   normalizeCatalogo,
   parsePriceInput,
   slugId,
+  type CatalogAddon,
   type CatalogoProduto,
 } from "@/lib/saas/commerce";
+import { catalogoFromImport } from "@/lib/saas/cardapio-importado";
 import {
   getBackgroundTheme,
   normalizeTextoNitidez,
@@ -88,6 +91,7 @@ type DraftItem = {
   pausado: boolean;
   photoUrl: string;
   photoFile?: File | null;
+  adicionais?: CatalogAddon[];
 };
 
 function maskWhatsapp(raw: string): string {
@@ -119,6 +123,7 @@ function catalogToDrafts(catalog: CatalogoProduto[]): DraftItem[] {
     pausado: Boolean(item.pausado),
     photoUrl: String(item.photoUrl || item.imagemUrl || "").trim(),
     photoFile: null,
+    adicionais: item.adicionais,
   }));
 }
 
@@ -138,6 +143,7 @@ function draftsToCatalog(drafts: DraftItem[]): CatalogoProduto[] {
         destaque: d.destaque,
         ...(d.destaque ? { badge: "Mais Pedido" } : {}),
         ...(photo ? { photoUrl: photo, imagemUrl: photo } : {}),
+        ...(d.adicionais?.length ? { adicionais: d.adicionais } : {}),
         ...(precoDe > 0 ? { precoDe } : {}),
         ...(Number.isFinite(duracaoMin) && duracaoMin > 0
           ? { duracaoMin }
@@ -1135,6 +1141,37 @@ export function TestDriveEditor({
 
               {tab === "cardapio" ? (
                 <section className="space-y-4">
+                  <ImportarCardapioButton
+                    nicho={nicho}
+                    prominent={false}
+                    label="📸 Importar Cardápio (Foto / Print / PDF)"
+                    onImported={(menu) => {
+                      const added = catalogoFromImport(menu);
+                      const drafts = catalogToDrafts(added);
+                      const nextItems = [...items, ...drafts];
+                      const nextCats = Array.from(
+                        new Set([
+                          ...categoriasOrdem,
+                          ...added.map((item) => item.categoria || "Geral"),
+                        ]),
+                      );
+                      setItems(nextItems);
+                      setCategoriasOrdem(nextCats);
+                      if (menu.nomeLoja && !nome.trim()) setNome(menu.nomeLoja);
+                      emitLive({
+                        content: {
+                          catalogo: draftsToCatalog(nextItems),
+                          categoriasOrdem: nextCats,
+                        },
+                        site: menu.nomeLoja && !nome.trim()
+                          ? { nome_empresa: menu.nomeLoja }
+                          : undefined,
+                      });
+                      setToast(
+                        `${added.length} itens importados para o cardápio.`,
+                      );
+                    }}
+                  />
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <h3 className="text-[13px] font-semibold text-zinc-900">

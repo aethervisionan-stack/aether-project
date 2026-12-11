@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   draftsToCatalog,
   IFOOD_EXPRESS_COLORS,
+  normalizeCatalogo,
   parseLayoutTipo,
   parseModoPrincipal,
   parseRecursos,
@@ -559,6 +560,23 @@ export async function POST(request: Request) {
             ? conteudo.catalogo
             : [],
     };
+
+    const catalogoImportado =
+      String(form.get("catalogoImportado") || "").trim() === "1";
+    if (
+      catalogoImportado &&
+      modoPrincipal === "loja" &&
+      Array.isArray(catalogoParsed) &&
+      catalogoParsed.length > 0
+    ) {
+      const locked = normalizeCatalogo(catalogoParsed, {
+        nomeEmpresa,
+        max: 80,
+      });
+      if (locked.length > 0) {
+        conteudo = { ...conteudo, catalogo: locked };
+      }
+    }
 
     // Attach uploaded catalog photos only (no AI product images)
     if (modoPrincipal === "loja" && catalogPhotoByIndex.size > 0) {

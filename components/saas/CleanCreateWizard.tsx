@@ -20,6 +20,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
+import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
 import { BackgroundThemeGallery } from "@/components/saas/storefront/BackgroundThemeGallery";
 import { vt } from "@/components/saas/VitrineShell";
 import { getBackgroundTheme } from "@/lib/saas/background-themes";
@@ -30,6 +31,11 @@ import {
   getBrowserAuthUser,
 } from "@/lib/saas/google-edit-auth";
 import { getNichePhotoPack } from "@/lib/saas/niche-photos";
+import {
+  catalogoFromImport,
+  contarItensImportados,
+  type CardapioImportado,
+} from "@/lib/saas/cardapio-importado";
 import { resolvePreviaDemoMedia } from "@/lib/saas/previa-demo-media";
 import {
   formatCidadeUf,
@@ -148,6 +154,7 @@ export function CleanCreateWizard() {
   const initialModo = String(search.get("modo") || "")
     .trim()
     .toLowerCase();
+  const [importedMenu, setImportedMenu] = useState<CardapioImportado | null>(null);
 
   const [draft, setDraft] = useState<Draft>(() => {
     const base = emptyDraft();
@@ -393,13 +400,24 @@ export function CleanCreateWizard() {
       const tipoDominio =
         plano === "2" ? "dominio_proprio" : "subdominio_gratis";
 
-      const catalogoManual = nichePack.items.slice(0, 8).map((item) => ({
-        nome: item.label,
-        descricao: item.descricao,
-        preco: String(item.preco),
-        categoria: item.categoria || "Geral",
-        photoUrl: item.photoUrl,
-      }));
+      const importedRows = importedMenu ? catalogoFromImport(importedMenu) : [];
+      const catalogoManual = importedRows.length
+        ? importedRows.map((item) => ({
+            nome: item.nome,
+            descricao: item.descricao,
+            preco: String(item.preco),
+            categoria: item.categoria,
+            photoUrl: item.photoUrl || item.imagemUrl || "",
+            imagemUrl: item.imagemUrl || "",
+            adicionais: item.adicionais || [],
+          }))
+        : nichePack.items.slice(0, 8).map((item) => ({
+            nome: item.label,
+            descricao: item.descricao,
+            preco: String(item.preco),
+            categoria: item.categoria || "Geral",
+            photoUrl: item.photoUrl,
+          }));
 
       const form = new FormData();
       form.set("nomeEmpresa", draft.nomeEmpresa.trim());
@@ -427,9 +445,11 @@ export function CleanCreateWizard() {
       form.set(
         "categoriasOrdem",
         JSON.stringify(
-          Array.from(
-            new Set(nichePack.items.map((i) => i.categoria || "Geral")),
-          ),
+          importedRows.length
+            ? Array.from(new Set(importedRows.map((item) => item.categoria || "Geral")))
+            : Array.from(
+                new Set(nichePack.items.map((i) => i.categoria || "Geral")),
+              ),
         ),
       );
       form.set("modulos", JSON.stringify(["localizacao"]));
@@ -444,6 +464,7 @@ export function CleanCreateWizard() {
       form.set("own_delivery_fixed_fee", "899");
       form.set("own_delivery_estimated_minutes", "40");
       form.set("catalogoManual", JSON.stringify(catalogoManual));
+      if (importedRows.length) form.set("catalogoImportado", "1");
       form.set(
         "hero_photo_url",
         bannerFile
@@ -669,7 +690,10 @@ export function CleanCreateWizard() {
                       <button
                         key={id}
                         type="button"
-                        onClick={() => patch({ nicho: id, bannerUrl: "" })}
+                        onClick={() => {
+                          setImportedMenu(null);
+                          patch({ nicho: id, bannerUrl: "" });
+                        }}
                         className={`flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition ${
                           selected
                             ? "border-zinc-950 bg-zinc-950 text-white"
@@ -747,6 +771,20 @@ export function CleanCreateWizard() {
                   </button>
                 </div>
               </div>
+              <ImportarCardapioButton
+                nicho={draft.nicho}
+                onImported={(menu) => {
+                  setImportedMenu(menu);
+                  if (menu.nomeLoja && !draft.nomeEmpresa.trim()) {
+                    patch({ nomeEmpresa: menu.nomeLoja });
+                  }
+                }}
+              />
+              {importedMenu ? (
+                <p className="text-[13px] font-medium text-emerald-700">
+                  {contarItensImportados(importedMenu)} itens prontos para a prévia.
+                </p>
+              ) : null}
             </div>
           ) : null}
 
@@ -876,6 +914,11 @@ export function CleanCreateWizard() {
 
           {draft.step === 3 ? (
             <div className="space-y-5">
+              {importedMenu ? (
+                <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-[13px] font-medium text-emerald-800">
+                  A prévia sai com {contarItensImportados(importedMenu)} itens lidos do cardápio.
+                </p>
+              ) : null}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className={labelClass}>Logo (opcional)</p>

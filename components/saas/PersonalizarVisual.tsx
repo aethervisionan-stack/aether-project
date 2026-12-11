@@ -1,6 +1,7 @@
 "use client";
 
 import { CategoryOrganizer } from "@/components/saas/CategoryOrganizer";
+import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
 import { compressImageFile } from "@/lib/saas/compress-image";
 import {
   parsePriceInput,
@@ -9,6 +10,7 @@ import {
   type CatalogoProduto,
   type ManualCatalogDraft,
 } from "@/lib/saas/commerce";
+import { catalogoFromImport } from "@/lib/saas/cardapio-importado";
 import {
   ESTILOS_VISUAIS,
   estiloToArquitetura,
@@ -443,6 +445,7 @@ export function PersonalizarVisual({
         categoria: d.categoria.trim() || "Geral",
         destaque: matched?.destaque ?? i < 2,
         imagemUrl: d.imagemPreviewUrl || matched?.imagemUrl,
+        ...(byName?.adicionais?.length ? { adicionais: byName.adicionais } : {}),
         ...(d.pausado ? { pausado: true } : {}),
       };
     });
@@ -922,6 +925,26 @@ export function PersonalizarVisual({
 
               {tab === "catalogo" && (
                 <div className="space-y-3">
+                  <ImportarCardapioButton
+                    nicho={content.nicho || site.estilo || ""}
+                    prominent={false}
+                    label="📸 Importar Cardápio (Foto / Print / PDF)"
+                    onImported={(menu) => {
+                      const added = catalogoFromImport(menu);
+                      const merged = [...content.catalogo, ...added];
+                      const cats = Array.from(
+                        new Set([
+                          ...(content.categoriasOrdem || []),
+                          ...added.map((item) => item.categoria || "Geral"),
+                        ]),
+                      );
+                      markDirty({ catalogo: merged, categoriasOrdem: cats });
+                      syncOrganizerFromContent(merged, cats);
+                      if (menu.nomeLoja && !site.nome_empresa.trim()) {
+                        onSiteMetaChange?.({ nome_empresa: menu.nomeLoja });
+                      }
+                    }}
+                  />
                   {content.modoPrincipal !== "loja" ? (
                     <p className="rounded-2xl bg-slate-50 px-3 py-2 text-sm text-slate-500">
                       O cardápio fica disponível no modo Loja.

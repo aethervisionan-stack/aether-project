@@ -45,6 +45,12 @@ import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidg
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { LowTicketPricingConfigurator } from "@/components/saas/LowTicketPricingConfigurator";
 import { KitCriativosParceiros } from "@/components/saas/KitCriativosParceiros";
+import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
+import {
+  catalogoFromImport,
+  contarItensImportados,
+  type CardapioImportado,
+} from "@/lib/saas/cardapio-importado";
 import { MentorIAPartnersWidget } from "@/components/saas/MentorIAPartnersWidget";
 import { VipEvolutionBadge } from "@/components/saas/VipEvolutionBadge";
 import { VitrineLogo } from "@/components/VitrineLogo";
@@ -638,6 +644,9 @@ export function AfiliadosClient() {
   const [previaModalOpen, setPreviaModalOpen] = useState(false);
   const [previaCreating, setPreviaCreating] = useState(false);
   const [previaNome, setPreviaNome] = useState("");
+  const [menuImportado, setMenuImportado] = useState<CardapioImportado | null>(
+    null,
+  );
   const [previaNicho, setPreviaNicho] = useState<NichoPreviaId>("restaurante");
   const [previaNichoOutro, setPreviaNichoOutro] = useState("");
   const [previaPaleta, setPreviaPaleta] =
@@ -1701,6 +1710,19 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     };
   }
 
+  function catalogoImportadoPayload() {
+    if (!menuImportado) return undefined;
+    return catalogoFromImport(menuImportado).map((item) => ({
+      nome: item.nome,
+      preco: item.preco,
+      categoria: item.categoria,
+      descricao: item.descricao,
+      photoUrl: item.photoUrl || item.imagemUrl || "",
+      imagemUrl: item.imagemUrl || "",
+      adicionais: item.adicionais || [],
+    }));
+  }
+
   async function criarPreviaRapida(): Promise<PreviaListItem | null> {
     if (alertMissingPreviaFields()) return null;
     setPreviaCreating(true);
@@ -1719,6 +1741,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           whatsapp: previaWhatsapp.trim() || undefined,
           cidade: previaCidade.trim() || undefined,
           heroPhotoUrl: previaBannerUrl || undefined,
+          catalogo: catalogoImportadoPayload(),
           ...pricingPayload(),
         }),
       });
@@ -1755,6 +1778,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         }
       }
       setLastPrevia(created);
+      setMenuImportado(null);
       setNotice(`Prévia de ${created.nome_empresa} criada.`);
       setPreviaNome("");
       setPreviaWhatsapp("");
@@ -1972,6 +1996,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           corSecundaria: palette?.secondary,
           whatsapp: opp.telefoneWhatsapp || undefined,
           cidade: opp.cidade || concCidade.trim() || undefined,
+          catalogo: catalogoImportadoPayload(),
           ...pricingPayload(),
         }),
       });
@@ -1998,10 +2023,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
         : `https://wa.me/?text=${encodeURIComponent(msg)}`;
       setCloneStep(3);
+      setMenuImportado(null);
       setCloneModal({
         previewUrl,
         whatsappLink,
-        itensExtraidosCount: nicheMeta?.catalogo?.length || 5,
+        itensExtraidosCount:
+          contarItensImportados(menuImportado) ||
+          nicheMeta?.catalogo?.length ||
+          5,
         nomeEmpresa: previa.nome_empresa,
         importSummary: {
           fonte: "template-nicho",
@@ -2840,6 +2869,22 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     WhatsApp. Banner 4K, logo temática e fundo em movimento entram
                     automáticos pelo nicho.
                   </p>
+                  <div className="mt-4">
+                    <ImportarCardapioButton
+                      nicho={previaNicho}
+                      onImported={(menu) => {
+                        setMenuImportado(menu);
+                        if (menu.nomeLoja && !previaNome.trim()) {
+                          setPreviaNome(menu.nomeLoja);
+                        }
+                      }}
+                    />
+                    {menuImportado ? (
+                      <p className="mt-2 text-[12px] font-medium text-emerald-700">
+                        A próxima prévia usa {contarItensImportados(menuImportado)} itens importados.
+                      </p>
+                    ) : null}
+                  </div>
 
                   <div className="mt-5 space-y-3">
                     <label className="block text-[13px] text-zinc-500">
@@ -3058,6 +3103,24 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Hunter Global */}
             {dashTab === "hunter" ? (
               <section className="space-y-4">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <ImportarCardapioButton
+                    nicho={concNicho || previaNicho}
+                    prominent={false}
+                    label="📸 Importar Cardápio (Foto / Print / PDF)"
+                    onImported={(menu) => {
+                      setMenuImportado(menu);
+                      if (menu.nomeLoja && !previaNome.trim()) {
+                        setPreviaNome(menu.nomeLoja);
+                      }
+                    }}
+                  />
+                  {menuImportado ? (
+                    <p className="mt-2 text-[12px] font-medium text-emerald-700">
+                      {contarItensImportados(menuImportado)} itens entram na próxima prévia.
+                    </p>
+                  ) : null}
+                </div>
                 {lastPrevia ? (
                   <LowTicketPricingConfigurator
                     value={{
@@ -3363,6 +3426,32 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Hunter na Concorrência */}
             {dashTab === "concorrencia" ? (
               <section className="space-y-4">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <h2 className="text-[15px] font-semibold text-zinc-950">
+                    Cardápio do lead
+                  </h2>
+                  <p className="mt-1 text-[13px] text-zinc-500">
+                    Suba os prints que o lead mandou no WhatsApp. A próxima prévia do Hunter sai com esse cardápio.
+                  </p>
+                  <div className="mt-3">
+                    <ImportarCardapioButton
+                      nicho={concNicho || previaNicho}
+                      prominent={false}
+                      label="📸 Importar Cardápio (Foto / Print / PDF)"
+                      onImported={(menu) => {
+                        setMenuImportado(menu);
+                        if (menu.nomeLoja && !previaNome.trim()) {
+                          setPreviaNome(menu.nomeLoja);
+                        }
+                      }}
+                    />
+                    {menuImportado ? (
+                      <p className="mt-2 text-[12px] font-medium text-emerald-700">
+                        {contarItensImportados(menuImportado)} itens prontos para a próxima prévia.
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
                 {lastPrevia ? (
                   <LowTicketPricingConfigurator
                     value={{
