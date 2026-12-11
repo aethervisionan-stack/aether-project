@@ -70,10 +70,9 @@ export function HomeLiveDemos() {
                     </p>
                     <Link
                       href={`/demo/${demo.slug}`}
-                      className="mt-auto inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[14px] font-semibold tracking-tight text-white transition hover:brightness-110"
-                      style={{ background: demo.brandColor }}
+                      className={`mt-auto group ${vt.btnBlackGlass}`}
                     >
-                      Quero testar este nicho agora
+                      Explorar este modelo
                       <ArrowUpRight
                         className="size-4"
                         strokeWidth={1.75}

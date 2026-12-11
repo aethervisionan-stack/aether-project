@@ -170,19 +170,26 @@ function scrollToCriar() {
   if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/** Subtle gastronomic slow-motion loop behind the frosted hero glass. */
+/** Full-bleed gastronomic slow-motion loop (HTTP 200 video/mp4). */
 const HERO_LIVE_VIDEO =
   "https://assets.mixkit.co/videos/47159/47159-720.mp4";
 /** Matched 4K still (Unsplash w=2560) used as video poster. */
 const HERO_LIVE_POSTER =
   "https://images.unsplash.com/photo-1553979459-d2229ba7433b?auto=format&fit=crop&w=2560&q=92&fm=jpg";
 
+const HERO_METRICS = [
+  { label: "0% comissão", hint: "por pedido" },
+  { label: "Pix direto", hint: "na sua conta" },
+  { label: "Agenda IA", hint: "automática" },
+  { label: "Setup rápido", hint: "em minutos" },
+] as const;
+
 /** Client landing — prices only in the final Home “Monte em minutos” section. */
 export function LandingHome() {
   return (
     <>
-      {/* 2 · Hero */}
-      <section className="relative isolate overflow-hidden border-b border-zinc-200/60">
+      {/* 2 · Hero — cinematic full-bleed 4K */}
+      <section className="relative isolate min-h-[88vh] overflow-hidden border-b border-zinc-900/80">
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
           <video
             autoPlay
@@ -195,23 +202,21 @@ export function LandingHome() {
           >
             <source src={HERO_LIVE_VIDEO} type="video/mp4" />
           </video>
-          {/* Frosted glass so MYN type + Gordo Burguer mini preview stay crisp */}
-          <div className="absolute inset-0 bg-white/88 backdrop-blur-md" />
-          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-white via-white/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/60 to-zinc-950/95" />
         </div>
 
         <div
-          className={`${vt.container} grid items-center gap-12 py-20 sm:gap-14 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:py-28`}
+          className={`${vt.container} grid min-h-[88vh] items-center gap-12 py-16 sm:gap-14 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:py-24`}
         >
           <div className="min-w-0">
-            <span className={`${vt.glassBadge} group`}>
+            <span className={`${vt.glassBadgeDark} group`}>
               <VibrantIconBadge icon={Zap} theme="amber" size="xs" />
               Prévia ao vivo · foto 4K
             </span>
-            <h1 className="mt-5 text-[2rem] font-semibold tracking-tight text-zinc-900 sm:text-[2.75rem] sm:leading-[1.12]">
+            <h1 className="mt-5 text-[2rem] font-semibold tracking-tight text-white sm:text-[2.75rem] sm:leading-[1.12]">
               Pare de perder cerca de 1/3 do faturamento para os apps
             </h1>
-            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-zinc-500 sm:text-[16px]">
+            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/70 sm:text-[16px]">
               Tenha um site e uma agenda que impressionam na hora. Pedidos e
               reservas no WhatsApp, Pix direto na sua conta — a marca MYN
               trabalha para você com uma proposta que vai fazer você faturar
@@ -222,34 +227,35 @@ export function LandingHome() {
               <button
                 type="button"
                 onClick={scrollToCriar}
-                className={`group ${vt.btnDark}`}
+                className={`group ${vt.btnBlackGlassPulse}`}
               >
                 Criar minha loja
                 <VibrantIconBadge icon={ArrowRight} theme="emerald" size="xs" />
               </button>
-              <Link href="/demo/hamburgueria" className={`group ${vt.btnGhost}`}>
-                Ver prévia ao vivo
+              <Link
+                href="/demo/hamburgueria"
+                className={`group ${vt.btnBlackGlassGhost}`}
+              >
+                Ver prévia
                 <VibrantIconBadge icon={Store} theme="sky" size="xs" />
               </Link>
             </div>
 
-            <p className="mt-6 text-[13px] font-medium tracking-tight text-zinc-600">
-              Infraestrutura Stripe · Gemini · Edge · SSL — padrão enterprise.
+            <p className="mt-6 text-[13px] font-medium tracking-tight text-white/65">
+              Garantia de 30 dias · sem comissão por pedido · suporte humano no
+              WhatsApp.
             </p>
 
-            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-zinc-500">
-              {[
-                "Pix direto na conta",
-                "Agenda automática",
-                "Pedidos no WhatsApp",
-              ].map((item) => (
-                <li key={item} className="inline-flex items-center gap-1.5">
-                  <Check
-                    className="size-3.5 text-emerald-600"
-                    strokeWidth={2}
-                    aria-hidden
-                  />
-                  {item}
+            <ul className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+              {HERO_METRICS.map((item) => (
+                <li
+                  key={item.label}
+                  className="rounded-2xl border border-white/12 bg-black/35 px-3.5 py-3 shadow-[0_1px_0_rgba(255,255,255,0.06)_inset] backdrop-blur-md"
+                >
+                  <p className="text-[13px] font-semibold tracking-tight text-white">
+                    {item.label}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-white/50">{item.hint}</p>
                 </li>
               ))}
             </ul>
@@ -499,9 +505,12 @@ export function LandingHome() {
               ))}
             </ul>
             <div className="mt-auto pt-6">
-              <Link href="/criar-loja?plano=1" className={`group ${vt.btnGhost}`}>
+              <Link
+                href="/criar-loja?plano=1"
+                className={`group ${vt.btnBlackGlass}`}
+              >
                 Escolher Plano 1
-                <VibrantIconBadge icon={ArrowRight} theme="zinc" size="xs" />
+                <VibrantIconBadge icon={ArrowRight} theme="emerald" size="xs" />
               </Link>
             </div>
           </article>
@@ -576,7 +585,10 @@ export function LandingHome() {
               ))}
             </ul>
             <div className="mt-auto pt-6">
-              <Link href="/criar-loja?plano=2" className={`group ${vt.btnDark}`}>
+              <Link
+                href="/criar-loja?plano=2"
+                className={`group ${vt.btnBlackGlassPulse}`}
+              >
                 Escolher Plano 2
                 <VibrantIconBadge icon={ArrowRight} theme="emerald" size="xs" />
               </Link>
@@ -631,7 +643,7 @@ export function LandingHome() {
                 href="https://wa.me/5514991997866?text=Ol%C3%A1!%20Tenho%20interesse%20no%20projeto%20Sob%20Medida%20da%20M%20Y%20N%20e%20gostaria%20de%20contar%20como%20quero%20que%20seja%20feito%20o%20meu%20site%2Floja."
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`group ${vt.btnDark}`}
+                className={`group ${vt.btnBlackGlass}`}
               >
                 Falar com Especialista no WhatsApp
                 <VibrantIconBadge

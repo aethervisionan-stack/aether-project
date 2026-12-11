@@ -122,8 +122,7 @@ export function HomeBurgerMiniPreview() {
             <div className="border-t border-zinc-100 bg-zinc-50/90 px-3 py-2.5 backdrop-blur-sm">
               <Link
                 href={DEMO_HREF}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-[11px] font-semibold tracking-tight text-white transition hover:brightness-110"
-                style={{ background: DEMO.brandColor }}
+                className={`${vt.btnBlackGlass} h-10 w-full rounded-xl px-3 text-[11px]`}
               >
                 Abrir Prévia em Tela Cheia & Editar
                 <ArrowUpRight

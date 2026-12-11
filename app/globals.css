@@ -82,6 +82,26 @@ body {
   animation: cta-pulse 2.8s ease-in-out infinite;
 }
 
+@keyframes myn-black-glass-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(16, 185, 129, 0.35),
+      0 0 28px -2px rgba(16, 185, 129, 0.45),
+      0 12px 36px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(52, 211, 153, 0.65),
+      0 0 42px 0 rgba(16, 185, 129, 0.7),
+      0 16px 44px rgba(0, 0, 0, 0.5);
+  }
+}
+
+.myn-black-glass-pulse {
+  animation: myn-black-glass-pulse 2.6s ease-in-out infinite;
+}
+
 .wallet-adapter-modal-wrapper {
   z-index: 10050 !important;
 }
@@ -127,7 +147,8 @@ input[type="range"].sol-slider::-moz-range-thumb {
     scroll-behavior: auto;
   }
 
-  .cta-pulse {
+  .cta-pulse,
+  .myn-black-glass-pulse {
     animation: none;
   }
 

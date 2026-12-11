@@ -48,6 +48,17 @@ export const vt = {
     "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-200/90 bg-white/80 px-5 text-[15px] font-medium text-zinc-900 backdrop-blur-sm transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40",
   btnLight:
     "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-medium text-zinc-950 transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40",
+  /** Illuminated black glass — primary CTAs on cinematic surfaces */
+  btnBlackGlass:
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-black/55 px-5 text-[15px] font-medium text-white shadow-[0_0_0_1px_rgba(16,185,129,0.28),0_0_28px_-4px_rgba(16,185,129,0.5),0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-xl transition hover:border-emerald-400/35 hover:bg-black/70 hover:shadow-[0_0_0_1px_rgba(16,185,129,0.45),0_0_36px_-2px_rgba(16,185,129,0.7)] disabled:cursor-not-allowed disabled:opacity-40",
+  /** Black glass + emerald glow pulse (hero primary) */
+  btnBlackGlassPulse:
+    "myn-black-glass-pulse inline-flex h-11 items-center justify-center gap-2 rounded-full border border-emerald-400/30 bg-black/60 px-5 text-[15px] font-semibold tracking-tight text-white backdrop-blur-xl transition hover:border-emerald-300/50 hover:bg-black/75 disabled:cursor-not-allowed disabled:opacity-40",
+  /** Secondary black glass on dark hero */
+  btnBlackGlassGhost:
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-5 text-[15px] font-medium text-white backdrop-blur-xl transition hover:border-white/35 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40",
+  glassBadgeDark:
+    "inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-3 py-1 text-[11px] font-medium tracking-tight text-white/85 shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] backdrop-blur-md ring-1 ring-white/10",
 } as const;
 
 export type VitrineNavId = "criar" | "painel" | "afiliados";
@@ -80,34 +91,48 @@ type HeaderProps = {
   /** Extra controls on the right (e.g. logout) */
   trailing?: ReactNode;
   sticky?: boolean;
+  /** Cinematic landing: sticky black glass chrome */
+  tone?: "light" | "blackGlass";
 };
 
 export function VitrineShellHeader({
   active,
   trailing,
   sticky = true,
+  tone = "light",
 }: HeaderProps) {
   const pathname = usePathname();
   const current = active ?? resolveActive(pathname);
+  const dark = tone === "blackGlass";
 
   return (
     <header
       className={`${
         sticky ? "sticky top-0 z-40" : ""
-      } border-b border-zinc-200/60 bg-white/70 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset] backdrop-blur-2xl`}
+      } ${
+        dark
+          ? "border-b border-white/10 bg-black/55 shadow-[0_1px_0_rgba(255,255,255,0.06)_inset] backdrop-blur-2xl"
+          : "border-b border-zinc-200/60 bg-white/70 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset] backdrop-blur-2xl"
+      }`}
     >
       <div
         className={`${vt.container} flex h-16 items-center justify-between gap-3`}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <VitrineLogo size="md" href="/" />
+          <VitrineLogo size="md" href="/" inverted={dark} />
           <span
-            className="hidden truncate text-[13px] text-zinc-500 sm:inline"
+            className={`hidden truncate text-[13px] sm:inline ${
+              dark ? "text-white/45" : "text-zinc-500"
+            }`}
             aria-hidden
           >
             ·
           </span>
-          <span className="hidden truncate text-[13px] tracking-tight text-zinc-500 sm:inline">
+          <span
+            className={`hidden truncate text-[13px] tracking-tight sm:inline ${
+              dark ? "text-white/55" : "text-zinc-500"
+            }`}
+          >
             {CONTEXT[current]}
           </span>
         </div>
@@ -115,7 +140,11 @@ export function VitrineShellHeader({
         <div className="flex items-center gap-1.5 sm:gap-2">
           <nav
             aria-label="Navegação MYN"
-            className="flex items-center gap-1 rounded-full border border-white/70 bg-white/50 p-1 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset] backdrop-blur-md ring-1 ring-zinc-900/5"
+            className={
+              dark
+                ? "flex items-center gap-1 rounded-full border border-white/15 bg-black/40 p-1 shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] backdrop-blur-md ring-1 ring-white/10"
+                : "flex items-center gap-1 rounded-full border border-white/70 bg-white/50 p-1 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset] backdrop-blur-md ring-1 ring-zinc-900/5"
+            }
           >
             {NAV.map((item) => {
               const isActive = item.id === current;
@@ -125,9 +154,13 @@ export function VitrineShellHeader({
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={`rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight transition sm:px-3 sm:text-[13px] ${
-                    isActive
-                      ? "bg-zinc-950 text-white shadow-sm"
-                      : "text-zinc-600 hover:text-zinc-900"
+                    dark
+                      ? isActive
+                        ? "bg-white/15 text-white shadow-sm ring-1 ring-white/20"
+                        : "text-white/65 hover:text-white"
+                      : isActive
+                        ? "bg-zinc-950 text-white shadow-sm"
+                        : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
                   {item.label}
@@ -138,7 +171,11 @@ export function VitrineShellHeader({
           {current !== "criar" ? (
             <Link
               href="/#criar"
-              className="hidden h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-[13px] font-medium tracking-tight text-white transition hover:bg-black sm:inline-flex"
+              className={
+                dark
+                  ? "myn-black-glass-pulse hidden h-9 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-black/60 px-3.5 text-[13px] font-medium tracking-tight text-white backdrop-blur-xl transition hover:bg-black/75 sm:inline-flex"
+                  : "hidden h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-[13px] font-medium tracking-tight text-white transition hover:bg-black sm:inline-flex"
+              }
             >
               Criar loja
               <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
@@ -146,7 +183,11 @@ export function VitrineShellHeader({
           ) : (
             <Link
               href="/#criar"
-              className="hidden h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-[13px] font-medium tracking-tight text-white transition hover:bg-black lg:inline-flex"
+              className={
+                dark
+                  ? "myn-black-glass-pulse hidden h-9 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-black/60 px-3.5 text-[13px] font-medium tracking-tight text-white backdrop-blur-xl transition hover:bg-black/75 lg:inline-flex"
+                  : "hidden h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-[13px] font-medium tracking-tight text-white transition hover:bg-black lg:inline-flex"
+              }
             >
               Começar
               <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
@@ -168,6 +209,8 @@ type ShellProps = {
   withHeader?: boolean;
   /** Flat #FAFAFA workspace (parceiros) instead of luminous atmosphere */
   cleanWorkspace?: boolean;
+  /** Sticky black glass header (home cinematic hero) */
+  headerTone?: "light" | "blackGlass";
 };
 
 export function VitrineShellFooter() {
@@ -230,6 +273,7 @@ export function VitrinePageShell({
   trailing,
   withHeader = true,
   cleanWorkspace = false,
+  headerTone = "light",
 }: ShellProps) {
   return (
     <div lang="pt-BR" className={`${fontClassName} ${vt.page} flex flex-col`}>
@@ -238,7 +282,11 @@ export function VitrinePageShell({
         aria-hidden
       />
       {withHeader ? (
-        <VitrineShellHeader active={active} trailing={trailing} />
+        <VitrineShellHeader
+          active={active}
+          trailing={trailing}
+          tone={headerTone}
+        />
       ) : null}
       <div className="flex-1">{children}</div>
       <VitrineShellFooter />

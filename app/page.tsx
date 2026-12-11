@@ -140,6 +140,7 @@ export default function Page() {
     <VitrinePageShell
       fontClassName={`${sans.variable} font-[family-name:var(--font-vt-sans)]`}
       active="criar"
+      headerTone="blackGlass"
     >
       <script
         type="application/ld+json"
