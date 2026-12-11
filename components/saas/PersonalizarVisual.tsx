@@ -29,8 +29,9 @@ import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 import { AjudaLabel } from "@/components/saas/AjudaTooltip";
 import { ConversionPalettes } from "@/components/saas/ConversionPalettes";
 import { AJUDA } from "@/lib/saas/ajuda-copy";
-import { Check, Loader2, Palette, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { getNichePhotoPack } from "@/lib/saas/niche-photos";
+import { Check, ImagePlus, Loader2, Palette, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export type EditStudioTab = "visual" | "textos" | "catalogo" | "fotos";
 
@@ -81,6 +82,16 @@ export function PersonalizarVisual({
   const [dirty, setDirty] = useState(false);
   const autosaveTimer = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const bannerRef = useRef<HTMLInputElement>(null);
+
+  const bannerSuggestions = useMemo(() => {
+    const pack = getNichePhotoPack(content.nicho || site.estilo || "");
+    const urls = [
+      pack.heroUrl,
+      ...pack.items.slice(0, 5).map((i) => i.photoUrl),
+    ].filter(Boolean);
+    return Array.from(new Set(urls)).slice(0, 6);
+  }, [content.nicho, site.estilo]);
 
   useEffect(() => {
     setCustom(content.corPrimaria);
@@ -174,6 +185,59 @@ export function PersonalizarVisual({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dirty, content, site.imagens_urls, site.nome_empresa, site.whatsapp, site.cidade, open]);
+
+  async function uploadBanner(file: File | null) {
+    if (!file) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const compressed = await compressImageFile(file, { maxWidth: 1600 });
+      const form = new FormData();
+      form.set("id", site.id);
+      form.set(
+        "conteudo_json",
+        JSON.stringify({
+          ...content,
+          hero_photo_url: content.hero_photo_url,
+        }),
+      );
+      form.set("imagens_urls", JSON.stringify(site.imagens_urls || []));
+      form.append("banner", compressed);
+      const res = await fetch("/api/update-site", { method: "POST", body: form });
+      const data = (await res.json()) as { site?: SiteRecord; error?: string };
+      if (!res.ok || !data.site) {
+        throw new Error(
+          data.error || "Não foi possível enviar o banner. Tente de novo.",
+        );
+      }
+      onSaved?.(data.site);
+      if (data.site.conteudo_json) {
+        onChange(data.site.conteudo_json as ConteudoSite);
+      }
+      if (Array.isArray(data.site.imagens_urls)) {
+        onSiteMetaChange?.({ imagens_urls: data.site.imagens_urls });
+      }
+      setDirty(false);
+      setSavedAt(
+        new Date().toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível enviar o banner.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function applyBannerUrl(url: string) {
+    markDirty({ hero_photo_url: url });
+  }
 
   async function uploadGallery(files: FileList | null) {
     if (!files?.length) return;
@@ -535,6 +599,80 @@ export function PersonalizarVisual({
                     </div>
                   </div>
 
+                  <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                        Banner da loja
+                      </p>
+                      <p className="mt-1 text-[13px] text-slate-500">
+                        Escolha um banner 4K do nicho ou envie o da sua
+                        preferência.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => bannerRef.current?.click()}
+                      className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white"
+                    >
+                      {content.hero_photo_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={content.hero_photo_url}
+                          alt="Banner da loja"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="inline-flex flex-col items-center gap-1 text-slate-400">
+                          <ImagePlus className="size-5" aria-hidden />
+                          <span className="text-[12px] font-medium">
+                            Enviar banner
+                          </span>
+                        </span>
+                      )}
+                    </button>
+                    <input
+                      ref={bannerRef}
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => {
+                        void uploadBanner(e.target.files?.[0] || null);
+                        e.target.value = "";
+                      }}
+                    />
+                    {bannerSuggestions.length > 0 ? (
+                      <div>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                          Banners 4K do nicho
+                        </p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {bannerSuggestions.map((url) => {
+                            const active = content.hero_photo_url === url;
+                            return (
+                              <button
+                                key={url}
+                                type="button"
+                                onClick={() => applyBannerUrl(url)}
+                                className={`relative aspect-[4/3] overflow-hidden rounded-lg border ${
+                                  active
+                                    ? "border-slate-900 ring-2 ring-slate-900/20"
+                                    : "border-slate-200"
+                                }`}
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={url}
+                                  alt=""
+                                  className="h-full w-full object-cover"
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+
                   <BackgroundThemeGallery
                     nicho={content.nicho}
                     dense
@@ -837,6 +975,52 @@ export function PersonalizarVisual({
 
               {tab === "fotos" && (
                 <div className="space-y-3">
+                  <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                      Banner / capa da loja
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => bannerRef.current?.click()}
+                      className="mt-2 relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white"
+                    >
+                      {content.hero_photo_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={content.hero_photo_url}
+                          alt="Banner"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-[12px] font-medium text-slate-400">
+                          Trocar banner
+                        </span>
+                      )}
+                    </button>
+                    {bannerSuggestions.length > 0 ? (
+                      <div className="mt-3 grid grid-cols-3 gap-2">
+                        {bannerSuggestions.map((url) => (
+                          <button
+                            key={`foto-banner-${url}`}
+                            type="button"
+                            onClick={() => applyBannerUrl(url)}
+                            className={`aspect-[4/3] overflow-hidden rounded-lg border ${
+                              content.hero_photo_url === url
+                                ? "border-slate-900"
+                                : "border-slate-200"
+                            }`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                   <p className="text-sm text-slate-500">
                     A primeira imagem é a logo. Sem fotos, usamos um visual
                     elegante automático.

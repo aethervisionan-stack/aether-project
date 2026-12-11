@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Send, X } from "lucide-react";
+import { Loader2, MessageCircle, Send, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   useCallback,
@@ -9,6 +9,7 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 
 type ChatMessage = {
@@ -17,9 +18,13 @@ type ChatMessage = {
 };
 
 const STORAGE_KEY = "myn_support_bot_v2";
+const POS_KEY = "myn_support_fab_pos_v1";
+const HIDDEN_KEY = "myn_support_fab_hidden_v1";
 const STOREFRONT_EVENT = "vitrine:storefront-status";
 const WA_NUMBER = "5514991997866";
-const FAB_LABEL = "💬 Dúvidas? Suporte M Y N";
+const FAB_SIZE = 52;
+const EDGE_PAD = 12;
+const DRAG_THRESHOLD = 8;
 
 const QUICK_TOPICS = [
   {
@@ -63,6 +68,8 @@ type StoredState = {
   messages: ChatMessage[];
 };
 
+type FabPos = { x: number; y: number };
+
 function loadStored(): ChatMessage[] {
   if (typeof window === "undefined") return [];
   try {
@@ -90,6 +97,70 @@ function saveStored(messages: ChatMessage[]) {
     );
   } catch {
     /* ignore quota */
+  }
+}
+
+function defaultPos(): FabPos {
+  if (typeof window === "undefined") return { x: 20, y: 20 };
+  return {
+    x: Math.max(EDGE_PAD, window.innerWidth - FAB_SIZE - EDGE_PAD),
+    y: Math.max(EDGE_PAD, window.innerHeight - FAB_SIZE - EDGE_PAD),
+  };
+}
+
+function clampPos(pos: FabPos): FabPos {
+  if (typeof window === "undefined") return pos;
+  const maxX = Math.max(EDGE_PAD, window.innerWidth - FAB_SIZE - EDGE_PAD);
+  const maxY = Math.max(EDGE_PAD, window.innerHeight - FAB_SIZE - EDGE_PAD);
+  return {
+    x: Math.min(maxX, Math.max(EDGE_PAD, pos.x)),
+    y: Math.min(maxY, Math.max(EDGE_PAD, pos.y)),
+  };
+}
+
+function loadPos(): FabPos {
+  if (typeof window === "undefined") return { x: 20, y: 20 };
+  try {
+    const raw = localStorage.getItem(POS_KEY);
+    if (!raw) return defaultPos();
+    const parsed = JSON.parse(raw) as FabPos;
+    if (
+      typeof parsed?.x === "number" &&
+      typeof parsed?.y === "number" &&
+      Number.isFinite(parsed.x) &&
+      Number.isFinite(parsed.y)
+    ) {
+      return clampPos(parsed);
+    }
+  } catch {
+    /* ignore */
+  }
+  return defaultPos();
+}
+
+function savePos(pos: FabPos) {
+  try {
+    localStorage.setItem(POS_KEY, JSON.stringify(clampPos(pos)));
+  } catch {
+    /* ignore */
+  }
+}
+
+function loadHidden(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveHidden(hidden: boolean) {
+  try {
+    if (hidden) localStorage.setItem(HIDDEN_KEY, "1");
+    else localStorage.removeItem(HIDDEN_KEY);
+  } catch {
+    /* ignore */
   }
 }
 
@@ -132,20 +203,30 @@ export function publishStorefrontSupportVisibility(ativo: boolean) {
 
 export function SupportBotWidget() {
   const pathname = usePathname() || "/";
-  const onPartners =
-    pathname.startsWith("/parceiros") || pathname.startsWith("/afiliados");
-  const onLoja = pathname.startsWith("/loja/");
   const [hideActiveStorefront, setHideActiveStorefront] = useState(false);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [pos, setPos] = useState<FabPos>({ x: 20, y: 20 });
+  const [dragging, setDragging] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  } | null>(null);
 
   useEffect(() => {
     setMessages(loadStored());
+    setPos(loadPos());
+    setHidden(loadHidden());
     setHydrated(true);
   }, []);
 
@@ -164,14 +245,20 @@ export function SupportBotWidget() {
   }, []);
 
   useEffect(() => {
+    function onResize() {
+      setPos((p) => clampPos(p));
+    }
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
     inputRef.current?.focus();
   }, [open, messages, typing]);
 
-  // On storefronts: keep the FAB but never cover cart/order (bottom-right).
-  // Closed pill sits mid-left; open panel docks bottom-left above the fold.
   const visible = pathAllowsChat(pathname, hideActiveStorefront);
 
   const send = useCallback(
@@ -226,28 +313,112 @@ export function SupportBotWidget() {
     }
   }
 
+  function onFabPointerDown(e: ReactPointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: pos.x,
+      originY: pos.y,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+  }
+
+  function onFabPointerMove(e: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    drag.moved = true;
+    setPos(
+      clampPos({
+        x: drag.originX + dx,
+        y: drag.originY + dy,
+      }),
+    );
+  }
+
+  function onFabPointerUp(e: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    const wasDrag = drag.moved;
+    dragRef.current = null;
+    setDragging(false);
+    if (wasDrag) {
+      setPos((p) => {
+        const next = clampPos(p);
+        savePos(next);
+        return next;
+      });
+      return;
+    }
+    setOpen((v) => !v);
+  }
+
+  function dismissFab() {
+    setOpen(false);
+    setHidden(true);
+    saveHidden(true);
+  }
+
+  function restoreFab() {
+    setHidden(false);
+    saveHidden(false);
+    setPos(defaultPos());
+    savePos(defaultPos());
+  }
+
   if (!visible || !hydrated) return null;
 
-  // Partners: left (affiliate widgets own the right).
-  // Loja: left + higher so cart/order CTA on the right stays free.
-  // Default: bottom-right.
-  let dockClass =
-    "fixed bottom-5 right-5 z-[90] flex flex-col items-end gap-3";
-  if (onPartners) {
-    dockClass =
-      "fixed bottom-5 left-5 z-[90] flex flex-col items-start gap-3";
-  } else if (onLoja) {
-    dockClass =
-      "fixed bottom-28 left-4 z-[55] flex flex-col items-start gap-3 sm:bottom-24 sm:left-5";
+  if (hidden) {
+    return (
+      <button
+        type="button"
+        onClick={restoreFab}
+        className="pointer-events-auto fixed bottom-3 left-3 z-[90] rounded-full border border-white/15 bg-black/50 px-2.5 py-1 text-[10px] font-medium text-white/70 backdrop-blur-md hover:bg-black/70 hover:text-white"
+        aria-label="Mostrar suporte M Y N"
+      >
+        Suporte
+      </button>
+    );
   }
 
   const waUrl = buildWhatsAppUrl(messages);
+  const vw = typeof window !== "undefined" ? window.innerWidth : 400;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+  const panelWidth = Math.min(352, vw - 24);
+  const panelLeft = Math.min(
+    Math.max(EDGE_PAD, pos.x + FAB_SIZE - panelWidth),
+    Math.max(EDGE_PAD, vw - 24 - Math.min(320, panelWidth)),
+  );
+  const spaceAbove = pos.y;
+  const spaceBelow = vh - pos.y - FAB_SIZE;
+  const openUp = spaceAbove > spaceBelow;
+  const panelStyle = openUp
+    ? {
+        left: panelLeft,
+        bottom: Math.max(EDGE_PAD, vh - pos.y + 10),
+      }
+    : {
+        left: panelLeft,
+        top: Math.min(vh - 80, pos.y + FAB_SIZE + 10),
+      };
 
   return (
-    <div className={`pointer-events-none ${dockClass}`}>
-      {open && (
+    <div className="pointer-events-none fixed inset-0 z-[90]">
+      {open ? (
         <div
-          className="pointer-events-auto flex w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[22px] border border-white/12 bg-[#0C0C0E]/96 shadow-[0_18px_48px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+          className="pointer-events-auto absolute flex w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[22px] border border-white/12 bg-[#0C0C0E]/96 shadow-[0_18px_48px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+          style={panelStyle}
           role="dialog"
           aria-label="Suporte M Y N"
         >
@@ -257,17 +428,27 @@ export function SupportBotWidget() {
                 Suporte M Y N
               </p>
               <p className="text-[11px] text-white/45">
-                Respostas simples · pt-BR
+                Arraste o ícone para reposicionar · pt-BR
               </p>
             </div>
-            <button
-              type="button"
-              aria-label="Fechar suporte"
-              onClick={() => setOpen(false)}
-              className="rounded-full border border-white/12 bg-white/[0.04] p-1.5 text-white/70 transition hover:bg-white/[0.08] hover:text-white"
-            >
-              <X className="size-4" strokeWidth={1.75} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Remover botão de suporte"
+                onClick={dismissFab}
+                className="rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[10px] font-semibold text-white/70 transition hover:bg-white/[0.08] hover:text-white"
+              >
+                Remover
+              </button>
+              <button
+                type="button"
+                aria-label="Fechar suporte"
+                onClick={() => setOpen(false)}
+                className="rounded-full border border-white/12 bg-white/[0.04] p-1.5 text-white/70 transition hover:bg-white/[0.08] hover:text-white"
+              >
+                <X className="size-4" strokeWidth={1.75} />
+              </button>
+            </div>
           </header>
 
           <div
@@ -278,7 +459,7 @@ export function SupportBotWidget() {
               {WELCOME}
             </div>
 
-            {messages.length === 0 && (
+            {messages.length === 0 ? (
               <div className="flex flex-col gap-1.5">
                 {QUICK_TOPICS.map((topic) => (
                   <button
@@ -292,7 +473,7 @@ export function SupportBotWidget() {
                   </button>
                 ))}
               </div>
-            )}
+            ) : null}
 
             {messages.map((m, i) => (
               <div
@@ -307,7 +488,7 @@ export function SupportBotWidget() {
               </div>
             ))}
 
-            {typing && (
+            {typing ? (
               <div
                 className="mr-auto inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-2 text-[11px] text-white/55"
                 aria-live="polite"
@@ -315,13 +496,8 @@ export function SupportBotWidget() {
               >
                 <Loader2 className="size-3.5 animate-spin" />
                 Digitando…
-                <span className="inline-flex gap-0.5 pl-1" aria-hidden>
-                  <span className="size-1 animate-pulse rounded-full bg-white/50" />
-                  <span className="size-1 animate-pulse rounded-full bg-white/50 [animation-delay:150ms]" />
-                  <span className="size-1 animate-pulse rounded-full bg-white/50 [animation-delay:300ms]" />
-                </span>
               </div>
-            )}
+            ) : null}
           </div>
 
           <div className="border-t border-white/10 px-3 pt-2.5">
@@ -358,17 +534,30 @@ export function SupportBotWidget() {
             </button>
           </form>
         </div>
-      )}
+      ) : null}
 
       <button
         type="button"
-        aria-label={open ? "Fechar Suporte M Y N" : FAB_LABEL}
-        onClick={() => setOpen((v) => !v)}
-        className={`pointer-events-auto inline-flex h-11 max-w-[min(100vw-2rem,20rem)] items-center gap-2 rounded-full border border-white/12 bg-[#0C0C0E]/92 px-3.5 text-[12px] font-semibold text-white shadow-[0_10px_28px_-12px_rgba(0,0,0,0.55)] backdrop-blur-md transition hover:bg-[#161618] sm:text-[13px] ${
-          onLoja ? "px-3 text-[11px] sm:text-[12px]" : ""
+        aria-label={
+          open
+            ? "Fechar Suporte M Y N"
+            : "Abrir Suporte M Y N — arraste para mover"
+        }
+        aria-expanded={open}
+        onPointerDown={onFabPointerDown}
+        onPointerMove={onFabPointerMove}
+        onPointerUp={onFabPointerUp}
+        onPointerCancel={onFabPointerUp}
+        className={`pointer-events-auto absolute inline-flex size-[52px] touch-none items-center justify-center rounded-full border border-white/15 bg-[#0C0C0E]/92 text-white shadow-[0_10px_28px_-12px_rgba(0,0,0,0.55)] backdrop-blur-md transition hover:bg-[#161618] ${
+          dragging ? "cursor-grabbing scale-105" : "cursor-grab"
         }`}
+        style={{ left: pos.x, top: pos.y }}
       >
-        <span className="truncate">{open ? "Fechar suporte" : FAB_LABEL}</span>
+        {open ? (
+          <X className="size-5" strokeWidth={1.75} aria-hidden />
+        ) : (
+          <MessageCircle className="size-5" strokeWidth={1.75} aria-hidden />
+        )}
       </button>
     </div>
   );

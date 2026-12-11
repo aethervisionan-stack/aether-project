@@ -40,6 +40,7 @@ import {
 } from "@/lib/saas/descrever-foto-client";
 import { extractLogoPalette, type LogoPalette } from "@/lib/saas/logo-palette";
 import { buildHeroBanner } from "@/lib/saas/hero-banner";
+import { getNichePhotoPack } from "@/lib/saas/niche-photos";
 import {
   IFOOD_EXPRESS_COLORS,
   MODOS_PRINCIPAIS,
@@ -178,6 +179,10 @@ export function SiteGeneratorForm() {
   const [catalogDrafts, setCatalogDrafts] = useState<ManualCatalogDraft[]>([]);
   const [logo, setLogo] = useState<PreviewImage | null>(null);
   const [extraImages, setExtraImages] = useState<PreviewImage[]>([]);
+  const [bannerUrl, setBannerUrl] = useState("");
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerPreview, setBannerPreview] = useState("");
+  const bannerInputRef = useRef<HTMLInputElement>(null);
   const [domainOk, setDomainOk] = useState(false);
   const [checkingDomain, setCheckingDomain] = useState(false);
 
@@ -572,6 +577,17 @@ export function SiteGeneratorForm() {
         ),
       );
       form.append("imagens", resolvedLogo.file);
+      if (bannerFile) {
+        form.append(
+          "banner",
+          await compressImageFile(bannerFile, { maxWidth: 1600 }),
+        );
+      } else if (bannerUrl.trim()) {
+        form.set("hero_photo_url", bannerUrl.trim());
+      } else {
+        const pack = getNichePhotoPack(descricao || nomeEmpresa);
+        if (pack.heroUrl) form.set("hero_photo_url", pack.heroUrl);
+      }
       const named = catalogDrafts.filter((d) => d.nome.trim());
       for (let index = 0; index < named.length; index++) {
         const draft = named[index];
@@ -732,6 +748,11 @@ export function SiteGeneratorForm() {
       form.append("imagens", resolvedLogo.file);
       for (const img of extraImages) {
         form.append("imagens", await compressImageFile(img.file));
+      }
+      if (bannerFile) {
+        form.append("banner", await compressImageFile(bannerFile, { maxWidth: 1600 }));
+      } else if (bannerUrl.trim()) {
+        form.set("hero_photo_url", bannerUrl.trim());
       }
 
       if (modoPrincipal === "loja") {
@@ -1768,7 +1789,10 @@ export function SiteGeneratorForm() {
                       : logoPalette?.fundo,
                   );
                   const photo =
-                    extraImages[0]?.url || null;
+                    bannerPreview ||
+                    bannerUrl ||
+                    extraImages[0]?.url ||
+                    null;
                   return (
                     <div className="relative aspect-[16/7] w-full overflow-hidden">
                       {photo ? (
@@ -1953,6 +1977,107 @@ export function SiteGeneratorForm() {
                   </div>
                 </div>
               )}
+            </div>
+
+            <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4">
+              <p className="text-[13px] font-semibold text-zinc-800">
+                Banner da loja
+              </p>
+              <p className="mt-1 text-[12px] text-zinc-500">
+                Escolha um banner 4K do nicho ou envie o da sua preferência.
+              </p>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => bannerInputRef.current?.click()}
+                className="relative mt-3 flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-white"
+              >
+                {bannerPreview || bannerUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={bannerPreview || bannerUrl}
+                    alt="Banner escolhido"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="inline-flex items-center gap-2 text-[13px] font-medium text-zinc-500">
+                    <ImagePlus className="size-4" aria-hidden />
+                    Enviar banner
+                  </span>
+                )}
+              </button>
+              <input
+                ref={bannerInputRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                disabled={loading}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0] || null;
+                  e.target.value = "";
+                  if (!file) return;
+                  try {
+                    const compressed = await compressImageFile(file, {
+                      maxWidth: 1600,
+                    });
+                    if (bannerPreview.startsWith("blob:")) {
+                      URL.revokeObjectURL(bannerPreview);
+                    }
+                    setBannerFile(compressed);
+                    setBannerUrl("");
+                    setBannerPreview(URL.createObjectURL(compressed));
+                  } catch (err) {
+                    setError(
+                      err instanceof Error
+                        ? err.message
+                        : "Não foi possível ler o banner.",
+                    );
+                  }
+                }}
+              />
+              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {(() => {
+                  const pack = getNichePhotoPack(descricao || nomeEmpresa);
+                  const urls = Array.from(
+                    new Set(
+                      [
+                        pack.heroUrl,
+                        ...pack.items.slice(0, 5).map((i) => i.photoUrl),
+                      ].filter(Boolean),
+                    ),
+                  ).slice(0, 6);
+                  return urls.map((url) => {
+                    const active = !bannerFile && bannerUrl === url;
+                    return (
+                      <button
+                        key={url}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => {
+                          if (bannerPreview.startsWith("blob:")) {
+                            URL.revokeObjectURL(bannerPreview);
+                          }
+                          setBannerFile(null);
+                          setBannerPreview("");
+                          setBannerUrl(url);
+                        }}
+                        className={`aspect-[4/3] overflow-hidden rounded-lg border ${
+                          active
+                            ? "border-zinc-900 ring-2 ring-zinc-900/15"
+                            : "border-zinc-200"
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
             </div>
 
             <div>

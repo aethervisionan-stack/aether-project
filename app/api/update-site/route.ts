@@ -57,6 +57,7 @@ export async function POST(request: Request) {
     const catalogPhotoByIndex = new Map<number, string>();
     const newGalleryFiles: { buffer: Buffer; contentType: string; name: string }[] =
       [];
+    let bannerUrl: string | undefined;
 
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
@@ -139,6 +140,24 @@ export async function POST(request: Request) {
           storageEnabled,
         });
         catalogPhotoByIndex.set(index, resolved.url);
+      }
+
+      const bannerFile = form.get("banner");
+      if (bannerFile instanceof File && bannerFile.size > 0) {
+        const buffer = Buffer.from(await bannerFile.arrayBuffer());
+        const ext = bannerFile.name.split(".").pop()?.toLowerCase() || "jpg";
+        const resolved = await resolveImageUrl({
+          supabase,
+          buffer,
+          contentType: bannerFile.type || "image/jpeg",
+          path: buildOwnerStoragePath({
+            ownerId,
+            siteId: siteKey,
+            filename: `banner-${Date.now()}.${ext}`,
+          }),
+          storageEnabled,
+        });
+        bannerUrl = resolved.url;
       }
 
       if (newGalleryFiles.length) {
@@ -247,12 +266,19 @@ export async function POST(request: Request) {
       });
     }
 
+    const resolvedHero =
+      bannerUrl ||
+      String(
+        conteudoPartial.hero_photo_url ?? merged.hero_photo_url ?? "",
+      ).trim();
+
     const conteudo: ConteudoSite = {
       ...merged,
       modoPrincipal: modo,
       templateLoja,
       estiloVisual,
       categoriasOrdem,
+      hero_photo_url: resolvedHero,
       useLogoPalette:
         conteudoPartial.useLogoPalette !== undefined
           ? Boolean(conteudoPartial.useLogoPalette)
@@ -290,6 +316,17 @@ export async function POST(request: Request) {
           ? String(conteudoPartial.pixCidade ?? merged.pixCidade ?? "").trim()
           : merged.pixCidade,
     };
+
+    if (bannerUrl) {
+      const urls = Array.isArray(imagensUrls)
+        ? [...imagensUrls]
+        : Array.isArray(existing.imagens_urls)
+          ? [...(existing.imagens_urls as string[])]
+          : [];
+      if (!urls.includes(bannerUrl)) {
+        imagensUrls = [...urls, bannerUrl].slice(0, 8);
+      }
+    }
 
     const patch: Record<string, unknown> = {
       conteudo_json: conteudo,

@@ -365,6 +365,28 @@ export async function POST(request: Request) {
       catalogPhotoByIndex.set(index, resolved.url);
     }
 
+    let heroPhotoUrl = String(form.get("hero_photo_url") || "").trim();
+    const bannerFile = form.get("banner");
+    if (bannerFile instanceof File && bannerFile.size > 0) {
+      const ext = bannerFile.name.split(".").pop()?.toLowerCase() || "jpg";
+      const buffer = Buffer.from(await bannerFile.arrayBuffer());
+      const resolved = await resolveImageUrl({
+        supabase,
+        buffer,
+        contentType: bannerFile.type || "image/jpeg",
+        path: buildOwnerStoragePath({
+          ownerId: ownerIdEarly,
+          siteId: siteKeyEarly,
+          filename: `banner-${Date.now()}.${ext}`,
+        }),
+        storageEnabled,
+      });
+      heroPhotoUrl = resolved.url;
+      if (!imagensUrls.includes(resolved.url)) {
+        imagensUrls.push(resolved.url);
+      }
+    }
+
     let conteudo;
     try {
       conteudo = await generateSiteContent({
@@ -557,6 +579,16 @@ export async function POST(request: Request) {
       }
 
       conteudo = { ...conteudo, catalogo };
+    }
+
+    if (heroPhotoUrl) {
+      conteudo = { ...conteudo, hero_photo_url: heroPhotoUrl };
+    } else if (
+      !conteudo.hero_photo_url &&
+      imagensUrls.length > 1
+    ) {
+      // Second gallery image often used as cover when no explicit banner.
+      conteudo = { ...conteudo, hero_photo_url: imagensUrls[1] };
     }
 
     const storeSlug =
