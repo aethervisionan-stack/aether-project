@@ -2,14 +2,13 @@
 
 import {
   Bell,
-  BellOff,
   Loader2,
   Package,
   Printer,
   MessageCircle,
   Plus,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatBRL } from "@/lib/saas/commerce";
 import { waLink } from "@/components/saas/layouts/shared";
 import { printThermalReceipt } from "@/components/saas/ThermalReceiptPrint";
@@ -19,9 +18,13 @@ type BoardLane = "novos" | "preparo" | "entrega" | "agenda";
 type OrderRow = {
   id: string;
   status: string;
+  payMethod?: string;
   fulfillment: string;
   delivery_option?: string;
   fulfillment_status?: string;
+  fila_status?: string;
+  pagamento_confirmado?: boolean;
+  visualizado?: boolean;
   customerName: string;
   whatsapp?: string;
   address: string;
@@ -68,8 +71,19 @@ const LANES: { id: BoardLane; label: string }[] = [
   { id: "agenda", label: "4. Agendamentos" },
 ];
 
-function laneForOrder(o: OrderRow): BoardLane {
+function isAwaitingPayment(o: OrderRow): boolean {
+  const fila = String(o.fila_status || "").toLowerCase();
   const fs = String(o.fulfillment_status || "").toLowerCase();
+  if (fila === "aguardando_pagamento" || fs === "aguardando_pagamento") {
+    return true;
+  }
+  if (o.pagamento_confirmado === false) return true;
+  if (o.status === "pending" || o.status === "failed") return true;
+  return false;
+}
+
+function laneForOrder(o: OrderRow): BoardLane {
+  const fs = String(o.fulfillment_status || o.fila_status || "").toLowerCase();
   if (
     fs === "delivered" ||
     fs === "concluido" ||
@@ -111,9 +125,9 @@ function nextLane(lane: BoardLane): BoardLane | null {
 }
 
 function statusForLane(lane: BoardLane): string {
-  if (lane === "preparo") return "preparing";
+  if (lane === "preparo") return "em_preparo";
   if (lane === "entrega") return "out_for_delivery";
-  if (lane === "novos") return "new";
+  if (lane === "novos") return "novo";
   return "delivered";
 }
 
@@ -135,32 +149,74 @@ function statusWaMessage(
   return `Oi ${name}! Pedido ${code} da *${store}* concluído. Obrigado! 😊`;
 }
 
-function playNewOrderBeep() {
+let kitchenBellCtx: AudioContext | null = null;
+
+function kitchenBellContext(): AudioContext | null {
   try {
     const Ctx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = 880;
-    gain.gain.value = 0.1;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    window.setTimeout(() => {
-      osc.frequency.value = 1175;
-    }, 120);
-    window.setTimeout(() => {
-      osc.stop();
-      void ctx.close();
-    }, 280);
+    if (!Ctx) return null;
+    if (!kitchenBellCtx || kitchenBellCtx.state === "closed") {
+      kitchenBellCtx = new Ctx();
+    }
+    if (kitchenBellCtx.state === "suspended") void kitchenBellCtx.resume();
+    return kitchenBellCtx;
   } catch {
-    /* ignore */
+    return null;
   }
+}
+
+/** Double counter bell: two clean strikes, peak under clipping, every 2.5s. */
+function playKitchenDoubleBell() {
+  const ctx = kitchenBellContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.setValueAtTime(-10, now);
+  comp.knee.setValueAtTime(8, now);
+  comp.ratio.setValueAtTime(3, now);
+  comp.attack.setValueAtTime(0.003, now);
+  comp.release.setValueAtTime(0.18, now);
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.92, now);
+  comp.connect(master);
+  master.connect(ctx.destination);
+
+  const strike = (when: number, freq: number) => {
+    const fundamental = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const gain = ctx.createGain();
+    fundamental.type = "sine";
+    overtone.type = "sine";
+    fundamental.frequency.setValueAtTime(freq, when);
+    overtone.frequency.setValueAtTime(freq * 2.01, when);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(0.78, when + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.42);
+    const over = ctx.createGain();
+    over.gain.setValueAtTime(0.28, when);
+    fundamental.connect(gain);
+    overtone.connect(over);
+    over.connect(gain);
+    gain.connect(comp);
+    fundamental.start(when);
+    overtone.start(when);
+    fundamental.stop(when + 0.46);
+    overtone.stop(when + 0.46);
+  };
+
+  strike(now, 880);
+  strike(now + 0.18, 1318);
+  window.setTimeout(() => {
+    try {
+      master.disconnect();
+      comp.disconnect();
+    } catch {
+      /* node already gone */
+    }
+  }, 800);
 }
 
 function advanceLabel(from: BoardLane): string {
@@ -181,7 +237,6 @@ export function PedidosEntregaPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lane, setLane] = useState<BoardLane>("novos");
-  const [soundOn, setSoundOn] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [extOpen, setExtOpen] = useState(false);
   const [extSaving, setExtSaving] = useState(false);
@@ -190,7 +245,6 @@ export function PedidosEntregaPanel({
   const [extTotal, setExtTotal] = useState("");
   const [extItens, setExtItens] = useState("");
   const [extSource, setExtSource] = useState<"ifood" | "99">("ifood");
-  const knownIdsRef = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -207,22 +261,14 @@ export function PedidosEntregaPanel({
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "Não foi possível carregar pedidos.");
       }
-      const next = data.orders || [];
-      const prev = knownIdsRef.current;
-      if (prev) {
-        const fresh = next.filter(
-          (o) => !prev.has(o.id) && laneForOrder(o) === "novos",
-        );
-        if (fresh.length > 0 && soundOn) playNewOrderBeep();
-      }
-      knownIdsRef.current = new Set(next.map((o) => o.id));
+      const next = (data.orders || []).filter((o) => !isAwaitingPayment(o));
       setOrders(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao carregar");
     } finally {
       setLoading(false);
     }
-  }, [siteId, soundOn]);
+  }, [siteId]);
 
   useEffect(() => {
     void load();
@@ -230,20 +276,33 @@ export function PedidosEntregaPanel({
     return () => window.clearInterval(t);
   }, [load]);
 
-  const novosCount = useMemo(
+  const unackedNovos = useMemo(
     () =>
-      orders.filter((o) => laneForOrder(o) === "novos" && !isConcluded(o))
-        .length,
+      orders.filter(
+        (o) =>
+          !isAwaitingPayment(o) &&
+          !o.visualizado &&
+          laneForOrder(o) === "novos" &&
+          !isConcluded(o),
+      ),
     [orders],
   );
+  const novosCount = unackedNovos.length;
 
-  // Continuous doorbell while there are pending "Novos" orders.
   useEffect(() => {
-    if (!soundOn || novosCount <= 0) return;
-    playNewOrderBeep();
-    const t = window.setInterval(() => playNewOrderBeep(), 3500);
+    const unlock = () => {
+      kitchenBellContext();
+    };
+    window.addEventListener("pointerdown", unlock);
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
+
+  useEffect(() => {
+    if (unackedNovos.length === 0) return;
+    playKitchenDoubleBell();
+    const t = window.setInterval(() => playKitchenDoubleBell(), 2500);
     return () => window.clearInterval(t);
-  }, [soundOn, novosCount]);
+  }, [unackedNovos.length]);
 
   useEffect(() => {
     const now = new Date();
@@ -270,6 +329,7 @@ export function PedidosEntregaPanel({
     () =>
       orders.filter((o) => {
         if (lane === "agenda") return false;
+        if (isAwaitingPayment(o)) return false;
         if (lane === "entrega") {
           return laneForOrder(o) === "entrega" && !isConcluded(o);
         }
@@ -286,12 +346,34 @@ export function PedidosEntregaPanel({
       agenda: appointments.length,
     };
     for (const o of orders) {
-      if (isConcluded(o)) continue;
+      if (isConcluded(o) || isAwaitingPayment(o)) continue;
       const l = laneForOrder(o);
       if (l !== "agenda") c[l] += 1;
     }
     return c;
   }, [orders, appointments.length]);
+
+  async function acknowledgeOrder(order: OrderRow) {
+    if (order.visualizado || isAwaitingPayment(order)) return;
+    setOrders((prev) =>
+      prev.map((row) =>
+        row.id === order.id ? { ...row, visualizado: true } : row,
+      ),
+    );
+    try {
+      await fetch("/api/lojista/pedidos", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId,
+          orderId: order.id,
+          visualizado: true,
+        }),
+      });
+    } catch {
+      /* the next poll restores the flag if the write failed */
+    }
+  }
 
   async function advanceOrder(order: OrderRow, forceConclude = false) {
     const current = laneForOrder(order);
@@ -303,6 +385,22 @@ export function PedidosEntregaPanel({
       : nextLane(current) || "entrega";
     setBusyId(order.id);
     setError(null);
+    setOrders((prev) =>
+      prev.map((row) =>
+        row.id === order.id
+          ? {
+              ...row,
+              visualizado: true,
+              fulfillment_status: forceConclude ? "delivered" : target,
+              fila_status: forceConclude
+                ? "concluido"
+                : target === "em_preparo"
+                  ? "em_preparo"
+                  : row.fila_status,
+            }
+          : row,
+      ),
+    );
     try {
       const res = await fetch("/api/lojista/pedidos", {
         method: "PATCH",
@@ -414,29 +512,18 @@ export function PedidosEntregaPanel({
             Pedidos & Agenda (Ao Vivo)
           </h2>
           <p className="mt-1 max-w-xl text-[13px] font-medium text-zinc-800">
-            Novos → Preparo → Rota/Prontos em 3 cliques. Campainha contínua até
-            aceitar. Comanda térmica 80mm pronta para impressão.
+            Novos confirmados → Preparo → Rota/Prontos. A campainha toca até
+            você abrir o pedido ou aceitar. Comanda térmica 80mm só depois do
+            pagamento confirmado.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setSoundOn((v) => !v)}
-            className={`inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold opacity-100 ${
-              soundOn
-                ? "bg-zinc-950 text-white hover:bg-zinc-800"
-                : "border border-zinc-300 bg-white text-zinc-950 hover:border-zinc-900"
-            }`}
-          >
-            {soundOn ? (
-              <Bell className="size-3.5" strokeWidth={1.75} aria-hidden />
-            ) : (
-              <BellOff className="size-3.5" strokeWidth={1.75} aria-hidden />
-            )}
-            {soundOn
-              ? `🔔 Som ativo${novosCount ? ` (${novosCount})` : ""}`
-              : "Som mudo"}
-          </button>
+          <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white">
+            <Bell className="size-3.5" strokeWidth={1.75} aria-hidden />
+            {novosCount
+              ? `Campainha tocando (${novosCount})`
+              : "Campainha da cozinha"}
+          </span>
           <button
             type="button"
             onClick={() => void load()}
@@ -454,6 +541,16 @@ export function PedidosEntregaPanel({
           </button>
         </div>
       </div>
+
+      {novosCount > 0 ? (
+        <div
+          role="alert"
+          className="mt-4 animate-pulse rounded-2xl border-2 border-red-700 bg-red-600 px-4 py-3 text-[15px] font-bold leading-snug text-white shadow-[0_12px_30px_-16px_rgba(185,28,28,0.9)]"
+        >
+          🚨 NOVO PEDIDO CONFIRMADO! Clique no pedido ou em &quot;Aceitar
+          Pedido&quot; para silenciar
+        </div>
+      ) : null}
 
       {extOpen ? (
         <div className="mt-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
@@ -615,7 +712,8 @@ export function PedidosEntregaPanel({
             return (
               <li
                 key={o.id}
-                className="flex flex-wrap items-start justify-between gap-3 py-4"
+                onClick={() => void acknowledgeOrder(o)}
+                className="flex cursor-pointer flex-wrap items-start justify-between gap-3 py-4"
               >
                 <div className="min-w-0">
                   <p className="truncate text-[15px] font-semibold text-zinc-950">
@@ -646,7 +744,11 @@ export function PedidosEntregaPanel({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => printComanda(o)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void acknowledgeOrder(o);
+                      printComanda(o);
+                    }}
                     className="inline-flex h-11 items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 text-[12px] font-semibold text-zinc-950 hover:border-zinc-900"
                   >
                     <Printer className="size-3.5" strokeWidth={1.75} aria-hidden />
@@ -662,6 +764,7 @@ export function PedidosEntregaPanel({
                       }
                       target="_blank"
                       rel="noreferrer"
+                      onClick={(event) => event.stopPropagation()}
                       className="inline-flex h-11 items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 text-[12px] font-semibold text-zinc-950 hover:border-zinc-900"
                     >
                       <MessageCircle
@@ -676,7 +779,10 @@ export function PedidosEntregaPanel({
                     <button
                       type="button"
                       disabled={busyId === o.id}
-                      onClick={() => void advanceOrder(o, true)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void advanceOrder(o, true);
+                      }}
                       className="inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-[12px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-40"
                     >
                       {busyId === o.id ? (
@@ -688,7 +794,10 @@ export function PedidosEntregaPanel({
                     <button
                       type="button"
                       disabled={busyId === o.id}
-                      onClick={() => void advanceOrder(o)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void advanceOrder(o);
+                      }}
                       className={`inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold text-white disabled:opacity-40 ${
                         current === "novos"
                           ? "bg-emerald-600 hover:bg-emerald-700"

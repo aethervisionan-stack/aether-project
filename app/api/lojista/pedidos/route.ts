@@ -81,12 +81,18 @@ export async function GET(request: Request) {
       );
     }
 
-    const orders = listSiteOrdersBySiteId(resolved.siteId).map((o) => ({
+    const orders = listSiteOrdersBySiteId(resolved.siteId)
+      .filter((o) => o.pagamento_confirmado === true || o.status === "paid")
+      .map((o) => ({
       id: o.id,
-      status: o.status,
+      status: o.fila_status === "novo" ? "novo" : o.status,
+      payMethod: o.payMethod,
       fulfillment: o.fulfillment,
       delivery_option: o.delivery_option,
       fulfillment_status: o.fulfillment_status,
+      fila_status: o.fila_status,
+      pagamento_confirmado: o.pagamento_confirmado === true,
+      visualizado: o.visualizado === true,
       customerName: o.customerName,
       whatsapp: o.whatsapp,
       address: o.address,
@@ -99,7 +105,7 @@ export async function GET(request: Request) {
       uberTrackingUrl: o.uberTrackingUrl,
       items: o.items,
       empresa: o.empresa,
-      external_source: (o as { external_source?: string }).external_source,
+      external_source: o.external_source,
     }));
 
     return NextResponse.json({ ok: true, orders });
@@ -115,6 +121,7 @@ export async function PATCH(request: Request) {
       siteId?: string;
       orderId?: string;
       fulfillment_status?: string;
+      visualizado?: boolean;
     };
     const resolved = await resolveOwnerSiteId(body.siteId);
     if ("error" in resolved) {
@@ -131,8 +138,24 @@ export async function PATCH(request: Request) {
     if (!existing || existing.siteId !== resolved.siteId) {
       return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
     }
+    const requested = String(body.fulfillment_status || "").trim();
+    const accepted =
+      requested === "em_preparo" ||
+      requested === "preparing" ||
+      requested === "out_for_delivery" ||
+      requested === "delivered";
+    const fila =
+      requested === "em_preparo" || requested === "preparing"
+        ? "em_preparo"
+        : requested === "out_for_delivery"
+          ? "em_rota"
+          : requested === "delivered"
+            ? "concluido"
+            : undefined;
     const next = patchSiteOrder(orderId, {
-      fulfillment_status: String(body.fulfillment_status || "").trim() || existing.fulfillment_status,
+      ...(requested ? { fulfillment_status: requested } : {}),
+      ...(fila ? { fila_status: fila } : {}),
+      ...(body.visualizado === true || accepted ? { visualizado: true } : {}),
     });
     return NextResponse.json({ ok: true, order: next });
   } catch (err) {

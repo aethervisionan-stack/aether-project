@@ -179,6 +179,15 @@ export async function POST(request: Request) {
     }
 
     const payMethod = (body.payMethod || "pix") as CreateSiteOrderInput["payMethod"];
+    if (payMethod === "card") {
+      return NextResponse.json(
+        {
+          error:
+            "Cartão só entra na cozinha depois que a Stripe confirmar o pagamento.",
+        },
+        { status: 409 },
+      );
+    }
     const fulfillment = (body.fulfillment ||
       "pickup") as CreateSiteOrderInput["fulfillment"];
     const linesRaw = Array.isArray(body.lines)
@@ -271,11 +280,7 @@ export async function POST(request: Request) {
       empresa,
       whatsapp,
       payMethod:
-        payMethod === "card" ||
-        payMethod === "on_delivery" ||
-        payMethod === "link"
-          ? payMethod
-          : "pix",
+        payMethod === "on_delivery" || payMethod === "link" ? payMethod : "pix",
       fulfillment: fulfillment === "delivery" ? "delivery" : "pickup",
       customerName: String(body.customerName || "").trim(),
       address,

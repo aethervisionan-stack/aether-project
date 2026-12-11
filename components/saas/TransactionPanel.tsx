@@ -220,6 +220,19 @@ export function TransactionPanel({
   }, [uberEnabled, ownEnabled]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("pedido") !== "sucesso") return;
+    const orderId = String(params.get("order_id") || "").trim();
+    const sessionId = String(params.get("session_id") || "").trim();
+    if (!orderId || !sessionId || sessionId.includes("{")) return;
+    void fetch("/api/orders/confirm-stripe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId, sessionId }),
+    });
+  }, []);
+
+  useEffect(() => {
     if (!pickupOk && fulfillment === "pickup") setFulfillment("delivery");
   }, [pickupOk, fulfillment]);
 

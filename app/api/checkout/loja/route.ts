@@ -230,6 +230,9 @@ export async function POST(request: Request) {
       customer_fee_cents:
         delivery_option === "uber" ? customer_fee_cents : undefined,
       delivery_option,
+      fulfillment_status: "aguardando_pagamento",
+      fila_status: "aguardando_pagamento",
+      pagamento_confirmado: false,
     };
 
     const order = createSiteOrder(orderInput);

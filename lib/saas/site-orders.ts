@@ -51,11 +51,28 @@ export type SiteOrder = {
   delivery_option?: "uber" | "own";
   /** Lojista fulfillment: own riders wait here after pay */
   fulfillment_status?:
+    | "aguardando_pagamento"
+    | "novo"
+    | "em_preparo"
     | "awaiting_own_delivery"
     | "uber_dispatched"
     | "out_for_delivery"
     | "delivered"
     | string;
+  /**
+   * Kitchen queue. `aguardando_pagamento` stays off the board and silent.
+   * `novo` is a confirmed order that rings until viewed or accepted.
+   */
+  fila_status?:
+    | "aguardando_pagamento"
+    | "novo"
+    | "em_preparo"
+    | "em_rota"
+    | "concluido";
+  /** True only after Stripe paid, or after the customer confirms Pix/WhatsApp. */
+  pagamento_confirmado?: boolean;
+  /** Merchant opened this confirmed order or accepted it. Stops its bell. */
+  visualizado?: boolean;
   /** Manual launch from iFood / 99Food board */
   external_source?: string;
 };
@@ -85,6 +102,9 @@ export type CreateSiteOrderInput = {
   customer_fee_cents?: number;
   delivery_option?: "uber" | "own";
   fulfillment_status?: SiteOrder["fulfillment_status"];
+  fila_status?: SiteOrder["fila_status"];
+  pagamento_confirmado?: boolean;
+  visualizado?: boolean;
   external_source?: string;
 };
 
@@ -190,7 +210,10 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     uber_fee_cents: input.uber_fee_cents,
     customer_fee_cents: input.customer_fee_cents,
     delivery_option: input.delivery_option,
-    fulfillment_status: input.fulfillment_status,
+    fulfillment_status: input.fulfillment_status || "aguardando_pagamento",
+    fila_status: input.fila_status || "aguardando_pagamento",
+    pagamento_confirmado: false,
+    visualizado: false,
     external_source: input.external_source,
     createdAt: new Date().toISOString(),
   };
@@ -258,20 +281,30 @@ export function patchSiteOrder(
   return next;
 }
 
+function kitchenStillWaiting(order: SiteOrder): boolean {
+  const fila = String(order.fila_status || "");
+  const fs = String(order.fulfillment_status || "");
+  return (
+    !fila ||
+    fila === "aguardando_pagamento" ||
+    fs === "aguardando_pagamento" ||
+    fs === "new"
+  );
+}
+
+/** Confirmed payment: enters the kitchen as `novo` and may ring the bell. */
 export function markSiteOrderPaid(id: string): SiteOrder | null {
   const existing = store().get(id);
   if (!existing) return null;
-  const nextBase: Omit<SiteOrder, "ticketMessage"> = {
-    ...existing,
+  const waiting = kitchenStillWaiting(existing);
+  return patchSiteOrder(id, {
     status: "paid",
-    paidAt: new Date().toISOString(),
-  };
-  const next: SiteOrder = {
-    ...nextBase,
-    ticketMessage: buildOwnerTicket(nextBase),
-  };
-  store().set(id, next);
-  return next;
+    paidAt: existing.paidAt || new Date().toISOString(),
+    pagamento_confirmado: true,
+    fila_status: waiting ? "novo" : existing.fila_status,
+    fulfillment_status: waiting ? "novo" : existing.fulfillment_status,
+    visualizado: waiting ? false : existing.visualizado,
+  });
 }
 
 export function listSiteOrdersBySiteId(siteId: string): SiteOrder[] {
