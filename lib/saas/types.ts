@@ -163,6 +163,10 @@ export type ConteudoSite = {
   tokenGateway: string;
   /** Optional WhatsApp Business API token (Completo) */
   tokenWhatsappApi: string;
+  /** Meta (Facebook) Pixel ID — optional storefront tracking */
+  metaPixelId: string;
+  /** Google Analytics 4 Measurement ID (G-…) — optional storefront tracking */
+  ga4MeasurementId: string;
   /** Domain activation lifecycle after payment */
   dominio_status: "pendente" | "registrando" | "ativo" | "erro";
   /** Free platform subdomain vs paid exclusive .com.br */
@@ -302,6 +306,9 @@ export type SiteRecord = {
   pix_chave?: string | null;
   pix_titular_nome?: string | null;
   pix_cidade?: string | null;
+  /** Top-level marketing columns (see 20260411_sites_marketing_pixels) */
+  meta_pixel_id?: string | null;
+  ga4_measurement_id?: string | null;
 };
 
 export const ESTILOS: EstiloSite[] = [
@@ -690,6 +697,24 @@ export function withContentDefaults(
     })(),
     tokenGateway: String(raw?.tokenGateway || "").trim(),
     tokenWhatsappApi: String(raw?.tokenWhatsappApi || "").trim(),
+    metaPixelId: String(
+      raw?.metaPixelId ||
+        (raw as { meta_pixel_id?: string } | null | undefined)
+          ?.meta_pixel_id ||
+        "",
+    )
+      .replace(/\D+/g, "")
+      .slice(0, 20),
+    ga4MeasurementId: String(
+      raw?.ga4MeasurementId ||
+        (raw as { ga4_measurement_id?: string } | null | undefined)
+          ?.ga4_measurement_id ||
+        "",
+    )
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, "")
+      .slice(0, 24),
     dominio_status: (() => {
       const v = String(raw?.dominio_status || "pendente");
       if (

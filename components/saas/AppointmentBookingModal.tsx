@@ -11,6 +11,7 @@ import {
   formatDurationLabel,
   SERVICE_BOOKING_COPY,
 } from "@/lib/saas/manual-service";
+import { trackStorefrontSchedule } from "@/lib/saas/storefront-tracking";
 
 export type BookingServiceLine = {
   id: string;
@@ -147,6 +148,10 @@ export function AppointmentBookingModal({
         customerName,
         customerWhatsapp,
         total,
+      });
+      trackStorefrontSchedule({
+        value: total,
+        contentName: services.map((s) => s.nome).join(", "),
       });
       const href = waLink(ownerWhatsapp, msg);
       if (href && href !== "#") {

@@ -70,6 +70,10 @@ import { UBER_DEMO_NOTICE } from "@/lib/saas/uber-direct-constants";
 import { UberDirectTracking } from "@/components/saas/UberDirectTracking";
 import { waLink } from "@/components/saas/layouts/shared";
 import { MediaPlaceholder } from "@/components/saas/layouts/placeholders";
+import {
+  trackStorefrontAddToCart,
+  trackStorefrontPurchase,
+} from "@/lib/saas/storefront-tracking";
 
 const FRETE_FALLBACK_BRL = 12.9;
 
@@ -544,6 +548,12 @@ export function TransactionPanel({
     if (isCompleto) {
       bumpList(setCart, lineId, payload.qty, payload.notes, extras);
       pulseCart();
+      trackStorefrontAddToCart({
+        itemId: payload.item.id,
+        itemName: extras.label,
+        value: unit * payload.qty,
+        quantity: payload.qty,
+      });
       if (isService) {
         setDrawerOpen(true);
       }
@@ -756,6 +766,11 @@ export function TransactionPanel({
         const track = data.uberDispatch?.delivery?.tracking_url;
         if (track) setUberTrackingUrl(track);
       }
+      trackStorefrontPurchase({
+        transactionId: data.order.id,
+        value: total,
+        numItems: lines.reduce((n, l) => n + l.qty, 0),
+      });
       window.open(waLink(site.whatsapp, ticket), "_blank", "noopener,noreferrer");
       setCart([]);
       setDrawerOpen(false);
@@ -780,6 +795,10 @@ export function TransactionPanel({
       let msg = `*Novo pedido — ${site.nome_empresa}*\n\n${itemsText}\n\n*Total:* ${formatBRL(total)}\n*Modalidade:* ${fulfillmentLabel}\n*Pagamento:* ${payLabel}\n*Cliente:* ${customerName || "—"}\n`;
       if (fulfillment === "delivery") msg += `*Endereço:* ${address || "—"}\n`;
       if (notes.trim()) msg += `*Obs.:* ${notes.trim()}\n`;
+      trackStorefrontPurchase({
+        value: total,
+        numItems: lines.reduce((n, l) => n + l.qty, 0),
+      });
       window.open(waLink(site.whatsapp, msg), "_blank", "noopener,noreferrer");
     } finally {
       setConfirming(false);
@@ -788,6 +807,7 @@ export function TransactionPanel({
 
   function confirmSchedule() {
     const msg = `*Agendamento — ${site.nome_empresa}*\n\nServiço: ${svc}\nData: ${day}\nHorário: ${slot}\nCliente: ${customerName || "—"}\nObs.: ${notes || "—"}`;
+    // Legacy drawer schedule — Schedule event also fires from AppointmentBookingModal.
     window.open(waLink(site.whatsapp, msg), "_blank", "noopener,noreferrer");
   }
 

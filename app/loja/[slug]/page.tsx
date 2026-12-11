@@ -3,11 +3,13 @@ import { Manrope, Newsreader } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PreviewClient } from "@/components/saas/PreviewClient";
+import { StorefrontTracking } from "@/components/saas/StorefrontTracking";
 import {
   buildStoreMetadata,
   loadSiteByStorefrontSlug,
   localBusinessJsonLdScript,
 } from "@/lib/saas/store-seo";
+import { resolveStorefrontTrackingIds } from "@/lib/saas/storefront-tracking";
 import { SITE_URL } from "@/lib/site";
 
 const display = Newsreader({
@@ -47,6 +49,11 @@ export default async function LojaBySlugPage({ params }: PageProps) {
     site,
     `${SITE_URL}/loja/${slug}`,
   );
+  const tracking = resolveStorefrontTrackingIds({
+    meta_pixel_id: site.meta_pixel_id,
+    ga4_measurement_id: site.ga4_measurement_id,
+    content: site.conteudo_json,
+  });
 
   return (
     <div
@@ -56,6 +63,10 @@ export default async function LojaBySlugPage({ params }: PageProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
+      <StorefrontTracking
+        metaPixelId={tracking.metaPixelId}
+        ga4MeasurementId={tracking.ga4MeasurementId}
       />
       <Suspense fallback={null}>
         <PreviewClient initialSite={site} />

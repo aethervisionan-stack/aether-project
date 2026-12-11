@@ -39,6 +39,11 @@ import {
   withContentDefaults,
   type SiteRecord,
 } from "@/lib/saas/types";
+import { waLink } from "@/components/saas/layouts/shared";
+import {
+  normalizeGa4MeasurementId,
+  normalizeMetaPixelId,
+} from "@/lib/saas/storefront-tracking";
 
 function isOwnedComBrDomain(dominio: string): boolean {
   const host = String(dominio || "")
@@ -257,6 +262,10 @@ export function PainelGerenciarClient() {
   const [pixCidade, setPixCidade] = useState("");
   const [pixSaving, setPixSaving] = useState(false);
   const [pixMsg, setPixMsg] = useState<string | null>(null);
+  const [metaPixelId, setMetaPixelId] = useState("");
+  const [ga4MeasurementId, setGa4MeasurementId] = useState("");
+  const [marketingSaving, setMarketingSaving] = useState(false);
+  const [marketingMsg, setMarketingMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -401,6 +410,28 @@ export function PainelGerenciarClient() {
     });
   }, [site]);
 
+  const merchantClients = useMemo(() => {
+    const map = new Map<
+      string,
+      { name: string; whatsapp: string; lastAt: string }
+    >();
+    for (const appt of appointments) {
+      const digits = String(appt.customerWhatsapp || "").replace(/\D+/g, "");
+      if (digits.length < 10) continue;
+      const prev = map.get(digits);
+      if (!prev || appt.createdAt > prev.lastAt) {
+        map.set(digits, {
+          name: appt.customerName || "Cliente",
+          whatsapp: digits,
+          lastAt: appt.createdAt,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      b.lastAt.localeCompare(a.lastAt),
+    );
+  }, [appointments]);
+
   useEffect(() => {
     if (!site || !content) return;
     const tipo = String(
@@ -424,6 +455,16 @@ export function PainelGerenciarClient() {
           content.pixCidade ||
           site.cidade.split(",")[0]?.trim() ||
           "",
+      ),
+    );
+    setMetaPixelId(
+      normalizeMetaPixelId(
+        site.meta_pixel_id || content.metaPixelId || "",
+      ),
+    );
+    setGa4MeasurementId(
+      normalizeGa4MeasurementId(
+        site.ga4_measurement_id || content.ga4MeasurementId || "",
       ),
     );
   }, [site, content]);
@@ -498,6 +539,67 @@ export function PainelGerenciarClient() {
       );
     } finally {
       setPixSaving(false);
+    }
+  }
+
+  async function saveMarketingTracking() {
+    if (!site) return;
+    setMarketingSaving(true);
+    setMarketingMsg(null);
+    try {
+      const res = await fetch("/api/lojista/marketing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId: site.id,
+          metaPixelId: metaPixelId.trim(),
+          ga4MeasurementId: ga4MeasurementId.trim(),
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        status?: string;
+        marketing?: { metaPixelId?: string; ga4MeasurementId?: string };
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Falha ao salvar tracking.");
+      }
+      const nextMeta = normalizeMetaPixelId(
+        data.marketing?.metaPixelId ?? metaPixelId,
+      );
+      const nextGa4 = normalizeGa4MeasurementId(
+        data.marketing?.ga4MeasurementId ?? ga4MeasurementId,
+      );
+      setMetaPixelId(nextMeta);
+      setGa4MeasurementId(nextGa4);
+      setSite((prev) => {
+        if (!prev) return prev;
+        const nextContent = withContentDefaults(
+          {
+            ...prev.conteudo_json,
+            metaPixelId: nextMeta,
+            ga4MeasurementId: nextGa4,
+          },
+          { cidade: prev.cidade, estilo: prev.estilo },
+        );
+        const next: SiteRecord = {
+          ...prev,
+          meta_pixel_id: nextMeta,
+          ga4_measurement_id: nextGa4,
+          conteudo_json: nextContent,
+        };
+        setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
+        return next;
+      });
+      setMarketingMsg(data.status || "Tracking salvo.");
+      setSaveFlash(true);
+      window.setTimeout(() => setSaveFlash(false), 1600);
+    } catch (err) {
+      setMarketingMsg(
+        err instanceof Error ? err.message : "Erro ao salvar tracking.",
+      );
+    } finally {
+      setMarketingSaving(false);
     }
   }
 
@@ -672,6 +774,32 @@ export function PainelGerenciarClient() {
       "_blank",
       "noopener,noreferrer",
     );
+  }
+
+  const storefrontAbsolute = isActive
+    ? subdomainUrl || `https://${current.dominio}`
+    : "";
+
+  function openRecompraWhatsApp(client: {
+    name: string;
+    whatsapp: string;
+  }) {
+    const link =
+      storefrontAbsolute ||
+      (typeof window !== "undefined"
+        ? `${window.location.origin}/preview/${current.id}`
+        : "");
+    const firstName = client.name.trim().split(/\s+/)[0] || "cliente";
+    const msg =
+      `Oi ${firstName}! 😊 Sentimos sua falta na *${current.nome_empresa}*!\n\n` +
+      `Separei um *desconto exclusivo* pra você pedir de novo *direto no nosso site* ` +
+      `(não vale em iFood, 99Food nem outros apps):\n\n` +
+      `${link}\n\n` +
+      `É só pra clientes da casa — responde aqui que eu te passo o cupom e te ajudo no pedido!`;
+    const href = waLink(client.whatsapp, msg);
+    if (href && href !== "#") {
+      window.open(href, "_blank", "noopener,noreferrer");
+    }
   }
 
   return (
@@ -915,6 +1043,54 @@ export function PainelGerenciarClient() {
           </button>
         </section>
 
+        {/* Clientes — reactivation via WhatsApp (no external CRM) */}
+        <section className="space-y-4">
+          <div>
+            <h2 className={vt.sectionTitle}>
+              <span className="inline-flex items-center gap-2">
+                <MessageCircle className="size-5" strokeWidth={1.5} aria-hidden />
+                Clientes
+              </span>
+            </h2>
+            <p className={`mt-1 ${vt.subtitle}`}>
+              Quem já agendou pela loja. Chame no WhatsApp com mensagem pronta de
+              recompra e desconto exclusivo no seu site.
+            </p>
+          </div>
+          {merchantClients.length === 0 ? (
+            <div className={vt.card}>
+              <p className="text-[14px] text-zinc-600">
+                Nenhum cliente com WhatsApp ainda. Assim que alguém agendar na
+                loja, o contato aparece aqui para reativação.
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {merchantClients.slice(0, 24).map((client) => (
+                <li key={client.whatsapp} className={vt.card}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold text-zinc-900">
+                        {client.name}
+                      </p>
+                      <p className="mt-0.5 text-[13px] tabular-nums text-zinc-500">
+                        {client.whatsapp}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openRecompraWhatsApp(client)}
+                      className={vt.btnDark}
+                    >
+                      🔁 Chamar para Recompra no WhatsApp
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         {/* Agenda — appointments from storefront booking */}
         <section className="space-y-4">
           <div>
@@ -958,16 +1134,28 @@ export function PainelGerenciarClient() {
                         </p>
                         <p className="mt-2 text-[13px] text-zinc-700">{lista}</p>
                       </div>
-                      <div className="text-right">
+                      <div className="flex flex-col items-end gap-2">
                         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-700">
                           Aguardando
                         </p>
-                        <p className="mt-1 text-[14px] font-semibold tabular-nums text-zinc-900">
+                        <p className="text-[14px] font-semibold tabular-nums text-zinc-900">
                           {new Intl.NumberFormat("pt-BR", {
                             style: "currency",
                             currency: "BRL",
                           }).format(appt.total)}
                         </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openRecompraWhatsApp({
+                              name: appt.customerName,
+                              whatsapp: appt.customerWhatsapp,
+                            })
+                          }
+                          className={vt.btnGhost}
+                        >
+                          🔁 Chamar para Recompra no WhatsApp
+                        </button>
                       </div>
                     </div>
                   </li>
@@ -1018,6 +1206,64 @@ export function PainelGerenciarClient() {
               );
             })}
           </div>
+
+          {content && site ? (
+            <div className={vt.card}>
+              <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
+                Marketing · Pixel & Analytics
+              </h3>
+              <p className={`mt-1 ${vt.subtitle}`}>
+                Opcional. Cole o Meta Pixel ID e/ou o GA4 Measurement ID da sua
+                conta. A vitrine dispara PageView, AddToCart, Purchase e Schedule
+                automaticamente.
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="block text-[13px] font-medium text-zinc-700">
+                  Meta Pixel ID
+                  <input
+                    type="text"
+                    value={metaPixelId}
+                    onChange={(e) => setMetaPixelId(e.target.value)}
+                    placeholder="Ex.: 123456789012345"
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                    autoComplete="off"
+                    inputMode="numeric"
+                  />
+                </label>
+                <label className="block text-[13px] font-medium text-zinc-700">
+                  GA4 Measurement ID
+                  <input
+                    type="text"
+                    value={ga4MeasurementId}
+                    onChange={(e) => setGa4MeasurementId(e.target.value)}
+                    placeholder="Ex.: G-XXXXXXXXXX"
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={marketingSaving}
+                  onClick={() => void saveMarketingTracking()}
+                  className={vt.btnDark}
+                >
+                  {marketingSaving ? (
+                    <Loader2
+                      className="size-4 animate-spin"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                  ) : null}
+                  Salvar tracking
+                </button>
+              </div>
+              {marketingMsg ? (
+                <p className="mt-2 text-[12px] text-zinc-600">{marketingMsg}</p>
+              ) : null}
+            </div>
+          ) : null}
 
           {isLoja && content && site && (
             <div className={vt.card}>

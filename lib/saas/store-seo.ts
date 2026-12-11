@@ -43,16 +43,31 @@ export function isCustomComBrDomain(dominio: string): boolean {
 }
 
 const SITE_STOREFRONT_SELECT =
-  "id, nome_empresa, dominio, slug, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento";
+  "id, nome_empresa, dominio, slug, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento, meta_pixel_id, ga4_measurement_id";
 
 function normalizeSiteRecord(row: SiteRecord): SiteRecord {
+  const content = withContentDefaults(row.conteudo_json, {
+    cidade: row.cidade,
+    estilo: row.estilo,
+  });
+  const metaFromCol = String(row.meta_pixel_id || "")
+    .replace(/\D+/g, "")
+    .slice(0, 20);
+  const ga4FromCol = String(row.ga4_measurement_id || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "")
+    .slice(0, 24);
   return {
     ...row,
     imagens_urls: Array.isArray(row.imagens_urls) ? row.imagens_urls : [],
-    conteudo_json: withContentDefaults(row.conteudo_json, {
-      cidade: row.cidade,
-      estilo: row.estilo,
-    }),
+    meta_pixel_id: metaFromCol || content.metaPixelId || "",
+    ga4_measurement_id: ga4FromCol || content.ga4MeasurementId || "",
+    conteudo_json: {
+      ...content,
+      metaPixelId: metaFromCol || content.metaPixelId || "",
+      ga4MeasurementId: ga4FromCol || content.ga4MeasurementId || "",
+    },
   };
 }
 
@@ -179,13 +194,27 @@ export async function loadSiteByStorefrontSlug(
       return normalizeSiteRecord(bySlug.data[0] as SiteRecord);
     }
 
+    // Pre-migration: marketing columns may be missing from the select list.
+    if (bySlug.error && /meta_pixel|ga4_measurement|column/i.test(String(bySlug.error.message || ""))) {
+      const bySlugFallback = await supabase
+        .from("sites")
+        .select(
+          "id, nome_empresa, dominio, slug, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento",
+        )
+        .eq("slug", slug)
+        .limit(1);
+      if (!bySlugFallback.error && bySlugFallback.data?.[0]) {
+        return normalizeSiteRecord(bySlugFallback.data[0] as SiteRecord);
+      }
+    }
+
     const { data, error } = await supabase
       .from("sites")
       .select(SITE_STOREFRONT_SELECT)
       .in("dominio", candidates)
       .limit(5);
 
-    // Pre-migration schemas may lack `slug` in the select list.
+    // Pre-migration schemas may lack `slug` / marketing cols in the select list.
     if (error) {
       const fallback = await supabase
         .from("sites")

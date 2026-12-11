@@ -23,6 +23,14 @@ function mapSite(row: Record<string, unknown>): SiteRecord {
   const pixChave = String(row.pix_chave || "").trim();
   const pixTitularNome = String(row.pix_titular_nome || "").trim();
   const pixCidade = String(row.pix_cidade || "").trim();
+  const metaPixelId = String(row.meta_pixel_id || "")
+    .replace(/\D+/g, "")
+    .slice(0, 20);
+  const ga4MeasurementId = String(row.ga4_measurement_id || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "")
+    .slice(0, 24);
   const conteudo = mergeUberIntoConteudo(
     withContentDefaults(
       {
@@ -31,6 +39,8 @@ function mapSite(row: Record<string, unknown>): SiteRecord {
         ...(pixTipo ? { pixTipo } : {}),
         ...(pixTitularNome ? { pixTitularNome } : {}),
         ...(pixCidade ? { pixCidade } : {}),
+        ...(metaPixelId ? { metaPixelId } : {}),
+        ...(ga4MeasurementId ? { ga4MeasurementId } : {}),
       },
       {
         cidade: String(row.cidade || ""),
@@ -68,6 +78,8 @@ function mapSite(row: Record<string, unknown>): SiteRecord {
     pix_chave: pixChave || conteudo.chavePix || null,
     pix_titular_nome: pixTitularNome || conteudo.pixTitularNome || null,
     pix_cidade: pixCidade || conteudo.pixCidade || null,
+    meta_pixel_id: metaPixelId || conteudo.metaPixelId || null,
+    ga4_measurement_id: ga4MeasurementId || conteudo.ga4MeasurementId || null,
     conteudo_json: conteudo,
   };
 }
