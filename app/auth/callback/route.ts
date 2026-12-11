@@ -60,6 +60,10 @@ function sanitizeNext(nextRaw: string | null): string {
     pathOnly.startsWith("/afiliados/") ||
     pathOnly === "/preview" ||
     pathOnly.startsWith("/preview/") ||
+    pathOnly === "/demo" ||
+    pathOnly.startsWith("/demo/") ||
+    pathOnly === "/criar-loja" ||
+    pathOnly.startsWith("/criar-loja") ||
     pathOnly === "/";
 
   return allowed ? raw : fallback;
@@ -71,6 +75,7 @@ function errorFallbackPath(next: string): string {
     return "/parceiros";
   }
   if (pathOnly.startsWith("/preview")) return pathOnly;
+  if (pathOnly.startsWith("/demo/")) return pathOnly;
   if (pathOnly.startsWith("/painel")) return "/painel";
   if (pathOnly === "/") return "/";
   return "/painel";

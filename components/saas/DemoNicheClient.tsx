@@ -24,7 +24,9 @@ import {
   cartPulseClass,
 } from "@/components/saas/storefront";
 import {
+  DEMO_PUBLISH_RESUME_KEY,
   DemoLiveStudio,
+  type DemoPublishResume,
   type DemoStudioState,
 } from "@/components/saas/TestDriveEditor";
 import { formatBRL } from "@/lib/saas/commerce";
@@ -107,6 +109,9 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
   const freeDeliveryMin = freeDeliveryMinForNiche(demo.packId);
 
   const [studioOpen, setStudioOpen] = useState(false);
+  const [resumePublish, setResumePublish] = useState<{
+    plan: 1 | 2;
+  } | null>(null);
   const [studio, setStudio] = useState<DemoStudioState>(() => ({
     storeName: demo.storeName,
     slogan: `${demo.nicheLabel} · peça no Pix sem taxa de app · edição ao vivo nesta demo`,
@@ -155,6 +160,39 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
     }, 4200);
     return () => window.clearInterval(t);
   }, [demo.socialProof]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const publish = params.get("publish");
+    const planRaw = params.get("plan");
+    const plan =
+      planRaw === "1" || planRaw === "2" ? (Number(planRaw) as 1 | 2) : null;
+    if (publish !== "1" || !plan) return;
+
+    try {
+      const raw = sessionStorage.getItem(DEMO_PUBLISH_RESUME_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as DemoPublishResume;
+        if (parsed?.state && parsed.nicho === demo.packId) {
+          setStudio((prev) => ({ ...prev, ...parsed.state }));
+        }
+        sessionStorage.removeItem(DEMO_PUBLISH_RESUME_KEY);
+      }
+    } catch {
+      /* ignore */
+    }
+
+    setResumePublish({ plan });
+    setStudioOpen(true);
+
+    params.delete("publish");
+    params.delete("plan");
+    const next = `${window.location.pathname}${
+      params.toString() ? `?${params.toString()}` : ""
+    }${window.location.hash || ""}`;
+    window.history.replaceState({}, "", next);
+  }, [demo.packId]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -883,6 +921,8 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         state={studio}
         onChange={setStudio}
         cidade={demo.cidade || "Brasil"}
+        resumePublish={resumePublish}
+        onResumePublishConsumed={() => setResumePublish(null)}
       />
 
       <footer

@@ -16,6 +16,10 @@ import {
   OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS,
   PRECO_MENSAL_CENTAVOS,
 } from "@/lib/saas/afiliados";
+import {
+  authCallbackRedirectTo,
+  createSupabaseBrowserClient,
+} from "@/lib/saas/supabase-browser";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
 import {
   analyzeProductPhotoSafe,
@@ -1560,6 +1564,14 @@ export type DemoStudioState = {
   categoriasOrdem?: string[];
 };
 
+export const DEMO_PUBLISH_RESUME_KEY = "myn-demo-publish-v1";
+
+export type DemoPublishResume = {
+  nicho: string;
+  plan: 1 | 2;
+  state?: DemoStudioState;
+};
+
 type DemoStudioProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -1570,9 +1582,12 @@ type DemoStudioProps = {
   /** @deprecated kept for callers — publish is now inline (plans + Stripe). */
   createAccountHref?: string;
   cidade?: string;
+  /** Resume after Google OAuth (`?publish=1&plan=`). */
+  resumePublish?: { plan: 1 | 2 } | null;
+  onResumePublishConsumed?: () => void;
 };
 
-type DemoPublishPhase = "edit" | "plans" | "checkout";
+type DemoPublishPhase = "edit" | "plans" | "auth" | "checkout";
 
 export function DemoLiveStudio({
   open,
@@ -1583,12 +1598,16 @@ export function DemoLiveStudio({
   onChange,
   createAccountHref: _createAccountHref = "/#criar",
   cidade = "Brasil",
+  resumePublish = null,
+  onResumePublishConsumed,
 }: DemoStudioProps) {
   void _createAccountHref;
   const [tab, setTab] = useState<StudioTab>("identidade");
   const [publishPhase, setPublishPhase] = useState<DemoPublishPhase>("edit");
   const [selectedPlan, setSelectedPlan] = useState<1 | 2 | null>(null);
   const [checkoutEmail, setCheckoutEmail] = useState("");
+  const [emailLocked, setEmailLocked] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
@@ -1623,9 +1642,42 @@ export function DemoLiveStudio({
       setSelectedPlan(null);
       setPublishError(null);
       setPublishBusy(false);
+      setAuthBusy(false);
       setTermsAccepted(false);
+      setEmailLocked(false);
+      return;
     }
-  }, [open]);
+    if (resumePublish?.plan === 1 || resumePublish?.plan === 2) {
+      setSelectedPlan(resumePublish.plan);
+      setPublishPhase("checkout");
+      setPublishError(null);
+      onResumePublishConsumed?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, resumePublish?.plan]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { data } = await supabase.auth.getUser();
+        const email = data.user?.email?.trim().toLowerCase() || "";
+        if (cancelled || !email) return;
+        setCheckoutEmail(email);
+        setEmailLocked(true);
+        if (publishPhase === "auth" && selectedPlan) {
+          setPublishPhase("checkout");
+        }
+      } catch {
+        /* ignore — auth optional until Google step */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, publishPhase, selectedPlan]);
 
   if (!open) return null;
 
@@ -1661,6 +1713,58 @@ export function DemoLiveStudio({
     setSelectedPlan(null);
     setPublishError(null);
     onOpenChange(false);
+  }
+
+  function selectPlanAndContinue(plan: 1 | 2) {
+    setSelectedPlan(plan);
+    setPublishError(null);
+    if (emailLocked && checkoutEmail) {
+      setPublishPhase("checkout");
+      return;
+    }
+    setPublishPhase("auth");
+  }
+
+  function savePublishResume(plan: 1 | 2) {
+    try {
+      const payload: DemoPublishResume = { nicho, plan, state };
+      sessionStorage.setItem(DEMO_PUBLISH_RESUME_KEY, JSON.stringify(payload));
+      localStorage.setItem(
+        `${DEMO_STORAGE_KEY}:${nicho}`,
+        JSON.stringify(state),
+      );
+    } catch {
+      /* ignore quota */
+    }
+  }
+
+  async function continueWithGoogle() {
+    if (!selectedPlan) {
+      setPublishError("Escolha o Plano 1 ou o Plano 2 para continuar.");
+      return;
+    }
+    setAuthBusy(true);
+    setPublishError(null);
+    try {
+      savePublishResume(selectedPlan);
+      const next = `/demo/${encodeURIComponent(nicho)}?publish=1&plan=${selectedPlan}`;
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: authCallbackRedirectTo(next),
+          queryParams: { access_type: "offline", prompt: "consent" },
+        },
+      });
+      if (error) throw error;
+    } catch (err) {
+      setPublishError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível abrir o login Google. Tente de novo.",
+      );
+      setAuthBusy(false);
+    }
   }
 
   async function runInlineCheckout() {
@@ -1804,9 +1908,11 @@ export function DemoLiveStudio({
             <h2 className="text-[16px] font-semibold text-[#0a0a0a]">
               {publishPhase === "plans"
                 ? "Escolha seu plano"
-                : publishPhase === "checkout"
-                  ? "Checkout seguro"
-                  : "Personalizar Minha Loja Agora"}
+                : publishPhase === "auth"
+                  ? "Entrar com Google"
+                  : publishPhase === "checkout"
+                    ? "Checkout seguro"
+                    : "Personalizar Minha Loja Agora"}
             </h2>
           </div>
           <button
@@ -1841,16 +1947,12 @@ export function DemoLiveStudio({
           {publishPhase === "plans" ? (
             <div className="space-y-4">
               <p className="text-[13px] font-medium leading-relaxed text-zinc-800">
-                Escolha o plano aqui mesmo. Em seguida abrimos o checkout
-                seguro da Stripe sem sair desta tela.
+                Escolha o plano. Em seguida entre com Google para criar sua
+                conta e liberar o checkout seguro.
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedPlan(1);
-                  setPublishPhase("checkout");
-                  setPublishError(null);
-                }}
+                onClick={() => selectPlanAndContinue(1)}
                 className={`w-full rounded-2xl border-2 p-4 text-left transition ${
                   selectedPlan === 1
                     ? "border-zinc-950 bg-zinc-50"
@@ -1876,11 +1978,7 @@ export function DemoLiveStudio({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedPlan(2);
-                  setPublishPhase("checkout");
-                  setPublishError(null);
-                }}
+                onClick={() => selectPlanAndContinue(2)}
                 className={`relative w-full rounded-2xl border-2 p-4 text-left transition ${
                   selectedPlan === 2
                     ? "border-zinc-950 bg-zinc-50"
@@ -1920,6 +2018,53 @@ export function DemoLiveStudio({
             </div>
           ) : null}
 
+          {publishPhase === "auth" && selectedPlan ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-zinc-300 bg-zinc-50 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-zinc-600">
+                  Plano escolhido
+                </p>
+                <p className="mt-1 text-[15px] font-semibold text-[#0a0a0a]">
+                  {selectedPlan === 1
+                    ? `Plano 1 · Subdomínio · R$ ${OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS} hoje`
+                    : `Plano 2 · Domínio .com.br · R$ ${OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS} hoje`}
+                </p>
+              </div>
+              <p className="text-[13px] font-medium leading-relaxed text-zinc-800">
+                Entre com Google para cadastrar sua conta automaticamente.
+                Depois do pagamento você acessa a loja no painel com o mesmo
+                login.
+              </p>
+              {publishError ? (
+                <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-800">
+                  {publishError}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => void continueWithGoogle()}
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#18181B] text-[14px] font-semibold text-white hover:bg-black disabled:opacity-60"
+              >
+                {authBusy ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : null}
+                {authBusy ? "Abrindo Google…" : "Continuar com Google"}
+              </button>
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => {
+                  setPublishPhase("plans");
+                  setPublishError(null);
+                }}
+                className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-zinc-300 text-[13px] font-semibold text-zinc-800"
+              >
+                Trocar plano
+              </button>
+            </div>
+          ) : null}
+
           {publishPhase === "checkout" && selectedPlan ? (
             <div className="space-y-4">
               <div className="rounded-2xl border border-zinc-300 bg-zinc-50 p-4">
@@ -1937,15 +2082,24 @@ export function DemoLiveStudio({
                 </p>
               </div>
               <label className="block text-[12px] font-semibold text-zinc-900">
-                E-mail para o checkout
+                E-mail da conta
                 <input
                   type="email"
                   value={checkoutEmail}
                   onChange={(e) => setCheckoutEmail(e.target.value)}
+                  readOnly={emailLocked}
                   placeholder="seu@email.com"
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
+                  className={`mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500 ${
+                    emailLocked ? "bg-zinc-50 text-zinc-700" : ""
+                  }`}
                 />
               </label>
+              {emailLocked ? (
+                <p className="text-[12px] font-medium text-zinc-600">
+                  Conta Google vinculada. Após o pagamento, use este login no
+                  painel para acessar sua loja.
+                </p>
+              ) : null}
               <TermsAcceptCheckbox
                 checked={termsAccepted}
                 onChange={setTermsAccepted}
