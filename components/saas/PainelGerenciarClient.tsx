@@ -30,6 +30,7 @@ import {
   ManagerVoiceBar,
   MerchantVoiceAssistant,
 } from "@/components/MerchantVoiceAssistant";
+import { GerenteVozGuide } from "@/components/saas/GerenteVozGuide";
 import { AjudaTooltip } from "@/components/saas/AjudaTooltip";
 import {
   PersonalizarVisual,
@@ -108,6 +109,7 @@ type PainelDashTab =
   | "entrega"
   | "pix"
   | "marketing"
+  | "voz"
   | "assinatura";
 
 const PAINEL_TABS: {
@@ -121,6 +123,7 @@ const PAINEL_TABS: {
   { id: "entrega", label: "🛵 Entrega & Horários", short: "Entrega", icon: Bike },
   { id: "pix", label: "💰 Pix & Conta Bancária (0% Taxa)", short: "Pix", icon: WalletCards },
   { id: "marketing", label: "📈 Lucro Salvo & Marketing", short: "Marketing", icon: TrendingUp },
+  { id: "voz", label: "🎙️ Gerente IA & Voz", short: "Voz", icon: Volume2 },
   { id: "assinatura", label: "⚙️ Minha Assinatura & Domínio", short: "Assinatura", icon: Settings },
 ];
 
@@ -2182,6 +2185,15 @@ export function PainelGerenciarClient() {
                       </div>
         ) : null}
 
+        {dashTab === "voz" && content && site ? (
+          <GerenteVozGuide
+            storeName={site.nome_empresa}
+            city={site.cidade}
+            sampleItemName={content.catalogo?.[0]?.nome}
+            sampleItemPrice={Number(content.catalogo?.[0]?.preco) || 0}
+          />
+        ) : null}
+
         {dashTab === "assinatura" ? (
           <div className="space-y-6">
 <section className={vt.card}>
@@ -2267,7 +2279,7 @@ export function PainelGerenciarClient() {
           aria-label="Menu inferior"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
         >
-          <div className="mx-auto grid max-w-lg grid-cols-6 gap-0.5">
+          <div className="mx-auto grid max-w-lg grid-cols-7 gap-0.5">
             {PAINEL_TABS.map((t) => {
               const Icon = t.icon;
               const active = dashTab === t.id;
@@ -2280,8 +2292,8 @@ export function PainelGerenciarClient() {
                     active ? "bg-zinc-950 text-white" : "text-zinc-950"
                   }`}
                 >
-                  <Icon className="size-4" strokeWidth={1.75} aria-hidden />
-                  {t.short}
+                  <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  <span className="max-w-full truncate">{t.short}</span>
                 </button>
               );
             })}

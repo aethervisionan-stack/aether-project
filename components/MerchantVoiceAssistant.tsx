@@ -1,7 +1,7 @@
 "use client";
 
 import { Mic, Send, Volume2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   isManagerVoiceEnabled,
   setManagerVoiceEnabled,
@@ -9,6 +9,15 @@ import {
   subscribeManagerVoice,
   testManagerVoice,
 } from "@/lib/voice-announcer";
+
+export const GERENTE_ASK_EVENT = "myn-gerente-ask";
+
+export function askStoreManager(question: string): void {
+  if (typeof window === "undefined") return;
+  const text = question.trim();
+  if (!text) return;
+  window.dispatchEvent(new CustomEvent(GERENTE_ASK_EVENT, { detail: text }));
+}
 
 const SHORTCUTS = [
   "📊 Resumo das minhas vendas hoje",
@@ -163,6 +172,20 @@ export function MerchantVoiceAssistant({
       setError("Não consegui abrir o microfone.");
     }
   }
+
+  const askRef = useRef(ask);
+  askRef.current = ask;
+
+  useEffect(() => {
+    const onAsk = (event: Event) => {
+      const question = String((event as CustomEvent<string>).detail || "").trim();
+      if (!question) return;
+      setOpen(true);
+      void askRef.current(question);
+    };
+    window.addEventListener(GERENTE_ASK_EVENT, onAsk);
+    return () => window.removeEventListener(GERENTE_ASK_EVENT, onAsk);
+  }, []);
 
   return (
     <>

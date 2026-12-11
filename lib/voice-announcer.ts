@@ -1,9 +1,26 @@
 /**
  * Locutor do gerente de balcão. Usa só a voz nativa do aparelho (pt-BR).
+ * Preferências ficam neste aparelho (localStorage).
  */
 
-const STORAGE_KEY = "myn-gerente-voz";
+const ENABLED_KEY = "myn-gerente-voz";
+const SETTINGS_KEY = "myn-gerente-voz-ajustes";
 const VOICE_EVENT = "myn-gerente-voz";
+
+export type VoiceRate = "normal" | "fast";
+
+export type VoiceSettings = {
+  /** Empty uses the best Portuguese voice on the device. */
+  voiceURI: string;
+  rate: VoiceRate;
+  readExtras: boolean;
+};
+
+export type ListedVoice = {
+  id: string;
+  label: string;
+  lang: string;
+};
 
 export type VoiceOrderAnnouncement = {
   customerName?: string;
@@ -11,23 +28,55 @@ export type VoiceOrderAnnouncement = {
   total: number;
   payMethod?: string;
   fulfillment?: string;
+  notes?: string;
+  address?: string;
+};
+
+const DEFAULT_SETTINGS: VoiceSettings = {
+  voiceURI: "",
+  rate: "normal",
+  readExtras: true,
 };
 
 export function isManagerVoiceEnabled(): boolean {
   if (typeof window === "undefined") return true;
-  return window.localStorage.getItem(STORAGE_KEY) !== "0";
+  return window.localStorage.getItem(ENABLED_KEY) !== "0";
 }
 
 export function setManagerVoiceEnabled(enabled: boolean): void {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, enabled ? "1" : "0");
+  window.localStorage.setItem(ENABLED_KEY, enabled ? "1" : "0");
   window.dispatchEvent(new Event(VOICE_EVENT));
+}
+
+export function getVoiceSettings(): VoiceSettings {
+  if (typeof window === "undefined") return { ...DEFAULT_SETTINGS };
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    const parsed = JSON.parse(raw) as Partial<VoiceSettings>;
+    return {
+      voiceURI: typeof parsed.voiceURI === "string" ? parsed.voiceURI : "",
+      rate: parsed.rate === "fast" ? "fast" : "normal",
+      readExtras: parsed.readExtras !== false,
+    };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export function setVoiceSettings(partial: Partial<VoiceSettings>): VoiceSettings {
+  const next = { ...getVoiceSettings(), ...partial };
+  if (typeof window === "undefined") return next;
+  window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event(VOICE_EVENT));
+  return next;
 }
 
 export function subscribeManagerVoice(listener: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) listener();
+    if (event.key === ENABLED_KEY || event.key === SETTINGS_KEY) listener();
   };
   window.addEventListener(VOICE_EVENT, listener);
   window.addEventListener("storage", onStorage);
@@ -69,7 +118,20 @@ function itemSummary(items?: { nome: string; qty: number }[]): string {
 
 export function orderAnnouncementText(order: VoiceOrderAnnouncement): string {
   const nome = String(order.customerName || "").trim() || "cliente";
-  return `Atenção, novo pedido confirmado de ${nome}: ${itemSummary(order.items)}. Total de ${spokenMoney(order.total)}, pagamento ${paymentLabel(order.payMethod)}, ${fulfillmentLabel(order.fulfillment)}.`;
+  const base = `Atenção, novo pedido confirmado de ${nome}: ${itemSummary(order.items)}. Total de ${spokenMoney(order.total)}, pagamento ${paymentLabel(order.payMethod)}, ${fulfillmentLabel(order.fulfillment)}.`;
+  if (!getVoiceSettings().readExtras) return base;
+  const extras: string[] = [];
+  const notes = String(order.notes || "").trim();
+  const address = String(order.address || "").trim();
+  if (notes) extras.push(`Observação: ${notes}`);
+  if (address && order.fulfillment !== "pickup") {
+    extras.push(`Endereço: ${address}`);
+  }
+  return extras.length > 0 ? `${base} ${extras.join(". ")}.` : base;
+}
+
+function voiceId(voice: SpeechSynthesisVoice): string {
+  return voice.voiceURI || voice.name;
 }
 
 function voiceScore(voice: SpeechSynthesisVoice): number {
@@ -98,7 +160,27 @@ function voiceScore(voice: SpeechSynthesisVoice): number {
   return score;
 }
 
-function bestPtBrVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+export function listPortugueseVoices(): ListedVoice[] {
+  if (typeof window === "undefined" || !window.speechSynthesis) return [];
+  return window.speechSynthesis
+    .getVoices()
+    .filter((voice) => voice.lang.toLowerCase().startsWith("pt"))
+    .sort((a, b) => voiceScore(b) - voiceScore(a))
+    .map((voice) => ({
+      id: voiceId(voice),
+      label: `${voice.name} · ${voice.lang}`,
+      lang: voice.lang,
+    }));
+}
+
+function pickVoice(
+  voices: SpeechSynthesisVoice[],
+  preferredId: string,
+): SpeechSynthesisVoice | null {
+  if (preferredId) {
+    const chosen = voices.find((voice) => voiceId(voice) === preferredId);
+    if (chosen) return chosen;
+  }
   let best: SpeechSynthesisVoice | null = null;
   let bestScore = -1;
   for (const voice of voices) {
@@ -130,19 +212,20 @@ export function speakPtBr(text: string, opts?: { interrupt?: boolean }): void {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   const phrase = text.replace(/\s+/g, " ").trim();
   if (!phrase) return;
+  const settings = getVoiceSettings();
   withVoices((voices) => {
     if (opts?.interrupt) window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(phrase);
-    utterance.lang = "pt-BR";
-    utterance.rate = 1.02;
+    const voice = pickVoice(voices, settings.voiceURI);
+    utterance.lang = voice?.lang || "pt-BR";
+    utterance.rate = settings.rate === "fast" ? 1.16 : 1;
     utterance.volume = 1;
-    const voice = bestPtBrVoice(voices);
     if (voice) utterance.voice = voice;
     window.speechSynthesis.speak(utterance);
   });
 }
 
-/** Announces a confirmed order. Stays quiet when the merchant turned the voice off. */
+/** Announces a confirmed order. Stays quiet when the merchant paused the voice. */
 export function announceOrderByVoice(order: VoiceOrderAnnouncement): void {
   if (!isManagerVoiceEnabled()) return;
   speakPtBr(orderAnnouncementText(order));
@@ -153,4 +236,9 @@ export function testManagerVoice(): void {
     "Olá. Eu sou o gerente da sua loja. Vou avisar em voz alta cada pedido confirmado.",
     { interrupt: true },
   );
+}
+
+/** Speaks a sample order even when automatic announcements are paused. */
+export function testStoreOrderVoice(order: VoiceOrderAnnouncement): void {
+  speakPtBr(orderAnnouncementText(order), { interrupt: true });
 }

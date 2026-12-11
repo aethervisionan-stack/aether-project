@@ -325,6 +325,8 @@ export function PedidosEntregaPanel({
           total: order.total,
           payMethod: order.payMethod,
           fulfillment: order.fulfillment,
+          notes: order.notes,
+          address: order.address,
         });
       }
     }, 700);
