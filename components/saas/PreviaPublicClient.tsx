@@ -417,7 +417,12 @@ export function PreviaPublicClient({
     }));
   }, [content.catalogo, heroUrl, nichoKey]);
 
-  const stillPrevia = isStatusPrevia(site.status_pagamento);
+  const stillPrevia =
+    site.status_pagamento !== "ativo" &&
+    (isStatusPrevia(site.status_pagamento) ||
+      Boolean(content.is_previa) ||
+      site.status_pagamento === "pendente" ||
+      site.status_pagamento === "cancelado");
 
   useEffect(() => {
     if (search.get("ativar") === "1") {
@@ -642,7 +647,21 @@ export function PreviaPublicClient({
           termsAccepted={termsAccepted}
           onTermsAcceptedChange={setTermsAccepted}
         />
-      ) : null}
+      ) : (
+        <div className="sticky top-0 z-50 border-b border-emerald-200/80 bg-emerald-50/95 text-emerald-950 backdrop-blur-xl">
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5 lg:px-8">
+            <p className="text-[13px] font-semibold">
+              ✓ Loja oficial · ativa — esta não é mais uma prévia
+            </p>
+            <a
+              href="/painel/gerenciar"
+              className="inline-flex h-9 items-center rounded-xl bg-emerald-700 px-3 text-[12px] font-semibold text-white"
+            >
+              Abrir painel
+            </a>
+          </div>
+        </div>
+      )}
 
       <StorefrontHero
         nomeEmpresa={site.nome_empresa}

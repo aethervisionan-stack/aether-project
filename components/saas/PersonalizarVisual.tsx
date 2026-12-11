@@ -495,7 +495,7 @@ export function PersonalizarVisual({
                       ? "Alterações salvas no ar"
                       : dirty
                         ? "Alterações ainda não salvas"
-                        : "Mudanças aparecem na prévia"}
+                        : "Mudanças aparecem ao vivo"}
                 </p>
               </div>
               <button

@@ -418,6 +418,9 @@ export function PainelGerenciarClient() {
     vendasHoje: 0,
     faturamentoMes: 0,
   });
+  const [activationWelcome, setActivationWelcome] = useState(false);
+  const [activationBusy, setActivationBusy] = useState(false);
+  const [activationError, setActivationError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -501,6 +504,66 @@ export function PainelGerenciarClient() {
       cancelled = true;
     };
   }, [site?.id]);
+
+  // Post-purchase return: verify Stripe session and mark loja oficial active.
+  useEffect(() => {
+    if (search.get("ativado") !== "1") return;
+    const sessionId = String(search.get("session_id") || "").trim();
+    let cancelled = false;
+
+    void (async () => {
+      setActivationWelcome(true);
+      if (!sessionId) {
+        setActivationError(null);
+        await load();
+        return;
+      }
+      setActivationBusy(true);
+      setActivationError(null);
+      try {
+        const res = await fetch("/api/stripe/verify-session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          paid?: boolean;
+          error?: string;
+          status_pagamento?: string;
+          siteId?: string;
+        };
+        if (cancelled) return;
+        if (!res.ok || !data.ok || !data.paid) {
+          setActivationError(
+            data.error ||
+              "Pagamento recebido — confirmando ativação. Atualize em alguns segundos se o status ainda estiver pendente.",
+          );
+        }
+        await load();
+        if (data.siteId) {
+          setSites((list) => {
+            const match = list.find((s) => s.id === data.siteId);
+            if (match) setSite(match);
+            return list;
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setActivationError(
+            "Não foi possível confirmar a sessão agora. Seu painel atualiza quando o webhook concluir.",
+          );
+          await load();
+        }
+      } finally {
+        if (!cancelled) setActivationBusy(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [search, load]);
 
   // After Stripe Connect Account Link return/refresh, sync charges_enabled.
   useEffect(() => {
@@ -977,10 +1040,18 @@ export function PainelGerenciarClient() {
 
   const current = site;
   const isActive = current.status_pagamento === "ativo";
-  const planLabel = isActive ? "Ativo · R$ 70/mês" : "Prévia pendente";
+  const isPreviaContent = Boolean(current.conteudo_json?.is_previa);
+  const planLabel = isActive
+    ? "Loja oficial · ativa"
+    : isPreviaContent
+      ? "Prévia (não oficial)"
+      : "Prévia pendente";
   const storeSlug =
     sanitizeDomainSlug(String(current.slug || "")) ||
     storefrontSlugFromDominio(current.dominio) ||
+    sanitizeDomainSlug(
+      String(search.get("slug") || current.conteudo_json?.previa_slug || ""),
+    ) ||
     sanitizeDomainSlug(current.nome_empresa);
   const subdomainUrl = storeSlug ? platformStorefrontUrl(storeSlug) : "";
   const siteUrl = isActive
@@ -1051,6 +1122,22 @@ export function PainelGerenciarClient() {
               <h1 className="mt-1 truncate text-[1.15rem] font-semibold tracking-tight text-zinc-950">
                 {site.nome_empresa}
               </h1>
+              <p
+                className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.05em] ${
+                  isActive
+                    ? "border border-emerald-500/40 bg-emerald-100 text-emerald-950"
+                    : "border border-amber-400/50 bg-amber-50 text-amber-950"
+                }`}
+              >
+                {isActive ? (
+                  <>
+                    <Check className="size-3 shrink-0" strokeWidth={2.5} aria-hidden />
+                    Loja ativa · verificada
+                  </>
+                ) : (
+                  "Prévia · não oficial"
+                )}
+              </p>
               <button
                 type="button"
                 disabled={lojaToggleBusy}
@@ -1194,11 +1281,44 @@ export function PainelGerenciarClient() {
               </div>
             ) : null}
 
+            {isActive ? (
+              <div className="mb-6 overflow-hidden rounded-2xl border border-emerald-300/80 bg-gradient-to-br from-emerald-50 via-white to-emerald-50/40 p-4 shadow-[0_10px_30px_-18px_rgba(16,185,129,0.55)] sm:p-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-emerald-950">
+                    <Check className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden />
+                    Loja ativa · verificada
+                  </span>
+                  {!isPreviaContent ? (
+                    <span className="inline-flex items-center rounded-full border border-emerald-600/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+                      Loja oficial (não é prévia)
+                    </span>
+                  ) : null}
+                  {activationBusy ? (
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-emerald-800">
+                      <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} aria-hidden />
+                      Confirmando pagamento…
+                    </span>
+                  ) : null}
+                </div>
+                {(activationWelcome || search.get("ativado") === "1") && (
+                  <p className="mt-3 text-[14px] font-medium leading-relaxed text-emerald-950 sm:text-[15px]">
+                    🎉 Sua loja oficial está ativa! Agora conclua a conexão
+                    bancária abaixo para começar a receber automaticamente.
+                  </p>
+                )}
+                {activationError ? (
+                  <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    {activationError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             {!isActive && (
               <div className={`${vt.card} mb-6 border-amber-200/80`}>
-                <p className="text-[13px] font-medium text-amber-800">Domínio oficial</p>
+                <p className="text-[13px] font-medium text-amber-800">Prévia (não oficial)</p>
                 <h3 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950">
-                  Prévia pronta — ative o domínio .com.br
+                  Prévia pronta — ative para virar loja oficial
                 </h3>
                 <div className="mt-4">
                   <TermsAcceptCheckbox

@@ -82,7 +82,7 @@ export function PreviaStickyCtaBar({
           aria-label="Mostrar opções de publicação"
         >
           <span className="min-w-0 break-words text-left leading-snug">
-            Prévia Pronta · {priceBarLabel}
+            Prévia (não oficial) · {priceBarLabel}
           </span>
           <span
             className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-white"
@@ -102,7 +102,7 @@ export function PreviaStickyCtaBar({
         <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
           {leading}
           <p className="min-w-0 flex-1 break-words text-[12px] font-semibold leading-snug text-[#18181B] sm:text-[13px]">
-            Prévia Pronta · {priceBarLabel}
+            Prévia (não oficial) · {priceBarLabel}
           </p>
           <button
             type="button"

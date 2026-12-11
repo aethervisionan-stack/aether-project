@@ -57,6 +57,17 @@ export async function POST(request: Request) {
     }
 
     const afiliado_ref = String(session.metadata?.afiliado_ref || "").trim();
+    const owner_id = String(
+      session.metadata?.user_id || session.metadata?.owner_id || "",
+    ).trim();
+    const owner_email = String(
+      session.metadata?.owner_email ||
+        session.customer_details?.email ||
+        session.customer_email ||
+        "",
+    )
+      .trim()
+      .toLowerCase();
     const tipo_dominio = String(session.metadata?.tipo_dominio || "").trim() as
       | "subdominio_gratis"
       | "dominio_proprio"
@@ -79,7 +90,13 @@ export async function POST(request: Request) {
       tipo_dominio === "dominio_proprio"
         ? { tipo_dominio }
         : {}),
+      ...(owner_id ? { owner_id, owner_email } : {}),
     });
+
+    const activatedContent = result.site.conteudo_json as
+      | { is_previa?: boolean }
+      | null
+      | undefined;
 
     return NextResponse.json({
       ok: true,
@@ -88,6 +105,7 @@ export async function POST(request: Request) {
       siteId: result.site.id,
       dominio: result.dominio,
       status_pagamento: result.site.status_pagamento,
+      is_previa: Boolean(activatedContent?.is_previa),
       codigo_acesso: result.codigo_acesso,
       mensagem: result.mensagem,
       afiliado_ref: afiliado_ref || undefined,

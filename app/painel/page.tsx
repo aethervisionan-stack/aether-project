@@ -26,11 +26,23 @@ export const metadata: Metadata = {
   description: "Acesse o painel de edição do seu site ou loja.",
 };
 
-export default async function PainelLoginPage() {
+export default async function PainelLoginPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = (await searchParams) || {};
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === "string" && value) qs.set(key, value);
+    else if (Array.isArray(value) && value[0]) qs.set(key, value[0]);
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+
   const user = await getSupabaseAuthUser();
-  if (user) redirect("/painel/gerenciar");
+  if (user) redirect(`/painel/gerenciar${suffix}`);
   const session = await readPainelSessionFromCookies();
-  if (session?.siteId) redirect("/painel/gerenciar");
+  if (session?.siteId) redirect(`/painel/gerenciar${suffix}`);
 
   return (
     <VitrinePageShell

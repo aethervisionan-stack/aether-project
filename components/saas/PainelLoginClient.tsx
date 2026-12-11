@@ -7,9 +7,20 @@ import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { vt } from "@/components/saas/VitrineShell";
 import { createSupabaseBrowserClient } from "@/lib/saas/supabase-browser";
 
+function gerenciarPathWithQuery(search: URLSearchParams): string {
+  const keep = new URLSearchParams();
+  for (const key of ["ativado", "slug", "session_id", "stripe_connect", "tab"]) {
+    const value = search.get(key);
+    if (value) keep.set(key, value);
+  }
+  const qs = keep.toString();
+  return qs ? `/painel/gerenciar?${qs}` : "/painel/gerenciar";
+}
+
 export function PainelLoginClient() {
   const router = useRouter();
   const search = useSearchParams();
+  const nextPath = gerenciarPathWithQuery(search);
   const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(
     search.get("error") || null,
@@ -20,13 +31,13 @@ export function PainelLoginClient() {
       const supabase = createSupabaseBrowserClient();
       void supabase.auth.getSession().then(({ data }) => {
         if (data.session) {
-          router.replace("/painel/gerenciar");
+          router.replace(nextPath);
         }
       });
     } catch {
       /* missing env */
     }
-  }, [router]);
+  }, [router, nextPath]);
 
   async function demoLogin() {
     setDemoLoading(true);
@@ -39,7 +50,7 @@ export function PainelLoginClient() {
       });
       const data = (await res.json()) as { error?: string; redirect?: string };
       if (!res.ok) throw new Error(data.error || "Demo indisponível.");
-      router.replace(data.redirect || "/painel/gerenciar");
+      router.replace(data.redirect || nextPath);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha no modo demo.");
@@ -53,11 +64,11 @@ export function PainelLoginClient() {
         variant="cliente"
         showModeSwitch
         initialMode="entrar"
-        nextPath="/painel/gerenciar"
+        nextPath={nextPath}
         title="Entrar no painel"
         subtitle="Prefira Continuar com Google. Sites com owner_id ou owner_email da sua conta."
         onAuthenticated={() => {
-          router.replace("/painel/gerenciar");
+          router.replace(nextPath);
           router.refresh();
         }}
       />

@@ -16,12 +16,12 @@ import {
   parseTipoDominio,
   resolveDominioFqdn,
   sanitizeDomainSlug,
+  storefrontSlugFromDominio,
   type TipoDominio,
 } from "@/lib/saas/domain";
 import { appBaseUrl, getStripe } from "@/lib/saas/stripe";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
-import { isStatusPrevia } from "@/lib/saas/previas";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
@@ -180,9 +180,7 @@ export async function POST(request: Request) {
                   : "pendente",
             }
           : {}),
-        ...(isStatusPrevia(String(site.status_pagamento || ""))
-          ? { is_previa: false }
-          : {}),
+        // Keep is_previa true until paid activation (webhook / painel verify).
         owner_id: authUser.id,
         owner_email: emailCliente || String(authUser.email || "").toLowerCase(),
       },
@@ -196,11 +194,8 @@ export async function POST(request: Request) {
       setup_fee: finalPricing.setupFee,
       custom_monthly_price: finalPricing.customMonthlyPrice,
       first_month_price: finalPricing.firstMonthPrice,
+      owner_id: authUser.id,
     };
-    if (isStatusPrevia(String(site.status_pagamento || ""))) {
-      patch.status_pagamento = "pendente";
-    }
-    patch.owner_id = authUser.id;
 
     // Persist pricing columns; ignore if migration not applied yet.
     {
@@ -223,9 +218,6 @@ export async function POST(request: Request) {
               conteudo_json: nextConteudo,
               dominio,
               owner_id: authUser.id,
-              ...(isStatusPrevia(String(site.status_pagamento || ""))
-                ? { status_pagamento: "pendente" }
-                : {}),
             })
             .eq("id", siteId);
         } else {
@@ -322,6 +314,13 @@ export async function POST(request: Request) {
               : ""
           }). A mensalidade R$ 70,00 começa após ${TRIAL_PERIOD_DAYS} dias e inclui hospedagem, manutenção, suporte, TODAS as atualizações futuras e sua loja aparecendo nas buscas do Google da sua cidade (Grátis). 0% de comissão.`;
 
+    const storeSlug =
+      storefrontSlugFromDominio(dominio) ||
+      sanitizeDomainSlug(nomeEmpresa) ||
+      sanitizeDomainSlug(String(conteudo.previa_slug || "")) ||
+      siteId;
+    const painelSuccess = `${base}/painel?ativado=1&slug=${encodeURIComponent(storeSlug)}&session_id={CHECKOUT_SESSION_ID}`;
+
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       locale: "pt-BR",
@@ -341,6 +340,10 @@ export async function POST(request: Request) {
           trial_period_days: String(TRIAL_PERIOD_DAYS),
           affiliate_monthly_profit: String(finalPricing.affiliateMonthlyProfit),
           affiliate_setup_profit: String(finalPricing.affiliateSetupProfit),
+          user_id: authUser.id,
+          owner_id: authUser.id,
+          owner_email:
+            emailCliente || String(authUser.email || "").toLowerCase(),
           ...(afiliadoRef
             ? {
                 ref_code: afiliadoRef,
@@ -360,7 +363,7 @@ export async function POST(request: Request) {
           message: firstChargeLabel,
         },
       },
-      success_url: `${base}/preview/${encodeURIComponent(siteId)}?pagamento=sucesso&session_id={CHECKOUT_SESSION_ID}`,
+      success_url: painelSuccess,
       cancel_url: `${base}/preview/${encodeURIComponent(siteId)}?pagamento=cancelado`,
     });
 

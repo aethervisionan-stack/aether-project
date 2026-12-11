@@ -132,6 +132,8 @@ export async function activateSiteAfterPayment(opts: {
   const conteudo = withContentDefaults(
     {
       ...prev,
+      // Paid activation: leave prévia mode permanently.
+      is_previa: false,
       tipo_dominio: tipoDominio,
       dominio_status: provision.dominio_status,
       codigo_acesso,

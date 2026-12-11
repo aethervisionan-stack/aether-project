@@ -27,6 +27,7 @@ import {
   parseTipoDominio,
   resolveDominioFqdn,
   sanitizeDomainSlug,
+  storefrontSlugFromDominio,
   type TipoDominio,
 } from "@/lib/saas/domain";
 import { isStatusPrevia } from "@/lib/saas/previas";
@@ -234,84 +235,35 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
       setCancelNotice(true);
       return;
     }
-    if (flag !== "sucesso") return;
 
-    const sessionId = search.get("session_id") || "";
-    let cancelled = false;
+    const slug =
+      storefrontSlugFromDominio(site.dominio) ||
+      sanitizeDomainSlug(String(liveContent.previa_slug || "")) ||
+      sanitizeDomainSlug(site.nome_empresa) ||
+      site.id;
 
-    async function confirmStripeSession() {
-      setActivationBanner(
-        "Pagamento recebido! Confirmando com o Stripe e ativando seu domínio…",
-      );
-      try {
-        if (sessionId) {
-          const res = await fetch("/api/stripe/verify-session", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ session_id: sessionId }),
-          });
-          const data = (await res.json()) as {
-            ok?: boolean;
-            paid?: boolean;
-            error?: string;
-            status_pagamento?: string;
-            dominio?: string;
-            codigo_acesso?: string;
-            mensagem?: string;
-          };
-          if (!cancelled && res.ok && data.ok && data.paid) {
-            setSite((prev) => ({
-              ...prev,
-              status_pagamento: data.status_pagamento || "ativo",
-              dominio: data.dominio || prev.dominio,
-              conteudo_json: withContentDefaults(
-                {
-                  ...prev.conteudo_json,
-                  dominio_status: "ativo",
-                  assinatura_status: "ativa",
-                  codigo_acesso:
-                    data.codigo_acesso || prev.conteudo_json.codigo_acesso,
-                },
-                { cidade: prev.cidade, estilo: prev.estilo },
-              ),
-            }));
-            const base =
-              data.mensagem ||
-              `Seu domínio ${data.dominio || site.dominio} foi reservado e estará no ar em instantes!`;
-            setActivationBanner(
-              data.codigo_acesso
-                ? `${base} Guarde seu acesso ao Painel: /painel • Código: ${data.codigo_acesso}`
-                : base,
-            );
-            if (!authUser) setShowSaveAccess(true);
-            router.refresh();
-            return;
-          }
-          if (!cancelled) {
-            setActivationBanner(
-              data.error ||
-                "Pagamento registrado — se o status ainda estiver pendente, aguarde alguns segundos ou atualize a página.",
-            );
-          }
-        } else if (!cancelled) {
-          setActivationBanner(
-            "Pagamento recebido! Atualize em alguns segundos se o status ainda estiver pendente.",
-          );
-        }
-      } catch {
-        if (!cancelled) {
-          setActivationBanner(
-            "Pagamento recebido, mas a confirmação automática falhou. Atualize a página em instantes.",
-          );
-        }
-      }
+    // Legacy success landings → painel (verify + welcome banner).
+    if (flag === "sucesso") {
+      const sessionId = String(search.get("session_id") || "").trim();
+      const qs = new URLSearchParams({ ativado: "1", slug });
+      if (sessionId) qs.set("session_id", sessionId);
+      router.replace(`/painel?${qs.toString()}`);
+      return;
     }
 
-    void confirmStripeSession();
-    return () => {
-      cancelled = true;
-    };
-  }, [search, authUser, router, site.dominio]);
+    // Official store: painel is home base (not the prévia editor).
+    if (site.status_pagamento === "ativo") {
+      router.replace("/painel/gerenciar");
+    }
+  }, [
+    search,
+    router,
+    site.dominio,
+    site.id,
+    site.nome_empresa,
+    site.status_pagamento,
+    liveContent.previa_slug,
+  ]);
 
   const refFromQuery = normalizeAfiliadoCodigo(
     search.get("ref") || search.get("afiliado") || "",
@@ -505,14 +457,20 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           <p className="text-sm text-zinc-500">
             {isPending ? (
               <>
-                Prévia ·{" "}
+                <span className="font-semibold text-amber-800">
+                  Prévia (não oficial)
+                </span>
+                {" · "}
                 <span className="font-semibold text-zinc-800">
                   {site.dominio}
                 </span>
               </>
             ) : (
               <>
-                Publicado ·{" "}
+                <span className="font-semibold text-emerald-700">
+                  Loja oficial · ativa
+                </span>
+                {" · "}
                 <span className="font-semibold text-emerald-700">
                   {site.dominio}
                 </span>
