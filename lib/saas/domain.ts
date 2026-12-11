@@ -52,21 +52,30 @@ export function parseTipoDominio(raw: unknown): TipoDominio {
   return "dominio_proprio";
 }
 
-export function isPlatformRootDomain(hostRaw: string): boolean {
-  const host = String(hostRaw || "")
-    .split(":")[0]
+/**
+ * First host only. Vercel sometimes sends
+ * "store.mynewstore.com.br, store.mynewstore.com.br".
+ */
+export function normalizeRequestHost(hostRaw: string): string {
+  const first = String(hostRaw || "").split(",")[0] || "";
+  return first
     .trim()
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .split("/")[0]
+    .replace(/\.$/, "")
+    .replace(/:\d+$/, "");
+}
+
+export function isPlatformRootDomain(hostRaw: string): boolean {
+  const host = normalizeRequestHost(hostRaw);
   return ALL_PLATFORM_ROOT_DOMAINS.some(
     (root) => host === root || host === `www.${root}`,
   );
 }
 
 export function matchPlatformRootDomain(hostRaw: string): string | null {
-  const host = String(hostRaw || "")
-    .split(":")[0]
-    .trim()
-    .toLowerCase();
+  const host = normalizeRequestHost(hostRaw);
   if (!host) return null;
   for (const root of ALL_PLATFORM_ROOT_DOMAINS) {
     if (host === root || host === `www.${root}`) return root;
@@ -141,10 +150,7 @@ export function resolveDominioFqdn(
  * apex and www stay the platform home.
  */
 export function extractVitrineappSubdomainSlug(hostRaw: string): string | null {
-  const host = String(hostRaw || "")
-    .split(":")[0]
-    .trim()
-    .toLowerCase();
+  const host = normalizeRequestHost(hostRaw);
   if (!host) return null;
   if (isPlatformRootDomain(host)) return null;
   if (host.endsWith(".vercel.app") && !matchPlatformRootDomain(host)) {

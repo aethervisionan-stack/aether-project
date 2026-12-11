@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import {
   inferTipoDominioFromFqdn,
   isReservedPlatformSubdomain,
-  LEGACY_PLATFORM_ROOT_DOMAINS,
   matchPlatformRootDomain,
+  normalizeRequestHost,
   sanitizeDomainSlug,
   storefrontSlugFromDominio,
   toVitrineappSubdomain,
@@ -11,6 +11,10 @@ import {
 } from "@/lib/saas/domain";
 
 export { storefrontSlugFromDominio };
+import {
+  quotePostgrestValue,
+  storefrontLookupKeys,
+} from "@/lib/saas/storefront-routing";
 import {
   isBeautyServiceNiche,
   isFoodNiche,
@@ -109,7 +113,7 @@ export async function isStorefrontSlugAvailable(
     const bySlug = await supabase
       .from("sites")
       .select("id, slug, dominio")
-      .eq("slug", slug)
+      .ilike("slug", slug)
       .limit(5);
 
     type SiteSlugRow = { id: string; slug?: string | null; dominio?: string | null };
@@ -117,29 +121,25 @@ export async function isStorefrontSlugAvailable(
       ? []
       : ((bySlug.data || []) as SiteSlugRow[]);
 
-    if (!bySlug.error && rows.length === 0) {
-      const candidates = [
-        dominio,
-        ...LEGACY_PLATFORM_ROOT_DOMAINS.map((root) => `${slug}.${root}`),
-      ];
+    const dominioFilter = storefrontLookupKeys(slug).dominios
+      .map((host) => `dominio.eq.${quotePostgrestValue(host)}`)
+      .join(",");
+
+    if (!bySlug.error && rows.length === 0 && dominioFilter) {
       const byDominio = await supabase
         .from("sites")
         .select("id, slug, dominio")
-        .in("dominio", candidates)
+        .or(dominioFilter)
         .limit(5);
       if (!byDominio.error) rows = (byDominio.data || []) as SiteSlugRow[];
     }
 
     // Column may be missing pre-migration — fall back to dominio-only.
-    if (bySlug.error) {
-      const candidates = [
-        dominio,
-        ...LEGACY_PLATFORM_ROOT_DOMAINS.map((root) => `${slug}.${root}`),
-      ];
+    if (bySlug.error && dominioFilter) {
       const byDominio = await supabase
         .from("sites")
         .select("id, dominio")
-        .in("dominio", candidates)
+        .or(dominioFilter)
         .limit(5);
       rows = byDominio.error
         ? []
@@ -176,72 +176,122 @@ export async function isStorefrontSlugAvailable(
 export async function loadSiteByStorefrontSlug(
   slugRaw: string,
 ): Promise<SiteRecord | null> {
-  const slug = sanitizeDomainSlug(slugRaw);
-  if (!slug) return null;
+  const host = normalizeRequestHost(slugRaw);
+  const keys = storefrontLookupKeys(slugRaw);
+  const slug = keys.slug;
+  if (!slug && keys.dominios.length === 0) return null;
 
-  const candidates = [
-    `${slug}.${VITRINEAPP_ROOT_DOMAIN}`,
-    ...LEGACY_PLATFORM_ROOT_DOMAINS.map((root) => `${slug}.${root}`),
-    `${slug}.com.br`,
-  ];
+  const dominioFilter = keys.dominios
+    .map((item) => `dominio.eq.${quotePostgrestValue(item)}`)
+    .join(",");
 
   try {
     const supabase = getSupabaseAdmin();
+    const found = await readStorefrontRow(
+      supabase,
+      slug,
+      dominioFilter,
+      host.includes("."),
+    );
+    return found;
+  } catch {
+    return null;
+  }
+}
 
+const STOREFRONT_FALLBACK_SELECT =
+  "id, nome_empresa, dominio, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento";
+
+async function readStorefrontRow(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  slug: string,
+  dominioFilter: string,
+  preferDominio: boolean,
+): Promise<SiteRecord | null> {
+  if (preferDominio) {
+    const byHost = await findByDominio(supabase, slug, dominioFilter);
+    if (byHost) return byHost;
+  }
+
+  if (slug) {
     const bySlug = await supabase
       .from("sites")
       .select(SITE_STOREFRONT_SELECT)
-      .eq("slug", slug)
+      .ilike("slug", slug)
       .limit(1);
-
     if (!bySlug.error && bySlug.data?.[0]) {
       return normalizeSiteRecord(bySlug.data[0] as SiteRecord);
     }
-
-    // Pre-migration: marketing columns may be missing from the select list.
-    if (bySlug.error && /meta_pixel|ga4_measurement|column/i.test(String(bySlug.error.message || ""))) {
+    if (
+      bySlug.error &&
+      /meta_pixel|ga4_measurement|column/i.test(String(bySlug.error.message || ""))
+    ) {
       const bySlugFallback = await supabase
         .from("sites")
-        .select(
-          "id, nome_empresa, dominio, slug, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento",
-        )
-        .eq("slug", slug)
+        .select(STOREFRONT_FALLBACK_SELECT)
+        .ilike("slug", slug)
         .limit(1);
       if (!bySlugFallback.error && bySlugFallback.data?.[0]) {
         return normalizeSiteRecord(bySlugFallback.data[0] as SiteRecord);
       }
     }
-
-    const { data, error } = await supabase
-      .from("sites")
-      .select(SITE_STOREFRONT_SELECT)
-      .in("dominio", candidates)
-      .limit(5);
-
-    // Pre-migration schemas may lack `slug` / marketing cols in the select list.
-    if (error) {
-      const fallback = await supabase
-        .from("sites")
-        .select(
-          "id, nome_empresa, dominio, whatsapp, cidade, estilo, conteudo_json, imagens_urls, status_pagamento",
-        )
-        .in("dominio", candidates)
-        .limit(5);
-      if (fallback.error || !fallback.data?.length) return null;
-      const preferred =
-        fallback.data.find((row) => String(row.dominio) === candidates[0]) ||
-        fallback.data[0];
-      return normalizeSiteRecord(preferred as SiteRecord);
-    }
-
-    if (!data?.length) return null;
-
-    const preferred =
-      data.find((row) => String(row.dominio) === candidates[0]) || data[0];
-    return normalizeSiteRecord(preferred as SiteRecord);
-  } catch {
-    return null;
   }
+
+  if (!preferDominio) {
+    const byHost = await findByDominio(supabase, slug, dominioFilter);
+    if (byHost) return byHost;
+  }
+
+  if (!slug) return null;
+  const byPrevia = await supabase
+    .from("sites")
+    .select(STOREFRONT_FALLBACK_SELECT)
+    .filter("conteudo_json->>previa_slug", "ilike", slug)
+    .limit(1);
+  if (!byPrevia.error && byPrevia.data?.[0]) {
+    return normalizeSiteRecord(byPrevia.data[0] as SiteRecord);
+  }
+  return null;
+}
+
+async function findByDominio(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  slug: string,
+  dominioFilter: string,
+): Promise<SiteRecord | null> {
+  if (!dominioFilter) return null;
+  const byDominio = await supabase
+    .from("sites")
+    .select(SITE_STOREFRONT_SELECT)
+    .or(dominioFilter)
+    .limit(5);
+  if (!byDominio.error && byDominio.data?.length) {
+    return normalizeSiteRecord(
+      preferStorefrontRow(byDominio.data as SiteRecord[], slug),
+    );
+  }
+  if (byDominio.error) {
+    const fallback = await supabase
+      .from("sites")
+      .select(STOREFRONT_FALLBACK_SELECT)
+      .or(dominioFilter)
+      .limit(5);
+    if (!fallback.error && fallback.data?.length) {
+      return normalizeSiteRecord(
+        preferStorefrontRow(fallback.data as SiteRecord[], slug),
+      );
+    }
+  }
+  return null;
+}
+
+function preferStorefrontRow(rows: SiteRecord[], slug: string): SiteRecord {
+  const wanted = `${slug}.${VITRINEAPP_ROOT_DOMAIN}`;
+  return (
+    rows.find((row) => String(row.dominio || "").toLowerCase() === wanted) ||
+    rows.find((row) => String(row.slug || "").toLowerCase() === slug) ||
+    rows[0]
+  );
 }
 
 function cityLabel(cidade: string): string {

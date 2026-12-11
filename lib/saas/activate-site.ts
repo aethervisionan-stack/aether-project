@@ -19,6 +19,7 @@ import {
   parseTipoDominio,
   resolveDominioFqdn,
   sanitizeDomainSlug,
+  storefrontSlugFromDominio,
   type TipoDominio,
 } from "@/lib/saas/domain";
 import { provisionarDominioEApontarDNS } from "@/lib/saas/provision-domain";
@@ -155,17 +156,34 @@ export async function activateSiteAfterPayment(opts: {
     { cidade: existing.cidade, estilo: existing.estilo },
   );
 
-  const { data, error } = await supabase
+  const publicSlug =
+    storefrontSlugFromDominio(provision.dominio) ||
+    sanitizeDomainSlug(dominio);
+  const baseUpdate = {
+    status_pagamento: "ativo" as const,
+    dominio: provision.dominio,
+    conteudo_json: conteudo,
+    ...(publicSlug ? { slug: publicSlug } : {}),
+    ...(ownerId ? { owner_id: ownerId } : {}),
+  };
+
+  let { data, error } = await supabase
     .from("sites")
-    .update({
-      status_pagamento: "ativo",
-      dominio: provision.dominio,
-      conteudo_json: conteudo,
-      ...(ownerId ? { owner_id: ownerId } : {}),
-    })
+    .update(baseUpdate)
     .eq("id", siteId)
     .select("id, status_pagamento, dominio, conteudo_json")
     .single();
+
+  if (error && publicSlug && /slug|column/i.test(error.message || "")) {
+    const { slug: _slug, ...withoutSlug } = baseUpdate;
+    void _slug;
+    ({ data, error } = await supabase
+      .from("sites")
+      .update(withoutSlug)
+      .eq("id", siteId)
+      .select("id, status_pagamento, dominio, conteudo_json")
+      .single());
+  }
 
   if (error || !data) {
     throw new Error(error?.message || "Falha ao ativar o site.");
