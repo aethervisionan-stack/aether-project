@@ -369,7 +369,7 @@ export function VitrineShellFooter({
                 dark ? "text-white/55" : "text-zinc-500"
               }`}
             >
-              © 2026 M Y N · CNPJ 58.581.666/0001-60 · Bauru, SP — Brasil
+              © 2026 M Y N
             </p>
             <p
               className={`text-[12px] leading-relaxed ${
