@@ -8,7 +8,8 @@ import {
   MessageCircle,
   Plus,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { announceOrderByVoice } from "@/lib/voice-announcer";
 import { formatBRL } from "@/lib/saas/commerce";
 import { waLink } from "@/components/saas/layouts/shared";
 import { printThermalReceipt } from "@/components/saas/ThermalReceiptPrint";
@@ -303,6 +304,32 @@ export function PedidosEntregaPanel({
     const t = window.setInterval(() => playKitchenDoubleBell(), 2500);
     return () => window.clearInterval(t);
   }, [unackedNovos.length]);
+
+  const announcedRef = useRef<Set<string> | null>(null);
+  const unackedKey = unackedNovos.map((order) => order.id).join("|");
+  useEffect(() => {
+    if (announcedRef.current === null) {
+      announcedRef.current = new Set(unackedNovos.map((order) => order.id));
+      return;
+    }
+    const fresh = unackedNovos.filter(
+      (order) => !announcedRef.current?.has(order.id),
+    );
+    if (fresh.length === 0) return;
+    for (const order of fresh) announcedRef.current.add(order.id);
+    const timer = window.setTimeout(() => {
+      for (const order of fresh) {
+        announceOrderByVoice({
+          customerName: order.customerName,
+          items: order.items,
+          total: order.total,
+          payMethod: order.payMethod,
+          fulfillment: order.fulfillment,
+        });
+      }
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [unackedKey, unackedNovos]);
 
   useEffect(() => {
     const now = new Date();

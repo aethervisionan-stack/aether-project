@@ -25,6 +25,10 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ManagerVoiceBar,
+  MerchantVoiceAssistant,
+} from "@/components/MerchantVoiceAssistant";
 import { AjudaTooltip } from "@/components/saas/AjudaTooltip";
 import {
   PersonalizarVisual,
@@ -1187,6 +1191,7 @@ export function PainelGerenciarClient() {
 
             <div className="min-h-screen bg-[#F5F5F7]">
         <VitrineShellHeader active="painel" trailing={logoutBtn} />
+        <ManagerVoiceBar />
 
         <div className="mx-auto flex w-full max-w-7xl gap-0 lg:gap-6 lg:px-6 lg:pb-10 lg:pt-4">
           <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-72 shrink-0 flex-col overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-4 shadow-[0_8px_30px_-18px_rgba(24,24,27,0.35)] lg:flex">
@@ -2319,6 +2324,10 @@ export function PainelGerenciarClient() {
           setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
           flashSaved();
         }}
+      />
+      <MerchantVoiceAssistant
+        siteId={site.id}
+        storeName={site.nome_empresa}
       />
     </>
   );
