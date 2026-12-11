@@ -5,15 +5,18 @@ import { RolloverHourField } from "@/components/saas/RolloverHourField";
 import { weekdayIndexFromKey } from "@/lib/metrics-date-bounds";
 import {
   buildCalendarMonth,
+  buildStorePerformance,
   dayKeyFromDate,
   moneyBR,
   type CalendarDay,
   type OpenSession,
+  type PeriodId,
   type PerformanceAppointment,
   type PerformanceOrder,
 } from "@/lib/saas/store-performance";
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
+const REPORT_PERIODS: PeriodId[] = ["hoje", "7d", "30d", "semana", "mes", "ano"];
 
 type Props = {
   orders: PerformanceOrder[];
@@ -96,6 +99,17 @@ export function MerchantMetricsCalendar({
     month.dias[0];
   const atCurrentMonth = cursor.year === todayYear && cursor.month === todayMonth;
   const leading = month.dias[0] ? weekdayIndexFromKey(month.dias[0].data) : 0;
+  const report = useMemo(
+    () =>
+      buildStorePerformance({
+        orders,
+        appointments,
+        sessions,
+        now,
+        rolloverHour,
+      }),
+    [orders, appointments, sessions, now, rolloverHour],
+  );
 
   function openDay(day: CalendarDay) {
     setSelectedKey(day.data);
@@ -143,6 +157,69 @@ export function MerchantMetricsCalendar({
           >
             Hoje
           </button>
+        </div>
+      </div>
+
+      <div className="mt-5">
+        <h4 className="text-[15px] font-semibold text-zinc-950">Relatório completo</h4>
+        <p className="mt-1 text-[13px] leading-relaxed text-zinc-600">
+          Hoje, 7 dias, 30 dias, esta semana, este mês e este ano. Os mesmos números da loja, com a virada no horário de Brasília.
+        </p>
+        <div className="mt-3 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+          {REPORT_PERIODS.map((id) => {
+            const period = report.periodos[id];
+            return (
+              <article key={id} className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-zinc-500">
+                  {period.rotulo}
+                </p>
+                <p className="mt-1 text-[1.35rem] font-semibold tabular-nums text-zinc-950">
+                  {period.faturamentoBrutoFormatado}
+                </p>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[12px]">
+                  <ReportLine label="Líquido" value={period.liquidoFormatado} />
+                  <ReportLine label="Lucro salvo ~27%" value={period.lucroExtraSalvoFormatado} />
+                  <ReportLine label="Pedidos" value={String(period.pedidos + period.agendamentos)} />
+                  <ReportLine label="Ticket médio" value={period.ticketMedioFormatado} />
+                  <ReportLine label="Estornos" value={`${period.estornosQtd} · ${period.estornosFormatado}`} />
+                  <ReportLine label="Loja aberta" value={period.horasAbertasTexto} />
+                </dl>
+              </article>
+            );
+          })}
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <article className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-zinc-500">Dia campeão do ano</p>
+            <p className="mt-1 text-[15px] font-semibold capitalize text-zinc-950">
+              {report.diaCampeao.data
+                ? `${report.diaCampeao.diaSemana} · ${report.diaCampeao.faturamentoFormatado}`
+                : "Ainda sem vendas"}
+            </p>
+          </article>
+          <article className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-zinc-500">Dia da semana que mais vende</p>
+            <p className="mt-1 text-[15px] font-semibold capitalize text-zinc-950">
+              {report.diaSemanaCampeao.dia}
+              {report.diaSemanaCampeao.faturamentoBruto > 0
+                ? ` · ${report.diaSemanaCampeao.faturamentoFormatado}`
+                : ""}
+            </p>
+          </article>
+          <article className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-zinc-500">Mais vendidos no ano</p>
+            {report.produtosMaisVendidos.length === 0 ? (
+              <p className="mt-1 text-[15px] font-semibold text-zinc-950">Nenhum item ainda</p>
+            ) : (
+              <ul className="mt-1 space-y-0.5">
+                {report.produtosMaisVendidos.map((item) => (
+                  <li key={item.nome} className="text-[14px] font-semibold text-zinc-950">
+                    {item.nome} · {item.quantidade}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
         </div>
       </div>
 
@@ -209,6 +286,15 @@ export function MerchantMetricsCalendar({
 
       {selected ? <DayCard key={selected.data} day={selected} /> : null}
     </section>
+  );
+}
+
+function ReportLine({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-zinc-500">{label}</dt>
+      <dd className="font-semibold tabular-nums text-zinc-950">{value}</dd>
+    </div>
   );
 }
 
