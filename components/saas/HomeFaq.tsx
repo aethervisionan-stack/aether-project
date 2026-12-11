@@ -36,7 +36,7 @@ const FAQ_ITEMS = [
   },
 ] as const;
 
-/** Interactive Apple-style FAQ — placed above pricing plans (no plan prices here). */
+/** Interactive FAQ — above pricing plans (no plan prices here). */
 export function HomeFaq() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
@@ -44,17 +44,21 @@ export function HomeFaq() {
     <section
       id="faq"
       aria-label="Perguntas frequentes"
-      className="scroll-mt-24 border-b border-zinc-200/70 bg-white"
+      className={`${vt.section} scroll-mt-24 bg-white`}
     >
-      <div className={`${vt.container} py-20 sm:py-28`}>
+      <div className={`${vt.container} ${vt.sectionPad}`}>
         <div className="mx-auto max-w-3xl text-center">
           <span className={`${vt.glassBadge} group mx-auto`}>
             <VibrantIconBadge icon={HelpCircle} theme="sky" size="xs" />
             Perguntas Frequentes
           </span>
-          <h2 className="mt-4 text-[1.45rem] font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
+          <h2 className={`mt-4 ${vt.sectionHeading}`}>
             Dúvidas sobre a M Y N? Nós temos as respostas
           </h2>
+          <p className={vt.sectionLead}>
+            Respostas diretas às objeções que mais travam a decisão — sem preços
+            aqui.
+          </p>
         </div>
 
         <ul className="mx-auto mt-12 max-w-3xl space-y-3">
@@ -63,7 +67,7 @@ export function HomeFaq() {
             return (
               <li key={item.q}>
                 <div
-                  className={`overflow-hidden rounded-2xl border border-zinc-200 bg-white transition duration-200 ${
+                  className={`overflow-hidden rounded-3xl border border-zinc-200/80 bg-white transition duration-200 ${
                     open
                       ? "shadow-[0_8px_28px_-18px_rgba(24,24,27,0.28)]"
                       : "shadow-[0_1px_0_rgba(255,255,255,0.8)_inset]"
@@ -82,8 +86,10 @@ export function HomeFaq() {
                     </span>
                     <span
                       aria-hidden
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-zinc-50 text-[18px] font-medium leading-none text-zinc-700 transition duration-200 ${
-                        open ? "rotate-0 bg-zinc-950 text-white border-zinc-950" : ""
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-full border border-zinc-200/80 bg-[#FAFAFA] text-[18px] font-medium leading-none text-zinc-700 transition duration-200 ${
+                        open
+                          ? "border-zinc-950 bg-zinc-950 text-white"
+                          : ""
                       }`}
                     >
                       {open ? "×" : "+"}
@@ -98,7 +104,7 @@ export function HomeFaq() {
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <p className="border-t border-zinc-200 px-5 pb-5 pt-3 text-[14px] leading-relaxed text-zinc-500 sm:px-6 sm:pb-6">
+                      <p className="border-t border-zinc-200/80 px-5 pb-5 pt-3 text-[14px] leading-relaxed text-zinc-500 sm:px-6 sm:pb-6">
                         {item.a}
                       </p>
                     </div>

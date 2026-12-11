@@ -141,6 +141,8 @@ export default function Page() {
       fontClassName={`${sans.variable} font-[family-name:var(--font-vt-sans)]`}
       active="criar"
       headerTone="blackGlass"
+      headerVariant="landing"
+      footerTone="dark"
     >
       <script
         type="application/ld+json"
