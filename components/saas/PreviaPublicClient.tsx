@@ -195,7 +195,7 @@ export function PreviaPublicClient({
   const affiliatePricing = useMemo(() => {
     const domainType =
       content.domain_type || tipoDominioToDomainType(content.tipo_dominio);
-    // Direct lojista locks R$100 / R$300; partner keeps adjustable implant.
+    // Direct lojista locks R$100 / R$200; partner keeps adjustable implant.
     if (hasAfiliadoRef) {
       return resolveAffiliateCustomPricing({
         domainType,

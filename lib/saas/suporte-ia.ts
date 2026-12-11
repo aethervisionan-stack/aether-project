@@ -24,7 +24,7 @@ Respostas CURTAS: no máximo 3 ou 4 parágrafos curtos. Sem listas enormes. Se p
 
 ## Preços
 - Plano 1 (subdomínio): R$ 100 hoje + R$ 70 por mês depois de 30 dias.
-- Plano 2 (site .com.br + SEO): R$ 300 hoje + R$ 70 por mês depois de 30 dias.
+- Plano 2 (site .com.br + SEO): R$ 200 hoje + R$ 70 por mês depois de 30 dias.
 - Projeto Sob Medida (especialista M Y N): sem preço fixo — orçamento sob consulta pelo WhatsApp ${SUPORTE_WA}. Site ou loja desenhados do zero, com acompanhamento 1 a 1.
 - Nos primeiros 30 dias dos planos 1 e 2 paga só a criação; a mensalidade começa depois.
 - Os R$ 70 cobrem hospedagem, suporte e atualizações.
@@ -148,7 +148,7 @@ export function keywordFallbackReply(userText: string): string {
     )
   ) {
     return [
-      "Plano 1: R$ 100 (subdomínio). Plano 2: R$ 300 (site .com.br + SEO). Depois de 30 dias, R$ 70 por mês.",
+      "Plano 1: R$ 100 (subdomínio). Plano 2: R$ 200 (site .com.br + SEO). Depois de 30 dias, R$ 70 por mês.",
       "Também existe o Projeto Sob Medida (sem preço fixo): orçamento sob consulta no WhatsApp, feito por um especialista.",
       "Comissão por pedido no M Y N: 0%. Em apps tipo iFood a taxa costuma ficar perto de 27% — por isso muita gente troca.",
       CTA,
@@ -168,7 +168,7 @@ export function keywordFallbackReply(userText: string): string {
   }
 
   return [
-    "Posso ajudar com preços (R$ 100, R$ 300 + R$ 70 após 30 dias, ou Sob Medida sob consulta), Pix, agenda, entrega e parceria.",
+    "Posso ajudar com preços (R$ 100, R$ 200 + R$ 70 após 30 dias, ou Sob Medida sob consulta), Pix, agenda, entrega e parceria.",
     "Resumindo: site ou agenda em poucos minutos, 0% de comissão por pedido, e o dinheiro do Pix vai para a conta do lojista.",
     CTA,
   ].join("\n\n");

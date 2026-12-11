@@ -3822,7 +3822,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Gerar material de venda
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    R$ 100 / R$ 300 + R$ 70 após 30 dias · 0% por pedido · Pix ·
+                    R$ 100 / R$ 200 + R$ 70 após 30 dias · 0% por pedido · Pix ·
                     Entrega própria com taxa fixa e retirada na loja (Entregas
                     automáticas 99 e Uber Direct em breve). Scripts prontos na
                     aba{" "}
@@ -5357,7 +5357,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Treinamento & Scripts de Venda
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    Módulos 1–5 · Scripts 1–6 prontos · Planos R$ 100 / R$ 300 + R$
+                    Módulos 1–5 · Scripts 1–6 prontos · Planos R$ 100 / R$ 200 + R$
                     70 após 30 dias · 0% por pedido · Pix · Entrega própria com
                     taxa fixa e retirada na loja (Entregas automáticas 99 e Uber
                     Direct em breve)

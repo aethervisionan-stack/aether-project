@@ -69,7 +69,7 @@ export const KIT_CREATIVES: readonly KitCreative[] = [
 
 Montei a prévia da Brava Smash Burger em minutos — fotos 4K, Pix direto e entrega automática.
 
-Ativação R$ 100 (subdomínio) ou R$ 300 (.com.br) + R$ 70/mês só depois de 30 dias.
+Ativação R$ 100 (subdomínio) ou R$ 200 (.com.br) + R$ 70/mês só depois de 30 dias.
 Zero taxa por pedido vs ~27% nos apps.
 
 Comenta QUERO ou chama no link da bio que eu monto a sua prévia agora.`,
@@ -92,7 +92,7 @@ Comenta QUERO ou chama no link da bio que eu monto a sua prévia agora.`,
 
 Prévia Bella Massa Forneria: fotos HD, pedido no Pix e entrega Uber ou da casa.
 
-R$ 100 ou R$ 300 na ativação · R$ 70/mês só após 30 dias · 0% por pedido.
+R$ 100 ou R$ 200 na ativação · R$ 70/mês só após 30 dias · 0% por pedido.
 
 Link da bio → eu monto a prévia da sua forneria agora.`,
     hashtags:
@@ -114,7 +114,7 @@ Link da bio → eu monto a prévia da sua forneria agora.`,
 
 Prévia Kuro Sushi House: combinados em 4K, Pix direto e zero comissão por pedido.
 
-Ativação R$ 100 / R$ 300 · mensalidade só depois de 30 dias.
+Ativação R$ 100 / R$ 200 · mensalidade só depois de 30 dias.
 
 Chama no link da bio — monto a prévia e te mando no WhatsApp.`,
     hashtags:
@@ -136,7 +136,7 @@ Chama no link da bio — monto a prévia e te mando no WhatsApp.`,
 
 Prévia Roxo Nativo Açaí pronta: bowls HD, Pix e entrega rápida.
 
-R$ 100 ou R$ 300 pra ativar · R$ 70/mês só após 30 dias · zero taxa por pedido.
+R$ 100 ou R$ 200 pra ativar · R$ 70/mês só após 30 dias · zero taxa por pedido.
 
 Link da bio — eu monto a sua loja agora.`,
     hashtags:
@@ -158,7 +158,7 @@ Link da bio — eu monto a sua loja agora.`,
 
 Prévia Atelier Lumière Beleza: vitrine HD, agenda e WhatsApp sem taxa de app.
 
-Ativação R$ 100 / R$ 300 · R$ 70/mês só depois de 30 dias.
+Ativação R$ 100 / R$ 200 · R$ 70/mês só depois de 30 dias.
 
 Link da bio — monto a prévia do seu salão agora.`,
     hashtags:
@@ -180,7 +180,7 @@ Link da bio — monto a prévia do seu salão agora.`,
 
 Prévia Vibe Nails Studio: catálogo HD, reserva no WhatsApp e zero taxa por serviço.
 
-R$ 100 ou R$ 300 na ativação · mensal só após 30 dias.
+R$ 100 ou R$ 200 na ativação · mensal só após 30 dias.
 
 Comenta QUERO ou chama no link da bio.`,
     hashtags:
@@ -202,7 +202,7 @@ Comenta QUERO ou chama no link da bio.`,
 
 Prévia Gelada Express: packs em 4K, Pix direto e zero comissão por pedido.
 
-Ativação R$ 100 / R$ 300 · R$ 70/mês só depois de 30 dias.
+Ativação R$ 100 / R$ 200 · R$ 70/mês só depois de 30 dias.
 
 Link da bio — monto a prévia do seu disk agora.`,
     hashtags:
@@ -224,7 +224,7 @@ Link da bio — monto a prévia do seu disk agora.`,
 
 Prévia Sabor da Casa: marmitex em 4K, Pix direto e entrega sem comissão.
 
-R$ 100 ou R$ 300 na ativação · mensal só após 30 dias.
+R$ 100 ou R$ 200 na ativação · mensal só após 30 dias.
 
 Comenta QUERO ou chama no link da bio.`,
     hashtags:

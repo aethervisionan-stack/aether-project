@@ -6,8 +6,8 @@ export const AFILIADO_REF_KEY = "afiliado_ref";
 export const CONVITE_PARCEIRO_KEY = "convite_parceiro";
 export const AFILIADO_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
-/** Direct sale activation with paid .com.br (no affiliate): R$ 300,00 */
-export const PRECO_ATIVACAO_DIRETO_CENTAVOS = 30_000;
+/** Direct sale activation with paid .com.br (no affiliate): R$ 200,00 */
+export const PRECO_ATIVACAO_DIRETO_CENTAVOS = 20_000;
 
 /**
  * Affiliate sale with paid .com.br (legacy / VIP path):
@@ -17,10 +17,10 @@ export const PRECO_ATIVACAO_AFILIADO_CENTAVOS = 20_000;
 
 /**
  * Official Home/direct lojista setup (no affiliate custom implant):
- * Plano 1 subdomain R$100 · Plano 2 domain .com.br R$300.
+ * Plano 1 subdomain R$100 · Plano 2 domain .com.br R$200.
  */
 export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS = 100;
-export const OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS = 300;
+export const OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS = 200;
 export const OFFICIAL_DIRECT_SETUP_SUBDOMAIN_CENTAVOS =
   OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS * 100;
 export const OFFICIAL_DIRECT_SETUP_DOMAIN_CENTAVOS =
@@ -412,7 +412,7 @@ export function resolveAffiliateCustomPricing(opts: {
 
 /**
  * Official direct lojista pricing (Home / no affiliate ref).
- * Ignores partner-adjustable implant — always R$100 subdomain or R$300 domain.
+ * Ignores partner-adjustable implant — always R$100 subdomain or R$200 domain.
  */
 export function resolveOfficialDirectPricing(opts: {
   domainType?: unknown;
@@ -1390,7 +1390,7 @@ export const SCRIPTS_VENDA = [
 Você escolhe o visual, eu mostro a prévia agora no celular e te mando o link. Se gostar, ativa com cartão:
 
 • Subdomínio: R$ 100 hoje
-• Domínio .com.br: R$ 300 hoje
+• Domínio .com.br: R$ 200 hoje
 • Depois: R$ 70/mês só após 30 dias (hospedagem, suporte e todas as atualizações)
 
 Pix direto na sua conta · 0% de comissão por pedido · entrega Uber ou a sua própria.
@@ -1404,7 +1404,7 @@ Quer que eu monte a prévia com o nome da sua empresa agora?`,
 Sou parceiro MYN e monto sites/lojas digitais pra negócios locais — com fotos 4K e Pix sem comissão.
 
 Em poucos minutos crio uma prévia com o nome da sua empresa. Se curtir, ativa assim:
-• R$ 100 (subdomínio) ou R$ 300 (.com.br) hoje
+• R$ 100 (subdomínio) ou R$ 200 (.com.br) hoje
 • R$ 70/mês só depois de 30 dias
 • 0% por pedido · Pix direto · Uber ou entrega própria
 
@@ -1419,7 +1419,7 @@ Posso montar a prévia agora e te mandar o link? É só me passar:
     texto: `Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular?
 
 Se quiser, ajusto as cores com a logo de vocês hoje ainda. Resumo rápido:
-• Hoje só a criação: R$ 100 ou R$ 300
+• Hoje só a criação: R$ 100 ou R$ 200
 • R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações)
 • 0% por pedido · Pix direto · Uber ou entrega própria
 
@@ -1437,7 +1437,7 @@ No MYN você mantém os apps e soma o canal próprio (site + WhatsApp + Pix):
 • No canal próprio: 0% de comissão da plataforma
 • Cardápio 10% mais barato + cartãozinho na sacola → o cliente pede de novo pelo seu WhatsApp
 
-Hoje paga só a criação (R$ 100 ou R$ 300). R$ 70/mês só após 30 dias. Entrega Uber automática ou a sua equipe.
+Hoje paga só a criação (R$ 100 ou R$ 200). R$ 70/mês só após 30 dias. Entrega Uber automática ou a sua equipe.
 
 Quer ver a conta com a prévia do seu negócio no celular?`,
   },
@@ -1447,7 +1447,7 @@ Quer ver a conta com a prévia do seu negócio no celular?`,
     texto: `Seu negócio ainda sem site ou cardápio digital?
 
 Eu sou parceiro MYN: monto a prévia em minutos, com fotos 4K.
-Ativação R$ 100 (subdomínio) ou R$ 300 (.com.br) + R$ 70/mês só depois de 30 dias.
+Ativação R$ 100 (subdomínio) ou R$ 200 (.com.br) + R$ 70/mês só depois de 30 dias.
 Zero taxa por pedido. Pix direto. Entrega Uber ou própria.
 
 Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e te mando no WhatsApp.`,
@@ -1455,7 +1455,7 @@ Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e t
   {
     id: "fechamento-cartaozinho",
     titulo: "Script 6 — Fechamento Cartãozinho (Operação Resgate)",
-    texto: `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. No MYN você mantém os apps e soma o site próprio — hoje paga só a criação (R$ 100 ou R$ 300); R$ 70/mês só após 30 dias (hospedagem + suporte + todas as atualizações), zero comissão por pedido.
+    texto: `Olha só a conta: o iFood/99Food costuma ficar perto de 27% por pedido. No MYN você mantém os apps e soma o site próprio — hoje paga só a criação (R$ 100 ou R$ 200); R$ 70/mês só após 30 dias (hospedagem + suporte + todas as atualizações), zero comissão por pedido.
 
 No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
 
