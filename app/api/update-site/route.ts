@@ -27,6 +27,7 @@ import {
 } from "@/lib/saas/site-images";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
+import { stampStoreMedia, storeMediaColumns } from "@/lib/saas/store-media";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 export const runtime = "nodejs";
@@ -158,6 +159,43 @@ export async function POST(request: Request) {
           storageEnabled,
         });
         bannerUrl = resolved.url;
+      }
+
+      const backgroundFile = form.get("background");
+      if (backgroundFile instanceof File && backgroundFile.size > 0) {
+        const buffer = Buffer.from(await backgroundFile.arrayBuffer());
+        const ext =
+          backgroundFile.name.split(".").pop()?.toLowerCase() || "jpg";
+        const isVideo =
+          backgroundFile.type.startsWith("video/") ||
+          /\.(mp4|webm|mov)$/i.test(backgroundFile.name);
+        const isGif =
+          backgroundFile.type === "image/gif" || /\.gif$/i.test(backgroundFile.name);
+        const resolved = await resolveImageUrl({
+          supabase,
+          buffer,
+          contentType:
+            backgroundFile.type || (isVideo ? "video/mp4" : "image/jpeg"),
+          path: buildOwnerStoragePath({
+            ownerId,
+            siteId: siteKey,
+            filename: `background-${Date.now()}.${ext}`,
+          }),
+          storageEnabled,
+        });
+        conteudoPartial = {
+          ...conteudoPartial,
+          background_url: resolved.url,
+          background_theme:
+            String(conteudoPartial.background_theme || "").trim() ||
+            (isVideo ? "custom_gif_video" : isGif ? "custom_gif" : "custom_upload"),
+          ...(isVideo || isGif
+            ? {
+                background_video_url: resolved.url,
+                background_type: "video" as const,
+              }
+            : { background_type: "photo" as const, background_video_url: "" }),
+        };
       }
 
       if (newGalleryFiles.length) {
@@ -316,6 +354,13 @@ export async function POST(request: Request) {
           ? String(conteudoPartial.pixCidade ?? merged.pixCidade ?? "").trim()
           : merged.pixCidade,
     };
+    Object.assign(
+      conteudo,
+      stampStoreMedia(conteudo, {
+        nicho: conteudo.nicho,
+        fillDefaults: false,
+      }),
+    );
 
     if (bannerUrl) {
       const urls = Array.isArray(imagensUrls)
@@ -423,6 +468,22 @@ export async function POST(request: Request) {
         },
         { status: 500 },
       );
+    }
+
+    try {
+      await supabase
+        .from("sites")
+        .update(
+          storeMediaColumns(
+            stampStoreMedia(conteudo, {
+              nicho: conteudo.nicho,
+              fillDefaults: false,
+            }),
+          ),
+        )
+        .eq("id", id);
+    } catch {
+      /* Optional columns until supabase_healthcheck.sql is applied. */
     }
 
     return NextResponse.json({

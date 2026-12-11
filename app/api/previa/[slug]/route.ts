@@ -9,6 +9,7 @@ import {
 } from "@/lib/saas/commerce";
 import { isPaletaPreset, paletteFromPreset } from "@/lib/saas/personalization";
 import { isStatusPrevia, STATUS_PREVIA } from "@/lib/saas/previas";
+import { stampStoreMedia, storeMediaColumns } from "@/lib/saas/store-media";
 import { loadPreviaBySlug } from "@/lib/saas/previas-server";
 import {
   buildOwnerStoragePath,
@@ -207,10 +208,17 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         const buffer = Buffer.from(await backgroundFile.arrayBuffer());
         const ext =
           backgroundFile.name.split(".").pop()?.toLowerCase() || "jpg";
+        const isVideo =
+          backgroundFile.type.startsWith("video/") ||
+          /\.(mp4|webm|mov)$/i.test(backgroundFile.name);
+        const isGif =
+          backgroundFile.type === "image/gif" ||
+          /\.gif$/i.test(backgroundFile.name);
         const resolved = await resolveImageUrl({
           supabase,
           buffer,
-          contentType: backgroundFile.type || "image/jpeg",
+          contentType:
+            backgroundFile.type || (isVideo ? "video/mp4" : "image/jpeg"),
           path: buildOwnerStoragePath({
             ownerId,
             siteId: siteKey,
@@ -223,12 +231,16 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
           background_url: resolved.url,
           background_theme:
             String(conteudoPartial.background_theme || "").trim() ||
-            (backgroundFile.type.startsWith("video/") ||
-            /\.(mp4|webm)$/i.test(backgroundFile.name)
-              ? "custom_gif_video"
-              : /\.gif$/i.test(backgroundFile.name)
-                ? "custom_gif"
-                : "custom_upload"),
+            (isVideo ? "custom_gif_video" : isGif ? "custom_gif" : "custom_upload"),
+          ...(isVideo || isGif
+            ? {
+                background_video_url: resolved.url,
+                background_type: "video" as const,
+              }
+            : {
+                background_video_url: "",
+                background_type: "photo" as const,
+              }),
         };
       }
 
@@ -432,14 +444,39 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         (merged.setup_fee >= 0 ? merged.setup_fee : undefined),
     });
 
+    const stampedMedia = stampStoreMedia(
+      {
+        ...merged,
+        hero_photo_url: String(
+          conteudoPartial.hero_photo_url || merged.hero_photo_url || "",
+        ).trim(),
+        background_url:
+          typeof conteudoPartial.background_url === "string"
+            ? conteudoPartial.background_url
+            : merged.background_url,
+        background_theme:
+          conteudoPartial.background_theme || merged.background_theme,
+        background_video_url:
+          conteudoPartial.background_video_url || merged.background_video_url,
+        background_type:
+          conteudoPartial.background_type || merged.background_type,
+        poster_url: conteudoPartial.poster_url || merged.poster_url,
+        background_poster_url:
+          conteudoPartial.background_poster_url ||
+          merged.background_poster_url,
+        banner_url: conteudoPartial.banner_url || merged.banner_url,
+        cover_url: conteudoPartial.cover_url || merged.cover_url,
+      },
+      { nicho: merged.nicho, fillDefaults: false },
+    );
+
     const conteudo: ConteudoSite = {
       ...merged,
+      ...stampedMedia,
       headline,
       subheadline,
       catalogo,
-      hero_photo_url: String(
-        conteudoPartial.hero_photo_url || merged.hero_photo_url || "",
-      ).trim(),
+      hero_photo_url: stampedMedia.hero_photo_url,
       previa_slug:
         String(merged.previa_slug || "").trim() ||
         slugify(nomeEmpresa) ||
@@ -518,6 +555,15 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         },
         { status: 500 },
       );
+    }
+
+    try {
+      await supabase
+        .from("sites")
+        .update(storeMediaColumns(stampedMedia))
+        .eq("id", existing.id);
+    } catch {
+      /* Optional columns until supabase_healthcheck.sql is applied. */
     }
 
     const site: SiteRecord = {

@@ -126,10 +126,11 @@ export function PersonalizarVisual({
     const payload = opts?.conteudo ?? content;
     const fotos = opts?.catalogoFotos || [];
     const hasFotos = fotos.some((file) => file instanceof File);
+    const pendingBackground = backgroundFile;
     setSaving(true);
     setError(null);
     try {
-      const res = hasFotos
+      const res = hasFotos || pendingBackground
         ? await fetch("/api/update-site", {
             method: "POST",
             body: (() => {
@@ -143,6 +144,7 @@ export function PersonalizarVisual({
               fotos.forEach((file, index) => {
                 if (file) form.append(`catalogoImagem_${index}`, file);
               });
+              if (pendingBackground) form.append("background", pendingBackground);
               return form;
             })(),
           })
@@ -168,6 +170,7 @@ export function PersonalizarVisual({
         );
       }
       onSaved?.(data.site);
+      if (pendingBackground) setBackgroundFile(null);
       setDirty(false);
       setSavedAt(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
       if (!opts?.silent) {
@@ -438,6 +441,7 @@ export function PersonalizarVisual({
     setCustom(h.primary);
   }
 
+  const [backgroundFile, setBackgroundFile] = useState<File | null>(null);
   const [localDrafts, setLocalDrafts] = useState<ManualCatalogDraft[]>([]);
   const [localCats, setLocalCats] = useState<string[]>([]);
 
@@ -446,6 +450,7 @@ export function PersonalizarVisual({
       typeof themeOrId === "string"
         ? getBackgroundTheme(themeOrId)
         : themeOrId;
+    setBackgroundFile(null);
     markDirty({
       background_theme: theme.id,
       background_url:
@@ -459,7 +464,7 @@ export function PersonalizarVisual({
   }
 
   function applyCustomBackground(file: File, objectUrl: string) {
-    void file;
+    setBackgroundFile(file);
     markDirty({
       background_theme: "custom_upload",
       background_url: objectUrl,
@@ -469,6 +474,7 @@ export function PersonalizarVisual({
   function applyCustomGif(file: File, objectUrl: string) {
     const isVideo =
       file.type.startsWith("video/") || /\.mp4$/i.test(file.name);
+    setBackgroundFile(file);
     markDirty({
       background_theme: isVideo ? "custom_gif_video" : "custom_gif",
       background_url: objectUrl,

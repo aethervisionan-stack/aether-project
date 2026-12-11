@@ -63,6 +63,7 @@ import {
   normalizeFonteTitulo,
   type FonteTituloId,
 } from "@/lib/saas/studio-fonts";
+import { stampStoreMedia } from "@/lib/saas/store-media";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -374,7 +375,7 @@ export function TestDriveEditor({
     partial?: Partial<ConteudoSite>,
   ): Partial<ConteudoSite> {
     const theme = getBackgroundTheme(backgroundTheme);
-    return {
+    const base: Partial<ConteudoSite> = {
       headline: nome,
       subheadline: slogan,
       horarioFuncionamento: horario,
@@ -397,6 +398,7 @@ export function TestDriveEditor({
       background_theme: backgroundTheme,
       background_url:
         backgroundUrl ||
+        (theme.kind === "video" ? theme.videoUrl || "" : "") ||
         (theme.kind === "photo" ? theme.imageUrl || "" : ""),
       texto_nitidez: textoNitidez,
       corFundo: theme.wash,
@@ -404,6 +406,7 @@ export function TestDriveEditor({
       categoriasOrdem,
       ...partial,
     };
+    return base;
   }
 
   function emitLive(partial?: {
@@ -816,7 +819,7 @@ export function TestDriveEditor({
         : resolvedBgUrlRaw;
 
       const catalogo = draftsToCatalog(items);
-      const conteudo_json: ConteudoSite = {
+      const draftContent: ConteudoSite = {
         ...content,
         ...buildContentPatch(),
         headline: nome.trim() || site.nome_empresa,
@@ -839,6 +842,13 @@ export function TestDriveEditor({
         is_previa: true,
         nicho: content.nicho,
         categoriasOrdem,
+      };
+      const conteudo_json: ConteudoSite = {
+        ...draftContent,
+        ...stampStoreMedia(draftContent, {
+          nicho: content.nicho,
+          fillDefaults: false,
+        }),
       };
 
       const form = new FormData();

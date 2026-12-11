@@ -53,6 +53,10 @@ function looksLikeVideoUrl(url: string): boolean {
   return /\.(mp4|webm|mov)(\?|#|$)/i.test(url);
 }
 
+function looksLikeGifUrl(url: string): boolean {
+  return /\.gif(\?|#|$)/i.test(url);
+}
+
 export function resolveStoreBackground(
   themeId?: string | null,
   backgroundUrl?: string | null,
@@ -69,6 +73,19 @@ export function resolveStoreBackground(
       (theme.kind === "photo" ? theme.imageUrl : "") ||
       "",
   ).trim();
+
+  if (url && looksLikeGifUrl(url)) {
+    return {
+      ...theme,
+      id: themeId || "custom_gif",
+      kind: "photo",
+      dark: true,
+      overlay: 0.35,
+      resolvedUrl: url,
+      posterUrl: url,
+      badge: "GIF",
+    };
+  }
 
   if (isCustomGifThemeId(themeId) && url) {
     const loopVideo =

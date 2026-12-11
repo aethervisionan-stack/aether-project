@@ -34,6 +34,7 @@ import {
 } from "@/lib/saas/complementos";
 import type { ComplementGroup } from "@/lib/saas/commerce";
 import { fonteTituloStack } from "@/lib/saas/studio-fonts";
+import { readSavedBanner, readSavedMotion } from "@/lib/saas/store-media";
 import {
   getBackgroundTheme,
   storefrontCardClass,
@@ -339,7 +340,8 @@ export function PreviaPublicClient({
     nicheTheme.primary ||
     photoPack.accentHex;
   const heroFromBank = photosForPreviaNicho(nichoKey).heroUrl;
-  const explicitHero = String(content.hero_photo_url || "").trim();
+  const savedMotion = readSavedMotion(content, site);
+  const explicitHero = savedMotion.banner || readSavedBanner(content, site);
   const heroUrl =
     explicitHero ||
     (Array.isArray(site.imagens_urls) && site.imagens_urls[1]) ||
@@ -360,8 +362,8 @@ export function PreviaPublicClient({
     String(content.previa_slug || "").trim() || site.id;
   const freeDeliveryMin = freeDeliveryMinForNiche(nichoKey);
   const storedBgTheme = String(content.background_theme || "").trim();
-  const storedVideo = String(content.background_video_url || "").trim();
-  const storedPoster = String(content.poster_url || "").trim();
+  const storedVideo = savedMotion.video;
+  const storedPoster = savedMotion.poster || String(content.poster_url || "").trim();
   const storedBgUrl = storedVideo || String(content.background_url || "").trim();
   // Respect any theme the lojista picked (including classic_light). Demo media
   // is only a fallback when nothing was saved yet — never pin the motion URL

@@ -55,6 +55,18 @@ ALTER TABLE IF EXISTS public.sites
   ADD COLUMN IF NOT EXISTS pix_titular_nome text NOT NULL DEFAULT '';
 ALTER TABLE IF EXISTS public.sites
   ADD COLUMN IF NOT EXISTS pix_cidade text NOT NULL DEFAULT '';
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS banner_url text NOT NULL DEFAULT '';
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS cover_url text NOT NULL DEFAULT '';
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS background_video_url text NOT NULL DEFAULT '';
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS background_poster_url text NOT NULL DEFAULT '';
+ALTER TABLE IF EXISTS public.sites
+  ADD COLUMN IF NOT EXISTS background_type text NOT NULL DEFAULT '';
+-- 4K banner and live background also live in conteudo_json.config.
+-- These columns mirror that block when the healthcheck has been applied.
 
 CREATE INDEX IF NOT EXISTS sites_status_pagamento_idx
   ON public.sites (status_pagamento);

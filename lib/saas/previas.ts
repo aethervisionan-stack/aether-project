@@ -16,6 +16,7 @@ import {
   nicheLiveBackgroundFields,
   resolvePreviaDemoMedia,
 } from "@/lib/saas/previa-demo-media";
+import { stampStoreMedia } from "@/lib/saas/store-media";
 import { isReservedSensitiveSlug } from "@/lib/slug-guard";
 import {
   withContentDefaults,
@@ -1660,8 +1661,16 @@ export function buildPreviaConteudo(input: BuildPreviaInput): {
     is_previa: true,
     previa_slug: input.previaSlug,
     nicho: nicho.id,
-    hero_photo_url: heroUrl,
     ...liveBg,
+    ...stampStoreMedia(
+      {
+        hero_photo_url: heroUrl,
+        banner_url: heroUrl,
+        cover_url: heroUrl,
+        ...liveBg,
+      },
+      { nicho: nicho.id, fillDefaults: true },
+    ),
     corPrimaria: accentHex,
     corFundo: "#FAFAFA",
     delivery_mode: "both" as const,

@@ -48,10 +48,13 @@ import {
 } from "@/lib/saas/domain";
 import { getNichePhotoPack } from "@/lib/saas/niche-photos";
 import {
-  nicheLiveBackgroundFields,
   resolveDemoNicheForPrevia,
   resolvePreviaDemoMedia,
 } from "@/lib/saas/previa-demo-media";
+import {
+  stampStoreMedia,
+  storeMediaColumns,
+} from "@/lib/saas/store-media";
 import { makePreviaSlug, STATUS_PREVIA } from "@/lib/saas/previas";
 import { isStorefrontSlugAvailable } from "@/lib/saas/store-seo";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
@@ -710,15 +713,19 @@ export async function POST(request: Request) {
           conteudo.layout_tipo === "ifood-express"
             ? ""
             : conteudo.layout_tipo,
-        ...(isAfiliadoCodigoAtivo(afiliadoRef)
-          ? nicheLiveBackgroundFields(nichoKey || nichoHint)
-          : {}),
         ...(makePrevia && previaSlug
           ? {
               is_previa: true,
               previa_slug: previaSlug,
             }
           : {}),
+      };
+      conteudo = {
+        ...conteudo,
+        ...stampStoreMedia(conteudo, {
+          nicho: String(conteudo.nicho || nichoKey || nichoHint || ""),
+          fillDefaults: true,
+        }),
       };
     }
 
@@ -875,6 +882,21 @@ export async function POST(request: Request) {
         .insert(withoutUber)
         .select("id")
         .single());
+    }
+
+    if (!error && data?.id) {
+      const media = stampStoreMedia(conteudoOwned, {
+        nicho: conteudoOwned.nicho,
+        fillDefaults: false,
+      });
+      try {
+        await supabase
+          .from("sites")
+          .update(storeMediaColumns(media))
+          .eq("id", data.id);
+      } catch {
+        /* Columns are optional until supabase_healthcheck.sql is applied. */
+      }
     }
 
     if (error || !data?.id) {

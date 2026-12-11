@@ -72,10 +72,16 @@ export function HandsOnStudioSection() {
             <select
               value={nicho}
               onChange={(e) => setNicho(e.target.value)}
-              className="mt-1.5 h-12 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 text-[15px] font-medium text-white outline-none focus:border-white/40"
+              className="mt-1.5 h-12 w-full rounded-xl border border-zinc-300 bg-white px-3.5 text-[15px] font-semibold text-zinc-950 outline-none"
+              style={{ color: "#09090b", backgroundColor: "#ffffff" }}
             >
               {NICHOS.map((item) => (
-                <option key={item.id} value={item.id} className="text-zinc-950">
+                <option
+                  key={item.id}
+                  value={item.id}
+                  className="bg-white font-semibold text-zinc-950"
+                  style={{ color: "#09090b", backgroundColor: "#ffffff" }}
+                >
                   {item.label}
                 </option>
               ))}

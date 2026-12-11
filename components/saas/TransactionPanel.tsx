@@ -61,6 +61,7 @@ import {
 } from "@/lib/saas/complementos";
 import { ComplementosEscolhidos } from "@/components/saas/ComplementosEscolhidos";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
+import { readSavedBanner } from "@/lib/saas/store-media";
 import {
   formatOwnDeliveryEta,
   getOwnDeliveryFeeBrl,
@@ -150,7 +151,7 @@ export function TransactionPanel({
 
   const catalog = content.catalogo;
   const logo = site.imagens_urls?.[0];
-  const explicitHero = String(content.hero_photo_url || "").trim();
+  const explicitHero = readSavedBanner(content, site);
   const banner =
     explicitHero ||
     site.imagens_urls?.[1] ||

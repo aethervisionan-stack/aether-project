@@ -229,6 +229,20 @@ export type ConteudoSite = {
   background_video_url: string;
   /** 4K still shown behind the video and on cards. */
   poster_url: string;
+  /** Same still as hero_photo_url — column/JSON alias the storefront reads first. */
+  banner_url: string;
+  /** Same still as banner_url. */
+  cover_url: string;
+  /** Same still as poster_url. */
+  background_poster_url: string;
+  /** Explicit media block inside conteudo_json so a reload cannot drop the 4K assets. */
+  config: {
+    banner_url: string;
+    cover_url: string;
+    background_video_url: string;
+    background_poster_url: string;
+    background_type: "" | "video" | "photo" | "animated";
+  };
   /** Minimum order value in BRL (0 = no minimum) */
   pedido_minimo: number;
   /** Instagram handle or URL (live studio) */
@@ -334,6 +348,11 @@ export type SiteRecord = {
   own_delivery_fee_type?: "fixed" | "by_neighborhood" | "free" | null;
   own_delivery_fixed_fee?: number | null;
   own_delivery_estimated_minutes?: number | null;
+  banner_url?: string | null;
+  cover_url?: string | null;
+  background_video_url?: string | null;
+  background_poster_url?: string | null;
+  background_type?: string | null;
   own_delivery_enabled?: boolean | null;
   pickup_enabled?: boolean | null;
   own_delivery_free_threshold?: number | null;
@@ -1008,10 +1027,22 @@ export function withContentDefaults(
       .trim()
       .toLowerCase()
       .slice(0, 32),
-    hero_photo_url: String(
-      (raw as { hero_photo_url?: unknown } | null | undefined)
-        ?.hero_photo_url || "",
-    ).trim(),
+    hero_photo_url: (() => {
+      const row = raw as {
+        hero_photo_url?: unknown;
+        banner_url?: unknown;
+        cover_url?: unknown;
+        config?: { banner_url?: unknown; cover_url?: unknown };
+      } | null;
+      return String(
+        row?.hero_photo_url ||
+          row?.banner_url ||
+          row?.cover_url ||
+          row?.config?.banner_url ||
+          row?.config?.cover_url ||
+          "",
+      ).trim();
+    })(),
     hero_video_url: String(
       (raw as { hero_video_url?: unknown } | null | undefined)
         ?.hero_video_url || "",
@@ -1028,25 +1059,153 @@ export function withContentDefaults(
         ?.background_url || "",
     ).trim(),
     background_type: (() => {
-      const v = String(
-        (raw as { background_type?: unknown } | null | undefined)
-          ?.background_type || "",
-      )
+      const row = raw as {
+        background_type?: unknown;
+        background_video_url?: unknown;
+        background_url?: unknown;
+        config?: { background_type?: unknown; background_video_url?: unknown };
+      } | null;
+      const video = String(
+        row?.background_video_url || row?.config?.background_video_url || "",
+      ).trim();
+      const bg = String(row?.background_url || "").trim();
+      if (
+        (video && !video.startsWith("blob:")) ||
+        /\.(mp4|webm|mov|gif)(\?|#|$)/i.test(bg)
+      ) {
+        return "video" as const;
+      }
+      const v = String(row?.background_type || row?.config?.background_type || "")
         .trim()
         .toLowerCase();
       if (v === "video" || v === "photo" || v === "animated") return v;
       return "" as const;
     })(),
-    background_video_url: String(
-      (raw as { background_video_url?: unknown } | null | undefined)
-        ?.background_video_url || "",
-    ).trim(),
+    background_video_url: (() => {
+      const row = raw as {
+        background_video_url?: unknown;
+        background_url?: unknown;
+        config?: { background_video_url?: unknown };
+      } | null;
+      const explicit = String(
+        row?.background_video_url || row?.config?.background_video_url || "",
+      ).trim();
+      if (explicit && !explicit.startsWith("blob:")) return explicit;
+      const bg = String(row?.background_url || "").trim();
+      if (/\.(mp4|webm|mov|gif)(\?|#|$)/i.test(bg)) return bg;
+      return "";
+    })(),
     poster_url: String(
       (raw as { poster_url?: unknown; posterUrl?: unknown } | null | undefined)
         ?.poster_url ||
         (raw as { posterUrl?: unknown } | null | undefined)?.posterUrl ||
+        (raw as { background_poster_url?: unknown } | null | undefined)
+          ?.background_poster_url ||
         "",
     ).trim(),
+    banner_url: (() => {
+      const row = raw as {
+        hero_photo_url?: unknown;
+        banner_url?: unknown;
+        cover_url?: unknown;
+        config?: { banner_url?: unknown; cover_url?: unknown };
+      } | null;
+      return String(
+        row?.banner_url ||
+          row?.cover_url ||
+          row?.hero_photo_url ||
+          row?.config?.banner_url ||
+          row?.config?.cover_url ||
+          "",
+      ).trim();
+    })(),
+    cover_url: (() => {
+      const row = raw as {
+        hero_photo_url?: unknown;
+        banner_url?: unknown;
+        cover_url?: unknown;
+        config?: { banner_url?: unknown; cover_url?: unknown };
+      } | null;
+      return String(
+        row?.cover_url ||
+          row?.banner_url ||
+          row?.hero_photo_url ||
+          row?.config?.cover_url ||
+          row?.config?.banner_url ||
+          "",
+      ).trim();
+    })(),
+    background_poster_url: (() => {
+      const row = raw as {
+        background_poster_url?: unknown;
+        poster_url?: unknown;
+        posterUrl?: unknown;
+        config?: { background_poster_url?: unknown };
+      } | null;
+      return String(
+        row?.background_poster_url ||
+          row?.poster_url ||
+          row?.posterUrl ||
+          row?.config?.background_poster_url ||
+          "",
+      ).trim();
+    })(),
+    config: (() => {
+      const row = raw as {
+        hero_photo_url?: unknown;
+        banner_url?: unknown;
+        cover_url?: unknown;
+        background_video_url?: unknown;
+        background_url?: unknown;
+        background_poster_url?: unknown;
+        poster_url?: unknown;
+        background_type?: unknown;
+        config?: {
+          banner_url?: unknown;
+          cover_url?: unknown;
+          background_video_url?: unknown;
+          background_poster_url?: unknown;
+          background_type?: unknown;
+        };
+      } | null;
+      const banner = String(
+        row?.banner_url ||
+          row?.cover_url ||
+          row?.hero_photo_url ||
+          row?.config?.banner_url ||
+          "",
+      ).trim();
+      const explicitVideo = String(
+        row?.background_video_url || row?.config?.background_video_url || "",
+      ).trim();
+      const bg = String(row?.background_url || "").trim();
+      const video =
+        (explicitVideo && !explicitVideo.startsWith("blob:") && explicitVideo) ||
+        (/\.(mp4|webm|mov|gif)(\?|#|$)/i.test(bg) ? bg : "");
+      const poster = String(
+        row?.background_poster_url ||
+          row?.poster_url ||
+          row?.config?.background_poster_url ||
+          "",
+      ).trim();
+      const typed = String(
+        row?.background_type || row?.config?.background_type || "",
+      )
+        .trim()
+        .toLowerCase();
+      const background_type: "" | "video" | "photo" | "animated" = video
+        ? "video"
+        : typed === "photo" || typed === "animated" || typed === "video"
+          ? (typed as "photo" | "animated" | "video")
+          : "";
+      return {
+        banner_url: banner,
+        cover_url: banner,
+        background_video_url: video,
+        background_poster_url: poster,
+        background_type,
+      };
+    })(),
     pedido_minimo: (() => {
       const rawMin = (raw as { pedido_minimo?: unknown } | null | undefined)
         ?.pedido_minimo;

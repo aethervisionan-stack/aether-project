@@ -14,6 +14,7 @@ import {
   type SiteRecord,
 } from "@/lib/saas/types";
 import { fonteTituloStack } from "@/lib/saas/studio-fonts";
+import { readSavedMotion } from "@/lib/saas/store-media";
 
 const editorialDisplay = Cormorant_Garamond({
   subsets: ["latin"],
@@ -58,6 +59,7 @@ export function GeneratedSite({
     [site, contentOverride],
   );
 
+  const savedMotion = readSavedMotion(content, site);
   const fontVars = `${editorialDisplay.variable} ${techDisplay.variable} ${localDisplay.variable}`;
   const isLoja = content.modoPrincipal === "loja";
 
@@ -100,10 +102,8 @@ export function GeneratedSite({
         {/* Same motion / photo plate as landing /demo and /previa */}
         <StorePageBackground
           themeId={content.background_theme}
-          backgroundUrl={
-            content.background_video_url || content.background_url
-          }
-          posterUrl={content.poster_url}
+          backgroundUrl={savedMotion.video || content.background_url}
+          posterUrl={savedMotion.poster || content.poster_url}
           accent={content.corPrimaria}
         />
         <TransactionPanel
