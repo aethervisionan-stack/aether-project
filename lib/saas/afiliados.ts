@@ -110,10 +110,10 @@ export const MIN_SAQUE_CENTAVOS = COMISSAO_AFILIADO_CENTAVOS;
  */
 export const COMISSAO_GARANTIA_DIAS = 7;
 
-/** Stripe processing fee withheld from affiliate setup profit. */
-export const STRIPE_TAXA_OPERACIONAL = 0.01;
+/** Bank processing fee withheld from affiliate setup profit. */
+export const STRIPE_TAXA_OPERACIONAL = 0.1;
 
-/** Net = gross × 0.99. Example: R$ 10,00 → R$ 9,90. */
+/** Net = gross × 0.90. Example: R$ 10,00 → R$ 9,00. */
 export function aplicarTaxaStripeCentavos(brutoCentavos: number): {
   bruto: number;
   taxa: number;

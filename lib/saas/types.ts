@@ -204,9 +204,9 @@ export type ConteudoSite = {
     | "pago";
   /** ISO time when the setup commission may enter the withdrawable balance. */
   comissao_disponivel_em: string;
-  /** Gross setup commission before the 1% Stripe processing fee. */
+  /** Gross setup commission before the 10% bank processing fee. */
   comissao_bruta_centavos: number;
-  /** 1% Stripe processing fee withheld from the setup commission. */
+  /** 10% bank processing fee withheld from the setup commission. */
   comissao_taxa_stripe_centavos: number;
   /** Idempotency: R$15 network referral bonus already credited to indicator */
   bonus_indicacao_creditado: boolean;

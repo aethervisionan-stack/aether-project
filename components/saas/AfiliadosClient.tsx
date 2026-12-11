@@ -95,6 +95,7 @@ import {
   RANKING_PREMIACAO_BADGE,
   RANKING_PREMIACAO_COPY,
   COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
+  STRIPE_TAXA_OPERACIONAL,
   PRECO_MENSAL_CENTAVOS,
   PLATFORM_FLOOR_MENSAL_REAIS,
   readAfiliadoPricingPrefsClient,
@@ -4175,7 +4176,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {dashTab === "ganhos" ? (
               <section className="space-y-4">
                 <p className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-[13px] leading-relaxed text-sky-950">
-                  ℹ️ Taxa Bancária: É descontado automaticamente 1% sobre o valor das vendas de implantação referente à tarifa de processamento bancário da Stripe. O valor exibido no seu saldo já é 100% líquido para saque.
+                  ℹ️ Taxa Bancária: É descontado automaticamente {Math.round(STRIPE_TAXA_OPERACIONAL * 100)}% sobre o valor das vendas de implantação referente à tarifa de processamento bancário da Stripe. O valor exibido no seu saldo já é 100% líquido para saque.
                 </p>
                 <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
@@ -4278,7 +4279,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             </p>
                             {item.taxa_stripe_centavos ? (
                               <p className="mt-0.5 text-[12px] text-zinc-500">
-                                Bruto {formatBRLFromCentavos(item.valor_bruto_centavos || item.valor_centavos)} − 1% Stripe {formatBRLFromCentavos(item.taxa_stripe_centavos)}
+                                Bruto {formatBRLFromCentavos(item.valor_bruto_centavos || item.valor_centavos)} − {Math.round(STRIPE_TAXA_OPERACIONAL * 100)}% taxa bancária {formatBRLFromCentavos(item.taxa_stripe_centavos)}
                               </p>
                             ) : null}
                           </div>

@@ -2,7 +2,7 @@
  * Contract test for the three live flows:
  * 1. Merchant: checkout → /painel, welcome, Connect verify, clean link.
  * 2. Customer: active storefront hides prévia/edit chrome.
- * 3. Affiliate: 1% Stripe fee and 7-day CDC hold.
+ * 3. Affiliate: 10% bank fee and 7-day CDC hold.
  *
  * Usage: npx tsx scripts/e2e-flows-loja-oficial.ts
  */
@@ -157,8 +157,8 @@ assert(
 
 const fee = aplicarTaxaStripeCentavos(1000);
 assert(
-  fee.bruto === 1000 && fee.taxa === 10 && fee.liquido === 990,
-  "afiliado: R$ 10,00 vira R$ 9,90 (1% Stripe)",
+  fee.bruto === 1000 && fee.taxa === 100 && fee.liquido === 900,
+  "afiliado: R$ 10,00 vira R$ 9,00 (10% taxa bancária)",
 );
 const created = new Date("2026-12-11T15:00:00.000Z");
 const available = availableAtFromCreatedAt(created, COMISSAO_GARANTIA_DIAS);
