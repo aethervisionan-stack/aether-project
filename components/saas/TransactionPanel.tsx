@@ -142,12 +142,15 @@ export function TransactionPanel({
 
   const catalog = content.catalogo;
   const logo = site.imagens_urls?.[0];
+  const explicitHero = String(content.hero_photo_url || "").trim();
   const banner =
-    String(content.hero_photo_url || "").trim() ||
+    explicitHero ||
     site.imagens_urls?.[1] ||
     site.imagens_urls?.[0] ||
     undefined;
-  const heroVideoUrl = String(content.hero_video_url || "").trim();
+  const heroVideoUrl = explicitHero
+    ? ""
+    : String(content.hero_video_url || "").trim();
   const storeFreeThresholdBrl =
     getOwnDeliveryFreeThresholdCents(content) / 100;
   const freeDeliveryMin =

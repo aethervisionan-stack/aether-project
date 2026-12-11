@@ -255,6 +255,7 @@ export function TestDriveEditor({
   const bannerRef = useRef<HTMLInputElement>(null);
   const iaAbortRef = useRef<AbortController | null>(null);
   const liveTimer = useRef<number | null>(null);
+  const hydrateKey = useRef("");
 
   const bannerSuggestions = useMemo(() => {
     const pack = getNichePhotoPack(nicho);
@@ -271,7 +272,13 @@ export function TestDriveEditor({
     );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      hydrateKey.current = "";
+      return;
+    }
+    const key = String(site.id || routeSlug || "");
+    if (hydrateKey.current === key) return;
+    hydrateKey.current = key;
     setTab(initialTab);
     setNome(site.nome_empresa);
     setSlogan(content.subheadline || "");
@@ -377,13 +384,38 @@ export function TestDriveEditor({
     }, 120);
   }
 
+  /** Apply a new cover immediately — do not wait on stale bannerPreview state. */
+  function pushBanner(url: string, file: File | null) {
+    const next = String(url || "").trim();
+    if (!next) return;
+    setBannerFile(file);
+    setBannerPreview(next);
+    setHeroVideoUrl("");
+    if (liveTimer.current) window.clearTimeout(liveTimer.current);
+    onLiveChange?.({
+      site: { nome_empresa: nome, whatsapp, cidade },
+      content: {
+        ...buildContentPatch({
+          hero_photo_url: next,
+          hero_video_url: "",
+        }),
+        hero_photo_url: next,
+        hero_video_url: "",
+      },
+    });
+  }
+
   async function onPickLogo(file: File | null) {
     if (!file) return;
     try {
       const compressed = await compressImageFile(file, { maxWidth: 800 });
+      const url = URL.createObjectURL(compressed);
       setLogoFile(compressed);
-      setLogoPreview(URL.createObjectURL(compressed));
-      emitLive();
+      setLogoPreview(url);
+      if (liveTimer.current) window.clearTimeout(liveTimer.current);
+      onLiveChange?.({
+        content: buildContentPatch(),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha no logo.");
     }
@@ -393,9 +425,7 @@ export function TestDriveEditor({
     if (!file) return;
     try {
       const compressed = await compressImageFile(file, { maxWidth: 1600 });
-      setBannerFile(compressed);
-      setBannerPreview(URL.createObjectURL(compressed));
-      emitLive();
+      pushBanner(URL.createObjectURL(compressed), compressed);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha no banner.");
     }
@@ -1063,13 +1093,7 @@ export function TestDriveEditor({
                               <button
                                 key={url}
                                 type="button"
-                                onClick={() => {
-                                  setBannerFile(null);
-                                  setBannerPreview(url);
-                                  emitLive({
-                                    content: { hero_photo_url: url },
-                                  });
-                                }}
+                                onClick={() => pushBanner(url, null)}
                                 className={`relative aspect-[4/3] overflow-hidden rounded-lg border-2 ${
                                   active
                                     ? "border-zinc-900 ring-2 ring-zinc-900/20"

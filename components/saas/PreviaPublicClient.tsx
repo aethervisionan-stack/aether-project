@@ -325,13 +325,17 @@ export function PreviaPublicClient({
     nicheTheme.primary ||
     photoPack.accentHex;
   const heroFromBank = photosForPreviaNicho(nichoKey).heroUrl;
+  const explicitHero = String(content.hero_photo_url || "").trim();
   const heroUrl =
-    String(content.hero_photo_url || "").trim() ||
+    explicitHero ||
     (Array.isArray(site.imagens_urls) && site.imagens_urls[1]) ||
     demoMedia.still4kUrl ||
     (Array.isArray(site.imagens_urls) && site.imagens_urls[0]) ||
     heroFromBank;
-  const heroVideoUrl = String(content.hero_video_url || "").trim();
+  // A chosen still cover wins over a leftover motion clip so banner swaps show.
+  const heroVideoUrl = explicitHero
+    ? ""
+    : String(content.hero_video_url || "").trim();
   const logoCandidate =
     (Array.isArray(site.imagens_urls) && site.imagens_urls[0]) || "";
   const logoUrl =

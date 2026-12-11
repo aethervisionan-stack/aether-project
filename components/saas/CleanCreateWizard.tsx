@@ -428,7 +428,12 @@ export function CleanCreateWizard() {
       form.set("catalogoManual", JSON.stringify(catalogoManual));
       form.set(
         "hero_photo_url",
-        draft.bannerUrl || media.still4kUrl || nichePack.heroUrl,
+        bannerFile
+          ? ""
+          : draft.bannerUrl ||
+              bannerPreview ||
+              media.still4kUrl ||
+              nichePack.heroUrl,
       );
       const bgThemeId =
         draft.backgroundTheme || media.backgroundTheme || "classic_light";
