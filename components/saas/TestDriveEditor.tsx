@@ -39,6 +39,7 @@ import {
 } from "@/lib/saas/commerce";
 import {
   catalogoFromImport,
+  fotosRecortadasFromImport,
   type CardapioImportado,
 } from "@/lib/saas/cardapio-importado";
 import {
@@ -690,47 +691,74 @@ export function TestDriveEditor({
     mode: "replace" | "append",
   ) {
     const added = catalogoFromImport(menu);
+    const previewAdded = catalogoFromImport(menu, { preview: true });
     if (!added.length) {
       throw new Error("Nenhum item veio nessa leitura.");
     }
-    const drafts = catalogToDrafts(added);
-    const nextItems = mode === "replace" ? drafts : [...items, ...drafts];
     const importedCats = added.map((item) => item.categoria || "Geral");
     const nextCats =
       mode === "replace"
         ? Array.from(new Set(importedCats))
         : Array.from(new Set([...categoriasOrdem, ...importedCats]));
     const nextNome = menu.nomeLoja && !nome.trim() ? menu.nomeLoja : nome;
-    const catalogo = draftsToCatalog(nextItems);
-    const res = await fetch(`/api/previa/${encodeURIComponent(routeSlug)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nome_empresa: nextNome.trim() || site.nome_empresa,
-        catalogo,
-        conteudo_json: {
-          catalogo,
-          categoriasOrdem: nextCats,
-          nicho: content.nicho,
-          is_previa: true,
-          previa_slug: content.previa_slug || routeSlug,
-        },
-      }),
+    const existing = draftsToCatalog(items);
+    const catalogo = mode === "replace" ? added : [...existing, ...added];
+    const previewCatalog =
+      mode === "replace" ? previewAdded : [...existing, ...previewAdded];
+    const photoFiles = fotosRecortadasFromImport(menu);
+    const photoOffset = mode === "replace" ? 0 : existing.length;
+    emitLive({
+      content: { catalogo: previewCatalog, categoriasOrdem: nextCats },
+      site: nextNome !== nome ? { nome_empresa: nextNome } : undefined,
     });
+    const form = new FormData();
+    form.set("nome_empresa", nextNome.trim() || site.nome_empresa);
+    form.set("catalogo", JSON.stringify(catalogo));
+    form.set(
+      "conteudo_json",
+      JSON.stringify({
+        catalogo,
+        categoriasOrdem: nextCats,
+        nicho: content.nicho,
+        is_previa: true,
+        previa_slug: content.previa_slug || routeSlug,
+      }),
+    );
+    photoFiles.forEach((file, index) => {
+      if (file) form.append(`catalogoImagem_${photoOffset + index}`, file);
+    });
+    let res: Response;
+    try {
+      res = await fetch(`/api/previa/${encodeURIComponent(routeSlug)}`, {
+        method: "PATCH",
+        body: form,
+      });
+    } catch (err) {
+      emitLive({
+        content: { catalogo: existing, categoriasOrdem },
+      });
+      throw err;
+    }
     const data = (await res.json().catch(() => ({}))) as {
       site?: SiteRecord;
       error?: string;
     };
     if (!res.ok || !data.site) {
+      emitLive({
+        content: { catalogo: existing, categoriasOrdem },
+      });
       throw new Error(data.error || "Não foi possível salvar o cardápio na prévia.");
     }
-    setItems(nextItems);
+    const savedCatalog = normalizeCatalogo(data.site.conteudo_json?.catalogo, {
+      nomeEmpresa: data.site.nome_empresa,
+      max: 80,
+    });
+    setItems(catalogToDrafts(savedCatalog));
     setCategoriasOrdem(nextCats);
     if (nextNome !== nome) setNome(nextNome);
     emitLive({
-      content: { catalogo, categoriasOrdem: nextCats },
-      site:
-        nextNome !== nome ? { nome_empresa: nextNome } : undefined,
+      content: { catalogo: savedCatalog, categoriasOrdem: nextCats },
+      site: nextNome !== nome ? { nome_empresa: nextNome } : undefined,
     });
     onSaved(data.site);
     setToast(

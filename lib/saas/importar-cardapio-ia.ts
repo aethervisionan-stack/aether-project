@@ -1,5 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
-import type { CardapioImportado } from "@/lib/saas/cardapio-importado";
+import type {
+  CardapioImportado,
+  MenuImageBox,
+} from "@/lib/saas/cardapio-importado";
 import {
   getNichePhotoPack,
   matchExactDishPhoto,
@@ -103,6 +106,39 @@ function fallbackDescricao(nome: string, nicho: string): string {
   return `${nome} feito na hora, com sabor de casa e o capricho que faz o cliente pedir de novo.`;
 }
 
+function parseImageBox(value: unknown): MenuImageBox | null {
+  if (value == null || value === "") return null;
+  let nums: number[] = [];
+  if (Array.isArray(value) && value.length >= 4) {
+    nums = value.slice(0, 4).map((n) => Number(n));
+  } else if (typeof value === "object") {
+    const box = value as Record<string, unknown>;
+    nums = [box.ymin, box.xmin, box.ymax, box.xmax].map((n) => Number(n));
+  }
+  if (nums.length < 4 || nums.some((n) => !Number.isFinite(n))) return null;
+  let [ymin, xmin, ymax, xmax] = nums;
+  const maxAbs = Math.max(Math.abs(ymin), Math.abs(xmin), Math.abs(ymax), Math.abs(xmax));
+  if (maxAbs <= 1) {
+    ymin *= 1000;
+    xmin *= 1000;
+    ymax *= 1000;
+    xmax *= 1000;
+  }
+  const clamp = (n: number) => Math.min(1000, Math.max(0, Math.round(n)));
+  ymin = clamp(ymin);
+  xmin = clamp(xmin);
+  ymax = clamp(ymax);
+  xmax = clamp(xmax);
+  if (ymax - ymin < 12 || xmax - xmin < 12) return null;
+  return [ymin, xmin, ymax, xmax];
+}
+
+function parseArquivoIndex(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(4, Math.floor(n));
+}
+
 function photoForItem(
   nome: string,
   nicho: string,
@@ -150,6 +186,7 @@ function sanitizeMenu(raw: Record<string, unknown>, nicho: string): CardapioImpo
         const itemNome = clip(item.nome || item.titulo, 80);
         if (!itemNome) return [];
         const descricaoBruta = clip(item.descricao || item.detalhe, 220);
+        const imagemFallback = photoForItem(itemNome, nicho, usedPhotos);
         const adicionais = asRecordArray(item.adicionais)
           .slice(0, 8)
           .flatMap((addon) => {
@@ -163,7 +200,14 @@ function sanitizeMenu(raw: Record<string, unknown>, nicho: string): CardapioImpo
             nome: itemNome,
             descricao: descricaoBruta || fallbackDescricao(itemNome, nicho),
             preco: parsePrice(item.preco),
-            imagemUrl: photoForItem(itemNome, nicho, usedPhotos),
+            imagemUrl: imagemFallback,
+            imagemFallback,
+            imageBox: parseImageBox(
+              item.imageBox ?? item.image_box ?? item.box_2d ?? item.box2d,
+            ),
+            arquivoIndex: parseArquivoIndex(
+              item.arquivoIndex ?? item.arquivo_index ?? item.imageIndex ?? item.image_index,
+            ),
             adicionais,
           },
         ];
@@ -180,11 +224,13 @@ function buildPrompt(nicho: string): string {
     `Nicho informado: ${nicho || "negócio local"}.`,
     "Leia todos os arquivos juntos. Una páginas e prints do mesmo cardápio sem duplicar o mesmo item.",
     "Responda só JSON neste formato:",
-    '{"nomeLoja":"","categorias":[{"nome":"","itens":[{"nome":"","descricao":"","preco":0,"adicionais":[{"nome":"","preco":0}]}]}]}',
+    '{"nomeLoja":"","categorias":[{"nome":"","itens":[{"nome":"","descricao":"","preco":0,"imageBox":[0,0,1000,1000],"arquivoIndex":0,"adicionais":[{"nome":"","preco":0}]}]}]}',
     "Regras:",
     "- nomeLoja: nome visível no cabeçalho, logo ou título. String vazia se não aparecer.",
     "- preco em reais, número decimal (32.9), nunca centavos e nunca texto.",
     "- Se o item não tiver descrição escrita, escreva uma descrição curta, apetitosa e comercial, em português do Brasil, com no máximo 160 caracteres. Não invente preço.",
+    "- imageBox: se o item tiver uma fotografia ou miniatura visível na imagem, retorne [ymin, xmin, ymax, xmax] com inteiros de 0 a 1000, no padrão box_2d. O retângulo deve fechar só a foto daquele prato ou produto, sem o nome e sem o preço. Se o item for apenas texto, sem foto, retorne null. Não marque logo, ícone, emoji ou faixa decorativa.",
+    "- arquivoIndex: índice da imagem enviada em que essa foto aparece. A primeira imagem é 0. Em PDF, imageBox deve ser null.",
     "- adicionais só quando a imagem mostrar complemento, adicional, borda, molho ou extra com ou sem preço. Se não houver, use [].",
     "- Não invente itens que não estejam na imagem ou no PDF.",
     "- Não inclua URLs, markdown nem comentários.",
@@ -249,7 +295,7 @@ export async function extrairCardapio(input: {
         contents: [{ role: "user", parts }],
         config: {
           temperature: 0.2,
-          maxOutputTokens: 8192,
+          maxOutputTokens: 16384,
           responseMimeType: "application/json",
         },
       });

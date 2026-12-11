@@ -262,7 +262,7 @@ export async function POST(request: Request) {
     if (catalogPhotoByIndex.size > 0) {
       catalogo = catalogo.map((item, index) => {
         const url = catalogPhotoByIndex.get(index);
-        return url ? { ...item, imagemUrl: url } : item;
+        return url ? { ...item, imagemUrl: url, photoUrl: url } : item;
       });
     }
 

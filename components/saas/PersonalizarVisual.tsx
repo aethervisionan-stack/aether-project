@@ -12,6 +12,7 @@ import {
 } from "@/lib/saas/commerce";
 import {
   catalogoFromImport,
+  fotosRecortadasFromImport,
   type CardapioImportado,
 } from "@/lib/saas/cardapio-importado";
 import {
@@ -115,24 +116,48 @@ export function PersonalizarVisual({
   }
 
   async function persist(
-    opts?: { silent?: boolean; conteudo?: ConteudoSite; nomeEmpresa?: string },
-  ) {
+    opts?: {
+      silent?: boolean;
+      conteudo?: ConteudoSite;
+      nomeEmpresa?: string;
+      catalogoFotos?: Array<File | null>;
+    },
+  ): Promise<SiteRecord | null> {
     const payload = opts?.conteudo ?? content;
+    const fotos = opts?.catalogoFotos || [];
+    const hasFotos = fotos.some((file) => file instanceof File);
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch("/api/update-site", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: site.id,
-          conteudo_json: payload,
-          imagens_urls: site.imagens_urls,
-          nome_empresa: opts?.nomeEmpresa ?? site.nome_empresa,
-          whatsapp: site.whatsapp,
-          cidade: site.cidade,
-        }),
-      });
+      const res = hasFotos
+        ? await fetch("/api/update-site", {
+            method: "POST",
+            body: (() => {
+              const form = new FormData();
+              form.set("id", site.id);
+              form.set("conteudo_json", JSON.stringify(payload));
+              form.set("imagens_urls", JSON.stringify(site.imagens_urls || []));
+              form.set("nome_empresa", opts?.nomeEmpresa ?? site.nome_empresa);
+              form.set("whatsapp", site.whatsapp);
+              form.set("cidade", site.cidade);
+              fotos.forEach((file, index) => {
+                if (file) form.append(`catalogoImagem_${index}`, file);
+              });
+              return form;
+            })(),
+          })
+        : await fetch("/api/update-site", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: site.id,
+              conteudo_json: payload,
+              imagens_urls: site.imagens_urls,
+              nome_empresa: opts?.nomeEmpresa ?? site.nome_empresa,
+              whatsapp: site.whatsapp,
+              cidade: site.cidade,
+            }),
+          });
       const data = (await res.json()) as {
         site?: SiteRecord;
         error?: string;
@@ -148,8 +173,10 @@ export function PersonalizarVisual({
       if (!opts?.silent) {
         /* toast via savedAt badge */
       }
+      return data.site;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao salvar");
+      return null;
     } finally {
       setSaving(false);
     }
@@ -189,10 +216,10 @@ export function PersonalizarVisual({
     mode: "replace" | "append",
   ) {
     const added = catalogoFromImport(menu);
+    const previewAdded = catalogoFromImport(menu, { preview: true });
     if (!added.length) {
       throw new Error("Nenhum item veio nessa leitura.");
     }
-    const merged = mode === "replace" ? added : [...content.catalogo, ...added];
     const importedCats = added.map((item) => item.categoria || "Geral");
     const cats =
       mode === "replace"
@@ -202,6 +229,14 @@ export function PersonalizarVisual({
           );
     const nextNome =
       menu.nomeLoja && !site.nome_empresa.trim() ? menu.nomeLoja : site.nome_empresa;
+    const merged = mode === "replace" ? added : [...content.catalogo, ...added];
+    const previewMerged =
+      mode === "replace" ? previewAdded : [...content.catalogo, ...previewAdded];
+    const fotos = fotosRecortadasFromImport(menu);
+    const catalogoFotos =
+      mode === "replace"
+        ? fotos
+        : [...content.catalogo.map(() => null), ...fotos];
     const nextContent: ConteudoSite = {
       ...content,
       catalogo: merged,
@@ -211,12 +246,23 @@ export function PersonalizarVisual({
       window.clearTimeout(autosaveTimer.current);
       autosaveTimer.current = null;
     }
-    await persist({
+    onChange({ catalogo: previewMerged, categoriasOrdem: cats });
+    syncOrganizerFromContent(previewMerged, cats);
+    const saved = await persist({
       conteudo: nextContent,
       nomeEmpresa: nextNome,
+      catalogoFotos,
     });
-    onChange({ catalogo: merged, categoriasOrdem: cats });
-    syncOrganizerFromContent(merged, cats);
+    if (!saved) {
+      onChange({ catalogo: content.catalogo, categoriasOrdem: content.categoriasOrdem });
+      syncOrganizerFromContent(content.catalogo, content.categoriasOrdem || []);
+      throw new Error("Não foi possível salvar o cardápio.");
+    }
+    const savedCatalog = saved.conteudo_json?.catalogo?.length
+      ? saved.conteudo_json.catalogo
+      : merged;
+    onChange({ catalogo: savedCatalog, categoriasOrdem: cats });
+    syncOrganizerFromContent(savedCatalog, cats);
     if (nextNome !== site.nome_empresa) {
       onSiteMetaChange?.({ nome_empresa: nextNome });
     }

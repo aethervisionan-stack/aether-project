@@ -3,6 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { CardapioImportado } from "@/lib/saas/cardapio-importado";
+import { cropItemPhotosFromImage } from "@/lib/crop-menu-photos";
 import { compressImageFile } from "@/lib/saas/compress-image";
 
 const MAX_FILES = 5;
@@ -51,7 +52,7 @@ export function ImportarCardapioStudio({
     setNote(null);
     setPending(null);
     try {
-      const menu = await readMenuFromFiles(files, nicho);
+      const menu = await attachCroppedPhotos(files, await readMenuFromFiles(files, nicho));
       setPending(menu);
       const extra =
         all.length > MAX_FILES ? " Usei os 5 primeiros arquivos." : "";
@@ -192,6 +193,22 @@ async function readMenuFromFiles(
 
 function countMenuItems(menu: CardapioImportado): number {
   return menu.categorias.reduce((sum, cat) => sum + cat.itens.length, 0);
+}
+
+function isPdfFile(file: File): boolean {
+  return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+}
+
+async function attachCroppedPhotos(
+  files: File[],
+  menu: CardapioImportado,
+): Promise<CardapioImportado> {
+  let categorias = menu.categorias;
+  for (let index = 0; index < files.length; index += 1) {
+    if (isPdfFile(files[index])) continue;
+    categorias = await cropItemPhotosFromImage(files[index], categorias, index);
+  }
+  return { ...menu, categorias };
 }
 
 export function ImportarCardapioButton({
