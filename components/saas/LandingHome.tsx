@@ -23,6 +23,7 @@ import { VibrantIconBadge } from "@/components/VibrantIconBadge";
 import type { VibrantIconTheme } from "@/components/VibrantIconBadge";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { HomeBurgerMiniPreview } from "@/components/saas/HomeBurgerMiniPreview";
+import { HomeFaq } from "@/components/saas/HomeFaq";
 import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
 import { vt } from "@/components/saas/VitrineShell";
 
@@ -426,7 +427,10 @@ export function LandingHome() {
         </div>
       </section>
 
-      {/* 7 · Monte em minutos — ÚNICOS preços de ativação */}
+      {/* 7 · FAQ — above pricing, no plan prices */}
+      <HomeFaq />
+
+      {/* 8 · Monte em minutos — ÚNICOS preços de ativação */}
       <main id="criar" className={`${vt.main} scroll-mt-24 py-20 sm:py-28`}>
         <div>
           <span className={vt.glassBadge}>Planos</span>
