@@ -8,6 +8,7 @@ import {
   type SiteOrder,
 } from "@/lib/saas/site-orders";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { parseSelectedComplements } from "@/lib/saas/complementos";
 import { triggerUberDirectDispatch } from "@/lib/saas/uber-direct-dispatch";
 import {
   canOfferUberDirectFreight,
@@ -215,6 +216,8 @@ export async function POST(request: Request) {
           },
           qty,
           subtotal: Number(r.subtotal ?? preco * qty) || preco * qty,
+          notes: String(r.notes || ""),
+          complementos: parseSelectedComplements(r.complementos),
         };
       })
       .filter((l) => l.product.nome);

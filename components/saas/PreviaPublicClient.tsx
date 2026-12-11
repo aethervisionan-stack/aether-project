@@ -25,6 +25,14 @@ import {
 } from "@/components/saas/storefront";
 import { PreviaStickyCtaBar } from "@/components/saas/PreviaStickyCtaBar";
 import { TestDriveEditor } from "@/components/saas/TestDriveEditor";
+import { ComplementosEscolhidos } from "@/components/saas/ComplementosEscolhidos";
+import {
+  complementLineId,
+  complementsExtraTotal,
+  formatComplementPlain,
+  type SelectedComplement,
+} from "@/lib/saas/complementos";
+import type { ComplementGroup } from "@/lib/saas/commerce";
 import {
   getBackgroundTheme,
   storefrontCardClass,
@@ -77,6 +85,7 @@ type CartLine = {
   preco: number;
   qty: number;
   notes?: string;
+  complementos?: SelectedComplement[];
 };
 
 type CatalogItem = {
@@ -89,6 +98,7 @@ type CatalogItem = {
   destaque: boolean;
   badge?: string;
   adicionais?: CatalogAddon[];
+  complementos_grupos?: ComplementGroup[];
 };
 
 function SafePhoto({
@@ -402,6 +412,11 @@ export function PreviaPublicClient({
           destaque: Boolean(row.destaque) || i === 0,
           badge: String((row as { badge?: string }).badge || "") || undefined,
           adicionais,
+          complementos_grupos: Array.isArray(
+            (row as { complementos_grupos?: ComplementGroup[] }).complementos_grupos,
+          )
+            ? (row as { complementos_grupos?: ComplementGroup[] }).complementos_grupos
+            : undefined,
         };
       });
     }
@@ -452,9 +467,10 @@ export function PreviaPublicClient({
   const whatsappDigits = String(site.whatsapp || "").replace(/\D/g, "");
   const whatsappCheckoutHref = useMemo(() => {
     if (!whatsappDigits || cart.length === 0) return "";
-    const lines = cart.map(
-      (l) => `• ${l.qty}× ${l.nome} — ${formatBRL(l.preco * l.qty)}`,
-    );
+    const lines = cart.map((l) => {
+      const detail = formatComplementPlain(l.complementos || [], l.notes);
+      return `• ${l.qty}× ${l.nome}${detail ? `\n${detail}` : ""} — ${formatBRL(l.preco * l.qty)}`;
+    });
     const text = encodeURIComponent(
       `Olá! Quero pedir via Pix na ${site.nome_empresa}:\n${lines.join("\n")}\nTotal: ${formatBRL(cartTotal)}`,
     );
@@ -471,20 +487,13 @@ export function PreviaPublicClient({
     qty = 1,
     addons: CatalogAddon[] = [],
     notes = "",
+    complementos: SelectedComplement[] = [],
   ) {
-    const addonTotal = addons.reduce((s, a) => s + a.preco, 0);
+    const addonTotal = complementos.length
+      ? complementsExtraTotal(complementos)
+      : addons.reduce((s, a) => s + a.preco, 0);
     const unit = item.preco + addonTotal;
-    const addonLabel =
-      addons.length > 0
-        ? ` (+ ${addons.map((a) => a.nome).join(", ")})`
-        : "";
-    const lineId =
-      addons.length > 0
-        ? `${item.id}__${addons
-            .map((a) => a.id)
-            .sort()
-            .join("_")}`
-        : item.id;
+    const lineId = complementLineId(item.id, complementos, notes);
     setCart((prev) => {
       const hit = prev.find((l) => l.id === lineId);
       if (hit) {
@@ -496,10 +505,11 @@ export function PreviaPublicClient({
         ...prev,
         {
           id: lineId,
-          nome: `${item.nome}${addonLabel}`,
+          nome: item.nome,
           preco: unit,
           qty,
           notes: notes.trim() || undefined,
+          complementos,
         },
       ];
     });
@@ -946,6 +956,7 @@ export function PreviaPublicClient({
                         <p className="truncate text-[14px] font-medium text-[#18181B]">
                           {line.nome}
                         </p>
+                        <ComplementosEscolhidos rows={line.complementos} notes={line.notes} />
                         <p className="text-[13px] tabular-nums text-zinc-500">
                           {formatBRL(line.preco)}
                         </p>
@@ -1109,8 +1120,8 @@ export function PreviaPublicClient({
         index={detailIndex}
         nicho={nichoKey}
         accent={accent}
-        onAdd={({ item, qty, addons, notes }) =>
-          addToCart(item as CatalogItem, qty, addons, notes)
+        onAdd={({ item, qty, addons, notes, complementos }) =>
+          addToCart(item as CatalogItem, qty, addons, notes, complementos)
         }
       />
 

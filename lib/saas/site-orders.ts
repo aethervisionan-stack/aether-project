@@ -1,5 +1,9 @@
 import { randomUUID } from "crypto";
 import { formatBRL, type CatalogoProduto } from "@/lib/saas/commerce";
+import {
+  formatComplementPlain,
+  type SelectedComplement,
+} from "@/lib/saas/complementos";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 
 export type SiteOrderLine = {
@@ -8,6 +12,8 @@ export type SiteOrderLine = {
   qty: number;
   preco: number;
   subtotal: number;
+  complementos?: SelectedComplement[];
+  obs?: string;
 };
 
 export type SiteOrder = {
@@ -89,7 +95,13 @@ export type CreateSiteOrderInput = {
   customerName: string;
   address: string;
   notes: string;
-  lines: { product: CatalogoProduto; qty: number; subtotal: number }[];
+  lines: {
+    product: CatalogoProduto;
+    qty: number;
+    subtotal: number;
+    notes?: string;
+    complementos?: SelectedComplement[];
+  }[];
   total: number;
   pixPayload?: string;
   stripeSessionId?: string;
@@ -122,7 +134,10 @@ function store(): Map<string, SiteOrder> {
 
 export function buildOwnerTicket(order: Omit<SiteOrder, "ticketMessage">): string {
   const itemsText = order.items
-    .map((l) => `• ${l.qty}x ${l.nome} — ${formatBRL(l.subtotal)}`)
+    .map((l) => {
+      const detail = formatComplementPlain(l.complementos || [], l.obs);
+      return `• ${l.qty}x ${l.nome}${detail ? `\n${detail}` : ""} — ${formatBRL(l.subtotal)}`;
+    })
     .join("\n");
   const fulfillmentLabel =
     order.fulfillment === "delivery" ? "Entrega" : "Retirada";
@@ -186,6 +201,8 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     qty: l.qty,
     preco: l.product.preco,
     subtotal: l.subtotal,
+    ...(l.complementos?.length ? { complementos: l.complementos } : {}),
+    ...(l.notes?.trim() ? { obs: l.notes.trim() } : {}),
   }));
   const base: Omit<SiteOrder, "ticketMessage"> = {
     id,
@@ -310,6 +327,8 @@ function persistLojaPedido(order: SiteOrder): void {
               nome: item.nome,
               qty: item.qty,
               subtotal: item.subtotal,
+              ...(item.complementos?.length ? { complementos: item.complementos } : {}),
+              ...(item.obs ? { obs: item.obs } : {}),
             })),
             total: order.total,
             createdAt: order.createdAt,

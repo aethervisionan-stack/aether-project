@@ -216,6 +216,61 @@ export type CatalogAddon = {
   preco: number;
 };
 
+export type ComplementOption = {
+  id: string;
+  nome: string;
+  preco: number;
+  pausado?: boolean;
+};
+
+export type ComplementGroup = {
+  id: string;
+  titulo: string;
+  obrigatorio: boolean;
+  min: number;
+  max: number;
+  opcoes: ComplementOption[];
+};
+
+function normalizeComplementGroups(raw: unknown): ComplementGroup[] {
+  if (!Array.isArray(raw)) return [];
+  const groups: ComplementGroup[] = [];
+  raw.slice(0, 12).forEach((entry, groupIndex) => {
+    const row = (entry || {}) as Record<string, unknown>;
+    const titulo = String(row.titulo || row.nome || "").trim().slice(0, 60);
+    if (!titulo) return;
+    const opcoes: ComplementOption[] = [];
+    const optionsRaw = Array.isArray(row.opcoes) ? row.opcoes : [];
+    optionsRaw.slice(0, 30).forEach((option, optionIndex) => {
+      const addon = (option || {}) as Record<string, unknown>;
+      const nome = String(addon.nome || "").trim().slice(0, 60);
+      if (!nome) return;
+      opcoes.push({
+        id: String(addon.id || slugId("opt", nome, optionIndex)),
+        nome,
+        preco: parsePriceInput(addon.preco),
+        ...(addon.pausado ? { pausado: true } : {}),
+      });
+    });
+    if (!opcoes.length) return;
+    const obrigatorio = Boolean(row.obrigatorio);
+    let min = Math.max(0, Math.round(Number(row.min) || 0));
+    let max = Math.max(1, Math.round(Number(row.max) || 1));
+    if (obrigatorio) min = Math.max(1, min);
+    if (max < min) max = min;
+    max = Math.min(30, max);
+    groups.push({
+      id: String(row.id || slugId("grupo", titulo, groupIndex)),
+      titulo,
+      obrigatorio,
+      min,
+      max,
+      opcoes,
+    });
+  });
+  return groups;
+}
+
 export type CatalogoProduto = {
   id: string;
   nome: string;
@@ -232,6 +287,8 @@ export type CatalogoProduto = {
   badge?: string;
   /** Optional paid add-ons for the product modal */
   adicionais?: CatalogAddon[];
+  /** iFood-style complement groups (required/optional, min/max). */
+  complementos_grupos?: ComplementGroup[];
   /** Strikethrough “De R$ X” promotional compare-at price */
   precoDe?: number;
   /** Service duration in minutes (agenda niches) */
@@ -403,6 +460,9 @@ export function normalizeCatalogo(
         };
       })
       .filter(Boolean) as CatalogAddon[];
+    const complementos = normalizeComplementGroups(
+      row.complementos_grupos ?? row.complementosGrupos,
+    );
     const precoDeRaw = parsePriceInput(row.precoDe ?? row.preco_de);
     const duracaoMin = Number(row.duracaoMin ?? row.duracao_min ?? 0);
     return {
@@ -415,6 +475,7 @@ export function normalizeCatalogo(
       ...(photoUrl ? { imagemUrl: photoUrl, photoUrl } : {}),
       ...(badge ? { badge } : {}),
       ...(adicionais.length ? { adicionais } : {}),
+      ...(complementos.length ? { complementos_grupos: complementos } : {}),
       ...(precoDeRaw > 0 ? { precoDe: precoDeRaw } : {}),
       ...(Number.isFinite(duracaoMin) && duracaoMin > 0
         ? { duracaoMin: Math.round(duracaoMin) }
@@ -435,6 +496,7 @@ export type ManualCatalogDraft = {
   imagemPreviewUrl?: string;
   /** Optional attached File (client-side only; not JSON-serialized) */
   imagemFile?: File | null;
+  complementos_grupos?: ComplementGroup[];
 };
 
 export function draftsToCatalog(
@@ -452,6 +514,9 @@ export function draftsToCatalog(
         categoria: String(d.categoria || "").trim() || "Geral",
         destaque: i < 2,
         ...(d.pausado ? { pausado: true } : {}),
+        ...(d.complementos_grupos?.length
+          ? { complementos_grupos: d.complementos_grupos }
+          : {}),
       };
     });
 }

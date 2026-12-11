@@ -140,11 +140,21 @@ function fulfillmentLabel(fulfillment?: string): string {
   return fulfillment === "pickup" ? "retirada no balcão" : "entrega";
 }
 
-function itemSummary(items?: { nome: string; qty: number }[]): string {
+function itemSummary(
+  items?: { nome: string; qty: number; complementos?: { nome: string }[] }[],
+): string {
   const parts = (items || [])
     .filter((item) => item.nome)
     .slice(0, 4)
-    .map((item) => `${Math.max(1, item.qty)} ${item.nome}`);
+    .map((item) => {
+      const extras = (item.complementos || [])
+        .map((row) => row.nome)
+        .filter(Boolean)
+        .slice(0, 3)
+        .join(", ");
+      const base = `${Math.max(1, item.qty)} ${item.nome}`;
+      return extras ? `${base} com ${extras}` : base;
+    });
   return parts.length > 0 ? parts.join(", ") : "itens do pedido";
 }
 

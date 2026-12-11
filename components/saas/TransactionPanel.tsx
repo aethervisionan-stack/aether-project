@@ -53,6 +53,13 @@ import {
   nicheThemeCssVars,
   type CatalogAddon,
 } from "@/lib/saas/niche-themes";
+import {
+  complementLineId,
+  complementsExtraTotal,
+  formatComplementPlain,
+  type SelectedComplement,
+} from "@/lib/saas/complementos";
+import { ComplementosEscolhidos } from "@/components/saas/ComplementosEscolhidos";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
 import {
   formatOwnDeliveryEta,
@@ -100,6 +107,7 @@ type CartLine = {
   notes?: string;
   unitPrice?: number;
   label?: string;
+  complementos?: SelectedComplement[];
 };
 
 type Props = {
@@ -311,6 +319,7 @@ export function TransactionPanel({
           },
           qty: line.qty,
           notes: line.notes,
+          complementos: line.complementos,
           subtotal: unit * line.qty,
         };
       })
@@ -319,6 +328,7 @@ export function TransactionPanel({
       product: CatalogoProduto;
       qty: number;
       notes?: string;
+      complementos?: SelectedComplement[];
       subtotal: number;
     }[];
   }
@@ -490,7 +500,11 @@ export function TransactionPanel({
     id: string,
     qty = 1,
     itemNotes?: string,
-    extras?: { unitPrice?: number; label?: string },
+    extras?: {
+      unitPrice?: number;
+      label?: string;
+      complementos?: SelectedComplement[];
+    },
   ) {
     setter((prev) => {
       const found = prev.find((l) => l.id === id);
@@ -503,6 +517,7 @@ export function TransactionPanel({
                 notes: itemNotes?.trim() || l.notes,
                 unitPrice: extras?.unitPrice ?? l.unitPrice,
                 label: extras?.label ?? l.label,
+                complementos: extras?.complementos ?? l.complementos,
               }
             : l,
         );
@@ -515,6 +530,7 @@ export function TransactionPanel({
           notes: itemNotes?.trim() || undefined,
           unitPrice: extras?.unitPrice,
           label: extras?.label,
+          complementos: extras?.complementos,
         },
       ];
     });
@@ -530,23 +546,18 @@ export function TransactionPanel({
     qty: number;
     addons: CatalogAddon[];
     notes: string;
+    complementos?: SelectedComplement[];
   }) {
-    const addonTotal = payload.addons.reduce((s, a) => s + a.preco, 0);
+    const rows = payload.complementos || [];
+    const addonTotal = rows.length
+      ? complementsExtraTotal(rows)
+      : payload.addons.reduce((s, a) => s + a.preco, 0);
     const unit = payload.item.preco + addonTotal;
-    const addonLabel =
-      payload.addons.length > 0
-        ? ` (+ ${payload.addons.map((a) => a.nome).join(", ")})`
-        : "";
-    const lineId =
-      payload.addons.length > 0
-        ? `${payload.item.id}__${payload.addons
-            .map((a) => a.id)
-            .sort()
-            .join("_")}`
-        : payload.item.id;
+    const lineId = complementLineId(payload.item.id, rows, payload.notes);
     const extras = {
       unitPrice: unit,
-      label: `${payload.item.nome}${addonLabel}`,
+      label: payload.item.nome,
+      complementos: rows,
     };
     if (isCompleto) {
       bumpList(setCart, lineId, payload.qty, payload.notes, extras);
@@ -737,6 +748,7 @@ export function TransactionPanel({
             qty: l.qty,
             subtotal: l.subtotal,
             notes: l.notes,
+            complementos: l.complementos,
           })),
         }),
       });
@@ -781,8 +793,9 @@ export function TransactionPanel({
       console.error(err);
       const itemsText = lines
         .map((l) => {
-          const note = l.notes ? ` (${l.notes})` : "";
-          return `• ${l.qty}x ${l.product.nome}${note} — ${formatBRL(l.subtotal)}`;
+          const detail = formatComplementPlain(l.complementos || [], l.notes);
+          const extra = detail ? `\n${detail}` : "";
+          return `• ${l.qty}x ${l.product.nome}${extra} — ${formatBRL(l.subtotal)}`;
         })
         .join("\n");
       const fulfillmentLabel =
@@ -1142,8 +1155,9 @@ export function TransactionPanel({
                 </p>
                 <ul className="mb-3 space-y-1 text-sm text-slate-700">
                   {interestLines.map((l) => (
-                    <li key={l.product.id}>
+                    <li key={l.lineId}>
                       {l.qty}x {l.product.nome} — {formatBRL(l.subtotal)}
+                      <ComplementosEscolhidos rows={l.complementos} notes={l.notes} />
                     </li>
                   ))}
                 </ul>
@@ -1152,8 +1166,10 @@ export function TransactionPanel({
                   onClick={() => {
                     const itemsText = interestLines
                       .map(
-                        (l) =>
-                          `• ${l.qty}x ${l.product.nome} — ${formatBRL(l.subtotal)}`,
+                        (l) => {
+                          const detail = formatComplementPlain(l.complementos || [], l.notes);
+                          return `• ${l.qty}x ${l.product.nome}${detail ? `\n${detail}` : ""} — ${formatBRL(l.subtotal)}`;
+                        },
                       )
                       .join("\n");
                     const msg = `*Lista de interesse — ${site.nome_empresa}*\n\n${itemsText}`;
@@ -1259,6 +1275,7 @@ export function TransactionPanel({
                 badge: detailItem.badge,
                 categoria: detailItem.categoria,
                 adicionais: detailItem.adicionais,
+                complementos_grupos: detailItem.complementos_grupos,
               }
             : null
         }
@@ -1283,7 +1300,12 @@ export function TransactionPanel({
         onClose={() => setBookingOpen(false)}
         services={lines.map((l) => ({
           id: l.lineId,
-          nome: l.product.nome,
+          nome: [
+            l.product.nome,
+            formatComplementPlain(l.complementos || [], l.notes),
+          ]
+            .filter(Boolean)
+            .join("\n"),
           qty: l.qty,
           preco: l.product.preco,
         }))}
@@ -1371,14 +1393,10 @@ export function TransactionPanel({
                 >
                   <div>
                     <p className="text-sm font-semibold">{l.product.nome}</p>
+                    <ComplementosEscolhidos rows={l.complementos} notes={l.notes} />
                     <p className="text-xs text-slate-500">
                       {formatBRL(l.product.preco)}
                     </p>
-                    {l.notes && (
-                      <p className="mt-1 text-[11px] text-slate-400">
-                        Obs.: {l.notes}
-                      </p>
-                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <button

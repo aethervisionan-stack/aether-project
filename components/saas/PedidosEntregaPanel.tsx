@@ -40,7 +40,13 @@ type OrderRow = {
   uberDirectId?: string;
   uberDirectStatus?: string;
   uberTrackingUrl?: string;
-  items?: { nome: string; qty: number; subtotal: number }[];
+  items?: {
+    nome: string;
+    qty: number;
+    subtotal: number;
+    obs?: string;
+    complementos?: { grupo: string; nome: string; qty: number; preco: number }[];
+  }[];
   empresa?: string;
   external_source?: string;
 };
@@ -765,6 +771,26 @@ export function PedidosEntregaPanel({
                     <p className="mt-0.5 text-[12px] font-medium text-zinc-800">
                       {o.address}
                     </p>
+                  ) : null}
+                  {o.items?.length ? (
+                    <ul className="mt-2 space-y-1 text-[12px] font-medium text-zinc-800">
+                      {o.items.map((item, index) => (
+                        <li key={`${o.id}-${index}`}>
+                          <p>
+                            {item.qty}× {item.nome}
+                          </p>
+                          {(item.complementos || []).map((row, rowIndex) => (
+                            <p key={rowIndex} className="pl-3 text-zinc-600">
+                              {row.grupo}: {row.qty > 1 ? `${row.qty}× ` : ""}
+                              {row.nome}
+                            </p>
+                          ))}
+                          {item.obs ? (
+                            <p className="pl-3 text-zinc-600">Obs.: {item.obs}</p>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
                   ) : null}
                   {o.notes ? (
                     <p className="mt-1 rounded-lg border border-dashed border-zinc-400 bg-zinc-50 px-2 py-1 text-[12px] font-semibold text-zinc-950">

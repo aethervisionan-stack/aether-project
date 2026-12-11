@@ -36,7 +36,9 @@ import {
   slugId,
   type CatalogAddon,
   type CatalogoProduto,
+  type ComplementGroup,
 } from "@/lib/saas/commerce";
+import { ComplementosGruposEditor } from "@/components/saas/ComplementosGruposEditor";
 import {
   catalogoFromImport,
   fotosRecortadasFromImport,
@@ -96,6 +98,7 @@ type DraftItem = {
   photoUrl: string;
   photoFile?: File | null;
   adicionais?: CatalogAddon[];
+  complementos_grupos?: ComplementGroup[];
 };
 
 function maskWhatsapp(raw: string): string {
@@ -128,6 +131,7 @@ function catalogToDrafts(catalog: CatalogoProduto[]): DraftItem[] {
     photoUrl: String(item.photoUrl || item.imagemUrl || "").trim(),
     photoFile: null,
     adicionais: item.adicionais,
+    complementos_grupos: item.complementos_grupos,
   }));
 }
 
@@ -148,6 +152,9 @@ function draftsToCatalog(drafts: DraftItem[]): CatalogoProduto[] {
         ...(d.destaque ? { badge: "Mais Pedido" } : {}),
         ...(photo ? { photoUrl: photo, imagemUrl: photo } : {}),
         ...(d.adicionais?.length ? { adicionais: d.adicionais } : {}),
+        ...(d.complementos_grupos?.length
+          ? { complementos_grupos: d.complementos_grupos }
+          : {}),
         ...(precoDe > 0 ? { precoDe } : {}),
         ...(Number.isFinite(duracaoMin) && duracaoMin > 0
           ? { duracaoMin }
@@ -1427,6 +1434,12 @@ export function TestDriveEditor({
                                 placeholder="Descrição detalhada"
                                 className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[13px]"
                               />
+                              <ComplementosGruposEditor
+                                groups={item.complementos_grupos || []}
+                                onChange={(next) =>
+                                  patchItem(index, { complementos_grupos: next })
+                                }
+                              />
                               <div className="flex flex-wrap gap-2">
                                 <label className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold">
                                   <input
@@ -1702,6 +1715,7 @@ export type DemoStudioState = {
     pausado?: boolean;
     duracaoMin?: number;
     adicionais?: CatalogAddon[];
+    complementos_grupos?: ComplementGroup[];
   }>;
   categoriasOrdem?: string[];
   catalogoImportado?: boolean;
@@ -2017,6 +2031,9 @@ export function DemoLiveStudio({
             categoria: item.categoria || "Geral",
             ...(item.photoUrl ? { photoUrl: item.photoUrl, imagemUrl: item.photoUrl } : {}),
             ...(item.adicionais?.length ? { adicionais: item.adicionais } : {}),
+            ...(item.complementos_grupos?.length
+              ? { complementos_grupos: item.complementos_grupos }
+              : {}),
           })),
         ),
       );
@@ -2626,6 +2643,18 @@ export function DemoLiveStudio({
                         </div>
                       </div>
                     </div>
+                    <ComplementosGruposEditor
+                      groups={item.complementos_grupos || []}
+                      onChange={(next) =>
+                        patch({
+                          items: state.items.map((row) =>
+                            row.id === item.id
+                              ? { ...row, complementos_grupos: next }
+                              : row,
+                          ),
+                        })
+                      }
+                    />
                   </li>
                 ))}
                 <button

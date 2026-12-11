@@ -18,6 +18,7 @@ import {
   FreeDeliveryProgress,
   LiveOrderToast,
   ProductBadgePill,
+  ProductDetailModal,
   ScrollReveal,
   StorefrontHero,
   StorePageBackground,
@@ -29,7 +30,13 @@ import {
   type DemoPublishResume,
   type DemoStudioState,
 } from "@/components/saas/TestDriveEditor";
-import { formatBRL } from "@/lib/saas/commerce";
+import { formatBRL, type ComplementGroup } from "@/lib/saas/commerce";
+import { ComplementosEscolhidos } from "@/components/saas/ComplementosEscolhidos";
+import {
+  complementLineId,
+  complementsExtraTotal,
+  type SelectedComplement,
+} from "@/lib/saas/complementos";
 import {
   ensureGoogleThenEdit,
   getBrowserAuthUser,
@@ -64,6 +71,7 @@ type CatalogItem = {
   destaque: boolean;
   badge?: string;
   key?: string;
+  complementos_grupos?: ComplementGroup[];
 };
 
 type CartLine = {
@@ -71,6 +79,8 @@ type CartLine = {
   nome: string;
   preco: number;
   qty: number;
+  notes?: string;
+  complementos?: SelectedComplement[];
 };
 
 function SafePhoto({
@@ -152,6 +162,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
   const [activeCat, setActiveCat] = useState("Todas");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [detailItem, setDetailItem] = useState<CatalogItem | null>(null);
   const [cartPulse, setCartPulse] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingSeed, setBookingSeed] = useState<CartLine[] | null>(null);
@@ -305,17 +316,44 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
     window.setTimeout(() => setCartPulse(false), 600);
   }
 
-  function addToCart(item: CatalogItem) {
+  function addToCart(
+    item: CatalogItem,
+    qty = 1,
+    complementos: SelectedComplement[] = [],
+    notes = "",
+  ) {
+    const extra = complementsExtraTotal(complementos);
+    const unit = item.preco + extra;
+    const lineId = complementLineId(item.id, complementos, notes);
     setCart((prev) => {
-      const hit = prev.find((l) => l.id === item.id);
+      const hit = prev.find((l) => l.id === lineId);
       if (hit) {
         return prev.map((l) =>
-          l.id === item.id ? { ...l, qty: l.qty + 1 } : l,
+          l.id === lineId ? { ...l, qty: l.qty + qty } : l,
         );
       }
-      return [...prev, { id: item.id, nome: item.label, preco: item.preco, qty: 1 }];
+      return [
+        ...prev,
+        {
+          id: lineId,
+          nome: item.label,
+          preco: unit,
+          qty,
+          notes: notes.trim() || undefined,
+          complementos,
+        },
+      ];
     });
     pulseCart();
+  }
+
+  function openProduct(item: CatalogItem) {
+    if (item.complementos_grupos?.length) {
+      setDetailItem(item);
+      return;
+    }
+    if (isService) scheduleItem(item);
+    else addToCart(item);
   }
 
   function openBooking(lines?: CartLine[]) {
@@ -557,9 +595,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                 <button
                   key={`pop-${item.id}`}
                   type="button"
-                  onClick={() =>
-                    isService ? scheduleItem(item) : addToCart(item)
-                  }
+                  onClick={() => openProduct(item)}
                   className={`relative w-44 shrink-0 overflow-hidden rounded-2xl border text-left transition hover:-translate-y-0.5 ${cardClass}`}
                 >
                   <div className="relative">
@@ -691,9 +727,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                       </p>
                       <button
                         type="button"
-                        onClick={() =>
-                          isService ? scheduleItem(item) : addToCart(item)
-                        }
+                        onClick={() => openProduct(item)}
                         className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-110"
                         style={{ background: accent }}
                       >
@@ -808,6 +842,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
                         <p className="truncate text-[14px] font-medium">
                           {line.nome}
                         </p>
+                        <ComplementosEscolhidos rows={line.complementos} notes={line.notes} />
                         <p className="text-[13px] tabular-nums text-zinc-500">
                           {formatBRL(line.preco)}
                         </p>
@@ -964,6 +999,44 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
         ownerWhatsapp={studio.whatsapp || "14999999999"}
         accent={accent}
         demoMode
+      />
+
+      <ProductDetailModal
+        item={
+          detailItem
+            ? {
+                id: detailItem.id,
+                nome: detailItem.label,
+                descricao: detailItem.descricao,
+                preco: detailItem.preco,
+                photoUrl: detailItem.photoUrl,
+                categoria: detailItem.categoria,
+                destaque: detailItem.destaque,
+                badge: detailItem.badge,
+                complementos_grupos: detailItem.complementos_grupos,
+              }
+            : null
+        }
+        open={Boolean(detailItem)}
+        onClose={() => setDetailItem(null)}
+        nicho={demo.packId}
+        accent={accent}
+        onAdd={({ qty, notes, complementos }) => {
+          if (!detailItem) return;
+          addToCart(detailItem, qty, complementos, notes);
+          if (isService) {
+            openBooking([
+              {
+                id: complementLineId(detailItem.id, complementos, notes),
+                nome: detailItem.label,
+                preco: detailItem.preco + complementsExtraTotal(complementos),
+                qty,
+                notes: notes.trim() || undefined,
+                complementos,
+              },
+            ]);
+          }
+        }}
       />
 
       <LiveOrderToast

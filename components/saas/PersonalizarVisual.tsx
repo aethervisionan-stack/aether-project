@@ -484,6 +484,7 @@ export function PersonalizarVisual({
       pausado: Boolean(c.pausado),
       imagemPreviewUrl: c.imagemUrl,
       imagemFile: null,
+      complementos_grupos: c.complementos_grupos,
     }));
   }
 
@@ -533,6 +534,11 @@ export function PersonalizarVisual({
         destaque: matched?.destaque ?? i < 2,
         imagemUrl: d.imagemPreviewUrl || matched?.imagemUrl,
         ...(byName?.adicionais?.length ? { adicionais: byName.adicionais } : {}),
+        ...(Array.isArray(d.complementos_grupos)
+          ? { complementos_grupos: d.complementos_grupos }
+          : byName?.complementos_grupos?.length
+            ? { complementos_grupos: byName.complementos_grupos }
+            : {}),
         ...(d.pausado ? { pausado: true } : {}),
       };
     });

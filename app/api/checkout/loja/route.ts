@@ -13,6 +13,7 @@ import {
   type CreateSiteOrderInput,
 } from "@/lib/saas/site-orders";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { parseSelectedComplements } from "@/lib/saas/complementos";
 import { withContentDefaults } from "@/lib/saas/types";
 import {
   getOwnDeliveryFeeBrl,
@@ -112,6 +113,8 @@ export async function POST(request: Request) {
           },
           qty,
           subtotal: Number(r.subtotal ?? preco * qty) || preco * qty,
+          notes: String(r.notes || ""),
+          complementos: parseSelectedComplements(r.complementos),
         };
       })
       .filter((l) => l.product.nome);

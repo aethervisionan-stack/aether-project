@@ -5,6 +5,7 @@ import {
   patchSiteOrder,
   type CreateSiteOrderInput,
 } from "@/lib/saas/site-orders";
+import { parseSelectedComplements } from "@/lib/saas/complementos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,6 +70,8 @@ export async function POST(request: Request) {
           },
           qty,
           subtotal: Number(r.subtotal ?? preco * qty) || preco * qty,
+          notes: String(r.notes || ""),
+          complementos: parseSelectedComplements(r.complementos),
         };
       })
       .filter((l) => l.product.nome);

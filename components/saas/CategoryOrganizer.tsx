@@ -15,6 +15,7 @@ import {
   type ManualCatalogDraft,
 } from "@/lib/saas/commerce";
 import { Plus, Trash2, X } from "lucide-react";
+import { ComplementosGruposEditor } from "@/components/saas/ComplementosGruposEditor";
 import { useEffect, useRef, useState } from "react";
 
 type Props = {
@@ -387,6 +388,15 @@ export function CategoryOrganizer({
                     className="wiz-input min-h-[56px] sm:col-span-2"
                     disabled={disabled}
                   />
+                  <div className="sm:col-span-2">
+                    <ComplementosGruposEditor
+                      groups={d.complementos_grupos || []}
+                      disabled={disabled}
+                      onChange={(next) =>
+                        updateDraft(i, { complementos_grupos: next })
+                      }
+                    />
+                  </div>
                   <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                     <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
                       <input

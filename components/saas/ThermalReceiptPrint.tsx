@@ -8,6 +8,7 @@ export type ThermalReceiptItem = {
   unitPrice?: number;
   subtotal?: number;
   obs?: string;
+  complementos?: { grupo: string; nome: string; qty: number; preco: number }[];
 };
 
 export type ThermalReceiptOrder = {
@@ -91,10 +92,17 @@ function itemsBlock(items: ThermalReceiptItem[] | undefined, notes?: string): st
           ? i.unitPrice * qty
           : undefined;
     const money = lineTotal != null ? `  ${formatBRL(lineTotal)}` : "";
+    const extras = (i.complementos || [])
+      .map((row) => {
+        const q = row.qty > 1 ? `${row.qty}x ` : "";
+        const price = row.preco > 0 ? ` +${formatBRL(row.preco * row.qty)}` : "";
+        return `<div class="sub">${escapeHtml(row.grupo)}: ${escapeHtml(q + row.nome)}${escapeHtml(price)}</div>`;
+      })
+      .join("");
     const obs = i.obs?.trim()
-      ? `\n  OBS: ${escapeHtml(i.obs.trim().toUpperCase())}`
+      ? `<div class="sub">OBS: ${escapeHtml(i.obs.trim().toUpperCase())}</div>`
       : "";
-    return `<div class="item"><strong>${qty}x ${escapeHtml(i.nome)}</strong>${money}${obs}</div>`;
+    return `<div class="item"><strong>${qty}x ${escapeHtml(i.nome)}</strong>${money}${extras}${obs}</div>`;
   });
   if (!rows.length) {
     rows.push(`<div class="item"><strong>(itens não listados)</strong></div>`);
@@ -168,6 +176,7 @@ export function buildThermalReceiptHtml(
     overflow: hidden;
   }
   .item { margin: 4px 0; }
+  .sub { margin-left: 8px; font-size: 11px; }
   .obs-box {
     margin-top: 4px;
     padding: 4px;
