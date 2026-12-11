@@ -237,6 +237,8 @@ export type ConteudoSite = {
   loja_aberta: boolean;
   /** Intervals while Loja Aberta stayed on. fechouEm null means it is still open. */
   loja_aberta_sessoes: { abriuEm: string; fechouEm: string | null }[];
+  /** Operational day starts at this hour in America/Sao_Paulo. 0 = midnight. */
+  daily_rollover_hour: number;
   /** Human ETA text (e.g. 25–40 min) */
   eta_texto: string;
   /** Fixed delivery fee in BRL */
@@ -670,6 +672,10 @@ export function withContentDefaults(
           ];
         }).slice(-400)
       : [],
+    daily_rollover_hour: (() => {
+      const hour = Number(raw?.daily_rollover_hour);
+      return Number.isInteger(hour) && hour >= 0 && hour <= 6 ? hour : 0;
+    })(),
     eta_texto: String(
       raw?.eta_texto ||
         (raw as { etaTexto?: string } | null | undefined)?.etaTexto ||

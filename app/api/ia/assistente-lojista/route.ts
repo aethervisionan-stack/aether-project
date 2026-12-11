@@ -6,6 +6,7 @@ import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import { listSiteOrdersBySiteId, type SiteOrder } from "@/lib/saas/site-orders";
 import { listSiteAppointments } from "@/lib/saas/appointments";
 import { buildStorePerformance, type OpenSession } from "@/lib/saas/store-performance";
+import { formatRolloverHour, operationalDayKey } from "@/lib/metrics-date-bounds";
 import { officialCustomerStoreUrl } from "@/lib/saas/storefront-public";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
@@ -58,6 +59,7 @@ type LiveSnapshot = {
     chavePix: string;
     stripeConnectEnabled: boolean;
     recebimento: string;
+    horarioViradaCaixa: string;
   };
   hoje: {
     pedidosPagos: number;
@@ -88,17 +90,6 @@ type LiveSnapshot = {
   }[];
   desempenho: ReturnType<typeof desempenhoAoVivo>;
 };
-
-function dayKey(iso: string): string {
-  const time = new Date(iso).getTime();
-  if (!Number.isFinite(time)) return "";
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(time));
-}
 
 function dayNumber(key: string): number {
   const [year, month, day] = key.split("-").map(Number);
@@ -162,9 +153,10 @@ function buildLiveSnapshot(
   orders: SiteOrder[],
   sessions: OpenSession[],
   appointments: { status?: string; total?: number; dateIso?: string; createdAt: string }[],
+  rolloverHour = 0,
 ): LiveSnapshot {
   const nowIso = new Date().toISOString();
-  const today = dayKey(nowIso);
+  const today = operationalDayKey(new Date(nowIso), rolloverHour);
   const paid = orders.filter(confirmed);
   const operacao = { novo: 0, em_preparo: 0, em_entrega: 0 };
   const itens = new Map<string, number>();
@@ -205,7 +197,7 @@ function buildLiveSnapshot(
   }));
   const clientesSumidos = ranked
     .filter((row) => {
-      const key = dayKey(row.ultimo);
+      const key = operationalDayKey(new Date(row.ultimo), rolloverHour);
       return row.telefone.length >= 8 && todayNumber - dayNumber(key) >= 14;
     })
     .slice(0, 8)
@@ -213,13 +205,14 @@ function buildLiveSnapshot(
       nome: row.nome,
       telefone: row.telefone,
       ultimoPedidoEm: row.ultimo,
-      diasSemPedir: todayNumber - dayNumber(dayKey(row.ultimo)),
+      diasSemPedir: todayNumber - dayNumber(operationalDayKey(new Date(row.ultimo), rolloverHour)),
     }));
   const report = buildStorePerformance({
     orders,
     appointments,
     sessions,
     now: new Date(nowIso),
+    rolloverHour,
   });
   const desempenho = desempenhoAoVivo(report);
   const hojePeriodo = report.periodos.hoje;
@@ -236,6 +229,7 @@ function buildLiveSnapshot(
       chavePix,
       stripeConnectEnabled: stripeOn,
       recebimento,
+      horarioViradaCaixa: formatRolloverHour(rolloverHour),
     },
     hoje: {
       pedidosPagos: hojePeriodo.pedidos,
@@ -324,6 +318,7 @@ Se perguntarem qual dia da semana mais vende, use desempenho.diaSemanaCampeao e 
 Se perguntarem estornos ou cancelamentos, use desempenho.mes.estornosQtd, estornosFormatado e liquidoFormatado.
 Se perguntarem horas abertas, use desempenho.hoje, desempenho.semana, desempenho.dias7, desempenho.mes e desempenho.ano, no campo horasAbertasTexto.
 Faturamento de hoje, 7 dias, mês e ano está em desempenho, já com o líquido depois dos estornos.
+O dia operacional começa em loja.horarioViradaCaixa no fuso America/Sao_Paulo. Vendas, estornos e horas abertas antes desse horário pertencem ao caixa do dia anterior.
 
 DADOS_REAIS_AO_VIVO:
 ${JSON.stringify(live)}`;
@@ -526,6 +521,7 @@ export async function POST(request: Request) {
       dateIso: appt.dateIso,
       createdAt: appt.createdAt,
     })),
+    content.daily_rollover_hour,
   );
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();

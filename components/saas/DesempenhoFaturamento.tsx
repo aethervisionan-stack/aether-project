@@ -9,6 +9,8 @@ import {
   type PerformanceOrder,
   type PeriodId,
 } from "@/lib/saas/store-performance";
+import { msUntilNextRollover } from "@/lib/metrics-date-bounds";
+import { RolloverHourField } from "@/components/saas/RolloverHourField";
 
 const CHOICES: { id: PeriodId; label: string; hoursSuffix: string }[] = [
   { id: "hoje", label: "Hoje", hoursSuffix: "hoje" },
@@ -21,12 +23,18 @@ type Props = {
   siteId: string;
   sessions: OpenSession[];
   appointments: PerformanceAppointment[];
+  rolloverHour: number;
+  rolloverSaving?: boolean;
+  onRolloverHourChange: (hour: number) => void;
 };
 
 export function DesempenhoFaturamento({
   siteId,
   sessions,
   appointments,
+  rolloverHour,
+  rolloverSaving = false,
+  onRolloverHourChange,
 }: Props) {
   const [period, setPeriod] = useState<PeriodId>("hoje");
   const [orders, setOrders] = useState<PerformanceOrder[]>([]);
@@ -47,11 +55,20 @@ export function DesempenhoFaturamento({
       }
     })();
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    let rolloverTimer = 0;
+    const armRollover = () => {
+      rolloverTimer = window.setTimeout(() => {
+        setNow(new Date());
+        armRollover();
+      }, msUntilNextRollover(new Date(), rolloverHour));
+    };
+    armRollover();
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      window.clearTimeout(rolloverTimer);
     };
-  }, [siteId]);
+  }, [siteId, rolloverHour]);
 
   const report = useMemo(
     () =>
@@ -60,8 +77,9 @@ export function DesempenhoFaturamento({
         appointments,
         sessions,
         now,
+        rolloverHour,
       }),
-    [orders, appointments, sessions, now],
+    [orders, appointments, sessions, now, rolloverHour],
   );
   const current = report.periodos[period];
   const choice = CHOICES.find((item) => item.id === period) || CHOICES[0];
@@ -117,6 +135,14 @@ export function DesempenhoFaturamento({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-3">
+        <RolloverHourField
+          value={rolloverHour}
+          saving={rolloverSaving}
+          onChange={onRolloverHourChange}
+        />
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">

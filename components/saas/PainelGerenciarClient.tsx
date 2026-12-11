@@ -32,6 +32,7 @@ import {
 } from "@/components/MerchantVoiceAssistant";
 import { GerenteVozGuide } from "@/components/saas/GerenteVozGuide";
 import { DesempenhoFaturamento } from "@/components/saas/DesempenhoFaturamento";
+import { RolloverHourField } from "@/components/saas/RolloverHourField";
 import { reconcileOpenSessions } from "@/lib/saas/store-performance";
 import { AjudaTooltip } from "@/components/saas/AjudaTooltip";
 import {
@@ -949,6 +950,42 @@ export function PainelGerenciarClient() {
     }
   }
 
+  const [rolloverSaving, setRolloverSaving] = useState(false);
+
+  async function saveRolloverHour(hour: number) {
+    if (!site || rolloverSaving) return;
+    const nextHour = Number.isInteger(hour) && hour >= 0 && hour <= 6 ? hour : 0;
+    if ((content?.daily_rollover_hour || 0) === nextHour) return;
+    setRolloverSaving(true);
+    try {
+      const form = new FormData();
+      form.append("id", site.id);
+      form.append(
+        "conteudo_json",
+        JSON.stringify({ daily_rollover_hour: nextHour }),
+      );
+      const res = await fetch("/api/update-site", { method: "POST", body: form });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        site?: SiteRecord;
+      };
+      if (!res.ok) throw new Error(data.error || "Não foi possível salvar o horário.");
+      if (data.site) {
+        setSite(data.site);
+        setSites((list) =>
+          list.map((item) => (item.id === data.site!.id ? data.site! : item)),
+        );
+      }
+      flashSaved();
+    } catch (err) {
+      setPortalMsg(
+        err instanceof Error ? err.message : "Falha ao salvar o horário de virada.",
+      );
+    } finally {
+      setRolloverSaving(false);
+    }
+  }
+
   const openHoursSync = useRef("");
   useEffect(() => {
     if (!site || !content || lojaToggleBusy) return;
@@ -1282,6 +1319,14 @@ export function PainelGerenciarClient() {
                     ? "🟢 Loja Aberta"
                     : "🔴 Loja Fechada"}
               </button>
+              <div className="mt-3">
+                <RolloverHourField
+                  compact
+                  value={content?.daily_rollover_hour || 0}
+                  saving={rolloverSaving}
+                  onChange={(hour) => void saveRolloverHour(hour)}
+                />
+              </div>
               <a
                 href={siteUrl}
                 target={isActive ? "_blank" : undefined}
@@ -1388,6 +1433,14 @@ export function PainelGerenciarClient() {
               >
                 {lojaAberta ? "🟢 Loja Aberta" : "🔴 Loja Fechada"}
               </button>
+              <div className="mt-3">
+                <RolloverHourField
+                  compact
+                  value={content?.daily_rollover_hour || 0}
+                  saving={rolloverSaving}
+                  onChange={(hour) => void saveRolloverHour(hour)}
+                />
+              </div>
             </div>
 
             {sites.length > 1 ? (
@@ -2117,6 +2170,9 @@ export function PainelGerenciarClient() {
               <DesempenhoFaturamento
                 siteId={site.id}
                 sessions={content?.loja_aberta_sessoes || []}
+                rolloverHour={content?.daily_rollover_hour || 0}
+                rolloverSaving={rolloverSaving}
+                onRolloverHourChange={(hour) => void saveRolloverHour(hour)}
                 appointments={appointments.map((appt) => ({
                   status: appt.status,
                   total: appt.total,

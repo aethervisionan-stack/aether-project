@@ -1,4 +1,12 @@
-export const PERFORMANCE_TZ = "America/Sao_Paulo";
+import {
+  addCalendarDays,
+  clampRolloverHour,
+  eachOperationalDay,
+  operationalDayKey,
+  operationalDayRange,
+  weekdayIndexFromKey,
+  weekdayNameFromKey,
+} from "@/lib/metrics-date-bounds";
 
 export type OpenSession = {
   abriuEm: string;
@@ -90,80 +98,22 @@ export function formatOpenDuration(ms: number): string {
   return `${hours}h ${minutes}min`;
 }
 
-export function dayKeyFromDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: PERFORMANCE_TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+export const PERFORMANCE_TZ = "America/Sao_Paulo";
+
+export function dayKeyFromDate(date: Date, rolloverHour = 0): string {
+  return operationalDayKey(date, rolloverHour);
 }
 
-function dayNumber(key: string): number {
-  const [year, month, day] = key.split("-").map(Number);
-  if (!year || !month || !day) return 0;
-  return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
-}
-
-function keyFromNumber(day: number): string {
-  return new Date(day * 86_400_000).toISOString().slice(0, 10);
-}
-
-function addDays(key: string, delta: number): string {
-  return keyFromNumber(dayNumber(key) + delta);
-}
-
-function eachDay(startKey: string, endKey: string): string[] {
-  const days: string[] = [];
-  let cursor = dayNumber(startKey);
-  const end = dayNumber(endKey);
-  while (cursor <= end && days.length < 400) {
-    days.push(keyFromNumber(cursor));
-    cursor += 1;
-  }
-  return days;
-}
-
-function startMs(key: string): number {
-  return Date.parse(`${key}T00:00:00-03:00`);
-}
-
-export function weekdayName(key: string): string {
-  const atNoon = startMs(key) + 12 * 60 * 60 * 1000;
-  if (!Number.isFinite(atNoon)) return "";
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: PERFORMANCE_TZ,
-    weekday: "long",
-  }).format(new Date(atNoon));
-}
-
-function weekdayIndex(now: Date): number {
-  const name = new Intl.DateTimeFormat("en-US", {
-    timeZone: PERFORMANCE_TZ,
-    weekday: "short",
-  }).format(now);
-  const map: Record<string, number> = {
-    Sun: 0,
-    Mon: 1,
-    Tue: 2,
-    Wed: 3,
-    Thu: 4,
-    Fri: 5,
-    Sat: 6,
-  };
-  return map[name] ?? 0;
-}
-
-function periodBounds(id: PeriodId, today: string, now: Date): {
+function periodBounds(id: PeriodId, today: string): {
   startKey: string;
   endKey: string;
 } {
   if (id === "hoje") return { startKey: today, endKey: today };
-  if (id === "7d") return { startKey: addDays(today, -6), endKey: today };
-  if (id === "30d") return { startKey: addDays(today, -29), endKey: today };
+  if (id === "7d") return { startKey: addCalendarDays(today, -6), endKey: today };
+  if (id === "30d") return { startKey: addCalendarDays(today, -29), endKey: today };
   if (id === "semana") {
-    const mondayOffset = (weekdayIndex(now) + 6) % 7;
-    return { startKey: addDays(today, -mondayOffset), endKey: today };
+    const mondayOffset = (weekdayIndexFromKey(today) + 6) % 7;
+    return { startKey: addCalendarDays(today, -mondayOffset), endKey: today };
   }
   if (id === "mes") return { startKey: `${today.slice(0, 7)}-01`, endKey: today };
   return { startKey: `${today.slice(0, 4)}-01-01`, endKey: today };
@@ -182,14 +132,14 @@ export function isRefundOrder(order: PerformanceOrder): boolean {
   return isPaidOrder(order) || /estorn|refund|chargeback/.test(blob);
 }
 
-function orderDay(order: PerformanceOrder): string {
-  return dayKeyFromDate(new Date(order.paidAt || order.createdAt));
+function orderDay(order: PerformanceOrder, rolloverHour: number): string {
+  return operationalDayKey(new Date(order.paidAt || order.createdAt), rolloverHour);
 }
 
-function appointmentDay(appt: PerformanceAppointment): string {
+function appointmentDay(appt: PerformanceAppointment, rolloverHour: number): string {
   const iso = String(appt.dateIso || "");
   if (/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso.slice(0, 10);
-  return dayKeyFromDate(new Date(appt.createdAt));
+  return operationalDayKey(new Date(appt.createdAt), rolloverHour);
 }
 
 function sessionMs(session: OpenSession, from: number, to: number, now: number): number {
@@ -266,6 +216,7 @@ export function buildStorePerformance(input: {
   appointments?: PerformanceAppointment[];
   sessions?: OpenSession[];
   now?: Date;
+  rolloverHour?: number;
 }): {
   periodos: Record<PeriodId, PeriodSnapshot>;
   diaSemanaCampeao: { dia: string; faturamentoBruto: number; faturamentoFormatado: string };
@@ -274,17 +225,18 @@ export function buildStorePerformance(input: {
 } {
   const now = input.now || new Date();
   const nowMs = now.getTime();
-  const today = dayKeyFromDate(now);
+  const rolloverHour = clampRolloverHour(input.rolloverHour);
+  const today = operationalDayKey(now, rolloverHour);
   const sessions = input.sessions || [];
   const appointments = input.appointments || [];
   const periodos = {} as Record<PeriodId, PeriodSnapshot>;
 
   for (const period of PERIODS) {
-    const bounds = periodBounds(period.id, today, now);
-    const days = eachDay(bounds.startKey, bounds.endKey);
+    const bounds = periodBounds(period.id, today);
+    const days = eachOperationalDay(bounds.startKey, bounds.endKey);
     const rows: DayRow[] = days.map((data) => ({
       data,
-      diaSemana: weekdayName(data),
+      diaSemana: weekdayNameFromKey(data),
       horasAbertasMs: 0,
       horasAbertasTexto: formatOpenDuration(0),
       pedidos: 0,
@@ -297,17 +249,16 @@ export function buildStorePerformance(input: {
     }));
     const byDay = new Map(rows.map((row) => [row.data, row]));
     for (const row of rows) {
-      const from = startMs(row.data);
-      const to = startMs(addDays(row.data, 1));
+      const range = operationalDayRange(row.data, rolloverHour);
       row.horasAbertasMs = sessions.reduce(
-        (sum, session) => sum + sessionMs(session, from, to, nowMs),
+        (sum, session) => sum + sessionMs(session, range.startMs, range.endMs, nowMs),
         0,
       );
       row.horasAbertasTexto = formatOpenDuration(row.horasAbertasMs);
     }
     for (const order of input.orders) {
       if (!isPaidOrder(order)) continue;
-      const key = orderDay(order);
+      const key = orderDay(order, rolloverHour);
       const row = byDay.get(key);
       if (!row) continue;
       const total = Number(order.total) || 0;
@@ -321,7 +272,7 @@ export function buildStorePerformance(input: {
       }
     }
     for (const appt of appointments) {
-      const key = appointmentDay(appt);
+      const key = appointmentDay(appt, rolloverHour);
       const row = byDay.get(key);
       if (!row) continue;
       const status = String(appt.status || "").toLowerCase();
@@ -393,7 +344,7 @@ export function buildStorePerformance(input: {
   const yearStart = `${today.slice(0, 4)}-01-01`;
   for (const order of input.orders) {
     if (!isPaidOrder(order) || isRefundOrder(order)) continue;
-    const key = orderDay(order);
+    const key = orderDay(order, rolloverHour);
     if (key < yearStart || key > today) continue;
     for (const item of order.items || []) {
       const nome = String(item.nome || "").trim();
