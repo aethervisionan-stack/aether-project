@@ -331,9 +331,8 @@ export function TestDriveEditor({
       pagamento_online: pagamentoOnline,
       corPrimaria: brandColor,
       paletaPreset: paleta,
-      hero_photo_url: bannerPreview.startsWith("blob:")
-        ? content.hero_photo_url
-        : bannerPreview,
+      // Allow blob: URLs for instant live preview in prévias/demos; save uploads to storage on persist.
+      hero_photo_url: bannerPreview || content.hero_photo_url,
       hero_video_url: heroVideoUrl.trim(),
       background_theme: backgroundTheme,
       background_url:
@@ -1356,7 +1355,7 @@ export function TestDriveEditor({
                       className={field}
                     />
                   </label>
-                  <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold text-zinc-800">
+                  <label className="flex items-center justify-between rounded-xl border border-zinc-300 bg-white px-3 py-3 text-[14px] font-semibold text-[#0a0a0a]">
                     Aberto agora
                     <input
                       type="checkbox"
@@ -1367,7 +1366,7 @@ export function TestDriveEditor({
                           content: { loja_aberta: e.target.checked },
                         });
                       }}
-                      className="size-4"
+                      className="size-4 accent-zinc-950"
                     />
                   </label>
                   <label className={label}>
@@ -1453,7 +1452,7 @@ export function TestDriveEditor({
                   <h3 className="text-[13px] font-semibold text-zinc-900">
                     Pagamentos & salvar
                   </h3>
-                  <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold text-zinc-800">
+                  <label className="flex items-center justify-between rounded-xl border border-zinc-300 bg-white px-3 py-3 text-[14px] font-semibold text-[#0a0a0a]">
                     Pedido pelo WhatsApp
                     <input
                       type="checkbox"
@@ -1464,10 +1463,10 @@ export function TestDriveEditor({
                           content: { pedido_whatsapp: e.target.checked },
                         });
                       }}
-                      className="size-4"
+                      className="size-4 accent-zinc-950"
                     />
                   </label>
-                  <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold text-zinc-800">
+                  <label className="flex items-center justify-between rounded-xl border border-zinc-300 bg-white px-3 py-3 text-[14px] font-semibold text-[#0a0a0a]">
                     Pagamento online (Pix / Cartão)
                     <input
                       type="checkbox"
@@ -1478,10 +1477,10 @@ export function TestDriveEditor({
                           content: { pagamento_online: e.target.checked },
                         });
                       }}
-                      className="size-4"
+                      className="size-4 accent-zinc-950"
                     />
                   </label>
-                  <p className="text-[12px] leading-relaxed text-zinc-500">
+                  <p className="text-[12px] font-medium leading-relaxed text-zinc-800">
                     Use o botão abaixo para persistir tudo no Supabase (prévias)
                     ou no estado ao vivo + localStorage (demos).
                   </p>
@@ -1641,20 +1640,20 @@ export function DemoLiveStudio({
         className="absolute inset-0 bg-black/45 backdrop-blur-[3px]"
         onClick={() => onOpenChange(false)}
       />
-      <aside className="relative flex h-full w-full max-w-lg flex-col bg-white shadow-2xl">
+      <aside className="relative flex h-full w-full max-w-lg flex-col bg-white text-[#0a0a0a] shadow-2xl [color-scheme:light]">
         <div className="flex items-center justify-between border-b border-zinc-200/80 px-5 py-3.5">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-600">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700">
               Demo ao vivo · {nicheLabel}
             </p>
-            <h2 className="text-[16px] font-semibold text-[#18181B]">
+            <h2 className="text-[16px] font-semibold text-[#0a0a0a]">
               Personalizar Minha Loja Agora
             </h2>
           </div>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="inline-flex size-9 items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-100"
+            className="inline-flex size-9 items-center justify-center rounded-xl text-zinc-700 hover:bg-zinc-100"
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -1669,7 +1668,7 @@ export function DemoLiveStudio({
               className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 tab === t.id
                   ? "bg-zinc-900 text-white"
-                  : "bg-zinc-50 text-zinc-600"
+                  : "bg-zinc-100 text-zinc-800"
               }`}
             >
               {t.label}
@@ -1677,99 +1676,137 @@ export function DemoLiveStudio({
           ))}
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-          <p className="rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-950">
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-[#0a0a0a]">
+          <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] font-medium leading-relaxed text-amber-950">
             Experimente 100% da loja ao vivo. Alterações ficam nesta demo
             (localStorage). Para publicar de verdade, crie sua conta.
           </p>
 
           {tab === "identidade" ? (
             <div className="space-y-3">
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 Nome
                 <input
                   value={state.storeName}
                   onChange={(e) => patch({ storeName: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[14px] outline-none focus:border-zinc-400"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 Slogan
                 <input
                   value={state.slogan}
                   onChange={(e) => patch({ slogan: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[14px] outline-none focus:border-zinc-400"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 WhatsApp
                 <input
                   value={maskWhatsapp(state.whatsapp)}
                   onChange={(e) =>
                     patch({ whatsapp: e.target.value.replace(/\D+/g, "") })
                   }
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[14px] outline-none focus:border-zinc-400"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 Instagram
                 <input
                   value={state.instagram || ""}
                   onChange={(e) => patch({ instagram: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[14px] outline-none focus:border-zinc-400"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 Endereço
                 <input
                   value={state.endereco || ""}
                   onChange={(e) => patch({ endereco: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[14px] outline-none focus:border-zinc-400"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
-              <label className="flex items-center gap-3 text-[12px] font-medium text-zinc-500">
+              <label className="flex items-center gap-3 text-[12px] font-semibold text-zinc-900">
                 Cor da marca
                 <input
                   type="color"
                   value={state.brandColor}
                   onChange={(e) => patch({ brandColor: e.target.value })}
-                  className="size-10 cursor-pointer rounded-full border border-zinc-200"
+                  className="size-10 cursor-pointer rounded-full border border-zinc-300"
                 />
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => logoRef.current?.click()}
-                  className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-zinc-50"
-                >
-                  {state.logoPreview ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={state.logoPreview}
-                      alt="Logo"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-[11px] text-zinc-400">Logo</span>
-                  )}
-                </button>
+              <button
+                type="button"
+                onClick={() => logoRef.current?.click()}
+                className="flex aspect-[16/7] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-400 bg-zinc-50"
+              >
+                {state.logoPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={state.logoPreview}
+                    alt="Logo"
+                    className="h-full w-full object-contain p-3"
+                  />
+                ) : (
+                  <span className="text-[13px] font-semibold text-zinc-900">
+                    Toque para enviar o logo
+                  </span>
+                )}
+              </button>
+              <section className="space-y-3 rounded-2xl border border-zinc-300 bg-zinc-50 p-3.5">
+                <div>
+                  <h3 className="text-[14px] font-semibold text-[#0a0a0a]">
+                    Trocar o Banner da Loja
+                  </h3>
+                  <p className="mt-1 text-[12px] font-medium leading-relaxed text-zinc-800">
+                    Envie uma foto ou escolha um banner 4K do nicho — aparece na
+                    capa da prévia na hora.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => bannerRef.current?.click()}
-                  className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-zinc-50"
+                  className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-zinc-400 bg-white transition hover:border-zinc-900"
                 >
                   {state.bannerPreview ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={state.bannerPreview}
-                      alt="Banner"
+                      alt="Banner da loja"
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <span className="text-[11px] text-zinc-400">Banner</span>
+                    <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-zinc-900">
+                      <ImagePlus className="size-5" aria-hidden />
+                      Enviar banner de capa
+                    </span>
                   )}
                 </button>
-              </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {bannerSuggestions.map((url) => {
+                    const active = state.bannerPreview === url;
+                    return (
+                      <button
+                        key={url}
+                        type="button"
+                        onClick={() => patch({ bannerPreview: url })}
+                        className={`aspect-[4/3] overflow-hidden rounded-lg border-2 ${
+                          active
+                            ? "border-zinc-900 ring-2 ring-zinc-900/20"
+                            : "border-zinc-300 hover:border-zinc-600"
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
               <input
                 ref={logoRef}
                 type="file"
@@ -1802,19 +1839,6 @@ export function DemoLiveStudio({
                   }
                 }}
               />
-              <div className="grid grid-cols-3 gap-2">
-                {bannerSuggestions.map((url) => (
-                  <button
-                    key={url}
-                    type="button"
-                    onClick={() => patch({ bannerPreview: url })}
-                    className="aspect-[4/3] overflow-hidden rounded-lg border border-zinc-200"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt="" className="h-full w-full object-cover" />
-                  </button>
-                ))}
-              </div>
             </div>
           ) : null}
 
@@ -1973,52 +1997,53 @@ export function DemoLiveStudio({
 
           {tab === "operacao" ? (
             <div className="space-y-3">
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 Horário
                 <input
                   value={state.horario}
                   onChange={(e) => patch({ horario: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
-              <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold">
+              <label className="flex items-center justify-between rounded-xl border border-zinc-300 bg-white px-3 py-3 text-[14px] font-semibold text-[#0a0a0a]">
                 Aberto agora
                 <input
                   type="checkbox"
                   checked={state.lojaAberta !== false}
                   onChange={(e) => patch({ lojaAberta: e.target.checked })}
+                  className="size-4 accent-zinc-950"
                 />
               </label>
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 Tempo estimado
                 <input
                   value={state.etaTexto || ""}
                   onChange={(e) => patch({ etaTexto: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 Pedido mín. (R$)
                 <input
                   value={state.pedidoMinimo}
                   onChange={(e) => patch({ pedidoMinimo: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 Taxa entrega (R$)
                 <input
                   value={state.taxaEntrega || ""}
                   onChange={(e) => patch({ taxaEntrega: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
-              <label className="block text-[12px] font-medium text-zinc-500">
+              <label className="block text-[12px] font-semibold text-zinc-900">
                 Frete grátis a partir de (R$)
                 <input
                   value={state.freteGratisMin || ""}
                   onChange={(e) => patch({ freteGratisMin: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-zinc-200 px-3 text-[13px]"
+                  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-[#0a0a0a] outline-none placeholder:text-zinc-500 focus:border-zinc-500"
                 />
               </label>
             </div>
@@ -2026,15 +2051,16 @@ export function DemoLiveStudio({
 
           {tab === "pagamentos" ? (
             <div className="space-y-3">
-              <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold">
+              <label className="flex items-center justify-between rounded-xl border border-zinc-300 bg-white px-3 py-3 text-[14px] font-semibold text-[#0a0a0a]">
                 Pedido pelo WhatsApp
                 <input
                   type="checkbox"
                   checked={state.pedidoWhatsapp !== false}
                   onChange={(e) => patch({ pedidoWhatsapp: e.target.checked })}
+                  className="size-4 accent-zinc-950"
                 />
               </label>
-              <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-[13px] font-semibold">
+              <label className="flex items-center justify-between rounded-xl border border-zinc-300 bg-white px-3 py-3 text-[14px] font-semibold text-[#0a0a0a]">
                 Pagamento online (Pix / Cartão)
                 <input
                   type="checkbox"
@@ -2042,6 +2068,7 @@ export function DemoLiveStudio({
                   onChange={(e) =>
                     patch({ pagamentoOnline: e.target.checked })
                   }
+                  className="size-4 accent-zinc-950"
                 />
               </label>
               <button

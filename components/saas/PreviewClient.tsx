@@ -641,17 +641,30 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         fullPanel={isEditing || testDriveOpen}
         onOpenChange={setEditingMode}
         onLiveChange={(patch) => {
-          setSite((prev) => ({
-            ...prev,
-            ...patch.site,
-            conteudo_json: withContentDefaults(
+          setSite((prev) => {
+            const nextContent = withContentDefaults(
               {
                 ...(prev.conteudo_json as object),
                 ...patch.content,
               },
               { cidade: prev.cidade, estilo: prev.estilo },
-            ),
-          }));
+            );
+            const hero = String(nextContent.hero_photo_url || "").trim();
+            let imagens = Array.isArray(prev.imagens_urls)
+              ? [...prev.imagens_urls]
+              : [];
+            if (hero) {
+              if (imagens.length === 0) imagens = [hero];
+              else if (imagens.length === 1) imagens = [imagens[0], hero];
+              else imagens = [imagens[0], hero, ...imagens.slice(2)];
+            }
+            return {
+              ...prev,
+              ...patch.site,
+              imagens_urls: imagens,
+              conteudo_json: nextContent,
+            };
+          });
           if (patch.content) {
             setLiveContent((prev) =>
               withContentDefaults(
