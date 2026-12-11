@@ -15,6 +15,7 @@ import {
   MessageCircle,
   Palette,
   Settings,
+  ShieldAlert,
   ShoppingBag,
   Store,
   TrendingUp,
@@ -171,6 +172,67 @@ function formatDateBR(iso: string | undefined): string {
   return `${d}/${m}/${y}`;
 }
 
+async function startStripeConnectOnboarding(input: {
+  siteId: string;
+  email: string;
+  businessName: string;
+  cpfCnpj: string;
+}): Promise<{
+  accountId: string;
+  enabled: boolean;
+  redirectUrl?: string;
+  simulatedHint?: string;
+}> {
+  const res = await fetch("/api/stripe/connect/onboarding", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      siteId: input.siteId,
+      email: input.email,
+      nomeRazaoSocial: input.businessName,
+      cpfCnpj: input.cpfCnpj,
+    }),
+  });
+  const data = (await res.json()) as {
+    accountId?: string;
+    stripeAccountId?: string;
+    url?: string | null;
+    onboardingUrl?: string | null;
+    simulated?: boolean;
+    stripe_connect_enabled?: boolean;
+    error?: string;
+    hint?: string;
+  };
+  if (!res.ok || !(data.accountId || data.stripeAccountId)) {
+    throw new Error(
+      [data.error, data.hint].filter(Boolean).join(" — ") ||
+        "Falha ao conectar conta bancária",
+    );
+  }
+  const accountId = String(data.accountId || data.stripeAccountId || "");
+  const link = data.onboardingUrl || data.url || undefined;
+  if (link) {
+    return {
+      accountId,
+      enabled: Boolean(data.stripe_connect_enabled),
+      redirectUrl: link,
+    };
+  }
+  if (data.simulated) {
+    return {
+      accountId,
+      enabled: Boolean(data.stripe_connect_enabled),
+      simulatedHint:
+        data.hint ||
+        "Stripe Connect ainda não está configurado neste ambiente (STRIPE_SECRET_KEY ausente ou inválida). O Pix direto da loja continua funcionando normalmente. Quando a chave sk_live_… estiver no painel Vercel, este botão abre o onboarding oficial da Stripe.",
+    };
+  }
+  return {
+    accountId,
+    enabled: Boolean(data.stripe_connect_enabled),
+  };
+}
+
 function ConnectStripeButton({
   siteId,
   email,
@@ -178,6 +240,7 @@ function ConnectStripeButton({
   cpfCnpj,
   alreadyLinked,
   enabled,
+  urgent,
   onLinked,
 }: {
   siteId: string;
@@ -186,6 +249,7 @@ function ConnectStripeButton({
   cpfCnpj: string;
   alreadyLinked?: boolean;
   enabled?: boolean;
+  urgent?: boolean;
   onLinked?: (accountId: string, enabled: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -195,44 +259,19 @@ function ConnectStripeButton({
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch("/api/stripe/connect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          siteId,
-          email,
-          nomeRazaoSocial: businessName,
-          cpfCnpj,
-        }),
+      const result = await startStripeConnectOnboarding({
+        siteId,
+        email,
+        businessName,
+        cpfCnpj,
       });
-      const data = (await res.json()) as {
-        accountId?: string;
-        stripeAccountId?: string;
-        url?: string | null;
-        onboardingUrl?: string | null;
-        simulated?: boolean;
-        stripe_connect_enabled?: boolean;
-        error?: string;
-        hint?: string;
-      };
-      if (!res.ok || !(data.accountId || data.stripeAccountId)) {
-        throw new Error(
-          [data.error, data.hint].filter(Boolean).join(" — ") ||
-            "Falha ao conectar conta bancária",
-        );
-      }
-      const accountId = String(data.accountId || data.stripeAccountId || "");
-      onLinked?.(accountId, Boolean(data.stripe_connect_enabled));
-      const link = data.onboardingUrl || data.url;
-      if (link) {
-        window.location.href = link;
+      onLinked?.(result.accountId, result.enabled);
+      if (result.redirectUrl) {
+        window.location.href = result.redirectUrl;
         return;
       }
-      if (data.simulated) {
-        setMsg(
-          data.hint ||
-            "Stripe Connect ainda não está configurado neste ambiente (STRIPE_SECRET_KEY ausente ou inválida). O Pix direto da loja continua funcionando normalmente. Quando a chave sk_live_… estiver no painel Vercel, este botão abre o onboarding oficial da Stripe.",
-        );
+      if (result.simulatedHint) {
+        setMsg(result.simulatedHint);
         return;
       }
       setMsg("Conta bancária vinculada. Redirecionando ao onboarding Stripe…");
@@ -251,24 +290,34 @@ function ConnectStripeButton({
 
   return (
     <div className="space-y-2">
-      <p className="text-[13px] font-medium text-zinc-800">
-        Conexão Bancária · Stripe Connect Express (Brasil) · Pix direto
-        permanece ativo (0% M Y N)
-      </p>
+      {!urgent ? (
+        <p className="text-[13px] font-medium text-zinc-800">
+          Conexão Bancária · Stripe Connect Express (Brasil) · Pix direto
+          permanece ativo (0% M Y N)
+        </p>
+      ) : null}
       <button
         type="button"
         disabled={busy}
         onClick={() => void startOnboarding()}
-        className={vt.btnBlackGlass}
+        className={
+          urgent
+            ? "inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-zinc-950 px-4 py-3.5 text-[14px] font-semibold text-white opacity-100 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.55)] transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40 sm:text-[15px]"
+            : vt.btnBlackGlass
+        }
       >
         {busy ? (
           <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+        ) : urgent ? (
+          <ShieldAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
         ) : null}
-        {enabled
-          ? "Gerenciar Stripe Connect"
-          : alreadyLinked
-            ? "Continuar onboarding Stripe"
-            : "Ativar Stripe Connect Express"}
+        {urgent
+          ? "🛡️ Conectar Minha Conta Bancária Agora (Obrigatório)"
+          : enabled
+            ? "Gerenciar Stripe Connect"
+            : alreadyLinked
+              ? "Continuar onboarding Stripe"
+              : "Ativar Stripe Connect Express"}
       </button>
       {msg ? (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] font-medium leading-relaxed text-amber-950">
@@ -276,6 +325,58 @@ function ConnectStripeButton({
         </p>
       ) : null}
     </div>
+  );
+}
+
+function StripeConnectMandatoryBanner({
+  siteId,
+  email,
+  businessName,
+  cpfCnpj,
+  alreadyLinked,
+  onLinked,
+}: {
+  siteId: string;
+  email: string;
+  businessName: string;
+  cpfCnpj: string;
+  alreadyLinked?: boolean;
+  onLinked?: (accountId: string, enabled: boolean) => void;
+}) {
+  return (
+    <section
+      role="alert"
+      aria-live="polite"
+      className="mb-6 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-zinc-950 shadow-[0_10px_30px_-18px_rgba(180,83,9,0.55)] sm:p-5"
+    >
+      <p className="inline-flex items-center gap-2 rounded-full border border-amber-600/40 bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-amber-950">
+        <ShieldAlert className="size-3.5 shrink-0" strokeWidth={2} aria-hidden />
+        ⚠️ AÇÃO OBRIGATÓRIA PARA RECEBER VENDAS
+      </p>
+      <h2 className="mt-3 text-[1.05rem] font-semibold tracking-tight text-zinc-950 sm:text-[1.2rem]">
+        Conecte sua conta bancária via Stripe para receber o dinheiro
+        automaticamente
+      </h2>
+      <p className="mt-2 text-[13px] font-medium leading-relaxed text-zinc-900 sm:text-[14px]">
+        É obrigatório concluir a ativação do onboarding Stripe para que o valor
+        das suas vendas caia automaticamente na sua conta bancária. O checkout
+        oficial da Stripe possui certificação internacional de segurança
+        bancária (PCI-DSS e proteção antifraude 3D Secure), blindando sua loja e
+        seus clientes contra golpes e fraudes bancárias.
+      </p>
+      <div className="mt-4">
+        <ConnectStripeButton
+          siteId={siteId}
+          email={email}
+          businessName={businessName}
+          cpfCnpj={cpfCnpj}
+          alreadyLinked={alreadyLinked}
+          enabled={false}
+          urgent
+          onLinked={onLinked}
+        />
+      </div>
+    </section>
   );
 }
 
@@ -1097,6 +1198,37 @@ export function PainelGerenciarClient() {
               </div>
             )}
 
+            {isLoja && content && !content.stripe_connect_enabled ? (
+              <StripeConnectMandatoryBanner
+                siteId={site.id}
+                email={content.lojista_email}
+                businessName={
+                  content.lojista_razao_social || site.nome_empresa
+                }
+                cpfCnpj={content.lojista_cpf_cnpj}
+                alreadyLinked={Boolean(content.stripe_account_id)}
+                onLinked={(accountId, enabled) => {
+                  setSite((prev) => {
+                    if (!prev) return prev;
+                    const nextContent = withContentDefaults(
+                      {
+                        ...prev.conteudo_json,
+                        stripe_account_id: accountId,
+                        stripe_connect_enabled: enabled,
+                        asaas_wallet_id: "",
+                      },
+                      { cidade: prev.cidade, estilo: prev.estilo },
+                    );
+                    const next = { ...prev, conteudo_json: nextContent };
+                    setSites((list) =>
+                      list.map((s) => (s.id === next.id ? next : s)),
+                    );
+                    return next;
+                  });
+                }}
+              />
+            ) : null}
+
             {dashTab === "operacao" ? (
           <div className="space-y-6">
             <PedidosEntregaPanel
@@ -1422,10 +1554,24 @@ export function PainelGerenciarClient() {
                 ) : null}
 
                 {stripeConnectAvailable ? (
-                  <div className="mt-4 space-y-2 border-t border-zinc-100 pt-4">
-                    <h3 className="text-[15px] font-semibold text-zinc-900">
-                      Conexão Bancária · Stripe Connect Express (Brasil)
-                    </h3>
+                  <div className="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-[15px] font-semibold text-zinc-900">
+                        Conexão Bancária · Stripe Connect Express (Brasil)
+                      </h3>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.04em] text-emerald-900">
+                        <ShieldAlert className="size-3.5" strokeWidth={2} aria-hidden />
+                        Segurança Bancária Internacional & Antifraude
+                      </span>
+                    </div>
+                    <p className="text-[13px] font-medium leading-relaxed text-zinc-700">
+                      A M Y N fica com{" "}
+                      <strong className="font-semibold text-zinc-950">
+                        0% de comissão
+                      </strong>
+                      . O repasse automático para sua conta bancária só ocorre
+                      após a verificação segura da Stripe (PCI-DSS + 3D Secure).
+                    </p>
                     <p
                       className={`rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
                         content.stripe_connect_enabled
@@ -1441,35 +1587,88 @@ export function PainelGerenciarClient() {
                           ? "Status: onboarding Stripe em andamento"
                           : "Status: conecte a conta bancária (cartão / split Uber)"}
                     </p>
-                    <ConnectStripeButton
-                      siteId={site.id}
-                      email={content.lojista_email}
-                      businessName={
-                        content.lojista_razao_social || site.nome_empresa
-                      }
-                      cpfCnpj={content.lojista_cpf_cnpj}
-                      alreadyLinked={Boolean(content.stripe_account_id)}
-                      enabled={Boolean(content.stripe_connect_enabled)}
-                      onLinked={(accountId, enabled) => {
-                        setSite((prev) => {
-                          if (!prev) return prev;
-                          const nextContent = withContentDefaults(
-                            {
-                              ...prev.conteudo_json,
-                              stripe_account_id: accountId,
-                              stripe_connect_enabled: enabled,
-                              asaas_wallet_id: "",
-                            },
-                            { cidade: prev.cidade, estilo: prev.estilo },
-                          );
-                          const next = { ...prev, conteudo_json: nextContent };
-                          setSites((list) =>
-                            list.map((s) => (s.id === next.id ? next : s)),
-                          );
-                          return next;
-                        });
-                      }}
-                    />
+                    {!content.stripe_connect_enabled ? (
+                      <div className="rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-zinc-950">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-amber-950">
+                          ⚠️ AÇÃO OBRIGATÓRIA PARA RECEBER VENDAS
+                        </p>
+                        <p className="mt-2 text-[13px] font-medium leading-relaxed text-zinc-900">
+                          Conclua o onboarding Stripe para o valor das vendas
+                          cair automaticamente na sua conta. Checkout com
+                          certificação PCI-DSS e antifraude 3D Secure.
+                        </p>
+                        <div className="mt-3">
+                          <ConnectStripeButton
+                            siteId={site.id}
+                            email={content.lojista_email}
+                            businessName={
+                              content.lojista_razao_social || site.nome_empresa
+                            }
+                            cpfCnpj={content.lojista_cpf_cnpj}
+                            alreadyLinked={Boolean(content.stripe_account_id)}
+                            enabled={false}
+                            urgent
+                            onLinked={(accountId, enabled) => {
+                              setSite((prev) => {
+                                if (!prev) return prev;
+                                const nextContent = withContentDefaults(
+                                  {
+                                    ...prev.conteudo_json,
+                                    stripe_account_id: accountId,
+                                    stripe_connect_enabled: enabled,
+                                    asaas_wallet_id: "",
+                                  },
+                                  { cidade: prev.cidade, estilo: prev.estilo },
+                                );
+                                const next = {
+                                  ...prev,
+                                  conteudo_json: nextContent,
+                                };
+                                setSites((list) =>
+                                  list.map((s) =>
+                                    s.id === next.id ? next : s,
+                                  ),
+                                );
+                                return next;
+                              });
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <ConnectStripeButton
+                        siteId={site.id}
+                        email={content.lojista_email}
+                        businessName={
+                          content.lojista_razao_social || site.nome_empresa
+                        }
+                        cpfCnpj={content.lojista_cpf_cnpj}
+                        alreadyLinked={Boolean(content.stripe_account_id)}
+                        enabled={Boolean(content.stripe_connect_enabled)}
+                        onLinked={(accountId, enabled) => {
+                          setSite((prev) => {
+                            if (!prev) return prev;
+                            const nextContent = withContentDefaults(
+                              {
+                                ...prev.conteudo_json,
+                                stripe_account_id: accountId,
+                                stripe_connect_enabled: enabled,
+                                asaas_wallet_id: "",
+                              },
+                              { cidade: prev.cidade, estilo: prev.estilo },
+                            );
+                            const next = {
+                              ...prev,
+                              conteudo_json: nextContent,
+                            };
+                            setSites((list) =>
+                              list.map((s) => (s.id === next.id ? next : s)),
+                            );
+                            return next;
+                          });
+                        }}
+                      />
+                    )}
                   </div>
                 ) : null}
               </div>
