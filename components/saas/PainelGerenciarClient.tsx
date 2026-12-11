@@ -1471,7 +1471,7 @@ export function PainelGerenciarClient() {
               </div>
             ) : null}
 
-            {isActive && officialUrl ? (
+            {dashTab === "operacao" && isActive && officialUrl ? (
               <section
                 aria-label="Link Oficial da Sua Loja"
                 className="mb-6 rounded-3xl border-2 border-zinc-950 bg-zinc-950 p-5 text-white shadow-[0_18px_40px_-24px_rgba(0,0,0,0.7)] sm:p-6"
@@ -1532,7 +1532,9 @@ export function PainelGerenciarClient() {
               </div>
             )}
 
-            {content.stripe_connect_enabled ? <StripeConnectVerifiedCard /> : null}
+            {dashTab === "operacao" && content.stripe_connect_enabled ? (
+              <StripeConnectVerifiedCard />
+            ) : null}
 
             {!isActive && (
               <div className={`${vt.card} mb-6 border-amber-200/80`}>
@@ -1566,7 +1568,7 @@ export function PainelGerenciarClient() {
               </div>
             )}
 
-            {isLoja && content && !content.stripe_connect_enabled ? (
+            {dashTab === "operacao" && isLoja && content && !content.stripe_connect_enabled ? (
               <StripeConnectMandatoryBanner
                 siteId={site.id}
                 email={content.lojista_email}
