@@ -1,5 +1,11 @@
 import { GoogleGenAI } from "@google/genai";
-import { gerarImagemGemini } from "@/lib/saas/gemini-imagem";
+import {
+  copyLocalEstudio,
+  foto4kDoNicho,
+  nichoDaMensagem,
+  roteiroLocal,
+  type EstudioCopy,
+} from "@/lib/saas/criativo-estudio";
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
 
@@ -80,6 +86,201 @@ async function askText(ai: GoogleGenAI, text: string) {
   throw new Error(lastError);
 }
 
+const PIXEL_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+
+type PixelHit = { dataUrl: string; model: string };
+
+function imagemDoJson(raw: string): { base64: string; mime: string } | null {
+  let json: {
+    predictions?: Array<{ bytesBase64Encoded?: string; mimeType?: string }>;
+    candidates?: Array<{
+      content?: {
+        parts?: Array<{
+          inlineData?: { data?: string; mimeType?: string };
+          inline_data?: { data?: string; mime_type?: string };
+        }>;
+      };
+    }>;
+  };
+  try {
+    json = JSON.parse(raw) as typeof json;
+  } catch {
+    return null;
+  }
+  const pred = json.predictions?.find((item) => item.bytesBase64Encoded);
+  if (pred?.bytesBase64Encoded) {
+    return { base64: pred.bytesBase64Encoded, mime: pred.mimeType || "image/png" };
+  }
+  const parts = json.candidates?.[0]?.content?.parts || [];
+  for (const part of parts) {
+    const inline = part.inlineData || part.inline_data;
+    if (!inline?.data) continue;
+    const mime =
+      "mimeType" in inline && inline.mimeType
+        ? inline.mimeType
+        : (inline as { mime_type?: string }).mime_type;
+    return { base64: inline.data, mime: mime || "image/png" };
+  }
+  return null;
+}
+
+async function postPixel(model: string, path: string, apiKey: string, body: unknown): Promise<string | null> {
+  const url = `${PIXEL_BASE}/${path}?key=${encodeURIComponent(apiKey)}`;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const errorBody = await res.text();
+    if (!res.ok) {
+      console.error("[gerar-criativo]", model, res.status, errorBody.slice(0, 2000));
+      return null;
+    }
+    if (!imagemDoJson(errorBody)) {
+      console.error("[gerar-criativo]", model, res.status, "resposta sem imagem");
+      return null;
+    }
+    return errorBody;
+  } catch (err) {
+    console.error(
+      "[gerar-criativo]",
+      model,
+      0,
+      err instanceof Error ? err.message : "falha de rede",
+    );
+    return null;
+  }
+}
+
+async function tentarPixelsOficiais(
+  apiKey: string,
+  prompt: string,
+  formato: CriativoFormato,
+): Promise<PixelHit | null> {
+  const flashBody = {
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
+  };
+  const flash = await postPixel(
+    "gemini-2.5-flash-image",
+    "gemini-2.5-flash-image:generateContent",
+    apiKey,
+    flashBody,
+  );
+  const primeiro = flash ? imagemDoJson(flash) : null;
+  if (primeiro) {
+    return {
+      dataUrl: `data:${primeiro.mime};base64,${primeiro.base64}`,
+      model: "gemini-2.5-flash-image",
+    };
+  }
+
+  const imagen = await postPixel(
+    "imagen-3.0-generate-002",
+    "imagen-3.0-generate-002:predict",
+    apiKey,
+    {
+      instances: [{ prompt }],
+      parameters: {
+        sampleCount: 1,
+        aspectRatio: formato === "1:1" ? "1:1" : "9:16",
+      },
+    },
+  );
+  const segundo = imagen ? imagemDoJson(imagen) : null;
+  if (segundo) {
+    return {
+      dataUrl: `data:${segundo.mime};base64,${segundo.base64}`,
+      model: "imagen-3.0-generate-002",
+    };
+  }
+
+  const exp = await postPixel(
+    "gemini-2.0-flash-exp",
+    "gemini-2.0-flash-exp:generateContent",
+    apiKey,
+    flashBody,
+  );
+  const terceiro = exp ? imagemDoJson(exp) : null;
+  if (terceiro) {
+    return {
+      dataUrl: `data:${terceiro.mime};base64,${terceiro.base64}`,
+      model: "gemini-2.0-flash-exp",
+    };
+  }
+  return null;
+}
+
+async function copyPeloTexto(ai: GoogleGenAI, mensagem: string): Promise<Partial<EstudioCopy> | null> {
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `Escreva a copy de um anúncio brasileiro da M Y N. Responda só JSON com as chaves headline, subtitulo, oferta e nicho.
+headline: até 52 caracteres, caixa alta, sem erro de português.
+subtitulo: até 90 caracteres, sobre 0% de comissão e Pix direto.
+oferta: o preço ou condição que o afiliado pediu, senão "0% de comissão".
+nicho: um destes: hamburgueria, pizzaria, marmitaria, acai, sushi, salao, barbearia, manicure, bebidas, pix, delivery.
+Pedido: ${mensagem}`,
+            },
+          ],
+        },
+      ],
+    });
+    const raw = responseText(response);
+    const trecho = raw.match(/\{[\s\S]*\}/)?.[0];
+    if (!trecho) return null;
+    const json = JSON.parse(trecho) as {
+      headline?: string;
+      subtitulo?: string;
+      oferta?: string;
+      nicho?: string;
+    };
+    const nicho = nichoDaMensagem(String(json.nicho || mensagem));
+    return {
+      headline: clip(json.headline, 64),
+      subtitulo: clip(json.subtitulo, 120),
+      oferta: clip(json.oferta, 40),
+      nicho,
+      foto4kUrl: foto4kDoNicho(nicho),
+    };
+  } catch (err) {
+    console.error(
+      "[gerar-criativo]",
+      "gemini-2.5-flash",
+      0,
+      err instanceof Error ? err.message : "falha",
+    );
+    return null;
+  }
+}
+
+function estudioPronto(
+  mensagem: string,
+  formato: CriativoFormato,
+  extra?: Partial<EstudioCopy> | null,
+  model = "estudio-local",
+) {
+  const base = copyLocalEstudio(mensagem, formato);
+  return {
+    kind: "studio" as const,
+    fallbackStudio: true as const,
+    headline: extra?.headline || base.headline,
+    subtitulo: extra?.subtitulo || base.subtitulo,
+    oferta: extra?.oferta || base.oferta,
+    nicho: extra?.nicho || base.nicho,
+    formato,
+    foto4kUrl: extra?.foto4kUrl || base.foto4kUrl,
+    model,
+  };
+}
+
 export async function gerarCriativoChat(input: {
   mensagemUsuario: string;
   tipoSaida: TipoSaidaCriativo;
@@ -88,21 +289,34 @@ export async function gerarCriativoChat(input: {
   link: string;
 }): Promise<
   | { kind: "image"; dataUrl: string; model: string; direcao: string }
+  | {
+      kind: "studio";
+      fallbackStudio: true;
+      headline: string;
+      subtitulo: string;
+      oferta: string;
+      nicho: string;
+      formato: CriativoFormato;
+      foto4kUrl: string;
+      model: string;
+    }
   | { kind: "video"; storyboard: string; legenda: string; model: string }
 > {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (placeholderKey(apiKey)) {
-    throw new Error("A geração de artes está indisponível: configure GEMINI_API_KEY.");
-  }
   const mensagem = clip(input.mensagemUsuario, 800);
   if (!mensagem) throw new Error("Escreva o que a arte deve mostrar.");
   const link = clip(input.link, 80) || "mynewstore.com.br";
-  const ai = new GoogleGenAI({ apiKey: apiKey! });
+  const semChave = placeholderKey(apiKey);
 
   if (input.tipoSaida === "video") {
-    const storyboard = await askText(
-      ai,
-      `Você dirige vídeos curtos da M Y N (mynewstore.com.br), loja própria com 0% de comissão e Pix direto.
+    if (semChave) {
+      const storyboard = roteiroLocal(mensagem);
+      return { kind: "video", storyboard, legenda: storyboard, model: "estudio-local" };
+    }
+    try {
+      const storyboard = await askText(
+        new GoogleGenAI({ apiKey: apiKey! }),
+        `Você dirige vídeos curtos da M Y N (mynewstore.com.br), loja própria com 0% de comissão e Pix direto.
 Escreva em português do Brasil, sem erro de ortografia, um storyboard completo de 25 segundos pronto para gravar e postar.
 Qualidade visual das cenas: ${input.qualidade === "fhd" ? "Full HD" : "4K Ultra HD"}.
 Formato: ${input.formato}.
@@ -118,36 +332,27 @@ LEGENDA
 HASHTAGS
 
 Inclua 0% de comissão e Pix direto na conta. Não invente preço que o afiliado não pediu.`,
-    );
-    const legenda = storyboard.split(/LEGENDA/i)[1]?.trim() || storyboard;
-    return { kind: "video", storyboard, legenda, model: TEXT_MODELS[0] };
+      );
+      const legenda = storyboard.split(/LEGENDA/i)[1]?.trim() || storyboard;
+      return { kind: "video", storyboard, legenda, model: TEXT_MODELS[0] };
+    } catch (err) {
+      console.error(
+        "[gerar-criativo]",
+        "gemini-2.5-flash",
+        0,
+        err instanceof Error ? err.message : "falha",
+      );
+      const storyboard = roteiroLocal(mensagem);
+      return { kind: "video", storyboard, legenda: storyboard, model: "estudio-local" };
+    }
   }
 
-  let direcao = localArtBrief({
+  const direcao = `${localArtBrief({
     mensagem,
     formato: input.formato,
     qualidade: input.qualidade,
     link,
-  });
-  try {
-    const enriched = await askText(
-      ai,
-      `You are the art director of M Y N (MYNEWSTORE), a Brazilian store SaaS with 0% commission and instant Pix.
-Rewrite the affiliate request into one English image-generation brief.
-Keep every niche, dish and price they named. Do not add a price they did not mention.
-Force: carbon black #09090B, emerald #10B981, realistic modern smartphone mockup, sharp studio photo of the niche inside the phone, Brazilian Portuguese typography with zero spelling mistakes, seal "0% COMISSÃO · PIX DIRETO NA CONTA", Pix notice "Taxa MYN: R$ 0,00".
-Output: ${input.tipoSaida === "stories" ? "Stories/Reels template" : "feed template / ad art"}.
-Frame: ${frameLabel(input.formato)}. Quality: ${qualityLabel(input.qualidade)}.
-Footer link: ${link}
-Affiliate request: ${mensagem}
-Return only the brief.`,
-    );
-    if (enriched) direcao = enriched;
-  } catch {
-    /* the local brief already carries the M Y N rules */
-  }
-
-  const text = `${direcao}
+  })}
 
 Hard rules:
 - ${frameLabel(input.formato)}
@@ -159,14 +364,14 @@ Hard rules:
 - Footer: ${link}
 - One finished poster. No watermark, no blur, no extra brands.`;
 
-  const image = await gerarImagemGemini({
-    apiKey: apiKey!,
-    parts: [{ text }],
-  });
-  return {
-    kind: "image",
-    dataUrl: image.dataUrl,
-    model: image.model,
-    direcao,
-  };
+  if (!semChave) {
+    const image = await tentarPixelsOficiais(apiKey!, direcao, input.formato);
+    if (image) {
+      return { kind: "image", dataUrl: image.dataUrl, model: image.model, direcao };
+    }
+    const extra = await copyPeloTexto(new GoogleGenAI({ apiKey: apiKey! }), mensagem);
+    return estudioPronto(mensagem, input.formato, extra, extra ? "gemini-2.5-flash" : "estudio-local");
+  }
+
+  return estudioPronto(mensagem, input.formato);
 }

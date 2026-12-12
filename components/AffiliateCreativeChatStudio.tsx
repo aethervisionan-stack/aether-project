@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AffiliateStudioCanvas } from "@/components/AffiliateStudioCanvas";
 
 type Quota = {
   gratisTotal: number;
@@ -14,6 +15,15 @@ type TipoSaida = "arte" | "stories" | "video";
 type Qualidade = "4k" | "fhd";
 type Formato = "9:16" | "1:1";
 
+type StudioArt = {
+  headline: string;
+  subtitulo: string;
+  oferta: string;
+  nicho: string;
+  formato: Formato;
+  foto4kUrl: string;
+};
+
 type ChatMessage = {
   id: string;
   role: "user" | "assistant";
@@ -21,6 +31,7 @@ type ChatMessage = {
   image?: string;
   storyboard?: string;
   tipo?: TipoSaida;
+  studio?: StudioArt;
 };
 
 const CHIPS: Array<{
@@ -144,10 +155,32 @@ export function AffiliateCreativeChatStudio({
         image?: string;
         storyboard?: string;
         legenda?: string;
+        fallbackStudio?: boolean;
+        headline?: string;
+        subtitulo?: string;
+        oferta?: string;
+        nicho?: string;
+        formato?: Formato;
+        foto4kUrl?: string;
       };
       if (data.gratisRestantes != null) setQuota(data);
-      if (!res.ok) {
-        setError(data.error || "Não foi possível gerar agora.");
+      if (res.status === 402) {
+        setError(data.error || "Suas 3 artes grátis acabaram. Recarregue créditos a R$ 2,00 por imagem.");
+        return;
+      }
+      const studio =
+        data.fallbackStudio && data.headline && data.foto4kUrl
+          ? {
+              headline: data.headline,
+              subtitulo: data.subtitulo || "Cardápio próprio com Pix direto. Taxa M Y N: R$ 0,00.",
+              oferta: data.oferta || "0% de comissão",
+              nicho: data.nicho || "",
+              formato: data.formato === "9:16" ? "9:16" : formato,
+              foto4kUrl: data.foto4kUrl,
+            }
+          : undefined;
+      if (!data.image && !studio && !(data.storyboard || data.legenda)) {
+        setError(data.error || "Envie o pedido mais uma vez.");
         return;
       }
       setMessages((prev) => [
@@ -159,10 +192,11 @@ export function AffiliateCreativeChatStudio({
           text: mensagem,
           image: data.image || "",
           storyboard: data.storyboard || data.legenda || "",
+          studio,
         },
       ]);
     } catch {
-      setError("Não foi possível gerar agora.");
+      setError("Envie o pedido mais uma vez.");
     } finally {
       setBusy(false);
     }
@@ -287,7 +321,10 @@ export function AffiliateCreativeChatStudio({
             </div>
           ) : (
             <div key={message.id} className="max-w-[40rem] space-y-3">
-              {message.image ? (
+              {message.studio ? (
+                <AffiliateStudioCanvas id={message.id} {...message.studio} />
+              ) : null}
+              {message.image && !message.studio ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={message.image} alt="" className="w-full max-w-sm rounded-2xl bg-zinc-950" />
               ) : null}
@@ -297,7 +334,7 @@ export function AffiliateCreativeChatStudio({
                 </pre>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                {message.image ? (
+                {message.image && !message.studio ? (
                   <button
                     type="button"
                     onClick={() => baixar(message.image || "", message.id)}

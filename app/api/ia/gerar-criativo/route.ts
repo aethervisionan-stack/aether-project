@@ -5,13 +5,13 @@ import {
   debitCriativo,
   readCriativosWallet,
 } from "@/lib/saas/criativos-creditos";
+import { copyLocalEstudio, roteiroLocal } from "@/lib/saas/criativo-estudio";
 import {
   gerarCriativoChat,
   type CriativoFormato,
   type QualidadeCriativo,
   type TipoSaidaCriativo,
 } from "@/lib/saas/gerar-criativo-ia";
-import { erroImagemAmigavel } from "@/lib/saas/gemini-imagem";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -107,27 +107,49 @@ export async function POST(request: Request) {
       );
     }
 
-    const created = await gerarCriativoChat({
-      mensagemUsuario,
-      tipoSaida,
-      qualidade: qualidadeOf(body.qualidade),
-      formato,
-      link: String(body.link || "").trim(),
-    });
-    const imagemOk =
-      created.kind === "image" && created.dataUrl.startsWith("data:image");
-    const roteiroOk = created.kind === "video" && created.storyboard.trim().length > 0;
-    if (!imagemOk && !roteiroOk) {
-      return NextResponse.json(
-        { error: "Não foi possível gerar a imagem agora. Tente de novo em instantes." },
-        { status: 502 },
+    let created: Awaited<ReturnType<typeof gerarCriativoChat>>;
+    try {
+      created = await gerarCriativoChat({
+        mensagemUsuario,
+        tipoSaida,
+        qualidade: qualidadeOf(body.qualidade),
+        formato,
+        link: String(body.link || "").trim(),
+      });
+    } catch (err) {
+      console.error(
+        "[gerar-criativo]",
+        tipoSaida,
+        0,
+        err instanceof Error ? err.message : "falha",
       );
+      created =
+        tipoSaida === "video"
+          ? {
+              kind: "video",
+              storyboard: roteiroLocal(mensagemUsuario),
+              legenda: roteiroLocal(mensagemUsuario),
+              model: "estudio-local",
+            }
+          : {
+              ...copyLocalEstudio(mensagemUsuario, formato),
+              kind: "studio",
+              fallbackStudio: true,
+              model: "estudio-local",
+            };
     }
     const wallet = await debitCriativo(session.userId, session.afiliadoId);
     return NextResponse.json({
       ok: true,
       kind: created.kind,
       image: created.kind === "image" ? created.dataUrl : "",
+      fallbackStudio: created.kind === "studio",
+      headline: created.kind === "studio" ? created.headline : "",
+      subtitulo: created.kind === "studio" ? created.subtitulo : "",
+      oferta: created.kind === "studio" ? created.oferta : "",
+      nicho: created.kind === "studio" ? created.nicho : "",
+      formato: created.kind === "studio" ? created.formato : formato,
+      foto4kUrl: created.kind === "studio" ? created.foto4kUrl : "",
       storyboard: created.kind === "video" ? created.storyboard : "",
       legenda: created.kind === "video" ? created.legenda : "",
       model: created.model,
@@ -135,13 +157,20 @@ export async function POST(request: Request) {
       ...wallet,
     });
   } catch (err) {
-    const message = erroImagemAmigavel(err, "Não foi possível gerar a imagem agora. Tente de novo em instantes.");
-    if (message === "NO_QUOTA") {
+    const raw = err instanceof Error ? err.message : "";
+    console.error("[gerar-criativo]", "rota", 0, raw || "falha");
+    if (raw === "NO_QUOTA") {
       return NextResponse.json(
-        { error: "Suas 3 artes grátis acabaram. Recarregue créditos a R$ 2,00 por imagem.", code: "NO_QUOTA" },
+        {
+          error: "Suas 3 artes grátis acabaram. Recarregue créditos a R$ 2,00 por imagem.",
+          code: "NO_QUOTA",
+        },
         { status: 402 },
       );
     }
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: "Envie o pedido mais uma vez." },
+      { status: 500 },
+    );
   }
 }
