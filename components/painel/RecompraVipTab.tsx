@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { CartaoSacolaGenerator } from "@/components/painel/CartaoSacolaGenerator";
 import { formatBRL } from "@/lib/saas/commerce";
 
 type RawOrder = {
@@ -201,10 +202,12 @@ export function RecompraVipTab({
   siteId,
   storeName,
   storeLink,
+  storeSlug,
 }: {
   siteId: string;
   storeName: string;
   storeLink: string;
+  storeSlug: string;
 }) {
   const [orders, setOrders] = useState<RawOrder[]>([]);
   const [withoutPhone, setWithoutPhone] = useState(0);
@@ -439,6 +442,12 @@ export function RecompraVipTab({
           </ul>
         )}
       </section>
+
+      <CartaoSacolaGenerator
+        storeName={storeName}
+        storeSlug={storeSlug}
+        fallbackUrl={storeLink}
+      />
     </div>
   );
 }

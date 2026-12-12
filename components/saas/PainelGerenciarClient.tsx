@@ -1857,6 +1857,7 @@ export function PainelGerenciarClient() {
           <RecompraVipTab
             siteId={site.id}
             storeName={site.nome_empresa}
+            storeSlug={storeSlug}
             storeLink={
               storefrontAbsolute ||
               subdomainUrl ||
