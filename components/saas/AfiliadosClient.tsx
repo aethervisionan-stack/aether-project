@@ -5736,11 +5736,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             ) : null}
 
             {dashTab === "kit" ? (
-              <KitCriativosParceiros
-                referralLink={referralLink}
-                codigo={payload?.afiliado?.codigo || ""}
-                setupFee={affiliatePricing.setupFee}
-              />
+              <KitCriativosParceiros referralLink={referralLink} />
             ) : null}
 
             {dashTab === "treinamento" ? (
