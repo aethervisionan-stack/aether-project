@@ -46,72 +46,161 @@ function extractInlineImage(response: unknown): { base64: string; mime: string }
   return null;
 }
 
-function prompt(input: {
-  nicho: string;
-  oferta: string;
-  formato: CriativoFormato;
-  gancho: string;
-  link: string;
-}) {
-  const frame =
-    input.formato === "1:1"
-      ? "square 1:1 social feed poster"
-      : "vertical 9:16 Stories, Reels and TikTok poster";
-  return `Create one photorealistic premium advertising poster, ${frame}, for the Brazilian SaaS brand M Y N (MYNEWSTORE).
+export type TipoSaidaCriativo = "arte" | "stories" | "video";
+export type QualidadeCriativo = "4k" | "fhd";
 
-Agency style, like a Stripe or Apple ad:
-- Carbon black background #09090B with a soft emerald glow #10B981
-- Huge editorial headline in correct Portuguese: "${input.nicho}: PARE DE PERDER 27% POR PEDIDO"
-- The "27%" is emerald, the rest is white
-- Subtitle: "Tenha seu cardápio próprio e venda sem taxas abusivas"
-- A modern smartphone mockup in the center showing a sharp 4K photo of this niche: ${input.nicho}
-- The phone screen is a dark delivery app with a real dish photo, a price, and a green WhatsApp button
-- Glass badge: "0% COMISSÃO · PIX DIRETO NA CONTA"
-- Floating bank notification: "Novo Pedido via Pix: ${input.oferta}" and "(Taxa MYN: R$ 0,00)"
-- Offer line the affiliate asked to feature: "${input.oferta}"
-- Affiliate hook, only if it fits cleanly: "${input.gancho}"
-- Short link in the footer, small and correct: ${input.link || "mynewstore.com.br"}
-- Bottom pills: "Vitrine 4K" · "Pronta em 2 min" · "WhatsApp Direto"
-- Green pill button: "CRIE SUA LOJA AGORA"
-- Footer: "MYN · mynewstore.com.br · 100% de lucro para o lojista"
+const TEXT_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite"] as const;
 
-Portuguese spelling must be correct. No extra brands, no watermark, no blur, no collage of random text. One finished poster only.`;
+function frameLabel(formato: CriativoFormato) {
+  return formato === "1:1"
+    ? "square 1:1 feed and WhatsApp poster"
+    : "vertical 9:16 Stories, Reels and TikTok poster";
 }
 
-export async function gerarCriativoIa(input: {
-  nicho: string;
-  oferta: string;
+function qualityLabel(qualidade: QualidadeCriativo) {
+  return qualidade === "fhd"
+    ? "Full HD, clean and sharp"
+    : "4K Ultra HD, tack sharp, studio lighting";
+}
+
+function localArtBrief(input: {
+  mensagem: string;
   formato: CriativoFormato;
-  gancho: string;
+  qualidade: QualidadeCriativo;
   link: string;
-}): Promise<{ dataUrl: string; model: string }> {
+}) {
+  return `One photorealistic premium advertising poster, ${frameLabel(input.formato)}, ${qualityLabel(input.qualidade)}, for M Y N (MYNEWSTORE).
+
+Affiliate request, keep every price and niche they named: ${input.mensagem}
+
+Agency rules:
+- Carbon black background #09090B and emerald glow #10B981
+- Realistic modern smartphone mockup with a sharp photo of the niche inside the screen
+- Correct Brazilian Portuguese, no spelling errors
+- Seal exactly: 0% COMISSÃO · PIX DIRETO NA CONTA
+- Pix notification with Taxa MYN R$ 0,00
+- Footer: ${input.link || "mynewstore.com.br"}
+- One finished poster. No watermark, no blur, no extra brands.`;
+}
+
+function responseText(response: unknown): string {
+  const row = response as { text?: string; candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+  if (typeof row.text === "string" && row.text.trim()) return row.text.trim();
+  const parts = row.candidates?.[0]?.content?.parts || [];
+  return parts.map((part) => part.text || "").join("\n").trim();
+}
+
+async function askText(ai: GoogleGenAI, text: string) {
+  let lastError = "A direção de arte não respondeu.";
+  for (const model of TEXT_MODELS) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [{ role: "user", parts: [{ text }] }],
+      });
+      const out = responseText(response);
+      if (out) return out;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : lastError;
+    }
+  }
+  throw new Error(lastError);
+}
+
+export async function gerarCriativoChat(input: {
+  mensagemUsuario: string;
+  tipoSaida: TipoSaidaCriativo;
+  qualidade: QualidadeCriativo;
+  formato: CriativoFormato;
+  link: string;
+}): Promise<
+  | { kind: "image"; dataUrl: string; model: string; direcao: string }
+  | { kind: "video"; storyboard: string; legenda: string; model: string }
+> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (placeholderKey(apiKey)) {
     throw new Error("A geração de artes está indisponível: configure GEMINI_API_KEY.");
   }
+  const mensagem = clip(input.mensagemUsuario, 800);
+  if (!mensagem) throw new Error("Escreva o que a arte deve mostrar.");
+  const link = clip(input.link, 80) || "mynewstore.com.br";
   const ai = new GoogleGenAI({ apiKey: apiKey! });
-  const text = prompt({
-    nicho: clip(input.nicho, 40) || "Delivery",
-    oferta: clip(input.oferta, 40) || "R$ 70/mês",
+
+  if (input.tipoSaida === "video") {
+    const storyboard = await askText(
+      ai,
+      `Você dirige vídeos curtos da M Y N (mynewstore.com.br), loja própria com 0% de comissão e Pix direto.
+Escreva em português do Brasil, sem erro de ortografia, um storyboard completo de 25 segundos pronto para gravar e postar.
+Qualidade visual das cenas: ${input.qualidade === "fhd" ? "Full HD" : "4K Ultra HD"}.
+Formato: ${input.formato}.
+Pedido do afiliado: ${mensagem}
+Link para a chamada final: ${link}
+
+Estrutura obrigatória:
+GANCHO 0-3s
+DEMONSTRAÇÃO 3-15s
+CHAMADA 15-25s
+CENAS (visual, fala e texto na tela de cada cena)
+LEGENDA
+HASHTAGS
+
+Inclua 0% de comissão e Pix direto na conta. Não invente preço que o afiliado não pediu.`,
+    );
+    const legenda = storyboard.split(/LEGENDA/i)[1]?.trim() || storyboard;
+    return { kind: "video", storyboard, legenda, model: TEXT_MODELS[0] };
+  }
+
+  let direcao = localArtBrief({
+    mensagem,
     formato: input.formato,
-    gancho: clip(input.gancho, 280),
-    link: clip(input.link, 80),
+    qualidade: input.qualidade,
+    link,
   });
+  try {
+    const enriched = await askText(
+      ai,
+      `You are the art director of M Y N (MYNEWSTORE), a Brazilian store SaaS with 0% commission and instant Pix.
+Rewrite the affiliate request into one English image-generation brief.
+Keep every niche, dish and price they named. Do not add a price they did not mention.
+Force: carbon black #09090B, emerald #10B981, realistic modern smartphone mockup, sharp studio photo of the niche inside the phone, Brazilian Portuguese typography with zero spelling mistakes, seal "0% COMISSÃO · PIX DIRETO NA CONTA", Pix notice "Taxa MYN: R$ 0,00".
+Output: ${input.tipoSaida === "stories" ? "Stories/Reels template" : "feed template / ad art"}.
+Frame: ${frameLabel(input.formato)}. Quality: ${qualityLabel(input.qualidade)}.
+Footer link: ${link}
+Affiliate request: ${mensagem}
+Return only the brief.`,
+    );
+    if (enriched) direcao = enriched;
+  } catch {
+    /* the local brief already carries the M Y N rules */
+  }
+
+  const text = `${direcao}
+
+Hard rules:
+- ${frameLabel(input.formato)}
+- ${qualityLabel(input.qualidade)}
+- Carbon black #09090B, emerald #10B981
+- Realistic smartphone mockup
+- Brazilian Portuguese, no spelling errors
+- Seal: 0% COMISSÃO · PIX DIRETO NA CONTA
+- Footer: ${link}
+- One finished poster. No watermark, no blur, no extra brands.`;
+
   let lastError = "A IA não devolveu uma imagem.";
   for (const model of MODELS) {
     try {
       const response = await ai.models.generateContent({
         model,
         contents: [{ role: "user", parts: [{ text }] }],
-        config: {
-          responseModalities: ["IMAGE"],
-        },
+        config: { responseModalities: ["IMAGE"] },
       });
       const image = extractInlineImage(response);
       if (!image?.base64) continue;
       return {
+        kind: "image",
         dataUrl: `data:${image.mime};base64,${image.base64}`,
         model,
+        direcao,
       };
     } catch (err) {
       lastError = err instanceof Error ? err.message : lastError;

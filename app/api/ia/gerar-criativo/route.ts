@@ -5,7 +5,12 @@ import {
   debitCriativo,
   readCriativosWallet,
 } from "@/lib/saas/criativos-creditos";
-import { gerarCriativoIa, type CriativoFormato } from "@/lib/saas/gerar-criativo-ia";
+import {
+  gerarCriativoChat,
+  type CriativoFormato,
+  type QualidadeCriativo,
+  type TipoSaidaCriativo,
+} from "@/lib/saas/gerar-criativo-ia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -15,6 +20,16 @@ function formatoOf(raw: unknown): CriativoFormato | null {
   const value = String(raw || "").trim();
   if (value === "9:16" || value === "1:1") return value;
   return null;
+}
+
+function tipoOf(raw: unknown): TipoSaidaCriativo | null {
+  const value = String(raw || "").trim();
+  if (value === "arte" || value === "stories" || value === "video") return value;
+  return null;
+}
+
+function qualidadeOf(raw: unknown): QualidadeCriativo {
+  return String(raw || "").trim() === "fhd" ? "fhd" : "4k";
 }
 
 async function afiliadoDaSessao() {
@@ -67,35 +82,45 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json().catch(() => ({}))) as {
+      mensagemUsuario?: string;
+      tipoSaida?: string;
+      qualidade?: string;
+      formato?: string;
+      link?: string;
       nicho?: string;
       oferta?: string;
-      formato?: string;
       gancho?: string;
-      link?: string;
     };
-    const nicho = String(body.nicho || "").trim();
-    const oferta = String(body.oferta || "").trim();
-    const formato = formatoOf(body.formato);
-    const gancho = String(body.gancho || "").trim();
-    if (!nicho || !oferta || !formato) {
+    const tipoSaida = tipoOf(body.tipoSaida) || "arte";
+    const formato =
+      formatoOf(body.formato) || (tipoSaida === "arte" ? "1:1" : "9:16");
+    const legado = [body.nicho, body.oferta, body.gancho]
+      .map((item) => String(item || "").trim())
+      .filter(Boolean)
+      .join(". ");
+    const mensagemUsuario = String(body.mensagemUsuario || legado).trim();
+    if (!mensagemUsuario) {
       return NextResponse.json(
-        { error: "Informe nicho, valor da oferta e formato." },
+        { error: "Escreva o que a arte deve mostrar." },
         { status: 400 },
       );
     }
 
-    const image = await gerarCriativoIa({
-      nicho,
-      oferta,
+    const created = await gerarCriativoChat({
+      mensagemUsuario,
+      tipoSaida,
+      qualidade: qualidadeOf(body.qualidade),
       formato,
-      gancho,
       link: String(body.link || "").trim(),
     });
     const wallet = await debitCriativo(session.userId, session.afiliadoId);
     return NextResponse.json({
       ok: true,
-      image: image.dataUrl,
-      model: image.model,
+      kind: created.kind,
+      image: created.kind === "image" ? created.dataUrl : "",
+      storyboard: created.kind === "video" ? created.storyboard : "",
+      legenda: created.kind === "video" ? created.legenda : "",
+      model: created.model,
       gratisTotal: CRIATIVOS_GRATIS_TOTAL,
       ...wallet,
     });
