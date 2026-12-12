@@ -5734,6 +5734,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               <KitCriativosParceiros
                 referralLink={referralLink}
                 codigo={payload?.afiliado?.codigo || ""}
+                setupFee={affiliatePricing.setupFee}
               />
             ) : null}
 
