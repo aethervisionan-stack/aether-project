@@ -580,23 +580,23 @@ export function LandingHome() {
 
           <aside className="mx-auto mt-8 max-w-6xl rounded-3xl border border-emerald-500/40 bg-zinc-950 px-6 py-7 sm:px-8 sm:py-8">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
-              ⚡ Condição direta de expansão
+              💬 Atendimento & condição especial
             </p>
             <div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
               <div className="max-w-2xl">
                 <h3 className="text-[1.35rem] font-semibold tracking-tight text-white sm:text-[1.6rem]">
-                  Quer ativar sua loja hoje com até 50% de desconto exclusivo?
+                  Quer consultar um desconto especial para ativar sua loja hoje?
                 </h3>
                 <p className="mt-3 text-[14px] leading-relaxed text-zinc-300 sm:text-[15px]">
-                  Para lojistas e empreendedores que entrarem em contato diretamente com nossa equipe comercial pelos ícones oficiais do WhatsApp ou Instagram aqui da página, liberamos condições exclusivas de ativação com até 50% de desconto sobre o valor de tabela — mantendo a carência de 30 dias na mensalidade e 0% de comissão.
+                  Chame nossa equipe diretamente pelos ícones oficiais do WhatsApp ou Instagram aqui da página para conversar sobre o seu negócio e consultar uma condição especial de ativação que faça sentido para você — mantendo a carência de 30 dias na mensalidade e 0% de comissão.
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 <a
-                  href="https://wa.me/5514991997866?text=Ol%C3%A1!%20Vi%20os%20planos%20no%20site%20da%20MYN%20e%20quero%20saber%20sobre%20o%20desconto%20exclusivo%20de%20at%C3%A9%2050%25%20para%20ativar%20minha%20loja%20hoje."
+                  href="https://wa.me/5514991997866?text=Ol%C3%A1!%20Vi%20os%20planos%20no%20site%20da%20MYN%20e%20gostaria%20de%20consultar%20um%20desconto%20especial%20para%20ativar%20minha%20loja%20hoje."
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="WhatsApp — desconto de até 50% na ativação"
+                  aria-label="WhatsApp — consultar desconto especial para ativar a loja"
                   className="inline-flex size-12 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 transition hover:bg-emerald-500/20"
                 >
                   <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
