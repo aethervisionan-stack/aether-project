@@ -31,6 +31,7 @@ import {
   PersonalizarVisual,
   type EditStudioTab,
 } from "@/components/saas/PersonalizarVisual";
+import { RecompraVipTab } from "@/components/painel/RecompraVipTab";
 import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
@@ -98,6 +99,7 @@ const PIX_ATIVO_STATUS =
 type PainelDashTab =
   | "operacao"
   | "desempenho"
+  | "recompra"
   | "edicao"
   | "migracao"
   | "logistica"
@@ -111,6 +113,7 @@ const PAINEL_TABS: {
 }[] = [
   { id: "operacao", label: "🔔 Ao Vivo", short: "Ao Vivo" },
   { id: "desempenho", label: "📅 Métricas", short: "Métricas" },
+  { id: "recompra", label: "🔁 Recompra VIP", short: "🔁 VIP" },
   { id: "edicao", label: "🎨 Edição do Site", short: "Edição" },
   { id: "migracao", label: "🚀 Plano Migração", short: "Migração" },
   { id: "logistica", label: "🚚 Logística & Pagamentos", short: "Logística" },
@@ -1848,6 +1851,20 @@ export function PainelGerenciarClient() {
               </>
             ) : null}
           </div>
+        ) : null}
+
+        {dashTab === "recompra" && site ? (
+          <RecompraVipTab
+            siteId={site.id}
+            storeName={site.nome_empresa}
+            storeLink={
+              storefrontAbsolute ||
+              subdomainUrl ||
+              (typeof window !== "undefined"
+                ? `${window.location.origin}${siteUrl.startsWith("/") ? siteUrl : `/${siteUrl}`}`
+                : siteUrl)
+            }
+          />
         ) : null}
 
         {dashTab === "desempenho" && site ? (
