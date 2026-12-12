@@ -14,6 +14,10 @@ import {
   markOrdersAnnounced,
   wasOrderAnnounced,
 } from "@/lib/voice-announcer";
+import {
+  ChamarEntregadorModal,
+  type EntregaDespacho,
+} from "@/components/painel/ChamarEntregadorModal";
 import { formatBRL } from "@/lib/saas/commerce";
 import { waLink } from "@/components/saas/layouts/shared";
 import { printThermalReceipt } from "@/components/saas/ThermalReceiptPrint";
@@ -82,6 +86,26 @@ const LANES: { id: BoardLane; label: string }[] = [
   { id: "concluidos", label: "Concluídos" },
   { id: "agenda", label: "Agenda" },
 ];
+
+function pagoNoPix(o: OrderRow): boolean {
+  const method = String(o.payMethod || "").toLowerCase();
+  const paid =
+    o.pagamento_confirmado === true ||
+    o.status === "paid" ||
+    Boolean(String(o.paidAt || "").trim());
+  return method === "pix" && paid;
+}
+
+function despachoDe(o: OrderRow): EntregaDespacho {
+  return {
+    id: o.id,
+    customerName: o.customerName || "Cliente",
+    phone: String(o.whatsapp || ""),
+    address: String(o.address || ""),
+    total: Number(o.total) || 0,
+    pagoNoPix: pagoNoPix(o),
+  };
+}
 
 function isAwaitingPayment(o: OrderRow): boolean {
   const fila = String(o.fila_status || "").toLowerCase();
@@ -257,6 +281,7 @@ export function PedidosEntregaPanel({
   const [extTotal, setExtTotal] = useState("");
   const [extItens, setExtItens] = useState("");
   const [extSource, setExtSource] = useState<"ifood" | "99">("ifood");
+  const [despacho, setDespacho] = useState<EntregaDespacho | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -799,6 +824,18 @@ export function PedidosEntregaPanel({
                   ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {o.fulfillment !== "pickup" ? (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setDespacho(despachoDe(o));
+                      }}
+                      className="inline-flex h-10 items-center rounded-full bg-emerald-600 px-3 text-[12px] font-semibold text-white hover:bg-emerald-700"
+                    >
+                      🛵 Chamar Entregador
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={(event) => {
@@ -890,6 +927,11 @@ export function PedidosEntregaPanel({
           {error}
         </p>
       ) : null}
+      <ChamarEntregadorModal
+        order={despacho}
+        siteId={siteId}
+        onClose={() => setDespacho(null)}
+      />
     </section>
   );
 }
