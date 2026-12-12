@@ -582,29 +582,42 @@ export function LandingHome() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
               ⚡ Condição direta de expansão
             </p>
-            <div className="mt-4 flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+            <div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
               <div className="max-w-2xl">
                 <h3 className="text-[1.35rem] font-semibold tracking-tight text-white sm:text-[1.6rem]">
                   Quer ativar sua loja hoje com até 50% de desconto exclusivo?
                 </h3>
                 <p className="mt-3 text-[14px] leading-relaxed text-zinc-300 sm:text-[15px]">
-                  Para lojistas e empreendedores que chamarem diretamente no nosso atendimento comercial agora, liberamos condições especiais de ativação com até 50% de desconto sobre o valor de tabela — mantendo a carência de 30 dias na mensalidade e 0% de comissão.
+                  Para lojistas e empreendedores que entrarem em contato diretamente com nossa equipe comercial pelos ícones oficiais do WhatsApp ou Instagram aqui da página, liberamos condições exclusivas de ativação com até 50% de desconto sobre o valor de tabela — mantendo a carência de 30 dias na mensalidade e 0% de comissão.
                 </p>
               </div>
-              <a
-                href="https://wa.me/5514991997866?text=Ol%C3%A1!%20Vi%20os%20planos%20no%20site%20da%20MYN%20e%20quero%20saber%20sobre%20o%20desconto%20exclusivo%20de%20at%C3%A9%2050%25%20para%20ativar%20minha%20loja%20hoje."
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full bg-white px-5 py-3 text-center text-[14px] font-semibold leading-snug text-zinc-950 transition hover:bg-zinc-100 xl:w-auto xl:shrink-0"
-              >
-                <svg viewBox="0 0 24 24" className="size-5 text-emerald-500" aria-hidden>
-                  <path
-                    fill="currentColor"
-                    d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.33.16 11.89c0 2.1.55 4.15 1.6 5.96L0 24l6.3-1.65a11.86 11.86 0 0 0 5.76 1.47h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.16-3.45-8.44zM12.07 21.15h-.01a9.86 9.86 0 0 1-5.02-1.38l-.36-.21-3.74.98 1-3.64-.23-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.9 9.88zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.04-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.06 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"
-                  />
-                </svg>
-                Falar no WhatsApp (14) 99199-7866 · Garantir Até 50% OFF
-              </a>
+              <div className="flex shrink-0 items-center gap-3">
+                <a
+                  href="https://wa.me/5514991997866?text=Ol%C3%A1!%20Vi%20os%20planos%20no%20site%20da%20MYN%20e%20quero%20saber%20sobre%20o%20desconto%20exclusivo%20de%20at%C3%A9%2050%25%20para%20ativar%20minha%20loja%20hoje."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="WhatsApp — desconto de até 50% na ativação"
+                  className="inline-flex size-12 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 transition hover:bg-emerald-500/20"
+                >
+                  <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+                    <path
+                      fill="currentColor"
+                      d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.33.16 11.89c0 2.1.55 4.15 1.6 5.96L0 24l6.3-1.65a11.86 11.86 0 0 0 5.76 1.47h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.16-3.45-8.44zM12.07 21.15h-.01a9.86 9.86 0 0 1-5.02-1.38l-.36-.21-3.74.98 1-3.64-.23-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.9 9.88zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.04-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.06 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"
+                    />
+                  </svg>
+                </a>
+                <a
+                  href="https://www.instagram.com/mynewstore.an/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram oficial M Y N"
+                  className="inline-flex size-12 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/15"
+                >
+                  <svg viewBox="0 0 24 24" className="size-5" aria-hidden fill="currentColor">
+                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z" />
+                  </svg>
+                </a>
+              </div>
             </div>
           </aside>
         </div>
