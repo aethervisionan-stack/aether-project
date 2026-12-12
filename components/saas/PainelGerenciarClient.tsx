@@ -95,7 +95,14 @@ const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
 const PIX_ATIVO_STATUS =
   "Recebimento via Pix Ativo (0% de comissão) — QR Code BR Code e “Copiar Código Pix” prontos no checkout da loja.";
 
-type PainelDashTab = "operacao" | "desempenho" | "edicao" | "migracao" | "config";
+type PainelDashTab =
+  | "operacao"
+  | "desempenho"
+  | "edicao"
+  | "migracao"
+  | "logistica"
+  | "google"
+  | "assinatura";
 
 const PAINEL_TABS: {
   id: PainelDashTab;
@@ -106,7 +113,9 @@ const PAINEL_TABS: {
   { id: "desempenho", label: "📅 Métricas", short: "Métricas" },
   { id: "edicao", label: "🎨 Edição do Site", short: "Edição" },
   { id: "migracao", label: "🚀 Plano Migração", short: "Migração" },
-  { id: "config", label: "⚙️ Configurações", short: "Ajustes" },
+  { id: "logistica", label: "🚚 Logística & Pagamentos", short: "Logística" },
+  { id: "google", label: "📈 Google & Pixel", short: "Google" },
+  { id: "assinatura", label: "👑 Assinatura & Domínio", short: "Assinatura" },
 ];
 
 type PainelAppointment = {
@@ -355,6 +364,8 @@ export function PainelGerenciarClient() {
   const [pixTitularNome, setPixTitularNome] = useState("");
   const [pixCidade, setPixCidade] = useState("");
   const [pixSaving, setPixSaving] = useState(false);
+  const [horarioDraft, setHorarioDraft] = useState("");
+  const [horarioSaving, setHorarioSaving] = useState(false);
   const [pixMsg, setPixMsg] = useState<string | null>(null);
   const [metaPixelId, setMetaPixelId] = useState("");
   const [ga4MeasurementId, setGa4MeasurementId] = useState("");
@@ -543,7 +554,7 @@ export function PainelGerenciarClient() {
     const accountId = String(site?.conteudo_json?.stripe_account_id || "").trim();
     if (!siteId) return;
     if (!justConnected && !accountId) return;
-    if (justConnected) setDashTab("config");
+    if (justConnected) setDashTab("logistica");
     let cancelled = false;
     void (async () => {
       try {
@@ -634,6 +645,7 @@ export function PainelGerenciarClient() {
       PIX_TIPO_OPTIONS.some((o) => o.value === tipo) ? tipo : "",
     );
     setPixChave(String(site.pix_chave || content.chavePix || ""));
+    setHorarioDraft(String(content.horarioFuncionamento || ""));
     setPixTitularNome(
       String(
         site.pix_titular_nome ||
@@ -908,6 +920,39 @@ export function PainelGerenciarClient() {
   }
 
   const [rolloverSaving, setRolloverSaving] = useState(false);
+
+  async function saveHorarioFuncionamento() {
+    if (!site || horarioSaving) return;
+    const next = horarioDraft.trim();
+    setHorarioSaving(true);
+    try {
+      const form = new FormData();
+      form.append("id", site.id);
+      form.append(
+        "conteudo_json",
+        JSON.stringify({ horarioFuncionamento: next }),
+      );
+      const res = await fetch("/api/update-site", { method: "POST", body: form });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        site?: SiteRecord;
+      };
+      if (!res.ok) throw new Error(data.error || "Não foi possível salvar o horário.");
+      if (data.site) {
+        setSite(data.site);
+        setSites((list) =>
+          list.map((item) => (item.id === data.site!.id ? data.site! : item)),
+        );
+      }
+      flashSaved();
+    } catch (err) {
+      setPortalMsg(
+        err instanceof Error ? err.message : "Falha ao salvar o horário de funcionamento.",
+      );
+    } finally {
+      setHorarioSaving(false);
+    }
+  }
 
   async function saveRolloverHour(hour: number) {
     if (!site || rolloverSaving) return;
@@ -1237,7 +1282,7 @@ export function PainelGerenciarClient() {
         <VitrineShellHeader active="painel" trailing={logoutBtn} />
 
         <div className="mx-auto flex w-full max-w-7xl gap-0 lg:gap-6 lg:px-6 lg:pb-10 lg:pt-4">
-          <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-56 shrink-0 flex-col overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-3 lg:flex">
+          <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-64 shrink-0 flex-col overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-3 lg:flex">
             <p className="px-2 pb-2 text-[11px] font-medium text-zinc-500">
               {authMode === "demo" ? "Simulação" : "Área do Cliente"}
             </p>
@@ -1537,10 +1582,10 @@ export function PainelGerenciarClient() {
           </div>
         ) : null}
 
-        {dashTab === "config" ? (
+        {dashTab === "logistica" ? (
           <div className="space-y-6">
             <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-              Pagamentos & Logística
+              Logística & Pagamentos
             </h2>
             {isLoja && content && site ? (
               <>
@@ -1691,13 +1736,36 @@ export function PainelGerenciarClient() {
           </div>
         ) : null}
 
-        {dashTab === "config" ? (
+        {dashTab === "logistica" ? (
           <div className="space-y-6">
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
+                Configurações de Entrega & Horários
+              </h2>
+              <p className="mt-1 text-[13px] font-semibold text-zinc-950">
+                Taxa fixa, retirada no balcão, horário de funcionamento e despacho 99, Uber e Lalamove.
+              </p>
+              <label className="mt-4 block text-[13px] font-semibold text-zinc-950">
+                Horário de funcionamento
+                <input
+                  type="text"
+                  value={horarioDraft}
+                  onChange={(e) => setHorarioDraft(e.target.value)}
+                  placeholder="Ex.: Seg a Dom · 18h às 23h"
+                  className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-[14px] font-semibold text-zinc-950"
+                />
+              </label>
+              <button
+                type="button"
+                disabled={horarioSaving}
+                onClick={() => void saveHorarioFuncionamento()}
+                className={`mt-3 ${vt.btnDark}`}
+              >
+                {horarioSaving ? "Salvando…" : "Salvar horário"}
+              </button>
+            </section>
             {isLoja ? (
               <>
-            <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-              Logística
-            </h2>
               <UberDirectSettingsPanel
                 siteId={site.id}
                 content={content}
@@ -1798,10 +1866,10 @@ export function PainelGerenciarClient() {
           />
         ) : null}
 
-        {dashTab === "config" ? (
+        {dashTab === "google" ? (
           <div className="space-y-6">
             <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-              Google e Pixel
+              Google & Pixel
             </h2>
             <section className="rounded-2xl border border-zinc-200 bg-white px-5 py-4">
               <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
@@ -1905,7 +1973,7 @@ export function PainelGerenciarClient() {
                       </div>
         ) : null}
 
-        {dashTab === "config" ? (
+        {dashTab === "assinatura" ? (
           <div className="space-y-6">
             <section className={vt.card}>
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1990,7 +2058,7 @@ export function PainelGerenciarClient() {
           aria-label="Menu inferior"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
         >
-          <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
+          <div className="mx-auto flex max-w-3xl gap-1 overflow-x-auto">
             {PAINEL_TABS.map((t) => {
               const active = dashTab === t.id;
               return (
@@ -1998,7 +2066,7 @@ export function PainelGerenciarClient() {
                   key={t.id}
                   type="button"
                   onClick={() => setDashTab(t.id)}
-                  className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] font-semibold leading-tight ${
+                  className={`flex min-w-[4.4rem] shrink-0 flex-col items-center gap-0.5 rounded-xl px-1.5 py-2 text-[10px] font-semibold leading-tight ${
                     active ? "bg-zinc-950 text-white" : "text-zinc-950"
                   }`}
                 >
