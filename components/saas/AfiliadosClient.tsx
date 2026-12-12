@@ -356,8 +356,8 @@ const DASH_TABS: {
   },
   {
     id: "kit",
-    label: "Kit de Vídeos & Criativos Prontos",
-    shortLabel: "Kit",
+    label: "Estúdio Criativo IA & Templates",
+    shortLabel: "Criativo",
     Icon: Clapperboard,
   },
   {
@@ -2499,6 +2499,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-zinc-900">
                   {activeSectionLabel}
                 </h1>
+                {dashTab === "kit" ? (
+                  <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-zinc-500">
+                    Crie imagens, templates e roteiros de vídeo em 4K pelo chat com IA ou baixe nossos modelos prontos de alta conversão.
+                  </p>
+                ) : null}
               </div>
               <button
                 type="button"
@@ -2520,7 +2525,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 {activeSectionLabel}
               </h1>
               <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
-                R$&nbsp;70/mês (hospedagem, suporte e todas as atualizações) · afiliado R$&nbsp;20 eterno · VIP 1–7
+                {dashTab === "kit"
+                  ? "Crie imagens, templates e roteiros de vídeo em 4K pelo chat com IA ou baixe nossos modelos prontos de alta conversão."
+                  : "R$\u00a070/mês (hospedagem, suporte e todas as atualizações) · afiliado R$\u00a020 eterno · VIP 1–7"}
               </p>
             </div>
 
