@@ -1,13 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 import sharp from "sharp";
+import { gerarImagemGemini } from "@/lib/saas/gemini-imagem";
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
-
-const IMAGE_MODELS = [
-  process.env.GEMINI_IMAGE_MODEL?.trim(),
-  "gemini-2.5-flash-image",
-  "gemini-2.0-flash-preview-image-generation",
-].filter(Boolean) as string[];
 
 export type MelhorarFotoInput = {
   imageBase64?: string;
@@ -105,39 +100,6 @@ Requirements:
 Return ONLY the enhanced image.`;
 }
 
-function extractInlineImage(response: unknown): {
-  base64: string;
-  mime: string;
-} | null {
-  const r = response as {
-    candidates?: Array<{
-      content?: {
-        parts?: Array<{
-          inlineData?: { data?: string; mimeType?: string };
-          inline_data?: { data?: string; mime_type?: string };
-        }>;
-      };
-    }>;
-    data?: string;
-  };
-
-  const parts = r.candidates?.[0]?.content?.parts || [];
-  for (const part of parts) {
-    const inline = part.inlineData || part.inline_data;
-    const data = inline?.data;
-    if (data) {
-      return {
-        base64: data,
-        mime:
-          (inline as { mimeType?: string; mime_type?: string }).mimeType ||
-          (inline as { mime_type?: string }).mime_type ||
-          "image/png",
-      };
-    }
-  }
-  return null;
-}
-
 /** Real HD pipeline via sharp — Gemini first then Lanczos3 ≤2048, sharpen, modulate, linear, WebP/JPEG 95%. */
 export async function sharpHdStudioPipeline(
   input: Buffer,
@@ -211,38 +173,27 @@ async function tryGeminiStudio(
   const prompt = studioPrompt(dishName, category);
   const b64 = input.toString("base64");
 
-  for (const model of IMAGE_MODELS) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType: mime, data: b64 } },
-            ],
-          },
-        ],
-        config: {
-          responseModalities: ["TEXT", "IMAGE"],
-        },
-      });
-
-      const img = extractInlineImage(response);
-      if (img?.base64) {
-        return {
-          buffer: Buffer.from(img.base64, "base64"),
-          mimeType: img.mime || "image/png",
-          model,
-        };
-      }
-    } catch (err) {
-      console.warn(
-        `[melhorar-foto] Gemini model ${model} failed:`,
-        err instanceof Error ? err.message : err,
-      );
+  try {
+    const image = await gerarImagemGemini({
+      apiKey: apiKey!,
+      parts: [
+        { text: prompt },
+        { inlineData: { mimeType: mime, data: b64 } },
+      ],
+    });
+    const base64 = image.dataUrl.split(",")[1] || "";
+    if (base64) {
+      return {
+        buffer: Buffer.from(base64, "base64"),
+        mimeType: image.mime || "image/png",
+        model: image.model,
+      };
     }
+  } catch (err) {
+    console.warn(
+      "[melhorar-foto] Gemini image failed:",
+      err instanceof Error ? err.message : "falha",
+    );
   }
 
   // Optional Imagen path (text-only generation when edit unavailable)
@@ -340,7 +291,24 @@ export async function gerarFotoPratoIa(opts: {
   const prompt = generateDishFromScratchPrompt(dishName, category, niche);
   const ai = new GoogleGenAI({ apiKey: apiKey! });
 
-  // Imagen text→image first (true generation, not edit)
+  try {
+    const image = await gerarImagemGemini({
+      apiKey: apiKey!,
+      parts: [{ text: prompt }],
+    });
+    return {
+      ok: true,
+      dataUrl: image.dataUrl,
+      mimeType: image.mime || "image/png",
+      model: image.model,
+    };
+  } catch (err) {
+    console.warn(
+      "[gerar-foto-prato] Gemini image failed:",
+      err instanceof Error ? err.message : "falha",
+    );
+  }
+
   try {
     const response = await ai.models.generateImages({
       model: "imagen-4.0-generate-001",
@@ -374,35 +342,8 @@ export async function gerarFotoPratoIa(opts: {
   } catch (err) {
     console.warn(
       "[gerar-foto-prato] Imagen failed:",
-      err instanceof Error ? err.message : err,
+      err instanceof Error ? err.message : "falha",
     );
-  }
-
-  // Gemini image models with text-only content
-  for (const model of IMAGE_MODELS) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          responseModalities: ["TEXT", "IMAGE"],
-        },
-      });
-      const img = extractInlineImage(response);
-      if (img?.base64) {
-        return {
-          ok: true,
-          dataUrl: `data:${img.mime};base64,${img.base64}`,
-          mimeType: img.mime || "image/png",
-          model,
-        };
-      }
-    } catch (err) {
-      console.warn(
-        `[gerar-foto-prato] Gemini model ${model} failed:`,
-        err instanceof Error ? err.message : err,
-      );
-    }
   }
 
   return { ok: false, reason: "generation_failed" };

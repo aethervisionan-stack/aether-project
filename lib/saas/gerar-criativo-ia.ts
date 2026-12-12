@@ -1,11 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
+import { gerarImagemGemini } from "@/lib/saas/gemini-imagem";
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
-
-const MODELS = [
-  "gemini-2.5-flash-image",
-  "gemini-2.0-flash-preview-image-generation",
-];
 
 export type CriativoFormato = "9:16" | "1:1";
 
@@ -16,34 +12,6 @@ function placeholderKey(key: string | undefined | null) {
 
 function clip(raw: unknown, max: number) {
   return String(raw || "").replace(/\s+/g, " ").trim().slice(0, max);
-}
-
-function extractInlineImage(response: unknown): { base64: string; mime: string } | null {
-  const row = response as {
-    candidates?: Array<{
-      content?: {
-        parts?: Array<{
-          inlineData?: { data?: string; mimeType?: string };
-          inline_data?: { data?: string; mime_type?: string };
-        }>;
-      };
-    }>;
-  };
-  const parts = row.candidates?.[0]?.content?.parts || [];
-  for (const part of parts) {
-    const inline = part.inlineData || part.inline_data;
-    if (inline?.data) {
-      const mime =
-        "mimeType" in inline
-          ? inline.mimeType
-          : (inline as { mime_type?: string }).mime_type;
-      return {
-        base64: inline.data,
-        mime: mime || "image/png",
-      };
-    }
-  }
-  return null;
 }
 
 export type TipoSaidaCriativo = "arte" | "stories" | "video";
@@ -101,7 +69,12 @@ async function askText(ai: GoogleGenAI, text: string) {
       const out = responseText(response);
       if (out) return out;
     } catch (err) {
-      lastError = err instanceof Error ? err.message : lastError;
+      console.warn(
+        "[gerar-criativo] texto",
+        model,
+        err instanceof Error ? err.message : "falha",
+      );
+      lastError = "A direção de arte não respondeu.";
     }
   }
   throw new Error(lastError);
@@ -186,25 +159,14 @@ Hard rules:
 - Footer: ${link}
 - One finished poster. No watermark, no blur, no extra brands.`;
 
-  let lastError = "A IA não devolveu uma imagem.";
-  for (const model of MODELS) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: [{ role: "user", parts: [{ text }] }],
-        config: { responseModalities: ["IMAGE"] },
-      });
-      const image = extractInlineImage(response);
-      if (!image?.base64) continue;
-      return {
-        kind: "image",
-        dataUrl: `data:${image.mime};base64,${image.base64}`,
-        model,
-        direcao,
-      };
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : lastError;
-    }
-  }
-  throw new Error(lastError);
+  const image = await gerarImagemGemini({
+    apiKey: apiKey!,
+    parts: [{ text }],
+  });
+  return {
+    kind: "image",
+    dataUrl: image.dataUrl,
+    model: image.model,
+    direcao,
+  };
 }

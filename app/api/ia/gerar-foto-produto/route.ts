@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { erroImagemAmigavel } from "@/lib/saas/gemini-imagem";
 import { gerarFotoPratoIa } from "@/lib/saas/melhorar-foto";
 
 export const runtime = "nodejs";
@@ -64,10 +65,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : "Falha ao gerar foto do produto.",
+        error: erroImagemAmigavel(err, "Não foi possível gerar a foto agora. Tente de novo em instantes."),
       },
       { status: 500 },
     );

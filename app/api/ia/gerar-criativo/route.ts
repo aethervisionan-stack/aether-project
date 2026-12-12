@@ -11,6 +11,7 @@ import {
   type QualidadeCriativo,
   type TipoSaidaCriativo,
 } from "@/lib/saas/gerar-criativo-ia";
+import { erroImagemAmigavel } from "@/lib/saas/gemini-imagem";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -113,6 +114,15 @@ export async function POST(request: Request) {
       formato,
       link: String(body.link || "").trim(),
     });
+    const imagemOk =
+      created.kind === "image" && created.dataUrl.startsWith("data:image");
+    const roteiroOk = created.kind === "video" && created.storyboard.trim().length > 0;
+    if (!imagemOk && !roteiroOk) {
+      return NextResponse.json(
+        { error: "Não foi possível gerar a imagem agora. Tente de novo em instantes." },
+        { status: 502 },
+      );
+    }
     const wallet = await debitCriativo(session.userId, session.afiliadoId);
     return NextResponse.json({
       ok: true,
@@ -125,7 +135,7 @@ export async function POST(request: Request) {
       ...wallet,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Falha ao gerar a arte.";
+    const message = erroImagemAmigavel(err, "Não foi possível gerar a imagem agora. Tente de novo em instantes.");
     if (message === "NO_QUOTA") {
       return NextResponse.json(
         { error: "Suas 3 artes grátis acabaram. Recarregue créditos a R$ 2,00 por imagem.", code: "NO_QUOTA" },

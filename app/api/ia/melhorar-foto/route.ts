@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { erroImagemAmigavel } from "@/lib/saas/gemini-imagem";
 import {
   gerarFotoPratoIa,
   melhorarFotoPrato,
@@ -83,10 +84,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : "Não foi possível melhorar a foto.",
+        error: erroImagemAmigavel(err, "Não foi possível melhorar a foto."),
       },
       { status: 500 },
     );
