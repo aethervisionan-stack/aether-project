@@ -444,12 +444,14 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         (merged.setup_fee >= 0 ? merged.setup_fee : undefined),
     });
 
+    const pickedBanner =
+      bannerUrl ||
+      String(conteudoPartial.banner_url ?? conteudoPartial.hero_photo_url ?? "").trim() ||
+      merged.banner_url;
     const stampedMedia = stampStoreMedia(
       {
         ...merged,
-        hero_photo_url: String(
-          conteudoPartial.hero_photo_url || merged.hero_photo_url || "",
-        ).trim(),
+        hero_photo_url: bannerUrl || String(conteudoPartial.hero_photo_url ?? merged.hero_photo_url ?? "").trim(),
         background_url:
           typeof conteudoPartial.background_url === "string"
             ? conteudoPartial.background_url
@@ -457,15 +459,23 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         background_theme:
           conteudoPartial.background_theme || merged.background_theme,
         background_video_url:
-          conteudoPartial.background_video_url || merged.background_video_url,
+          conteudoPartial.background_video_url !== undefined
+            ? conteudoPartial.background_video_url
+            : merged.background_video_url,
         background_type:
-          conteudoPartial.background_type || merged.background_type,
-        poster_url: conteudoPartial.poster_url || merged.poster_url,
+          conteudoPartial.background_type !== undefined
+            ? conteudoPartial.background_type
+            : merged.background_type,
+        poster_url:
+          conteudoPartial.poster_url !== undefined
+            ? conteudoPartial.poster_url
+            : merged.poster_url,
         background_poster_url:
-          conteudoPartial.background_poster_url ||
-          merged.background_poster_url,
-        banner_url: conteudoPartial.banner_url || merged.banner_url,
-        cover_url: conteudoPartial.cover_url || merged.cover_url,
+          conteudoPartial.background_poster_url !== undefined
+            ? conteudoPartial.background_poster_url
+            : merged.background_poster_url,
+        banner_url: pickedBanner,
+        cover_url: pickedBanner,
       },
       { nicho: merged.nicho, fillDefaults: false },
     );
@@ -557,25 +567,26 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       );
     }
 
-    try {
-      await supabase
-        .from("sites")
-        .update(storeMediaColumns(stampedMedia))
-        .eq("id", existing.id);
-    } catch {
-      /* Optional columns until supabase_healthcheck.sql is applied. */
+    const mediaColumns = storeMediaColumns(stampedMedia);
+    const mediaWrite = await supabase
+      .from("sites")
+      .update(mediaColumns)
+      .eq("id", existing.id);
+    if (mediaWrite.error) {
+      const msg = String(mediaWrite.error.message || "").toLowerCase();
+      if (!msg.includes("column") && !msg.includes("schema cache")) {
+        console.error("store media columns", mediaWrite.error.message);
+      }
     }
 
     const site: SiteRecord = {
       ...(data as SiteRecord),
+      ...mediaColumns,
       imagens_urls: Array.isArray(data.imagens_urls) ? data.imagens_urls : [],
-      conteudo_json: withContentDefaults(
-        (data as SiteRecord).conteudo_json,
-        {
-          cidade: (data as SiteRecord).cidade,
-          estilo: (data as SiteRecord).estilo,
-        },
-      ),
+      conteudo_json: withContentDefaults(conteudo, {
+        cidade: (data as SiteRecord).cidade,
+        estilo: (data as SiteRecord).estilo,
+      }),
     };
 
     return NextResponse.json({

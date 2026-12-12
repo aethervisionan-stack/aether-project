@@ -505,6 +505,7 @@ export function CleanCreateWizard() {
         "";
       form.set("background_theme", bgThemeId);
       form.set("background_url", bgUrl);
+      if (studio) form.set("studio", "1");
       if (ref) form.set("afiliado_ref", ref);
       if (hasPartner) {
         form.set("setup_fee", String(activationPricing.setupFee));

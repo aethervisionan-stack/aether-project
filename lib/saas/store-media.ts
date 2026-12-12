@@ -46,6 +46,38 @@ function firstUrl(...values: unknown[]): string {
   return "";
 }
 
+function displayUrl(raw: unknown): string {
+  return String(raw || "").trim();
+}
+
+function isLivePreviewUrl(url: string): boolean {
+  return url.startsWith("blob:") || url.startsWith("data:");
+}
+
+function isMotionUrl(url: string): boolean {
+  return looksLikeVideoUrl(url) || looksLikeGifUrl(url);
+}
+
+/**
+ * The URL on background_url is the latest pick. A new video/GIF/blob replaces
+ * the stored loop. A different still clears it. An empty background keeps it.
+ */
+export function resolveChosenMotion(input: {
+  backgroundUrl?: string | null;
+  videoUrl?: string | null;
+  configVideoUrl?: string | null;
+}): string {
+  const background = displayUrl(input.backgroundUrl);
+  const explicit = displayUrl(input.videoUrl) || displayUrl(input.configVideoUrl);
+  if (isLivePreviewUrl(background) || isMotionUrl(background)) return background;
+  if (isLivePreviewUrl(explicit)) return explicit;
+  const stored = cleanUrl(explicit);
+  const savedBackground = cleanUrl(background);
+  if (stored && (!savedBackground || savedBackground === stored)) return stored;
+  if (savedBackground) return "";
+  return stored;
+}
+
 /**
  * Mirror the chosen 4K banner and live background into every field the
  * storefront reads. Niche defaults fill only empty slots, never a saved URL.
@@ -64,26 +96,13 @@ export function stampStoreMedia(
     raw?.hero_photo_url,
     fill ? media?.still4kUrl : "",
   );
-  const explicitVideo = firstUrl(
-    raw?.background_video_url,
-    raw?.config?.background_video_url,
-  );
+  const chosen = resolveChosenMotion({
+    backgroundUrl: raw?.background_url,
+    videoUrl: raw?.background_video_url,
+    configVideoUrl: raw?.config?.background_video_url,
+  });
+  const video = cleanUrl(chosen) || (fill ? cleanUrl(media?.backgroundMotionUrl) : "");
   const background = cleanUrl(raw?.background_url);
-  const motionFromBackground =
-    looksLikeVideoUrl(background) || looksLikeGifUrl(background)
-      ? background
-      : "";
-  // A new motion URL replaces the previous loop. A different still clears it.
-  // The same URL, or an empty background, keeps the video already stored.
-  const video = motionFromBackground
-    ? motionFromBackground
-    : explicitVideo && (!background || background === explicitVideo)
-      ? explicitVideo
-      : background
-        ? ""
-        : fill
-          ? cleanUrl(media?.backgroundMotionUrl)
-          : "";
   const poster = firstUrl(
     raw?.background_poster_url,
     raw?.poster_url,
@@ -154,14 +173,17 @@ export function readSavedBanner(
   site?: SiteMediaRow | SiteRecord | null,
 ): string {
   const row = site as SiteMediaRow | null | undefined;
+  const hero = displayUrl(content?.hero_photo_url);
+  const banner = displayUrl(content?.banner_url) || displayUrl(content?.cover_url);
+  if (isLivePreviewUrl(hero)) return hero;
+  if (isLivePreviewUrl(banner)) return banner;
   return firstUrl(
+    hero && !isLivePreviewUrl(hero) ? hero : "",
+    banner,
     row?.banner_url,
     row?.cover_url,
-    content?.banner_url,
-    content?.cover_url,
     content?.config?.banner_url,
     content?.config?.cover_url,
-    content?.hero_photo_url,
   );
 }
 
@@ -170,15 +192,17 @@ export function readSavedMotion(
   site?: SiteMediaRow | SiteRecord | null,
 ): { video: string; poster: string; banner: string } {
   const row = site as SiteMediaRow | null | undefined;
-  const background = cleanUrl(content?.background_url);
-  const video = firstUrl(
-    row?.background_video_url,
-    content?.background_video_url,
-    content?.config?.background_video_url,
-    looksLikeVideoUrl(background) || looksLikeGifUrl(background)
-      ? background
-      : "",
-  );
+  const fromContent = resolveChosenMotion({
+    backgroundUrl: content?.background_url,
+    videoUrl: content?.background_video_url,
+    configVideoUrl: content?.config?.background_video_url,
+  });
+  const contentChose =
+    Boolean(displayUrl(content?.background_url)) ||
+    Boolean(displayUrl(content?.background_video_url)) ||
+    Boolean(displayUrl(content?.config?.background_video_url)) ||
+    Boolean(displayUrl(content?.background_type));
+  const video = contentChose ? fromContent : firstUrl(row?.background_video_url, fromContent);
   const poster = firstUrl(
     row?.background_poster_url,
     content?.background_poster_url,

@@ -398,6 +398,29 @@ function arquiteturaFromEstilo(estilo: EstiloSite): ArquiteturaSite {
 }
 
 /** Fill missing AI fields so older previews still render. */
+function chosenMotionUrl(
+  row: {
+    background_url?: unknown;
+    background_video_url?: unknown;
+    config?: { background_video_url?: unknown };
+  } | null,
+): string {
+  const background = String(row?.background_url || "").trim();
+  const explicit = String(
+    row?.background_video_url || row?.config?.background_video_url || "",
+  ).trim();
+  const motion = (url: string) =>
+    /\.(mp4|webm|mov|gif)(\?|#|$)/i.test(url) ||
+    url.startsWith("blob:") ||
+    url.startsWith("data:");
+  if (motion(background)) return background;
+  if (explicit.startsWith("blob:") || explicit.startsWith("data:")) return explicit;
+  const stored = explicit.startsWith("blob:") || explicit.startsWith("data:") ? "" : explicit;
+  if (stored && (!background || background === stored)) return stored;
+  if (background) return "";
+  return stored;
+}
+
 export function withContentDefaults(
   raw: Partial<ConteudoSite> | null | undefined,
   fallbacks?: { cidade?: string; estilo?: EstiloSite },
@@ -1065,15 +1088,13 @@ export function withContentDefaults(
         background_url?: unknown;
         config?: { background_type?: unknown; background_video_url?: unknown };
       } | null;
-      const video = String(
-        row?.background_video_url || row?.config?.background_video_url || "",
-      ).trim();
-      const bg = String(row?.background_url || "").trim();
-      if (
-        (video && !video.startsWith("blob:")) ||
-        /\.(mp4|webm|mov|gif)(\?|#|$)/i.test(bg)
-      ) {
+      const video = chosenMotionUrl(row);
+      if (video) {
         return "video" as const;
+      }
+      const bg = String(row?.background_url || "").trim();
+      if (bg && !bg.startsWith("blob:") && !bg.startsWith("data:")) {
+        return "photo" as const;
       }
       const v = String(row?.background_type || row?.config?.background_type || "")
         .trim()
@@ -1081,20 +1102,13 @@ export function withContentDefaults(
       if (v === "video" || v === "photo" || v === "animated") return v;
       return "" as const;
     })(),
-    background_video_url: (() => {
-      const row = raw as {
+    background_video_url: chosenMotionUrl(
+      raw as {
         background_video_url?: unknown;
         background_url?: unknown;
         config?: { background_video_url?: unknown };
-      } | null;
-      const explicit = String(
-        row?.background_video_url || row?.config?.background_video_url || "",
-      ).trim();
-      if (explicit && !explicit.startsWith("blob:")) return explicit;
-      const bg = String(row?.background_url || "").trim();
-      if (/\.(mp4|webm|mov|gif)(\?|#|$)/i.test(bg)) return bg;
-      return "";
-    })(),
+      } | null,
+    ),
     poster_url: String(
       (raw as { poster_url?: unknown; posterUrl?: unknown } | null | undefined)
         ?.poster_url ||
@@ -1175,13 +1189,7 @@ export function withContentDefaults(
           row?.config?.banner_url ||
           "",
       ).trim();
-      const explicitVideo = String(
-        row?.background_video_url || row?.config?.background_video_url || "",
-      ).trim();
-      const bg = String(row?.background_url || "").trim();
-      const video =
-        (explicitVideo && !explicitVideo.startsWith("blob:") && explicitVideo) ||
-        (/\.(mp4|webm|mov|gif)(\?|#|$)/i.test(bg) ? bg : "");
+      const video = chosenMotionUrl(row);
       const poster = String(
         row?.background_poster_url ||
           row?.poster_url ||
@@ -1193,11 +1201,14 @@ export function withContentDefaults(
       )
         .trim()
         .toLowerCase();
+      const bg = String(row?.background_url || "").trim();
       const background_type: "" | "video" | "photo" | "animated" = video
         ? "video"
-        : typed === "photo" || typed === "animated" || typed === "video"
-          ? (typed as "photo" | "animated" | "video")
-          : "";
+        : bg
+          ? "photo"
+          : typed === "photo" || typed === "animated"
+            ? (typed as "photo" | "animated")
+            : "";
       return {
         banner_url: banner,
         cover_url: banner,

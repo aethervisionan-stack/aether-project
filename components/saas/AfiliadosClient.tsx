@@ -5730,7 +5730,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               </section>
             ) : null}
 
-            {dashTab === "kit" ? <KitCriativosParceiros /> : null}
+            {dashTab === "kit" ? (
+              <KitCriativosParceiros
+                referralLink={referralLink}
+                codigo={payload?.afiliado?.codigo || ""}
+              />
+            ) : null}
 
             {dashTab === "treinamento" ? (
               <section className="space-y-6">

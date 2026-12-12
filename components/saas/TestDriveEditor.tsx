@@ -63,7 +63,11 @@ import {
   normalizeFonteTitulo,
   type FonteTituloId,
 } from "@/lib/saas/studio-fonts";
-import { stampStoreMedia } from "@/lib/saas/store-media";
+import {
+  looksLikeGifUrl,
+  looksLikeVideoUrl,
+  stampStoreMedia,
+} from "@/lib/saas/store-media";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -371,10 +375,38 @@ export function TestDriveEditor({
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  function motionPatch(themeId: string, url: string, wash?: string): Partial<ConteudoSite> {
+    const raw = String(url || "").trim();
+    const theme = getBackgroundTheme(themeId);
+    const motion =
+      looksLikeVideoUrl(raw) ||
+      looksLikeGifUrl(raw) ||
+      raw.startsWith("blob:") ||
+      raw.startsWith("data:") ||
+      themeId === "custom_gif" ||
+      themeId === "custom_gif_video" ||
+      theme.kind === "video";
+    const poster = String(theme.imageUrl || "").trim();
+    return {
+      background_theme: themeId,
+      background_url: raw,
+      background_video_url: motion ? raw : "",
+      background_type: motion ? "video" : raw ? "photo" : "",
+      background_poster_url: motion ? poster : "",
+      poster_url: motion ? poster : "",
+      corFundo: wash || theme.wash,
+    };
+  }
+
   function buildContentPatch(
     partial?: Partial<ConteudoSite>,
   ): Partial<ConteudoSite> {
     const theme = getBackgroundTheme(backgroundTheme);
+    const resolvedBg =
+      backgroundUrl ||
+      (theme.kind === "video" ? theme.videoUrl || "" : "") ||
+      (theme.kind === "photo" ? theme.imageUrl || "" : "");
+    const banner = bannerPreview || content.hero_photo_url;
     const base: Partial<ConteudoSite> = {
       headline: nome,
       subheadline: slogan,
@@ -393,15 +425,12 @@ export function TestDriveEditor({
       corPrimaria: brandColor,
       paletaPreset: paleta,
       // Allow blob: URLs for instant live preview in prévias/demos; save uploads to storage on persist.
-      hero_photo_url: bannerPreview || content.hero_photo_url,
+      hero_photo_url: banner,
+      banner_url: banner,
+      cover_url: banner,
       hero_video_url: heroVideoUrl.trim(),
-      background_theme: backgroundTheme,
-      background_url:
-        backgroundUrl ||
-        (theme.kind === "video" ? theme.videoUrl || "" : "") ||
-        (theme.kind === "photo" ? theme.imageUrl || "" : ""),
+      ...motionPatch(backgroundTheme, resolvedBg, theme.wash),
       texto_nitidez: textoNitidez,
-      corFundo: theme.wash,
       catalogo: draftsToCatalog(items),
       categoriasOrdem,
       ...partial,
@@ -441,9 +470,13 @@ export function TestDriveEditor({
       content: {
         ...buildContentPatch({
           hero_photo_url: next,
+          banner_url: next,
+          cover_url: next,
           hero_video_url: "",
         }),
         hero_photo_url: next,
+        banner_url: next,
+        cover_url: next,
         hero_video_url: "",
       },
     });
@@ -492,17 +525,12 @@ export function TestDriveEditor({
     setBackgroundUrl(nextUrl);
     setBackgroundFile(null);
     if (liveTimer.current) window.clearTimeout(liveTimer.current);
+    const media = motionPatch(theme.id, nextUrl, theme.wash);
     onLiveChange?.({
       site: { nome_empresa: nome, whatsapp, cidade },
       content: {
-        ...buildContentPatch({
-          background_theme: theme.id,
-          background_url: nextUrl,
-          corFundo: theme.wash,
-        }),
-        background_theme: theme.id,
-        background_url: nextUrl,
-        corFundo: theme.wash,
+        ...buildContentPatch(media),
+        ...media,
       },
     });
   }
@@ -512,10 +540,11 @@ export function TestDriveEditor({
     setBackgroundTheme("custom_upload");
     setBackgroundUrl(objectUrl);
     if (liveTimer.current) window.clearTimeout(liveTimer.current);
+    const media = motionPatch("custom_upload", objectUrl);
     onLiveChange?.({
       content: {
-        background_theme: "custom_upload",
-        background_url: objectUrl,
+        ...buildContentPatch(media),
+        ...media,
       },
     });
   }
@@ -528,10 +557,11 @@ export function TestDriveEditor({
     setBackgroundTheme(themeId);
     setBackgroundUrl(objectUrl);
     if (liveTimer.current) window.clearTimeout(liveTimer.current);
+    const media = motionPatch(themeId, objectUrl);
     onLiveChange?.({
       content: {
-        background_theme: themeId,
-        background_url: objectUrl,
+        ...buildContentPatch(media),
+        ...media,
       },
     });
   }
@@ -834,9 +864,17 @@ export function TestDriveEditor({
         hero_photo_url: bannerPreview.startsWith("blob:")
           ? content.hero_photo_url
           : bannerPreview,
+        banner_url: bannerPreview.startsWith("blob:")
+          ? content.banner_url
+          : bannerPreview,
+        cover_url: bannerPreview.startsWith("blob:")
+          ? content.cover_url
+          : bannerPreview,
         hero_video_url: heroVideoUrl.trim(),
-        background_theme: backgroundTheme,
-        background_url: resolvedBgUrl,
+        ...motionPatch(
+          backgroundTheme,
+          backgroundFile ? "" : resolvedBgUrl,
+        ),
         texto_nitidez: textoNitidez,
         previa_slug: content.previa_slug || routeSlug,
         is_previa: true,
@@ -887,6 +925,24 @@ export function TestDriveEditor({
           data.error || "Não foi possível salvar. Tente de novo.",
         );
       }
+      const saved = data.site.conteudo_json;
+      if (saved) {
+        const nextBanner = String(saved.banner_url || saved.hero_photo_url || "").trim();
+        const nextBg = String(saved.background_url || saved.background_video_url || "").trim();
+        if (nextBanner) setBannerPreview(nextBanner);
+        if (saved.background_theme) setBackgroundTheme(saved.background_theme);
+        if (nextBg) setBackgroundUrl(nextBg);
+        onLiveChange?.({
+          site: {
+            nome_empresa: data.site.nome_empresa,
+            whatsapp: data.site.whatsapp,
+            cidade: data.site.cidade,
+          },
+          content: saved,
+        });
+      }
+      setBackgroundFile(null);
+      setBannerFile(null);
       onSaved(data.site);
       setToast(data.toast || "✓ Todas as alterações foram salvas");
       if (!opts?.keepOpen) onOpenChange(false);

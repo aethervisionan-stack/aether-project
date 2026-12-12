@@ -52,9 +52,12 @@ import {
   resolvePreviaDemoMedia,
 } from "@/lib/saas/previa-demo-media";
 import {
+  looksLikeGifUrl,
+  looksLikeVideoUrl,
   stampStoreMedia,
   storeMediaColumns,
 } from "@/lib/saas/store-media";
+import { officialNicheLiveBackground } from "@/lib/store-backgrounds";
 import { makePreviaSlug, STATUS_PREVIA } from "@/lib/saas/previas";
 import { isStorefrontSlugAvailable } from "@/lib/saas/store-seo";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
@@ -697,16 +700,38 @@ export async function POST(request: Request) {
         (formBgUrl && !formBgUrl.startsWith("blob:") ? formBgUrl : "") ||
         String(conteudo.background_url || "").trim() ||
         demoMedia.backgroundMotionUrl;
+      const studioCreate = String(form.get("studio") || "") === "1";
+      const official = officialNicheLiveBackground(nichoKey || nichoHint);
+      const formMotion =
+        looksLikeVideoUrl(resolvedBgUrl) || looksLikeGifUrl(resolvedBgUrl);
+      const motionUrl = studioCreate
+        ? official.background_video_url || resolvedBgUrl
+        : formMotion
+          ? resolvedBgUrl
+          : "";
+      const poster =
+        official.posterUrl || demoMedia.backgroundPosterUrl || demoMedia.still4kUrl;
+      const banner =
+        String(conteudo.hero_photo_url || "").trim() || demoMedia.still4kUrl;
 
       conteudo = {
         ...conteudo,
         nicho: nichoKey || conteudo.nicho || "hamburgueria",
         tipoSite: "completo" as const,
-        background_theme: resolvedBgTheme,
-        background_url: resolvedBgUrl,
-        hero_photo_url:
-          String(conteudo.hero_photo_url || "").trim() ||
-          demoMedia.still4kUrl,
+        background_theme: studioCreate
+          ? official.themeId || resolvedBgTheme
+          : resolvedBgTheme,
+        background_url: studioCreate ? motionUrl : resolvedBgUrl,
+        background_video_url: motionUrl,
+        background_type: (motionUrl ? "video" : resolvedBgUrl ? "photo" : "") as
+          | ""
+          | "video"
+          | "photo",
+        background_poster_url: poster,
+        poster_url: poster,
+        banner_url: banner,
+        cover_url: banner,
+        hero_photo_url: banner,
         catalogo: catalogWithPhotos,
         // Match prévia shell (not the old short iFood banner path).
         layout_tipo:
@@ -889,13 +914,15 @@ export async function POST(request: Request) {
         nicho: conteudoOwned.nicho,
         fillDefaults: false,
       });
-      try {
-        await supabase
-          .from("sites")
-          .update(storeMediaColumns(media))
-          .eq("id", data.id);
-      } catch {
-        /* Columns are optional until supabase_healthcheck.sql is applied. */
+      const mediaWrite = await supabase
+        .from("sites")
+        .update(storeMediaColumns(media))
+        .eq("id", data.id);
+      if (mediaWrite.error) {
+        const msg = String(mediaWrite.error.message || "").toLowerCase();
+        if (!msg.includes("column") && !msg.includes("schema cache")) {
+          console.error("store media columns", mediaWrite.error.message);
+        }
       }
     }
 
