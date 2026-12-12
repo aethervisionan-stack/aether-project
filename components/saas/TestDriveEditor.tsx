@@ -66,6 +66,7 @@ import {
 import {
   looksLikeGifUrl,
   looksLikeVideoUrl,
+  readSavedMotion,
   stampStoreMedia,
 } from "@/lib/saas/store-media";
 import {
@@ -262,9 +263,10 @@ export function TestDriveEditor({
   const [backgroundTheme, setBackgroundTheme] = useState(
     content.background_theme || "classic_light",
   );
-  const [backgroundUrl, setBackgroundUrl] = useState(
-    content.background_url || "",
-  );
+  const [backgroundUrl, setBackgroundUrl] = useState(() => {
+    const saved = readSavedMotion(content, site);
+    return saved.video || content.background_url || "";
+  });
   const [textoNitidez, setTextoNitidez] = useState<TextoNitidez>(() =>
     normalizeTextoNitidez(content.texto_nitidez),
   );
@@ -298,6 +300,7 @@ export function TestDriveEditor({
   const iaAbortRef = useRef<AbortController | null>(null);
   const liveTimer = useRef<number | null>(null);
   const hydrateKey = useRef("");
+  const motionSaveSeq = useRef(0);
 
   const bannerSuggestions = useMemo(() => {
     const pack = getNichePhotoPack(nicho);
@@ -352,7 +355,10 @@ export function TestDriveEditor({
     );
     setHeroVideoUrl(content.hero_video_url || "");
     setBackgroundTheme(content.background_theme || "classic_light");
-    setBackgroundUrl(content.background_url || "");
+    setBackgroundUrl(() => {
+      const saved = readSavedMotion(content, site);
+      return saved.video || content.background_url || "";
+    });
     setTextoNitidez(normalizeTextoNitidez(content.texto_nitidez));
     setLogoFile(null);
     setBannerFile(null);
@@ -396,6 +402,80 @@ export function TestDriveEditor({
       poster_url: motion ? poster : "",
       corFundo: wash || theme.wash,
     };
+  }
+
+  async function persistBackground(
+    themeId: string,
+    url: string,
+    file: File | null,
+  ) {
+    const raw = String(url || "").trim();
+    const media = motionPatch(themeId, raw);
+    setBackgroundTheme(themeId);
+    setBackgroundUrl(raw);
+    setBackgroundFile(file);
+    if (liveTimer.current) window.clearTimeout(liveTimer.current);
+    onLiveChange?.({
+      site: { nome_empresa: nome, whatsapp, cidade },
+      content: {
+        ...buildContentPatch(media),
+        ...media,
+      },
+    });
+
+    const seq = ++motionSaveSeq.current;
+    const form = new FormData();
+    form.set(
+      "conteudo_json",
+      JSON.stringify(
+        file
+          ? {
+              background_theme: themeId,
+              background_type: media.background_type,
+              background_poster_url: media.background_poster_url,
+              poster_url: media.poster_url,
+            }
+          : media,
+      ),
+    );
+    if (file) form.append("background", file);
+    try {
+      const res = await fetch(`/api/previa/${encodeURIComponent(routeSlug)}`, {
+        method: "PATCH",
+        body: form,
+      });
+      const data = (await res.json()) as {
+        site?: SiteRecord;
+        error?: string;
+      };
+      if (seq !== motionSaveSeq.current) return;
+      if (!res.ok || !data.site) {
+        setError(data.error || "Não foi possível fixar o fundo 4K.");
+        return;
+      }
+      const saved = data.site.conteudo_json;
+      const nextBg = String(
+        saved?.background_video_url || saved?.background_url || "",
+      ).trim();
+      if (saved?.background_theme) setBackgroundTheme(saved.background_theme);
+      if (nextBg) setBackgroundUrl(nextBg);
+      setBackgroundFile(null);
+      onLiveChange?.({
+        site: {
+          nome_empresa: data.site.nome_empresa,
+          whatsapp: data.site.whatsapp,
+          cidade: data.site.cidade,
+        },
+        content: saved,
+      });
+      onSaved(data.site);
+      setToast("✓ Fundo 4K fixado na loja");
+    } catch (err) {
+      if (seq !== motionSaveSeq.current) return;
+      setError(
+        err instanceof Error ? err.message : "Não foi possível fixar o fundo 4K.",
+      );
+    }
   }
 
   function buildContentPatch(
@@ -521,49 +601,18 @@ export function TestDriveEditor({
           : "";
     // Set state then emit with explicit patch so live preview does not keep
     // the previous motion URL via stale closures / demo fallbacks.
-    setBackgroundTheme(theme.id);
-    setBackgroundUrl(nextUrl);
-    setBackgroundFile(null);
-    if (liveTimer.current) window.clearTimeout(liveTimer.current);
-    const media = motionPatch(theme.id, nextUrl, theme.wash);
-    onLiveChange?.({
-      site: { nome_empresa: nome, whatsapp, cidade },
-      content: {
-        ...buildContentPatch(media),
-        ...media,
-      },
-    });
+    void persistBackground(theme.id, nextUrl, null);
   }
 
   function applyCustomBackground(file: File, objectUrl: string) {
-    setBackgroundFile(file);
-    setBackgroundTheme("custom_upload");
-    setBackgroundUrl(objectUrl);
-    if (liveTimer.current) window.clearTimeout(liveTimer.current);
-    const media = motionPatch("custom_upload", objectUrl);
-    onLiveChange?.({
-      content: {
-        ...buildContentPatch(media),
-        ...media,
-      },
-    });
+    void persistBackground("custom_upload", objectUrl, file);
   }
 
   function applyCustomGif(file: File, objectUrl: string) {
     const isVideo =
       file.type.startsWith("video/") || /\.mp4$/i.test(file.name);
     const themeId = isVideo ? "custom_gif_video" : "custom_gif";
-    setBackgroundFile(file);
-    setBackgroundTheme(themeId);
-    setBackgroundUrl(objectUrl);
-    if (liveTimer.current) window.clearTimeout(liveTimer.current);
-    const media = motionPatch(themeId, objectUrl);
-    onLiveChange?.({
-      content: {
-        ...buildContentPatch(media),
-        ...media,
-      },
-    });
+    void persistBackground(themeId, objectUrl, file);
   }
 
   function applyIaSuggestion(

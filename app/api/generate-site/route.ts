@@ -701,14 +701,22 @@ export async function POST(request: Request) {
         String(conteudo.background_url || "").trim() ||
         demoMedia.backgroundMotionUrl;
       const studioCreate = String(form.get("studio") || "") === "1";
-      const official = officialNicheLiveBackground(nichoKey || nichoHint);
+      const formVideo = String(form.get("background_video_url") || "").trim();
+      const nicheForMotion = nichoKey || nichoHint || "hamburgueria";
+      const picked = officialNicheLiveBackground(nicheForMotion);
+      const official = picked.background_video_url
+        ? picked
+        : officialNicheLiveBackground("hamburgueria");
       const formMotion =
-        looksLikeVideoUrl(resolvedBgUrl) || looksLikeGifUrl(resolvedBgUrl);
-      const motionUrl = studioCreate
-        ? official.background_video_url || resolvedBgUrl
-        : formMotion
+        (looksLikeVideoUrl(formVideo) || looksLikeGifUrl(formVideo)
+          ? formVideo
+          : "") ||
+        (looksLikeVideoUrl(resolvedBgUrl) || looksLikeGifUrl(resolvedBgUrl)
           ? resolvedBgUrl
-          : "";
+          : "");
+      const motionUrl = studioCreate
+        ? formMotion || official.background_video_url
+        : formMotion;
       const poster =
         official.posterUrl || demoMedia.backgroundPosterUrl || demoMedia.still4kUrl;
       const banner =

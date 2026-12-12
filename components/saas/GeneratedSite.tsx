@@ -6,6 +6,7 @@ import { EditorialLuxoLayout } from "@/components/saas/layouts/EditorialLuxo";
 import { ImpactoLocalLayout } from "@/components/saas/layouts/ImpactoLocal";
 import { TechConversaoLayout } from "@/components/saas/layouts/TechConversao";
 import { StorePageBackground } from "@/components/saas/storefront";
+import { getBackgroundTheme } from "@/lib/saas/background-themes";
 import { TransactionPanel } from "@/components/saas/TransactionPanel";
 import { themeForStorefront } from "@/lib/saas/commerce";
 import {
@@ -102,7 +103,13 @@ export function GeneratedSite({
         {/* Same motion / photo plate as landing /demo and /previa */}
         <StorePageBackground
           themeId={content.background_theme}
-          backgroundUrl={savedMotion.video || content.background_url}
+          backgroundUrl={
+            savedMotion.video ||
+            content.background_url ||
+            (getBackgroundTheme(content.background_theme).kind === "video"
+              ? getBackgroundTheme(content.background_theme).videoUrl || ""
+              : "")
+          }
           posterUrl={savedMotion.poster || content.poster_url}
           accent={content.corPrimaria}
         />

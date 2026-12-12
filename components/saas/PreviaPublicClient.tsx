@@ -377,8 +377,11 @@ export function PreviaPublicClient({
     (bgTheme.kind === "video" && bgTheme.videoUrl) ||
     (bgTheme.kind === "photo" && bgTheme.imageUrl) ||
     "";
+  const themeVideo =
+    bgTheme.kind === "video" ? String(bgTheme.videoUrl || "").trim() : "";
   const bgUrl =
     storedBgUrl ||
+    themeVideo ||
     String(themeBuiltinUrl || "").trim() ||
     (!hasExplicitTheme ? demoMedia.backgroundMotionUrl : "");
   const cardClass = storefrontCardClass(bgTheme);

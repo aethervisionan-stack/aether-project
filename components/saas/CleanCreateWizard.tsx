@@ -37,6 +37,7 @@ import {
   type CardapioImportado,
 } from "@/lib/saas/cardapio-importado";
 import { resolvePreviaDemoMedia } from "@/lib/saas/previa-demo-media";
+import { officialNicheLiveBackground } from "@/lib/store-backgrounds";
 import {
   formatCidadeUf,
   lookupViaCep,
@@ -503,9 +504,26 @@ export function CleanCreateWizard() {
         (bgTheme.kind === "photo" ? bgTheme.imageUrl || "" : "") ||
         media.backgroundMotionUrl ||
         "";
-      form.set("background_theme", bgThemeId);
-      form.set("background_url", bgUrl);
-      if (studio) form.set("studio", "1");
+      if (studio) {
+        const official = officialNicheLiveBackground(nicho);
+        const motion =
+          official.background_video_url || media.backgroundMotionUrl || "";
+        form.set(
+          "background_theme",
+          official.themeId || media.backgroundTheme || bgThemeId,
+        );
+        form.set("background_url", motion);
+        form.set("background_video_url", motion);
+        form.set("background_type", motion ? "video" : "");
+        form.set(
+          "background_poster_url",
+          official.posterUrl || media.backgroundPosterUrl || "",
+        );
+        form.set("studio", "1");
+      } else {
+        form.set("background_theme", bgThemeId);
+        form.set("background_url", bgUrl);
+      }
       if (ref) form.set("afiliado_ref", ref);
       if (hasPartner) {
         form.set("setup_fee", String(activationPricing.setupFee));
@@ -601,7 +619,7 @@ export function CleanCreateWizard() {
     studioLaunch.current = true;
     void generate({ studio: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialModo]);
 
   const progressPct = (draft.step / 3) * 100;
 

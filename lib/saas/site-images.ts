@@ -154,6 +154,16 @@ export async function resolveImageUrl(options: {
     }
   }
 
+  const motionUpload =
+    contentType.startsWith("video/") ||
+    contentType === "image/gif" ||
+    /\.(mp4|webm|mov|gif)(\?|#|$)/i.test(path);
+  if (motionUpload) {
+    throw new Error(
+      "Não foi possível guardar o GIF/vídeo de fundo. Tente de novo.",
+    );
+  }
+
   const url = await bufferToOptimizedDataUrl(buffer, contentType);
   return { url, via: "data-url" };
 }

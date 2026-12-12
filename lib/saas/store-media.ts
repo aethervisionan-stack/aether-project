@@ -66,15 +66,36 @@ export function resolveChosenMotion(input: {
   backgroundUrl?: string | null;
   videoUrl?: string | null;
   configVideoUrl?: string | null;
+  backgroundType?: string | null;
 }): string {
   const background = displayUrl(input.backgroundUrl);
   const explicit = displayUrl(input.videoUrl) || displayUrl(input.configVideoUrl);
+  const type = String(input.backgroundType || "").trim().toLowerCase();
   if (isLivePreviewUrl(background) || isMotionUrl(background)) return background;
-  if (isLivePreviewUrl(explicit)) return explicit;
+  if (isLivePreviewUrl(explicit) || isMotionUrl(explicit)) {
+    // A photo plate is a still on purpose. A poster next to a saved loop is not.
+    if (
+      type === "photo" &&
+      background &&
+      !isMotionUrl(background) &&
+      !isLivePreviewUrl(background)
+    ) {
+      return "";
+    }
+    return explicit;
+  }
   const stored = cleanUrl(explicit);
   const savedBackground = cleanUrl(background);
-  if (stored && (!savedBackground || savedBackground === stored)) return stored;
-  if (savedBackground) return "";
+  if (
+    stored &&
+    (!savedBackground ||
+      savedBackground === stored ||
+      type === "video" ||
+      type === "animated")
+  ) {
+    return stored;
+  }
+  if (type === "photo" && savedBackground) return "";
   return stored;
 }
 
@@ -100,6 +121,7 @@ export function stampStoreMedia(
     backgroundUrl: raw?.background_url,
     videoUrl: raw?.background_video_url,
     configVideoUrl: raw?.config?.background_video_url,
+    backgroundType: raw?.background_type || raw?.config?.background_type,
   });
   const video = cleanUrl(chosen) || (fill ? cleanUrl(media?.backgroundMotionUrl) : "");
   const background = cleanUrl(raw?.background_url);
@@ -196,6 +218,7 @@ export function readSavedMotion(
     backgroundUrl: content?.background_url,
     videoUrl: content?.background_video_url,
     configVideoUrl: content?.config?.background_video_url,
+    backgroundType: content?.background_type || content?.config?.background_type,
   });
   const contentChose =
     Boolean(displayUrl(content?.background_url)) ||

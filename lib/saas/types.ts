@@ -402,22 +402,35 @@ function chosenMotionUrl(
   row: {
     background_url?: unknown;
     background_video_url?: unknown;
-    config?: { background_video_url?: unknown };
+    background_type?: unknown;
+    config?: { background_video_url?: unknown; background_type?: unknown };
   } | null,
 ): string {
   const background = String(row?.background_url || "").trim();
   const explicit = String(
     row?.background_video_url || row?.config?.background_video_url || "",
   ).trim();
+  const type = String(row?.background_type || row?.config?.background_type || "")
+    .trim()
+    .toLowerCase();
   const motion = (url: string) =>
     /\.(mp4|webm|mov|gif)(\?|#|$)/i.test(url) ||
     url.startsWith("blob:") ||
     url.startsWith("data:");
   if (motion(background)) return background;
-  if (explicit.startsWith("blob:") || explicit.startsWith("data:")) return explicit;
-  const stored = explicit.startsWith("blob:") || explicit.startsWith("data:") ? "" : explicit;
-  if (stored && (!background || background === stored)) return stored;
-  if (background) return "";
+  if (motion(explicit)) {
+    if (type === "photo" && background && !motion(background)) return "";
+    return explicit;
+  }
+  const stored =
+    explicit.startsWith("blob:") || explicit.startsWith("data:") ? "" : explicit;
+  if (
+    stored &&
+    (!background || background === stored || type === "video" || type === "animated")
+  ) {
+    return stored;
+  }
+  if (type === "photo" && background) return "";
   return stored;
 }
 
