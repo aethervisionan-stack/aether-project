@@ -884,6 +884,11 @@ export function AfiliadosClient() {
   }, []);
 
   useEffect(() => {
+    const flag = new URLSearchParams(window.location.search).get("creditos_ok");
+    if (flag === "1") setDashTab("kit");
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
     // Local UI audit only: /parceiros?auditShell=1 (never in production builds).
     if (

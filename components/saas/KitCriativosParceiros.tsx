@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CriativosOficiaisStudio } from "@/components/saas/CriativosOficiaisStudio";
 import {
   BARBER_4K,
   BURGER_4K,
@@ -282,6 +283,7 @@ export function KitCriativosParceiros({
 
   return (
     <section className="space-y-10">
+      <CriativosOficiaisStudio referralLink={referralLink} />
       <div className="rounded-[28px] bg-zinc-950 px-6 py-8 text-white sm:px-10">
         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300">
           Kit de vídeos e criativos

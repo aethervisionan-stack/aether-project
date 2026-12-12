@@ -30,6 +30,7 @@ import {
   markSiteOrderPaid,
   patchSiteOrder,
 } from "@/lib/saas/site-orders";
+import { creditCheckoutSession } from "@/lib/saas/criativos-stripe";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { withContentDefaults } from "@/lib/saas/types";
 import { triggerUberDirectDispatch } from "@/lib/saas/uber-direct-dispatch";
@@ -247,6 +248,22 @@ export async function POST(request: Request) {
           });
         }
 
+        if (tipo === "creditos_criativos") {
+          const credited = await creditCheckoutSession(session);
+          if (!credited.ok) {
+            return NextResponse.json(
+              { received: true, tipo: "creditos_criativos", error: credited.error },
+              { status: credited.status },
+            );
+          }
+          return NextResponse.json({
+            received: true,
+            tipo: "creditos_criativos",
+            credited: credited.wallet.credited,
+            creditosPagos: credited.wallet.creditosPagos,
+          });
+        }
+
         const siteId = metaSiteId(session);
         if (!siteId) break;
         const afiliado_ref = String(
@@ -295,6 +312,14 @@ export async function POST(request: Request) {
         const session = event.data.object as Stripe.Checkout.Session;
         if (String(session.metadata?.tipo || "").trim() === "pedido_loja") {
           return handlePedidoLojaPaid(request, session);
+        }
+        if (String(session.metadata?.tipo || "").trim() === "creditos_criativos") {
+          const credited = await creditCheckoutSession(session);
+          return NextResponse.json({
+            received: true,
+            tipo: "creditos_criativos",
+            ok: credited.ok,
+          });
         }
         return NextResponse.json({ received: true, ignored: event.type });
       }
