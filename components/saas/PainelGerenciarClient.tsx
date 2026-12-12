@@ -1,22 +1,14 @@
 ﻿"use client";
 
 import {
-  BarChart3,
-  Bell,
   CalendarClock,
   Check,
-  Clock3,
   Copy,
   ExternalLink,
   Loader2,
   LogOut,
-  MapPin,
   MessageCircle,
-  Palette,
-  Settings,
   ShieldAlert,
-  ShoppingBag,
-  UtensilsCrossed,
   Volume2,
   WalletCards,
 } from "lucide-react";
@@ -30,6 +22,7 @@ import {
 } from "@/components/MerchantVoiceAssistant";
 import { GerenteVozGuide } from "@/components/saas/GerenteVozGuide";
 import { DesempenhoFaturamento } from "@/components/saas/DesempenhoFaturamento";
+import { EconomiaAppsSimulator } from "@/components/saas/EconomiaAppsSimulator";
 import { RolloverHourField } from "@/components/saas/RolloverHourField";
 import { reconcileOpenSessions } from "@/lib/saas/store-performance";
 import { unlockBrowserAudio } from "@/lib/voice-announcer";
@@ -102,18 +95,18 @@ const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
 const PIX_ATIVO_STATUS =
   "Recebimento via Pix Ativo (0% de comissão) — QR Code BR Code e “Copiar Código Pix” prontos no checkout da loja.";
 
-type PainelDashTab = "operacao" | "desempenho" | "loja" | "config";
+type PainelDashTab = "operacao" | "desempenho" | "edicao" | "migracao" | "config";
 
 const PAINEL_TABS: {
   id: PainelDashTab;
   label: string;
   short: string;
-  icon: typeof Bell;
 }[] = [
-  { id: "operacao", label: "Ao Vivo", short: "Ao Vivo", icon: Bell },
-  { id: "desempenho", label: "Métricas", short: "Métricas", icon: BarChart3 },
-  { id: "loja", label: "Loja & Cardápio", short: "Loja", icon: UtensilsCrossed },
-  { id: "config", label: "Configurações", short: "Ajustes", icon: Settings },
+  { id: "operacao", label: "🔔 Ao Vivo", short: "Ao Vivo" },
+  { id: "desempenho", label: "📅 Métricas", short: "Métricas" },
+  { id: "edicao", label: "🎨 Edição do Site", short: "Edição" },
+  { id: "migracao", label: "🚀 Plano Migração", short: "Migração" },
+  { id: "config", label: "⚙️ Configurações", short: "Ajustes" },
 ];
 
 type PainelAppointment = {
@@ -128,48 +121,6 @@ type PainelAppointment = {
   services: { nome: string; qty: number }[];
   createdAt: string;
 };
-
-type ActionTile = {
-  id: string;
-  title: string;
-  desc: string;
-  tab: EditStudioTab;
-  icon: typeof ShoppingBag;
-  ajuda?: string;
-};
-
-const ACTION_TILES: ActionTile[] = [
-  {
-    id: "catalogo",
-    title: "Edição Completa · Cardápio",
-    desc: "Itens, preços, categorias e escada −17/−10/−5%",
-    tab: "catalogo",
-    icon: ShoppingBag,
-  },
-  {
-    id: "identidade",
-    title: "Edição Completa · Visual",
-    desc: "Logo, fotos, banner e paleta",
-    tab: "visual",
-    icon: Palette,
-    ajuda: AJUDA.paletaConversao,
-  },
-  {
-    id: "pix",
-    title: "Conexão Bancária & Pix",
-    desc: "Stripe Connect, Pix e cartão",
-    tab: "textos",
-    icon: WalletCards,
-    ajuda: AJUDA.chavePixCarteira,
-  },
-  {
-    id: "local",
-    title: "Local & Horários",
-    desc: "Endereço e funcionamento",
-    tab: "textos",
-    icon: MapPin,
-  },
-];
 
 function formatDateBR(iso: string | undefined): string {
   if (!iso) return "—";
@@ -355,13 +306,8 @@ function StripeConnectMandatoryBanner({
       aria-live="polite"
       className="mb-6 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-zinc-950 shadow-[0_10px_30px_-18px_rgba(180,83,9,0.55)] sm:p-5"
     >
-      <p className="inline-flex items-center gap-2 rounded-full border border-amber-600/40 bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-amber-950">
-        <ShieldAlert className="size-3.5 shrink-0" strokeWidth={2} aria-hidden />
-        ⚠️ AÇÃO OBRIGATÓRIA PARA RECEBER VENDAS
-      </p>
-      <h2 className="mt-3 text-[1.05rem] font-semibold tracking-tight text-zinc-950 sm:text-[1.2rem]">
-        Conecte sua conta bancária via Stripe para receber o dinheiro
-        automaticamente
+      <h2 className="text-[1.05rem] font-semibold tracking-tight text-zinc-950 sm:text-[1.15rem]">
+        ⚠️ Ação Obrigatória: Conexão Bancária via Stripe Connect
       </h2>
       <p className="mt-2 text-[13px] font-medium leading-relaxed text-zinc-900 sm:text-[14px]">
         {alreadyLinked
@@ -487,7 +433,7 @@ export function PainelGerenciarClient() {
       tab === "fotos"
     ) {
       setStudioTab(tab);
-      setDrawerOpen(true);
+      setDashTab("edicao");
     }
   }, [search]);
 
@@ -850,9 +796,22 @@ export function PainelGerenciarClient() {
     }
   }
 
-  function openStudio(tab: EditStudioTab) {
-    setStudioTab(tab);
-    if (dashTab !== "loja") setDrawerOpen(true);
+  function applyStripeLink(accountId: string, enabled: boolean) {
+    setSite((prev) => {
+      if (!prev) return prev;
+      const nextContent = withContentDefaults(
+        {
+          ...prev.conteudo_json,
+          stripe_account_id: accountId,
+          stripe_connect_enabled: enabled,
+          asaas_wallet_id: "",
+        },
+        { cidade: prev.cidade, estilo: prev.estilo },
+      );
+      const next = { ...prev, conteudo_json: nextContent };
+      setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
+      return next;
+    });
   }
 
   function applyStudioContent(
@@ -1284,20 +1243,18 @@ export function PainelGerenciarClient() {
             </p>
             <nav className="flex flex-1 flex-col gap-1" aria-label="Menu do painel">
               {PAINEL_TABS.map((t) => {
-                const Icon = t.icon;
                 const active = dashTab === t.id;
                 return (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setDashTab(t.id)}
-                    className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition ${
+                    className={`inline-flex items-center rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition ${
                       active
                         ? "bg-zinc-950 text-white"
-                        : "text-zinc-700 hover:bg-zinc-100"
+                        : "text-zinc-950 hover:bg-zinc-100"
                     }`}
                   >
-                    <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
                     <span className="leading-snug">{t.label}</span>
                   </button>
                 );
@@ -1398,12 +1355,6 @@ export function PainelGerenciarClient() {
               </div>
             )}
 
-            {isLoja && content?.stripe_connect_enabled ? (
-              <p className="mb-4 inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[12px] font-semibold text-emerald-800">
-                ✅ Recebimento Automático Ativo
-              </p>
-            ) : null}
-
             {!isActive && (
               <div className={`${vt.card} mb-6 border-amber-200/80`}>
                 <p className="text-[13px] font-medium text-amber-800">Prévia (não oficial)</p>
@@ -1435,37 +1386,6 @@ export function PainelGerenciarClient() {
                 )}
               </div>
             )}
-
-            {isLoja && content && !content.stripe_connect_enabled ? (
-              <StripeConnectMandatoryBanner
-                siteId={site.id}
-                email={content.lojista_email}
-                businessName={
-                  content.lojista_razao_social || site.nome_empresa
-                }
-                cpfCnpj={content.lojista_cpf_cnpj}
-                alreadyLinked={Boolean(content.stripe_account_id)}
-                onLinked={(accountId, enabled) => {
-                  setSite((prev) => {
-                    if (!prev) return prev;
-                    const nextContent = withContentDefaults(
-                      {
-                        ...prev.conteudo_json,
-                        stripe_account_id: accountId,
-                        stripe_connect_enabled: enabled,
-                        asaas_wallet_id: "",
-                      },
-                      { cidade: prev.cidade, estilo: prev.estilo },
-                    );
-                    const next = { ...prev, conteudo_json: nextContent };
-                    setSites((list) =>
-                      list.map((s) => (s.id === next.id ? next : s)),
-                    );
-                    return next;
-                  });
-                }}
-              />
-            ) : null}
 
             {dashTab === "operacao" ? (
           <div className="space-y-4">
@@ -1501,35 +1421,16 @@ export function PainelGerenciarClient() {
           </div>
         ) : null}
 
-        {dashTab === "loja" ? (
+        {dashTab === "edicao" ? (
           <div className="space-y-4">
-            <details className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
-              <summary className="cursor-pointer text-[13px] font-semibold text-zinc-950">
-                Visual · Banner, logo e fundo 4K
-              </summary>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => openStudio("visual")} className={vt.btnDark}>
-                  Banner, paleta e fundos
-                </button>
-                <button type="button" onClick={() => openStudio("fotos")} className={vt.btnGhost}>
-                  Logo e fotos
-                </button>
-              </div>
-            </details>
-            <details className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
-              <summary className="cursor-pointer text-[13px] font-semibold text-zinc-950">
-                Plano de migração · −17% / −10% / −5%
-              </summary>
-              <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-[13px] leading-relaxed text-zinc-600">
-                <li>Mantenha iFood e 99Food como captura de clientes novos.</li>
-                <li>Coloque o cartãozinho na sacola e o link na bio do Instagram e do WhatsApp.</li>
-                <li>Nos meses 1–6, deixe o cardápio a −17% em relação aos apps (~27% de comissão).</li>
-                <li>Depois suba para −10% ou −5%. Se a conversão cair, volte ao −17%.</li>
-              </ol>
-              <button type="button" onClick={() => openStudio("catalogo")} className={"mt-3 " + vt.btnGhost}>
-                Aplicar a escada no cardápio
-              </button>
-            </details>
+            <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">
+              <h2 className="text-[15px] font-semibold text-zinc-950">
+                Estúdio de Edição Ao Vivo
+              </h2>
+              <p className="mt-1 text-[13px] font-semibold leading-relaxed text-zinc-950">
+                Visual, textos, cardápio e serviços, fotos, banner e vídeo 4K, logo, paleta, complementos e importador de cardápio por print.
+              </p>
+            </div>
             <PersonalizarVisual
               site={site}
               content={content}
@@ -1545,19 +1446,149 @@ export function PainelGerenciarClient() {
           </div>
         ) : null}
 
+        {dashTab === "migracao" ? (
+          <div className="space-y-6">
+            <EconomiaAppsSimulator embedded />
+            <section className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6">
+              <h2 className="text-[1.15rem] font-semibold text-zinc-950">
+                Como trazer o cliente do app para o seu site
+              </h2>
+              <p className="mt-1 text-[14px] font-semibold text-zinc-950">
+                Três passos. Sem desligar o iFood nem o 99Food.
+              </p>
+              <ol className="mt-4 grid gap-3 md:grid-cols-3">
+                <li className="rounded-2xl border border-zinc-300 bg-white p-4">
+                  <p className="text-[2rem] font-bold leading-none text-zinc-950">1</p>
+                  <p className="mt-3 text-[16px] font-semibold text-zinc-950">
+                    Não desligue os apps
+                  </p>
+                  <p className="mt-1 text-[14px] font-semibold leading-relaxed text-zinc-950">
+                    Eles continuam trazendo gente nova. O seu site fica para quem já pediu com você.
+                  </p>
+                </li>
+                <li className="rounded-2xl border border-zinc-300 bg-zinc-50 p-4">
+                  <p className="text-[2rem] font-bold leading-none text-zinc-950">2</p>
+                  <p className="mt-3 text-[16px] font-semibold text-zinc-950">
+                    Cartão na sacola e link na bio
+                  </p>
+                  <p className="mt-1 text-[14px] font-semibold leading-relaxed text-zinc-950">
+                    Coloque o cartãozinho em toda sacola. Ponha o link da loja na bio do Instagram e no WhatsApp.
+                  </p>
+                </li>
+                <li className="rounded-2xl border border-zinc-950 bg-zinc-950 p-4 text-white">
+                  <p className="text-[2rem] font-bold leading-none">3</p>
+                  <p className="mt-3 text-[16px] font-semibold">
+                    Escada −17% → −10% → −5%
+                  </p>
+                  <p className="mt-1 text-[14px] font-semibold leading-relaxed text-white">
+                    Comece mais barato que o app. Depois sobe o preço. Dá para lucrar até +22% a mais, sem pagar comissão.
+                  </p>
+                </li>
+              </ol>
+              <button
+                type="button"
+                onClick={() => {
+                  setStudioTab("catalogo");
+                  setDashTab("edicao");
+                }}
+                className={`mt-4 ${vt.btnDark}`}
+              >
+                Aplicar a escada no cardápio
+              </button>
+            </section>
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <h2 className="text-[15px] font-semibold text-zinc-950">
+                Chame quem já comprou
+              </h2>
+              <p className="mt-1 text-[13px] font-semibold text-zinc-950">
+                Mande o link do site no WhatsApp. O desconto vale só aqui, não nos apps.
+              </p>
+              {merchantClients.length === 0 ? (
+                <p className="mt-3 text-[13px] font-semibold text-zinc-950">
+                  Nenhum cliente com WhatsApp ainda.
+                </p>
+              ) : (
+                <ul className="mt-3 divide-y divide-zinc-100">
+                  {merchantClients.slice(0, 24).map((client) => (
+                    <li
+                      key={client.whatsapp}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-zinc-950">
+                          {client.name}
+                        </p>
+                        <p className="text-[12px] font-semibold tabular-nums text-zinc-950">
+                          {client.whatsapp}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openRecompraWhatsApp(client)}
+                        className="inline-flex h-9 items-center rounded-full bg-zinc-950 px-3 text-[12px] font-semibold text-white"
+                      >
+                        Chamar no WhatsApp
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        ) : null}
+
         {dashTab === "config" ? (
           <div className="space-y-6">
+            <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
+              Pagamentos & Logística
+            </h2>
             {isLoja && content && site ? (
+              <>
+                {content.stripe_connect_enabled ? (
+                  <section className="rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 sm:p-5">
+                    <p className="text-[1.05rem] font-semibold text-emerald-950">
+                      ✅ Conta Conectada
+                    </p>
+                    <p className="mt-1 text-[13px] font-semibold leading-relaxed text-emerald-950">
+                      Sua conta bancária já recebe as vendas no cartão automaticamente.
+                    </p>
+                    {stripeConnectAvailable ? (
+                      <div className="mt-4">
+                        <ConnectStripeButton
+                          siteId={site.id}
+                          email={content.lojista_email}
+                          businessName={
+                            content.lojista_razao_social || site.nome_empresa
+                          }
+                          cpfCnpj={content.lojista_cpf_cnpj}
+                          alreadyLinked
+                          enabled
+                          onLinked={applyStripeLink}
+                        />
+                      </div>
+                    ) : null}
+                  </section>
+                ) : (
+                  <StripeConnectMandatoryBanner
+                    siteId={site.id}
+                    email={content.lojista_email}
+                    businessName={
+                      content.lojista_razao_social || site.nome_empresa
+                    }
+                    cpfCnpj={content.lojista_cpf_cnpj}
+                    alreadyLinked={Boolean(content.stripe_account_id)}
+                    onLinked={applyStripeLink}
+                  />
+                )}
               <div className={vt.card}>
-                <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900">
+                <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-950">
                   <WalletCards className="size-4" strokeWidth={1.5} aria-hidden />
-                  Recebimentos
+                  Recebimentos via Pix Direto (0% de comissão MYN)
                   <AjudaTooltip texto={AJUDA.chavePixCarteira} />
                 </h3>
-                <p className={`mt-1 ${vt.subtitle}`}>
+                <p className="mt-1 text-[13px] font-semibold leading-relaxed text-zinc-950">
                   Cadastre sua chave Pix. No checkout o cliente vê o QR Code
-                  (BR Code / EMV) e pode copiar o código — 0% de comissão da
-                  MYN. Sem chave, os pedidos seguem pelo WhatsApp.
+                  e pode copiar o código. Sem chave, os pedidos seguem pelo WhatsApp.
                 </p>
                 <p
                   className={`mt-4 inline-flex w-full items-start gap-2 rounded-2xl border px-4 py-3 text-[13px] leading-relaxed backdrop-blur-sm ${
@@ -1575,8 +1606,8 @@ export function PainelGerenciarClient() {
                 </p>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <label className="block text-[13px] font-medium text-zinc-700">
-                    Tipo da chave
+                  <label className="block text-[13px] font-semibold text-zinc-950">
+                    Tipo de Chave
                     <select
                       value={pixTipo}
                       onChange={(e) =>
@@ -1592,7 +1623,7 @@ export function PainelGerenciarClient() {
                       ))}
                     </select>
                   </label>
-                  <label className="block text-[13px] font-medium text-zinc-700">
+                  <label className="block text-[13px] font-semibold text-zinc-950">
                     Chave Pix
                     <input
                       type="text"
@@ -1603,8 +1634,8 @@ export function PainelGerenciarClient() {
                       autoComplete="off"
                     />
                   </label>
-                  <label className="block text-[13px] font-medium text-zinc-700">
-                    Nome do titular
+                  <label className="block text-[13px] font-semibold text-zinc-950">
+                    Nome do Titular
                     <input
                       type="text"
                       value={pixTitularNome}
@@ -1614,7 +1645,7 @@ export function PainelGerenciarClient() {
                       maxLength={120}
                     />
                   </label>
-                  <label className="block text-[13px] font-medium text-zinc-700">
+                  <label className="block text-[13px] font-semibold text-zinc-950">
                     Cidade
                     <input
                       type="text"
@@ -1641,70 +1672,19 @@ export function PainelGerenciarClient() {
                         aria-hidden
                       />
                     ) : null}
-                    {pixAtivo ? "Atualizar chave Pix" : "Salvar chave Pix"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openStudio("textos")}
-                    className={vt.btnGhost}
-                  >
-                    Editar dados do lojista no studio
+                    Salvar chave Pix
                   </button>
                 </div>
                 {pixMsg ? (
-                  <p className="mt-2 text-[12px] text-zinc-600">{pixMsg}</p>
-                ) : null}
-
-                {stripeConnectAvailable ? (
-                  <div className="mt-4 space-y-3 border-t border-zinc-100 pt-4">
-                    <h3 className="text-[15px] font-semibold text-zinc-900">
-                      Stripe Connect
-                    </h3>
-                    <ConnectStripeButton
-                      siteId={site.id}
-                      email={content.lojista_email}
-                      businessName={
-                        content.lojista_razao_social || site.nome_empresa
-                      }
-                      cpfCnpj={content.lojista_cpf_cnpj}
-                      alreadyLinked={Boolean(content.stripe_account_id)}
-                      enabled={Boolean(content.stripe_connect_enabled)}
-                      urgent={!content.stripe_connect_enabled}
-                      onLinked={(accountId, enabled) => {
-                        setSite((prev) => {
-                          if (!prev) return prev;
-                          const nextContent = withContentDefaults(
-                            {
-                              ...prev.conteudo_json,
-                              stripe_account_id: accountId,
-                              stripe_connect_enabled: enabled,
-                              asaas_wallet_id: "",
-                            },
-                            { cidade: prev.cidade, estilo: prev.estilo },
-                          );
-                          const next = { ...prev, conteudo_json: nextContent };
-                          setSites((list) =>
-                            list.map((s) => (s.id === next.id ? next : s)),
-                          );
-                          return next;
-                        });
-                      }}
-                    />
-                  </div>
+                  <p className="mt-2 text-[13px] font-semibold text-zinc-950">{pixMsg}</p>
                 ) : null}
               </div>
+              </>
             ) : (
               <div className={vt.card}>
-                <p className="text-[14px] font-medium text-zinc-800">
-                  Pix e Stripe Connect ficam disponíveis no modo Loja Completa.
+                <p className="text-[14px] font-semibold text-zinc-950">
+                  Pix e Stripe Connect ficam disponíveis no modo Loja Completa. Troque o modo em Edição do Site.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => openStudio("textos")}
-                  className={`mt-3 ${vt.btnGhost}`}
-                >
-                  Abrir Conexão Bancária & Pix no studio
-                </button>
               </div>
             )}
 
@@ -1713,37 +1693,11 @@ export function PainelGerenciarClient() {
 
         {dashTab === "config" ? (
           <div className="space-y-6">
-            <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-              Entrega e horários
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {ACTION_TILES.filter((t) => t.id === "local").map(
-                (item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => openStudio(item.tab)}
-                      className={vt.btnGhost}
-                    >
-                      <Icon className="size-4" strokeWidth={1.5} aria-hidden />
-                      {item.title}
-                    </button>
-                  );
-                },
-              )}
-              <button
-                type="button"
-                onClick={() => openStudio("textos")}
-                className={vt.btnGhost}
-              >
-                <Clock3 className="size-4" strokeWidth={1.5} aria-hidden />
-                Horários
-              </button>
-            </div>
-
             {isLoja ? (
+              <>
+            <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
+              Logística
+            </h2>
               <UberDirectSettingsPanel
                 siteId={site.id}
                 content={content}
@@ -1823,6 +1777,7 @@ export function PainelGerenciarClient() {
                   });
                 }}
               />
+              </>
             ) : null}
           </div>
         ) : null}
@@ -1846,7 +1801,7 @@ export function PainelGerenciarClient() {
         {dashTab === "config" ? (
           <div className="space-y-6">
             <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-              Google e assinatura
+              Google e Pixel
             </h2>
             <section className="rounded-2xl border border-zinc-200 bg-white px-5 py-4">
               <p className="text-[12px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
@@ -1952,42 +1907,7 @@ export function PainelGerenciarClient() {
 
         {dashTab === "config" ? (
           <div className="space-y-6">
-            <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-              <h2 className="text-[15px] font-semibold text-zinc-950">
-                Clientes e recompra
-              </h2>
-              {merchantClients.length === 0 ? (
-                <p className="mt-2 text-[13px] text-zinc-500">
-                  Nenhum cliente com WhatsApp ainda.
-                </p>
-              ) : (
-                <ul className="mt-3 divide-y divide-zinc-100">
-                  {merchantClients.slice(0, 24).map((client) => (
-                    <li
-                      key={client.whatsapp}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-[14px] font-semibold text-zinc-950">
-                          {client.name}
-                        </p>
-                        <p className="text-[12px] tabular-nums text-zinc-500">
-                          {client.whatsapp}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openRecompraWhatsApp(client)}
-                        className="inline-flex h-9 items-center rounded-full bg-zinc-950 px-3 text-[12px] font-semibold text-white"
-                      >
-                        Chamar no WhatsApp
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-<section className={vt.card}>
+            <section className={vt.card}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h2 className={`flex items-center gap-2 ${vt.sectionTitle}`}>
@@ -2070,21 +1990,19 @@ export function PainelGerenciarClient() {
           aria-label="Menu inferior"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
         >
-          <div className="mx-auto grid max-w-lg grid-cols-4 gap-1">
+          <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
             {PAINEL_TABS.map((t) => {
-              const Icon = t.icon;
               const active = dashTab === t.id;
               return (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setDashTab(t.id)}
-                  className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[11px] font-medium ${
-                    active ? "bg-zinc-950 text-white" : "text-zinc-600"
+                  className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] font-semibold leading-tight ${
+                    active ? "bg-zinc-950 text-white" : "text-zinc-950"
                   }`}
                 >
-                  <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-                  <span className="max-w-full truncate">{t.short}</span>
+                  <span className="max-w-full text-center">{t.short}</span>
                 </button>
               );
             })}
@@ -2114,7 +2032,7 @@ export function PainelGerenciarClient() {
           </button>
         </div>
       </div>
-      {dashTab === "loja" ? null : (
+      {dashTab === "edicao" ? null : (
         <PersonalizarVisual
           site={site}
           content={content}

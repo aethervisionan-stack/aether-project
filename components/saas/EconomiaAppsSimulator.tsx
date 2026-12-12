@@ -20,7 +20,7 @@ const brlExact = new Intl.NumberFormat("pt-BR", {
   currency: "BRL",
 });
 
-export function EconomiaAppsSimulator() {
+export function EconomiaAppsSimulator({ embedded = false }: { embedded?: boolean }) {
   const [faturamento, setFaturamento] = useState(FAT_DEFAULT);
 
   const calc = useMemo(() => {
@@ -30,101 +30,75 @@ export function EconomiaAppsSimulator() {
     return { taxaApps, economiaMes, economiaAno };
   }, [faturamento]);
 
+  const card = (
+    <div className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6">
+      <h2 className="text-[1.15rem] font-semibold tracking-tight text-zinc-950 sm:text-[1.3rem]">
+        Simulador de Economia vs. Apps
+      </h2>
+      <div className="mt-5">
+        <div className="flex items-end justify-between gap-3">
+          <label
+            htmlFor={embedded ? "economia-faturamento-painel" : "economia-faturamento"}
+            className="text-[14px] font-semibold text-zinc-950"
+          >
+            Faturamento mensal
+          </label>
+          <p className="text-[1.75rem] font-semibold tabular-nums tracking-tight text-zinc-950">
+            {brl.format(faturamento)}
+          </p>
+        </div>
+        <input
+          id={embedded ? "economia-faturamento-painel" : "economia-faturamento"}
+          type="range"
+          min={FAT_MIN}
+          max={FAT_MAX}
+          step={500}
+          value={faturamento}
+          onChange={(e) => setFaturamento(Number(e.target.value))}
+          className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-950"
+          aria-valuemin={FAT_MIN}
+          aria-valuemax={FAT_MAX}
+          aria-valuenow={faturamento}
+          aria-valuetext={brl.format(faturamento)}
+        />
+        <div className="mt-1.5 flex justify-between text-[12px] font-semibold tabular-nums text-zinc-950">
+          <span>{brl.format(FAT_MIN)}</span>
+          <span>{brl.format(FAT_MAX)}</span>
+        </div>
+      </div>
+
+      <ol className="mt-6 space-y-3">
+        <li className="rounded-2xl border border-red-200 bg-red-50 px-4 py-4">
+          <p className="text-[1.35rem] font-semibold leading-tight text-zinc-950 sm:text-[1.6rem]">
+            Nos Apps (~27% de taxa): você perde {brlExact.format(calc.taxaApps)}/mês
+          </p>
+        </li>
+        <li className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4">
+          <p className="text-[1.35rem] font-semibold leading-tight text-zinc-950 sm:text-[1.6rem]">
+            Na M Y N (R$ 70/mês · 0% comissão): você economiza +{brlExact.format(calc.economiaMes)}/mês
+          </p>
+        </li>
+        <li className="rounded-2xl bg-zinc-950 px-4 py-4 text-white">
+          <p className="text-[1.35rem] font-semibold leading-tight sm:text-[1.6rem]">
+            No ano, sobram +{brlExact.format(calc.economiaAno)} a mais no seu bolso
+          </p>
+        </li>
+      </ol>
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <section aria-label="Simulador de economia versus aplicativos">{card}</section>
+    );
+  }
+
   return (
     <section
       aria-label="Simulador de economia versus aplicativos"
       className="border-b border-zinc-200/70 bg-[#F5F5F7]"
     >
-      <div className={`${vt.footer} py-5 sm:py-6`}>
-        <div className="rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_24px_rgba(0,0,0,0.04)] sm:p-8">
-          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400">
-            Comparativo
-          </p>
-          <h2 className="mt-1.5 text-[17px] font-semibold tracking-tight text-zinc-900 sm:text-[19px]">
-            Simulador de Economia vs. Apps de Entrega Tradicionais
-          </h2>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
-            Arraste o faturamento mensal e compare ~27% dos Apps de Entrega
-            Tradicionais com MYN R$&nbsp;70 — sem comissão por pedido.
-          </p>
-
-          <div className="mt-5">
-            <div className="flex items-end justify-between gap-3">
-              <label
-                htmlFor="economia-faturamento"
-                className="text-[13px] font-medium text-zinc-500"
-              >
-                Faturamento mensal
-              </label>
-              <p className="text-[28px] font-semibold tabular-nums tracking-tight text-zinc-900 sm:text-[32px]">
-                {brl.format(faturamento)}
-              </p>
-            </div>
-            <input
-              id="economia-faturamento"
-              type="range"
-              min={FAT_MIN}
-              max={FAT_MAX}
-              step={500}
-              value={faturamento}
-              onChange={(e) => setFaturamento(Number(e.target.value))}
-              className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-zinc-900 [&::-webkit-slider-thumb]:shadow-sm"
-              aria-valuemin={FAT_MIN}
-              aria-valuemax={FAT_MAX}
-              aria-valuenow={faturamento}
-              aria-valuetext={brl.format(faturamento)}
-            />
-            <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-zinc-400">
-              <span>{brl.format(FAT_MIN)}</span>
-              <span>{brl.format(FAT_MAX)}</span>
-            </div>
-          </div>
-
-          <div className="mt-5 grid items-stretch gap-3 sm:grid-cols-2">
-            <div className="flex h-full flex-col justify-between rounded-2xl bg-zinc-50 px-4 py-3.5">
-              <p className="text-[12px] font-medium text-zinc-500">
-                Apps (taxa 27%)
-              </p>
-              <p className="mt-1 text-right text-[20px] font-semibold tabular-nums tracking-tight text-zinc-900">
-                {brlExact.format(calc.taxaApps)}
-                <span className="ml-1 text-[12px] font-medium text-zinc-400">
-                  /mês
-                </span>
-              </p>
-            </div>
-            <div className="flex h-full flex-col justify-between rounded-2xl bg-zinc-50 px-4 py-3.5">
-              <p className="text-[12px] font-medium text-zinc-500">
-                MYN (R$ 70 · 0% comissão)
-              </p>
-              <p className="mt-1 text-right text-[20px] font-semibold tabular-nums tracking-tight text-zinc-900">
-                {brlExact.format(VITRINE_MONTHLY)}
-                <span className="ml-1 text-[12px] font-medium text-zinc-400">
-                  /mês
-                </span>
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3 grid items-stretch gap-3 sm:grid-cols-2">
-            <div className="flex h-full flex-col justify-between rounded-2xl bg-[#18181B] px-4 py-4 text-white">
-              <p className="text-[12px] font-medium text-white/55">
-                Economia líquida / mês
-              </p>
-              <p className="mt-1 text-right text-[24px] font-semibold tabular-nums tracking-tight">
-                {brlExact.format(calc.economiaMes)}
-              </p>
-            </div>
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-white px-4 py-4">
-              <p className="text-[12px] font-medium text-zinc-500">
-                Economia líquida / ano
-              </p>
-              <p className="mt-1 text-right text-[24px] font-semibold tabular-nums tracking-tight text-zinc-900">
-                {brlExact.format(calc.economiaAno)}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div className={`${vt.footer} py-5 sm:py-6`}>{card}</div>
     </section>
   );
 }

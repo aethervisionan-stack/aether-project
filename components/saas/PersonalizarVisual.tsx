@@ -575,7 +575,7 @@ export function PersonalizarVisual({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-sm"
+          className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm font-semibold text-zinc-950 shadow-sm"
         >
           <Palette className="size-4" aria-hidden />
           Personalizar e editar site
@@ -599,17 +599,17 @@ export function PersonalizarVisual({
           <div
             className={
               embedded
-                ? "flex max-h-[72vh] w-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-slate-900"
-                : "flex h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white text-slate-900 shadow-sm sm:h-full sm:rounded-none sm:rounded-l-2xl"
+                ? "flex w-full flex-col rounded-2xl border border-zinc-200 bg-white text-zinc-950"
+                : "flex h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-zinc-300 bg-white text-zinc-950 shadow-sm sm:h-full sm:rounded-none sm:rounded-l-2xl"
             }
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <div>
-                <h2 className="text-base font-semibold tracking-tight">
+                <h2 className="text-base font-semibold tracking-tight text-zinc-950">
                   Estúdio de edição
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs font-semibold text-zinc-950">
                   {saving
                     ? "Salvando…"
                     : savedAt
@@ -637,10 +637,10 @@ export function PersonalizarVisual({
                   key={t.id}
                   type="button"
                   onClick={() => setTab(t.id)}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs transition ${
                     tab === t.id
-                      ? "bg-slate-900 text-white"
-                      : "bg-slate-50 text-slate-600"
+                      ? "border-zinc-950 bg-zinc-950 font-bold text-white"
+                      : "border-zinc-300 bg-white font-semibold text-zinc-950 hover:bg-zinc-100"
                   }`}
                 >
                   {t.label}
@@ -648,11 +648,11 @@ export function PersonalizarVisual({
               ))}
             </div>
 
-            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+            <div className={embedded ? "space-y-5 px-5 py-4" : "flex-1 space-y-5 overflow-y-auto px-5 py-4"}>
               {tab === "visual" && (
                 <>
                   <div className="space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-950">
                       Alternar entre site e loja
                     </p>
                     {(["site", "loja"] as const).map((mode) => (
@@ -695,7 +695,7 @@ export function PersonalizarVisual({
                   </div>
 
                   <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-950">
                       Estilo visual
                     </p>
                     <div className="space-y-2">
@@ -716,7 +716,7 @@ export function PersonalizarVisual({
                               {t.badge}
                             </span>
                           </span>
-                          <span className="mt-1 block text-xs text-slate-500">
+                          <span className="mt-1 block text-xs text-zinc-950">
                             {t.blurb}
                           </span>
                         </button>
@@ -854,16 +854,16 @@ export function PersonalizarVisual({
                           }}
                         />
                         <span>
-                          <span className="font-semibold text-slate-900">
+                          <span className="font-semibold text-zinc-950">
                             Preferir cores da logotipo
                           </span>
-                          <span className="mt-0.5 block text-xs text-slate-500">
+                          <span className="mt-0.5 block text-xs text-zinc-950">
                             Mantém a paleta extraída na criação do site.
                           </span>
                         </span>
                       </label>
                       <div className="flex flex-wrap items-center gap-3">
-                        <label className="flex items-center gap-2 text-xs text-slate-600">
+                        <label className="flex items-center gap-2 text-xs text-zinc-950">
                           Primária
                           <input
                             type="color"
@@ -879,7 +879,7 @@ export function PersonalizarVisual({
                             className="size-9 cursor-pointer rounded-full border border-slate-200"
                           />
                         </label>
-                        <label className="flex items-center gap-2 text-xs text-slate-600">
+                        <label className="flex items-center gap-2 text-xs text-zinc-950">
                           Secundária
                           <input
                             type="color"
@@ -1031,17 +1031,17 @@ export function PersonalizarVisual({
                     />
                   ) : null}
                   {content.modoPrincipal !== "loja" ? (
-                    <p className="rounded-2xl bg-slate-50 px-3 py-2 text-sm text-slate-500">
+                    <p className="rounded-2xl bg-slate-50 px-3 py-2 text-sm text-zinc-950">
                       O cardápio fica disponível no modo Loja.
                     </p>
                   ) : (
                     <>
                       <details className="rounded-2xl border border-slate-200/80 bg-[#F8F8FA]">
-                        <summary className="cursor-pointer list-none px-3.5 py-3 text-[13px] font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
+                        <summary className="cursor-pointer list-none px-3.5 py-3 text-[13px] font-semibold text-zinc-950 [&::-webkit-details-marker]:hidden">
                           Escada de desconto · −17% / −10% / −5%
                         </summary>
                         <div className="px-3.5 pb-3.5">
-                        <p className="text-[12px] leading-relaxed text-slate-500">
+                        <p className="text-[12px] leading-relaxed text-zinc-950">
                           Recalcula a partir dos preços atuais e salva no painel.
                           Confirme antes de aplicar.
                         </p>
@@ -1055,7 +1055,7 @@ export function PersonalizarVisual({
                                 "Aplicar -17% (Fase Conquista — 6 meses)",
                               )
                             }
-                            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-medium text-slate-900 transition hover:border-slate-300 disabled:opacity-50"
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-medium text-zinc-950 transition hover:border-slate-300 disabled:opacity-50"
                           >
                             Aplicar -17% (Fase Conquista — 6 meses)
                           </button>
@@ -1068,7 +1068,7 @@ export function PersonalizarVisual({
                                 "Aplicar -10% (Margem Equilibrada)",
                               )
                             }
-                            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-medium text-slate-900 transition hover:border-slate-300 disabled:opacity-50"
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-medium text-zinc-950 transition hover:border-slate-300 disabled:opacity-50"
                           >
                             Aplicar -10% (Margem Equilibrada)
                           </button>
@@ -1081,7 +1081,7 @@ export function PersonalizarVisual({
                                 "Aplicar -5% (Desconto Eterno)",
                               )
                             }
-                            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-medium text-slate-900 transition hover:border-slate-300 disabled:opacity-50"
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-medium text-zinc-950 transition hover:border-slate-300 disabled:opacity-50"
                           >
                             Aplicar -5% (Desconto Eterno)
                           </button>
@@ -1107,7 +1107,7 @@ export function PersonalizarVisual({
               {tab === "fotos" && (
                 <div className="space-y-3">
                   <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-950">
                       Banner / capa da loja
                     </p>
                     <button
@@ -1123,7 +1123,7 @@ export function PersonalizarVisual({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <span className="text-[12px] font-medium text-slate-400">
+                        <span className="text-[12px] font-medium text-zinc-950">
                           Trocar banner
                         </span>
                       )}
@@ -1152,14 +1152,14 @@ export function PersonalizarVisual({
                       </div>
                     ) : null}
                   </div>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-zinc-950">
                     A primeira imagem é a logo. Sem fotos, usamos um visual
                     elegante automático.
                   </p>
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
-                    className="w-full rounded-2xl border border-dashed border-slate-300 px-4 py-6 text-sm font-semibold text-slate-600"
+                    className="w-full rounded-2xl border border-dashed border-slate-300 px-4 py-6 text-sm font-semibold text-zinc-950"
                   >
                     Enviar fotos ou logo
                   </button>
