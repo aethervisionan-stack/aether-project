@@ -83,7 +83,7 @@ export type VitrineNavId = "criar" | "painel" | "afiliados";
 
 const AREA_NAV: { id: VitrineNavId; href: string; label: string }[] = [
   { id: "criar", href: "/", label: "MYN" },
-  { id: "painel", href: "/painel", label: "Área do Cliente" },
+  { id: "painel", href: "/painel", label: "Minha Loja" },
   { id: "afiliados", href: "/parceiros", label: "Área do Parceiro" },
 ];
 
@@ -244,7 +244,7 @@ export function VitrineShellHeader({
               href="/painel"
               className="hidden rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex lg:px-3 lg:text-[13px]"
             >
-              Área do Cliente
+              Minha Loja
             </Link>
             <Link
               href="/parceiros"
@@ -303,7 +303,7 @@ export function VitrineShellHeader({
                 onClick={() => setMobileOpen(false)}
                 className="rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
               >
-                Área do Cliente
+                Minha Loja
               </Link>
               <Link
                 href="/parceiros"
@@ -495,7 +495,7 @@ export function VitrineShellFooter({
                     : "text-zinc-700 hover:text-zinc-900"
                 }`}
               >
-                Área do Cliente
+                Minha Loja
               </Link>
               <Link
                 href="/parceiros"

@@ -72,7 +72,7 @@ export function ClientAuthPanel({
       ? gate === "criar"
         ? "Criar Conta de Parceiro"
         : "Entrar como Parceiro"
-      : "Acesse sua Área do Cliente");
+      : "Acesse a Minha Loja");
 
   const resolvedSubtitle =
     subtitle ||

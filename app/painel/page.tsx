@@ -22,7 +22,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Painel do Cliente — MYN",
+  title: "Minha Loja — MYN",
   description: "Acesse o painel de edição do seu site ou loja.",
 };
 
@@ -55,7 +55,7 @@ export default async function PainelLoginPage({
           <div className="mt-4 flex items-center gap-2">
             <VitrineLogo size="sm" href={false} className="text-zinc-500" />
           </div>
-          <h1 className={`mt-2 ${vt.title}`}>Área do Cliente</h1>
+          <h1 className={`mt-2 ${vt.title}`}>Minha Loja</h1>
           <p className={`mt-2 max-w-xl ${vt.subtitle}`}>
             Acesse o painel para editar cardápio, identidade visual e pedidos.
           </p>

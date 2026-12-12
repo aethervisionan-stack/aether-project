@@ -1284,7 +1284,7 @@ export function PainelGerenciarClient() {
         <div className="mx-auto flex w-full max-w-7xl gap-0 lg:gap-6 lg:px-6 lg:pb-10 lg:pt-4">
           <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-64 shrink-0 flex-col overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-3 lg:flex">
             <p className="px-2 pb-2 text-[11px] font-medium text-zinc-500">
-              {authMode === "demo" ? "Simulação" : "Área do Cliente"}
+              {authMode === "demo" ? "Simulação" : "Minha Loja"}
             </p>
             <nav className="flex flex-1 flex-col gap-1" aria-label="Menu do painel">
               {PAINEL_TABS.map((t) => {

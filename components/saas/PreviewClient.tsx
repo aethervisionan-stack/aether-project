@@ -659,7 +659,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
                   setAuthUser(true);
                   setActivationBanner(
                     (prev) =>
-                      `${prev ? `${prev} · ` : ""}Projeto salvo na sua Área do Cliente (/painel).`,
+                      `${prev ? `${prev} · ` : ""}Projeto salvo na Minha Loja (/painel).`,
                   );
                 }}
               />

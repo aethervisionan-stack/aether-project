@@ -895,7 +895,7 @@ export function SiteGeneratorForm() {
       <div className="space-y-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4">
         <div>
           <p className="text-sm font-semibold text-zinc-900">
-            Salve na Área do Cliente
+            Salve na Minha Loja
           </p>
           <p className="mt-0.5 text-xs text-zinc-500">
             Entre agora para vincular o site à sua conta — ou faça o claim

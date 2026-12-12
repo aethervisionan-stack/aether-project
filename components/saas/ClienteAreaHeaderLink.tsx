@@ -39,7 +39,7 @@ export function ClienteAreaHeaderLink() {
       ) : (
         <Lock className="size-3.5 text-slate-500" aria-hidden />
       )}
-      {loggedIn ? "Meu Painel" : "Área do Cliente"}
+      Minha Loja
     </Link>
   );
 }
