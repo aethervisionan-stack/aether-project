@@ -3,8 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toDataURL } from "qrcode";
 
-const CARD_W = 1600;
-const CARD_H = 1000;
+const CARD_W = 1200;
+const CARD_H = 750;
+const EMERALD = "#10B981";
+
+type CardTheme = "dark" | "light";
 
 function publicStoreUrl(slug: string, fallback: string): string {
   const clean = slug.trim();
@@ -22,37 +25,36 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function wrapLines(
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function ellipsis(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  maxLines: number,
-): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0 || maxLines < 1) return [];
-  const lines: string[] = [];
-  let current = "";
-  let index = 0;
-  while (index < words.length && lines.length < maxLines) {
-    const word = words[index];
-    const next = current ? `${current} ${word}` : word;
-    if (ctx.measureText(next).width <= maxWidth || !current) {
-      current = next;
-      index += 1;
-      continue;
-    }
-    lines.push(current);
-    current = "";
+): string {
+  const value = text.trim();
+  if (ctx.measureText(value).width <= maxWidth) return value;
+  let cut = value;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) {
+    cut = cut.slice(0, -1);
   }
-  if (current && lines.length < maxLines) lines.push(current);
-  if (index < words.length && lines.length > 0) {
-    let last = lines[lines.length - 1];
-    while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) {
-      last = last.slice(0, -1).trimEnd();
-    }
-    lines[lines.length - 1] = `${last}…`;
-  }
-  return lines;
+  return `${cut.trimEnd()}…`;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -64,92 +66,217 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+function fillPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  options: { fill: string; color: string; font: string; padX?: number; height?: number },
+) {
+  ctx.font = options.font;
+  const padX = options.padX ?? 18;
+  const height = options.height ?? 36;
+  const width = ctx.measureText(text).width + padX * 2;
+  ctx.fillStyle = options.fill;
+  roundRect(ctx, x, y, width, height, height / 2);
+  ctx.fill();
+  ctx.fillStyle = options.color;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x + padX, y + height / 2 + 1);
+  ctx.textBaseline = "alphabetic";
+  return { width, height };
+}
+
 async function drawCard(
   canvas: HTMLCanvasElement,
-  input: { storeName: string; offer: string; coupon: string; url: string },
+  input: {
+    storeName: string;
+    offer: string;
+    coupon: string;
+    url: string;
+    theme: CardTheme;
+  },
 ): Promise<string> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas");
   canvas.width = CARD_W;
   canvas.height = CARD_H;
+  const dark = input.theme === "dark";
+  const ink = dark ? "#F4F4F5" : "#18181B";
+  const muted = dark ? "#A1A1AA" : "#3F3F46";
 
-  ctx.fillStyle = "#ffffff";
+  const background = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
+  if (dark) {
+    background.addColorStop(0, "#09090B");
+    background.addColorStop(1, "#071A14");
+  } else {
+    background.addColorStop(0, "#FFFFFF");
+    background.addColorStop(1, "#F4F7F5");
+  }
+  ctx.fillStyle = background;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
-  ctx.fillStyle = "#111111";
-  ctx.fillRect(0, 0, CARD_W, 18);
-  ctx.fillRect(0, CARD_H - 18, CARD_W, 18);
-  ctx.strokeStyle = "#111111";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(36, 40, CARD_W - 72, CARD_H - 80);
 
-  const qrUrl = await toDataURL(input.url, {
+  ctx.save();
+  ctx.strokeStyle = dark ? "rgba(16,185,129,0.16)" : "rgba(16,185,129,0.22)";
+  ctx.lineWidth = 1;
+  const step = dark ? 40 : 56;
+  for (let x = 0; x <= CARD_W; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, CARD_H);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= CARD_H; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(CARD_W, y + 0.5);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = dark ? "rgba(16,185,129,0.28)" : "rgba(16,185,129,0.35)";
+  ctx.beginPath();
+  ctx.moveTo(70, 48);
+  ctx.lineTo(210, 48);
+  ctx.moveTo(48, 70);
+  ctx.lineTo(48, 190);
+  ctx.moveTo(CARD_W - 70, CARD_H - 48);
+  ctx.lineTo(CARD_W - 230, CARD_H - 48);
+  ctx.moveTo(CARD_W - 48, CARD_H - 70);
+  ctx.lineTo(CARD_W - 48, CARD_H - 210);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  if (dark) {
+    ctx.shadowColor = "rgba(16,185,129,0.55)";
+    ctx.shadowBlur = 16;
+  }
+  ctx.strokeStyle = EMERALD;
+  ctx.lineWidth = dark ? 3 : 2;
+  roundRect(ctx, 22, 22, CARD_W - 44, CARD_H - 44, 28);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = dark ? "rgba(16,185,129,0.45)" : EMERALD;
+  roundRect(ctx, 32, 32, CARD_W - 64, CARD_H - 64, 22);
+  ctx.stroke();
+  ctx.restore();
+
+  const qrData = await toDataURL(input.url, {
     errorCorrectionLevel: "H",
-    margin: 1,
-    width: 640,
+    margin: 2,
+    width: 520,
     color: { dark: "#000000", light: "#ffffff" },
   });
-  const qr = await loadImage(qrUrl);
-  const qrSize = 430;
-  const qrX = CARD_W - 96 - qrSize;
-  const qrY = 150;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(qrX - 16, qrY - 16, qrSize + 32, qrSize + 32);
-  ctx.drawImage(qr, qrX, qrY, qrSize, qrSize);
+  const qr = await loadImage(qrData);
 
-  const textWidth = qrX - 120;
-  const store = (input.storeName || "Sua loja").trim();
-  ctx.fillStyle = "#111111";
+  const qrBox = 292;
+  const qrX = 858;
+  const qrY = 168;
+  ctx.fillStyle = "#FFFFFF";
+  roundRect(ctx, qrX, qrY, qrBox, qrBox, 28);
+  ctx.fill();
+  const pad = 22;
+  ctx.drawImage(qr, qrX + pad, qrY + pad, qrBox - pad * 2, qrBox - pad * 2);
+
+  ctx.fillStyle = dark ? "#D4D4D8" : "#3F3F46";
+  ctx.font = "700 15px Arial, Helvetica, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("ESCANEIE PARA PEDIR", qrX + qrBox / 2, qrY - 28);
+
+  const scanLabel = "APONTE A CÂMERA DO CELULAR";
+  ctx.font = "700 13px Arial, Helvetica, sans-serif";
+  const scanW = ctx.measureText(scanLabel).width + 28;
+  const scanX = qrX + (qrBox - scanW) / 2;
+  const scanY = qrY + qrBox + 18;
+  ctx.textAlign = "left";
+  fillPill(ctx, scanX, scanY, scanLabel, {
+    fill: EMERALD,
+    color: "#052E22",
+    font: "700 13px Arial, Helvetica, sans-serif",
+    padX: 14,
+    height: 32,
+  });
+
+  ctx.fillStyle = muted;
+  ctx.font = "500 14px Arial, Helvetica, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Acesse nosso cardápio oficial", qrX + qrBox / 2, scanY + 58);
+  ctx.textAlign = "left";
+
+  fillPill(ctx, 58, 58, "CLIENTE VIP · PEDIDO DIRETO", {
+    fill: EMERALD,
+    color: "#052E22",
+    font: "700 14px Arial, Helvetica, sans-serif",
+    padX: 16,
+    height: 34,
+  });
+
+  ctx.fillStyle = ink;
+  ctx.font = "800 52px Arial, Helvetica, sans-serif";
   ctx.textBaseline = "top";
-  ctx.font = "700 58px Arial, Helvetica, sans-serif";
-  const storeLines = wrapLines(ctx, store, textWidth, 2);
-  storeLines.forEach((line, i) => {
-    ctx.fillText(line, 72, 78 + i * 68);
-  });
+  ctx.fillText("DESCONTO VIP", 58, 112);
+  ctx.fillStyle = EMERALD;
+  ctx.fillText("NO PRÓXIMO PEDIDO", 58, 172);
 
-  const offer = (input.offer || "Peça de novo no nosso site").trim();
-  let offerSize = 76;
-  let offerLines: string[] = [];
-  while (offerSize >= 42) {
-    ctx.font = `700 ${offerSize}px Arial, Helvetica, sans-serif`;
-    offerLines = wrapLines(ctx, offer, textWidth, 3);
-    const tooWide = offerLines.some((line) => ctx.measureText(line).width > textWidth);
-    if (!tooWide) break;
-    offerSize -= 4;
-  }
-  ctx.fillStyle = "#111111";
-  offerLines.forEach((line, i) => {
-    ctx.fillText(line, 72, 250 + i * (offerSize + 8));
-  });
+  ctx.fillStyle = muted;
+  ctx.font = "500 18px Arial, Helvetica, sans-serif";
+  ctx.fillText("Aproveite ofertas exclusivas sem as taxas dos aplicativos", 58, 242);
 
-  let cursor = 250 + offerLines.length * (offerSize + 8) + 18;
-  const coupon = input.coupon.trim();
+  const boxX = 58;
+  const boxY = 286;
+  const boxW = 760;
+  const boxH = 248;
+  ctx.fillStyle = dark ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.92)";
+  roundRect(ctx, boxX, boxY, boxW, boxH, 22);
+  ctx.fill();
+  ctx.strokeStyle = dark ? "rgba(255,255,255,0.08)" : "rgba(16,185,129,0.35)";
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, boxX, boxY, boxW, boxH, 22);
+  ctx.stroke();
+
+  ctx.fillStyle = muted;
+  ctx.font = "700 13px Arial, Helvetica, sans-serif";
+  ctx.fillText("SEU BENEFÍCIO EXCLUSIVO:", boxX + 28, boxY + 26);
+
+  const offer = (input.offer || "15% OFF + FRETE GRÁTIS").trim().toUpperCase();
+  ctx.fillStyle = ink;
+  ctx.font = "800 36px Arial, Helvetica, sans-serif";
+  ctx.fillText(ellipsis(ctx, offer, boxW - 56), boxX + 28, boxY + 58);
+
+  const coupon = (input.coupon || "").trim().toUpperCase();
+  let afterOffer = boxY + 118;
   if (coupon) {
-    ctx.font = "700 42px Arial, Helvetica, sans-serif";
-    const label = `CUPOM  ${coupon.toUpperCase()}`;
-    const boxW = Math.min(textWidth, ctx.measureText(label).width + 48);
-    ctx.strokeStyle = "#111111";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(72, cursor, boxW, 72);
-    ctx.fillStyle = "#111111";
-    ctx.fillText(label, 96, cursor + 16);
-    cursor += 96;
+    fillPill(ctx, boxX + 28, afterOffer, `CUPOM: ${coupon}`, {
+      fill: dark ? "rgba(16,185,129,0.16)" : "#ECFDF5",
+      color: dark ? EMERALD : "#047857",
+      font: "700 16px Arial, Helvetica, sans-serif",
+      padX: 14,
+      height: 34,
+    });
+    afterOffer += 52;
   }
 
-  ctx.font = "600 30px Arial, Helvetica, sans-serif";
-  const caption = wrapLines(
-    ctx,
-    "Peça direto no nosso site oficial apontando a câmera do celular!",
-    textWidth,
-    3,
+  const store = (input.storeName || "Sua loja").trim().toUpperCase();
+  ctx.fillStyle = muted;
+  ctx.font = "700 18px Arial, Helvetica, sans-serif";
+  ctx.textBaseline = "top";
+  ctx.fillText(
+    ellipsis(ctx, `[ ${store} ]`, boxW - 56),
+    boxX + 28,
+    Math.min(afterOffer, boxY + boxH - 42),
   );
-  caption.forEach((line, i) => {
-    ctx.fillText(line, 72, Math.min(cursor, 820) + i * 40);
-  });
 
-  ctx.font = "500 24px Arial, Helvetica, sans-serif";
-  const shown = input.url.replace(/^https:\/\//, "");
-  const urlLine = wrapLines(ctx, shown, CARD_W - 160, 1)[0] || shown;
-  ctx.fillText(urlLine, 72, 910);
+  ctx.fillStyle = muted;
+  ctx.font = "500 16px Arial, Helvetica, sans-serif";
+  ctx.fillText("Peça direto no nosso site oficial com pagamento rápido no Pix!", 58, 656);
+
+  ctx.fillStyle = dark ? "#71717A" : "#52525B";
+  ctx.font = "500 14px Arial, Helvetica, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Tecnologia MYNEWSTORE · mynewstore.com.br", CARD_W / 2, 694);
+  ctx.textAlign = "left";
 
   return canvas.toDataURL("image/png");
 }
@@ -164,8 +291,9 @@ export function CartaoSacolaGenerator({
   fallbackUrl: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [offer, setOffer] = useState("15% OFF no próximo pedido");
+  const [offer, setOffer] = useState("15% OFF + FRETE GRÁTIS");
   const [coupon, setCoupon] = useState("VIP15");
+  const [theme, setTheme] = useState<CardTheme>("dark");
   const [png, setPng] = useState("");
   const [error, setError] = useState<string | null>(null);
   const url = useMemo(
@@ -178,7 +306,7 @@ export function CartaoSacolaGenerator({
     if (!canvas || !url) return;
     let cancelled = false;
     setError(null);
-    void drawCard(canvas, { storeName, offer, coupon, url })
+    void drawCard(canvas, { storeName, offer, coupon, url, theme })
       .then((next) => {
         if (!cancelled) setPng(next);
       })
@@ -191,7 +319,7 @@ export function CartaoSacolaGenerator({
     return () => {
       cancelled = true;
     };
-  }, [storeName, offer, coupon, url]);
+  }, [storeName, offer, coupon, url, theme]);
 
   function download() {
     if (!png) return;
@@ -261,7 +389,7 @@ export function CartaoSacolaGenerator({
           <input
             value={offer}
             onChange={(event) => setOffer(event.target.value.slice(0, 80))}
-            placeholder="15% OFF no próximo pedido"
+            placeholder="15% OFF + FRETE GRÁTIS"
             className="mt-1 h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-zinc-950 outline-none focus:border-zinc-950"
           />
         </label>
@@ -282,7 +410,7 @@ export function CartaoSacolaGenerator({
           : "Esta loja ainda não tem endereço público para o QR Code."}
       </p>
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950">
         <canvas ref={canvasRef} className="h-auto w-full" />
       </div>
 
@@ -293,9 +421,31 @@ export function CartaoSacolaGenerator({
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
+          onClick={() => setTheme("dark")}
+          className={`inline-flex h-10 items-center rounded-full px-4 text-[13px] font-semibold ${
+            theme === "dark"
+              ? "bg-zinc-950 text-white"
+              : "border border-zinc-300 bg-white text-zinc-950"
+          }`}
+        >
+          🌑 Tema Escuro VIP
+        </button>
+        <button
+          type="button"
+          onClick={() => setTheme("light")}
+          className={`inline-flex h-10 items-center rounded-full px-4 text-[13px] font-semibold ${
+            theme === "light"
+              ? "bg-zinc-950 text-white"
+              : "border border-zinc-300 bg-white text-zinc-950"
+          }`}
+        >
+          ☀️ Tema Claro (Economia de Tinta)
+        </button>
+        <button
+          type="button"
           onClick={download}
           disabled={!png}
-          className="inline-flex h-10 items-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white disabled:opacity-40"
+          className="inline-flex h-10 items-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white disabled:opacity-40"
         >
           ⬇️ Baixar Cartão (PNG)
         </button>
