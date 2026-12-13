@@ -31,6 +31,10 @@ import {
   PersonalizarVisual,
   type EditStudioTab,
 } from "@/components/saas/PersonalizarVisual";
+import {
+  ManualBoasVindas,
+  ManualBoasVindasModal,
+} from "@/components/painel/ManualBoasVindas";
 import { RecompraVipTab } from "@/components/painel/RecompraVipTab";
 import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
@@ -104,7 +108,8 @@ type PainelDashTab =
   | "migracao"
   | "logistica"
   | "google"
-  | "assinatura";
+  | "assinatura"
+  | "manual";
 
 const PAINEL_TABS: {
   id: PainelDashTab;
@@ -119,6 +124,7 @@ const PAINEL_TABS: {
   { id: "logistica", label: "🚚 Logística & Pagamentos", short: "Logística" },
   { id: "google", label: "📈 Google & Pixel", short: "Google" },
   { id: "assinatura", label: "👑 Assinatura & Domínio", short: "Assinatura" },
+  { id: "manual", label: "📘 Manual de Boas-Vindas", short: "Manual" },
 ];
 
 type PainelAppointment = {
@@ -382,6 +388,7 @@ export function PainelGerenciarClient() {
     faturamentoMes: 0,
   });
   const [activationWelcome, setActivationWelcome] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [activationBusy, setActivationBusy] = useState(false);
   const [activationError, setActivationError] = useState<string | null>(null);
@@ -485,6 +492,16 @@ export function PainelGerenciarClient() {
       cancelled = true;
     };
   }, [site?.id]);
+
+  useEffect(() => {
+    if (!site?.id || site.status_pagamento !== "ativo") return;
+    try {
+      if (window.localStorage.getItem(`myn_welcome_seen_${site.id}`) === "1") return;
+    } catch {
+      return;
+    }
+    setWelcomeOpen(true);
+  }, [site?.id, site?.status_pagamento]);
 
   // Post-purchase return: verify Stripe session and mark loja oficial active.
   useEffect(() => {
@@ -1868,6 +1885,8 @@ export function PainelGerenciarClient() {
           />
         ) : null}
 
+        {dashTab === "manual" ? <ManualBoasVindas /> : null}
+
         {dashTab === "desempenho" && site ? (
           <DesempenhoFaturamento
             siteId={site.id}
@@ -2131,6 +2150,19 @@ export function PainelGerenciarClient() {
           onSaved={applyStudioSaved}
         />
       )}
+      <ManualBoasVindasModal
+        open={welcomeOpen}
+        onConfirm={() => {
+          if (site?.id) {
+            try {
+              window.localStorage.setItem(`myn_welcome_seen_${site.id}`, "1");
+            } catch {
+              /* a confirmação fica só nesta visita */
+            }
+          }
+          setWelcomeOpen(false);
+        }}
+      />
       <MerchantVoiceAssistant
         siteId={site.id}
         storeName={site.nome_empresa}
