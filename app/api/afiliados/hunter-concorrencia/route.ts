@@ -2,13 +2,20 @@ import { NextResponse } from "next/server";
 import { assertAdminRequest } from "@/lib/saas/admin-auth";
 import { loadAffiliateGeminiKey } from "@/lib/saas/gemini-affiliate-key";
 import {
+  buscarLojasAppsDelivery,
+  nichoAmpliado,
+  plataformaDaUrlDelivery,
+  type LojaDelivery,
+} from "@/lib/saas/delivery-hunter";
+import {
   CONCORRENTES,
+  canonicalStoreUrl,
   type OportunidadeConcorrencia,
   resolveHunterPais,
 } from "@/lib/saas/hunter-concorrencia";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
 import { leadsRadarReserva, publicarLojasHunter } from "@/lib/saas/lojas-globais";
-import { buscarConcorrentesOverpass } from "@/lib/saas/overpass-concorrencia";
+import { buscarConcorrentesOverpass, type EstabelecimentoOverpass } from "@/lib/saas/overpass-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -19,6 +26,66 @@ function adminEmails(): string[] {
     .split(/[,;\s]+/)
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
+}
+
+type Candidato = {
+  nome: string;
+  url: string;
+  plataforma: string;
+  telefone: string;
+  endereco: string;
+  cidade: string;
+};
+
+function nomeChave(nome: string): string {
+  return nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+function unirCandidatos(
+  delivery: LojaDelivery[],
+  mapa: EstabelecimentoOverpass[],
+  alvo: { hosts: readonly string[] } | undefined,
+): Candidato[] {
+  const saida: Candidato[] = [];
+  const urls = new Set<string>();
+  const nomes = new Set<string>();
+  const fila: Candidato[] = [
+    ...delivery.map((loja) => ({
+      nome: loja.nome,
+      url: loja.url,
+      plataforma: loja.plataforma,
+      telefone: "",
+      endereco: "",
+      cidade: loja.cidade,
+    })),
+    ...mapa.map((loja) => ({
+      nome: loja.nome,
+      url: loja.url,
+      plataforma: loja.plataforma,
+      telefone: loja.telefone,
+      endereco: loja.endereco,
+      cidade: loja.cidade,
+    })),
+  ];
+  for (const item of fila) {
+    const url = canonicalStoreUrl(item.url);
+    const nome = nomeChave(item.nome);
+    if (!url || nome.length < 2) continue;
+    if (alvo && !alvo.hosts.some((host) => url.toLowerCase().includes(host))) continue;
+    if (urls.has(url) || nomes.has(nome)) continue;
+    urls.add(url);
+    nomes.add(nome);
+    saida.push({
+      ...item,
+      url,
+      plataforma: plataformaDaUrlDelivery(url) || item.plataforma,
+    });
+  }
+  return saida;
 }
 
 async function isHunterAdmin(
@@ -73,13 +140,37 @@ export async function POST(request: Request) {
             : paisMeta.code === "US"
               ? "Miami"
               : "São Paulo");
-    const busca = await buscarConcorrentesOverpass({
-      cidade: cidadeBusca,
-      pais: paisMeta.region,
-      nicho,
-      limite: 25,
-    });
-    if (busca.mapaIndisponivel) {
+    const inicio = Date.now();
+    const alvo = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
+    const coletar = async (termo: string) => {
+      const [apps, mapa] = await Promise.allSettled([
+        buscarLojasAppsDelivery(cidadeBusca, termo),
+        buscarConcorrentesOverpass({
+          cidade: cidadeBusca,
+          pais: paisMeta.region,
+          nicho: termo,
+          limite: 25,
+        }),
+      ]);
+      const delivery = apps.status === "fulfilled" ? apps.value : [];
+      const over =
+        mapa.status === "fulfilled" ? mapa.value : { lojas: [], mapaIndisponivel: true };
+      return {
+        candidatos: unirCandidatos(delivery, over.lojas, alvo),
+        mapaIndisponivel: mapa.status !== "fulfilled" || over.mapaIndisponivel,
+        temApp: delivery.length > 0,
+        temMapa: over.lojas.length > 0,
+      };
+    };
+    let rodada = await coletar(nicho);
+    if (rodada.candidatos.length === 0) {
+      const amplo = nichoAmpliado(nicho);
+      const restante = 7200 - (Date.now() - inicio);
+      if (amplo && amplo.toLowerCase() !== nicho.toLowerCase() && restante > 2200) {
+        rodada = await coletar(amplo);
+      }
+    }
+    if (rodada.candidatos.length === 0 && rodada.mapaIndisponivel) {
       const reserva = await leadsRadarReserva({
         userId: user.id,
         nicho,
@@ -112,12 +203,7 @@ export async function POST(request: Request) {
         diagnostico: reserva.aviso,
       });
     }
-    const alvo = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
-    const filtrados = alvo
-      ? busca.lojas.filter((loja) =>
-          alvo.hosts.some((host) => loja.url.toLowerCase().includes(host)),
-        )
-      : busca.lojas;
+    const filtrados = rodada.candidatos;
     if (filtrados.length === 0) {
       return NextResponse.json(
         {
@@ -129,7 +215,7 @@ export async function POST(request: Request) {
     }
 
     const loaded = await loadAffiliateGeminiKey(user.id);
-    const frases = loaded.ok
+    const frases = loaded.ok && Date.now() - inicio < 6500
       ? await frasesComerciais({
           apiKey: loaded.key,
           pais: paisMeta.code,
@@ -186,7 +272,7 @@ export async function POST(request: Request) {
     const economia = lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
     return NextResponse.json({
       ok: true,
-      source: "overpass",
+      source: rodada.temApp && rodada.temMapa ? "misto" : rodada.temApp ? "delivery" : "overpass",
       pais: paisMeta.code,
       offset,
       admin,

@@ -4078,19 +4078,24 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             {opp.economiaEstimadaMes.toLocaleString("pt-BR")}
                             /mês
                           </p>
-                          <a
-                            href={opp.concorrenteUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-1 inline-flex items-center gap-1 truncate text-[11px] text-zinc-400 hover:text-zinc-700"
-                          >
-                            <ExternalLink
-                              className="size-3 shrink-0"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                            <span className="truncate">{opp.concorrenteUrl}</span>
-                          </a>
+                          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                            <a
+                              href={opp.concorrenteUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:flex-1`}
+                            >
+                              Ver Loja no App
+                            </a>
+                            <a
+                              href={`https://www.google.com/search?q=${encodeURIComponent(`${opp.nome} ${opp.cidade} instagram whatsapp`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:flex-1`}
+                            >
+                              Buscar WhatsApp/Insta no Google
+                            </a>
+                          </div>
                           {opp.telefoneWhatsapp ? (
                             <a
                               href={`https://wa.me/${opp.telefoneWhatsapp}`}
