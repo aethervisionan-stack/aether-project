@@ -156,6 +156,7 @@ import {
   CONCORRENTES,
   HUNTER_PAISES,
   concorrentesForPais,
+  normalizarUrlConcorrente,
   type HunterConcorrenciaKpis,
   type HunterPaisCode,
   type OportunidadeConcorrencia,
@@ -4052,6 +4053,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       const filaKey = filaKeyConc(opp, idx);
                       const busy = concCloneKey === key;
                       const inFila = filaSelectedKeys.includes(filaKey);
+                      const urlLoja = normalizarUrlConcorrente(
+                        opp.concorrenteUrl,
+                        opp.nome,
+                        opp.cidade,
+                        opp.concorrenteNome,
+                      );
                       return (
                         <li key={key} className={`${card} p-5 sm:p-6`}>
                           <div className="flex items-start gap-3">
@@ -4097,7 +4104,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           </p>
                           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                             <a
-                              href={opp.concorrenteUrl}
+                              href={urlLoja}
                               target="_blank"
                               rel="noopener noreferrer"
                               className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:flex-1`}

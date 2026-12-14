@@ -10,6 +10,7 @@ import {
 import {
   CONCORRENTES,
   canonicalStoreUrl,
+  normalizarUrlConcorrente,
   type OportunidadeConcorrencia,
   resolveHunterPais,
 } from "@/lib/saas/hunter-concorrencia";
@@ -305,7 +306,12 @@ export async function POST(request: Request) {
         cidadeUF: loja.endereco ? `${loja.cidade} · ${loja.endereco}` : loja.cidade,
         pais: paisMeta.code,
         concorrenteNome: loja.plataforma,
-        concorrenteUrl: loja.url,
+        concorrenteUrl: normalizarUrlConcorrente(
+          loja.url,
+          loja.nome,
+          loja.cidade,
+          loja.plataforma,
+        ),
         telefoneWhatsapp: telefone,
         economiaEstimadaMes: 1200,
         motivoOportunidade:

@@ -3,6 +3,8 @@
  * O Nominatim só localiza a cidade. A lista de lojas vem do Overpass.
  */
 
+import { normalizarUrlConcorrente } from "@/lib/saas/hunter-concorrencia";
+
 const OVERPASS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
@@ -314,20 +316,18 @@ export async function buscarConcorrentesOverpass(opts: {
       const tags = element.tags || {};
       const nome = String(tags.name || "").trim();
       const digital = urlDigital(tags);
-      const osm =
-        element.id && (element.type === "node" || element.type === "way")
-          ? `https://www.openstreetmap.org/${element.type}/${element.id}`
-          : "";
-      const url = digital || (!exigirSite ? osm : "");
-      if (nome.length < 2 || !url) continue;
+      if (nome.length < 2) continue;
+      if (!digital && exigirSite) continue;
       if (!digital && !telefoneDe(tags) && !enderecoDe(tags)) continue;
+      const plataforma = digital ? classificarPlataforma(digital) : "Contato no mapa";
+      const url = normalizarUrlConcorrente(digital, nome, cidade, plataforma);
       const chave = url.replace(/\/+$/, "").toLowerCase();
       if (vistos.has(chave)) continue;
       vistos.add(chave);
       lojas.push({
         nome: nome.slice(0, 180),
         url,
-        plataforma: digital ? classificarPlataforma(digital) : "Contato no mapa",
+        plataforma,
         telefone: telefoneDe(tags),
         endereco: enderecoDe(tags),
         cidade,

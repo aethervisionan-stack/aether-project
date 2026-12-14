@@ -372,6 +372,135 @@ export function canonicalStoreUrl(raw: string): string {
   }
 }
 
+function decodeUmaVez(valor: string): string {
+  try {
+    return decodeURIComponent(valor);
+  } catch {
+    return valor;
+  }
+}
+
+function bingDestino(token: string): string {
+  const limpo = token.replace(/^a1/, "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = limpo + "=".repeat((4 - (limpo.length % 4)) % 4);
+  try {
+    const binario = atob(padded);
+    const bytes = Uint8Array.from(binario, (char) => char.charCodeAt(0));
+    const texto = new TextDecoder().decode(bytes);
+    return texto.startsWith("http") ? texto : "";
+  } catch {
+    return "";
+  }
+}
+
+function desembrulharBuscador(bruto: string): string {
+  let atual = bruto;
+  for (let volta = 0; volta < 3; volta += 1) {
+    const ru = atual.match(/(?:^|[?&/])RU=([^/&]+)/i);
+    if (ru?.[1]) {
+      atual = decodeUmaVez(ru[1]);
+      continue;
+    }
+    let url: URL;
+    try {
+      url = new URL(atual);
+    } catch {
+      break;
+    }
+    const host = url.hostname.toLowerCase();
+    const uddg = url.searchParams.get("uddg");
+    if (uddg && host.includes("duckduckgo.com")) {
+      atual = decodeUmaVez(uddg);
+      continue;
+    }
+    if (host.includes("bing.com") && url.pathname.includes("/ck/")) {
+      const destino = bingDestino(url.searchParams.get("u") || "");
+      if (!destino) break;
+      atual = destino;
+      continue;
+    }
+    break;
+  }
+  return atual;
+}
+
+function buscaCardapio(nomeLoja: string, cidade: string, plataforma: string): string {
+  const consulta = [nomeLoja, cidade, plataforma, "cardapio"]
+    .map((parte) => String(parte || "").replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(" ");
+  return `https://www.google.com/search?q=${encodeURIComponent(consulta || "cardapio")}`;
+}
+
+function hostLimpo(hostname: string): string {
+  return hostname.replace(/^www\./, "").toLowerCase();
+}
+
+/** URL que abre o cardápio no navegador, sem redirecionamento de buscador. */
+export function normalizarUrlConcorrente(
+  rawUrl: string,
+  nomeLoja: string,
+  cidade: string,
+  plataforma: string,
+): string {
+  const reserva = buscaCardapio(nomeLoja, cidade, plataforma);
+  let raw = String(rawUrl || "").trim().replace(/&amp;/g, "&");
+  if (!raw || raw.startsWith("#") || /^javascript:/i.test(raw)) return reserva;
+  if (/^@[\w.]+$/.test(raw)) return `https://www.instagram.com/${raw.slice(1)}`;
+  if (/^ifood:\/\//i.test(raw)) raw = raw.replace(/^ifood:\/\//i, "https://www.ifood.com.br/");
+  if (raw.startsWith("//")) raw = `https:${raw}`;
+  if (!/^https?:\/\//i.test(raw)) {
+    if (/^[\w.-]+\.[a-z]{2,}([/:?#]|$)/i.test(raw)) raw = `https://${raw}`;
+    else return reserva;
+  }
+  raw = desembrulharBuscador(raw);
+  try {
+    const url = new URL(raw);
+    const host = hostLimpo(url.hostname);
+    if (
+      host.includes("duckduckgo.com") ||
+      host.includes("bing.com") ||
+      host.includes("yahoo.com") ||
+      host.includes("yahoo.net") ||
+      host === "openstreetmap.org" ||
+      host.endsWith(".openstreetmap.org") ||
+      host === "google.com" ||
+      host === "google.com.br"
+    ) {
+      return reserva;
+    }
+    url.hash = "";
+    url.protocol = "https:";
+    for (const key of [...url.searchParams.keys()]) {
+      const lower = key.toLowerCase();
+      if (
+        lower.startsWith("utm_") ||
+        lower === "fbclid" ||
+        lower === "gclid" ||
+        lower === "igshid" ||
+        lower === "igsh" ||
+        lower === "mc_eid" ||
+        lower === "prato"
+      ) {
+        url.searchParams.delete(key);
+      }
+    }
+    if (host === "ifood.com.br" || host.endsWith(".ifood.com.br")) {
+      if (!url.pathname.includes("/delivery/")) return reserva;
+      url.hostname = "www.ifood.com.br";
+    } else if (host === "instagram.com") {
+      url.hostname = "www.instagram.com";
+    } else {
+      url.hostname = url.hostname.toLowerCase();
+    }
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    const search = url.searchParams.toString();
+    return search ? `https://${url.hostname}${path}?${search}` : `https://${url.hostname}${path}`;
+  } catch {
+    return reserva;
+  }
+}
+
 function normalizeUrl(raw: string): string {
   return canonicalStoreUrl(raw);
 }

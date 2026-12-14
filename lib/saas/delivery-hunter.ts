@@ -3,6 +3,8 @@
  * Sem chave de API: DuckDuckGo HTML e, se vier vazio, Bing.
  */
 
+import { normalizarUrlConcorrente } from "@/lib/saas/hunter-concorrencia";
+
 const NAVEGADOR =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -414,14 +416,7 @@ function qualificarHit(
   const tituloRuim = /https?:|www\.|›|ifood\.com|99food\.com/i.test(limpa);
   const nome = !tituloRuim && limpa.length >= 2 ? limpa : nomeDoSlug(hit.href);
   if (nome.length < 2) return null;
-  let url = hit.href.split("#")[0];
-  try {
-    const parsed = new URL(url);
-    parsed.search = "";
-    url = parsed.toString();
-  } catch {
-    return null;
-  }
+  const url = normalizarUrlConcorrente(hit.href.split("#")[0], nome, cidade, plataforma);
   return { nome, url, plataforma, cidade, nicho };
 }
 

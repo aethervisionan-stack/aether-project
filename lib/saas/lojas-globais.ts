@@ -1,5 +1,6 @@
 import {
   canonicalStoreUrl,
+  normalizarUrlConcorrente,
   type HunterPaisCode,
   type OportunidadeConcorrencia,
 } from "@/lib/saas/hunter-concorrencia";
@@ -73,7 +74,12 @@ function lojaParaOportunidade(
     cidadeUF: cidade,
     pais,
     concorrenteNome: loja.plataforma || "Google",
-    concorrenteUrl: canonicalStoreUrl(loja.url) || loja.url,
+    concorrenteUrl: normalizarUrlConcorrente(
+      loja.url,
+      loja.nome,
+      cidade,
+      loja.plataforma || "Google",
+    ),
     telefoneWhatsapp: "",
     economiaEstimadaMes: 1200,
     motivoOportunidade: loja.analise_ia || "Loja já validada no Radar Global.",
