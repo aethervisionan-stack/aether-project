@@ -47,6 +47,12 @@ import { LowTicketPricingConfigurator } from "@/components/saas/LowTicketPricing
 import { KitCriativosParceiros } from "@/components/saas/KitCriativosParceiros";
 import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
 import {
+  HunterKeySettings,
+  HunterModeSwitch,
+  RadarGlobalPanel,
+  type HunterProspectMode,
+} from "@/components/saas/HunterProspectingPanels";
+import {
   catalogoFromImport,
   contarItensImportados,
   type CardapioImportado,
@@ -700,6 +706,8 @@ export function AfiliadosClient() {
   const [concNichoOutro, setConcNichoOutro] = useState("");
   const [concFiltro, setConcFiltro] = useState("");
   const [concDiagnostico, setConcDiagnostico] = useState<string | null>(null);
+  const [concMode, setConcMode] = useState<HunterProspectMode>("radar");
+  const [concKeyGate, setConcKeyGate] = useState(false);
   const [concLoading, setConcLoading] = useState(false);
   const [concCloneKey, setConcCloneKey] = useState<string | null>(null);
   const [concSource, setConcSource] = useState<string | null>(null);
@@ -1900,6 +1908,19 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     }
     const append = Boolean(opts?.append);
     const nextOffset = append ? concOffset + 50 : 0;
+    if (!append) {
+      const gateRes = await fetch("/api/afiliados/gemini-key");
+      const gate = (await gateRes.json().catch(() => ({}))) as {
+        ativa?: boolean;
+        admin?: boolean;
+      };
+      if (!gate.admin && !gate.ativa) {
+        setConcKeyGate(true);
+        setConcMode("config");
+        setError(null);
+        return;
+      }
+    }
     setConcLoading(true);
     setError(null);
     setNotice(null);
@@ -1931,6 +1952,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       });
       let data: {
         error?: string;
+        code?: string;
         source?: string;
         diagnostico?: string | null;
         oportunidades?: OportunidadeConcorrencia[];
@@ -1947,6 +1969,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       }
       const incoming =
         data.oportunidades || data.results || data.leads || [];
+      if (res.status === 403 && data.code === "gemini_key_required") {
+        setConcKeyGate(true);
+        setConcMode("config");
+        return;
+      }
+      if (res.status === 429) {
+        throw new Error(
+          data.error ||
+            "Sua chave gratuita atingiu o limite temporário de requisições do Google. Aguarde 60 segundos e tente novamente.",
+        );
+      }
       if (!res.ok && incoming.length === 0) {
         throw new Error(
           data.diagnostico || data.error || "Falha no Hunter na Concorrência.",
@@ -3581,6 +3614,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Hunter na Concorrência */}
             {dashTab === "concorrencia" ? (
               <section className="space-y-4">
+                <HunterModeSwitch mode={concMode} onChange={setConcMode} />
+                {concMode === "radar" ? (
+                  <RadarGlobalPanel
+                    nicho={concNicho}
+                    onGoHunter={() => setConcMode("hunter")}
+                  />
+                ) : null}
+                {concMode === "config" ? (
+                  <HunterKeySettings destaque={concKeyGate} />
+                ) : null}
+                {concMode === "hunter" ? (
+                <>
                 <div className="rounded-2xl border border-zinc-200 bg-white p-4">
                   <h2 className="text-[15px] font-semibold text-zinc-950">
                     Cardápio do lead
@@ -4227,6 +4272,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       </div>
                     </div>
                   </div>
+                ) : null}
+                </>
                 ) : null}
               </section>
             ) : null}

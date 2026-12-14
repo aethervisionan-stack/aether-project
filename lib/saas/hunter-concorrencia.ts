@@ -617,8 +617,10 @@ async function geminiFindOportunidades(opts: {
   withSearch: boolean;
   poleOffset?: number;
   targetCount?: number;
+  apiKey?: string;
+  model?: string;
 }): Promise<OportunidadeConcorrencia[]> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = (opts.apiKey || process.env.GEMINI_API_KEY)?.trim();
   if (isPlaceholderKey(apiKey)) {
     return opts.seeds;
   }
@@ -687,7 +689,7 @@ Regras OBRIGATÓRIAS:
   }
 
   const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
+    model: opts.model || GEMINI_MODEL,
     contents: prompt,
     config,
   });
@@ -835,15 +837,19 @@ async function estabelecimentosDaCidade(opts: {
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const timer = setTimeout(() => resolve(fallback), ms);
     promise.then(
       (value) => {
         clearTimeout(timer);
         resolve(value);
       },
-      () => {
+      (err: unknown) => {
         clearTimeout(timer);
+        if (err instanceof HunterQuotaError) {
+          reject(err);
+          return;
+        }
         resolve(fallback);
       },
     );
@@ -867,12 +873,26 @@ function diagnosticoExterno(err: unknown): string | null {
  * The platform query returns first. Gemini only replaces it when it finishes
  * inside the Hobby budget, so the function always answers before 10s.
  */
+export class HunterQuotaError extends Error {
+  readonly code = "quota" as const;
+  constructor() {
+    super(
+      "Sua chave gratuita atingiu o limite temporário de requisições do Google. Aguarde 60 segundos e tente novamente.",
+    );
+    this.name = "HunterQuotaError";
+  }
+}
+
 export async function searchHunterConcorrencia(opts: {
   pais?: string;
   cidade?: string;
   nicho?: string;
   concorrente?: string;
   offset?: number;
+  /** Chave do próprio afiliado. Não usa a chave da plataforma. */
+  apiKey?: string;
+  model?: string;
+  byok?: boolean;
 }): Promise<HunterConcorrenciaResult> {
   const paisMeta = resolveHunterPais(opts.pais);
   const nicho = String(opts.nicho || "").trim();
@@ -899,7 +919,10 @@ export async function searchHunterConcorrencia(opts: {
   let source: HunterConcorrenciaResult["source"] =
     seeds.length > 0 ? "public_search" : "gemini";
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = (opts.byok ? opts.apiKey : process.env.GEMINI_API_KEY)?.trim();
+  if (opts.byok && isPlaceholderKey(apiKey)) {
+    throw new Error("GEMINI_KEY_REQUIRED");
+  }
   if (isPlaceholderKey(apiKey)) {
     diagnostico =
       "A chave da API externa (Gemini) não está configurada. As lojas encontradas nas plataformas foram mantidas.";
@@ -917,12 +940,22 @@ export async function searchHunterConcorrencia(opts: {
           withSearch: true,
           poleOffset,
           targetCount: 16,
+          apiKey,
+          model: opts.model,
         })
           .then((list) => ({ list, diagnostico: null as string | null }))
-          .catch((err: unknown) => ({
-            list: [] as OportunidadeConcorrencia[],
-            diagnostico: diagnosticoExterno(err),
-          })),
+          .catch((err: unknown) => {
+            if (opts.byok && diagnosticoExterno(err)) {
+              const quota = /cota|quota|429|limite/i.test(
+                err instanceof Error ? err.message : String(err || ""),
+              );
+              if (quota) throw new HunterQuotaError();
+            }
+            return {
+              list: [] as OportunidadeConcorrencia[],
+              diagnostico: diagnosticoExterno(err),
+            };
+          }),
         geminiBudget,
         {
           list: [] as OportunidadeConcorrencia[],
@@ -938,7 +971,7 @@ export async function searchHunterConcorrencia(opts: {
     }
   }
 
-  if (best.length === 0) {
+  if (!opts.byok && best.length === 0) {
     const left = TOTAL_BUDGET_MS - (Date.now() - started);
     if (left > 700) {
       const locais = await withTimeout(
