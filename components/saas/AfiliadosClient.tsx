@@ -905,6 +905,10 @@ export function AfiliadosClient() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("creditos_ok") === "1") setDashTab("kit");
     if (params.get("aba") === "criar-ia") setDashTab("criar-ia");
+    if (params.get("aba") === "chave-gemini") {
+      setDashTab("concorrencia");
+      setConcMode("config");
+    }
   }, []);
 
   useEffect(() => {

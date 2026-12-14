@@ -9,7 +9,7 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const rascunho = await lerRascunho(id);
-  if (!rascunho || !rascunho.dados_vitrine.nome) {
+  if (!rascunho || rascunho.status === "rascunho" || !rascunho.dados_vitrine.nome) {
     return NextResponse.json({ error: "Esta proposta não está disponível." }, { status: 404 });
   }
   return NextResponse.json({

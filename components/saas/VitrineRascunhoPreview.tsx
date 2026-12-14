@@ -16,7 +16,7 @@ export function VitrineRascunhoPreview(props: { vitrine: VitrinePreview | null }
   if (!vitrine?.nome) {
     return (
       <div className="flex min-h-[280px] items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-[#FAFAFA] p-6 text-center text-[14px] text-zinc-500">
-        A prévia da loja aparece aqui depois da primeira resposta do Claude.
+        A prévia da loja aparece aqui depois da primeira leitura do cardápio.
       </div>
     );
   }

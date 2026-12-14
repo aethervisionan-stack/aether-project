@@ -22,6 +22,12 @@ export async function POST(request: Request) {
   if (rascunho.status === "ativa") {
     return NextResponse.json({ error: "Esta loja já foi publicada." }, { status: 400 });
   }
+  if (rascunho.status !== "pronta_para_cliente") {
+    return NextResponse.json(
+      { error: "O parceiro ainda está finalizando esta loja." },
+      { status: 400 },
+    );
+  }
   const whatsapp = String(body.whatsapp || "").replace(/\D/g, "");
   const chavePix = String(body.chavePix || "").trim();
   const tipo = body.tipoDominio === "proprio" ? "proprio" : "subdominio";
@@ -63,7 +69,6 @@ export async function POST(request: Request) {
       tipo_dominio: tipo,
       subdominio: tipo === "subdominio" ? endereco : rascunho.subdominio,
       dominio_proprio: tipo === "proprio" ? endereco : rascunho.dominio_proprio,
-      status: "aguardando_pagamento",
       updated_at: new Date().toISOString(),
     })
     .eq("id", rascunho.id);
