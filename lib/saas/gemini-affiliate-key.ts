@@ -5,8 +5,14 @@ import {
   scryptSync,
 } from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import {
+  HUNTER_GEMINI_MODELS,
+  listAffiliateGeminiModels,
+} from "@/lib/saas/hunter-gemini-models";
 
-export const GEMINI_BYOK_MODEL = "gemini-2.5-flash";
+export { HUNTER_GEMINI_MODELS, listAffiliateGeminiModels };
+
+export const GEMINI_BYOK_MODEL = HUNTER_GEMINI_MODELS[0];
 
 export const HUNTER_QUOTA_MESSAGE =
   "Pausa rápida para respeitar o limite gratuito do Google. Aguarde alguns segundos e tente de novo.";
@@ -103,6 +109,13 @@ export function geminiKeyTestFailure(err: unknown): { status: number; error: str
   if (/403|PERMISSION_DENIED/i.test(message)) {
     return { status: 403, error: GEMINI_KEY_DENIED };
   }
+  if (message.includes("GEMINI_NO_MODEL")) {
+    return {
+      status: 400,
+      error:
+        "A chave abriu, mas não há um modelo Flash disponível para o Modo Hunter. Gere uma nova chave selecionando 'Create API key in new project' no Google AI Studio.",
+    };
+  }
   if (/400|API_KEY_INVALID|invalid/i.test(message)) {
     return { status: 400, error: GEMINI_KEY_INVALID };
   }
@@ -192,17 +205,12 @@ export async function clearAffiliateGeminiKey(userId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** Lista os modelos com a chave. Não grava nada e não devolve o corpo cru. */
+/** Confirma a chave e que ela tem ao menos um modelo de texto para o Modo Hunter. */
 export async function testGeminiKey(plain: string): Promise<void> {
-  const key = plain.trim();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=1`;
-  let res: Response;
-  try {
-    res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  } catch {
-    throw new Error("GEMINI_NETWORK");
+  const listed = await listAffiliateGeminiModels(plain);
+  if (!listed.ok) {
+    if (listed.status === 0) throw new Error("GEMINI_NETWORK");
+    throw new Error(`GEMINI_HTTP_${listed.status} ${listed.reason}`);
   }
-  if (res.ok) return;
-  const body = (await res.text().catch(() => "")).slice(0, 240);
-  throw new Error(`GEMINI_HTTP_${res.status} ${body}`);
+  if (listed.models.length === 0) throw new Error("GEMINI_NO_MODEL");
 }

@@ -1,6 +1,10 @@
 /** Hunter na Concorrência — national scan of marketplace/cardápio platforms. */
 
 import { GoogleGenAI } from "@google/genai";
+import {
+  HUNTER_GEMINI_MODELS,
+  listAffiliateGeminiModels,
+} from "@/lib/saas/hunter-gemini-models";
 
 export const HUNTER_PAISES = [
   { code: "BR", label: "Brasil", flag: "🇧🇷", ddi: "55", lang: "pt-BR", region: "Brasil" },
@@ -681,7 +685,6 @@ Regras OBRIGATÓRIAS:
 - Não invente hosts fora da lista.`;
 
   const config: Record<string, unknown> = {
-    temperature: 0.45,
     maxOutputTokens: 4096,
   };
   if (opts.withSearch) {
@@ -977,7 +980,7 @@ async function geminiGenerateContent(
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         tools: [{ [tool]: {} }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
+        generationConfig: { maxOutputTokens: 4096 },
       }),
     });
   } catch (err) {
@@ -995,16 +998,19 @@ async function geminiGenerateContent(
   const raw = await res.text();
   if (!res.ok) {
     const safe = redactGeminiBody(raw);
-    console.error("[Modo Hunter Error]", res.status, safe);
+    console.error("[Modo Hunter Error]", model, res.status, safe);
+    const toolRejected =
+      /google_search|googleSearch|unknown name|Cannot find field|Invalid JSON payload/i.test(
+        safe,
+      );
     const modelMissing =
-      res.status === 404 ||
-      /not found|is not supported|unknown model|not available/i.test(safe);
-    if (
-      !modelMissing &&
-      res.status === 400 &&
-      tool === "googleSearch" &&
-      /google_search|googleSearch|unknown name|Cannot find field|Invalid JSON payload/i.test(safe)
-    ) {
+      !toolRejected &&
+      (res.status === 404 ||
+        (res.status === 400 &&
+          /not found|is not supported|unknown model|not available|does not exist|no longer available|discontinued|invalid model/i.test(
+            safe,
+          )));
+    if (!modelMissing && res.status === 400 && tool === "googleSearch" && toolRejected) {
       return geminiGenerateContent(model, apiKey, prompt, "google_search");
     }
     throw new HunterGeminiError(
@@ -1110,33 +1116,47 @@ Devolva APENAS um array JSON, sem markdown, neste formato:
 [{"nome":"","cidade":"","cidadeUF":"","concorrenteNome":"","concorrenteUrl":"https://","telefoneWhatsapp":"","economiaEstimadaMes":1200,"motivoOportunidade":""}]
 concorrenteUrl deve ser o site real da loja ou da página no marketplace.`;
 
-  let payload: unknown;
-  try {
-    payload = await geminiGenerateContent(
-      "gemini-2.5-flash",
-      opts.apiKey,
-      prompt,
+  const listed = await listAffiliateGeminiModels(opts.apiKey);
+  if (!listed.ok && listed.status !== 0 && listed.status !== 502) {
+    console.error("[Modo Hunter Error]", listed.status, listed.reason);
+    throw new HunterGeminiError(
+      listed.status === 429 ? 429 : listed.status === 403 ? 403 : 400,
+      `${friendlyGeminiStatus(listed.status === 429 ? 429 : listed.status === 403 ? 403 : 400)} Motivo: ${listed.reason}`,
     );
-  } catch (err) {
-    if (err instanceof HunterGeminiError && err.status === 404) {
-      try {
-        payload = await geminiGenerateContent(
-          "gemini-2.5-flash-lite",
-          opts.apiKey,
-          prompt,
-        );
-      } catch (liteErr) {
-        if (liteErr instanceof HunterGeminiError && liteErr.status === 404) {
-          throw new HunterGeminiError(
-            400,
-            "O modelo do Gemini não está disponível para esta chave. Tente de novo em instantes.",
-          );
-        }
-        throw liteErr;
+  }
+  const models =
+    listed.ok && listed.models.length > 0
+      ? listed.models
+      : [...HUNTER_GEMINI_MODELS];
+
+  let payload: unknown = null;
+  let lastModelError: HunterGeminiError | null = null;
+  for (const model of models) {
+    try {
+      payload = await geminiGenerateContent(model, opts.apiKey, prompt);
+      lastModelError = null;
+      break;
+    } catch (err) {
+      if (err instanceof HunterGeminiError && err.status === 404) {
+        lastModelError = err;
+        continue;
       }
-    } else {
       throw err;
     }
+  }
+  if (!payload) {
+    console.error(
+      "[Modo Hunter Error]",
+      "todos os modelos falharam",
+      models.join(", "),
+    );
+    throw (
+      lastModelError ||
+      new HunterGeminiError(
+        400,
+        "Nenhum modelo do Gemini disponível nesta chave aceitou a busca. Tente de novo em instantes.",
+      )
+    );
   }
 
   const oportunidades = lojasFromGeminiPayload(
