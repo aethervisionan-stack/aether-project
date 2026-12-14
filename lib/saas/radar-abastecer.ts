@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { canonicalStoreUrl } from "@/lib/saas/hunter-concorrencia";
+import "@/lib/saas/cidades-brasil";
+import { colunaEstadoAusente, inferirEstado, AVISO_COLUNA_ESTADO } from "@/lib/saas/estado-loja";
 import {
   buscarConcorrentesOverpass,
   classificarPlataforma,
@@ -46,6 +48,7 @@ export type PublicacaoRadar = {
   publicadas: number;
   duplicadas: number;
   resumo: string;
+  aviso?: string;
 };
 
 function serviceRoleClient(): SupabaseClient {
@@ -187,19 +190,36 @@ export async function inserirLojasGlobais(
   const novas = rows.filter((row) => !existentes.has(row.url));
   const duplicadas = repetidasNoLote + (rows.length - novas.length);
   if (novas.length > 0) {
-    const { error } = await supabase.from("lojas_globais").insert(
-      novas.map((row) => ({
+    const linhas = novas.map((row) => {
+      const cidade = row.cidade.slice(0, 120);
+      return {
         nome: row.nome.slice(0, 180),
         url: row.url.slice(0, 500),
         plataforma: row.plataforma.slice(0, 80),
         nicho: row.nicho.slice(0, 80),
-        cidade: row.cidade.slice(0, 120),
+        cidade,
         analise_ia: (row.analise_ia || ANALISE_MIGRACAO_MYN).slice(0, 500),
         status: "validada",
-      })),
-    );
+        estado: inferirEstado(cidade),
+      };
+    });
+    let { error } = await supabase.from("lojas_globais").insert(linhas);
+    let aviso: string | undefined;
+    if (error && colunaEstadoAusente(error.message || "")) {
+      aviso = AVISO_COLUNA_ESTADO;
+      const semEstado = linhas.map(({ estado: _estado, ...resto }) => resto);
+      ({ error } = await supabase.from("lojas_globais").insert(semEstado));
+    }
     if (error) {
-      throw new Error("Não foi possível publicar as lojas no Radar Global.");
+      throw new Error(aviso || "Não foi possível publicar as lojas no Radar Global.");
+    }
+    if (aviso) {
+      return {
+        publicadas: novas.length,
+        duplicadas,
+        resumo: `${novas.length} novas lojas publicadas no Radar Global (${duplicadas} duplicadas ignoradas).`,
+        aviso,
+      };
     }
   }
   const publicadas = novas.length;

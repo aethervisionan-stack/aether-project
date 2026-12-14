@@ -14,8 +14,16 @@ import {
   type OportunidadeConcorrencia,
   resolveHunterPais,
 } from "@/lib/saas/hunter-concorrencia";
+import { ehConsultaBrasil } from "@/lib/saas/estado-loja";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
-import { leadsPorPlataforma, publicarLojasHunter } from "@/lib/saas/lojas-globais";
+import {
+  leadsPorPlataforma,
+  lojaParaOportunidade,
+  paginarLojasBrasil,
+  publicarLojasHunter,
+  type PaginacaoLojas,
+} from "@/lib/saas/lojas-globais";
+import { completarNichoSePouco } from "@/lib/saas/scan-nacional";
 import { buscarConcorrentesOverpass, type EstabelecimentoOverpass } from "@/lib/saas/overpass-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
@@ -65,8 +73,11 @@ function respostaHunter(opts: {
   offset: number;
   admin: boolean;
   radarSalvo: number;
+  paginacao?: PaginacaoLojas | null;
+  nacional?: boolean;
 }) {
   const economia = opts.lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
+  const encontradas = opts.paginacao?.total ?? opts.lista.length;
   const source =
     opts.fonte === "web_search"
       ? "delivery"
@@ -85,11 +96,13 @@ function respostaHunter(opts: {
     offset: opts.offset,
     admin: opts.admin,
     radarSalvo: opts.radarSalvo,
+    nacional: Boolean(opts.nacional),
+    paginacao: opts.paginacao || null,
     oportunidades: opts.lista,
     results: opts.lista,
     leads: opts.lista,
     kpis: {
-      lojasEncontradas: opts.lista.length,
+      lojasEncontradas: encontradas,
       economiaTotalMes: economia,
       ticketMedioEconomia: opts.lista.length ? Math.round(economia / opts.lista.length) : 0,
       plataformas: new Set(opts.lista.map((item) => item.concorrenteNome)).size,
@@ -190,10 +203,12 @@ export async function POST(request: Request) {
       pais?: string;
       country?: string;
       cidade?: string;
+      estado?: string;
       nicho?: string;
       concorrente?: string;
       offset?: number;
       page?: number;
+      pagina?: number;
     };
 
     const paisMeta = resolveHunterPais(body.pais || body.country);
@@ -210,6 +225,51 @@ export async function POST(request: Request) {
       Math.max(0, (Number(body.page) || 0) * 50);
 
     const admin = await isHunterAdmin(request, user.email);
+    const cidadeInformada = String(body.cidade || "").trim();
+    const alvoNacional = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
+    if (ehConsultaBrasil(cidadeInformada, paisMeta.code)) {
+      const paginaPedida = Math.max(1, Number(body.pagina) || 1);
+      const estado = String(body.estado || "");
+      const consultar = () =>
+        paginarLojasBrasil({
+          pagina: paginaPedida,
+          nicho,
+          plataforma: alvoNacional?.nome || "",
+          hosts: alvoNacional ? [...alvoNacional.hosts] : [],
+          estado,
+        });
+      let catalogo = await consultar();
+      let avisoVarredura: string | null = null;
+      if (paginaPedida === 1 && catalogo.paginacao.total < 20) {
+        avisoVarredura = await completarNichoSePouco(nicho);
+        catalogo = await consultar();
+      }
+      const lista = catalogo.lojas.map((loja) => lojaParaOportunidade(loja, paisMeta.code));
+      const diagnostico = [avisoVarredura, catalogo.warning].filter(Boolean).join(" ") || null;
+      if (lista.length === 0) {
+        return NextResponse.json({
+          error: diagnostico || VAZIO_FILTRO,
+          diagnostico: diagnostico || VAZIO_FILTRO,
+          nacional: true,
+          paginacao: catalogo.paginacao,
+          debug_info: { fonte: "radar_global", total_bruto: catalogo.paginacao.total, filtradas_historico: 0 },
+        });
+      }
+      return respostaHunter({
+        fonte: "radar_global",
+        lista,
+        totalBruto: catalogo.paginacao.total,
+        filtradasHistorico: 0,
+        diagnostico,
+        pais: paisMeta.code,
+        paisLabel: paisMeta.label,
+        offset: 0,
+        admin,
+        radarSalvo: 0,
+        paginacao: catalogo.paginacao,
+        nacional: true,
+      });
+    }
     const cidadeBusca =
       String(body.cidade || "").trim() ||
       (paisMeta.code === "ES"

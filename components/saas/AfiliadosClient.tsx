@@ -53,6 +53,11 @@ import {
   type HunterProspectMode,
 } from "@/components/saas/HunterProspectingPanels";
 import {
+  PaginacaoNacional,
+  type PaginacaoNacionalDados,
+} from "@/components/saas/PaginacaoNacional";
+import { ehConsultaBrasil, UFS_FILTRO } from "@/lib/saas/estado-loja";
+import {
   catalogoFromImport,
   contarItensImportados,
   type CardapioImportado,
@@ -702,6 +707,8 @@ export function AfiliadosClient() {
   );
   const [concPais, setConcPais] = useState<HunterPaisCode>("BR");
   const [concCidade, setConcCidade] = useState("");
+  const [concEstadoUf, setConcEstadoUf] = useState("");
+  const [concPaginacao, setConcPaginacao] = useState<PaginacaoNacionalDados | null>(null);
   const [concNicho, setConcNicho] = useState("pizza");
   const [concNichoChipId, setConcNichoChipId] = useState<string>("pizzaria");
   const [concNichoOutro, setConcNichoOutro] = useState("");
@@ -1912,19 +1919,25 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     [concPais],
   );
 
-  async function buscarHunterConcorrencia(opts?: { append?: boolean }) {
+  async function buscarHunterConcorrencia(opts?: { append?: boolean; pagina?: number }) {
     if (concNicho.trim().length < 2) {
       setError("Informe o nicho para o scan nacional.");
       return;
     }
-    const append = Boolean(opts?.append);
+    const nacional = ehConsultaBrasil(concCidade, concPais);
+    const append = Boolean(opts?.append) && !nacional;
     const nextOffset = append ? concOffset + 50 : 0;
+    const pagina = Math.max(1, opts?.pagina || 1);
     setConcLoading(true);
     setError(null);
     setNotice(null);
     setConcDiagnostico(null);
     setConcProgress(
-      append ? "Buscando mais no mapa…" : "Lendo estabelecimentos no mapa aberto…",
+      nacional
+        ? "Lendo lojas do Brasil no banco…"
+        : append
+          ? "Buscando mais no mapa…"
+          : "Lendo estabelecimentos no mapa aberto…",
     );
     const progressTick = window.setInterval(() => {
       setConcProgress((prev) =>
@@ -1940,9 +1953,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         body: JSON.stringify({
           pais: concPais,
           cidade: concCidade.trim() || undefined,
+          estado: nacional ? concEstadoUf || undefined : undefined,
           nicho: concNicho.trim(),
           concorrente: concFiltro.trim() || undefined,
           offset: nextOffset,
+          pagina: nacional ? pagina : undefined,
         }),
       });
       let data: {
@@ -1950,6 +1965,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         code?: string;
         source?: string;
         ok?: boolean;
+        nacional?: boolean;
+        paginacao?: PaginacaoNacionalDados | null;
         diagnostico?: string | null;
         debug_info?: {
           fonte?: "overpass" | "web_search" | "radar_global";
@@ -1978,9 +1995,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         );
       }
       if (incoming.length === 0) {
-        if (data.diagnostico) {
-          setConcDiagnostico(data.diagnostico);
+        if (data.diagnostico || data.nacional) {
+          setConcDiagnostico(data.diagnostico || data.error || null);
           if (!append) setConcOportunidades([]);
+          setConcPaginacao(data.paginacao || null);
           setConcProgress(null);
           return;
         }
@@ -2008,22 +2026,30 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         throw new Error("A busca do Modo Hunter não devolveu lojas utilizáveis.");
       }
       setConcOportunidades(merged);
+      setConcPaginacao(data.nacional ? data.paginacao || null : null);
       if (!append) setConcMostrar(merged.length > 50 ? 50 : merged.length);
       setConcOffset(nextOffset);
       setConcSource(data.source || null);
       setConcKpis(
         data.kpis
-          ? { ...data.kpis, lojasEncontradas: merged.length }
+          ? {
+              ...data.kpis,
+              lojasEncontradas: data.paginacao?.total ?? merged.length,
+            }
           : null,
       );
       const paisLabel = concPaisMeta.label;
       setConcProgress(
-        `Concluído · ${merged.length} loja(s) no mapa aberto`,
+        data.nacional
+          ? `Concluído · ${data.paginacao?.total ?? merged.length} loja(s) no Brasil`
+          : `Concluído · ${merged.length} loja(s) no mapa aberto`,
       );
       setNotice(
-        merged.length > 0
-          ? `Mapa aberto · ${merged.length} loja(s) reais em ${paisLabel}.`
-          : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho ou cidade e tente de novo.`,
+        data.nacional
+          ? `Brasil · ${data.paginacao?.total ?? merged.length} loja(s) no banco.`
+          : merged.length > 0
+            ? `Mapa aberto · ${merged.length} loja(s) reais em ${paisLabel}.`
+            : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho ou cidade e tente de novo.`,
       );
     } catch (err) {
       setError(
@@ -3826,6 +3852,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {(
                       [
+                        { cidade: "Brasil", pais: "BR", label: "🇧🇷 Brasil (Todas)", destaque: true },
                         { cidade: "Bauru", pais: "BR" },
                         { cidade: "São Paulo", pais: "BR" },
                         { cidade: "Rio de Janeiro", pais: "BR" },
@@ -3837,6 +3864,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       ] as const
                     ).map((atalho) => {
                       const ativo = concCidade === atalho.cidade && concPais === atalho.pais;
+                      const destaque = "destaque" in atalho && atalho.destaque;
+                      const rotulo = "label" in atalho ? atalho.label : atalho.cidade;
                       return (
                         <button
                           key={atalho.cidade}
@@ -3844,18 +3873,40 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           onClick={() => {
                             setConcCidade(atalho.cidade);
                             setConcPais(atalho.pais as HunterPaisCode);
+                            if (atalho.cidade !== "Brasil") setConcEstadoUf("");
                           }}
                           className={`inline-flex min-h-11 items-center rounded-full px-3 text-[12px] font-medium ${
                             ativo
-                              ? "bg-[#18181B] text-white"
-                              : "bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50"
+                              ? destaque
+                                ? "bg-emerald-700 text-white"
+                                : "bg-[#18181B] text-white"
+                              : destaque
+                                ? "bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200 hover:bg-emerald-100"
+                                : "bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50"
                           }`}
                         >
-                          {atalho.cidade}
+                          {rotulo}
                         </button>
                       );
                     })}
                   </div>
+                  {ehConsultaBrasil(concCidade, concPais) ? (
+                    <label className="mt-3 block text-[13px] text-zinc-500">
+                      Estado (UF)
+                      <select
+                        value={concEstadoUf}
+                        onChange={(e) => setConcEstadoUf(e.target.value)}
+                        className={`mt-1.5 ${inputApple}`}
+                      >
+                        <option value="">Todos</option>
+                        {UFS_FILTRO.map((uf) => (
+                          <option key={uf} value={uf}>
+                            {uf}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
 
                   <div className="mt-3">
                     <p className="text-[13px] text-zinc-500">
@@ -4054,11 +4105,20 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
                 {concFiltered.length > 0 ? (
                   <>
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3">
+                    {concPaginacao && concPaginacao.total > 0 ? (
+                      <PaginacaoNacional
+                        dados={concPaginacao}
+                        lugar={concEstadoUf ? `Brasil (${concEstadoUf})` : "Brasil"}
+                        loading={concLoading}
+                        onPagina={(pagina) => void buscarHunterConcorrencia({ pagina })}
+                      />
+                    ) : (
                     <p className="text-[14px] font-semibold text-zinc-950">
                       Exibindo {concPagina.length} de {concFiltered.length} lojas encontradas
                     </p>
-                    {concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
+                    )}
+                    {!concPaginacao && concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
@@ -4208,7 +4268,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       );
                     })}
                   </ul>
-                  {concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
+                  {concPaginacao && concPaginacao.total > 0 ? (
+                    <PaginacaoNacional
+                      dados={concPaginacao}
+                      lugar={concEstadoUf ? `Brasil (${concEstadoUf})` : "Brasil"}
+                      loading={concLoading}
+                      onPagina={(pagina) => void buscarHunterConcorrencia({ pagina })}
+                    />
+                  ) : null}
+                  {!concPaginacao && concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
                     <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                       <button
                         type="button"

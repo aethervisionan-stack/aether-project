@@ -12,6 +12,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+  PaginacaoNacional,
+  type PaginacaoNacionalDados,
+} from "@/components/saas/PaginacaoNacional";
+import { ehConsultaBrasil, UFS_FILTRO } from "@/lib/saas/estado-loja";
 
 export type HunterProspectMode = "radar" | "hunter" | "config";
 
@@ -84,6 +89,8 @@ export function RadarGlobalPanel(props: {
 }) {
   const [nichoFiltro, setNichoFiltro] = useState("Todos");
   const [cidadeFiltro, setCidadeFiltro] = useState("");
+  const [estadoUf, setEstadoUf] = useState("");
+  const [paginacao, setPaginacao] = useState<PaginacaoNacionalDados | null>(null);
   const [loading, setLoading] = useState(false);
   const [lojas, setLojas] = useState<LojaGlobalCard[]>([]);
   const [esgotado, setEsgotado] = useState(false);
@@ -92,11 +99,12 @@ export function RadarGlobalPanel(props: {
   const [rodou, setRodou] = useState(false);
   const [mostrar, setMostrar] = useState(50);
 
-  async function scan() {
+  async function scan(pagina = 1) {
     setLoading(true);
     setAviso(null);
     setEsgotado(false);
     setVazio(false);
+    const nacional = ehConsultaBrasil(cidadeFiltro, "BR");
     try {
       const res = await fetch("/api/afiliados/radar-global", {
         method: "POST",
@@ -104,6 +112,8 @@ export function RadarGlobalPanel(props: {
         body: JSON.stringify({
           nicho: nichoFiltro,
           cidade: cidadeFiltro.trim() || undefined,
+          estado: nacional ? estadoUf || undefined : undefined,
+          pagina: nacional ? pagina : undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -112,6 +122,8 @@ export function RadarGlobalPanel(props: {
         vazio?: boolean;
         warning?: string | null;
         error?: string;
+        nacional?: boolean;
+        paginacao?: PaginacaoNacionalDados | null;
       };
       if (!res.ok) {
         setAviso(data.error || "Não foi possível consultar o Radar Global.");
@@ -120,6 +132,7 @@ export function RadarGlobalPanel(props: {
       const recebidas = data.lojas || [];
       setLojas(recebidas);
       setMostrar(recebidas.length > 50 ? 50 : recebidas.length);
+      setPaginacao(data.nacional ? data.paginacao || null : null);
       setEsgotado(Boolean(data.esgotado));
       setVazio(Boolean(data.vazio));
       setAviso(data.warning || null);
@@ -173,11 +186,44 @@ export function RadarGlobalPanel(props: {
             <input
               value={cidadeFiltro}
               onChange={(e) => setCidadeFiltro(e.target.value)}
-              placeholder="Todas"
+              placeholder="Brasil (todas) ou uma cidade"
               className="mt-1.5 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-950"
             />
           </label>
         </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setCidadeFiltro("Brasil");
+              setEstadoUf("");
+            }}
+            className={`${btn} ${
+              ehConsultaBrasil(cidadeFiltro, "BR")
+                ? "bg-emerald-700 text-white"
+                : "bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200"
+            }`}
+          >
+            🇧🇷 Brasil (Todas)
+          </button>
+        </div>
+        {ehConsultaBrasil(cidadeFiltro, "BR") ? (
+          <label className="mt-3 block max-w-xs text-[13px] text-zinc-500">
+            Estado (UF)
+            <select
+              value={estadoUf}
+              onChange={(e) => setEstadoUf(e.target.value)}
+              className="mt-1.5 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-950"
+            >
+              <option value="">Todos</option>
+              {UFS_FILTRO.map((uf) => (
+                <option key={uf} value={uf}>
+                  {uf}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <button
           type="button"
           onClick={() => void scan()}
@@ -237,10 +283,19 @@ export function RadarGlobalPanel(props: {
       {lojas.length > 0 ? (
         <div className="space-y-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {paginacao && paginacao.total > 0 ? (
+              <PaginacaoNacional
+                dados={paginacao}
+                lugar={estadoUf ? `Brasil (${estadoUf})` : "Brasil"}
+                loading={loading}
+                onPagina={(pagina) => void scan(pagina)}
+              />
+            ) : (
             <p className="text-[14px] font-semibold text-zinc-950">
               Exibindo {lojasVisiveis.length} de {lojas.length} lojas encontradas
             </p>
-            {lojas.length > 50 && lojasVisiveis.length < lojas.length ? (
+            )}
+            {!paginacao && lojas.length > 50 && lojasVisiveis.length < lojas.length ? (
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"

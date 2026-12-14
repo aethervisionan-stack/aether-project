@@ -1,3 +1,11 @@
+import "@/lib/saas/cidades-brasil";
+import {
+  AVISO_COLUNA_ESTADO,
+  colunaEstadoAusente,
+  foldLocal,
+  inferirEstado,
+  ufValida,
+} from "@/lib/saas/estado-loja";
 import {
   canonicalStoreUrl,
   normalizarUrlConcorrente,
@@ -13,10 +21,26 @@ export type LojaGlobal = {
   plataforma: string;
   nicho: string;
   cidade: string;
+  estado?: string;
   analise_ia: string;
   status: string;
   created_at: string;
 };
+
+export type PaginacaoLojas = {
+  total: number;
+  pagina: number;
+  paginas: number;
+  inicio: number;
+  fim: number;
+  tamanho: number;
+};
+
+const PAGINA = 20;
+const COLUNAS =
+  "id, nome, url, plataforma, nicho, cidade, estado, analise_ia, status, created_at";
+const COLUNAS_SEM_ESTADO =
+  "id, nome, url, plataforma, nicho, cidade, analise_ia, status, created_at";
 
 const LOTE = 200;
 
@@ -35,20 +59,27 @@ export async function salvarLojasGlobais(
 ): Promise<{ saved: number; warning?: string }> {
   const rows = items
     .filter((item) => item.nome && item.concorrenteUrl)
-    .map((item) => ({
-      nome: item.nome.slice(0, 180),
-      url: item.concorrenteUrl.slice(0, 500),
-      plataforma: item.concorrenteNome.slice(0, 80),
-      nicho: nicho.slice(0, 80),
-      cidade: (item.cidadeUF || item.cidade || "").slice(0, 120),
-      analise_ia: item.motivoOportunidade.slice(0, 500),
-      status: "validada",
-    }));
+    .map((item) => {
+      const cidade = (item.cidadeUF || item.cidade || "").slice(0, 120);
+      return {
+        nome: item.nome.slice(0, 180),
+        url: item.concorrenteUrl.slice(0, 500),
+        plataforma: item.concorrenteNome.slice(0, 80),
+        nicho: nicho.slice(0, 80),
+        cidade,
+        analise_ia: item.motivoOportunidade.slice(0, 500),
+        status: "validada",
+        estado: inferirEstado(cidade),
+      };
+    });
   if (rows.length === 0) return { saved: 0 };
   const supabase = getSupabaseAdmin();
-  const { error } = await supabase
-    .from("lojas_globais")
-    .upsert(rows, { onConflict: "url" });
+  let { error } = await supabase.from("lojas_globais").upsert(rows, { onConflict: "url" });
+  if (error && colunaEstadoAusente(error.message || "")) {
+    const semEstado = rows.map(({ estado: _estado, ...resto }) => resto);
+    ({ error } = await supabase.from("lojas_globais").upsert(semEstado, { onConflict: "url" }));
+    if (!error) return { saved: rows.length, warning: AVISO_COLUNA_ESTADO };
+  }
   if (error) {
     if (missingTable(error)) {
       return {
@@ -62,16 +93,18 @@ export async function salvarLojasGlobais(
   return { saved: rows.length };
 }
 
-function lojaParaOportunidade(
+export function lojaParaOportunidade(
   loja: LojaGlobal,
   pais: HunterPaisCode,
   jaExibida = false,
 ): OportunidadeConcorrencia {
   const cidade = loja.cidade || "";
+  const uf = loja.estado || inferirEstado(cidade);
+  const cidadeUF = uf && !cidade.toUpperCase().includes(uf) ? `${cidade} · ${uf}` : cidade;
   return {
     nome: loja.nome,
     cidade,
-    cidadeUF: cidade,
+    cidadeUF,
     pais,
     concorrenteNome: loja.plataforma || "Google",
     concorrenteUrl: normalizarUrlConcorrente(
@@ -152,19 +185,30 @@ export async function publicarLojasHunter(opts: {
   const novel = batch.filter((item) => !byUrl.has(item.concorrenteUrl));
   let saved = 0;
   if (novel.length > 0) {
-    const rows = novel.map((item) => ({
-      nome: item.nome.slice(0, 180),
-      url: item.concorrenteUrl.slice(0, 500),
-      plataforma: item.concorrenteNome.slice(0, 80),
-      nicho,
-      cidade: (item.cidadeUF || item.cidade || cidade).slice(0, 120),
-      analise_ia: item.motivoOportunidade.slice(0, 500),
-      status: "validada",
-    }));
-    const { data: inserted, error: insErr } = await supabase
+    const rows = novel.map((item) => {
+      const local = (item.cidade || cidade).slice(0, 120);
+      return {
+        nome: item.nome.slice(0, 180),
+        url: item.concorrenteUrl.slice(0, 500),
+        plataforma: item.concorrenteNome.slice(0, 80),
+        nicho,
+        cidade: local,
+        analise_ia: item.motivoOportunidade.slice(0, 500),
+        status: "validada",
+        estado: inferirEstado(item.cidadeUF || local),
+      };
+    });
+    let { data: inserted, error: insErr } = await supabase
       .from("lojas_globais")
       .upsert(rows, { onConflict: "url" })
-      .select("id, nome, url, plataforma, nicho, cidade, analise_ia, status, created_at");
+      .select(COLUNAS);
+    if (insErr && colunaEstadoAusente(insErr.message || "")) {
+      const semEstado = rows.map(({ estado: _estado, ...resto }) => resto);
+      ({ data: inserted, error: insErr } = await supabase
+        .from("lojas_globais")
+        .upsert(semEstado, { onConflict: "url" })
+        .select(COLUNAS_SEM_ESTADO));
+    }
     if (insErr) {
       console.error("[Modo Hunter Error]", "radar-gravacao", String(insErr.message || "").slice(0, 180));
       return {
@@ -519,4 +563,93 @@ export async function scanRadarGlobal(opts: {
     }
   }
   return { lojas: lote, esgotado: novas.length === 0, vazio: false };
+}
+
+function termosSeguros(valor: string): string[] {
+  const partes = String(valor || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .map((parte) => parte.replace(/[^a-z0-9à-ÿ]+/gi, ""))
+    .filter((parte) => parte.length >= 3)
+    .slice(0, 4);
+  const termos = new Set<string>();
+  for (const parte of partes) {
+    termos.add(parte);
+    const dobrada = foldLocal(parte);
+    if (dobrada.length >= 3) termos.add(dobrada);
+  }
+  return [...termos];
+}
+
+function filtroOu(coluna: "nicho" | "plataforma" | "url", termos: string[]): string {
+  return termos.map((termo) => `${coluna}.ilike.%${termo}%`).join(",");
+}
+
+export async function paginarLojasBrasil(opts: {
+  pagina?: number;
+  nicho?: string;
+  plataforma?: string;
+  hosts?: string[];
+  estado?: string;
+}): Promise<{ lojas: LojaGlobal[]; paginacao: PaginacaoLojas; warning?: string }> {
+  const pagina = Math.max(1, Math.round(Number(opts.pagina) || 1));
+  const inicioFaixa = (pagina - 1) * PAGINA;
+  const fimFaixa = pagina * PAGINA - 1;
+  const uf = ufValida(opts.estado);
+  const nicho = termosSeguros(opts.nicho || "");
+  const plataforma = termosSeguros(
+    [opts.plataforma || "", ...(opts.hosts || []).map((host) => host.split(".")[0] || "")].join(" "),
+  );
+  const supabase = getSupabaseAdmin();
+
+  const consultar = (comEstado: boolean) => {
+    let consulta = supabase
+      .from("lojas_globais")
+      .select(comEstado ? COLUNAS : COLUNAS_SEM_ESTADO, { count: "exact" })
+      .eq("status", "validada");
+    if (nicho.length > 0) consulta = consulta.or(filtroOu("nicho", nicho));
+    if (plataforma.length > 0) {
+      consulta = consulta.or(
+        [filtroOu("plataforma", plataforma), filtroOu("url", plataforma)].filter(Boolean).join(","),
+      );
+    }
+    if (comEstado && uf) consulta = consulta.eq("estado", uf);
+    return consulta.order("created_at", { ascending: false }).range(inicioFaixa, fimFaixa);
+  };
+
+  let { data, error, count } = await consultar(true);
+  let warning: string | undefined;
+  if (error && colunaEstadoAusente(error.message || "")) {
+    warning = AVISO_COLUNA_ESTADO;
+    ({ data, error, count } = await consultar(false));
+  }
+  if (error) {
+    if (missingTable(error)) {
+      warning =
+        "Aplique supabase/migrations/20261214_lojas_globais_byok.sql no Supabase para abrir o Radar Global.";
+    } else if (!warning) {
+      warning = "Não foi possível ler as lojas do Brasil agora.";
+    }
+    return {
+      lojas: [],
+      warning,
+      paginacao: { total: 0, pagina: 1, paginas: 1, inicio: 0, fim: 0, tamanho: PAGINA },
+    };
+  }
+
+  const total = count || 0;
+  const paginas = Math.max(1, Math.ceil(total / PAGINA));
+  const lojas = (data || []) as unknown as LojaGlobal[];
+  return {
+    lojas,
+    warning,
+    paginacao: {
+      total,
+      pagina: Math.min(pagina, paginas),
+      paginas,
+      inicio: total === 0 ? 0 : inicioFaixa + 1,
+      fim: total === 0 ? 0 : inicioFaixa + lojas.length,
+      tamanho: PAGINA,
+    },
+  };
 }

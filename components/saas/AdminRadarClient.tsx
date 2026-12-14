@@ -30,6 +30,7 @@ export function AdminRadarClient() {
   const [capitais, setCapitais] = useState(false);
   const [quantidade, setQuantidade] = useState(15);
   const [buscando, setBuscando] = useState(false);
+  const [varrendoNacional, setVarrendoNacional] = useState(false);
 
   const [texto, setTexto] = useState("");
   const [nichoLista, setNichoLista] = useState<string>(NICHOS_RADAR[0]);
@@ -104,6 +105,27 @@ export function AdminRadarClient() {
       setErro(err instanceof Error ? err.message : "A busca não foi concluída.");
     } finally {
       setBuscando(false);
+    }
+  }
+
+  async function abastecerNacional() {
+    setVarrendoNacional(true);
+    setErro(null);
+    setResumo(null);
+    try {
+      const res = await fetch("/api/admin/scan-nacional-brasil", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nicho: nichoEfetivo }),
+      });
+      const data = (await res.json()) as { error?: string; resumo?: string; aviso?: string };
+      if (!res.ok) throw new Error(data.error || "Falha no lote nacional.");
+      setResumo([data.resumo, data.aviso].filter(Boolean).join(" "));
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Falha no lote nacional.");
+    } finally {
+      setVarrendoNacional(false);
     }
   }
 
@@ -283,6 +305,18 @@ export function AdminRadarClient() {
           {buscando ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Buscar e publicar
         </button>
+        <button
+          type="button"
+          onClick={() => void abastecerNacional()}
+          disabled={varrendoNacional || nichoEfetivo.length < 2}
+          className={`${vt.btnGhost} mt-3`}
+        >
+          {varrendoNacional ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Abastecer Lote Nacional (Brasil)
+        </button>
+        <p className="mt-2 text-[13px] leading-relaxed text-zinc-500">
+          Cada clique varre as próximas 3 cidades da fila de 60 (capitais e polos do interior) e grava as lojas novas no banco.
+        </p>
       </section>
 
       <section className={vt.card}>
