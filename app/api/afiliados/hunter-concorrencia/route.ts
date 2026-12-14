@@ -230,7 +230,7 @@ export async function POST(request: Request) {
           cidade: cidadeBusca,
           pais: paisMeta.region,
           nicho: termo,
-          limite: 25,
+          limite: 250,
         }),
       ]);
       const delivery = apps.status === "fulfilled" ? apps.value : [];
@@ -285,7 +285,7 @@ export async function POST(request: Request) {
       ? await frasesComerciais({
           apiKey: loaded.key,
           pais: paisMeta.code,
-          lojas: filtrados.map((loja) => ({
+          lojas: filtrados.slice(0, 15).map((loja) => ({
             nome: loja.nome,
             plataforma: loja.plataforma,
             cidade: loja.cidade,

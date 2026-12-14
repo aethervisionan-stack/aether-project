@@ -90,6 +90,7 @@ export function RadarGlobalPanel(props: {
   const [vazio, setVazio] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [rodou, setRodou] = useState(false);
+  const [mostrar, setMostrar] = useState(50);
 
   async function scan() {
     setLoading(true);
@@ -116,7 +117,9 @@ export function RadarGlobalPanel(props: {
         setAviso(data.error || "Não foi possível consultar o Radar Global.");
         return;
       }
-      setLojas(data.lojas || []);
+      const recebidas = data.lojas || [];
+      setLojas(recebidas);
+      setMostrar(recebidas.length > 50 ? 50 : recebidas.length);
       setEsgotado(Boolean(data.esgotado));
       setVazio(Boolean(data.vazio));
       setAviso(data.warning || null);
@@ -127,6 +130,9 @@ export function RadarGlobalPanel(props: {
       setLoading(false);
     }
   }
+
+  const lojasVisiveis =
+    lojas.length > 50 ? lojas.slice(0, Math.max(50, mostrar)) : lojas;
 
   return (
     <div className="space-y-4">
@@ -229,8 +235,32 @@ export function RadarGlobalPanel(props: {
       ) : null}
 
       {lojas.length > 0 ? (
+        <div className="space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[14px] font-semibold text-zinc-950">
+              Exibindo {lojasVisiveis.length} de {lojas.length} lojas encontradas
+            </p>
+            {lojas.length > 50 && lojasVisiveis.length < lojas.length ? (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMostrar((atual) => Math.min(lojas.length, Math.max(50, atual) + 30))}
+                  className={`${btn} bg-white text-zinc-950 ring-1 ring-zinc-200`}
+                >
+                  Carregar mais 30 lojas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMostrar(lojas.length)}
+                  className={`${btn} bg-white text-zinc-950 ring-1 ring-zinc-200`}
+                >
+                  Mostrar todas
+                </button>
+              </div>
+            ) : null}
+          </div>
         <ul className="space-y-3">
-          {lojas.map((loja) => (
+          {lojasVisiveis.map((loja) => (
             <li
               key={loja.id}
               className="rounded-2xl border border-zinc-200 bg-white p-4"
@@ -262,6 +292,7 @@ export function RadarGlobalPanel(props: {
             </li>
           ))}
         </ul>
+        </div>
       ) : null}
     </div>
   );

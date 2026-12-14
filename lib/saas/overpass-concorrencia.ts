@@ -227,7 +227,7 @@ function queryOverpass(ponto: Ponto, filtros: string[]): string {
   const presenca =
     '(if: t["website"] || t["contact:website"] || t["contact:instagram"] || t["url"])';
   const linhas = filtros.map((filtro) => `  node["name"]${filtro}${presenca}${raio};`);
-  return `[out:json][timeout:12];\n(\n${linhas.join("\n")}\n);\nout tags;`;
+  return `[out:json][timeout:12];\n(\n${linhas.join("\n")}\n);\nout center 250;`;
 }
 
 function queryContato(ponto: Ponto, filtros: string[]): string {
@@ -237,7 +237,7 @@ function queryContato(ponto: Ponto, filtros: string[]): string {
   const usados = filtros.slice(0, 2);
   const linhas = usados.map((filtro) => `  node["name"]${filtro}${contato}${raio};`);
   if (usados[0]) linhas.push(`  way["name"]${usados[0]}${contato}${raio};`);
-  return `[out:json][timeout:8];\n(\n${linhas.join("\n")}\n);\nout tags;`;
+  return `[out:json][timeout:8];\n(\n${linhas.join("\n")}\n);\nout center 250;`;
 }
 
 async function consultarOverpass(
@@ -299,7 +299,7 @@ export async function buscarConcorrentesOverpass(opts: {
 }): Promise<BuscaOverpass> {
   const cidade = opts.cidade.trim().slice(0, 80);
   const nicho = opts.nicho.trim().slice(0, 80);
-  const limite = Math.min(40, Math.max(1, Math.round(opts.limite || 25)));
+  const limite = Math.min(250, Math.max(1, Math.round(opts.limite || 250)));
   if (cidade.length < 2) throw new Error("Informe a cidade para buscar no mapa.");
   if (nicho.length < 2) throw new Error("Informe o nicho.");
 

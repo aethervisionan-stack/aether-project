@@ -716,6 +716,7 @@ export function AfiliadosClient() {
   const [concOportunidades, setConcOportunidades] = useState<
     OportunidadeConcorrencia[]
   >([]);
+  const [concMostrar, setConcMostrar] = useState(50);
   const [concOffset, setConcOffset] = useState(0);
   const [concFilterEstado, setConcFilterEstado] = useState("");
   const [concFilterCidade, setConcFilterCidade] = useState("");
@@ -857,6 +858,11 @@ export function AfiliadosClient() {
       return true;
     });
   }, [concOportunidades, concFilterEstado, concFilterCidade]);
+
+  const concPagina = useMemo(() => {
+    if (concFiltered.length <= 50) return concFiltered;
+    return concFiltered.slice(0, Math.max(50, concMostrar));
+  }, [concFiltered, concMostrar]);
 
   const loadMe = useCallback(async () => {
     setLoading(true);
@@ -2002,6 +2008,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         throw new Error("A busca do Modo Hunter não devolveu lojas utilizáveis.");
       }
       setConcOportunidades(merged);
+      if (!append) setConcMostrar(merged.length > 50 ? 50 : merged.length);
       setConcOffset(nextOffset);
       setConcSource(data.source || null);
       setConcKpis(
@@ -4047,8 +4054,35 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
                 {concFiltered.length > 0 ? (
                   <>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-[14px] font-semibold text-zinc-950">
+                      Exibindo {concPagina.length} de {concFiltered.length} lojas encontradas
+                    </p>
+                    {concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConcMostrar((atual) =>
+                              Math.min(concFiltered.length, Math.max(50, atual) + 30),
+                            )
+                          }
+                          className={btnGhost}
+                        >
+                          Carregar mais 30 lojas
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConcMostrar(concFiltered.length)}
+                          className={btnGhost}
+                        >
+                          Mostrar todas
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                   <ul className="grid gap-3 sm:grid-cols-2">
-                    {concFiltered.map((opp, idx) => {
+                    {concPagina.map((opp, idx) => {
                       const key = concOppKey(opp, idx);
                       const filaKey = filaKeyConc(opp, idx);
                       const busy = concCloneKey === key;
@@ -4174,25 +4208,28 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       );
                     })}
                   </ul>
-                  <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                    <p className="text-[12px] text-zinc-500">
-                      {concFiltered.length} de {concOportunidades.length} lojas
-                      {(concFilterEstado || concFilterCidade) ? " (filtradas)" : ""}
-                    </p>
-                    <button
-                      type="button"
-                      disabled={concLoading}
-                      onClick={() => void buscarHunterConcorrencia({ append: true })}
-                      className={`${btnGhost} disabled:opacity-50`}
-                    >
-                      {concLoading ? (
-                        <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
-                      ) : (
-                        <Plus className="size-4" strokeWidth={1.5} aria-hidden />
-                      )}
-                      Carregar Mais +50
-                    </button>
-                  </div>
+                  {concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
+                    <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConcMostrar((atual) =>
+                            Math.min(concFiltered.length, Math.max(50, atual) + 30),
+                          )
+                        }
+                        className={btnGhost}
+                      >
+                        Carregar mais 30 lojas
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConcMostrar(concFiltered.length)}
+                        className={btnGhost}
+                      >
+                        Mostrar todas
+                      </button>
+                    </div>
+                  ) : null}
                   </>
                 ) : (
                   <div

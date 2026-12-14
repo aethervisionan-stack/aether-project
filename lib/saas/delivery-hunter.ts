@@ -429,7 +429,7 @@ function juntarLojas(listas: LojaDelivery[][]): LojaDelivery[] {
       if (vistos.has(chave)) continue;
       vistos.add(chave);
       lojas.push(loja);
-      if (lojas.length >= 15) return lojas;
+      if (lojas.length >= 200) return lojas;
     }
   }
   return lojas;

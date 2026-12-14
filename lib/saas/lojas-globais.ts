@@ -18,7 +18,7 @@ export type LojaGlobal = {
   created_at: string;
 };
 
-const LOTE = 12;
+const LOTE = 200;
 
 function missingTable(error: { message?: string; code?: string } | null): boolean {
   const message = String(error?.message || "");
@@ -113,7 +113,6 @@ export async function publicarLojasHunter(opts: {
     if (!item.nome || !url || seenUrl.has(url)) continue;
     seenUrl.add(url);
     batch.push({ ...item, concorrenteUrl: url });
-    if (batch.length >= 25) break;
   }
   if (batch.length === 0) return { lojas: [], saved: 0, totalBruto: 0, filtradasHistorico: 0 };
 
@@ -212,24 +211,18 @@ export async function publicarLojasHunter(opts: {
 
   const entregues: OportunidadeConcorrencia[] = [];
   const entreguesIds: string[] = [];
-  const repetidas: OportunidadeConcorrencia[] = [];
+  let filtradasHistorico = 0;
   for (const item of batch) {
     const row = byUrl.get(item.concorrenteUrl);
     if (row && seen.has(row.id)) {
-      repetidas.push({ ...item, jaExibida: true });
+      filtradasHistorico += 1;
+      entregues.push({ ...item, jaExibida: true });
       continue;
     }
     entregues.push(item);
     if (row?.id) entreguesIds.push(row.id);
   }
-  const filtradasHistorico = repetidas.length;
 
-  if (entregues.length < 5) {
-    for (const item of repetidas) {
-      if (entregues.length >= 15) break;
-      entregues.push(item);
-    }
-  }
   if (entregues.length < 5) {
     const complemento = await leadsPorPlataforma({
       userId: opts.userId,
@@ -238,7 +231,7 @@ export async function publicarLojasHunter(opts: {
       pais: opts.pais,
     });
     for (const loja of complemento.lojas) {
-      if (entregues.length >= 15) break;
+      if (entregues.length >= 200) break;
       if (entregues.some((item) => item.concorrenteUrl === loja.concorrenteUrl)) continue;
       entregues.push(loja);
     }
@@ -256,7 +249,7 @@ export async function publicarLojasHunter(opts: {
   }
 
   return {
-    lojas: entregues.slice(0, 25),
+    lojas: entregues,
     saved,
     totalBruto: batch.length,
     filtradasHistorico,
@@ -330,9 +323,9 @@ export async function leadsPorPlataforma(opts: {
   filtradasHistorico: number;
 }> {
   const vazio = { lojas: [] as OportunidadeConcorrencia[], totalBruto: 0, filtradasHistorico: 0 };
-  let rows = await linhasDoRadar({ cidade: opts.cidade, nicho: opts.nicho, limite: 80 });
-  if (rows.length === 0) rows = await linhasDoRadar({ nicho: opts.nicho, limite: 80 });
-  if (rows.length === 0) rows = await linhasDoRadar({ limite: 15 });
+  let rows = await linhasDoRadar({ cidade: opts.cidade, nicho: opts.nicho, limite: 200 });
+  if (rows.length === 0) rows = await linhasDoRadar({ nicho: opts.nicho, limite: 200 });
+  if (rows.length === 0) rows = await linhasDoRadar({ limite: 200 });
   if (rows.length === 0) return vazio;
 
   const marca = foldBusca(opts.plataforma || "");
@@ -360,7 +353,7 @@ export async function leadsPorPlataforma(opts: {
   }
   const novas = rows.filter((loja) => !seen.has(loja.id));
   const repetidas = rows.filter((loja) => seen.has(loja.id));
-  const escolhidas = (novas.length >= 5 ? novas : [...novas, ...repetidas]).slice(0, 15);
+  const escolhidas = [...novas, ...repetidas].slice(0, 200);
   const idsNovos = escolhidas.filter((loja) => !seen.has(loja.id)).map((loja) => loja.id);
   if (idsNovos.length > 0) {
     await supabase.from("historico_afiliados").upsert(
@@ -388,7 +381,7 @@ export async function leadsRadarReserva(opts: {
     .select("id, nome, url, plataforma, nicho, cidade, analise_ia, status, created_at")
     .eq("status", "validada")
     .order("created_at", { ascending: false })
-    .limit(400);
+    .limit(200);
   if (error || !data) return vazio;
   const rows = data as LojaGlobal[];
   const mesmo = rows.filter((loja) => textoCombina(loja.nicho, opts.nicho));
@@ -413,14 +406,18 @@ export async function leadsRadarReserva(opts: {
       seen.add(String((row as { loja_id?: string }).loja_id || ""));
     }
   }
-  const novas = ordenadas.filter((loja) => !seen.has(loja.id)).slice(0, 15);
-  if (novas.length === 0) return vazio;
-  await supabase.from("historico_afiliados").upsert(
-    novas.map((loja) => ({ user_id: opts.userId, loja_id: loja.id })),
-    { onConflict: "user_id,loja_id" },
-  );
+  const ineditas = ordenadas.filter((loja) => !seen.has(loja.id));
+  const lote = (ineditas.length >= 5 ? ineditas : ordenadas).slice(0, 200);
+  if (lote.length === 0) return vazio;
+  const idsNovos = lote.filter((loja) => !seen.has(loja.id)).map((loja) => loja.id);
+  if (idsNovos.length > 0) {
+    await supabase.from("historico_afiliados").upsert(
+      idsNovos.map((lojaId) => ({ user_id: opts.userId, loja_id: lojaId })),
+      { onConflict: "user_id,loja_id" },
+    );
+  }
   return {
-    lojas: novas.map((loja) => lojaParaOportunidade(loja, opts.pais)),
+    lojas: lote.map((loja) => lojaParaOportunidade(loja, opts.pais, seen.has(loja.id))),
     aviso: AVISO_MAPA,
   };
 }
@@ -505,22 +502,21 @@ export async function scanRadarGlobal(opts: {
   const seen = new Set(
     (visto || []).map((row) => String((row as { loja_id?: string }).loja_id || "")),
   );
-  const novas = todas.filter((loja) => !seen.has(loja.id)).slice(0, LOTE);
-  if (novas.length === 0) {
-    return { lojas: [], esgotado: true, vazio: false };
+  const lote = todas.slice(0, LOTE);
+  const novas = lote.filter((loja) => !seen.has(loja.id));
+  if (novas.length > 0) {
+    const { error: insErr } = await supabase.from("historico_afiliados").upsert(
+      novas.map((loja) => ({ user_id: opts.userId, loja_id: loja.id })),
+      { onConflict: "user_id,loja_id" },
+    );
+    if (insErr && !missingTable(insErr)) {
+      return {
+        lojas: lote,
+        esgotado: false,
+        vazio: false,
+        warning: "As lojas foram listadas, mas o histórico não foi gravado.",
+      };
+    }
   }
-
-  const { error: insErr } = await supabase.from("historico_afiliados").upsert(
-    novas.map((loja) => ({ user_id: opts.userId, loja_id: loja.id })),
-    { onConflict: "user_id,loja_id" },
-  );
-  if (insErr && !missingTable(insErr)) {
-    return {
-      lojas: novas,
-      esgotado: false,
-      vazio: false,
-      warning: "As lojas foram listadas, mas o histórico não foi gravado.",
-    };
-  }
-  return { lojas: novas, esgotado: false, vazio: false };
+  return { lojas: lote, esgotado: novas.length === 0, vazio: false };
 }

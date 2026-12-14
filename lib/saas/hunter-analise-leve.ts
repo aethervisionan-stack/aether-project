@@ -30,7 +30,7 @@ export async function frasesComerciais(opts: {
   const vazio = new Map<string, string>();
   const key = opts.apiKey.trim();
   if (!key || opts.lojas.length === 0) return vazio;
-  const lista = opts.lojas.slice(0, 25).map((loja) => ({
+  const lista = opts.lojas.slice(0, 15).map((loja) => ({
     url: loja.url,
     nome: loja.nome,
     plataforma: loja.plataforma,
