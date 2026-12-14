@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { assertAdminRequest } from "@/lib/saas/admin-auth";
 import { loadAffiliateGeminiKey } from "@/lib/saas/gemini-affiliate-key";
 import {
-  HUNTER_KEY_MISSING,
-  HunterGeminiError,
-  buscarLojasComGemini,
+  CONCORRENTES,
+  type OportunidadeConcorrencia,
   resolveHunterPais,
 } from "@/lib/saas/hunter-concorrencia";
+import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
 import { publicarLojasHunter } from "@/lib/saas/lojas-globais";
+import { buscarConcorrentesOverpass } from "@/lib/saas/overpass-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -61,27 +62,79 @@ export async function POST(request: Request) {
       Math.max(0, (Number(body.page) || 0) * 50);
 
     const admin = await isHunterAdmin(request, user.email);
-    const loaded = await loadAffiliateGeminiKey(user.id);
-    if (!loaded.ok) {
-      console.error("[Modo Hunter Error]", 400, loaded.reason);
-      return NextResponse.json({ error: HUNTER_KEY_MISSING }, { status: 400 });
+    const cidadeBusca =
+      String(body.cidade || "").trim() ||
+      (paisMeta.code === "ES"
+        ? "Madrid"
+        : paisMeta.code === "PT"
+          ? "Lisboa"
+          : paisMeta.code === "MX"
+            ? "Cidade do México"
+            : paisMeta.code === "US"
+              ? "Miami"
+              : "São Paulo");
+    const encontrados = await buscarConcorrentesOverpass({
+      cidade: cidadeBusca,
+      pais: paisMeta.region,
+      nicho,
+      limite: 25,
+    });
+    const alvo = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
+    const filtrados = alvo
+      ? encontrados.filter((loja) =>
+          alvo.hosts.some((host) => loja.url.toLowerCase().includes(host)),
+        )
+      : encontrados;
+    if (filtrados.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Não encontrei estabelecimentos com site ou Instagram nessa cidade. Tente outro nicho ou outra cidade.",
+        },
+        { status: 404 },
+      );
     }
 
-    const result = await buscarLojasComGemini({
-      pais: paisMeta.code,
-      cidade: String(body.cidade || "").trim() || undefined,
-      nicho,
-      concorrente: String(body.concorrente || "").trim() || undefined,
-      apiKey: loaded.key,
+    const loaded = await loadAffiliateGeminiKey(user.id);
+    const frases = loaded.ok
+      ? await frasesComerciais({
+          apiKey: loaded.key,
+          pais: paisMeta.code,
+          lojas: filtrados.map((loja) => ({
+            nome: loja.nome,
+            plataforma: loja.plataforma,
+            cidade: loja.cidade,
+            url: loja.url,
+          })),
+        })
+      : new Map<string, string>();
+
+    const oportunidades: OportunidadeConcorrencia[] = filtrados.map((loja) => {
+      const digitos = loja.telefone.replace(/\D/g, "");
+      const telefone =
+        digitos && !digitos.startsWith(paisMeta.ddi) && digitos.length <= 13
+          ? `${paisMeta.ddi}${digitos}`
+          : digitos;
+      return {
+        nome: loja.nome,
+        cidade: loja.cidade,
+        cidadeUF: loja.endereco ? `${loja.cidade} · ${loja.endereco}` : loja.cidade,
+        pais: paisMeta.code,
+        concorrenteNome: loja.plataforma,
+        concorrenteUrl: loja.url,
+        telefoneWhatsapp: telefone,
+        economiaEstimadaMes: 1200,
+        motivoOportunidade:
+          frases.get(loja.url) || analiseTemplate(loja.plataforma, paisMeta.code),
+      };
     });
 
-    const cidadeBusca = String(body.cidade || "").trim();
     const published = await publicarLojasHunter({
       userId: user.id,
       nicho,
       cidade: cidadeBusca,
       pais: paisMeta.code,
-      items: result.oportunidades,
+      items: oportunidades,
     });
     if (published.warning) {
       console.error("[Modo Hunter Error]", "radar", published.warning);
@@ -97,9 +150,10 @@ export async function POST(request: Request) {
     }
     const radarSalvo = published.saved;
     const lista = published.lojas;
+    const economia = lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
     return NextResponse.json({
       ok: true,
-      source: result.source,
+      source: "overpass",
       pais: paisMeta.code,
       offset,
       admin,
@@ -107,14 +161,17 @@ export async function POST(request: Request) {
       oportunidades: lista,
       results: lista,
       leads: lista,
-      kpis: result.kpis,
-      diagnostico: result.diagnostico || null,
+      kpis: {
+        lojasEncontradas: lista.length,
+        economiaTotalMes: economia,
+        ticketMedioEconomia: lista.length ? Math.round(economia / lista.length) : 0,
+        plataformas: new Set(lista.map((item) => item.concorrenteNome)).size,
+        pais: paisMeta.code,
+        paisLabel: paisMeta.label,
+      },
+      diagnostico: null,
     });
   } catch (err) {
-    if (err instanceof HunterGeminiError) {
-      const status = err.status === 429 ? 429 : err.status === 403 ? 403 : err.status === 400 ? 400 : 502;
-      return NextResponse.json({ error: err.message }, { status });
-    }
     const message = err instanceof Error ? err.message : "";
     console.error("[Modo Hunter Error]", 500, message.slice(0, 300));
     return NextResponse.json(

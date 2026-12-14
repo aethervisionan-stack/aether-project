@@ -1912,35 +1912,19 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     }
     const append = Boolean(opts?.append);
     const nextOffset = append ? concOffset + 50 : 0;
-    if (!append) {
-      const gateRes = await fetch("/api/afiliados/gemini-key");
-      const gate = (await gateRes.json().catch(() => ({}))) as {
-        ativa?: boolean;
-        admin?: boolean;
-      };
-      if (!gate.admin && !gate.ativa) {
-        setConcKeyGate(true);
-        setConcMode("config");
-        setError(null);
-        return;
-      }
-    }
     setConcLoading(true);
     setError(null);
     setNotice(null);
     setConcDiagnostico(null);
     setConcProgress(
-      append
-        ? "Carregando +50 em paralelo…"
-        : "Scan paralelo · polos + plataformas…",
+      append ? "Buscando mais no mapa…" : "Lendo estabelecimentos no mapa aberto…",
     );
     const progressTick = window.setInterval(() => {
-      setConcProgress((prev) => {
-        if (!prev) return "Escaneando concorrentes…";
-        if (prev.includes("plataformas")) return "Grounding Gemini + buscas…";
-        if (prev.includes("Grounding")) return "Mesclando lojas reais…";
-        return "Finalizando scan paralelo…";
-      });
+      setConcProgress((prev) =>
+        prev?.includes("Classificando")
+          ? "Lendo estabelecimentos no mapa aberto…"
+          : "Classificando sites e contatos…",
+      );
     }, 2200);
     try {
       const res = await fetch("/api/afiliados/hunter-concorrencia", {
@@ -2004,12 +1988,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       );
       const paisLabel = concPaisMeta.label;
       setConcProgress(
-        `Concluído · ${merged.length} loja(s) · fonte ${data.source || "mix"}`,
+        `Concluído · ${merged.length} loja(s) no mapa aberto`,
       );
       setNotice(
         merged.length > 0
-          ? `Scan profundo · ${merged.length} loja(s) reais em ${paisLabel}${append ? " (+50 carregadas)" : ""}.`
-          : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho/plataforma e tente de novo.`,
+          ? `Mapa aberto · ${merged.length} loja(s) reais em ${paisLabel}.`
+          : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho ou cidade e tente de novo.`,
       );
     } catch (err) {
       setError(
@@ -3809,6 +3793,40 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </label>
                   </div>
 
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { cidade: "Bauru", pais: "BR" },
+                        { cidade: "São Paulo", pais: "BR" },
+                        { cidade: "Rio de Janeiro", pais: "BR" },
+                        { cidade: "Curitiba", pais: "BR" },
+                        { cidade: "Belo Horizonte", pais: "BR" },
+                        { cidade: "Madrid", pais: "ES" },
+                        { cidade: "Barcelona", pais: "ES" },
+                        { cidade: "Valencia", pais: "ES" },
+                      ] as const
+                    ).map((atalho) => {
+                      const ativo = concCidade === atalho.cidade && concPais === atalho.pais;
+                      return (
+                        <button
+                          key={atalho.cidade}
+                          type="button"
+                          onClick={() => {
+                            setConcCidade(atalho.cidade);
+                            setConcPais(atalho.pais as HunterPaisCode);
+                          }}
+                          className={`inline-flex min-h-11 items-center rounded-full px-3 text-[12px] font-medium ${
+                            ativo
+                              ? "bg-[#18181B] text-white"
+                              : "bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50"
+                          }`}
+                        >
+                          {atalho.cidade}
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   <div className="mt-3">
                     <p className="text-[13px] text-zinc-500">
                       Modelos por nicho
@@ -4063,6 +4081,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             />
                             <span className="truncate">{opp.concorrenteUrl}</span>
                           </a>
+                          {opp.telefoneWhatsapp ? (
+                            <a
+                              href={`https://wa.me/${opp.telefoneWhatsapp}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`mt-2 ${btnGhost}`}
+                            >
+                              WhatsApp
+                            </a>
+                          ) : null}
                           <button
                             type="button"
                             disabled={busy || Boolean(concCloneKey)}

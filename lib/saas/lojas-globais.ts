@@ -96,7 +96,7 @@ export async function publicarLojasHunter(opts: {
     if (!item.nome || !url || seenUrl.has(url)) continue;
     seenUrl.add(url);
     batch.push({ ...item, concorrenteUrl: url });
-    if (batch.length >= 15) break;
+    if (batch.length >= 25) break;
   }
   if (batch.length === 0) return { lojas: [], saved: 0 };
 
@@ -211,7 +211,7 @@ export async function publicarLojasHunter(opts: {
       }
     }
     for (const loja of extraRows) {
-      if (entregues.length >= 15) break;
+      if (entregues.length >= 25) break;
       if (seen.has(loja.id)) continue;
       const url = canonicalStoreUrl(loja.url);
       if (!url || entregues.some((item) => item.concorrenteUrl === url)) continue;
@@ -232,7 +232,7 @@ export async function publicarLojasHunter(opts: {
     }
   }
 
-  return { lojas: entregues.slice(0, 15), saved, warning: undefined };
+  return { lojas: entregues.slice(0, 25), saved, warning: undefined };
 }
 
 export function foldBusca(value: string): string {

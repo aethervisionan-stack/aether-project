@@ -1,9 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { canonicalStoreUrl } from "@/lib/saas/hunter-concorrencia";
 import {
-  HUNTER_GEMINI_MODELS,
-  listAffiliateGeminiModels,
-} from "@/lib/saas/hunter-gemini-models";
+  buscarConcorrentesOverpass,
+  classificarPlataforma,
+} from "@/lib/saas/overpass-concorrencia";
 
 export const ANALISE_MIGRACAO_MYN =
   "Oportunidade de migrar para a M Y N: vitrine 4K + IA Vision, R$ 70/mês com 30 dias de carência.";
@@ -32,9 +32,6 @@ const PLATAFORMAS: Array<{ nome: string; hosts: string[] }> = [
   { nome: "Trinks", hosts: ["trinks.com"] },
   { nome: "Avec", hosts: ["avec.app"] },
 ];
-
-const CAPITAIS =
-  "São Paulo, Rio de Janeiro, Belo Horizonte, Brasília, Curitiba, Porto Alegre, Salvador, Recife, Fortaleza, Manaus, Belém, Goiânia e Florianópolis";
 
 export type LojaRadarInput = {
   nome: string;
@@ -213,58 +210,7 @@ export async function inserirLojasGlobais(
   };
 }
 
-function adminGeminiKey(): string {
-  const key = String(process.env.GEMINI_API_KEY || "").trim();
-  if (!key || /COLE_AQUI|YOUR_|REPLACE|SUA_CHAVE/i.test(key)) return "";
-  return key;
-}
-
-function textoGemini(payload: unknown): string {
-  const data = payload as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const parts = data.candidates?.[0]?.content?.parts || [];
-  return parts.map((part) => part.text || "").join("\n").trim();
-}
-
-async function gerarConteudo(
-  model: string,
-  apiKey: string,
-  prompt: string,
-  tool: "googleSearch" | "google_search" = "googleSearch",
-): Promise<unknown> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(8000),
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      tools: [{ [tool]: {} }],
-      generationConfig: { maxOutputTokens: 8192 },
-    }),
-  });
-  const raw = await res.text();
-  const safe = raw.replace(/AIza[A-Za-z0-9_-]+/g, "[chave]").slice(0, 400);
-  if (!res.ok) {
-    console.error("[Radar Admin Error]", model, res.status, safe);
-    const modelMissing =
-      res.status === 404 ||
-      /not found|is not supported|unknown model|not available/i.test(safe);
-    const toolRejected = /google_search|googleSearch|Cannot find field|Invalid JSON payload/i.test(safe);
-    if (!modelMissing && res.status === 400 && tool === "googleSearch" && toolRejected) {
-      return gerarConteudo(model, apiKey, prompt, "google_search");
-    }
-    const err = new Error(
-      res.status === 429
-        ? "A chave do Admin atingiu o limite gratuito do Google. Use a importação por lista ou tente de novo em instantes."
-        : "A busca do Admin no Google não foi concluída.",
-    );
-    (err as Error & { status?: number }).status = modelMissing ? 404 : res.status;
-    throw err;
-  }
-  return JSON.parse(raw) as unknown;
-}
+const CAPITAIS_BUSCA = ["São Paulo", "Rio de Janeiro", "Curitiba"];
 
 export async function abastecerRadarPorBusca(opts: {
   nicho: string;
@@ -272,89 +218,55 @@ export async function abastecerRadarPorBusca(opts: {
   capitais: boolean;
   quantidade: number;
 }): Promise<PublicacaoRadar> {
-  const apiKey = adminGeminiKey();
-  if (!apiKey) {
-    throw new Error("Configure GEMINI_API_KEY para o abastecimento automático.");
-  }
   const nicho = opts.nicho.trim().slice(0, 80);
   if (nicho.length < 2) throw new Error("Informe o nicho.");
   const quantidade = quantidadeLote(opts.quantidade);
-  const cidade = opts.capitais
-    ? `as principais capitais do Brasil (${CAPITAIS})`
-    : opts.cidade.trim().slice(0, 80) || "Brasil";
-  const hosts = PLATAFORMAS.flatMap((item) => item.hosts).join(", ");
-  const prompt = `Encontre ${quantidade} comércios REAIS e ativos do nicho "${nicho}" em ${cidade} que já usam cardápio digital ou agenda de uma destas plataformas: ${hosts}.
-Use a busca do Google. Cada URL precisa estar em um desses domínios (incluindo subdomínio da loja).
-Ignore franquias nacionais, diretórios e páginas iniciais das plataformas.
-Retorne EXCLUSIVAMENTE um array JSON, sem markdown, com ${quantidade} objetos:
-[{"nome":"","url":"https://","cidade":""}]`;
-
-  const listed = await listAffiliateGeminiModels(apiKey);
-  if (!listed.ok && listed.status !== 0 && listed.status !== 502) {
-    console.error("[Radar Admin Error]", listed.status, listed.reason);
-    throw new Error(
-      listed.status === 429
-        ? "A chave do Admin atingiu o limite gratuito do Google. Use a importação por lista ou tente de novo em instantes."
-        : "A chave Gemini do Admin foi recusada.",
-    );
-  }
-  const models =
-    listed.ok && listed.models.length > 0
-      ? listed.models.slice(0, 4)
-      : [...HUNTER_GEMINI_MODELS];
-
-  let payload: unknown = null;
-  for (const model of models) {
-    try {
-      payload = await gerarConteudo(model, apiKey, prompt);
-      break;
-    } catch (err) {
-      const status = (err as { status?: number }).status;
-      if (status === 404) continue;
-      throw err;
-    }
-  }
-  if (!payload) {
-    throw new Error("Nenhum modelo do Gemini aceitou a busca do Admin.");
-  }
-
-  const text = textoGemini(payload);
-  const match = text.match(/\[[\s\S]*\]/);
-  let rows: unknown[] = [];
-  if (match) {
-    try {
-      const parsed = JSON.parse(match[0]) as unknown;
-      if (Array.isArray(parsed)) rows = parsed;
-    } catch (err) {
-      console.error("[Radar Admin Error]", "parse", err instanceof Error ? err.message : "json");
-    }
-  }
+  const cidades = opts.capitais
+    ? CAPITAIS_BUSCA
+    : [opts.cidade.trim().slice(0, 80) || "São Paulo"];
+  const porCidade = Math.max(5, Math.ceil(quantidade / cidades.length));
+  const lotes = await Promise.all(
+    cidades.map(async (cidade) => {
+      try {
+        return await buscarConcorrentesOverpass({
+          cidade,
+          pais: "Brasil",
+          nicho,
+          limite: porCidade,
+        });
+      } catch (err) {
+        console.error(
+          "[Radar Admin Error]",
+          cidade,
+          err instanceof Error ? err.message.slice(0, 160) : "overpass",
+        );
+        return [];
+      }
+    }),
+  );
 
   const lojas: LojaRadarInput[] = [];
-  for (const row of rows) {
-    if (!row || typeof row !== "object") continue;
-    const record = row as Record<string, unknown>;
-    const url = canonicalStoreUrl(String(record.url || record.link || ""));
-    if (!url) continue;
-    const plataforma = detectarPlataforma(url);
-    if (plataforma === "Site Próprio / Concorrência") continue;
-    const nome = String(record.nome || "").trim() || nomeDoSlug(url);
-    const cidadeLoja = opts.capitais
-      ? String(record.cidade || "Brasil").trim()
-      : String(record.cidade || opts.cidade || "Brasil").trim();
-    lojas.push({
-      nome: nome.slice(0, 180),
-      url,
-      plataforma,
-      nicho,
-      cidade: cidadeLoja.slice(0, 120),
-      analise_ia: ANALISE_MIGRACAO_MYN,
-    });
+  const vistas = new Set<string>();
+  for (const lote of lotes) {
+    for (const item of lote) {
+      const url = canonicalStoreUrl(item.url);
+      if (!url || vistas.has(url)) continue;
+      vistas.add(url);
+      lojas.push({
+        nome: item.nome.slice(0, 180),
+        url,
+        plataforma: classificarPlataforma(url),
+        nicho,
+        cidade: item.cidade.slice(0, 120),
+        analise_ia: `Usa ${item.plataforma} — oportunidade de migrar para vitrine 4K M Y N com Pix direto e R$ 70/mês com 30 dias grátis`,
+      });
+      if (lojas.length >= quantidade) break;
+    }
     if (lojas.length >= quantidade) break;
   }
   if (lojas.length === 0) {
     throw new Error(
-      "A busca não encontrou cardápios nessas plataformas. Tente outra cidade ou cole os links.",
+      "A busca não encontrou estabelecimentos com site nessa cidade. Tente outra cidade ou cole os links.",
     );
   }
   return inserirLojasGlobais(lojas);
