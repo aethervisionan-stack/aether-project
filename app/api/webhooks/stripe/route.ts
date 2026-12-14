@@ -31,7 +31,6 @@ import {
   patchSiteOrder,
 } from "@/lib/saas/site-orders";
 import { creditCheckoutSession } from "@/lib/saas/criativos-stripe";
-import { publicarRascunhoPago } from "@/lib/saas/estudio-loja";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { withContentDefaults } from "@/lib/saas/types";
 import { triggerUberDirectDispatch } from "@/lib/saas/uber-direct-dispatch";
@@ -232,29 +231,6 @@ export async function POST(request: Request) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         const tipo = String(session.metadata?.tipo || "").trim();
-
-        if (tipo === "ativar_loja_afiliado") {
-          const rascunhoId = String(session.metadata?.rascunho_id || "").trim();
-          const subscriptionId =
-            typeof session.subscription === "string"
-              ? session.subscription
-              : session.subscription?.id || "";
-          const customerId =
-            typeof session.customer === "string"
-              ? session.customer
-              : session.customer?.id || "";
-          const published = await publicarRascunhoPago({
-            rascunhoId,
-            subscriptionId,
-            customerId,
-          });
-          return NextResponse.json({
-            received: true,
-            tipo: "ativar_loja_afiliado",
-            siteId: published.siteId,
-            dominio: published.dominio,
-          });
-        }
 
         // Loja Destination Charges → mark paid + 99-dispatch
         if (tipo === "pedido_loja") {
