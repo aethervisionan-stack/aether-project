@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { assertAdminRequest } from "@/lib/saas/admin-auth";
 import {
-  HUNTER_KEY_INVALID_MESSAGE,
-  HUNTER_QUOTA_MESSAGE,
+  GEMINI_KEY_EMPTY,
+  GEMINI_KEY_FORMAT,
+  GEMINI_KEY_SUCCESS,
   affiliateGeminiKeyStatus,
-  classifyGeminiFailure,
   clearAffiliateGeminiKey,
+  geminiKeyTestFailure,
   looksLikeGeminiKey,
   saveAffiliateGeminiKey,
   testGeminiKey,
@@ -51,30 +52,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
   const body = (await request.json().catch(() => ({}))) as { apiKey?: string };
-  const apiKey = String(body.apiKey || "").trim();
+  const apiKey = String(body.apiKey || "")
+    .replace(/[\r\n\t]/g, "")
+    .trim();
+  if (!apiKey) {
+    return NextResponse.json({ error: GEMINI_KEY_EMPTY }, { status: 400 });
+  }
   if (!looksLikeGeminiKey(apiKey)) {
-    return NextResponse.json(
-      { error: HUNTER_KEY_INVALID_MESSAGE },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: GEMINI_KEY_FORMAT }, { status: 400 });
   }
   try {
     await testGeminiKey(apiKey);
   } catch (err) {
-    const kind = classifyGeminiFailure(err);
-    if (kind === "quota") {
-      return NextResponse.json({ error: HUNTER_QUOTA_MESSAGE }, { status: 429 });
-    }
-    if (kind === "invalid") {
-      return NextResponse.json(
-        { error: HUNTER_KEY_INVALID_MESSAGE },
-        { status: 400 },
-      );
-    }
-    return NextResponse.json(
-      { error: "Não foi possível validar a chave agora. Tente de novo em instantes." },
-      { status: 502 },
-    );
+    const failure = geminiKeyTestFailure(err);
+    return NextResponse.json({ error: failure.error }, { status: failure.status });
   }
   try {
     await saveAffiliateGeminiKey(user.id, apiKey);
@@ -88,7 +79,7 @@ export async function POST(request: Request) {
     );
   }
   const status = await affiliateGeminiKeyStatus(user.id);
-  return NextResponse.json({ ok: true, ...status });
+  return NextResponse.json({ ok: true, message: GEMINI_KEY_SUCCESS, ...status });
 }
 
 export async function DELETE() {

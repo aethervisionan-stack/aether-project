@@ -1,6 +1,16 @@
 "use client";
 
-import { ExternalLink, KeyRound, Loader2, Radar, Settings, Trash2 } from "lucide-react";
+import {
+  ClipboardPaste,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  Radar,
+  Settings,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 export type HunterProspectMode = "radar" | "hunter" | "config";
@@ -209,10 +219,23 @@ export function RadarGlobalPanel(props: {
   );
 }
 
+function sanitizeGeminiKey(value: string): string {
+  return value.replace(/[\r\n\t]/g, "").trim();
+}
+
+function GoogleBadge(props: { children: string }) {
+  return (
+    <span className="mx-0.5 inline-flex items-center rounded-md bg-zinc-950 px-1.5 py-0.5 align-middle text-[12px] font-semibold text-white">
+      {props.children}
+    </span>
+  );
+}
+
 export function HunterKeySettings(props: { destaque?: boolean }) {
   const [mascara, setMascara] = useState<string | null>(null);
   const [ativa, setAtiva] = useState(false);
   const [draft, setDraft] = useState("");
+  const [revelar, setRevelar] = useState(false);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -232,31 +255,67 @@ export function HunterKeySettings(props: { destaque?: boolean }) {
     };
   }, []);
 
+  function aplicarChave(value: string) {
+    setDraft(sanitizeGeminiKey(value));
+    setErro(null);
+  }
+
+  async function colar() {
+    try {
+      const text = await navigator.clipboard.readText();
+      aplicarChave(text);
+    } catch {
+      /* o navegador bloqueou a leitura da área de transferência */
+    }
+  }
+
   async function salvar() {
+    const apiKey = sanitizeGeminiKey(draft);
+    setDraft(apiKey);
+    setOk(null);
+    if (!apiKey) {
+      setErro("Por favor, cole sua chave da API antes de salvar.");
+      return;
+    }
+    if (!apiKey.startsWith("AIza") || apiKey.length < 30) {
+      setErro(
+        "Formato inválido. A chave do Google AI Studio sempre começa com 'AIza...'. Verifique se copiou o código completo.",
+      );
+      return;
+    }
     setLoading(true);
     setErro(null);
-    setOk(null);
     try {
       const res = await fetch("/api/afiliados/gemini-key", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiKey: draft }),
+        body: JSON.stringify({ apiKey }),
       });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         error?: string;
+        message?: string;
         ativa?: boolean;
         mascara?: string | null;
       };
       if (!res.ok) {
-        setErro(data.error || "Não foi possível salvar a chave.");
+        setErro(
+          data.error ||
+            "Falha de conexão com os servidores do Google. Verifique sua internet e tente novamente.",
+        );
         return;
       }
       setAtiva(Boolean(data.ativa));
       setMascara(data.mascara || null);
       setDraft("");
-      setOk("Conexão confirmada. O Modo Hunter já pode usar a sua chave.");
+      setRevelar(false);
+      setOk(
+        data.message ||
+          "Conexão confirmada! Seu Modo Hunter Ilimitado está ativado.",
+      );
     } catch {
-      setErro("Não foi possível testar a conexão agora.");
+      setErro(
+        "Falha de conexão com os servidores do Google. Verifique sua internet e tente novamente.",
+      );
     } finally {
       setLoading(false);
     }
@@ -274,7 +333,7 @@ export function HunterKeySettings(props: { destaque?: boolean }) {
       }
       setAtiva(false);
       setMascara(null);
-      setOk("Chave removida deste perfil.");
+      setOk("Chave removida. Cole uma nova para trocar.");
     } catch {
       setErro("Não foi possível remover a chave.");
     } finally {
@@ -284,93 +343,157 @@ export function HunterKeySettings(props: { destaque?: boolean }) {
 
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-8">
-      {props.destaque ? (
-        <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] font-medium leading-relaxed text-amber-950">
-          O Modo Hunter precisa da sua chave gratuita do Google. Siga os passos
-          abaixo e volte para a caça ao vivo.
-        </p>
-      ) : null}
-      <h2 className="text-[22px] font-semibold tracking-tight text-zinc-950">
-        Ative o Modo Hunter Ilimitado (100% Gratuito)
-      </h2>
-      <ol className="mt-5 space-y-4 text-[14px] leading-relaxed text-zinc-700">
-        <li>
-          <span className="font-semibold text-zinc-950">Passo 1.</span> Acesse o
-          Google AI Studio e faça login com sua conta Gmail.
-          <div className="mt-2">
-            <a
-              href="https://google.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${btn} border border-zinc-300 bg-white text-zinc-950`}
-            >
-              <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden />
-              Abrir Google AI Studio
-            </a>
-          </div>
-        </li>
-        <li>
-          <span className="font-semibold text-zinc-950">Passo 2.</span> Clique no
-          botão <strong>Create API key</strong> e selecione{" "}
-          <strong>Create API key in new project</strong>.
-        </li>
-        <li>
-          <span className="font-semibold text-zinc-950">Passo 3.</span> Copie o
-          código gerado (que começa com <strong>AIza...</strong>).
-        </li>
-        <li>
-          <span className="font-semibold text-zinc-950">Passo 4.</span> Cole a
-          chave no campo abaixo e clique em <strong>Testar Conexão e Salvar</strong>.
-        </li>
-      </ol>
-
-      {ativa && mascara ? (
-        <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+      {ativa ? (
+        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-mono text-[14px] text-zinc-950">{mascara}</p>
-            <span className="mt-2 inline-flex rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white">
-              Chave Ativa
+            <span className="inline-flex rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white">
+              Modo Hunter Ativo
             </span>
+            {mascara ? (
+              <p className="mt-2 font-mono text-[14px] tracking-wide text-zinc-950">
+                {mascara}
+              </p>
+            ) : null}
           </div>
           <button
             type="button"
             onClick={() => void remover()}
             disabled={loading}
-            className={`${btn} border border-zinc-300 bg-white text-zinc-950`}
+            className={`${btn} w-full border border-zinc-300 bg-white text-zinc-950 sm:w-auto`}
           >
             <Trash2 className="size-4" strokeWidth={1.5} aria-hidden />
-            Remover
+            Remover / Trocar chave
           </button>
         </div>
       ) : null}
 
-      <label className="mt-6 block text-[13px] font-medium text-zinc-700">
+      {props.destaque && !ativa ? (
+        <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] font-medium leading-relaxed text-amber-950">
+          O Modo Hunter precisa da sua chave gratuita do Google. Siga os passos
+          abaixo e volte para a caça ao vivo.
+        </p>
+      ) : null}
+
+      <h2 className="text-[22px] font-semibold tracking-tight text-zinc-950">
+        Ative o Modo Hunter Ilimitado (100% Gratuito)
+      </h2>
+      <p className="mt-2 text-[14px] font-medium text-emerald-800">
+        Não precisa cadastrar cartão de crédito. Leva menos de 1 minuto.
+      </p>
+
+      <ol className="mt-5 space-y-4 text-[14px] leading-relaxed text-zinc-700">
+        <li>
+          <span className="font-semibold text-zinc-950">Passo 1 — Acesse a página oficial:</span>{" "}
+          Clique no botão <GoogleBadge>Abrir Google AI Studio</GoogleBadge> abaixo
+          e faça login com sua conta <strong>Gmail</strong> normal.
+          <div className="mt-2">
+            <a
+              href="https://aistudio.google.com/app/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${btn} w-full border border-zinc-300 bg-white text-zinc-950 sm:w-auto`}
+            >
+              Abrir Google AI Studio
+              <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden />
+            </a>
+          </div>
+        </li>
+        <li>
+          <span className="font-semibold text-zinc-950">
+            Passo 2 — Aceite os termos (apenas no 1º acesso):
+          </span>{" "}
+          Se aparecer uma tela de boas-vindas (<em>Terms of Service</em>), marque a
+          caixa de aceite e clique em <GoogleBadge>Continue</GoogleBadge> (ou{" "}
+          <GoogleBadge>I accept</GoogleBadge>).
+        </li>
+        <li>
+          <span className="font-semibold text-zinc-950">Passo 3 — Crie sua chave:</span>{" "}
+          Na tela seguinte, clique no botão azul <GoogleBadge>Create API key</GoogleBadge>.
+          Se abrir uma janela pedindo um projeto, clique em{" "}
+          <GoogleBadge>Create API key in new project</GoogleBadge> (ou selecione um
+          existente).
+        </li>
+        <li>
+          <span className="font-semibold text-zinc-950">Passo 4 — Copie o código:</span>{" "}
+          Aguarde alguns segundos até gerar um código que começa com <strong>AIza...</strong>{" "}
+          e clique no botão <GoogleBadge>Copy</GoogleBadge> ao lado dele.
+        </li>
+        <li>
+          <span className="font-semibold text-zinc-950">Passo 5 — Ative aqui:</span>{" "}
+          Volte para esta aba, cole o código no campo <strong>Chave da API</strong> abaixo
+          e clique em <GoogleBadge>Testar Conexão e Salvar</GoogleBadge>.
+        </li>
+      </ol>
+
+      <label className="mt-6 block text-[13px] font-medium text-zinc-700" htmlFor="gemini-api-key">
         Chave da API
-        <input
-          type="password"
-          autoComplete="off"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="AIza..."
-          className="mt-1.5 min-h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 text-base text-zinc-950 outline-none focus:border-zinc-950"
-        />
       </label>
+      <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+        <div className="relative min-w-0 flex-1">
+          <input
+            id="gemini-api-key"
+            type={revelar ? "text" : "password"}
+            autoComplete="off"
+            spellCheck={false}
+            value={draft}
+            onChange={(event) => aplicarChave(event.target.value)}
+            onPaste={(event) => {
+              event.preventDefault();
+              aplicarChave(event.clipboardData.getData("text"));
+            }}
+            placeholder="Cole aqui sua chave AIzaSy..."
+            className="min-h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 pr-12 text-base text-zinc-950 outline-none focus:border-zinc-950"
+          />
+          <button
+            type="button"
+            onClick={() => setRevelar((atual) => !atual)}
+            className="absolute inset-y-1 right-1 inline-flex size-11 items-center justify-center rounded-xl text-zinc-600"
+            aria-label={revelar ? "Ocultar chave" : "Mostrar chave"}
+          >
+            {revelar ? (
+              <EyeOff className="size-4" strokeWidth={1.5} aria-hidden />
+            ) : (
+              <Eye className="size-4" strokeWidth={1.5} aria-hidden />
+            )}
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => void colar()}
+          className={`${btn} w-full border border-zinc-300 bg-white text-zinc-950 sm:w-auto`}
+        >
+          <ClipboardPaste className="size-4" strokeWidth={1.5} aria-hidden />
+          Colar
+        </button>
+      </div>
+
       <button
         type="button"
         onClick={() => void salvar()}
-        disabled={loading || draft.trim().length < 20}
-        className={`${btn} mt-3 bg-zinc-950 text-white disabled:opacity-50`}
+        disabled={loading}
+        className={`${btn} mt-3 w-full bg-zinc-950 text-white disabled:opacity-60 sm:w-auto`}
       >
         {loading ? (
           <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
         ) : null}
-        Testar Conexão e Salvar
+        {loading ? "Testando conexão com o Google..." : "Testar Conexão e Salvar"}
       </button>
-      {erro ? <p className="mt-3 text-[13px] text-red-700">{erro}</p> : null}
-      {ok ? <p className="mt-3 text-[13px] text-emerald-800">{ok}</p> : null}
+      {erro ? (
+        <p role="alert" className="mt-3 text-[13px] leading-relaxed text-red-700">
+          {erro}
+        </p>
+      ) : null}
+      {ok ? (
+        <p
+          role="status"
+          className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-[13px] font-medium leading-relaxed text-emerald-900"
+        >
+          {ok}
+        </p>
+      ) : null}
       <p className="mt-4 text-[12px] leading-relaxed text-zinc-500">
-        A chave fica criptografada no servidor. Depois de salva, esta tela só
-        mostra o código mascarado.
+        A chave fica criptografada no servidor. Depois de salva, esta tela mostra
+        só os 4 últimos caracteres.
       </p>
     </div>
   );

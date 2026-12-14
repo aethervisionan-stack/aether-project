@@ -877,7 +877,7 @@ export class HunterQuotaError extends Error {
   readonly code = "quota" as const;
   constructor() {
     super(
-      "Sua chave gratuita atingiu o limite temporário de requisições do Google. Aguarde 60 segundos e tente novamente.",
+      "Pausa rápida para respeitar o limite gratuito do Google. Aguarde alguns segundos e tente de novo.",
     );
     this.name = "HunterQuotaError";
   }
@@ -910,7 +910,7 @@ export async function searchHunterConcorrencia(opts: {
       cidadeHint,
       poleOffset,
     ),
-    FAST_BUDGET_MS,
+    opts.byok ? 1500 : FAST_BUDGET_MS,
     [] as OportunidadeConcorrencia[],
   );
 
@@ -928,9 +928,11 @@ export async function searchHunterConcorrencia(opts: {
       "A chave da API externa (Gemini) não está configurada. As lojas encontradas nas plataformas foram mantidas.";
   } else {
     const remaining = TOTAL_BUDGET_MS - (Date.now() - started);
-    const geminiBudget = Math.min(Math.max(remaining - 3200, 0), 4500);
+    const geminiBudget = opts.byok
+      ? Math.min(Math.max(remaining - 200, 0), 7000)
+      : Math.min(Math.max(remaining - 3200, 0), 4500);
     if (geminiBudget > 1200) {
-      const deep = await withTimeout(
+      const askGemini = () =>
         geminiFindOportunidades({
           paisMeta,
           nicho,
@@ -942,19 +944,40 @@ export async function searchHunterConcorrencia(opts: {
           targetCount: 16,
           apiKey,
           model: opts.model,
-        })
+        });
+      const deep = await withTimeout(
+        askGemini()
           .then((list) => ({ list, diagnostico: null as string | null }))
-          .catch((err: unknown) => {
-            if (opts.byok && diagnosticoExterno(err)) {
-              const quota = /cota|quota|429|limite/i.test(
+          .catch(async (err: unknown) => {
+            const quota =
+              opts.byok &&
+              /cota|quota|429|resource_exhausted|rate limit/i.test(
                 err instanceof Error ? err.message : String(err || ""),
               );
-              if (quota) throw new HunterQuotaError();
+            if (!quota) {
+              return {
+                list: [] as OportunidadeConcorrencia[],
+                diagnostico: diagnosticoExterno(err),
+              };
             }
-            return {
-              list: [] as OportunidadeConcorrencia[],
-              diagnostico: diagnosticoExterno(err),
-            };
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            try {
+              const list = await askGemini();
+              return {
+                list,
+                diagnostico:
+                  "Pausa rápida para respeitar o limite gratuito do Google. A busca continuou.",
+              };
+            } catch (retryErr) {
+              const stillQuota = /cota|quota|429|resource_exhausted|rate limit/i.test(
+                retryErr instanceof Error ? retryErr.message : String(retryErr || ""),
+              );
+              if (stillQuota) throw new HunterQuotaError();
+              return {
+                list: [] as OportunidadeConcorrencia[],
+                diagnostico: diagnosticoExterno(retryErr),
+              };
+            }
           }),
         geminiBudget,
         {

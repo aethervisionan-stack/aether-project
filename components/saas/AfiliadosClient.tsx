@@ -1975,10 +1975,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         return;
       }
       if (res.status === 429) {
-        throw new Error(
+        setConcDiagnostico(
           data.error ||
-            "Sua chave gratuita atingiu o limite temporário de requisições do Google. Aguarde 60 segundos e tente novamente.",
+            "Pausa rápida para respeitar o limite gratuito do Google. Aguarde alguns segundos e tente de novo.",
         );
+        setConcProgress(null);
+        return;
       }
       if (!res.ok && incoming.length === 0) {
         throw new Error(

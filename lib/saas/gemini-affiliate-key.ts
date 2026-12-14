@@ -4,16 +4,33 @@ import {
   randomBytes,
   scryptSync,
 } from "node:crypto";
-import { GoogleGenAI } from "@google/genai";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 
 export const GEMINI_BYOK_MODEL = "gemini-2.5-flash";
 
 export const HUNTER_QUOTA_MESSAGE =
-  "Sua chave gratuita atingiu o limite temporário de requisições do Google. Aguarde 60 segundos e tente novamente.";
+  "Pausa rápida para respeitar o limite gratuito do Google. Aguarde alguns segundos e tente de novo.";
 
-export const HUNTER_KEY_INVALID_MESSAGE =
-  "A chave é inválida. Confira o código copiado no Google AI Studio e tente de novo.";
+export const GEMINI_KEY_EMPTY =
+  "Por favor, cole sua chave da API antes de salvar.";
+
+export const GEMINI_KEY_FORMAT =
+  "Formato inválido. A chave do Google AI Studio sempre começa com 'AIza...'. Verifique se copiou o código completo.";
+
+export const GEMINI_KEY_INVALID =
+  "Chave inválida. Verifique se você copiou todos os caracteres corretamente no Google AI Studio.";
+
+export const GEMINI_KEY_DENIED =
+  "Acesso negado. Gere uma nova chave selecionando 'Create API key in new project' no Google AI Studio.";
+
+export const GEMINI_KEY_QUOTA =
+  "Chave válida, mas atingiu o limite momentâneo de requisições gratuitas por minuto. Aguarde 30 segundos e tente novamente.";
+
+export const GEMINI_KEY_NETWORK =
+  "Falha de conexão com os servidores do Google. Verifique sua internet e tente novamente.";
+
+export const GEMINI_KEY_SUCCESS =
+  "Conexão confirmada! Seu Modo Hunter Ilimitado está ativado.";
 
 function encryptionSecret(): string {
   return (
@@ -60,29 +77,36 @@ export function decryptGeminiKey(payload: string): string {
 }
 
 export function maskGeminiKey(key: string): string {
-  const value = key.trim();
-  const tail = value.slice(-4);
-  return `AIza${"•".repeat(12)}${tail}`;
+  const tail = key.trim().slice(-4);
+  return `${"•".repeat(12)}${tail}`;
 }
 
 export function looksLikeGeminiKey(key: string): boolean {
   const value = key.trim();
-  return value.startsWith("AIza") && value.length >= 20 && value.length <= 200;
+  return /^AIza[A-Za-z0-9_-]{26,}$/.test(value) && value.length <= 200;
 }
 
-export function classifyGeminiFailure(err: unknown): "quota" | "invalid" | "other" {
-  const message = err instanceof Error ? err.message : String(err || "");
-  if (/quota|resource_exhausted|429|rate limit|exceeded/i.test(message)) {
-    return "quota";
-  }
+export function geminiKeyTestFailure(err: unknown): { status: number; error: string } {
+  const message = (err instanceof Error ? err.message : String(err || "")).replace(
+    /AIza[A-Za-z0-9_-]+/g,
+    "AIza…",
+  );
   if (
-    /api[_ ]?key|API_KEY_INVALID|unauthenticated|permission denied|invalid|401|403/i.test(
-      message,
-    )
+    message === "GEMINI_NETWORK" ||
+    /abort|timeout|fetch failed|network|ECONN|ENOTFOUND/i.test(message)
   ) {
-    return "invalid";
+    return { status: 504, error: GEMINI_KEY_NETWORK };
   }
-  return "other";
+  if (/429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(message)) {
+    return { status: 429, error: GEMINI_KEY_QUOTA };
+  }
+  if (/403|PERMISSION_DENIED/i.test(message)) {
+    return { status: 403, error: GEMINI_KEY_DENIED };
+  }
+  if (/400|API_KEY_INVALID|invalid/i.test(message)) {
+    return { status: 400, error: GEMINI_KEY_INVALID };
+  }
+  return { status: 400, error: GEMINI_KEY_INVALID };
 }
 
 export async function readAffiliateGeminiKey(
@@ -143,12 +167,17 @@ export async function clearAffiliateGeminiKey(userId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** Chamada mínima. Só quem recebe sucesso deve gravar a chave. */
+/** Lista os modelos com a chave. Não grava nada e não devolve o corpo cru. */
 export async function testGeminiKey(plain: string): Promise<void> {
-  const ai = new GoogleGenAI({ apiKey: plain.trim() });
-  await ai.models.generateContent({
-    model: GEMINI_BYOK_MODEL,
-    contents: "Responda apenas ok",
-    config: { temperature: 0, maxOutputTokens: 16 },
-  });
+  const key = plain.trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=1`;
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  } catch {
+    throw new Error("GEMINI_NETWORK");
+  }
+  if (res.ok) return;
+  const body = (await res.text().catch(() => "")).slice(0, 240);
+  throw new Error(`GEMINI_HTTP_${res.status} ${body}`);
 }
