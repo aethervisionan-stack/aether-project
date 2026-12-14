@@ -23,6 +23,11 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
+import {
+  PedidoAoVivoTracker,
+  primePedidoAlerts,
+  rememberPedido,
+} from "@/components/loja/PedidoAoVivoTracker";
 import { AppointmentBookingModal } from "@/components/saas/AppointmentBookingModal";
 import {
   FreeDeliveryProgress,
@@ -215,6 +220,8 @@ export function TransactionPanel({
   const [uberQuoteBusy, setUberQuoteBusy] = useState(false);
   const [uberDeliveryId, setUberDeliveryId] = useState<string | null>(null);
   const [uberTrackingUrl, setUberTrackingUrl] = useState<string | null>(null);
+  const [liveOrderId, setLiveOrderId] = useState<string | null>(null);
+  const pedidoSlug = String(site.slug || "").trim() || site.id;
   const uberEnabled = canShowUberFreight(content);
   const ownEnabled = canShowOwnFreight(content);
   const storeAddress = getStorePickupAddress(content);
@@ -234,6 +241,8 @@ export function TransactionPanel({
     const orderId = String(params.get("order_id") || "").trim();
     const sessionId = String(params.get("session_id") || "").trim();
     if (!orderId || !sessionId || sessionId.includes("{")) return;
+    rememberPedido(String(site.slug || "").trim() || site.id, orderId);
+    setLiveOrderId(orderId);
     void fetch("/api/orders/confirm-stripe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -598,6 +607,7 @@ export function TransactionPanel({
 
   async function startStripeConnectCheckout() {
     if (lines.length === 0 || splitBusy) return;
+    primePedidoAlerts();
     setSplitBusy(true);
     setPaidBanner(null);
     setCheckoutNotice(null);
@@ -672,6 +682,10 @@ export function TransactionPanel({
         setCheckoutNotice(raw.replace(/req_[A-Za-z0-9]+/g, "").trim());
         return;
       }
+      if (data.orderId) {
+        rememberPedido(pedidoSlug, data.orderId);
+        setLiveOrderId(data.orderId);
+      }
       if (data.url) {
         window.location.href = data.url;
         return;
@@ -691,6 +705,7 @@ export function TransactionPanel({
 
   async function confirmOrder() {
     if (lines.length === 0 || confirming) return;
+    primePedidoAlerts();
     if (payMethod === "card") {
       await startStripeConnectCheckout();
       return;
@@ -773,6 +788,8 @@ export function TransactionPanel({
         );
       }
       const ticket = data.ticketMessage || data.order.ticketMessage;
+      rememberPedido(pedidoSlug, data.order.id);
+      setLiveOrderId(data.order.id);
       if (data.confirmed || data.order.status === "paid") {
         setPaidBanner({ orderId: data.order.id, ticketMessage: ticket });
         const deliveryId = data.uberDispatch?.delivery?.delivery_id;
@@ -1742,6 +1759,12 @@ export function TransactionPanel({
           </aside>
         </div>
       )}
+      <PedidoAoVivoTracker
+        slug={pedidoSlug}
+        storeName={site.nome_empresa}
+        storeWhatsapp={site.whatsapp}
+        launchId={liveOrderId}
+      />
     </section>
   );
 }

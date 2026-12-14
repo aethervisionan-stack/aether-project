@@ -3,8 +3,11 @@ import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import {
   createSiteOrder,
   getSiteOrder,
+  listPersistedPainelOrders,
   listSiteOrdersBySiteId,
   patchSiteOrder,
+  updatePersistedPedidoStatus,
+  type SiteOrder,
 } from "@/lib/saas/site-orders";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { createSupabaseServerClient } from "@/lib/saas/supabase-server";
@@ -81,32 +84,36 @@ export async function GET(request: Request) {
       );
     }
 
-    const orders = listSiteOrdersBySiteId(resolved.siteId)
-      .filter((o) => o.pagamento_confirmado === true || o.status === "paid")
-      .map((o) => ({
-      id: o.id,
-      status: o.fila_status === "novo" ? "novo" : o.status,
-      payMethod: o.payMethod,
-      fulfillment: o.fulfillment,
-      delivery_option: o.delivery_option,
-      fulfillment_status: o.fulfillment_status,
-      fila_status: o.fila_status,
-      pagamento_confirmado: o.pagamento_confirmado === true,
-      visualizado: o.visualizado === true,
-      customerName: o.customerName,
-      whatsapp: o.whatsapp,
-      address: o.address,
-      notes: o.notes,
-      total: o.total,
-      createdAt: o.createdAt,
-      paidAt: o.paidAt,
-      uberDirectId: o.uberDirectId,
-      uberDirectStatus: o.uberDirectStatus,
-      uberTrackingUrl: o.uberTrackingUrl,
-      items: o.items,
-      empresa: o.empresa,
-      external_source: o.external_source,
-    }));
+    const persisted = await listPersistedPainelOrders(resolved.siteId);
+    const byId = new Map(persisted.map((order) => [order.id, order]));
+    for (const order of listSiteOrdersBySiteId(resolved.siteId)) {
+      if (!(order.pagamento_confirmado === true || order.status === "paid")) continue;
+      byId.set(order.id, {
+        id: order.id,
+        status: order.fila_status === "novo" ? "novo" : order.status,
+        payMethod: order.payMethod,
+        fulfillment: order.fulfillment,
+        delivery_option: order.delivery_option,
+        fulfillment_status: order.fulfillment_status,
+        fila_status: order.fila_status,
+        pagamento_confirmado: order.pagamento_confirmado === true,
+        visualizado: order.visualizado === true,
+        customerName: order.customerName,
+        whatsapp: order.whatsapp,
+        address: order.address,
+        notes: order.notes,
+        total: order.total,
+        createdAt: order.createdAt,
+        paidAt: order.paidAt,
+        items: order.items,
+        empresa: order.empresa,
+        uberDirectId: order.uberDirectId,
+        uberDirectStatus: order.uberDirectStatus,
+        uberTrackingUrl: order.uberTrackingUrl,
+        external_source: order.external_source,
+      });
+    }
+    const orders = Array.from(byId.values());
 
     return NextResponse.json({ ok: true, orders });
   } catch (err) {
@@ -135,7 +142,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "orderId obrigatório." }, { status: 400 });
     }
     const existing = getSiteOrder(orderId);
-    if (!existing || existing.siteId !== resolved.siteId) {
+    if (existing && existing.siteId !== resolved.siteId) {
       return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
     }
     const requested = String(body.fulfillment_status || "").trim();
@@ -152,11 +159,22 @@ export async function PATCH(request: Request) {
           : requested === "delivered"
             ? "concluido"
             : undefined;
-    const next = patchSiteOrder(orderId, {
-      ...(requested ? { fulfillment_status: requested } : {}),
+    const statusPatch: Partial<SiteOrder> = {
+      ...(accepted
+        ? { fulfillment_status: requested as SiteOrder["fulfillment_status"] }
+        : {}),
       ...(fila ? { fila_status: fila } : {}),
       ...(body.visualizado === true || accepted ? { visualizado: true } : {}),
-    });
+    };
+    const next = existing ? patchSiteOrder(orderId, statusPatch) : null;
+    const saved = await updatePersistedPedidoStatus(
+      resolved.siteId,
+      orderId,
+      statusPatch,
+    );
+    if (!next && !saved) {
+      return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
+    }
     return NextResponse.json({ ok: true, order: next });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao atualizar";

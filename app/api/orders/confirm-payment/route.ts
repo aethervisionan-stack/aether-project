@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   createSiteOrder,
+  flushLojaPedido,
   getSiteOrder,
   markSiteOrderPaid,
   patchSiteOrder,
@@ -342,6 +343,7 @@ export async function POST(request: Request) {
         : await trigger99Dispatch(request, finalOrder);
 
     const latest = getSiteOrder(finalOrder.id) || finalOrder;
+    await flushLojaPedido(latest.id);
     return NextResponse.json({
       status: latest.status,
       order: latest,

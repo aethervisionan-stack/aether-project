@@ -305,54 +305,251 @@ export function patchSiteOrder(
   return next;
 }
 
-function persistLojaPedido(order: SiteOrder): void {
+function pedidoPayload(order: SiteOrder, updatedAt: string) {
+  return {
+    id: order.id,
+    siteId: order.siteId,
+    status: order.status,
+    payMethod: order.payMethod,
+    fulfillment: order.fulfillment,
+    customerName: order.customerName,
+    whatsapp: order.whatsapp,
+    buyerEmail: order.buyerEmail || "",
+    address: order.address || "",
+    notes: order.notes || "",
+    items: order.items.map((item) => ({
+      nome: item.nome,
+      qty: item.qty,
+      subtotal: item.subtotal,
+      ...(item.complementos?.length ? { complementos: item.complementos } : {}),
+      ...(item.obs ? { obs: item.obs } : {}),
+    })),
+    total: order.total,
+    createdAt: order.createdAt,
+    paidAt: order.paidAt || "",
+    updatedAt,
+    fila_status: order.fila_status || "",
+    fulfillment_status: order.fulfillment_status || "",
+    pagamento_confirmado: order.pagamento_confirmado === true,
+    delivery_option: order.delivery_option || "",
+  };
+}
+
+function missingTable(message: string): boolean {
+  return /does not exist|schema cache|42P01/i.test(message);
+}
+
+/** Grava o pedido e o status público que a tela do cliente acompanha. */
+export async function saveLojaPedido(order: SiteOrder): Promise<void> {
   const updatedAt = order.updatedAt || new Date().toISOString();
-  void (async () => {
-    try {
-      const supabase = getSupabaseAdmin({ cache: "no-store" });
-      const { error } = await supabase.from("loja_pedidos").upsert(
-        {
-          id: order.id,
-          site_id: order.siteId,
-          payload: {
-            id: order.id,
-            siteId: order.siteId,
-            status: order.status,
-            payMethod: order.payMethod,
-            fulfillment: order.fulfillment,
-            customerName: order.customerName,
-            whatsapp: order.whatsapp,
-            buyerEmail: order.buyerEmail || "",
-            items: order.items.map((item) => ({
-              nome: item.nome,
-              qty: item.qty,
-              subtotal: item.subtotal,
-              ...(item.complementos?.length ? { complementos: item.complementos } : {}),
-              ...(item.obs ? { obs: item.obs } : {}),
-            })),
-            total: order.total,
-            createdAt: order.createdAt,
-            paidAt: order.paidAt || "",
-            updatedAt,
-            fila_status: order.fila_status || "",
-            fulfillment_status: order.fulfillment_status || "",
-            pagamento_confirmado: order.pagamento_confirmado === true,
-          },
-          created_at: order.createdAt,
-          updated_at: updatedAt,
-        },
-        { onConflict: "id" },
-      );
-      if (
-        error &&
-        !/does not exist|schema cache|42P01/i.test(error.message)
-      ) {
-        console.error("[loja_pedidos]", error.message);
-      }
-    } catch {
-      /* a loja segue no processo atual se a tabela ainda não existir */
+  try {
+    const supabase = getSupabaseAdmin({ cache: "no-store" });
+    const { error } = await supabase.from("loja_pedidos").upsert(
+      {
+        id: order.id,
+        site_id: order.siteId,
+        payload: pedidoPayload(order, updatedAt),
+        created_at: order.createdAt,
+        updated_at: updatedAt,
+      },
+      { onConflict: "id" },
+    );
+    if (error && !missingTable(error.message)) {
+      console.error("[loja_pedidos]", error.message);
     }
-  })();
+    const etapa = etapaPublica(order.fulfillment_status, order.fila_status);
+    const statusWrite = await supabase.from("loja_pedido_status").upsert(
+      {
+        id: order.id,
+        site_id: order.siteId,
+        etapa,
+        fulfillment: order.fulfillment === "pickup" ? "pickup" : "delivery",
+        updated_at: updatedAt,
+      },
+      { onConflict: "id" },
+    );
+    if (statusWrite.error && !missingTable(statusWrite.error.message)) {
+      console.error("[loja_pedido_status]", statusWrite.error.message);
+    }
+  } catch {
+    /* a loja segue no processo atual se a tabela ainda não existir */
+  }
+}
+
+function persistLojaPedido(order: SiteOrder): void {
+  void saveLojaPedido(order);
+}
+
+export async function flushLojaPedido(id: string): Promise<void> {
+  const order = getSiteOrder(id);
+  if (order) await saveLojaPedido(order);
+}
+
+function etapaPublica(fulfillmentStatus?: string, filaStatus?: string): string {
+  const fs = String(fulfillmentStatus || "").toLowerCase();
+  const fila = String(filaStatus || "").toLowerCase();
+  if (
+    fs === "delivered" ||
+    fs === "concluido" ||
+    fs === "concluidos" ||
+    fs === "done" ||
+    fila === "concluido"
+  ) {
+    return "entregue";
+  }
+  if (
+    fs === "out_for_delivery" ||
+    fs === "uber_dispatched" ||
+    fs === "em_entrega" ||
+    fs === "em_rota" ||
+    fs === "retirada" ||
+    fs === "ready" ||
+    fila === "em_rota"
+  ) {
+    return "saiu";
+  }
+  if (
+    fs === "preparing" ||
+    fs === "em_preparo" ||
+    fs === "preparo" ||
+    fila === "em_preparo"
+  ) {
+    return "preparo";
+  }
+  return "recebido";
+}
+
+export async function updatePersistedPedidoStatus(
+  siteId: string,
+  orderId: string,
+  patch: {
+    fulfillment_status?: string;
+    fila_status?: string;
+    visualizado?: boolean;
+  },
+): Promise<boolean> {
+  try {
+    const supabase = getSupabaseAdmin({ cache: "no-store" });
+    const { data, error } = await supabase
+      .from("loja_pedidos")
+      .select("payload, site_id")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (error || !data) return false;
+    if (String((data as { site_id?: string }).site_id || "") !== siteId) return false;
+    const raw = (data as { payload?: unknown }).payload;
+    const payload =
+      raw && typeof raw === "object"
+        ? { ...(raw as Record<string, unknown>) }
+        : {};
+    const updatedAt = new Date().toISOString();
+    if (patch.fulfillment_status) {
+      payload.fulfillment_status = patch.fulfillment_status;
+    }
+    if (patch.fila_status) payload.fila_status = patch.fila_status;
+    if (patch.visualizado === true) payload.visualizado = true;
+    payload.updatedAt = updatedAt;
+    const write = await supabase
+      .from("loja_pedidos")
+      .update({ payload, updated_at: updatedAt })
+      .eq("id", orderId)
+      .eq("site_id", siteId);
+    if (write.error) return false;
+    const etapa = etapaPublica(
+      String(payload.fulfillment_status || ""),
+      String(payload.fila_status || ""),
+    );
+    const fulfillment =
+      String(payload.fulfillment || "") === "pickup" ? "pickup" : "delivery";
+    await supabase.from("loja_pedido_status").upsert(
+      {
+        id: orderId,
+        site_id: siteId,
+        etapa,
+        fulfillment,
+        updated_at: updatedAt,
+      },
+      { onConflict: "id" },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type PersistedPainelOrder = {
+  id: string;
+  status: string;
+  payMethod?: string;
+  fulfillment: string;
+  delivery_option?: string;
+  fulfillment_status?: string;
+  fila_status?: string;
+  pagamento_confirmado?: boolean;
+  visualizado?: boolean;
+  customerName: string;
+  whatsapp?: string;
+  address: string;
+  notes?: string;
+  total: number;
+  createdAt: string;
+  paidAt?: string;
+  items?: { nome: string; qty: number; subtotal: number; obs?: string }[];
+  empresa?: string;
+  uberDirectId?: string;
+  uberDirectStatus?: string;
+  uberTrackingUrl?: string;
+  external_source?: string;
+};
+
+export async function listPersistedPainelOrders(
+  siteId: string,
+): Promise<PersistedPainelOrder[]> {
+  try {
+    const supabase = getSupabaseAdmin({ cache: "no-store" });
+    const { data, error } = await supabase
+      .from("loja_pedidos")
+      .select("payload")
+      .eq("site_id", siteId)
+      .order("updated_at", { ascending: false })
+      .limit(80);
+    if (error || !Array.isArray(data)) return [];
+    const rows: PersistedPainelOrder[] = [];
+    for (const row of data) {
+      const payload = (row as { payload?: unknown }).payload;
+      if (!payload || typeof payload !== "object") continue;
+      const p = payload as Record<string, unknown>;
+      const id = String(p.id || "").trim();
+      if (!id) continue;
+      const paid =
+        p.pagamento_confirmado === true || String(p.status || "") === "paid";
+      if (!paid) continue;
+      rows.push({
+        id,
+        status: String(p.fila_status || "") === "novo" ? "novo" : String(p.status || ""),
+        payMethod: String(p.payMethod || ""),
+        fulfillment: String(p.fulfillment || "delivery"),
+        delivery_option: String(p.delivery_option || ""),
+        fulfillment_status: String(p.fulfillment_status || ""),
+        fila_status: String(p.fila_status || ""),
+        pagamento_confirmado: p.pagamento_confirmado === true,
+        visualizado: p.visualizado === true,
+        customerName: String(p.customerName || ""),
+        whatsapp: String(p.whatsapp || ""),
+        address: String(p.address || ""),
+        notes: String(p.notes || ""),
+        total: Number(p.total) || 0,
+        createdAt: String(p.createdAt || ""),
+        paidAt: String(p.paidAt || ""),
+        items: Array.isArray(p.items)
+          ? (p.items as PersistedPainelOrder["items"])
+          : [],
+      });
+    }
+    return rows;
+  } catch {
+    return [];
+  }
 }
 
 function kitchenStillWaiting(order: SiteOrder): boolean {
