@@ -31,6 +31,7 @@ import {
   Utensils,
   Wallet,
   ImagePlus,
+  Sparkles,
   Wand2,
   X,
   Zap,
@@ -45,6 +46,7 @@ import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidg
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { LowTicketPricingConfigurator } from "@/components/saas/LowTicketPricingConfigurator";
 import { KitCriativosParceiros } from "@/components/saas/KitCriativosParceiros";
+import { EstudioCriarLoja } from "@/components/saas/EstudioCriarLoja";
 import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
 import {
   HunterKeySettings,
@@ -289,6 +291,7 @@ type DashTab =
   | "concorrencia"
   | "hunter"
   | "estudio"
+  | "criar-ia"
   | "treinamento"
   | "kit"
   | "previas"
@@ -353,6 +356,12 @@ const DASH_TABS: {
     label: "Estúdio IA",
     shortLabel: "Estúdio",
     Icon: Wand2,
+  },
+  {
+    id: "criar-ia",
+    label: "Criar Loja com IA",
+    shortLabel: "Criar IA",
+    Icon: Sparkles,
   },
   {
     id: "treinamento",
@@ -893,8 +902,9 @@ export function AfiliadosClient() {
   }, []);
 
   useEffect(() => {
-    const flag = new URLSearchParams(window.location.search).get("creditos_ok");
-    if (flag === "1") setDashTab("kit");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("creditos_ok") === "1") setDashTab("kit");
+    if (params.get("aba") === "criar-ia") setDashTab("criar-ia");
   }, []);
 
   useEffect(() => {
@@ -4473,6 +4483,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 </div>
               </section>
             ) : null}
+
+            {dashTab === "criar-ia" ? <EstudioCriarLoja /> : null}
 
             {/* TAB: Meus Ganhos & Saque Pix (finance only) */}
             {dashTab === "ganhos" ? (
