@@ -64,7 +64,7 @@ export function HandsOnStudioSection() {
               value={nome}
               onChange={(e) => setNome(e.target.value)}
               placeholder="Ex.: Burger do Zé"
-              className="mt-1.5 h-12 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 text-[15px] font-medium text-white outline-none placeholder:text-white/35 focus:border-white/40"
+              className="mt-1.5 h-12 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 text-base font-medium text-white outline-none placeholder:text-white/35 focus:border-white/40"
             />
           </label>
           <label className="mt-4 block text-[13px] font-medium text-white/70">
@@ -72,7 +72,7 @@ export function HandsOnStudioSection() {
             <select
               value={nicho}
               onChange={(e) => setNicho(e.target.value)}
-              className="mt-1.5 h-12 w-full rounded-xl border border-zinc-300 bg-white px-3.5 text-[15px] font-semibold text-zinc-950 outline-none"
+              className="mt-1.5 h-12 w-full rounded-xl border border-zinc-300 bg-white px-3.5 text-base font-semibold text-zinc-950 outline-none"
               style={{ color: "#09090b", backgroundColor: "#ffffff" }}
             >
               {NICHOS.map((item) => (

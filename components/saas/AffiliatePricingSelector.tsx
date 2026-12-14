@@ -170,7 +170,7 @@ export function AffiliatePricingSelector({
                 normalizeSetupFee(Number(e.target.value) || floor, domainType),
               )
             }
-            className="h-9 w-28 rounded-lg border border-zinc-200 bg-white px-2.5 text-right text-[14px] font-semibold tabular-nums text-zinc-900 outline-none focus:border-zinc-400"
+            className="h-11 w-28 rounded-lg border border-zinc-200 bg-white px-2.5 text-right text-base font-semibold tabular-nums text-zinc-900 outline-none focus:border-zinc-400"
           />
         </div>
         <input

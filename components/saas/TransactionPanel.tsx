@@ -927,7 +927,7 @@ export function TransactionPanel({
                       chavePix: e.target.value,
                     })
                   }
-                  className="mt-1 w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className="mt-1 w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-base"
                   placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
                 />
               </label>
@@ -949,10 +949,12 @@ export function TransactionPanel({
                     ? SERVICE_BOOKING_COPY.searchPlaceholder
                     : "Buscar no cardápio…"
                 }
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-slate-300 focus:bg-white"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-base text-slate-900 outline-none focus:border-slate-300 focus:bg-white"
               />
             </div>
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="relative mt-3">
+              <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-white to-transparent" />
+            <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {categoryTabs.map((c) => (
                 <button
                   key={c}
@@ -963,7 +965,7 @@ export function TransactionPanel({
                       .getElementById(`cat-${encodeURIComponent(c)}`)
                       ?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition ${
                     category === c
                       ? ""
                       : "border border-slate-200 bg-white text-slate-700"
@@ -973,6 +975,7 @@ export function TransactionPanel({
                   {c}
                 </button>
               ))}
+            </div>
             </div>
           </div>
 
@@ -1337,7 +1340,7 @@ export function TransactionPanel({
 
       {/* Mobile fixed bag / agenda bar */}
       {isCompleto && lojaOn && cartCount > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur sm:px-6">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6">
           <div className="mx-auto max-w-3xl space-y-2">
             {!isService ? (
               <FreeDeliveryProgress
@@ -1478,7 +1481,7 @@ export function TransactionPanel({
                         key={mode}
                         type="button"
                         onClick={() => setFulfillment(mode)}
-                        className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                        className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-3 text-sm font-semibold ${
                           fulfillment === mode
                             ? "bg-slate-900 text-white"
                             : "text-slate-600"
@@ -1492,7 +1495,7 @@ export function TransactionPanel({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="Seu nome"
-                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-base"
                   />
                   {fulfillment === "pickup" && storeAddress ? (
                     <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
@@ -1507,7 +1510,7 @@ export function TransactionPanel({
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="Endereço completo"
-                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-base"
                     />
                   )}
                   {fulfillment === "delivery" &&
@@ -1570,7 +1573,7 @@ export function TransactionPanel({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Observações do pedido"
-                    className="min-h-[70px] rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="min-h-[70px] rounded-xl border border-slate-200 px-3 py-2 text-base"
                   />
 
                   <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
@@ -1637,7 +1640,7 @@ export function TransactionPanel({
                           <button
                             type="button"
                             onClick={copyPix}
-                            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
+                            className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold"
                           >
                             {copied ? (
                               <>
@@ -1764,6 +1767,7 @@ export function TransactionPanel({
         storeName={site.nome_empresa}
         storeWhatsapp={site.whatsapp}
         launchId={liveOrderId}
+        clearCartBar={isCompleto && lojaOn && cartCount > 0}
       />
     </section>
   );

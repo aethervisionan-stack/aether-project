@@ -59,7 +59,7 @@ export function HomeLiveDemos() {
                           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
                             {demo.nicheLabel}
                           </p>
-                          <h3 className="mt-0.5 truncate text-[1.05rem] font-semibold tracking-tight text-white">
+                          <h3 className="mt-0.5 line-clamp-2 text-[1.05rem] font-semibold tracking-tight text-white">
                             {demo.storeName}
                           </h3>
                         </div>

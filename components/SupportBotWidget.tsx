@@ -104,7 +104,7 @@ function saveStored(messages: ChatMessage[]) {
 function bottomReserve(pathname: string): number {
   if (typeof window === "undefined") return EDGE_PAD;
   if (!pathname.startsWith("/painel")) return EDGE_PAD;
-  return window.innerWidth < 1024 ? 156 : 168;
+  return window.innerWidth < 1024 ? 240 : 168;
 }
 
 function defaultPos(pathname = ""): FabPos {
@@ -447,7 +447,7 @@ export function SupportBotWidget() {
     <div className="pointer-events-none fixed inset-0 z-[90]">
       {open ? (
         <div
-          className="pointer-events-auto absolute flex w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[22px] border border-white/12 bg-[#0C0C0E]/96 shadow-[0_18px_48px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+          className="pointer-events-auto absolute flex max-h-[90dvh] w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[22px] border border-white/12 bg-[#0C0C0E]/96 shadow-[0_18px_48px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl"
           style={panelStyle}
           role="dialog"
           aria-label="Suporte M Y N"
@@ -483,7 +483,7 @@ export function SupportBotWidget() {
 
           <div
             ref={listRef}
-            className="flex max-h-[min(24rem,50vh)] flex-col gap-2.5 overflow-y-auto px-3 py-3"
+            className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3 py-3"
           >
             <div className="rounded-2xl border border-white/8 bg-white/[0.04] px-3 py-2 text-[12px] leading-relaxed text-white/80">
               {WELCOME}
@@ -497,7 +497,7 @@ export function SupportBotWidget() {
                     type="button"
                     disabled={typing}
                     onClick={() => void send(topic.prompt)}
-                    className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-[11px] font-medium text-white/75 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+                    className="flex min-h-11 items-center rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-[13px] font-medium text-white/75 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
                   >
                     {topic.label}
                   </button>
@@ -552,13 +552,13 @@ export function SupportBotWidget() {
               onKeyDown={onKeyDown}
               placeholder="Pergunta livre…"
               disabled={typing}
-              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none placeholder:text-white/35 focus:border-white/25"
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-base text-white outline-none placeholder:text-white/35 focus:border-white/25"
             />
             <button
               type="submit"
               disabled={typing || !input.trim()}
               aria-label="Enviar"
-              className="inline-flex size-10 items-center justify-center rounded-xl bg-white text-[#0C0C0E] transition hover:bg-white/90 disabled:opacity-40"
+              className="inline-flex size-11 items-center justify-center rounded-xl bg-white text-[#0C0C0E] transition hover:bg-white/90 disabled:opacity-40"
             >
               <Send className="size-4" strokeWidth={1.75} />
             </button>

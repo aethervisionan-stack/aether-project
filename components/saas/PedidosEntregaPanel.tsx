@@ -630,7 +630,7 @@ export function PedidosEntregaPanel({
                 onChange={(e) =>
                   setExtSource(e.target.value === "99" ? "99" : "ifood")
                 }
-                className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-[14px] text-zinc-950"
+                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-950"
               >
                 <option value="ifood">iFood</option>
                 <option value="99">99Food</option>
@@ -641,7 +641,7 @@ export function PedidosEntregaPanel({
               <input
                 value={extNome}
                 onChange={(e) => setExtNome(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-[14px] text-zinc-950"
+                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-950"
                 placeholder="Nome"
               />
             </label>
@@ -650,7 +650,7 @@ export function PedidosEntregaPanel({
               <input
                 value={extWhats}
                 onChange={(e) => setExtWhats(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-[14px] text-zinc-950"
+                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-950"
                 placeholder="11999999999"
                 inputMode="tel"
               />
@@ -660,7 +660,7 @@ export function PedidosEntregaPanel({
               <input
                 value={extTotal}
                 onChange={(e) => setExtTotal(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-[14px] text-zinc-950"
+                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-950"
                 placeholder="49,90"
                 inputMode="decimal"
               />
@@ -670,7 +670,7 @@ export function PedidosEntregaPanel({
               <textarea
                 value={extItens}
                 onChange={(e) => setExtItens(e.target.value)}
-                className="mt-1 min-h-[72px] w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-[14px] text-zinc-950"
+                className="mt-1 min-h-[72px] w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-950"
                 placeholder="2x Burger, 1x Coca…"
               />
             </label>
@@ -697,7 +697,7 @@ export function PedidosEntregaPanel({
               key={l.id}
               type="button"
               onClick={() => setLane(l.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2.5 text-[12px] font-semibold opacity-100 transition ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold opacity-100 transition ${
                 active
                   ? "bg-zinc-950 text-white"
                   : "border border-zinc-300 bg-white text-zinc-950 hover:border-zinc-900"
@@ -823,7 +823,7 @@ export function PedidosEntregaPanel({
                     </p>
                   ) : null}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
                   {o.fulfillment !== "pickup" ? (
                     <button
                       type="button"
@@ -831,7 +831,7 @@ export function PedidosEntregaPanel({
                         event.stopPropagation();
                         setDespacho(despachoDe(o));
                       }}
-                      className="inline-flex h-10 items-center rounded-full bg-emerald-600 px-3 text-[12px] font-semibold text-white hover:bg-emerald-700"
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white hover:bg-emerald-700 sm:w-auto"
                     >
                       🛵 Chamar Entregador
                     </button>
@@ -843,7 +843,7 @@ export function PedidosEntregaPanel({
                       void acknowledgeOrder(o);
                       printComanda(o);
                     }}
-                    className="inline-flex h-11 items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 text-[12px] font-semibold text-zinc-950 hover:border-zinc-900"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 hover:border-zinc-900 sm:w-auto"
                   >
                     <Printer className="size-3.5" strokeWidth={1.75} aria-hidden />
                     🖨️ Imprimir Comanda (80mm)
@@ -859,7 +859,7 @@ export function PedidosEntregaPanel({
                       target="_blank"
                       rel="noreferrer"
                       onClick={(event) => event.stopPropagation()}
-                      className="inline-flex h-11 items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 text-[12px] font-semibold text-zinc-950 hover:border-zinc-900"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 hover:border-zinc-900 sm:w-auto"
                     >
                       <MessageCircle
                         className="size-3.5"
@@ -875,7 +875,7 @@ export function PedidosEntregaPanel({
                       target="_blank"
                       rel="noreferrer"
                       onClick={(event) => event.stopPropagation()}
-                      className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-[12px] font-semibold text-zinc-950 hover:border-zinc-900"
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 hover:border-zinc-900 sm:w-auto"
                     >
                       Chamar 99/Uber
                     </a>
@@ -888,7 +888,7 @@ export function PedidosEntregaPanel({
                         event.stopPropagation();
                         void advanceOrder(o, true);
                       }}
-                      className="inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-[12px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-40"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-40 sm:w-auto"
                     >
                       {busyId === o.id ? (
                         <Loader2 className="size-3.5 animate-spin" aria-hidden />
@@ -903,7 +903,7 @@ export function PedidosEntregaPanel({
                         event.stopPropagation();
                         void advanceOrder(o);
                       }}
-                      className={`inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold text-white disabled:opacity-40 ${
+                      className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-white disabled:opacity-40 sm:w-auto ${
                         current === "novos"
                           ? "bg-emerald-600 hover:bg-emerald-700"
                           : "bg-zinc-950 hover:bg-zinc-800"

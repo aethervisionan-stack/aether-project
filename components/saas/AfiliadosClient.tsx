@@ -2584,7 +2584,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         <button
                           type="button"
                           onClick={() => void copyText("codigo", codigo)}
-                          className="inline-flex h-8 items-center gap-1 rounded-full bg-[#18181B] px-3 text-[12px] font-medium text-white"
+                          className="inline-flex min-h-11 items-center gap-1 rounded-full bg-[#18181B] px-3 text-[13px] font-medium text-white"
                         >
                           {copiedKey === "codigo" ? (
                             <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
@@ -2618,7 +2618,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         <input
                           readOnly
                           value={referralLink}
-                          className={`${inputApple} min-w-0 font-mono text-[13px]`}
+                          className={`${inputApple} min-w-0 font-mono text-base`}
                           aria-label="Link de indicação"
                         />
                         <button
@@ -5308,7 +5308,44 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       </div>
                     ))}
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className="sm:hidden">
+                    {rankingRows.length === 0 ? (
+                      <p className="px-4 py-10 text-center text-[14px] text-zinc-500">
+                        {ranking?.emptyState || RANKING_EMPTY_STATE_PT}
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-zinc-100">
+                        {rankingRows.map((row) => (
+                          <li
+                            key={`m-${row.posicao}-${row.codigo}`}
+                            className={`px-4 py-3 ${row.isYou ? "bg-zinc-50" : "bg-white"}`}
+                          >
+                            <p className="text-[15px] font-semibold text-zinc-900">
+                              #{row.posicao} {row.nome}
+                              {row.isYou ? (
+                                <span className="ml-1.5 text-[12px] font-medium">você</span>
+                              ) : null}
+                            </p>
+                            <p className="text-[13px] text-zinc-500">{row.cidade}</p>
+                            <div className="mt-2">
+                              <VipEvolutionBadge
+                                variant="badge"
+                                nivel={row.vipNivel}
+                                compact
+                              />
+                            </div>
+                            <p className="mt-2 text-[13px] text-zinc-900">
+                              Contas {row.sitesVendidos}
+                            </p>
+                            <p className="text-[13px] font-semibold tabular-nums text-zinc-900">
+                              Volume {row.faturamentoLabel}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div className="hidden overflow-x-auto sm:block">
                     <table className="min-w-full text-left text-[14px]">
                       <thead>
                         <tr className="border-b border-zinc-200 text-[12px] font-medium text-zinc-500">
@@ -6009,6 +6046,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           aria-label="Navegação mobile do portal"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
         >
+          <div className="relative">
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-white to-transparent" />
           <div className="mx-auto flex max-w-7xl items-stretch gap-0.5 overflow-x-auto px-1.5 py-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {DASH_TABS.map((t) => {
               const active = dashTab === t.id;
@@ -6020,7 +6059,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   aria-current={active ? "page" : undefined}
                   title={t.label}
                   onClick={() => goSection(t.id)}
-                  className={`flex w-[4.5rem] shrink-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition ${
+                  className={`flex min-h-11 w-[4.75rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-semibold transition ${
                     active
                       ? "bg-zinc-900 text-white"
                       : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
@@ -6032,10 +6071,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               );
             })}
           </div>
+          </div>
         </nav>
       </div>
 
-      <div className="pointer-events-none fixed bottom-24 right-4 z-40 flex flex-col-reverse items-end gap-2 lg:bottom-10 lg:right-6">
+      <div
+        className={`pointer-events-none fixed right-4 z-40 flex flex-col-reverse items-end gap-2 lg:bottom-10 lg:right-6 ${
+          filaSelectedKeys.length > 0
+            ? "bottom-[calc(11rem+env(safe-area-inset-bottom))] lg:bottom-10"
+            : "bottom-[calc(6rem+env(safe-area-inset-bottom))] lg:bottom-10"
+        }`}
+      >
         {payload?.afiliado?.codigo ? (
           <AfiliadosLiveChatWidget
             afiliadoCodigo={payload.afiliado.codigo}
@@ -6337,13 +6383,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
       {filaSelectedKeys.length > 0 &&
       (dashTab === "hunter" || dashTab === "concorrencia") ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[4.5rem] z-40 pb-3 sm:pb-5 lg:bottom-0 lg:pb-8">
-          <div className="pointer-events-auto mx-auto flex w-full max-w-7xl justify-center px-5 sm:px-8 lg:px-10">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 px-4 pb-2 lg:bottom-0 lg:pb-8">
+          <div className="pointer-events-auto mx-auto flex w-full max-w-7xl justify-center">
             <button
               type="button"
               disabled={filaPreparing}
               onClick={() => void prepararFilaTurbo()}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#18181B] px-6 text-[14px] font-semibold text-white shadow-[0_18px_50px_-12px_rgba(24,24,27,0.55)] transition hover:bg-black disabled:opacity-50"
+              className="inline-flex min-h-12 w-full max-w-xl items-center justify-center gap-2 whitespace-normal rounded-full bg-[#18181B] px-5 py-3 text-center text-[14px] font-semibold leading-snug text-white shadow-[0_18px_50px_-12px_rgba(24,24,27,0.55)] transition hover:bg-black disabled:opacity-50 sm:w-auto"
             >
               {filaPreparing ? (
                 <Loader2
@@ -6369,7 +6415,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           aria-modal="true"
           aria-label="Fila Turbo"
         >
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[12px] font-medium text-zinc-500">
@@ -6414,7 +6460,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 value={filaMessageDraft}
                 onChange={(e) => setFilaMessageDraft(e.target.value)}
                 rows={8}
-                className={`mt-1.5 ${inputApple} min-h-[160px] resize-y`}
+                className={`mt-1.5 ${inputApple} min-h-[160px] resize-y text-base`}
               />
             </label>
 

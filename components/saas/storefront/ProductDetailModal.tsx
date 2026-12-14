@@ -305,7 +305,7 @@ export function ProductDetailModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ex: tirar cebola, enviar maionese à parte"
-              className="mt-1 min-h-[72px] w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm font-normal outline-none focus:border-zinc-400"
+              className="mt-1 min-h-[72px] w-full rounded-xl border border-zinc-200 px-3 py-2 text-base font-normal outline-none focus:border-zinc-400"
             />
           </label>
 

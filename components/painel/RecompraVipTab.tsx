@@ -327,7 +327,7 @@ export function RecompraVipTab({
                 key={item.id}
                 type="button"
                 onClick={() => chooseIncentive(item.id)}
-                className={`inline-flex h-10 items-center rounded-full px-3 text-[13px] font-semibold ${
+                className={`inline-flex min-h-11 items-center rounded-full px-3 text-[13px] font-semibold ${
                   active ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
                 }`}
               >
@@ -347,7 +347,7 @@ export function RecompraVipTab({
             setMessage(event.target.value);
           }}
           rows={5}
-          className="mt-2 w-full rounded-2xl border border-zinc-300 bg-white px-3 py-3 text-[14px] font-medium leading-relaxed text-zinc-950 outline-none focus:border-zinc-950"
+          className="mt-2 w-full rounded-2xl border border-zinc-300 bg-white px-3 py-3 text-base font-medium leading-relaxed text-zinc-950 outline-none focus:border-zinc-950"
         />
         <p className="mt-2 text-[12px] font-semibold text-zinc-600">
           Variáveis: {"{nome}"} {"{produto_favorito}"} {"{loja}"} {"{link}"}
@@ -363,7 +363,7 @@ export function RecompraVipTab({
                 key={item.id}
                 type="button"
                 onClick={() => setFilter(item.id)}
-                className={`inline-flex h-9 items-center rounded-full px-3 text-[12px] font-semibold ${
+                className={`inline-flex min-h-11 items-center rounded-full px-3 text-[13px] font-semibold ${
                   active ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
                 }`}
               >
@@ -408,7 +408,7 @@ export function RecompraVipTab({
               return (
                 <li
                   key={client.phone}
-                  className="flex flex-wrap items-center justify-between gap-3 py-4"
+                  className="flex flex-col items-stretch gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <p className="text-[15px] font-semibold text-zinc-950">{client.name}</p>
@@ -424,14 +424,14 @@ export function RecompraVipTab({
                       {client.missing ? " · sumido" : ""}
                     </p>
                   </div>
-                  <div className="flex flex-col items-end gap-1">
+                  <div className="flex flex-col items-stretch gap-1 sm:items-end">
                     {already ? (
                       <p className="text-[12px] font-semibold text-emerald-700">✅ Enviado hoje</p>
                     ) : null}
                     <button
                       type="button"
                       onClick={() => sendInvite(client)}
-                      className="inline-flex h-10 items-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white"
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white sm:w-auto"
                     >
                       📲 Enviar Convite VIP
                     </button>

@@ -168,7 +168,7 @@ export function ChamarEntregadorModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="chamar-entregador-titulo"
-        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xl sm:p-6"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -183,7 +183,7 @@ export function ChamarEntregadorModal({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 items-center rounded-full px-3 text-[13px] font-semibold text-zinc-700 hover:bg-zinc-100"
+            className="inline-flex min-h-11 items-center rounded-full px-3 text-[13px] font-semibold text-zinc-700 hover:bg-zinc-100"
           >
             Fechar
           </button>
@@ -213,7 +213,7 @@ export function ChamarEntregadorModal({
           <button
             type="button"
             onClick={() => void copyDelivery()}
-            className="mt-4 inline-flex h-10 items-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white"
+            className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white sm:w-auto"
           >
             {copied ? "✅ Endereço copiado!" : "📋 Copiar Dados da Entrega"}
           </button>
@@ -252,13 +252,13 @@ export function ChamarEntregadorModal({
             onChange={(event) => rememberRider(event.target.value.slice(0, 20))}
             inputMode="tel"
             placeholder="(14) 99999-0000"
-            className="mt-1 h-11 w-full rounded-2xl border border-zinc-300 px-3 text-[14px] font-medium text-zinc-950 outline-none focus:border-zinc-950"
+            className="mt-1 h-11 w-full rounded-2xl border border-zinc-300 px-3 text-base font-medium text-zinc-950 outline-none focus:border-zinc-950"
           />
           <button
             type="button"
             onClick={sendToRider}
             disabled={waDigits(rider).length < 12}
-            className="mt-3 inline-flex h-10 items-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white disabled:opacity-40"
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white disabled:opacity-40 sm:w-auto"
           >
             📲 Enviar Rota para Meu Motoboy
           </button>

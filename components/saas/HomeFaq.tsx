@@ -82,7 +82,7 @@ export function HomeFaq() {
                     </span>
                     <span
                       aria-hidden
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-[18px] font-medium leading-none text-white/80 ${
+                      className={`flex size-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-[18px] font-medium leading-none text-white/80 ${
                         open ? "bg-white text-zinc-950" : ""
                       }`}
                     >

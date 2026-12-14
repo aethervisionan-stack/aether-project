@@ -1328,16 +1328,17 @@ export function PainelGerenciarClient() {
             <div className="mt-3 border-t border-zinc-100 pt-3">{logoutBtn}</div>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-10">
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-2.5">
-              <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight text-zinc-950">
+          <main className="min-w-0 flex-1 px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-10">
+            <div className="mb-4 rounded-2xl border border-zinc-200 bg-white px-3 py-3">
+              <h1 className="truncate text-[15px] font-semibold tracking-tight text-zinc-950">
                 {site.nome_empresa}
               </h1>
+              <div className="mt-2 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 disabled={lojaToggleBusy}
                 onClick={() => void toggleLojaAberta(!lojaAberta)}
-                className={`inline-flex h-9 items-center rounded-full px-3 text-[12px] font-semibold text-white disabled:opacity-40 ${
+                className={`inline-flex min-h-11 items-center justify-center rounded-full px-3 text-[13px] font-semibold text-white disabled:opacity-40 ${
                   lojaAberta ? "bg-emerald-600" : "bg-red-600"
                 }`}
               >
@@ -1351,7 +1352,7 @@ export function PainelGerenciarClient() {
                 type="button"
                 onClick={() => void copyOfficialLink()}
                 disabled={!officialUrl}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[12px] font-semibold text-zinc-950 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-40"
               >
                 <Copy className="size-3.5" strokeWidth={1.75} aria-hidden />
                 {linkCopied ? "Copiado" : "Copiar Link"}
@@ -1359,20 +1360,22 @@ export function PainelGerenciarClient() {
               <button
                 type="button"
                 onClick={() => shareWhatsApp()}
-                className="inline-flex h-9 items-center rounded-full border border-zinc-200 bg-white px-3 text-[12px] font-semibold text-zinc-950"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[13px] font-semibold text-zinc-950"
                 aria-label="Compartilhar no WhatsApp"
               >
                 <MessageCircle className="size-3.5" strokeWidth={1.75} aria-hidden />
+                WhatsApp
               </button>
               <a
                 href={siteUrl}
                 target={isActive ? "_blank" : undefined}
                 rel={isActive ? "noreferrer" : undefined}
-                className="inline-flex h-9 items-center gap-1 rounded-full bg-zinc-950 px-3 text-[12px] font-semibold text-white"
+                className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full bg-zinc-950 px-3 text-[13px] font-semibold text-white"
               >
                 Ver Loja
                 <ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden />
               </a>
+              </div>
             </div>
 
             {sites.length > 1 ? (
@@ -2051,7 +2054,32 @@ export function PainelGerenciarClient() {
                   {portalMsg}
                 </p>
               )}
-              <div className={`mt-6 ${vt.tableWrap}`}>
+              <ul className="mt-6 space-y-2 sm:hidden">
+                {(
+                  [
+                    ["Plano mensal", "R$ 70,00", planLabel],
+                    [
+                      "Domínio .com.br",
+                      publicLabel,
+                      content.dominio_status || (isActive ? "ativo" : "pendente"),
+                    ],
+                    ["SSL", "Incluso", isActive ? "ativo" : "na prévia"],
+                  ] as const
+                ).map(([item, valor, status]) => (
+                  <li
+                    key={item}
+                    className="rounded-2xl border border-zinc-200 bg-white px-4 py-3"
+                  >
+                    <p className="text-[12px] font-medium text-zinc-500">Item</p>
+                    <p className="text-sm font-semibold text-zinc-900">{item}</p>
+                    <p className="mt-2 text-[12px] font-medium text-zinc-500">Valor</p>
+                    <p className="break-all text-sm text-zinc-900">{valor}</p>
+                    <p className="mt-2 text-[12px] font-medium text-zinc-500">Status</p>
+                    <p className="text-sm text-zinc-900">{status}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className={`mt-6 hidden sm:block ${vt.tableWrap}`}>
                 <table className="min-w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-zinc-200 text-[12px] font-medium text-zinc-500">
@@ -2095,7 +2123,7 @@ export function PainelGerenciarClient() {
           aria-label="Menu inferior"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
         >
-          <div className="mx-auto flex max-w-3xl gap-1 overflow-x-auto">
+          <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
             {PAINEL_TABS.map((t) => {
               const active = dashTab === t.id;
               return (
@@ -2103,7 +2131,7 @@ export function PainelGerenciarClient() {
                   key={t.id}
                   type="button"
                   onClick={() => setDashTab(t.id)}
-                  className={`flex min-w-[4.4rem] shrink-0 flex-col items-center gap-0.5 rounded-xl px-1.5 py-2 text-[10px] font-semibold leading-tight ${
+                  className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold leading-tight ${
                     active ? "bg-zinc-950 text-white" : "text-zinc-950"
                   }`}
                 >
@@ -2115,7 +2143,7 @@ export function PainelGerenciarClient() {
         </nav>
       </div>
 
-      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-end px-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5 lg:right-5 lg:px-0">
+      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-end px-3 bottom-[calc(8rem+env(safe-area-inset-bottom))] lg:bottom-5 lg:right-5 lg:px-0">
         <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-200/80 bg-white/95 p-1 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.55)] backdrop-blur-xl">
           <LiveTalkButton size="dock" />
           <button

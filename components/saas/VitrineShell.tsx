@@ -142,8 +142,8 @@ function OfficialSocialLinks({
 }) {
   const buttonClass =
     tone === "dark"
-      ? "inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/80 transition-all hover:bg-white/15 hover:text-white"
-      : "inline-flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 bg-zinc-950/5 text-zinc-700 transition-all hover:bg-zinc-950/10 hover:text-zinc-950";
+      ? "inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/80 transition-all hover:bg-white/15 hover:text-white"
+      : "inline-flex h-11 w-11 items-center justify-center rounded-full border border-zinc-300 bg-zinc-950/5 text-zinc-700 transition-all hover:bg-zinc-950/10 hover:text-zinc-950";
   return (
     <div className={className}>
       <div className="flex items-center gap-1.5">
@@ -214,9 +214,9 @@ export function VitrineShellHeader({
         } border-b border-white/10 bg-black/55 shadow-[0_1px_0_rgba(255,255,255,0.06)_inset] backdrop-blur-2xl`}
       >
         <div
-          className={`${vt.container} flex h-16 items-center justify-between gap-3`}
+          className={`${vt.container} flex flex-wrap items-center gap-2 py-2 sm:h-16 sm:flex-nowrap sm:justify-between sm:gap-3 sm:py-0`}
         >
-          <div className="flex min-w-0 items-center gap-4 lg:gap-8">
+          <div className="flex min-w-0 flex-1 items-center gap-4 lg:gap-8">
             <VitrineLogo size="md" href="/" inverted />
             <nav
               aria-label="Seções da página"
@@ -242,26 +242,19 @@ export function VitrineShellHeader({
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Link
               href="/painel"
-              className="hidden rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex lg:px-3 lg:text-[13px]"
+              className="hidden min-h-11 items-center rounded-full px-3 text-[13px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex"
             >
               Minha Loja
             </Link>
             <Link
               href="/parceiros"
-              className="hidden rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex lg:px-3 lg:text-[13px]"
+              className="hidden min-h-11 items-center rounded-full px-3 text-[13px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex"
             >
               Área do Parceiro
             </Link>
-            <Link
-              href="/criar-loja"
-              className={`${vt.btnBlackGlass} h-9 px-3.5 text-[13px]`}
-            >
-              Criar minha loja
-              <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-            </Link>
             <button
               type="button"
-              className="inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-xl transition hover:bg-white/15 lg:hidden"
+              className="inline-flex size-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-xl transition hover:bg-white/15 lg:hidden"
               aria-expanded={mobileOpen}
               aria-controls="landing-mobile-nav"
               aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
@@ -275,6 +268,13 @@ export function VitrineShellHeader({
             </button>
             {trailing}
           </div>
+          <Link
+            href="/criar-loja"
+            className={`${vt.btnBlackGlass} h-11 w-full px-3.5 text-[13px] sm:w-auto`}
+          >
+            Criar minha loja
+            <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+          </Link>
         </div>
 
         {mobileOpen ? (
@@ -291,7 +291,7 @@ export function VitrineShellHeader({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-xl px-3 py-2.5 text-[14px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  className="flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[14px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
                 >
                   {item.label}
                 </Link>
@@ -301,14 +301,14 @@ export function VitrineShellHeader({
               <Link
                 href="/painel"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
+                className="flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
               >
                 Minha Loja
               </Link>
               <Link
                 href="/parceiros"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
+                className="flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
               >
                 Área do Parceiro
               </Link>
@@ -338,28 +338,58 @@ export function VitrineShellHeader({
       }`}
     >
       <div
-        className={`${vt.container} flex h-16 items-center justify-between gap-3`}
+        className={`${vt.container} flex flex-col gap-2 py-2 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-0`}
       >
-        <div className="flex min-w-0 items-center gap-3">
-          <VitrineLogo size="md" href="/" inverted={dark} />
-          <span
-            className={`hidden truncate text-[13px] sm:inline ${
-              dark ? "text-white/45" : "text-zinc-500"
-            }`}
-            aria-hidden
-          >
-            ·
-          </span>
-          <span
-            className={`hidden truncate text-[13px] tracking-tight sm:inline ${
-              dark ? "text-white/55" : "text-zinc-500"
-            }`}
-          >
-            {CONTEXT[current]}
-          </span>
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <VitrineLogo size="md" href="/" inverted={dark} />
+            <span
+              className={`hidden truncate text-[13px] sm:inline ${
+                dark ? "text-white/45" : "text-zinc-500"
+              }`}
+              aria-hidden
+            >
+              ·
+            </span>
+            <span
+              className={`hidden truncate text-[13px] tracking-tight sm:inline ${
+                dark ? "text-white/55" : "text-zinc-500"
+              }`}
+            >
+              {CONTEXT[current]}
+            </span>
+          </div>
+          <div className="sm:hidden">{trailing}</div>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+        <nav
+          aria-label="Navegação MYN"
+          className="grid grid-cols-3 gap-1 sm:hidden"
+        >
+          {AREA_NAV.map((item) => {
+            const isActive = item.id === current;
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex min-h-11 items-center justify-center rounded-xl px-1 text-center text-[13px] font-semibold leading-tight ${
+                  dark
+                    ? isActive
+                      ? "bg-white/15 text-white ring-1 ring-white/20"
+                      : "border border-white/15 text-white/80"
+                    : isActive
+                      ? "bg-zinc-950 text-white"
+                      : "border border-zinc-200 bg-white text-zinc-800"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="hidden min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:flex">
           <nav
             aria-label="Navegação MYN"
             className={
@@ -375,7 +405,7 @@ export function VitrineShellHeader({
                   key={item.id}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`rounded-full px-2.5 py-1.5 text-[12px] font-semibold tracking-tight transition sm:px-3 sm:text-[13px] ${
+                  className={`inline-flex min-h-11 items-center rounded-full px-3 text-[13px] font-semibold tracking-tight transition ${
                     dark
                       ? isActive
                         ? "bg-white/15 text-white shadow-sm ring-1 ring-white/20"
@@ -394,8 +424,8 @@ export function VitrineShellHeader({
             href="/criar-loja"
             className={
               dark
-                ? `${vt.btnBlackGlass} hidden h-9 px-3.5 text-[13px] sm:inline-flex`
-                : "hidden h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-[13px] font-medium tracking-tight text-white transition hover:bg-black sm:inline-flex"
+                ? `${vt.btnBlackGlass} hidden h-11 px-3.5 text-[13px] sm:inline-flex`
+                : "hidden h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-[13px] font-medium tracking-tight text-white transition hover:bg-black sm:inline-flex"
             }
           >
             Criar minha loja

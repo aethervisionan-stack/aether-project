@@ -270,7 +270,7 @@ export function ImportarCardapioButton({
         className={
           prominent
             ? "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-zinc-950 px-4 py-3 text-left text-[14px] font-semibold text-white disabled:opacity-50"
-            : "inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-3 py-2 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
+            : "inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-normal rounded-2xl border border-zinc-300 bg-white px-3 py-2 text-center text-[13px] font-semibold leading-snug text-zinc-950 disabled:opacity-50"
         }
       >
         {busy ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /> : null}

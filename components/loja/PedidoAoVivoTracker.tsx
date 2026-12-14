@@ -128,11 +128,13 @@ export function PedidoAoVivoTracker({
   storeName,
   storeWhatsapp,
   launchId,
+  clearCartBar = false,
 }: {
   slug: string;
   storeName: string;
   storeWhatsapp: string;
   launchId?: string | null;
+  clearCartBar?: boolean;
 }) {
   const [orderId, setOrderId] = useState("");
   const [open, setOpen] = useState(false);
@@ -291,7 +293,11 @@ export function PedidoAoVivoTracker({
             primePedidoAlerts();
             setOpen(true);
           }}
-          className="fixed bottom-24 left-1/2 z-[46] inline-flex h-11 -translate-x-1/2 items-center rounded-full bg-[#10B981] px-4 text-[13px] font-semibold text-[#052E22] shadow-lg"
+          className={`fixed left-1/2 z-[46] inline-flex h-11 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center rounded-full bg-[#10B981] px-4 text-center text-[13px] font-semibold text-[#052E22] shadow-lg ${
+            clearCartBar
+              ? "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]"
+              : "bottom-[max(1rem,env(safe-area-inset-bottom))]"
+          }`}
         >
           🛵 Acompanhar meu pedido #{short}
         </button>
@@ -303,8 +309,9 @@ export function PedidoAoVivoTracker({
             role="dialog"
             aria-modal="true"
             aria-labelledby="pedido-ao-vivo-titulo"
-            className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"
+            className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
           >
+            <div className="min-h-0 flex-1 overflow-y-auto p-5">
             {etapa === "saiu" ? (
               <p className="rounded-2xl bg-[#10B981] px-4 py-3 text-[14px] font-semibold leading-relaxed text-[#052E22]">
                 {banner}
@@ -352,12 +359,14 @@ export function PedidoAoVivoTracker({
                 );
               })}
             </ol>
+            </div>
+            <div className="shrink-0 space-y-2 border-t border-zinc-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {wa !== "#" ? (
               <a
                 href={wa}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-11 w-full items-center justify-center rounded-full bg-zinc-950 text-[13px] font-semibold text-white"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-zinc-950 px-3 text-center text-[13px] font-semibold text-white"
               >
                 📲 Falar com a Loja no WhatsApp
               </a>
@@ -365,10 +374,11 @@ export function PedidoAoVivoTracker({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="mt-2 inline-flex h-10 w-full items-center justify-center text-[13px] font-semibold text-zinc-600"
+              className="inline-flex min-h-11 w-full items-center justify-center text-[13px] font-semibold text-zinc-600"
             >
               Continuar na loja
             </button>
+            </div>
           </section>
         </div>
       ) : null}

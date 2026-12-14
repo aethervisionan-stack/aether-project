@@ -170,9 +170,10 @@ export function ManualBoasVindasModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="manual-boas-vindas-titulo"
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-emerald-500/40 bg-[#09090B] p-5 text-white shadow-2xl sm:p-6"
+        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-emerald-500/40 bg-[#09090B] text-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
         <p className="text-[12px] font-semibold tracking-[0.14em] text-emerald-400 uppercase">
           Primeira vez na loja
         </p>
@@ -185,13 +186,16 @@ export function ManualBoasVindasModal({
         <div className="mt-5">
           <GuideBody />
         </div>
+        </div>
+        <div className="shrink-0 border-t border-white/10 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
           onClick={onConfirm}
-          className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-full bg-[#10B981] px-4 text-[14px] font-semibold text-[#052E22]"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#10B981] px-4 text-center text-[14px] font-semibold text-[#052E22]"
         >
           ✅ Entendi! Começar a Operar Minha Loja
         </button>
+        </div>
       </div>
     </div>
   );

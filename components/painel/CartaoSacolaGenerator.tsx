@@ -390,7 +390,7 @@ export function CartaoSacolaGenerator({
             value={offer}
             onChange={(event) => setOffer(event.target.value.slice(0, 80))}
             placeholder="15% OFF + FRETE GRÁTIS"
-            className="mt-1 h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-zinc-950 outline-none focus:border-zinc-950"
+            className="mt-1 h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 text-base font-medium text-zinc-950 outline-none focus:border-zinc-950"
           />
         </label>
         <label className="block text-[13px] font-semibold text-zinc-950">
@@ -399,7 +399,7 @@ export function CartaoSacolaGenerator({
             value={coupon}
             onChange={(event) => setCoupon(event.target.value.slice(0, 24))}
             placeholder="VIP15"
-            className="mt-1 h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 text-[14px] font-medium text-zinc-950 outline-none focus:border-zinc-950"
+            className="mt-1 h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 text-base font-medium text-zinc-950 outline-none focus:border-zinc-950"
           />
         </label>
       </div>
@@ -418,11 +418,11 @@ export function CartaoSacolaGenerator({
         <p className="mt-3 text-[13px] font-semibold text-red-800">{error}</p>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <button
           type="button"
           onClick={() => setTheme("dark")}
-          className={`inline-flex h-10 items-center rounded-full px-4 text-[13px] font-semibold ${
+          className={`inline-flex min-h-11 w-full items-center justify-center sm:w-auto rounded-full px-4 text-[13px] font-semibold ${
             theme === "dark"
               ? "bg-zinc-950 text-white"
               : "border border-zinc-300 bg-white text-zinc-950"
@@ -433,7 +433,7 @@ export function CartaoSacolaGenerator({
         <button
           type="button"
           onClick={() => setTheme("light")}
-          className={`inline-flex h-10 items-center rounded-full px-4 text-[13px] font-semibold ${
+          className={`inline-flex min-h-11 w-full items-center justify-center sm:w-auto rounded-full px-4 text-[13px] font-semibold ${
             theme === "light"
               ? "bg-zinc-950 text-white"
               : "border border-zinc-300 bg-white text-zinc-950"
@@ -445,7 +445,7 @@ export function CartaoSacolaGenerator({
           type="button"
           onClick={download}
           disabled={!png}
-          className="inline-flex h-10 items-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white disabled:opacity-40"
+          className="inline-flex min-h-11 w-full items-center justify-center sm:w-auto rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white disabled:opacity-40"
         >
           ⬇️ Baixar Cartão (PNG)
         </button>
@@ -453,7 +453,7 @@ export function CartaoSacolaGenerator({
           type="button"
           onClick={printSheet}
           disabled={!png}
-          className="inline-flex h-10 items-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-40"
+          className="inline-flex min-h-11 w-full items-center justify-center sm:w-auto rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-40"
         >
           🖨️ Imprimir Folha (6 Cartões por Página)
         </button>

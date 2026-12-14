@@ -434,7 +434,7 @@ export function LandingHome() {
               <p className="mt-2 text-[14px] leading-relaxed text-white/55">
                 Depois R$&nbsp;{MYSTORE_MONTHLY}/mês após 30 dias de carência.
               </p>
-              <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-300">
+              <p className="mt-3 inline-flex max-w-full whitespace-normal rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-left text-[13px] font-semibold leading-snug text-emerald-300">
                 +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
               </p>
               <ul className="mt-4 space-y-2 text-[13px] text-white/65">
@@ -483,7 +483,7 @@ export function LandingHome() {
                 Ativação com domínio .com.br · depois R$&nbsp;
                 {MYSTORE_MONTHLY}/mês após 30 dias.
               </p>
-              <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-300">
+              <p className="mt-3 inline-flex max-w-full whitespace-normal rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-left text-[13px] font-semibold leading-snug text-emerald-300">
                 +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
               </p>
               <ul className="mt-4 space-y-2 text-[13px] text-white/65">
@@ -535,7 +535,7 @@ export function LandingHome() {
               <p className="mt-2 text-[14px] leading-relaxed text-zinc-200">
                 Projeto do zero conforme a complexidade do seu negócio.
               </p>
-              <p className="mt-3 inline-flex w-fit items-center rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-300">
+              <p className="mt-3 inline-flex max-w-full whitespace-normal rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-left text-[13px] font-semibold leading-snug text-emerald-300">
                 +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
               </p>
               <ul className="mt-4 space-y-2 text-[13px] text-zinc-200">
