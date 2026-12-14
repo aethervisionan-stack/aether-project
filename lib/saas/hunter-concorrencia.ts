@@ -873,6 +873,296 @@ function diagnosticoExterno(err: unknown): string | null {
  * The platform query returns first. Gemini only replaces it when it finishes
  * inside the Hobby budget, so the function always answers before 10s.
  */
+export class HunterGeminiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "HunterGeminiError";
+    this.status = status;
+  }
+}
+
+const HUNTER_KEY_MISSING =
+  "Chave API do Modo Hunter não encontrada ou inválida. Salve sua chave novamente.";
+
+function redactGeminiBody(raw: string): string {
+  return raw.replace(/AIza[A-Za-z0-9_-]+/g, "[chave]").slice(0, 500);
+}
+
+function geminiTextFromPayload(payload: unknown): string {
+  const data = payload as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+      groundingMetadata?: {
+        groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+      };
+    }>;
+  };
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  return parts.map((part) => part.text || "").join("\n").trim();
+}
+
+function geminiChunksFromPayload(payload: unknown): OportunidadeConcorrencia[] {
+  const data = payload as {
+    candidates?: Array<{
+      groundingMetadata?: {
+        groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+      };
+    }>;
+  };
+  const chunks =
+    data.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+  const out: OportunidadeConcorrencia[] = [];
+  for (const chunk of chunks) {
+    const nome = String(chunk.web?.title || "").trim();
+    const url = normalizeUrl(String(chunk.web?.uri || ""));
+    if (nome.length < 2 || !url) continue;
+    out.push({
+      nome,
+      cidade: "",
+      cidadeUF: "",
+      pais: "BR",
+      concorrenteNome: "Google",
+      concorrenteUrl: url,
+      telefoneWhatsapp: "",
+      economiaEstimadaMes: 1200,
+      motivoOportunidade: "Encontrado na busca do Google para o Modo Hunter.",
+    });
+  }
+  return out;
+}
+
+function googleReason(raw: string, status: number): string {
+  try {
+    const data = JSON.parse(raw) as {
+      error?: { status?: string; message?: string };
+    };
+    const name = data.error?.status || String(status);
+    const message = redactGeminiBody(String(data.error?.message || ""));
+    return message ? `${name}: ${message}` : name;
+  } catch {
+    return String(status);
+  }
+}
+
+function friendlyGeminiStatus(status: number): string {
+  if (status === 400) {
+    return "O Google recusou a busca. Confira se a chave está ativa no AI Studio e tente de novo.";
+  }
+  if (status === 403) {
+    return "Acesso negado. Gere uma nova chave selecionando 'Create API key in new project' no Google AI Studio.";
+  }
+  if (status === 429) {
+    return "Pausa rápida para respeitar o limite gratuito do Google. Aguarde alguns segundos e tente de novo.";
+  }
+  if (status === 504) {
+    return "A busca no Google passou do tempo. Tente de novo informando a cidade.";
+  }
+  return "Falha de conexão com os servidores do Google. Verifique sua internet e tente novamente.";
+}
+
+async function geminiGenerateContent(
+  model: string,
+  apiKey: string,
+  prompt: string,
+  tool: "googleSearch" | "google_search" = "googleSearch",
+): Promise<unknown> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        tools: [{ [tool]: {} }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
+      }),
+    });
+  } catch (err) {
+    const aborted = err instanceof Error && /abort|timeout/i.test(err.message);
+    console.error(
+      "[Modo Hunter Error]",
+      aborted ? 504 : 0,
+      err instanceof Error ? err.name : "rede",
+    );
+    throw new HunterGeminiError(
+      aborted ? 504 : 502,
+      `${friendlyGeminiStatus(aborted ? 504 : 502)} Motivo: ${aborted ? "tempo esgotado" : "rede"}.`,
+    );
+  }
+  const raw = await res.text();
+  if (!res.ok) {
+    const safe = redactGeminiBody(raw);
+    console.error("[Modo Hunter Error]", res.status, safe);
+    const modelMissing =
+      res.status === 404 ||
+      /not found|is not supported|unknown model|not available/i.test(safe);
+    if (
+      !modelMissing &&
+      res.status === 400 &&
+      tool === "googleSearch" &&
+      /google_search|googleSearch|unknown name|Cannot find field|Invalid JSON payload/i.test(safe)
+    ) {
+      return geminiGenerateContent(model, apiKey, prompt, "google_search");
+    }
+    throw new HunterGeminiError(
+      modelMissing ? 404 : res.status,
+      `${friendlyGeminiStatus(modelMissing ? 400 : res.status)} Motivo: ${googleReason(raw, res.status)}`,
+    );
+  }
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    console.error("[Modo Hunter Error]", "parse-body", redactGeminiBody(raw));
+    throw new HunterGeminiError(
+      502,
+      "A busca do Google respondeu, mas as lojas não vieram em um formato legível. Tente novamente.",
+    );
+  }
+}
+
+function lojasFromGeminiPayload(
+  payload: unknown,
+  paisMeta: (typeof HUNTER_PAISES)[number],
+  nicho: string,
+  cidadeHint: string | undefined,
+  filterId?: string,
+): OportunidadeConcorrencia[] {
+  const text = geminiTextFromPayload(payload);
+  const parsed: OportunidadeConcorrencia[] = [];
+  if (text) {
+    let rows: unknown[] = [];
+    try {
+      rows = extractJsonArray(text);
+    } catch (err) {
+      console.error(
+        "[Modo Hunter Error]",
+        "parse-json",
+        err instanceof Error ? err.message : "json",
+      );
+      rows = [];
+    }
+    for (const row of rows) {
+      if (!row || typeof row !== "object") continue;
+      const record = row as Record<string, unknown>;
+      const opp = toOportunidade(record, paisMeta, filterId);
+      if (opp) {
+        parsed.push(opp);
+        continue;
+      }
+      const nome = String(record.nome || record.nomeLoja || record.title || "").trim();
+      if (nome.length < 2) continue;
+      const cidade =
+        String(record.cidade || record.city || cidadeHint || paisMeta.region).trim();
+      const url =
+        normalizeUrl(String(record.concorrenteUrl || record.url || record.link || "")) ||
+        `https://www.google.com/search?q=${encodeURIComponent(`${nome} ${cidade}`)}`;
+      parsed.push({
+        nome,
+        cidade,
+        cidadeUF: String(record.cidadeUF || cidade),
+        pais: paisMeta.code,
+        concorrenteNome: String(record.concorrenteNome || record.plataforma || "Google"),
+        concorrenteUrl: url,
+        telefoneWhatsapp: normalizePhone(
+          String(record.telefoneWhatsapp || record.telefone || ""),
+          paisMeta.ddi,
+        ),
+        economiaEstimadaMes: estimateEconomia(nicho, paisMeta.code),
+        motivoOportunidade: String(
+          record.motivoOportunidade ||
+            "Encontrado na busca do Google para o Modo Hunter.",
+        ).slice(0, 280),
+      });
+    }
+  }
+  if (parsed.length > 0) return dedupe(parsed, 24);
+  const chunks = geminiChunksFromPayload(payload).map((item) => ({
+    ...item,
+    cidade: item.cidade || cidadeHint || paisMeta.region,
+    cidadeUF: item.cidadeUF || cidadeHint || paisMeta.region,
+    pais: paisMeta.code,
+    economiaEstimadaMes: estimateEconomia(nicho, paisMeta.code),
+  }));
+  return dedupe(chunks, 24);
+}
+
+/**
+ * Caça ao vivo com a chave do afiliado. Erros do Google sobem; não devolve [].
+ */
+export async function buscarLojasComGemini(opts: {
+  apiKey: string;
+  pais?: string;
+  cidade?: string;
+  nicho: string;
+  concorrente?: string;
+}): Promise<HunterConcorrenciaResult> {
+  const paisMeta = resolveHunterPais(opts.pais);
+  const nicho = opts.nicho.trim();
+  const cidadeHint = String(opts.cidade || "").trim() || undefined;
+  const prompt = `Encontre até 12 estabelecimentos REAIS do nicho "${nicho}"${
+    cidadeHint ? ` em ${cidadeHint}` : ` em ${paisMeta.label}`
+  }${opts.concorrente ? ` na plataforma ${opts.concorrente}` : ""}.
+Use a busca do Google. Não invente lojas.
+Devolva APENAS um array JSON, sem markdown, neste formato:
+[{"nome":"","cidade":"","cidadeUF":"","concorrenteNome":"","concorrenteUrl":"https://","telefoneWhatsapp":"","economiaEstimadaMes":1200,"motivoOportunidade":""}]
+concorrenteUrl deve ser o site real da loja ou da página no marketplace.`;
+
+  let payload: unknown;
+  try {
+    payload = await geminiGenerateContent(
+      "gemini-2.5-flash",
+      opts.apiKey,
+      prompt,
+    );
+  } catch (err) {
+    if (err instanceof HunterGeminiError && err.status === 404) {
+      try {
+        payload = await geminiGenerateContent(
+          "gemini-2.5-flash-lite",
+          opts.apiKey,
+          prompt,
+        );
+      } catch (liteErr) {
+        if (liteErr instanceof HunterGeminiError && liteErr.status === 404) {
+          throw new HunterGeminiError(
+            400,
+            "O modelo do Gemini não está disponível para esta chave. Tente de novo em instantes.",
+          );
+        }
+        throw liteErr;
+      }
+    } else {
+      throw err;
+    }
+  }
+
+  const oportunidades = lojasFromGeminiPayload(
+    payload,
+    paisMeta,
+    nicho,
+    cidadeHint,
+    opts.concorrente,
+  );
+  if (oportunidades.length === 0) {
+    console.error("[Modo Hunter Error]", "sem-lojas", "resposta sem array e sem fontes");
+    throw new HunterGeminiError(
+      502,
+      "A busca do Google respondeu, mas as lojas não vieram em um formato legível. Tente novamente.",
+    );
+  }
+  return {
+    source: "gemini_search",
+    oportunidades,
+    kpis: buildKpis(oportunidades, paisMeta),
+    diagnostico: null,
+  };
+}
+
+export { HUNTER_KEY_MISSING };
+
 export class HunterQuotaError extends Error {
   readonly code = "quota" as const;
   constructor() {

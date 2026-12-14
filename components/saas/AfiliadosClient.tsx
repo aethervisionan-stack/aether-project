@@ -1964,27 +1964,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         data = (await res.json()) as typeof data;
       } catch {
         throw new Error(
-          "A busca não retornou JSON. Se a cota ou a chave da API externa falhou, as lojas das plataformas deveriam aparecer no lugar.",
+          "A busca do Modo Hunter não retornou uma resposta válida. Tente novamente.",
         );
       }
       const incoming =
         data.oportunidades || data.results || data.leads || [];
-      if (res.status === 403 && data.code === "gemini_key_required") {
-        setConcKeyGate(true);
-        setConcMode("config");
-        return;
-      }
-      if (res.status === 429) {
-        setConcDiagnostico(
-          data.error ||
-            "Pausa rápida para respeitar o limite gratuito do Google. Aguarde alguns segundos e tente de novo.",
-        );
-        setConcProgress(null);
-        return;
-      }
-      if (!res.ok && incoming.length === 0) {
+      if (!res.ok || incoming.length === 0) {
         throw new Error(
-          data.diagnostico || data.error || "Falha no Hunter na Concorrência.",
+          data.error ||
+            data.diagnostico ||
+            "A busca do Modo Hunter não devolveu lojas.",
         );
       }
       if (data.diagnostico) setConcDiagnostico(data.diagnostico);
@@ -1997,6 +1986,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         if (seen.has(key)) continue;
         seen.add(key);
         merged.push(item);
+      }
+      if (merged.length === 0) {
+        throw new Error("A busca do Modo Hunter não devolveu lojas utilizáveis.");
       }
       setConcOportunidades(merged);
       setConcOffset(nextOffset);
@@ -3965,6 +3957,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] font-medium leading-relaxed text-amber-950"
                     >
                       {concDiagnostico}
+                    </p>
+                  ) : null}
+                  {error ? (
+                    <p
+                      role="alert"
+                      className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium leading-relaxed text-red-700"
+                    >
+                      {error}
                     </p>
                   ) : null}
 

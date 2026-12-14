@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
 import { assertAdminRequest } from "@/lib/saas/admin-auth";
+import { loadAffiliateGeminiKey } from "@/lib/saas/gemini-affiliate-key";
 import {
-  GEMINI_BYOK_MODEL,
-  HUNTER_QUOTA_MESSAGE,
-  readAffiliateGeminiKey,
-} from "@/lib/saas/gemini-affiliate-key";
-import {
-  HunterQuotaError,
+  HUNTER_KEY_MISSING,
+  HunterGeminiError,
+  buscarLojasComGemini,
   resolveHunterPais,
-  searchHunterConcorrencia,
 } from "@/lib/saas/hunter-concorrencia";
 import { salvarLojasGlobais } from "@/lib/saas/lojas-globais";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
@@ -64,38 +61,25 @@ export async function POST(request: Request) {
       Math.max(0, (Number(body.page) || 0) * 50);
 
     const admin = await isHunterAdmin(request, user.email);
-    const personalKey = await readAffiliateGeminiKey(user.id);
-    if (!admin && !personalKey) {
-      return NextResponse.json(
-        {
-          code: "gemini_key_required",
-          error:
-            "Ative sua chave gratuita do Google AI Studio para usar o Modo Hunter.",
-        },
-        { status: 403 },
-      );
+    const loaded = await loadAffiliateGeminiKey(user.id);
+    if (!loaded.ok) {
+      console.error("[Modo Hunter Error]", 400, loaded.reason);
+      return NextResponse.json({ error: HUNTER_KEY_MISSING }, { status: 400 });
     }
 
-    const usePersonal = Boolean(personalKey);
-    const result = await searchHunterConcorrencia({
+    const result = await buscarLojasComGemini({
       pais: paisMeta.code,
       cidade: String(body.cidade || "").trim() || undefined,
       nicho,
       concorrente: String(body.concorrente || "").trim() || undefined,
-      offset,
-      byok: usePersonal,
-      apiKey: usePersonal ? personalKey! : undefined,
-      model: usePersonal ? GEMINI_BYOK_MODEL : undefined,
+      apiKey: loaded.key,
     });
 
-    let radarSalvo = 0;
-    if (
-      admin &&
-      (result.source === "gemini" || result.source === "gemini_search")
-    ) {
-      const saved = await salvarLojasGlobais(result.oportunidades, nicho);
-      radarSalvo = saved.saved;
+    const saved = await salvarLojasGlobais(result.oportunidades, nicho);
+    if (saved.warning) {
+      console.error("[Modo Hunter Error]", "radar", saved.warning);
     }
+    const radarSalvo = saved.saved;
 
     const lista = result.oportunidades || [];
     return NextResponse.json({
@@ -112,23 +96,12 @@ export async function POST(request: Request) {
       diagnostico: result.diagnostico || null,
     });
   } catch (err) {
-    if (err instanceof HunterQuotaError) {
-      return NextResponse.json({ error: HUNTER_QUOTA_MESSAGE }, { status: 429 });
+    if (err instanceof HunterGeminiError) {
+      const status = err.status === 429 ? 429 : err.status === 403 ? 403 : err.status === 400 ? 400 : 502;
+      return NextResponse.json({ error: err.message }, { status });
     }
     const message = err instanceof Error ? err.message : "";
-    if (message === "GEMINI_KEY_REQUIRED") {
-      return NextResponse.json(
-        {
-          code: "gemini_key_required",
-          error:
-            "Ative sua chave gratuita do Google AI Studio para usar o Modo Hunter.",
-        },
-        { status: 403 },
-      );
-    }
-    if (/quota|resource_exhausted|429/i.test(message)) {
-      return NextResponse.json({ error: HUNTER_QUOTA_MESSAGE }, { status: 429 });
-    }
+    console.error("[Modo Hunter Error]", 500, message.slice(0, 300));
     return NextResponse.json(
       {
         error:

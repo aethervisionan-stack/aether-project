@@ -112,22 +112,47 @@ export function geminiKeyTestFailure(err: unknown): { status: number; error: str
 export async function readAffiliateGeminiKey(
   userId: string,
 ): Promise<string | null> {
+  const loaded = await loadAffiliateGeminiKey(userId);
+  return loaded.ok ? loaded.key : null;
+}
+
+/** Lê gemini_api_key_enc com service role e descriptografa com o mesmo segredo do salvamento. */
+export async function loadAffiliateGeminiKey(
+  userId: string,
+): Promise<
+  | { ok: true; key: string }
+  | { ok: false; reason: "missing" | "decrypt" | "read" }
+> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("afiliados")
     .select("gemini_api_key_enc")
     .eq("user_id", userId)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error || !data) {
+    console.error(
+      "[Modo Hunter Error]",
+      "leitura da chave",
+      error?.code || "sem-registro",
+      String(error?.message || "").slice(0, 180),
+    );
+    return { ok: false, reason: error ? "read" : "missing" };
+  }
   const enc = String(
     (data as { gemini_api_key_enc?: string }).gemini_api_key_enc || "",
   ).trim();
-  if (!enc) return null;
+  if (!enc) return { ok: false, reason: "missing" };
   try {
     const plain = decryptGeminiKey(enc).trim();
-    return plain || null;
-  } catch {
-    return null;
+    if (!plain) return { ok: false, reason: "decrypt" };
+    return { ok: true, key: plain };
+  } catch (err) {
+    console.error(
+      "[Modo Hunter Error]",
+      "falha ao descriptografar a chave do afiliado",
+      err instanceof Error ? err.name : "decrypt",
+    );
+    return { ok: false, reason: "decrypt" };
   }
 }
 
