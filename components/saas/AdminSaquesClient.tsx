@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, Loader2, LogOut, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { vt } from "@/components/saas/VitrineShell";
 import type {
@@ -211,6 +212,9 @@ export function AdminSaquesClient() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link href="/admin/radar" className={vt.btnGhost}>
+            Radar
+          </Link>
           <button
             type="button"
             onClick={() => void load()}

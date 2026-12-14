@@ -9,10 +9,14 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
-  const body = (await request.json().catch(() => ({}))) as { nicho?: string };
+  const body = (await request.json().catch(() => ({}))) as {
+    nicho?: string;
+    cidade?: string;
+  };
   const result = await scanRadarGlobal({
     userId: user.id,
     nicho: body.nicho,
+    cidade: body.cidade,
   });
   return NextResponse.json({
     ok: true,

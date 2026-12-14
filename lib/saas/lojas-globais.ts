@@ -235,9 +235,30 @@ export async function publicarLojasHunter(opts: {
   return { lojas: entregues.slice(0, 15), saved, warning: undefined };
 }
 
+export function foldBusca(value: string): string {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function filtroAberto(value: string | undefined): boolean {
+  const folded = foldBusca(value || "");
+  return !folded || folded === "todos" || folded === "todas" || folded === "todo";
+}
+
+function textoCombina(valor: string, filtro: string): boolean {
+  if (filtroAberto(filtro)) return true;
+  const loja = foldBusca(valor);
+  const pedido = foldBusca(filtro);
+  return loja.includes(pedido) || pedido.includes(loja);
+}
+
 export async function scanRadarGlobal(opts: {
   userId: string;
   nicho?: string;
+  cidade?: string;
 }): Promise<{
   lojas: LojaGlobal[];
   esgotado: boolean;
@@ -246,14 +267,13 @@ export async function scanRadarGlobal(opts: {
 }> {
   const supabase = getSupabaseAdmin();
   const nicho = String(opts.nicho || "").trim();
-  let query = supabase
+  const cidade = String(opts.cidade || "").trim();
+  const { data, error } = await supabase
     .from("lojas_globais")
     .select("id, nome, url, plataforma, nicho, cidade, analise_ia, status, created_at")
     .eq("status", "validada")
     .order("created_at", { ascending: false })
-    .limit(300);
-  if (nicho) query = query.ilike("nicho", `%${nicho}%`);
-  const { data, error } = await query;
+    .limit(800);
   if (error) {
     if (missingTable(error)) {
       return {
@@ -272,7 +292,9 @@ export async function scanRadarGlobal(opts: {
     };
   }
 
-  const todas = (data || []) as LojaGlobal[];
+  const todas = ((data || []) as LojaGlobal[]).filter(
+    (loja) => textoCombina(loja.nicho, nicho) && textoCombina(loja.cidade, cidade),
+  );
   if (todas.length === 0) {
     return { lojas: [], esgotado: false, vazio: true };
   }

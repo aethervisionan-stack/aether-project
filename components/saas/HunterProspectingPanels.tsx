@@ -66,10 +66,24 @@ export function HunterModeSwitch(props: {
   );
 }
 
+const NICHOS_SCAN = [
+  "Todos",
+  "Hamburgueria",
+  "Pizzaria",
+  "Açaí",
+  "Sushi",
+  "Marmitaria",
+  "Salão & Beleza",
+  "Barbearia",
+  "Disk Bebidas",
+];
+
 export function RadarGlobalPanel(props: {
   nicho: string;
   onGoHunter: () => void;
 }) {
+  const [nichoFiltro, setNichoFiltro] = useState("Todos");
+  const [cidadeFiltro, setCidadeFiltro] = useState("");
   const [loading, setLoading] = useState(false);
   const [lojas, setLojas] = useState<LojaGlobalCard[]>([]);
   const [esgotado, setEsgotado] = useState(false);
@@ -86,7 +100,10 @@ export function RadarGlobalPanel(props: {
       const res = await fetch("/api/afiliados/radar-global", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nicho: props.nicho.trim() || undefined }),
+        body: JSON.stringify({
+          nicho: nichoFiltro,
+          cidade: cidadeFiltro.trim() || undefined,
+        }),
       });
       const data = (await res.json()) as {
         lojas?: LojaGlobalCard[];
@@ -124,6 +141,37 @@ export function RadarGlobalPanel(props: {
           Lojas já analisadas e guardadas no banco compartilhado. O Scan Rápido
           entrega um lote novo, sem chamar o Gemini.
         </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block text-[13px] text-zinc-500">
+            Nicho
+            <select
+              value={nichoFiltro}
+              onChange={(e) => setNichoFiltro(e.target.value)}
+              className="mt-1.5 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-950"
+            >
+              {NICHOS_SCAN.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+              {props.nicho &&
+              !NICHOS_SCAN.some(
+                (item) => item.toLowerCase() === props.nicho.trim().toLowerCase(),
+              ) ? (
+                <option value={props.nicho}>{props.nicho}</option>
+              ) : null}
+            </select>
+          </label>
+          <label className="block text-[13px] text-zinc-500">
+            Cidade
+            <input
+              value={cidadeFiltro}
+              onChange={(e) => setCidadeFiltro(e.target.value)}
+              placeholder="Todas"
+              className="mt-1.5 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] text-zinc-950"
+            />
+          </label>
+        </div>
         <button
           type="button"
           onClick={() => void scan()}
