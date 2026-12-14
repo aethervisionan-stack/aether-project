@@ -89,6 +89,8 @@ export type EstabelecimentoOverpass = {
 };
 
 type OsmElement = {
+  type?: string;
+  id?: number;
   tags?: Record<string, string>;
 };
 
@@ -226,6 +228,16 @@ function queryOverpass(ponto: Ponto, filtros: string[]): string {
   return `[out:json][timeout:12];\n(\n${linhas.join("\n")}\n);\nout tags;`;
 }
 
+function queryContato(ponto: Ponto, filtros: string[]): string {
+  const raio = `(around:15000,${ponto.lat},${ponto.lon})`;
+  const contato =
+    '(if: t["phone"] || t["contact:phone"] || t["contact:whatsapp"] || t["addr:street"])';
+  const usados = filtros.slice(0, 2);
+  const linhas = usados.map((filtro) => `  node["name"]${filtro}${contato}${raio};`);
+  if (usados[0]) linhas.push(`  way["name"]${usados[0]}${contato}${raio};`);
+  return `[out:json][timeout:8];\n(\n${linhas.join("\n")}\n);\nout tags;`;
+}
+
 async function consultarOverpass(
   endpoint: string,
   query: string,
@@ -249,9 +261,9 @@ async function consultarOverpass(
   return Array.isArray(payload.elements) ? payload.elements : [];
 }
 
-async function primeiroEspelho(query: string): Promise<OsmElement[] | null> {
+async function primeiroEspelho(query: string, esperaMs = 9000): Promise<OsmElement[] | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
+  const timer = setTimeout(() => controller.abort(), esperaMs);
   try {
     return await Promise.any(
       OVERPASS.map(async (endpoint) => {
@@ -291,29 +303,45 @@ export async function buscarConcorrentesOverpass(opts: {
 
   const ponto = await localizarCidade(cidade, opts.pais);
   if (!ponto) return { lojas: [], mapaIndisponivel: true };
-  const elements = await primeiroEspelho(queryOverpass(ponto, filtrosDoNicho(nicho)));
+  const filtros = filtrosDoNicho(nicho);
+  const elements = await primeiroEspelho(queryOverpass(ponto, filtros), 7000);
   if (!elements) return { lojas: [], mapaIndisponivel: true };
 
-  const vistos = new Set<string>();
-  const lojas: EstabelecimentoOverpass[] = [];
-  for (const element of elements) {
-    const tags = element.tags || {};
-    const nome = String(tags.name || "").trim();
-    const url = urlDigital(tags);
-    if (nome.length < 2 || !url) continue;
-    const chave = url.replace(/\/+$/, "").toLowerCase();
-    if (vistos.has(chave)) continue;
-    vistos.add(chave);
-    lojas.push({
-      nome: nome.slice(0, 180),
-      url,
-      plataforma: classificarPlataforma(url),
-      telefone: telefoneDe(tags),
-      endereco: enderecoDe(tags),
-      cidade,
-      nicho,
-    });
-    if (lojas.length >= limite) break;
+  const montar = (lista: OsmElement[], exigirSite: boolean) => {
+    const vistos = new Set<string>();
+    const lojas: EstabelecimentoOverpass[] = [];
+    for (const element of lista) {
+      const tags = element.tags || {};
+      const nome = String(tags.name || "").trim();
+      const digital = urlDigital(tags);
+      const osm =
+        element.id && (element.type === "node" || element.type === "way")
+          ? `https://www.openstreetmap.org/${element.type}/${element.id}`
+          : "";
+      const url = digital || (!exigirSite ? osm : "");
+      if (nome.length < 2 || !url) continue;
+      if (!digital && !telefoneDe(tags) && !enderecoDe(tags)) continue;
+      const chave = url.replace(/\/+$/, "").toLowerCase();
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      lojas.push({
+        nome: nome.slice(0, 180),
+        url,
+        plataforma: digital ? classificarPlataforma(digital) : "Contato no mapa",
+        telefone: telefoneDe(tags),
+        endereco: enderecoDe(tags),
+        cidade,
+        nicho,
+      });
+      if (lojas.length >= limite) break;
+    }
+    return lojas;
+  };
+
+  let lojas = montar(elements, true);
+  if (lojas.length === 0) {
+    const contato = await primeiroEspelho(queryContato(ponto, filtros), 4000);
+    if (contato) lojas = montar(contato, false);
   }
   return { lojas, mapaIndisponivel: false };
 }

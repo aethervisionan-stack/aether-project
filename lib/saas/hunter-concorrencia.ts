@@ -150,6 +150,7 @@ export type OportunidadeConcorrencia = {
   telefoneWhatsapp: string;
   economiaEstimadaMes: number;
   motivoOportunidade: string;
+  jaExibida?: boolean;
 };
 
 export type HunterConcorrenciaKpis = {

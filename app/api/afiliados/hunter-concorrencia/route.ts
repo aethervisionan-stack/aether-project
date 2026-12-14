@@ -48,6 +48,57 @@ function nomeChave(nome: string): string {
 const VAZIO_FILTRO =
   "Nenhum estabelecimento encontrado neste filtro agora. Tente buscar sem restringir o nicho ou clique em Scan Rápido.";
 
+const AVISO_RADAR =
+  "A busca ao vivo foi substituída pelo Radar Global. Estes leads continuam válidos para abordagem.";
+
+type FonteHunter = "overpass" | "web_search" | "radar_global";
+
+function respostaHunter(opts: {
+  fonte: FonteHunter;
+  lista: OportunidadeConcorrencia[];
+  totalBruto: number;
+  filtradasHistorico: number;
+  diagnostico: string | null;
+  pais: OportunidadeConcorrencia["pais"];
+  paisLabel: string;
+  offset: number;
+  admin: boolean;
+  radarSalvo: number;
+}) {
+  const economia = opts.lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
+  const source =
+    opts.fonte === "web_search"
+      ? "delivery"
+      : opts.fonte === "radar_global"
+        ? "radar_global"
+        : "overpass";
+  return NextResponse.json({
+    ok: true,
+    source,
+    debug_info: {
+      fonte: opts.fonte,
+      total_bruto: opts.totalBruto,
+      filtradas_historico: opts.filtradasHistorico,
+    },
+    pais: opts.pais,
+    offset: opts.offset,
+    admin: opts.admin,
+    radarSalvo: opts.radarSalvo,
+    oportunidades: opts.lista,
+    results: opts.lista,
+    leads: opts.lista,
+    kpis: {
+      lojasEncontradas: opts.lista.length,
+      economiaTotalMes: economia,
+      ticketMedioEconomia: opts.lista.length ? Math.round(economia / opts.lista.length) : 0,
+      plataformas: new Set(opts.lista.map((item) => item.concorrenteNome)).size,
+      pais: opts.pais,
+      paisLabel: opts.paisLabel,
+    },
+    diagnostico: opts.diagnostico,
+  });
+}
+
 function aceitaPlataforma(
   url: string,
   plataforma: string,
@@ -207,35 +258,24 @@ export async function POST(request: Request) {
         pais: paisMeta.code,
         plataforma: alvo?.id || "",
       });
-      if (reserva.length > 0) {
-        const economiaReserva = reserva.reduce(
-          (total, item) => total + item.economiaEstimadaMes,
-          0,
-        );
-        return NextResponse.json({
-          ok: true,
-          source: "radar_global",
+      if (reserva.lojas.length > 0) {
+        return respostaHunter({
+          fonte: "radar_global",
+          lista: reserva.lojas,
+          totalBruto: reserva.totalBruto,
+          filtradasHistorico: reserva.filtradasHistorico,
+          diagnostico: AVISO_RADAR,
           pais: paisMeta.code,
+          paisLabel: paisMeta.label,
           offset,
           admin,
           radarSalvo: 0,
-          oportunidades: reserva,
-          results: reserva,
-          leads: reserva,
-          kpis: {
-            lojasEncontradas: reserva.length,
-            economiaTotalMes: economiaReserva,
-            ticketMedioEconomia: reserva.length
-              ? Math.round(economiaReserva / reserva.length)
-              : 0,
-            plataformas: new Set(reserva.map((item) => item.concorrenteNome)).size,
-            pais: paisMeta.code,
-            paisLabel: paisMeta.label,
-          },
-          diagnostico: null,
         });
       }
-      return NextResponse.json({ error: VAZIO_FILTRO }, { status: 404 });
+      return NextResponse.json({
+        error: VAZIO_FILTRO,
+        debug_info: { fonte: "radar_global", total_bruto: 0, filtradas_historico: 0 },
+      }, { status: 404 });
     }
     const filtrados = rodada.candidatos;
 
@@ -284,36 +324,51 @@ export async function POST(request: Request) {
       console.error("[Modo Hunter Error]", "radar", published.warning);
     }
     if (published.lojas.length === 0) {
-      return NextResponse.json(
-        {
-          error:
-            "Você já recebeu as lojas disponíveis desta cidade. Tente outro nicho ou outra cidade.",
+      const reserva = await leadsPorPlataforma({
+        userId: user.id,
+        nicho,
+        cidade: cidadeBusca,
+        pais: paisMeta.code,
+        plataforma: alvo?.id || "",
+      });
+      if (reserva.lojas.length > 0) {
+        return respostaHunter({
+          fonte: "radar_global",
+          lista: reserva.lojas,
+          totalBruto: reserva.totalBruto,
+          filtradasHistorico: reserva.filtradasHistorico,
+          diagnostico: AVISO_RADAR,
+          pais: paisMeta.code,
+          paisLabel: paisMeta.label,
+          offset,
+          admin,
+          radarSalvo: published.saved,
+        });
+      }
+      return NextResponse.json({
+        error: VAZIO_FILTRO,
+        debug_info: {
+          fonte: rodada.temApp ? "web_search" : "overpass",
+          total_bruto: published.totalBruto,
+          filtradas_historico: published.filtradasHistorico,
         },
-        { status: 409 },
-      );
+      }, { status: 404 });
     }
-    const radarSalvo = published.saved;
     const lista = published.lojas;
-    const economia = lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
-    return NextResponse.json({
-      ok: true,
-      source: rodada.temApp && rodada.temMapa ? "misto" : rodada.temApp ? "delivery" : "overpass",
+    const repetidas = lista.some((item) => item.jaExibida);
+    return respostaHunter({
+      fonte: rodada.temApp ? "web_search" : "overpass",
+      lista,
+      totalBruto: published.totalBruto,
+      filtradasHistorico: published.filtradasHistorico,
+      diagnostico: repetidas
+        ? "O lote inclui lojas que você já viu, marcadas como Já exibida antes."
+        : null,
       pais: paisMeta.code,
+      paisLabel: paisMeta.label,
       offset,
       admin,
-      radarSalvo,
-      oportunidades: lista,
-      results: lista,
-      leads: lista,
-      kpis: {
-        lojasEncontradas: lista.length,
-        economiaTotalMes: economia,
-        ticketMedioEconomia: lista.length ? Math.round(economia / lista.length) : 0,
-        plataformas: new Set(lista.map((item) => item.concorrenteNome)).size,
-        pais: paisMeta.code,
-        paisLabel: paisMeta.label,
-      },
-      diagnostico: null,
+      radarSalvo: published.saved,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "";

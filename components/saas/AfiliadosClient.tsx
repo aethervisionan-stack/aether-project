@@ -1944,6 +1944,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         source?: string;
         ok?: boolean;
         diagnostico?: string | null;
+        debug_info?: {
+          fonte?: "overpass" | "web_search" | "radar_global";
+          total_bruto?: number;
+          filtradas_historico?: number;
+        };
         oportunidades?: OportunidadeConcorrencia[];
         results?: OportunidadeConcorrencia[];
         leads?: OportunidadeConcorrencia[];
@@ -1974,7 +1979,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         }
         throw new Error("A busca do Modo Hunter não devolveu lojas.");
       }
-      if (data.diagnostico) setConcDiagnostico(data.diagnostico);
+      if (data.debug_info?.fonte === "radar_global") {
+        setConcDiagnostico(
+          data.diagnostico ||
+            "A busca ao vivo foi substituída pelo Radar Global. Estes leads continuam válidos para abordagem.",
+        );
+      } else if (data.diagnostico) {
+        setConcDiagnostico(data.diagnostico);
+      }
       const seen = new Set<string>();
       const merged: OportunidadeConcorrencia[] = [];
       const base = append ? concOportunidades : [];
@@ -4062,6 +4074,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                               {opp.concorrenteNome}
                             </span>
+                            {opp.jaExibida ? (
+                              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-500">
+                                Já exibida antes
+                              </span>
+                            ) : null}
                           </div>
                           <p className="mt-1 text-[12px] text-zinc-500">
                             {opp.cidadeUF || opp.cidade}
