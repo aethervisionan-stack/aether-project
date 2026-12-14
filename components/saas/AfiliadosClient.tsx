@@ -56,7 +56,7 @@ import {
   PaginacaoNacional,
   type PaginacaoNacionalDados,
 } from "@/components/saas/PaginacaoNacional";
-import { ehConsultaBrasil, UFS_FILTRO } from "@/lib/saas/estado-loja";
+import { ehConsultaBrasil, foldLocal, UFS_FILTRO } from "@/lib/saas/estado-loja";
 import {
   catalogoFromImport,
   contarItensImportados,
@@ -859,11 +859,11 @@ export function AfiliadosClient() {
   }, [sitesSemana, lucroPorLojaReais, lucroImplantacaoReais]);
 
   const concFiltered = useMemo(() => {
-    const estado = concFilterEstado.trim().toLowerCase();
-    const cidade = concFilterCidade.trim().toLowerCase();
+    const estado = foldLocal(concFilterEstado);
+    const cidade = foldLocal(concFilterCidade);
     if (!estado && !cidade) return concOportunidades;
     return concOportunidades.filter((o) => {
-      const uf = `${o.cidadeUF} ${o.cidade}`.toLowerCase();
+      const uf = foldLocal(`${o.cidadeUF} ${o.cidade}`);
       if (estado && !uf.includes(estado)) return false;
       if (cidade && !uf.includes(cidade)) return false;
       return true;
@@ -871,9 +871,10 @@ export function AfiliadosClient() {
   }, [concOportunidades, concFilterEstado, concFilterCidade]);
 
   const concPagina = useMemo(() => {
+    if (concPaginacao) return concOportunidades;
     if (concFiltered.length <= 50) return concFiltered;
     return concFiltered.slice(0, Math.max(50, concMostrar));
-  }, [concFiltered, concMostrar]);
+  }, [concPaginacao, concOportunidades, concFiltered, concMostrar]);
 
   const loadMe = useCallback(async () => {
     setLoading(true);
@@ -1942,13 +1943,22 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     }
   }
 
-  async function buscarHunterConcorrencia(opts?: { append?: boolean; pagina?: number }) {
+  async function buscarHunterConcorrencia(opts?: {
+    append?: boolean;
+    pagina?: number;
+    aoVivo?: boolean;
+    cidade?: string;
+    estado?: string;
+  }) {
     if (concNicho.trim().length < 2) {
       setError("Informe o nicho para o scan nacional.");
       return;
     }
-    const nacional = ehConsultaBrasil(concCidade, concPais);
-    const append = Boolean(opts?.append) && !nacional;
+    const cidadeBusca = (opts?.cidade ?? concCidade).trim();
+    const estadoBusca = (opts?.estado ?? concEstadoUf).trim();
+    const catalogo = concPais === "BR" && !opts?.aoVivo;
+    const nacional = catalogo || ehConsultaBrasil(cidadeBusca, concPais);
+    const append = Boolean(opts?.append) && !catalogo;
     const nextOffset = append ? concOffset + 50 : 0;
     const pagina = Math.max(1, opts?.pagina || 1);
     const chaveRodada = `${concPais}|${concCidade.trim().toLowerCase()}|${concNicho.trim().toLowerCase()}|${concFiltro}`;
@@ -1977,14 +1987,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pais: concPais,
-          cidade: concCidade.trim() || undefined,
-          estado: nacional ? concEstadoUf || undefined : undefined,
+          cidade: cidadeBusca || undefined,
+          estado: catalogo ? estadoBusca || undefined : undefined,
           nicho: concNicho.trim(),
           concorrente: concFiltro.trim() || undefined,
           offset: nextOffset,
-          pagina: nacional ? pagina : undefined,
-          rodada: nacional ? undefined : rodadaEnvio,
-          incluirVistas: nacional ? undefined : concIncluirVistas,
+          pagina: catalogo ? pagina : undefined,
+          rodada: catalogo ? undefined : rodadaEnvio,
+          incluirVistas: catalogo ? undefined : concIncluirVistas,
+          aoVivo: opts?.aoVivo || undefined,
         }),
       });
       let data: {
@@ -2027,10 +2038,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         setConcRodadaChave(chaveRodada);
       }
       if (incoming.length === 0) {
-        if (data.diagnostico || data.nacional) {
+        if (data.diagnostico || data.nacional || data.paginacao) {
           setConcDiagnostico(data.diagnostico || data.error || null);
           if (!append) setConcOportunidades([]);
           setConcPaginacao(data.paginacao || null);
+          setConcKpis({
+            lojasEncontradas: data.paginacao?.total ?? data.kpis?.lojasEncontradas ?? 0,
+            economiaTotalMes: data.kpis?.economiaTotalMes ?? 0,
+            ticketMedioEconomia: data.kpis?.ticketMedioEconomia ?? 0,
+            plataformas: data.kpis?.plataformas ?? 0,
+            pais: concPais,
+            paisLabel: concPaisMeta.label,
+          });
           setConcProgress(null);
           return;
         }
@@ -2048,17 +2067,33 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       const merged: OportunidadeConcorrencia[] = [];
       const base = append ? concOportunidades : [];
       for (const item of [...base, ...incoming]) {
-        if (!item?.nome || !item.concorrenteUrl) continue;
-        const key = `${item.nome.toLowerCase()}|${String(item.cidadeUF || item.cidade || "").toLowerCase()}|${item.concorrenteUrl.toLowerCase()}`;
+        if (!item?.nome) continue;
+        const concorrenteUrl =
+          item.concorrenteUrl ||
+          normalizarUrlConcorrente("", item.nome, item.cidade || "", item.concorrenteNome || "");
+        const pronto = { ...item, concorrenteUrl };
+        const key = `${pronto.nome.toLowerCase()}|${String(pronto.cidadeUF || pronto.cidade || "").toLowerCase()}|${pronto.concorrenteUrl.toLowerCase()}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        merged.push(item);
+        merged.push(pronto);
       }
       if (merged.length === 0) {
-        throw new Error("A busca do Modo Hunter não devolveu lojas utilizáveis.");
+        if (!append) {
+          setConcOportunidades([]);
+          setConcPaginacao(data.paginacao || null);
+          setConcKpis({
+            lojasEncontradas: data.paginacao?.total ?? 0,
+            economiaTotalMes: 0,
+            ticketMedioEconomia: 0,
+            plataformas: 0,
+            pais: concPais,
+            paisLabel: concPaisMeta.label,
+          });
+        }
+        return;
       }
       setConcOportunidades(merged);
-      setConcPaginacao(data.nacional ? data.paginacao || null : null);
+      setConcPaginacao(data.paginacao || (data.nacional ? null : null));
       if (!append) setConcMostrar(merged.length > 50 ? 50 : merged.length);
       setConcOffset(nextOffset);
       setConcSource(data.source || null);
@@ -4131,6 +4166,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <input
                         value={concFilterEstado}
                         onChange={(e) => setConcFilterEstado(e.target.value)}
+                        onBlur={() => {
+                          const uf = concFilterEstado.trim();
+                          if (uf.length >= 2) {
+                            setConcEstadoUf(uf.toUpperCase());
+                            void buscarHunterConcorrencia({ pagina: 1, estado: uf });
+                          }
+                        }}
                         placeholder="Ex.: SP, RJ, MG…"
                         className={`mt-1.5 ${inputApple}`}
                       />
@@ -4140,6 +4182,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <input
                         value={concFilterCidade}
                         onChange={(e) => setConcFilterCidade(e.target.value)}
+                        onBlur={() => {
+                          const cidade = concFilterCidade.trim();
+                          if (cidade.length >= 3) {
+                            setConcCidade(cidade);
+                            void buscarHunterConcorrencia({ pagina: 1, cidade });
+                          }
+                        }}
                         placeholder="Ex.: Campinas…"
                         className={`mt-1.5 ${inputApple}`}
                       />
@@ -4157,7 +4206,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </label>
                 </div>
 
-                {concFiltered.length > 0 ? (
+                {concPagina.length > 0 || (concPaginacao && concPaginacao.total > 0) ? (
                   <>
                   <div className="flex flex-col gap-3">
                     {concPaginacao && concPaginacao.total > 0 ? (
@@ -4250,55 +4299,66 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             {opp.economiaEstimadaMes.toLocaleString("pt-BR")}
                             /mês
                           </p>
-                          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                          <div className="mt-3 grid gap-2 sm:grid-cols-2">
                             <a
                               href={urlLoja}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:flex-1`}
+                              className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
                             >
                               Ver Loja no App
                             </a>
                             <a
-                              href={`https://www.google.com/search?q=${encodeURIComponent(`${opp.nome} ${opp.cidade} instagram whatsapp`)}`}
+                              href={
+                                opp.telefoneWhatsapp
+                                  ? `https://wa.me/${opp.telefoneWhatsapp}`
+                                  : `https://www.google.com/search?q=${encodeURIComponent(`${opp.nome} ${opp.cidade} whatsapp`)}`
+                              }
                               target="_blank"
                               rel="noopener noreferrer"
-                              className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:flex-1`}
-                            >
-                              Buscar WhatsApp/Insta no Google
-                            </a>
-                          </div>
-                          {opp.telefoneWhatsapp ? (
-                            <a
-                              href={`https://wa.me/${opp.telefoneWhatsapp}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={`mt-2 ${btnGhost}`}
+                              className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
                             >
                               WhatsApp
                             </a>
-                          ) : null}
-                          <button
-                            type="button"
-                            disabled={busy || Boolean(concCloneKey)}
-                            onClick={() => void criarSiteModeloOpp(opp, key)}
-                            className={`mt-3 w-full ${btnBlue} disabled:opacity-50`}
-                          >
-                            {busy ? (
-                              <Loader2
-                                className="size-3.5 animate-spin"
-                                strokeWidth={1.5}
-                                aria-hidden
-                              />
-                            ) : (
-                              <Zap
-                                className="size-3.5"
-                                strokeWidth={1.5}
-                                aria-hidden
-                              />
-                            )}
-                            Criar Site Modelo
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const texto = concWaTemplate
+                                  .replace(/\{\{nome\}\}/gi, opp.nome)
+                                  .replace(/\{\{cidade\}\}/gi, opp.cidade || "")
+                                  .replace(/\{\{link\}\}/gi, urlLoja);
+                                void navigator.clipboard.writeText(texto);
+                                setNotice("Abordagem copiada.");
+                              }}
+                              className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                            >
+                              Copiar Abordagem
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy || Boolean(concCloneKey)}
+                              onClick={() => {
+                                if (!inFila) toggleFilaKey(filaKey);
+                                void criarSiteModeloOpp(opp, key);
+                              }}
+                              className={`${btnBlue} h-auto min-h-11 w-full whitespace-normal px-4 py-3 disabled:opacity-50`}
+                            >
+                              {busy ? (
+                                <Loader2
+                                  className="size-3.5 animate-spin"
+                                  strokeWidth={1.5}
+                                  aria-hidden
+                                />
+                              ) : (
+                                <Zap
+                                  className="size-3.5"
+                                  strokeWidth={1.5}
+                                  aria-hidden
+                                />
+                              )}
+                              Clonar / Fila Turbo
+                            </button>
+                          </div>
                           {cloneModal &&
                           concCloneKey === null &&
                           cloneModal.nomeEmpresa === opp.nome ? (

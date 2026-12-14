@@ -13,7 +13,7 @@ import {
   type OportunidadeConcorrencia,
   resolveHunterPais,
 } from "@/lib/saas/hunter-concorrencia";
-import { ehConsultaBrasil } from "@/lib/saas/estado-loja";
+import { ehConsultaBrasil, ufValida } from "@/lib/saas/estado-loja";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
 import {
   leadsPorPlataforma,
@@ -213,6 +213,7 @@ export async function POST(request: Request) {
       pagina?: number;
       rodada?: number;
       incluirVistas?: boolean;
+      aoVivo?: boolean;
     };
 
     const paisMeta = resolveHunterPais(body.pais || body.country);
@@ -231,9 +232,10 @@ export async function POST(request: Request) {
     const admin = await isHunterAdmin(request, user.email);
     const cidadeInformada = String(body.cidade || "").trim();
     const alvoNacional = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
-    if (ehConsultaBrasil(cidadeInformada, paisMeta.code)) {
+    if (paisMeta.code === "BR" && body.aoVivo !== true) {
       const paginaPedida = Math.max(1, Number(body.pagina) || 1);
       const estado = String(body.estado || "");
+      const cidadeFiltro = ehConsultaBrasil(cidadeInformada, paisMeta.code) ? "" : cidadeInformada;
       const consultar = () =>
         paginarLojasBrasil({
           pagina: paginaPedida,
@@ -241,24 +243,21 @@ export async function POST(request: Request) {
           plataforma: alvoNacional?.nome || "",
           hosts: alvoNacional ? [...alvoNacional.hosts] : [],
           estado,
+          cidade: cidadeFiltro,
         });
       let catalogo = await consultar();
       let avisoVarredura: string | null = null;
-      if (paginaPedida === 1 && catalogo.paginacao.total < 20) {
+      if (
+        paginaPedida === 1 &&
+        catalogo.paginacao.total < 20 &&
+        !cidadeFiltro &&
+        !ufValida(estado)
+      ) {
         avisoVarredura = await completarNichoSePouco(nicho);
         catalogo = await consultar();
       }
       const lista = catalogo.lojas.map((loja) => lojaParaOportunidade(loja, paisMeta.code));
       const diagnostico = [avisoVarredura, catalogo.warning].filter(Boolean).join(" ") || null;
-      if (lista.length === 0) {
-        return NextResponse.json({
-          error: diagnostico || VAZIO_FILTRO,
-          diagnostico: diagnostico || VAZIO_FILTRO,
-          nacional: true,
-          paginacao: catalogo.paginacao,
-          debug_info: { fonte: "radar_global", total_bruto: catalogo.paginacao.total, filtradas_historico: 0 },
-        });
-      }
       return respostaHunter({
         fonte: "radar_global",
         lista,

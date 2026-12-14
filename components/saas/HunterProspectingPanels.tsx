@@ -17,6 +17,8 @@ import {
   type PaginacaoNacionalDados,
 } from "@/components/saas/PaginacaoNacional";
 import { ehConsultaBrasil, UFS_FILTRO } from "@/lib/saas/estado-loja";
+import { normalizarUrlConcorrente } from "@/lib/saas/hunter-concorrencia";
+import { parseNichoPreviaId } from "@/lib/saas/previas";
 
 export type HunterProspectMode = "radar" | "hunter" | "config";
 
@@ -104,7 +106,6 @@ export function RadarGlobalPanel(props: {
     setAviso(null);
     setEsgotado(false);
     setVazio(false);
-    const nacional = ehConsultaBrasil(cidadeFiltro, "BR");
     try {
       const res = await fetch("/api/afiliados/radar-global", {
         method: "POST",
@@ -112,8 +113,8 @@ export function RadarGlobalPanel(props: {
         body: JSON.stringify({
           nicho: nichoFiltro,
           cidade: cidadeFiltro.trim() || undefined,
-          estado: nacional ? estadoUf || undefined : undefined,
-          pagina: nacional ? pagina : undefined,
+          estado: estadoUf || undefined,
+          pagina,
         }),
       });
       const data = (await res.json()) as {
@@ -132,7 +133,7 @@ export function RadarGlobalPanel(props: {
       const recebidas = data.lojas || [];
       setLojas(recebidas);
       setMostrar(recebidas.length > 50 ? 50 : recebidas.length);
-      setPaginacao(data.nacional ? data.paginacao || null : null);
+      setPaginacao(data.paginacao || null);
       setEsgotado(Boolean(data.esgotado));
       setVazio(Boolean(data.vazio));
       setAviso(data.warning || null);
@@ -144,8 +145,35 @@ export function RadarGlobalPanel(props: {
     }
   }
 
-  const lojasVisiveis =
-    lojas.length > 50 ? lojas.slice(0, Math.max(50, mostrar)) : lojas;
+  async function clonarLojaRadar(loja: LojaGlobalCard) {
+    setAviso(null);
+    try {
+      const res = await fetch("/api/afiliados/previas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nomeEmpresa: loja.nome,
+          nichoId: parseNichoPreviaId(loja.nicho),
+          cidade: loja.cidade,
+        }),
+      });
+      const data = (await res.json()) as { error?: string; previa?: { link_previa?: string } };
+      if (!res.ok) throw new Error(data.error || "Falha ao clonar.");
+      setAviso(
+        data.previa?.link_previa
+          ? `Clonar / Fila Turbo · prévia pronta em ${data.previa.link_previa}`
+          : "Clonar / Fila Turbo · prévia criada.",
+      );
+    } catch (err) {
+      setAviso(err instanceof Error ? err.message : "Falha ao clonar a loja.");
+    }
+  }
+
+  const lojasVisiveis = paginacao
+    ? lojas
+    : lojas.length > 50
+      ? lojas.slice(0, Math.max(50, mostrar))
+      : lojas;
 
   return (
     <div className="space-y-4">
@@ -336,14 +364,42 @@ export function RadarGlobalPanel(props: {
                   {loja.analise_ia}
                 </p>
               ) : null}
-              <a
-                href={loja.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-flex min-h-11 items-center text-[13px] font-semibold text-zinc-950 underline"
-              >
-                Abrir loja
-              </a>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <a
+                  href={normalizarUrlConcorrente(loja.url, loja.nome, loja.cidade, loja.plataforma)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${btn} bg-zinc-950 text-white`}
+                >
+                  Ver Loja no App
+                </a>
+                <a
+                  href={`https://www.google.com/search?q=${encodeURIComponent(`${loja.nome} ${loja.cidade} whatsapp`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${btn} bg-white text-zinc-950 ring-1 ring-zinc-200`}
+                >
+                  WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const texto = loja.analise_ia || `${loja.nome} em ${loja.cidade}`;
+                    void navigator.clipboard.writeText(texto);
+                    setAviso("Abordagem copiada.");
+                  }}
+                  className={`${btn} bg-white text-zinc-950 ring-1 ring-zinc-200`}
+                >
+                  Copiar Abordagem
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void clonarLojaRadar(loja)}
+                  className={`${btn} bg-white text-zinc-950 ring-1 ring-zinc-200`}
+                >
+                  Clonar / Fila Turbo
+                </button>
+              </div>
             </li>
           ))}
         </ul>

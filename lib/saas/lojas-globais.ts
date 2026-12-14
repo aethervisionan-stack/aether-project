@@ -1,7 +1,10 @@
 import "@/lib/saas/cidades-brasil";
+import { cidadeCanonico } from "@/lib/saas/cidades-10k";
+import { termosNichoBusca } from "@/lib/saas/classificar-nicho";
 import {
   AVISO_COLUNA_ESTADO,
   colunaEstadoAusente,
+  ehConsultaBrasil,
   foldLocal,
   inferirEstado,
   ufValida,
@@ -618,18 +621,32 @@ function filtroOu(coluna: "nicho" | "plataforma" | "url", termos: string[]): str
   return termos.map((termo) => `${coluna}.ilike.%${termo}%`).join(",");
 }
 
+function filtroCidade(cidade?: string): string | null {
+  const bruto = String(cidade || "").trim();
+  if (!bruto || ehConsultaBrasil(bruto, "BR")) return null;
+  const termos = new Set<string>();
+  for (const item of [cidadeCanonico(bruto), bruto, foldLocal(bruto)]) {
+    const limpo = item.replace(/[%*,().]/g, " ").replace(/\s+/g, " ").trim();
+    if (limpo.length >= 3) termos.add(limpo);
+  }
+  const clausulas = [...termos].map((termo) => `cidade.ilike.%${termo}%`);
+  return clausulas.length > 0 ? clausulas.join(",") : null;
+}
+
 export async function paginarLojasBrasil(opts: {
   pagina?: number;
   nicho?: string;
   plataforma?: string;
   hosts?: string[];
   estado?: string;
+  cidade?: string;
 }): Promise<{ lojas: LojaGlobal[]; paginacao: PaginacaoLojas; warning?: string }> {
   const pagina = Math.max(1, Math.round(Number(opts.pagina) || 1));
   const inicioFaixa = (pagina - 1) * PAGINA;
   const fimFaixa = pagina * PAGINA - 1;
   const uf = ufValida(opts.estado);
-  const nicho = termosSeguros(opts.nicho || "");
+  const nicho = termosNichoBusca(opts.nicho || "");
+  const cidadeFiltro = filtroCidade(opts.cidade);
   const plataforma = termosSeguros(
     [opts.plataforma || "", ...(opts.hosts || []).map((host) => host.split(".")[0] || "")].join(" "),
   );
@@ -641,13 +658,17 @@ export async function paginarLojasBrasil(opts: {
       .select(comEstado ? COLUNAS : COLUNAS_SEM_ESTADO, { count: "exact" })
       .eq("status", "validada");
     if (nicho.length > 0) consulta = consulta.or(filtroOu("nicho", nicho));
+    if (cidadeFiltro) consulta = consulta.or(cidadeFiltro);
     if (plataforma.length > 0) {
       consulta = consulta.or(
         [filtroOu("plataforma", plataforma), filtroOu("url", plataforma)].filter(Boolean).join(","),
       );
     }
     if (comEstado && uf) consulta = consulta.eq("estado", uf);
-    return consulta.order("created_at", { ascending: false }).range(inicioFaixa, fimFaixa);
+    return consulta
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(inicioFaixa, fimFaixa);
   };
 
   let { data, error, count } = await consultar(true);
