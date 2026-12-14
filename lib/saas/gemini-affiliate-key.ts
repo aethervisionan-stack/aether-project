@@ -15,7 +15,7 @@ export const GEMINI_KEY_EMPTY =
   "Por favor, cole sua chave da API antes de salvar.";
 
 export const GEMINI_KEY_FORMAT =
-  "Formato inválido. A chave do Google AI Studio sempre começa com 'AIza...'. Verifique se copiou o código completo.";
+  "Formato inválido. Verifique se você copiou o código completo da chave no Google AI Studio.";
 
 export const GEMINI_KEY_INVALID =
   "Chave inválida. Verifique se você copiou todos os caracteres corretamente no Google AI Studio.";
@@ -83,7 +83,7 @@ export function maskGeminiKey(key: string): string {
 
 export function looksLikeGeminiKey(key: string): boolean {
   const value = key.trim();
-  return /^AIza[A-Za-z0-9_-]{26,}$/.test(value) && value.length <= 200;
+  return value.length >= 20 && value.length <= 200 && !/\s/.test(value);
 }
 
 export function geminiKeyTestFailure(err: unknown): { status: number; error: string } {

@@ -52,9 +52,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
   const body = (await request.json().catch(() => ({}))) as { apiKey?: string };
-  const apiKey = String(body.apiKey || "")
-    .replace(/[\r\n\t]/g, "")
-    .trim();
+  const apiKey = String(body.apiKey || "").replace(/\s+/g, "");
   if (!apiKey) {
     return NextResponse.json({ error: GEMINI_KEY_EMPTY }, { status: 400 });
   }

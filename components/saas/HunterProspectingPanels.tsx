@@ -220,7 +220,7 @@ export function RadarGlobalPanel(props: {
 }
 
 function sanitizeGeminiKey(value: string): string {
-  return value.replace(/[\r\n\t]/g, "").trim();
+  return value.replace(/\s+/g, "");
 }
 
 function GoogleBadge(props: { children: string }) {
@@ -277,9 +277,9 @@ export function HunterKeySettings(props: { destaque?: boolean }) {
       setErro("Por favor, cole sua chave da API antes de salvar.");
       return;
     }
-    if (!apiKey.startsWith("AIza") || apiKey.length < 30) {
+    if (apiKey.length < 20) {
       setErro(
-        "Formato inválido. A chave do Google AI Studio sempre começa com 'AIza...'. Verifique se copiou o código completo.",
+        "Formato inválido. Verifique se você copiou o código completo da chave no Google AI Studio.",
       );
       return;
     }
@@ -415,8 +415,8 @@ export function HunterKeySettings(props: { destaque?: boolean }) {
         </li>
         <li>
           <span className="font-semibold text-zinc-950">Passo 4 — Copie o código:</span>{" "}
-          Aguarde alguns segundos até gerar um código que começa com <strong>AIza...</strong>{" "}
-          e clique no botão <GoogleBadge>Copy</GoogleBadge> ao lado dele.
+          Aguarde gerar o código da sua chave (geralmente começa com AIza...) e clique
+          no botão <GoogleBadge>Copy</GoogleBadge> ao lado dele.
         </li>
         <li>
           <span className="font-semibold text-zinc-950">Passo 5 — Ative aqui:</span>{" "}
@@ -441,7 +441,7 @@ export function HunterKeySettings(props: { destaque?: boolean }) {
               event.preventDefault();
               aplicarChave(event.clipboardData.getData("text"));
             }}
-            placeholder="Cole aqui sua chave AIzaSy..."
+            placeholder="Cole aqui sua chave da API do Google AI Studio"
             className="min-h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 pr-12 text-base text-zinc-950 outline-none focus:border-zinc-950"
           />
           <button
