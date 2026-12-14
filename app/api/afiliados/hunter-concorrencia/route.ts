@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  normalizeHunterPresenca,
   resolveHunterPais,
   searchHunterConcorrencia,
 } from "@/lib/saas/hunter-concorrencia";
@@ -23,6 +24,8 @@ export async function POST(request: Request) {
       concorrente?: string;
       offset?: number;
       page?: number;
+      presenca?: string;
+      filtro?: string;
     };
 
     const paisMeta = resolveHunterPais(body.pais || body.country);
@@ -38,27 +41,44 @@ export async function POST(request: Request) {
       Math.max(0, Number(body.offset) || 0) ||
       Math.max(0, (Number(body.page) || 0) * 50);
 
+    const presenca = normalizeHunterPresenca(body.presenca || body.filtro);
     const result = await searchHunterConcorrencia({
       pais: paisMeta.code,
       cidade: String(body.cidade || "").trim() || undefined,
       nicho,
       concorrente: String(body.concorrente || "").trim() || undefined,
       offset,
+      presenca,
     });
+    const lista = result.oportunidades || [];
 
     return NextResponse.json({
       ok: true,
       source: result.source,
       pais: paisMeta.code,
       offset,
-      oportunidades: result.oportunidades,
+      presenca: result.presenca || presenca,
+      oportunidades: lista,
+      results: lista,
+      leads: lista,
       kpis: result.kpis,
+      diagnostico: result.diagnostico || null,
     });
   } catch (err) {
     const message =
       err instanceof Error
         ? err.message
         : "Falha no Hunter na Concorrência.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    const cota =
+      /quota|resource_exhausted|429|rate limit|api[_ ]?key|chave/i.test(message);
+    return NextResponse.json(
+      {
+        error: message,
+        diagnostico: cota
+          ? "A API externa recusou a chave ou a cota. A consulta rápida deveria ter respondido no lugar do scan profundo."
+          : null,
+      },
+      { status: 500 },
+    );
   }
 }

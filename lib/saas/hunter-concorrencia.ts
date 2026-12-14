@@ -146,6 +146,8 @@ export type OportunidadeConcorrencia = {
   telefoneWhatsapp: string;
   economiaEstimadaMes: number;
   motivoOportunidade: string;
+  /** False when the shop has no own website (marketplace-only or OSM without site). */
+  temSiteProprio?: boolean;
 };
 
 export type HunterConcorrenciaKpis = {
@@ -157,10 +159,14 @@ export type HunterConcorrenciaKpis = {
   paisLabel: string;
 };
 
+export type HunterPresencaFiltro = "todos" | "sem_site" | "com_site";
+
 export type HunterConcorrenciaResult = {
   source: "gemini_search" | "public_search" | "gemini";
   oportunidades: OportunidadeConcorrencia[];
   kpis: HunterConcorrenciaKpis;
+  diagnostico?: string | null;
+  presenca?: HunterPresencaFiltro;
 };
 
 const PLACEHOLDER_KEY = "COLE_AQUI_SUA_GEMINI_API_KEY";
@@ -397,6 +403,66 @@ function estimateEconomia(nicho: string, pais: HunterPaisCode): number {
   return base;
 }
 
+function isMarketplaceUrl(url: string): boolean {
+  const u = url.toLowerCase();
+  if (!u) return false;
+  return CONCORRENTES.some((c) => c.hosts.some((h) => u.includes(h)));
+}
+
+function isOwnWebsite(url: string): boolean {
+  const u = url.toLowerCase();
+  if (!u) return false;
+  if (
+    u.includes("facebook.") ||
+    u.includes("instagram.") ||
+    u.includes("linktr.ee") ||
+    u.includes("wa.me") ||
+    u.includes("openstreetmap.org") ||
+    u.includes("google.com/maps")
+  ) {
+    return false;
+  }
+  return !isMarketplaceUrl(u);
+}
+
+export function normalizeHunterPresenca(raw: unknown): HunterPresencaFiltro {
+  const value = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (
+    value === "sem_site" ||
+    value === "sem-site" ||
+    value === "sem site" ||
+    value === "sem"
+  ) {
+    return "sem_site";
+  }
+  if (
+    value === "com_site" ||
+    value === "com-site" ||
+    value === "com site" ||
+    value === "concorrentes" ||
+    value === "ja_tem_site" ||
+    value === "já têm site"
+  ) {
+    return "com_site";
+  }
+  return "todos";
+}
+
+export function filtrarPresenca(
+  items: OportunidadeConcorrencia[],
+  presenca: HunterPresencaFiltro,
+): OportunidadeConcorrencia[] {
+  if (presenca === "sem_site") {
+    return items.filter((item) => item.temSiteProprio !== true);
+  }
+  if (presenca === "com_site") {
+    return items.filter((item) => item.temSiteProprio === true);
+  }
+  return items;
+}
+
 function toOportunidade(
   row: Record<string, unknown>,
   paisMeta: (typeof HUNTER_PAISES)[number],
@@ -444,6 +510,14 @@ function toOportunidade(
     String(row.motivoOportunidade || row.motivo || "").trim() ||
     `Paga ~27% em ${concorrenteNome}; no MYN R$ 70/mês fixos, 0% por pedido e 10% off no cardápio próprio.`;
 
+  const siteProprio = normalizeUrl(
+    String(row.siteProprio || row.websiteAtual || row.website || row.site || ""),
+  );
+  const temSiteProprio =
+    typeof row.temSiteProprio === "boolean"
+      ? row.temSiteProprio
+      : isOwnWebsite(siteProprio);
+
   return {
     nome,
     cidade,
@@ -454,6 +528,7 @@ function toOportunidade(
     telefoneWhatsapp: telefone,
     economiaEstimadaMes,
     motivoOportunidade: motivo.slice(0, 280),
+    temSiteProprio,
   };
 }
 
@@ -656,7 +731,9 @@ Devolva APENAS um JSON array (sem markdown) com entre ${Math.min(target, MIN_RES
     "concorrenteUrl": string,
     "telefoneWhatsapp": string,
     "economiaEstimadaMes": number,
-    "motivoOportunidade": string
+    "motivoOportunidade": string,
+    "temSiteProprio": boolean,
+    "siteProprio": string
   }
 ]
 
@@ -668,6 +745,7 @@ Regras OBRIGATÓRIAS:
 - telefoneWhatsapp só dígitos (DDI ${opts.paisMeta.ddi}) se confiante; senão "".
 - economiaEstimadaMes: 900–2800 (economia vs ~27% de marketplace).
 - motivoOportunidade: 1 frase pt-BR (MYN R$ 70/mês, 0% pedido, afiliado R$ 20 eterno, 10% off no cardápio).
+- temSiteProprio true só se a loja tiver site próprio (não conte iFood, Instagram ou Facebook). siteProprio é a URL ou "".
 - Não invente hosts fora da lista.`;
 
   const config: Record<string, unknown> = {
@@ -707,9 +785,246 @@ Regras OBRIGATÓRIAS:
   return dedupe([...out, ...opts.seeds], MAX_RESULTS);
 }
 
+const FAST_BUDGET_MS = 4500;
+const TOTAL_BUDGET_MS = 8500;
+
+const FAST_COORDS: Array<{ name: string; coords: [number, number] }> = [
+  { name: "sao paulo", coords: [-23.5505, -46.6333] },
+  { name: "campinas", coords: [-22.9056, -47.0608] },
+  { name: "rio de janeiro", coords: [-22.9068, -43.1729] },
+  { name: "belo horizonte", coords: [-19.9167, -43.9345] },
+  { name: "curitiba", coords: [-25.4284, -49.2733] },
+  { name: "porto alegre", coords: [-30.0346, -51.2177] },
+  { name: "brasilia", coords: [-15.7939, -47.8828] },
+  { name: "salvador", coords: [-12.9777, -38.5016] },
+  { name: "recife", coords: [-8.0476, -34.877] },
+  { name: "fortaleza", coords: [-3.7319, -38.5267] },
+  { name: "lisboa", coords: [38.7223, -9.1393] },
+  { name: "porto", coords: [41.1579, -8.6291] },
+  { name: "madrid", coords: [40.4168, -3.7038] },
+  { name: "barcelona", coords: [41.3874, 2.1686] },
+  { name: "new york", coords: [40.7128, -74.006] },
+  { name: "miami", coords: [25.7617, -80.1918] },
+  { name: "mexico", coords: [19.4326, -99.1332] },
+  { name: "guadalajara", coords: [20.6597, -103.3496] },
+];
+
+function foldText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function coordsFor(
+  cidade: string | undefined,
+  pais: HunterPaisCode,
+): [number, number] {
+  const folded = foldText(cidade || "");
+  for (const row of FAST_COORDS) {
+    if (folded.includes(row.name)) return row.coords;
+  }
+  if (pais === "PT") return [38.7223, -9.1393];
+  if (pais === "US") return [40.7128, -74.006];
+  if (pais === "ES") return [40.4168, -3.7038];
+  if (pais === "MX") return [19.4326, -99.1332];
+  return [-23.5505, -46.6333];
+}
+
+function diagnosticoExterno(err: unknown): string | null {
+  const message = err instanceof Error ? err.message : String(err || "");
+  if (!message.trim()) return null;
+  if (/quota|resource_exhausted|429|rate limit|billing|exceeded/i.test(message)) {
+    return "A cota da API externa (Gemini) acabou. A consulta rápida de estabelecimentos reais continua ativa.";
+  }
+  if (
+    /api[_ ]?key|invalid key|permission denied|unauthenticated|401|403|chave/i.test(
+      message,
+    )
+  ) {
+    return "A chave da API externa (Gemini) foi recusada. A consulta rápida de estabelecimentos reais continua ativa.";
+  }
+  return null;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
+}
+
+async function fastOverpassPlaces(opts: {
+  paisMeta: (typeof HUNTER_PAISES)[number];
+  nicho: string;
+  cidade?: string;
+}): Promise<OportunidadeConcorrencia[]> {
+  const [lat, lon] = coordsFor(opts.cidade, opts.paisMeta.code);
+  const cidade = opts.cidade?.trim() || opts.paisMeta.region;
+  const q = encodeURIComponent(opts.nicho);
+  const round2 = (n: number) => n.toFixed(2);
+  const viewbox = `${round2(lon - 0.09)},${round2(lat + 0.07)},${round2(lon + 0.08)},${round2(lat - 0.09)}`;
+  const url =
+    `https://nominatim.openstreetmap.org/search?format=jsonv2&extratags=1&addressdetails=1` +
+    `&limit=40&bounded=1&viewbox=${viewbox}&q=${q}`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      headers: {
+        Accept: "application/json",
+        "User-Agent":
+          "VitrineHunterConcorrencia/1.0 (parceiros; contact@vitrine.local)",
+      },
+    });
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      name?: string;
+      osm_type?: string;
+      osm_id?: number;
+      extratags?: Record<string, string> | null;
+      address?: Record<string, string>;
+    }>;
+    const out: OportunidadeConcorrencia[] = [];
+    for (const row of rows) {
+      const nome = String(row.name || "").trim();
+      if (nome.length < 2) continue;
+      const tags = row.extratags || {};
+      const website = normalizeUrl(
+        tags.website || tags["contact:website"] || tags.url || "",
+      );
+      const platform = CONCORRENTES.find(
+        (c) => website && hostMatches(website, c),
+      );
+      const temSiteProprio = isOwnWebsite(website);
+      const addr = row.address || {};
+      const cidadeNome = addr.city || addr.town || addr.village || cidade;
+      const uf = addr.state || "";
+      const cidadeUF = [cidadeNome, uf].filter(Boolean).join(", ") || cidade;
+      const osmUrl = row.osm_id
+        ? `https://www.openstreetmap.org/${row.osm_type || "node"}/${row.osm_id}`
+        : "";
+      out.push({
+        nome,
+        cidade: cidadeNome,
+        cidadeUF,
+        pais: opts.paisMeta.code,
+        concorrenteNome:
+          platform?.nome || (temSiteProprio ? "Site próprio" : "Sem site"),
+        concorrenteUrl: website || osmUrl,
+        telefoneWhatsapp: normalizePhone(
+          tags.phone || tags["contact:phone"] || tags["contact:whatsapp"] || "",
+          opts.paisMeta.ddi,
+        ),
+        economiaEstimadaMes: estimateEconomia(opts.nicho, opts.paisMeta.code),
+        motivoOportunidade: temSiteProprio
+          ? `Já tem site próprio. No MYN a mensalidade é R$ 70, 0% por pedido e o afiliado fica com R$ 20.`
+          : `Sem site próprio em ${cidadeNome}. No MYN: R$ 70/mês, 0% por pedido, contra ~27% nos apps.`,
+        temSiteProprio,
+      });
+    }
+    return dedupe(out, 40);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fastMarketplaceSample(opts: {
+  paisMeta: (typeof HUNTER_PAISES)[number];
+  nicho: string;
+  concorrente?: string;
+  cidade?: string;
+}): Promise<OportunidadeConcorrencia[]> {
+  const platforms = concorrentesForPais(
+    opts.paisMeta.code,
+    opts.concorrente,
+  ).slice(0, 2);
+  const city =
+    opts.cidade?.trim() ||
+    (HUNTER_POLOS_REGIONAIS[opts.paisMeta.code] || ["São Paulo, SP"])[0];
+  const found = await Promise.all(
+    platforms.map(async (platform) => {
+      const q = encodeURIComponent(`site:${platform.host} ${opts.nicho} ${city}`);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 2500);
+      try {
+        const res = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, {
+          signal: ctrl.signal,
+          headers: {
+            "User-Agent":
+              "VitrineHunterConcorrencia/1.0 (parceiros; contact@vitrine.local)",
+            Accept: "text/html",
+          },
+        });
+        if (!res.ok) return [] as OportunidadeConcorrencia[];
+        const html = await res.text();
+        const linkRe = /uddg=([^&"]+)/gi;
+        const batch: OportunidadeConcorrencia[] = [];
+        let match: RegExpExecArray | null;
+        while ((match = linkRe.exec(html)) && batch.length < 4) {
+          let url = "";
+          try {
+            url = normalizeUrl(decodeURIComponent(match[1]));
+          } catch {
+            url = normalizeUrl(match[1]);
+          }
+          if (!url || !hostMatches(url, platform)) continue;
+          let path = "";
+          try {
+            path = new URL(url).pathname.replace(/\/+$/, "");
+          } catch {
+            path = "";
+          }
+          if (!path || path === "/") continue;
+          const parts = path.split("/").filter(Boolean);
+          let slug = parts.pop() || "";
+          if (/^[0-9a-f-]{16,}$/i.test(slug)) slug = parts.pop() || "";
+          if (slug.length < 3) continue;
+          const nome = slug
+            .replace(/[-_]+/g, " ")
+            .replace(/\.(html|php)$/i, "")
+            .trim();
+          if (nome.length < 3) continue;
+          batch.push({
+            nome: nome.replace(/\b\w/g, (c) => c.toUpperCase()),
+            cidade: city,
+            cidadeUF: city,
+            pais: opts.paisMeta.code,
+            concorrenteNome: platform.nome,
+            concorrenteUrl: url,
+            telefoneWhatsapp: "",
+            economiaEstimadaMes: estimateEconomia(opts.nicho, opts.paisMeta.code),
+            motivoOportunidade: `Listado em ${platform.nome} (${city}), sem site próprio confirmado.`,
+            temSiteProprio: false,
+          });
+        }
+        return batch;
+      } catch {
+        return [] as OportunidadeConcorrencia[];
+      } finally {
+        clearTimeout(timer);
+      }
+    }),
+  );
+  return dedupe(found.flat(), 16);
+}
+
 /**
- * Deep national competitor scan — parallel regional poles × 8 platforms.
- * Aims for 50–80 varied real shops. `offset` rotates poles for "Carregar Mais +50".
+ * Deep national competitor scan, bounded so Hobby (10s) always gets a list.
+ * The fast Overpass/marketplace query returns first. Gemini only replaces it
+ * when it finishes inside the remaining budget.
  */
 export async function searchHunterConcorrencia(opts: {
   pais?: string;
@@ -717,6 +1032,7 @@ export async function searchHunterConcorrencia(opts: {
   nicho?: string;
   concorrente?: string;
   offset?: number;
+  presenca?: HunterPresencaFiltro | string;
 }): Promise<HunterConcorrenciaResult> {
   const paisMeta = resolveHunterPais(opts.pais);
   const nicho = String(opts.nicho || "").trim();
@@ -724,99 +1040,73 @@ export async function searchHunterConcorrencia(opts: {
   const concorrente = String(opts.concorrente || "").trim().toLowerCase();
   const cidadeHint = String(opts.cidade || "").trim() || undefined;
   const poleOffset = Math.max(0, Number(opts.offset) || 0);
+  const presenca = normalizeHunterPresenca(opts.presenca);
+  const started = Date.now();
 
-  // Parallel pole batches for depth
-  const seedSettled = await Promise.allSettled([
-    publicSearchSeeds(
-      paisMeta,
-      nicho,
-      concorrente || undefined,
-      cidadeHint,
-      poleOffset,
-    ),
-    publicSearchSeeds(
-      paisMeta,
-      nicho,
-      concorrente || undefined,
-      cidadeHint,
-      poleOffset + 6,
-    ),
-  ]);
-  const seedsA =
-    seedSettled[0].status === "fulfilled" ? seedSettled[0].value : [];
-  const seedsB =
-    seedSettled[1].status === "fulfilled" ? seedSettled[1].value : [];
-  const seeds = dedupe([...seedsA, ...seedsB], MAX_RESULTS);
+  const fast = await withTimeout(
+    Promise.all([
+      fastOverpassPlaces({ paisMeta, nicho, cidade: cidadeHint }),
+      fastMarketplaceSample({
+        paisMeta,
+        nicho,
+        concorrente: concorrente || undefined,
+        cidade: cidadeHint,
+      }),
+    ]).then(([places, markets]) => dedupe([...places, ...markets], MAX_RESULTS)),
+    FAST_BUDGET_MS,
+    [] as OportunidadeConcorrencia[],
+  );
 
-  let best: OportunidadeConcorrencia[] = seeds;
-
-  // Run Gemini grounded + plain enrichment in parallel when seeds exist
-  const geminiSettled = await Promise.allSettled([
-    geminiFindOportunidades({
-      paisMeta,
-      nicho,
-      concorrenteFilter: concorrente || undefined,
-      cidadeHint,
-      seeds,
-      withSearch: true,
-      poleOffset,
-      targetCount: MIN_RESULTS,
-    }),
-    geminiFindOportunidades({
-      paisMeta,
-      nicho,
-      concorrenteFilter: concorrente || undefined,
-      cidadeHint,
-      seeds,
-      withSearch: false,
-      poleOffset: poleOffset + 3,
-      targetCount: PAGE_SIZE,
-    }),
-  ]);
-
-  const withSearch =
-    geminiSettled[0].status === "fulfilled" ? geminiSettled[0].value : [];
-  const plain =
-    geminiSettled[1].status === "fulfilled" ? geminiSettled[1].value : [];
-
-  if (geminiSettled[0].status === "rejected") {
-    console.warn(
-      "[hunter-concorrencia] Gemini+Search falhou:",
-      geminiSettled[0].reason instanceof Error
-        ? geminiSettled[0].reason.message
-        : geminiSettled[0].reason,
-    );
-  }
-  if (geminiSettled[1].status === "rejected") {
-    console.warn(
-      "[hunter-concorrencia] Gemini fallback falhou:",
-      geminiSettled[1].reason instanceof Error
-        ? geminiSettled[1].reason.message
-        : geminiSettled[1].reason,
-    );
+  let diagnostico: string | null = null;
+  let deep: OportunidadeConcorrencia[] = [];
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (isPlaceholderKey(apiKey)) {
+    diagnostico =
+      "A chave da API externa (Gemini) não está configurada. A consulta rápida de estabelecimentos reais foi usada.";
+  } else {
+    const remaining = TOTAL_BUDGET_MS - (Date.now() - started);
+    if (remaining > 1200) {
+      const deepSettled = await withTimeout(
+        geminiFindOportunidades({
+          paisMeta,
+          nicho,
+          concorrenteFilter: concorrente || undefined,
+          cidadeHint,
+          seeds: fast,
+          withSearch: false,
+          poleOffset,
+          targetCount: PAGE_SIZE,
+        })
+          .then((list) => ({ list, diagnostico: null as string | null }))
+          .catch((err: unknown) => ({
+            list: [] as OportunidadeConcorrencia[],
+            diagnostico: diagnosticoExterno(err),
+          })),
+        remaining,
+        {
+          list: [] as OportunidadeConcorrencia[],
+          diagnostico:
+            "O scan profundo passou do tempo da Vercel. A consulta rápida de estabelecimentos reais foi usada.",
+        },
+      );
+      deep = deepSettled.list;
+      if (deepSettled.diagnostico) diagnostico = deepSettled.diagnostico;
+    }
   }
 
-  if (withSearch.length > best.length) best = withSearch;
-  if (withSearch.length >= MIN_RESULTS) {
-    return {
-      source: "gemini_search",
-      oportunidades: withSearch.slice(0, MAX_RESULTS),
-      kpis: buildKpis(withSearch.slice(0, MAX_RESULTS), paisMeta),
-    };
-  }
-
-  if (plain.length > best.length) best = plain;
-  if (plain.length > 0) {
-    return {
-      source: seeds.length > 0 ? "public_search" : "gemini",
-      oportunidades: plain.slice(0, MAX_RESULTS),
-      kpis: buildKpis(plain.slice(0, MAX_RESULTS), paisMeta),
-    };
-  }
+  const merged = dedupe(
+    deep.length > fast.length ? [...deep, ...fast] : [...fast, ...deep],
+    MAX_RESULTS,
+  );
+  const visible = filtrarPresenca(merged, presenca);
+  const source: HunterConcorrenciaResult["source"] =
+    deep.length > 0 ? "gemini" : "public_search";
 
   return {
-    source: best.length > 0 ? "public_search" : "gemini",
-    oportunidades: best.slice(0, MAX_RESULTS),
-    kpis: buildKpis(best.slice(0, MAX_RESULTS), paisMeta),
+    source,
+    oportunidades: visible,
+    kpis: buildKpis(visible, paisMeta),
+    diagnostico,
+    presenca,
   };
 }

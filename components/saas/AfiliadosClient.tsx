@@ -699,6 +699,10 @@ export function AfiliadosClient() {
   const [concNichoChipId, setConcNichoChipId] = useState<string>("pizzaria");
   const [concNichoOutro, setConcNichoOutro] = useState("");
   const [concFiltro, setConcFiltro] = useState("");
+  const [concPresenca, setConcPresenca] = useState<
+    "todos" | "sem_site" | "com_site"
+  >("todos");
+  const [concDiagnostico, setConcDiagnostico] = useState<string | null>(null);
   const [concLoading, setConcLoading] = useState(false);
   const [concCloneKey, setConcCloneKey] = useState<string | null>(null);
   const [concSource, setConcSource] = useState<string | null>(null);
@@ -839,14 +843,15 @@ export function AfiliadosClient() {
   const concFiltered = useMemo(() => {
     const estado = concFilterEstado.trim().toLowerCase();
     const cidade = concFilterCidade.trim().toLowerCase();
-    if (!estado && !cidade) return concOportunidades;
     return concOportunidades.filter((o) => {
+      if (concPresenca === "sem_site" && o.temSiteProprio === true) return false;
+      if (concPresenca === "com_site" && o.temSiteProprio !== true) return false;
       const uf = `${o.cidadeUF} ${o.cidade}`.toLowerCase();
       if (estado && !uf.includes(estado)) return false;
       if (cidade && !uf.includes(cidade)) return false;
       return true;
     });
-  }, [concOportunidades, concFilterEstado, concFilterCidade]);
+  }, [concOportunidades, concFilterEstado, concFilterCidade, concPresenca]);
 
   const loadMe = useCallback(async () => {
     setLoading(true);
@@ -1902,10 +1907,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setConcLoading(true);
     setError(null);
     setNotice(null);
+    setConcDiagnostico(null);
     setConcProgress(
       append
         ? "Carregando +50 em paralelo…"
-        : "Scan paralelo · polos + plataformas…",
+        : "Consulta rápida de estabelecimentos…",
     );
     const progressTick = window.setInterval(() => {
       setConcProgress((prev) => {
@@ -1925,23 +1931,40 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           nicho: concNicho.trim(),
           concorrente: concFiltro.trim() || undefined,
           offset: nextOffset,
+          presenca: "todos",
         }),
       });
-      const data = (await res.json()) as {
+      let data: {
         error?: string;
         source?: string;
+        diagnostico?: string | null;
         oportunidades?: OportunidadeConcorrencia[];
+        results?: OportunidadeConcorrencia[];
+        leads?: OportunidadeConcorrencia[];
+        lojas?: OportunidadeConcorrencia[];
         kpis?: HunterConcorrenciaKpis;
       };
-      if (!res.ok) {
-        throw new Error(data.error || "Falha no Hunter na Concorrência.");
+      try {
+        data = (await res.json()) as typeof data;
+      } catch {
+        throw new Error(
+          "A busca não retornou JSON. Se a cota ou a chave da API externa falhou, a consulta rápida deveria ter respondido no lugar.",
+        );
       }
-      const incoming = data.oportunidades || [];
+      const incoming =
+        data.oportunidades || data.results || data.leads || data.lojas || [];
+      if (!res.ok && incoming.length === 0) {
+        throw new Error(
+          data.diagnostico || data.error || "Falha no Hunter na Concorrência.",
+        );
+      }
+      if (data.diagnostico) setConcDiagnostico(data.diagnostico);
       const seen = new Set<string>();
       const merged: OportunidadeConcorrencia[] = [];
       const base = append ? concOportunidades : [];
       for (const item of [...base, ...incoming]) {
-        const key = `${item.nome.toLowerCase()}|${item.cidadeUF.toLowerCase()}|${item.concorrenteUrl.toLowerCase()}`;
+        if (!item?.nome || !item.concorrenteUrl) continue;
+        const key = `${item.nome.toLowerCase()}|${String(item.cidadeUF || item.cidade || "").toLowerCase()}|${item.concorrenteUrl.toLowerCase()}`;
         if (seen.has(key)) continue;
         seen.add(key);
         merged.push(item);
@@ -1960,7 +1983,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       );
       setNotice(
         merged.length > 0
-          ? `Scan profundo · ${merged.length} loja(s) reais em ${paisLabel}${append ? " (+50 carregadas)" : ""}.`
+          ? `${merged.length} estabelecimento(s) em ${paisLabel}${append ? " (+50 carregadas)" : ""}.`
           : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho/plataforma e tente de novo.`,
       );
     } catch (err) {
@@ -3895,6 +3918,38 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </div>
                   ) : null}
 
+                  {concDiagnostico ? (
+                    <p
+                      role="status"
+                      className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] font-medium leading-relaxed text-amber-950"
+                    >
+                      {concDiagnostico}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    {(
+                      [
+                        ["todos", "📋 Todos"],
+                        ["sem_site", "🟢 Sem Site"],
+                        ["com_site", "🎯 Já Têm Site / Concorrentes"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setConcPresenca(id)}
+                        className={`inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-[13px] font-semibold sm:w-auto ${
+                          concPresenca === id
+                            ? "bg-zinc-950 text-white"
+                            : "border border-zinc-300 bg-white text-zinc-950"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <label className="block text-[13px] text-zinc-500">
                       Filtrar Estado/UF
@@ -3956,6 +4011,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             </p>
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                               {opp.concorrenteNome}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                opp.temSiteProprio
+                                  ? "bg-zinc-200 text-zinc-800"
+                                  : "bg-emerald-100 text-emerald-900"
+                              }`}
+                            >
+                              {opp.temSiteProprio
+                                ? "🎯 Já tem site"
+                                : "🟢 Sem site"}
                             </span>
                           </div>
                           <p className="mt-1 text-[12px] text-zinc-500">
@@ -4033,7 +4099,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                     <p className="text-[12px] text-zinc-500">
                       {concFiltered.length} de {concOportunidades.length} lojas
-                      {(concFilterEstado || concFilterCidade) ? " (filtradas)" : ""}
+                      {(concFilterEstado || concFilterCidade || concPresenca !== "todos") ? " (filtradas)" : ""}
                     </p>
                     <button
                       type="button"
@@ -4060,10 +4126,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       aria-hidden
                     />
                     <p className="text-[14px] font-medium text-zinc-700">
-                      Escolha país + nicho e rode o scan profundo
+                      {concOportunidades.length > 0
+                        ? "Nenhuma loja neste filtro"
+                        : "Escolha país + nicho e rode o scan profundo"}
                     </p>
                     <p className="max-w-md text-[13px] text-zinc-500">
-                      Escolha o nicho, rode o scan e toque em Criar Site Modelo.
+                      {concOportunidades.length > 0
+                        ? "Troque para 📋 Todos ou ajuste estado e cidade. O scan já trouxe estabelecimentos."
+                        : "Escolha o nicho, rode o scan e toque em Criar Site Modelo."}
                     </p>
                   </div>
                 )}
