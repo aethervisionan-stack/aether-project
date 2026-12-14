@@ -228,12 +228,13 @@ export async function abastecerRadarPorBusca(opts: {
   const lotes = await Promise.all(
     cidades.map(async (cidade) => {
       try {
-        return await buscarConcorrentesOverpass({
+        const busca = await buscarConcorrentesOverpass({
           cidade,
           pais: "Brasil",
           nicho,
           limite: porCidade,
         });
+        return busca.lojas;
       } catch (err) {
         console.error(
           "[Radar Admin Error]",

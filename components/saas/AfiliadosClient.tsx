@@ -1942,6 +1942,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         error?: string;
         code?: string;
         source?: string;
+        ok?: boolean;
         diagnostico?: string | null;
         oportunidades?: OportunidadeConcorrencia[];
         results?: OportunidadeConcorrencia[];
@@ -1957,12 +1958,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       }
       const incoming =
         data.oportunidades || data.results || data.leads || [];
-      if (!res.ok || incoming.length === 0) {
+      if (!res.ok) {
         throw new Error(
           data.error ||
             data.diagnostico ||
             "A busca do Modo Hunter não devolveu lojas.",
         );
+      }
+      if (incoming.length === 0) {
+        if (data.diagnostico) {
+          setConcDiagnostico(data.diagnostico);
+          if (!append) setConcOportunidades([]);
+          setConcProgress(null);
+          return;
+        }
+        throw new Error("A busca do Modo Hunter não devolveu lojas.");
       }
       if (data.diagnostico) setConcDiagnostico(data.diagnostico);
       const seen = new Set<string>();

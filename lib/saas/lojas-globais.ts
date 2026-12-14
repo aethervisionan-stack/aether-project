@@ -235,6 +235,71 @@ export async function publicarLojasHunter(opts: {
   return { lojas: entregues.slice(0, 25), saved, warning: undefined };
 }
 
+const AVISO_MAPA =
+  "Exibindo leads validados do Radar Global enquanto o mapa atualiza.";
+
+function nichosProximos(nicho: string): string[] {
+  const n = foldBusca(nicho);
+  if (/pizza|hambur|sushi|acai|marmit|lanche|restaurante|burger|japones/.test(n)) {
+    return ["pizza", "hambur", "sushi", "acai", "marmit", "restaurante"];
+  }
+  if (/barbear|salao|beleza|estetica|barber/.test(n)) {
+    return ["barbear", "beleza", "estetica", "salao"];
+  }
+  if (/bebida|adega|cervej/.test(n)) return ["bebida", "adega", "cervej"];
+  return [];
+}
+
+/** Até 15 lojas já validadas quando os espelhos do mapa não respondem. */
+export async function leadsRadarReserva(opts: {
+  userId: string;
+  nicho: string;
+  pais: HunterPaisCode;
+}): Promise<{ lojas: OportunidadeConcorrencia[]; aviso: string }> {
+  const vazio = { lojas: [] as OportunidadeConcorrencia[], aviso: AVISO_MAPA };
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("lojas_globais")
+    .select("id, nome, url, plataforma, nicho, cidade, analise_ia, status, created_at")
+    .eq("status", "validada")
+    .order("created_at", { ascending: false })
+    .limit(400);
+  if (error || !data) return vazio;
+  const rows = data as LojaGlobal[];
+  const mesmo = rows.filter((loja) => textoCombina(loja.nicho, opts.nicho));
+  const proximos = nichosProximos(opts.nicho);
+  const perto = rows.filter(
+    (loja) =>
+      !mesmo.some((item) => item.id === loja.id) &&
+      proximos.some((termo) => foldBusca(loja.nicho).includes(termo)),
+  );
+  const ordenadas = [...mesmo, ...perto];
+  if (ordenadas.length === 0) return vazio;
+
+  const ids = ordenadas.map((loja) => loja.id);
+  const seen = new Set<string>();
+  const { data: visto, error: vistoErr } = await supabase
+    .from("historico_afiliados")
+    .select("loja_id")
+    .eq("user_id", opts.userId)
+    .in("loja_id", ids);
+  if (!vistoErr) {
+    for (const row of visto || []) {
+      seen.add(String((row as { loja_id?: string }).loja_id || ""));
+    }
+  }
+  const novas = ordenadas.filter((loja) => !seen.has(loja.id)).slice(0, 15);
+  if (novas.length === 0) return vazio;
+  await supabase.from("historico_afiliados").upsert(
+    novas.map((loja) => ({ user_id: opts.userId, loja_id: loja.id })),
+    { onConflict: "user_id,loja_id" },
+  );
+  return {
+    lojas: novas.map((loja) => lojaParaOportunidade(loja, opts.pais)),
+    aviso: AVISO_MAPA,
+  };
+}
+
 export function foldBusca(value: string): string {
   return String(value || "")
     .normalize("NFD")

@@ -6,10 +6,53 @@
 const OVERPASS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://overpass.openstreetmap.fr/api/interpreter",
 ] as const;
 
-const USER_AGENT = "MYN-Hunter/1.0 (https://www.mynewstore.com.br)";
+const USER_AGENT = "MYN-Hunter/1.0";
+
+type Ponto = { lat: number; lon: number };
+
+/** Centros urbanos. A chave é o nome sem acento, em minúsculas. */
+const CIDADES: Record<string, Ponto> = {
+  bauru: { lat: -22.3145, lon: -49.0606 },
+  "sao paulo": { lat: -23.5505, lon: -46.6333 },
+  "rio de janeiro": { lat: -22.9068, lon: -43.1729 },
+  curitiba: { lat: -25.4284, lon: -49.2733 },
+  "belo horizonte": { lat: -19.9167, lon: -43.9345 },
+  campinas: { lat: -22.9099, lon: -47.0626 },
+  "ribeirao preto": { lat: -21.1775, lon: -47.8103 },
+  santos: { lat: -23.9608, lon: -46.3336 },
+  sorocaba: { lat: -23.5015, lon: -47.4526 },
+  "sao jose dos campos": { lat: -23.2237, lon: -45.9009 },
+  guarulhos: { lat: -23.4543, lon: -46.5337 },
+  niteroi: { lat: -22.8832, lon: -43.1034 },
+  salvador: { lat: -12.9777, lon: -38.5016 },
+  recife: { lat: -8.0476, lon: -34.877 },
+  fortaleza: { lat: -3.7319, lon: -38.5267 },
+  brasilia: { lat: -15.7939, lon: -47.8828 },
+  goiania: { lat: -16.6869, lon: -49.2648 },
+  "porto alegre": { lat: -30.0346, lon: -51.2177 },
+  manaus: { lat: -3.119, lon: -60.0217 },
+  belem: { lat: -1.4558, lon: -48.5044 },
+  florianopolis: { lat: -27.5954, lon: -48.548 },
+  vitoria: { lat: -20.3155, lon: -40.3128 },
+  natal: { lat: -5.7793, lon: -35.2009 },
+  londrina: { lat: -23.3045, lon: -51.1696 },
+  joinville: { lat: -26.3045, lon: -48.8487 },
+  uberlandia: { lat: -18.9186, lon: -48.2772 },
+  lisboa: { lat: 38.7223, lon: -9.1393 },
+  porto: { lat: 41.1496, lon: -8.6109 },
+  madrid: { lat: 40.4168, lon: -3.7038 },
+  barcelona: { lat: 41.3874, lon: 2.1686 },
+  valencia: { lat: 39.4699, lon: -0.3763 },
+  sevilla: { lat: 37.3891, lon: -5.9845 },
+  "cidade do mexico": { lat: 19.4326, lon: -99.1332 },
+  miami: { lat: 25.7617, lon: -80.1918 },
+};
+
+const cacheCoordenadas = new Map<string, Ponto>();
 
 const PLATAFORMAS: Array<{ nome: string; hosts: string[] }> = [
   { nome: "Anota AI", hosts: ["anota.ai"] },
@@ -44,8 +87,6 @@ export type EstabelecimentoOverpass = {
   cidade: string;
   nicho: string;
 };
-
-type BBox = { south: number; west: number; north: number; east: number };
 
 type OsmElement = {
   tags?: Record<string, string>;
@@ -145,63 +186,51 @@ function enderecoDe(tags: Record<string, string>): string {
   return [rua, numero].filter(Boolean).join(", ").slice(0, 160);
 }
 
-function encolher(bbox: BBox): BBox {
-  const latSpan = bbox.north - bbox.south;
-  const lonSpan = bbox.east - bbox.west;
-  if (latSpan > 0 && latSpan <= 0.7 && lonSpan > 0 && lonSpan <= 0.7) return bbox;
-  const lat = (bbox.north + bbox.south) / 2;
-  const lon = (bbox.east + bbox.west) / 2;
-  const dLat = 0.14;
-  const dLon = 0.14 / Math.max(0.35, Math.cos((lat * Math.PI) / 180));
-  return {
-    south: lat - dLat,
-    north: lat + dLat,
-    west: lon - dLon,
-    east: lon + dLon,
-  };
+function chaveCidade(cidade: string, pais?: string): string {
+  return `${fold(cidade)}|${countryCode(pais)}`;
 }
 
-async function localizarCidade(cidade: string, pais?: string): Promise<BBox | null> {
+async function localizarCidade(cidade: string, pais?: string): Promise<Ponto | null> {
+  const chave = chaveCidade(cidade, pais);
+  const pronta = CIDADES[fold(cidade)] || cacheCoordenadas.get(chave);
+  if (pronta) return pronta;
   const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.searchParams.set("q", [cidade, pais].filter(Boolean).join(", "));
-  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("format", "json");
   url.searchParams.set("limit", "1");
+  url.searchParams.set("q", [cidade, pais].filter(Boolean).join(", "));
   const cc = countryCode(pais);
   if (cc) url.searchParams.set("countrycodes", cc);
-  let res: Response;
   try {
-    res = await fetch(url, {
+    const res = await fetch(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(2000),
     });
+    if (!res.ok) return null;
+    const rows = (await res.json().catch(() => [])) as Array<{ lat?: string; lon?: string }>;
+    const lat = Number(rows[0]?.lat);
+    const lon = Number(rows[0]?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const ponto = { lat, lon };
+    cacheCoordenadas.set(chave, ponto);
+    return ponto;
   } catch {
     return null;
   }
-  if (!res.ok) return null;
-  const rows = (await res.json().catch(() => [])) as Array<{ boundingbox?: string[] }>;
-  const box = rows[0]?.boundingbox;
-  if (!box || box.length < 4) return null;
-  const south = Number(box[0]);
-  const north = Number(box[1]);
-  const west = Number(box[2]);
-  const east = Number(box[3]);
-  if (![south, north, west, east].every(Number.isFinite)) return null;
-  return encolher({ south, west, north, east });
 }
 
-function queryOverpass(bbox: BBox, filtros: string[]): string {
-  const box = `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`;
+function queryOverpass(ponto: Ponto, filtros: string[]): string {
+  const raio = `(around:15000,${ponto.lat},${ponto.lon})`;
   const presenca =
     '(if: t["website"] || t["contact:website"] || t["contact:instagram"] || t["url"])';
-  const linhas: string[] = [];
-  for (const filtro of filtros) {
-    linhas.push(`  node["name"]${filtro}${presenca}(${box});`);
-    linhas.push(`  way["name"]${filtro}${presenca}(${box});`);
-  }
-  return `[out:json][timeout:8];\n(\n${linhas.join("\n")}\n);\nout center tags;`;
+  const linhas = filtros.map((filtro) => `  node["name"]${filtro}${presenca}${raio};`);
+  return `[out:json][timeout:12];\n(\n${linhas.join("\n")}\n);\nout tags;`;
 }
 
-async function consultarOverpass(endpoint: string, query: string, ms: number): Promise<OsmElement[]> {
+async function consultarOverpass(
+  endpoint: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<OsmElement[]> {
   const res = await fetch(endpoint, {
     method: "POST",
     headers: {
@@ -210,7 +239,7 @@ async function consultarOverpass(endpoint: string, query: string, ms: number): P
       "User-Agent": USER_AGENT,
     },
     body: `data=${encodeURIComponent(query)}`,
-    signal: AbortSignal.timeout(ms),
+    signal,
   });
   const text = await res.text();
   if (!res.ok || text.trimStart().startsWith("<") || /runtime error/i.test(text)) {
@@ -220,41 +249,50 @@ async function consultarOverpass(endpoint: string, query: string, ms: number): P
   return Array.isArray(payload.elements) ? payload.elements : [];
 }
 
+async function primeiroEspelho(query: string): Promise<OsmElement[] | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    return await Promise.any(
+      OVERPASS.map(async (endpoint) => {
+        const rows = await consultarOverpass(endpoint, query, controller.signal);
+        controller.abort();
+        return rows;
+      }),
+    );
+  } catch (err) {
+    console.error(
+      "[Overpass]",
+      err instanceof Error ? err.name : "espelhos",
+    );
+    return null;
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
+
+export type BuscaOverpass = {
+  lojas: EstabelecimentoOverpass[];
+  mapaIndisponivel: boolean;
+};
+
 export async function buscarConcorrentesOverpass(opts: {
   cidade: string;
   pais?: string;
   nicho: string;
   limite?: number;
-}): Promise<EstabelecimentoOverpass[]> {
+}): Promise<BuscaOverpass> {
   const cidade = opts.cidade.trim().slice(0, 80);
   const nicho = opts.nicho.trim().slice(0, 80);
   const limite = Math.min(40, Math.max(1, Math.round(opts.limite || 25)));
   if (cidade.length < 2) throw new Error("Informe a cidade para buscar no mapa.");
   if (nicho.length < 2) throw new Error("Informe o nicho.");
 
-  const bbox = await localizarCidade(cidade, opts.pais);
-  if (!bbox) {
-    throw new Error("Não localizei essa cidade no mapa. Confira o nome e o país.");
-  }
-  const query = queryOverpass(bbox, filtrosDoNicho(nicho));
-  let elements: OsmElement[] = [];
-  let respondeu = false;
-  for (let i = 0; i < OVERPASS.length; i += 1) {
-    try {
-      elements = await consultarOverpass(OVERPASS[i], query, i === OVERPASS.length - 1 ? 4000 : 2000);
-      respondeu = true;
-      break;
-    } catch (err) {
-      console.error(
-        "[Overpass]",
-        OVERPASS[i],
-        err instanceof Error ? err.name : "falha",
-      );
-    }
-  }
-  if (!respondeu) {
-    throw new Error("O mapa aberto demorou para responder. Tente de novo.");
-  }
+  const ponto = await localizarCidade(cidade, opts.pais);
+  if (!ponto) return { lojas: [], mapaIndisponivel: true };
+  const elements = await primeiroEspelho(queryOverpass(ponto, filtrosDoNicho(nicho)));
+  if (!elements) return { lojas: [], mapaIndisponivel: true };
 
   const vistos = new Set<string>();
   const lojas: EstabelecimentoOverpass[] = [];
@@ -277,5 +315,5 @@ export async function buscarConcorrentesOverpass(opts: {
     });
     if (lojas.length >= limite) break;
   }
-  return lojas;
+  return { lojas, mapaIndisponivel: false };
 }

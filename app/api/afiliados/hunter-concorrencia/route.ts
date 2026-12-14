@@ -7,7 +7,7 @@ import {
   resolveHunterPais,
 } from "@/lib/saas/hunter-concorrencia";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
-import { publicarLojasHunter } from "@/lib/saas/lojas-globais";
+import { leadsRadarReserva, publicarLojasHunter } from "@/lib/saas/lojas-globais";
 import { buscarConcorrentesOverpass } from "@/lib/saas/overpass-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
@@ -73,18 +73,51 @@ export async function POST(request: Request) {
             : paisMeta.code === "US"
               ? "Miami"
               : "São Paulo");
-    const encontrados = await buscarConcorrentesOverpass({
+    const busca = await buscarConcorrentesOverpass({
       cidade: cidadeBusca,
       pais: paisMeta.region,
       nicho,
       limite: 25,
     });
+    if (busca.mapaIndisponivel) {
+      const reserva = await leadsRadarReserva({
+        userId: user.id,
+        nicho,
+        pais: paisMeta.code,
+      });
+      const economiaReserva = reserva.lojas.reduce(
+        (total, item) => total + item.economiaEstimadaMes,
+        0,
+      );
+      return NextResponse.json({
+        ok: true,
+        source: "radar_global",
+        pais: paisMeta.code,
+        offset,
+        admin,
+        radarSalvo: 0,
+        oportunidades: reserva.lojas,
+        results: reserva.lojas,
+        leads: reserva.lojas,
+        kpis: {
+          lojasEncontradas: reserva.lojas.length,
+          economiaTotalMes: economiaReserva,
+          ticketMedioEconomia: reserva.lojas.length
+            ? Math.round(economiaReserva / reserva.lojas.length)
+            : 0,
+          plataformas: new Set(reserva.lojas.map((item) => item.concorrenteNome)).size,
+          pais: paisMeta.code,
+          paisLabel: paisMeta.label,
+        },
+        diagnostico: reserva.aviso,
+      });
+    }
     const alvo = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
     const filtrados = alvo
-      ? encontrados.filter((loja) =>
+      ? busca.lojas.filter((loja) =>
           alvo.hosts.some((host) => loja.url.toLowerCase().includes(host)),
         )
-      : encontrados;
+      : busca.lojas;
     if (filtrados.length === 0) {
       return NextResponse.json(
         {
