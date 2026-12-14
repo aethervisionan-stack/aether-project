@@ -130,6 +130,7 @@ export async function publicarLojasHunter(opts: {
   cidade: string;
   pais: HunterPaisCode;
   items: OportunidadeConcorrencia[];
+  somenteIneditas?: boolean;
 }): Promise<{
   lojas: OportunidadeConcorrencia[];
   saved: number;
@@ -260,14 +261,14 @@ export async function publicarLojasHunter(opts: {
     const row = byUrl.get(item.concorrenteUrl);
     if (row && seen.has(row.id)) {
       filtradasHistorico += 1;
-      entregues.push({ ...item, jaExibida: true });
+      if (!opts.somenteIneditas) entregues.push({ ...item, jaExibida: true });
       continue;
     }
     entregues.push(item);
     if (row?.id) entreguesIds.push(row.id);
   }
 
-  if (entregues.length < 5) {
+  if (!opts.somenteIneditas && entregues.length < 5) {
     const complemento = await leadsPorPlataforma({
       userId: opts.userId,
       nicho,
@@ -299,6 +300,38 @@ export async function publicarLojasHunter(opts: {
     filtradasHistorico,
     warning: undefined,
   };
+}
+
+/** URLs canônicas que este afiliado já recebeu no histórico. */
+export async function urlsNoHistorico(userId: string, urls: string[]): Promise<Set<string>> {
+  const chaves = [...new Set(urls.map((url) => canonicalStoreUrl(url)).filter(Boolean))];
+  const vistas = new Set<string>();
+  if (!userId || chaves.length === 0) return vistas;
+  const supabase = getSupabaseAdmin();
+  for (let i = 0; i < chaves.length; i += 80) {
+    const slice = chaves.slice(i, i + 80);
+    const { data, error } = await supabase.from("lojas_globais").select("id, url").in("url", slice);
+    if (error || !data) continue;
+    const idParaUrl = new Map<string, string>();
+    for (const row of data as Array<{ id?: string; url?: string }>) {
+      const id = String(row.id || "");
+      const url = canonicalStoreUrl(String(row.url || ""));
+      if (id && url) idParaUrl.set(id, url);
+    }
+    const ids = [...idParaUrl.keys()];
+    if (ids.length === 0) continue;
+    const { data: hist, error: histErr } = await supabase
+      .from("historico_afiliados")
+      .select("loja_id")
+      .eq("user_id", userId)
+      .in("loja_id", ids);
+    if (histErr || !hist) continue;
+    for (const row of hist as Array<{ loja_id?: string }>) {
+      const url = idParaUrl.get(String(row.loja_id || ""));
+      if (url) vistas.add(url);
+    }
+  }
+  return vistas;
 }
 
 const AVISO_MAPA =

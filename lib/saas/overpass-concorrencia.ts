@@ -256,6 +256,67 @@ async function localizarCidade(cidade: string, pais?: string): Promise<Ponto | n
   }
 }
 
+const ORGAO_PUBLICO = new Set([
+  "school",
+  "university",
+  "college",
+  "kindergarten",
+  "bank",
+  "atm",
+  "courthouse",
+  "police",
+  "fire_station",
+  "post_office",
+  "townhall",
+  "embassy",
+  "library",
+  "public_building",
+  "government",
+  "administrative",
+  "tax",
+  "customs",
+  "prison",
+  "ranger_station",
+]);
+
+function orgaoPublico(tags: Record<string, string>): boolean {
+  const campos = [tags.amenity, tags.office, tags.shop, tags.craft, tags.building];
+  if (campos.some((valor) => valor && ORGAO_PUBLICO.has(valor))) return true;
+  return /prefeitura|escola municipal|escola estadual|banco do brasil|caixa economica|correios/i.test(
+    String(tags.name || ""),
+  );
+}
+
+function deslocar(ponto: Ponto, norteKm: number, lesteKm: number): Ponto {
+  const lat = ponto.lat + norteKm / 111;
+  const cos = Math.cos((ponto.lat * Math.PI) / 180);
+  const lon = ponto.lon + lesteKm / (111 * Math.max(0.2, cos));
+  return { lat, lon };
+}
+
+/** Centro e quatro pontos a 4km, 8km, 12km... conforme a rodada. */
+function gradeDaCidade(ponto: Ponto, anel: number): Ponto[] {
+  const km = 4 * (Math.max(0, anel) + 1);
+  return [
+    ponto,
+    deslocar(ponto, km, 0),
+    deslocar(ponto, -km, 0),
+    deslocar(ponto, 0, km),
+    deslocar(ponto, 0, -km),
+  ];
+}
+
+function queryGrade(ponto: Ponto): string {
+  const raio = `(around:6000,${ponto.lat},${ponto.lon})`;
+  const contato =
+    '(if: t["phone"] || t["contact:phone"] || t["contact:whatsapp"] || t["website"] || t["contact:website"] || t["contact:instagram"] || t["url"] || t["addr:street"])';
+  const linhas = ["amenity", "shop", "craft", "office"].flatMap((tipo) => [
+    `  node["name"]["${tipo}"]${contato}${raio};`,
+    `  way["name"]["${tipo}"]${contato}${raio};`,
+  ]);
+  return `[out:json][timeout:8];\n(\n${linhas.join("\n")}\n);\nout center 500;`;
+}
+
 function queryOverpass(ponto: Ponto, filtros: string[]): string {
   const raio = `(around:15000,${ponto.lat},${ponto.lon})`;
   const presenca =
@@ -330,15 +391,62 @@ export async function buscarConcorrentesOverpass(opts: {
   pais?: string;
   nicho: string;
   limite?: number;
+  grade?: boolean;
+  anel?: number;
+  esperaMs?: number;
 }): Promise<BuscaOverpass> {
   const cidade = opts.cidade.trim().slice(0, 80);
   const nicho = opts.nicho.trim().slice(0, 80);
-  const limite = Math.min(250, Math.max(1, Math.round(opts.limite || 250)));
+  const teto = opts.grade ? 500 : 250;
+  const limite = Math.min(teto, Math.max(1, Math.round(opts.limite || teto)));
   if (cidade.length < 2) throw new Error("Informe a cidade para buscar no mapa.");
   if (nicho.length < 2) throw new Error("Informe o nicho.");
 
   const ponto = await localizarCidade(cidade, opts.pais);
   if (!ponto) return { lojas: [], mapaIndisponivel: true };
+  if (opts.grade) {
+    const espera = Math.min(6000, Math.max(1500, opts.esperaMs || 4200));
+    const zonas = gradeDaCidade(ponto, opts.anel || 0);
+    const lotes = await Promise.all(
+      zonas.map((zona) => primeiroEspelho(queryGrade(zona), espera)),
+    );
+    if (lotes.every((lote) => !lote)) return { lojas: [], mapaIndisponivel: true };
+    const elements = lotes.flatMap((lote) => lote || []);
+    const vistos = new Set<string>();
+    const lojas: EstabelecimentoOverpass[] = [];
+    const nichoFold = fold(nicho);
+    const combinam: EstabelecimentoOverpass[] = [];
+    const demais: EstabelecimentoOverpass[] = [];
+    for (const element of elements) {
+      const tags = element.tags || {};
+      const nome = String(tags.name || "").trim();
+      if (nome.length < 2 || orgaoPublico(tags)) continue;
+      const digital = urlDigital(tags);
+      const telefone = telefoneDe(tags);
+      const endereco = enderecoDe(tags);
+      if (!digital && !telefone && !endereco) continue;
+      const plataforma = digital ? classificarPlataforma(digital) : "Contato no mapa";
+      const url = normalizarUrlConcorrente(digital, nome, cidade, plataforma);
+      const chave = url.replace(/\/+$/, "").toLowerCase();
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      const loja: EstabelecimentoOverpass = {
+        nome: nome.slice(0, 180),
+        url,
+        plataforma,
+        telefone,
+        endereco,
+        cidade,
+        nicho,
+      };
+      const texto = fold(`${nome} ${tags.cuisine || ""} ${tags.amenity || ""} ${tags.shop || ""} ${tags.craft || ""}`);
+      const termos = nichoFold.split(/[^a-z0-9]+/).filter((parte) => parte.length >= 4);
+      if (termos.some((termo) => texto.includes(termo))) combinam.push(loja);
+      else demais.push(loja);
+    }
+    lojas.push(...combinam, ...demais);
+    return { lojas: lojas.slice(0, limite), mapaIndisponivel: false };
+  }
   const filtros = filtrosDoNicho(nicho);
   const elements = await primeiroEspelho(queryOverpass(ponto, filtros), 7000);
   if (!elements) return { lojas: [], mapaIndisponivel: true };

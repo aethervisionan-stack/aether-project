@@ -206,7 +206,7 @@ function extrairAncoras(
   while ((match = re.exec(html))) {
     const href = decodificarLink(match[1] || "");
     if (!href) continue;
-    if (!/ifood\.com|99food\.com|99app\.com|anota\.ai|goomer\.app|cardapioweb\.com|menudino\.com/i.test(href)) {
+    if (!/ifood\.com|99food\.com|99app\.com|anota\.ai|goomer\.app|cardapioweb\.com|menudino\.com|instagram\.com/i.test(href)) {
       continue;
     }
     encontrados.push({ href, titulo: textoHtml(match[2] || "") });
@@ -262,8 +262,10 @@ async function paginaBusca(
 async function buscarDuckDuckGoLite(
   q: string,
   sinal?: AbortSignal,
+  inicio = 1,
 ): Promise<Array<{ href: string; titulo: string }>> {
-  const body = new URLSearchParams({ q });
+  const salto = String(Math.max(0, inicio - 1));
+  const body = new URLSearchParams({ q, s: salto });
   let html = await paginaBusca(
     "https://lite.duckduckgo.com/lite/",
     {
@@ -275,7 +277,7 @@ async function buscarDuckDuckGoLite(
   );
   if (!html) {
     html = await paginaBusca(
-      `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(q)}`,
+      `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(q)}&s=${salto}`,
       { method: "GET" },
       sinal,
     );
@@ -286,10 +288,13 @@ async function buscarDuckDuckGoLite(
 async function buscarBing(
   q: string,
   sinal?: AbortSignal,
+  inicio = 1,
 ): Promise<Array<{ href: string; titulo: string }>> {
   const url = new URL("https://www.bing.com/search");
   url.searchParams.set("q", q);
   url.searchParams.set("setlang", "pt-BR");
+  url.searchParams.set("first", String(Math.max(1, inicio)));
+  url.searchParams.set("count", "10");
   const html = await paginaBusca(url.toString(), { method: "GET" }, sinal);
   return html ? ancoras(html) : [];
 }
@@ -297,9 +302,10 @@ async function buscarBing(
 async function buscarYahoo(
   q: string,
   sinal?: AbortSignal,
+  inicio = 1,
 ): Promise<Array<{ href: string; titulo: string }>> {
   const html = await paginaBusca(
-    `https://br.search.yahoo.com/search?p=${encodeURIComponent(q)}`,
+    `https://br.search.yahoo.com/search?p=${encodeURIComponent(q)}&b=${Math.max(1, inicio)}`,
     { method: "GET" },
     sinal,
   );
@@ -377,6 +383,8 @@ export function limparNomeLoja(titulo: string, cidade: string): string {
     /\s*[-|–—|]\s*(anota\.?ai|goomer|card[aá]pio web|menudino)\b.*$/i,
     /\s*[-|–—]\s*pedido(?:s)? online\b.*$/i,
     /\s+[-–—]\s+(?:pizzas?|hamb[uú]rguers?|lanches|a[cç]a[ií]|sushi|marmitas?|sorvetes?)\s*$/i,
+    /\s*[|•·]\s*instagram\b.*$/i,
+    /\s*\(@[^)]+\)\s*$/,
   ];
   for (const corte of cortes) nome = nome.replace(corte, "");
   const cidadeRx = cidade.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -405,18 +413,41 @@ function nomeDoSlug(url: string): string {
     .slice(0, 120);
 }
 
+function perfilInstagram(url: string): string | null {
+  const info = partes(url.split("?")[0]);
+  if (!info || info.host !== "instagram.com") return null;
+  const slug = info.path[0] || "";
+  if (!slug || info.path.length > 1) return null;
+  if (/^(p|reel|reels|stories|explore|accounts|about|legal|directory|developer|tv)$/i.test(slug)) {
+    return null;
+  }
+  if (slug.length < 2) return null;
+  return slug;
+}
+
 function qualificarHit(
   hit: { href: string; titulo: string },
   cidade: string,
   nicho: string,
 ): LojaDelivery | null {
-  const plataforma = plataformaDaUrlDelivery(hit.href.split("#")[0]);
+  const bruto = hit.href.split("#")[0];
+  const instagram = perfilInstagram(bruto);
+  const plataforma = instagram ? "Instagram" : plataformaDaUrlDelivery(bruto);
   if (!plataforma) return null;
   const limpa = limparNomeLoja(hit.titulo, cidade);
   const tituloRuim = /https?:|www\.|›|ifood\.com|99food\.com/i.test(limpa);
-  const nome = !tituloRuim && limpa.length >= 2 ? limpa : nomeDoSlug(hit.href);
+  const nome = !tituloRuim && limpa.length >= 2
+    ? limpa
+    : instagram
+      ? instagram.replace(/[._]+/g, " ")
+      : nomeDoSlug(hit.href);
   if (nome.length < 2) return null;
-  const url = normalizarUrlConcorrente(hit.href.split("#")[0], nome, cidade, plataforma);
+  const url = normalizarUrlConcorrente(
+    instagram ? `https://www.instagram.com/${instagram}` : bruto,
+    nome,
+    cidade,
+    plataforma,
+  );
   return { nome, url, plataforma, cidade, nicho };
 }
 
@@ -429,25 +460,74 @@ function juntarLojas(listas: LojaDelivery[][]): LojaDelivery[] {
       if (vistos.has(chave)) continue;
       vistos.add(chave);
       lojas.push(loja);
-      if (lojas.length >= 200) return lojas;
+      if (lojas.length >= 400) return lojas;
     }
   }
   return lojas;
+}
+
+const VARIACOES_COMIDA = [
+  "lanche",
+  "esfiha",
+  "pastel",
+  "espetinho",
+  "churrasco",
+  "marmitex",
+  "poke",
+  "temaki",
+  "doceria",
+  "confeitaria",
+  "padaria",
+  "sorveteria",
+  "adega",
+  "conveniencia",
+  "petiscos",
+];
+
+const VARIACOES_SERVICO = [
+  "salao de beleza",
+  "barbearia",
+  "manicure",
+  "sobrancelha",
+  "estetica",
+  "clinica",
+  "pet shop",
+  "banho e tosa",
+  "oficina",
+  "auto eletrica",
+];
+
+function variacoesDaRodada(nicho: string, rodada: number): string[] {
+  const n = fold(nicho);
+  const servico = /salao|barbear|manicure|sobrancelha|estetica|clinica|pet|oficina|auto|beleza|tosa/.test(n);
+  const amplo = !n || /delivery|comercio|todos|restaurante|loja|servico|comida/.test(n);
+  const base = amplo ? [...VARIACOES_COMIDA, ...VARIACOES_SERVICO] : servico ? VARIACOES_SERVICO : VARIACOES_COMIDA;
+  const tamanho = 6;
+  const inicio = (Math.max(0, rodada) * tamanho) % base.length;
+  return Array.from({ length: tamanho }, (_, i) => base[(inicio + i) % base.length]);
+}
+
+/** Clique 1: first 1 e 11. Clique 2: 21 e 31. Clique 3: 41 e 51. */
+export function offsetsDaRodada(rodada: number): number[] {
+  const base = Math.max(0, Math.round(rodada) || 0) * 20;
+  return [base + 1, base + 11];
 }
 
 async function motoresEmParalelo(
   q: string,
   cidade: string,
   nicho: string,
+  inicio = 1,
 ): Promise<LojaDelivery[]> {
   const ctrl = new AbortController();
   const correr = async (
     buscar: (
       consulta: string,
       sinal: AbortSignal,
+      salto: number,
     ) => Promise<Array<{ href: string; titulo: string }>>,
   ) => {
-    const hits = await buscar(q, ctrl.signal);
+    const hits = await buscar(q, ctrl.signal, inicio);
     const lojas: LojaDelivery[] = [];
     for (const hit of hits) {
       const loja = qualificarHit(hit, cidade, nicho);
@@ -472,20 +552,34 @@ async function buscarRodada(
   cidade: string,
   palavras: string,
   plataforma: string,
-  flexivel: boolean,
   nicho: string,
+  rodada: number,
 ): Promise<LojaDelivery[]> {
-  const termos = consultas(cidade, palavras, plataforma, flexivel);
-  const listas = await Promise.all(
-    termos.map((q) => motoresEmParalelo(q, cidade, nicho)),
-  );
-  return juntarLojas(listas);
+  const offsets = offsetsDaRodada(rodada);
+  const principais = consultas(cidade, palavras, plataforma, rodada > 0);
+  const tarefas: Array<Promise<LojaDelivery[]>> = [];
+  for (const q of principais) {
+    for (const inicio of offsets) {
+      tarefas.push(motoresEmParalelo(q, cidade, nicho, inicio));
+    }
+  }
+  const salto = offsets[0];
+  for (const termo of variacoesDaRodada(nicho, rodada)) {
+    const q = `(site:ifood.com.br/delivery OR site:99food.com OR site:anota.ai OR site:goomer.app OR site:cardapioweb.com OR site:menudino.com) ${cidade} ${termo}`;
+    tarefas.push(motoresEmParalelo(q, cidade, nicho, salto));
+  }
+  const instagram = `site:instagram.com "${cidade}" ("delivery" OR "peça pelo link" OR "agende seu horário" OR "cardápio")`;
+  for (const inicio of offsets) {
+    tarefas.push(motoresEmParalelo(instagram, cidade, nicho, inicio));
+  }
+  return juntarLojas(await Promise.all(tarefas));
 }
 
 export async function buscarLojasAppsDelivery(
   cidade: string,
   nicho: string,
   plataforma?: string,
+  rodada = 0,
 ): Promise<LojaDelivery[]> {
   const local = cidade.trim().slice(0, 80);
   const tema = nicho.trim().slice(0, 80);
@@ -493,7 +587,5 @@ export async function buscarLojasAppsDelivery(
   const palavras = palavrasDoNicho(tema);
   const marca = fold(plataforma || "");
   const foco = marca === "ifood" || marca === "99food" ? marca : "";
-  const comAspas = await buscarRodada(local, palavras, foco, false, tema);
-  if (comAspas.length > 0) return comAspas;
-  return buscarRodada(local, palavras, foco, true, tema);
+  return buscarRodada(local, palavras, foco, tema, Math.max(0, Math.round(rodada) || 0));
 }

@@ -3,7 +3,6 @@ import { assertAdminRequest } from "@/lib/saas/admin-auth";
 import { loadAffiliateGeminiKey } from "@/lib/saas/gemini-affiliate-key";
 import {
   buscarLojasAppsDelivery,
-  nichoAmpliado,
   plataformaDaUrlDelivery,
   type LojaDelivery,
 } from "@/lib/saas/delivery-hunter";
@@ -21,6 +20,7 @@ import {
   lojaParaOportunidade,
   paginarLojasBrasil,
   publicarLojasHunter,
+  urlsNoHistorico,
   type PaginacaoLojas,
 } from "@/lib/saas/lojas-globais";
 import { completarNichoSePouco } from "@/lib/saas/scan-nacional";
@@ -75,6 +75,7 @@ function respostaHunter(opts: {
   radarSalvo: number;
   paginacao?: PaginacaoLojas | null;
   nacional?: boolean;
+  rodada?: number;
 }) {
   const economia = opts.lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
   const encontradas = opts.paginacao?.total ?? opts.lista.length;
@@ -98,6 +99,7 @@ function respostaHunter(opts: {
     radarSalvo: opts.radarSalvo,
     nacional: Boolean(opts.nacional),
     paginacao: opts.paginacao || null,
+    rodada: opts.rodada ?? 0,
     oportunidades: opts.lista,
     results: opts.lista,
     leads: opts.lista,
@@ -209,6 +211,8 @@ export async function POST(request: Request) {
       offset?: number;
       page?: number;
       pagina?: number;
+      rodada?: number;
+      incluirVistas?: boolean;
     };
 
     const paisMeta = resolveHunterPais(body.pais || body.country);
@@ -283,14 +287,19 @@ export async function POST(request: Request) {
               : "São Paulo");
     const inicio = Date.now();
     const alvo = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
-    const coletar = async (termo: string) => {
+    const incluirVistas = Boolean(body.incluirVistas);
+    let indiceBusca = Math.max(0, Math.round(Number(body.rodada) || 0));
+    const coletar = async (termo: string, indice: number, esperaMs: number) => {
       const [apps, mapa] = await Promise.allSettled([
-        buscarLojasAppsDelivery(cidadeBusca, termo, alvo?.id),
+        buscarLojasAppsDelivery(cidadeBusca, termo, alvo?.id, indice),
         buscarConcorrentesOverpass({
           cidade: cidadeBusca,
           pais: paisMeta.region,
           nicho: termo,
-          limite: 250,
+          limite: 500,
+          grade: true,
+          anel: indice,
+          esperaMs,
         }),
       ]);
       const delivery = apps.status === "fulfilled" ? apps.value : [];
@@ -303,15 +312,42 @@ export async function POST(request: Request) {
         temMapa: over.lojas.length > 0,
       };
     };
-    let rodada = await coletar(nicho);
-    if (rodada.candidatos.length === 0) {
-      const amplo = nichoAmpliado(nicho);
-      const restante = 7200 - (Date.now() - inicio);
-      if (amplo && amplo.toLowerCase() !== nicho.toLowerCase() && restante > 2200) {
-        rodada = await coletar(amplo);
-      }
+    const soNovas = async (lista: Candidato[]) => {
+      if (incluirVistas || lista.length === 0) return lista;
+      const vistas = await urlsNoHistorico(user.id, lista.map((item) => item.url));
+      return lista.filter((item) => !vistas.has(canonicalStoreUrl(item.url)));
+    };
+    let coleta = await coletar(nicho, indiceBusca, 4200);
+    let avancou = false;
+    let candidatos = coleta.candidatos;
+    let novas = await soNovas(candidatos);
+    if (!incluirVistas && novas.length < 20 && Date.now() - inicio < 5200) {
+      const extra = await coletar(nicho, indiceBusca + 1, 2800);
+      indiceBusca += 1;
+      avancou = true;
+      const juntas = unirCandidatos(
+        [...candidatos, ...extra.candidatos].map((item) => ({
+          nome: item.nome,
+          url: item.url,
+          plataforma: item.plataforma,
+          telefone: item.telefone,
+          endereco: item.endereco,
+          cidade: item.cidade,
+          nicho,
+        })),
+        [],
+        alvo,
+      );
+      candidatos = juntas;
+      novas = await soNovas(juntas);
+      coleta = {
+        candidatos: juntas,
+        mapaIndisponivel: coleta.mapaIndisponivel && extra.mapaIndisponivel,
+        temApp: coleta.temApp || extra.temApp,
+        temMapa: coleta.temMapa || extra.temMapa,
+      };
     }
-    if (rodada.candidatos.length === 0) {
+    if (candidatos.length === 0 && incluirVistas) {
       const reserva = await leadsPorPlataforma({
         userId: user.id,
         nicho,
@@ -331,14 +367,25 @@ export async function POST(request: Request) {
           offset,
           admin,
           radarSalvo: 0,
+          rodada: indiceBusca,
         });
       }
+    }
+    const filtrados = incluirVistas ? candidatos : novas;
+    if (filtrados.length === 0) {
       return NextResponse.json({
         error: VAZIO_FILTRO,
-        debug_info: { fonte: "radar_global", total_bruto: 0, filtradas_historico: 0 },
-      }, { status: 404 });
+        diagnostico: avancou
+          ? "As páginas desta leva já estavam no seu histórico. Caçar de novo abre as próximas."
+          : VAZIO_FILTRO,
+        rodada: indiceBusca,
+        debug_info: {
+          fonte: coleta.temApp ? "web_search" : "overpass",
+          total_bruto: candidatos.length,
+          filtradas_historico: candidatos.length,
+        },
+      }, { status: 200 });
     }
-    const filtrados = rodada.candidatos;
 
     const loaded = await loadAffiliateGeminiKey(user.id);
     const frases = loaded.ok && Date.now() - inicio < 6500
@@ -385,56 +432,41 @@ export async function POST(request: Request) {
       cidade: cidadeBusca,
       pais: paisMeta.code,
       items: oportunidades,
+      somenteIneditas: !incluirVistas,
     });
     if (published.warning) {
       console.error("[Modo Hunter Error]", "radar", published.warning);
     }
     if (published.lojas.length === 0) {
-      const reserva = await leadsPorPlataforma({
-        userId: user.id,
-        nicho,
-        cidade: cidadeBusca,
-        pais: paisMeta.code,
-        plataforma: alvo?.id || "",
-      });
-      if (reserva.lojas.length > 0) {
-        return respostaHunter({
-          fonte: "radar_global",
-          lista: reserva.lojas,
-          totalBruto: reserva.totalBruto,
-          filtradasHistorico: reserva.filtradasHistorico,
-          diagnostico: AVISO_RADAR,
-          pais: paisMeta.code,
-          paisLabel: paisMeta.label,
-          offset,
-          admin,
-          radarSalvo: published.saved,
-        });
-      }
       return NextResponse.json({
         error: VAZIO_FILTRO,
+        diagnostico: "As páginas desta leva já estavam no seu histórico. Caçar de novo abre as próximas.",
+        rodada: indiceBusca,
         debug_info: {
-          fonte: rodada.temApp ? "web_search" : "overpass",
+          fonte: coleta.temApp ? "web_search" : "overpass",
           total_bruto: published.totalBruto,
           filtradas_historico: published.filtradasHistorico,
         },
-      }, { status: 404 });
+      });
     }
     const lista = published.lojas;
     const repetidas = lista.some((item) => item.jaExibida);
     return respostaHunter({
-      fonte: rodada.temApp ? "web_search" : "overpass",
+      fonte: coleta.temApp ? "web_search" : "overpass",
       lista,
       totalBruto: published.totalBruto,
       filtradasHistorico: published.filtradasHistorico,
       diagnostico: repetidas
         ? "O lote inclui lojas que você já viu, marcadas como Já exibida antes."
-        : null,
+        : avancou
+          ? "A primeira leva já estava no histórico. Esta resposta avançou para as próximas páginas e zonas."
+          : null,
       pais: paisMeta.code,
       paisLabel: paisMeta.label,
       offset,
       admin,
       radarSalvo: published.saved,
+      rodada: indiceBusca,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "";

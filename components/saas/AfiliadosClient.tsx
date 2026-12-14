@@ -709,6 +709,10 @@ export function AfiliadosClient() {
   const [concCidade, setConcCidade] = useState("");
   const [concEstadoUf, setConcEstadoUf] = useState("");
   const [concPaginacao, setConcPaginacao] = useState<PaginacaoNacionalDados | null>(null);
+  const [concIncluirVistas, setConcIncluirVistas] = useState(false);
+  const [concRodada, setConcRodada] = useState(0);
+  const [concRodadaChave, setConcRodadaChave] = useState("");
+  const [concLimpandoHistorico, setConcLimpandoHistorico] = useState(false);
   const [concNicho, setConcNicho] = useState("pizza");
   const [concNichoChipId, setConcNichoChipId] = useState<string>("pizzaria");
   const [concNichoOutro, setConcNichoOutro] = useState("");
@@ -1919,6 +1923,25 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     [concPais],
   );
 
+  async function limparHistoricoHunter() {
+    setConcLimpandoHistorico(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/afiliados/hunter-historico", { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; removidas?: number };
+      if (!res.ok) throw new Error(data.error || "Não foi possível limpar o histórico.");
+      setConcRodada(0);
+      setConcRodadaChave("");
+      setNotice(
+        `Histórico limpo${typeof data.removidas === "number" ? ` · ${data.removidas} lojas liberadas` : ""}. A próxima caçada começa do zero.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível limpar o histórico.");
+    } finally {
+      setConcLimpandoHistorico(false);
+    }
+  }
+
   async function buscarHunterConcorrencia(opts?: { append?: boolean; pagina?: number }) {
     if (concNicho.trim().length < 2) {
       setError("Informe o nicho para o scan nacional.");
@@ -1928,6 +1951,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     const append = Boolean(opts?.append) && !nacional;
     const nextOffset = append ? concOffset + 50 : 0;
     const pagina = Math.max(1, opts?.pagina || 1);
+    const chaveRodada = `${concPais}|${concCidade.trim().toLowerCase()}|${concNicho.trim().toLowerCase()}|${concFiltro}`;
+    const rodadaEnvio = !nacional && chaveRodada === concRodadaChave ? concRodada : 0;
     setConcLoading(true);
     setError(null);
     setNotice(null);
@@ -1958,6 +1983,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           concorrente: concFiltro.trim() || undefined,
           offset: nextOffset,
           pagina: nacional ? pagina : undefined,
+          rodada: nacional ? undefined : rodadaEnvio,
+          incluirVistas: nacional ? undefined : concIncluirVistas,
         }),
       });
       let data: {
@@ -1967,6 +1994,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         ok?: boolean;
         nacional?: boolean;
         paginacao?: PaginacaoNacionalDados | null;
+        rodada?: number;
         diagnostico?: string | null;
         debug_info?: {
           fonte?: "overpass" | "web_search" | "radar_global";
@@ -1993,6 +2021,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             data.diagnostico ||
             "A busca do Modo Hunter não devolveu lojas.",
         );
+      }
+      if (!nacional && typeof data.rodada === "number") {
+        setConcRodada(data.rodada + 1);
+        setConcRodadaChave(chaveRodada);
       }
       if (incoming.length === 0) {
         if (data.diagnostico || data.nacional) {
@@ -3985,7 +4017,29 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           aria-hidden
                         />
                       )}
-                      {concLoading ? "Escaneando…" : "Scan profundo"}
+                      {concLoading
+                        ? "Escaneando…"
+                        : !ehConsultaBrasil(concCidade, concPais) &&
+                            concRodada > 0 &&
+                            concRodadaChave ===
+                              `${concPais}|${concCidade.trim().toLowerCase()}|${concNicho.trim().toLowerCase()}|${concFiltro}`
+                          ? "Caçar próximas páginas"
+                          : "Scan profundo"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConcIncluirVistas((atual) => !atual)}
+                      className={`${btnGhost} ${concIncluirVistas ? "bg-amber-50 text-amber-950" : ""}`}
+                    >
+                      {concIncluirVistas ? "Mostrando também já vistas" : "Mostrar também já vistas"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={concLimpandoHistorico}
+                      onClick={() => void limparHistoricoHunter()}
+                      className={`${btnGhost} disabled:opacity-50`}
+                    >
+                      {concLimpandoHistorico ? "Limpando…" : "Limpar meu histórico"}
                     </button>
                   </div>
 
