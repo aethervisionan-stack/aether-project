@@ -340,15 +340,59 @@ function normalizePhone(raw: string, ddi: string): string {
   return d;
 }
 
-function normalizeUrl(raw: string): string {
-  let v = String(raw || "").trim();
+/** URL estável para deduplicar: sem espaços, sem UTM e sem barra final. */
+export function canonicalStoreUrl(raw: string): string {
+  let v = String(raw || "").replace(/\s+/g, "");
   if (!v) return "";
   if (!/^https?:\/\//i.test(v)) v = `https://${v}`;
   try {
-    return new URL(v).toString().replace(/\/$/, "");
+    const url = new URL(v);
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      const lower = key.toLowerCase();
+      if (
+        lower.startsWith("utm_") ||
+        lower === "fbclid" ||
+        lower === "gclid" ||
+        lower === "igshid" ||
+        lower === "igsh" ||
+        lower === "mc_eid"
+      ) {
+        url.searchParams.delete(key);
+      }
+    }
+    url.hostname = url.hostname.toLowerCase();
+    const path = url.pathname.replace(/\/+$/, "");
+    const search = url.searchParams.toString();
+    const base = `${url.protocol}//${url.hostname}${path}`;
+    return search ? `${base}?${search}` : base;
   } catch {
     return "";
   }
+}
+
+function normalizeUrl(raw: string): string {
+  return canonicalStoreUrl(raw);
+}
+
+function isQualifiedLead(nome: string, url: string): boolean {
+  let host = "";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false;
+  }
+  if (/tripadvisor\.|guiamais\.|yelp\.|econodata\./i.test(host)) return false;
+  if (/mcdonald|burger\s*king|domino'?s|habib'?s?\b/i.test(nome)) return false;
+  return true;
+}
+
+function parseHunterArray(text: string): unknown[] {
+  const match = text.match(/\[[\s\S]*\]/);
+  if (!match) throw new Error("JSON de oportunidades não encontrado.");
+  const parsed = JSON.parse(match[0]) as unknown;
+  if (!Array.isArray(parsed)) throw new Error("JSON de oportunidades não encontrado.");
+  return parsed;
 }
 
 function hostMatches(
@@ -1034,65 +1078,71 @@ function lojasFromGeminiPayload(
   paisMeta: (typeof HUNTER_PAISES)[number],
   nicho: string,
   cidadeHint: string | undefined,
-  filterId?: string,
 ): OportunidadeConcorrencia[] {
   const text = geminiTextFromPayload(payload);
   const parsed: OportunidadeConcorrencia[] = [];
   if (text) {
     let rows: unknown[] = [];
     try {
-      rows = extractJsonArray(text);
+      rows = parseHunterArray(text);
     } catch (err) {
       console.error(
         "[Modo Hunter Error]",
         "parse-json",
         err instanceof Error ? err.message : "json",
       );
-      rows = [];
+      try {
+        rows = extractJsonArray(text);
+      } catch {
+        rows = [];
+      }
     }
     for (const row of rows) {
       if (!row || typeof row !== "object") continue;
       const record = row as Record<string, unknown>;
-      const opp = toOportunidade(record, paisMeta, filterId);
-      if (opp) {
-        parsed.push(opp);
-        continue;
-      }
       const nome = String(record.nome || record.nomeLoja || record.title || "").trim();
-      if (nome.length < 2) continue;
       const cidade =
         String(record.cidade || record.city || cidadeHint || paisMeta.region).trim();
-      const url =
-        normalizeUrl(String(record.concorrenteUrl || record.url || record.link || "")) ||
-        `https://www.google.com/search?q=${encodeURIComponent(`${nome} ${cidade}`)}`;
+      const url = normalizeUrl(
+        String(record.url || record.concorrenteUrl || record.link || ""),
+      );
+      if (nome.length < 2 || !url || !isQualifiedLead(nome, url)) continue;
+      const plataforma = String(
+        record.plataforma || record.concorrenteNome || "Google",
+      ).trim();
+      const analise = String(
+        record.analise_ia || record.motivoOportunidade || record.motivo || "",
+      ).trim();
       parsed.push({
         nome,
         cidade,
         cidadeUF: String(record.cidadeUF || cidade),
         pais: paisMeta.code,
-        concorrenteNome: String(record.concorrenteNome || record.plataforma || "Google"),
+        concorrenteNome: plataforma || "Google",
         concorrenteUrl: url,
         telefoneWhatsapp: normalizePhone(
           String(record.telefoneWhatsapp || record.telefone || ""),
           paisMeta.ddi,
         ),
         economiaEstimadaMes: estimateEconomia(nicho, paisMeta.code),
-        motivoOportunidade: String(
-          record.motivoOportunidade ||
-            "Encontrado na busca do Google para o Modo Hunter.",
+        motivoOportunidade: (
+          analise ||
+          "Vende sem site próprio; oportunidade de migrar clientes para Pix sem taxa."
         ).slice(0, 280),
       });
     }
   }
-  if (parsed.length > 0) return dedupe(parsed, 24);
-  const chunks = geminiChunksFromPayload(payload).map((item) => ({
+  if (parsed.length > 0) return dedupe(parsed, 15);
+  const chunks = geminiChunksFromPayload(payload)
+    .filter((item) => isQualifiedLead(item.nome, item.concorrenteUrl))
+    .map((item) => ({
     ...item,
     cidade: item.cidade || cidadeHint || paisMeta.region,
     cidadeUF: item.cidadeUF || cidadeHint || paisMeta.region,
     pais: paisMeta.code,
     economiaEstimadaMes: estimateEconomia(nicho, paisMeta.code),
   }));
-  return dedupe(chunks, 24);
+  return dedupe(chunks, 15);
 }
 
 /**
@@ -1106,15 +1156,29 @@ export async function buscarLojasComGemini(opts: {
   concorrente?: string;
 }): Promise<HunterConcorrenciaResult> {
   const paisMeta = resolveHunterPais(opts.pais);
-  const nicho = opts.nicho.trim();
+  const nicho = opts.nicho.trim().replace(/\s+/g, " ").slice(0, 80);
   const cidadeHint = String(opts.cidade || "").trim() || undefined;
-  const prompt = `Encontre até 12 estabelecimentos REAIS do nicho "${nicho}"${
-    cidadeHint ? ` em ${cidadeHint}` : ` em ${paisMeta.label}`
-  }${opts.concorrente ? ` na plataforma ${opts.concorrente}` : ""}.
-Use a busca do Google. Não invente lojas.
-Devolva APENAS um array JSON, sem markdown, neste formato:
-[{"nome":"","cidade":"","cidadeUF":"","concorrenteNome":"","concorrenteUrl":"https://","telefoneWhatsapp":"","economiaEstimadaMes":1200,"motivoOportunidade":""}]
-concorrenteUrl deve ser o site real da loja ou da página no marketplace.`;
+  const cidade = (cidadeHint || paisMeta.region).replace(/\s+/g, " ").slice(0, 80);
+  const prompt = `Atue como um pesquisador comercial B2B especialista em prospecção local no Brasil.
+Use a busca do Google para encontrar de 12 a 15 negócios reais e ativos do nicho "${nicho}" na cidade de "${cidade}" que são potenciais clientes para criar um site próprio sem taxas.
+
+CRITÉRIOS DE BUSCA E QUALIFICAÇÃO:
+- Priorize negócios locais reais que vendem pelo Instagram, WhatsApp, Linktree, iFood, Anota AI, Goomer, Cardápio Web, MenuDino ou plataformas que cobram comissão/mensalidade engessada.
+- IGNORE grandes redes nacionais/franquias (ex: McDonald's, Burger King, Domino's, Habibs), diretórios genéricos (ex: TripAdvisor, GuiaMais, Yelp, Econodata) e perfis sem nome comercial claro.
+- Cada loja deve ter uma URL real encontrada na busca (perfil do Instagram, link de cardápio digital, site atual ou WhatsApp).
+
+FORMATO DE SAÍDA OBRIGATÓRIO:
+Retorne EXCLUSIVAMENTE um array JSON válido (sem markdown, sem \`\`\`json e sem texto antes ou depois), onde cada objeto tenha exatamente estas chaves:
+[
+  {
+    "nome": "Nome comercial da loja",
+    "url": "URL real encontrada (Instagram, cardápio digital ou site)",
+    "plataforma": "Onde vende hoje (ex: iFood, Instagram, Anota AI, Goomer, Site Antigo)",
+    "nicho": "${nicho}",
+    "cidade": "${cidade}",
+    "analise_ia": "1 frase curta explicando a oportunidade de venda (ex: 'Vende pelo iFood e Instagram sem site próprio; oportunidade de migrar clientes para Pix 0% taxa.')"
+  }
+]`;
 
   const listed = await listAffiliateGeminiModels(opts.apiKey);
   if (!listed.ok && listed.status !== 0 && listed.status !== 502) {
@@ -1163,8 +1227,7 @@ concorrenteUrl deve ser o site real da loja ou da página no marketplace.`;
     payload,
     paisMeta,
     nicho,
-    cidadeHint,
-    opts.concorrente,
+    cidadeHint || cidade,
   );
   if (oportunidades.length === 0) {
     console.error("[Modo Hunter Error]", "sem-lojas", "resposta sem array e sem fontes");

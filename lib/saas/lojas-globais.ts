@@ -1,4 +1,8 @@
-import type { OportunidadeConcorrencia } from "@/lib/saas/hunter-concorrencia";
+import {
+  canonicalStoreUrl,
+  type HunterPaisCode,
+  type OportunidadeConcorrencia,
+} from "@/lib/saas/hunter-concorrencia";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 
 export type LojaGlobal = {
@@ -55,6 +59,180 @@ export async function salvarLojasGlobais(
     return { saved: 0, warning: "Não foi possível gravar o Radar Global agora." };
   }
   return { saved: rows.length };
+}
+
+function lojaParaOportunidade(loja: LojaGlobal, pais: HunterPaisCode): OportunidadeConcorrencia {
+  const cidade = loja.cidade || "";
+  return {
+    nome: loja.nome,
+    cidade,
+    cidadeUF: cidade,
+    pais,
+    concorrenteNome: loja.plataforma || "Google",
+    concorrenteUrl: canonicalStoreUrl(loja.url) || loja.url,
+    telefoneWhatsapp: "",
+    economiaEstimadaMes: 1200,
+    motivoOportunidade: loja.analise_ia || "Loja já validada no Radar Global.",
+  };
+}
+
+/**
+ * Grava lojas novas no Radar e entrega ao afiliado as que ele ainda não recebeu.
+ * Se a caça repetir a mesma cidade, completa com lojas do banco que ainda são inéditas para ele.
+ */
+export async function publicarLojasHunter(opts: {
+  userId: string;
+  nicho: string;
+  cidade: string;
+  pais: HunterPaisCode;
+  items: OportunidadeConcorrencia[];
+}): Promise<{ lojas: OportunidadeConcorrencia[]; saved: number; warning?: string }> {
+  const nicho = opts.nicho.trim().slice(0, 80);
+  const cidade = opts.cidade.trim().slice(0, 120);
+  const seenUrl = new Set<string>();
+  const batch: OportunidadeConcorrencia[] = [];
+  for (const item of opts.items) {
+    const url = canonicalStoreUrl(item.concorrenteUrl);
+    if (!item.nome || !url || seenUrl.has(url)) continue;
+    seenUrl.add(url);
+    batch.push({ ...item, concorrenteUrl: url });
+    if (batch.length >= 15) break;
+  }
+  if (batch.length === 0) return { lojas: [], saved: 0 };
+
+  const supabase = getSupabaseAdmin();
+  const lookup = [...new Set(batch.flatMap((item) => [item.concorrenteUrl, `${item.concorrenteUrl}/`]))];
+  const { data: existing, error: readErr } = await supabase
+    .from("lojas_globais")
+    .select("id, nome, url, plataforma, nicho, cidade, analise_ia, status, created_at")
+    .in("url", lookup);
+  if (readErr) {
+    if (missingTable(readErr)) {
+      return {
+        lojas: batch,
+        saved: 0,
+        warning:
+          "Aplique supabase/migrations/20261214_lojas_globais_byok.sql para gravar o Radar Global.",
+      };
+    }
+    console.error("[Modo Hunter Error]", "radar-leitura", String(readErr.message || "").slice(0, 180));
+    return { lojas: batch, saved: 0, warning: "Não foi possível ler o Radar Global agora." };
+  }
+
+  const byUrl = new Map<string, LojaGlobal>();
+  for (const row of (existing || []) as LojaGlobal[]) {
+    const key = canonicalStoreUrl(row.url);
+    if (key) byUrl.set(key, row);
+  }
+
+  const novel = batch.filter((item) => !byUrl.has(item.concorrenteUrl));
+  let saved = 0;
+  if (novel.length > 0) {
+    const rows = novel.map((item) => ({
+      nome: item.nome.slice(0, 180),
+      url: item.concorrenteUrl.slice(0, 500),
+      plataforma: item.concorrenteNome.slice(0, 80),
+      nicho,
+      cidade: (item.cidadeUF || item.cidade || cidade).slice(0, 120),
+      analise_ia: item.motivoOportunidade.slice(0, 500),
+      status: "validada",
+    }));
+    const { data: inserted, error: insErr } = await supabase
+      .from("lojas_globais")
+      .upsert(rows, { onConflict: "url" })
+      .select("id, nome, url, plataforma, nicho, cidade, analise_ia, status, created_at");
+    if (insErr) {
+      console.error("[Modo Hunter Error]", "radar-gravacao", String(insErr.message || "").slice(0, 180));
+      return {
+        lojas: batch,
+        saved: 0,
+        warning: missingTable(insErr)
+          ? "Aplique supabase/migrations/20261214_lojas_globais_byok.sql para gravar o Radar Global."
+          : "Não foi possível gravar o Radar Global agora.",
+      };
+    }
+    saved = (inserted || []).length;
+    for (const row of (inserted || []) as LojaGlobal[]) {
+      const key = canonicalStoreUrl(row.url);
+      if (key) byUrl.set(key, row);
+    }
+  }
+
+  const ids = batch
+    .map((item) => byUrl.get(item.concorrenteUrl)?.id || "")
+    .filter(Boolean);
+  const seen = new Set<string>();
+  if (ids.length > 0) {
+    const { data: visto, error: vistoErr } = await supabase
+      .from("historico_afiliados")
+      .select("loja_id")
+      .eq("user_id", opts.userId)
+      .in("loja_id", ids);
+    if (vistoErr) {
+      console.error("[Modo Hunter Error]", "historico", String(vistoErr.message || "").slice(0, 180));
+      return { lojas: batch, saved, warning: "As lojas foram listadas, mas o histórico não foi lido." };
+    }
+    for (const row of visto || []) {
+      seen.add(String((row as { loja_id?: string }).loja_id || ""));
+    }
+  }
+
+  const entregues: OportunidadeConcorrencia[] = [];
+  const entreguesIds: string[] = [];
+  for (const item of batch) {
+    const row = byUrl.get(item.concorrenteUrl);
+    if (row && seen.has(row.id)) continue;
+    entregues.push(item);
+    if (row?.id) entreguesIds.push(row.id);
+  }
+
+  if (entregues.length < 12) {
+    let query = supabase
+      .from("lojas_globais")
+      .select("id, nome, url, plataforma, nicho, cidade, analise_ia, status, created_at")
+      .eq("status", "validada")
+      .order("created_at", { ascending: false })
+      .limit(40);
+    const cidadeLike = cidade.replace(/[%_\\]/g, "");
+    const nichoLike = nicho.replace(/[%_\\]/g, "");
+    if (cidadeLike) query = query.ilike("cidade", `%${cidadeLike}%`);
+    if (nichoLike) query = query.ilike("nicho", `%${nichoLike}%`);
+    const { data: extras } = await query;
+    const extraRows = (extras || []) as LojaGlobal[];
+    const extraIds = extraRows.map((loja) => loja.id).filter((id) => !seen.has(id));
+    if (extraIds.length > 0) {
+      const { data: vistoExtra } = await supabase
+        .from("historico_afiliados")
+        .select("loja_id")
+        .eq("user_id", opts.userId)
+        .in("loja_id", extraIds);
+      for (const row of vistoExtra || []) {
+        seen.add(String((row as { loja_id?: string }).loja_id || ""));
+      }
+    }
+    for (const loja of extraRows) {
+      if (entregues.length >= 15) break;
+      if (seen.has(loja.id)) continue;
+      const url = canonicalStoreUrl(loja.url);
+      if (!url || entregues.some((item) => item.concorrenteUrl === url)) continue;
+      entregues.push(lojaParaOportunidade(loja, opts.pais));
+      entreguesIds.push(loja.id);
+      byUrl.set(url, loja);
+    }
+  }
+
+  const novosHistorico = [...new Set(entreguesIds)].filter((id) => !seen.has(id));
+  if (novosHistorico.length > 0) {
+    const { error: histErr } = await supabase.from("historico_afiliados").upsert(
+      novosHistorico.map((lojaId) => ({ user_id: opts.userId, loja_id: lojaId })),
+      { onConflict: "user_id,loja_id" },
+    );
+    if (histErr) {
+      console.error("[Modo Hunter Error]", "historico-gravacao", String(histErr.message || "").slice(0, 180));
+    }
+  }
+
+  return { lojas: entregues.slice(0, 15), saved, warning: undefined };
 }
 
 export async function scanRadarGlobal(opts: {

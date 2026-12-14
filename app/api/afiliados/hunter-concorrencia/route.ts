@@ -7,7 +7,7 @@ import {
   buscarLojasComGemini,
   resolveHunterPais,
 } from "@/lib/saas/hunter-concorrencia";
-import { salvarLojasGlobais } from "@/lib/saas/lojas-globais";
+import { publicarLojasHunter } from "@/lib/saas/lojas-globais";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -75,13 +75,28 @@ export async function POST(request: Request) {
       apiKey: loaded.key,
     });
 
-    const saved = await salvarLojasGlobais(result.oportunidades, nicho);
-    if (saved.warning) {
-      console.error("[Modo Hunter Error]", "radar", saved.warning);
+    const cidadeBusca = String(body.cidade || "").trim();
+    const published = await publicarLojasHunter({
+      userId: user.id,
+      nicho,
+      cidade: cidadeBusca,
+      pais: paisMeta.code,
+      items: result.oportunidades,
+    });
+    if (published.warning) {
+      console.error("[Modo Hunter Error]", "radar", published.warning);
     }
-    const radarSalvo = saved.saved;
-
-    const lista = result.oportunidades || [];
+    if (published.lojas.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Você já recebeu as lojas disponíveis desta cidade. Tente outro nicho ou outra cidade.",
+        },
+        { status: 409 },
+      );
+    }
+    const radarSalvo = published.saved;
+    const lista = published.lojas;
     return NextResponse.json({
       ok: true,
       source: result.source,
