@@ -81,12 +81,57 @@ export function nichoAmpliado(nicho: string): string | null {
   return "Delivery";
 }
 
-function consultas(cidade: string, palavras: string): string[] {
-  return [
-    `site:ifood.com.br/delivery "${cidade}" ${palavras}`,
-    `site:99food.com "${cidade}" ${palavras}`,
-    `(site:anota.ai OR site:goomer.app OR site:cardapioweb.com OR site:menudino.com) "${cidade}" ${palavras}`,
-  ];
+const UF_CIDADE: Record<string, string> = {
+  bauru: "sp",
+  "sao paulo": "sp",
+  campinas: "sp",
+  "ribeirao preto": "sp",
+  santos: "sp",
+  sorocaba: "sp",
+  "sao jose dos campos": "sp",
+  guarulhos: "sp",
+  "rio de janeiro": "rj",
+  niteroi: "rj",
+  curitiba: "pr",
+  londrina: "pr",
+  "belo horizonte": "mg",
+  uberlandia: "mg",
+  salvador: "ba",
+  recife: "pe",
+  fortaleza: "ce",
+  brasilia: "df",
+  goiania: "go",
+  "porto alegre": "rs",
+  manaus: "am",
+  belem: "pa",
+  florianopolis: "sc",
+  joinville: "sc",
+  vitoria: "es",
+  natal: "rn",
+};
+
+/** Slug de cidade no iFood. "Bauru" vira `bauru-sp`. */
+export function slugCidadeDelivery(cidade: string): string {
+  const chave = fold(cidade);
+  const base = chave.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const uf = UF_CIDADE[chave];
+  return uf ? `${base}-${uf}` : base;
+}
+
+function consultas(cidade: string, palavras: string, plataforma: string, flexivel: boolean): string[] {
+  const slug = slugCidadeDelivery(cidade);
+  const ifood = flexivel
+    ? [`site:ifood.com.br/delivery ${cidade} ${palavras}`, `site:ifood.com.br/delivery/${slug} ${palavras}`]
+    : [`site:ifood.com.br/delivery "${cidade}" ${palavras}`];
+  const food99 = flexivel
+    ? [`site:99food.com ${cidade} ${palavras}`]
+    : [`site:99food.com "${cidade}" ${palavras}`];
+  const menus = flexivel
+    ? [`(site:anota.ai OR site:goomer.app OR site:cardapioweb.com OR site:menudino.com) ${cidade} ${palavras}`]
+    : [`(site:anota.ai OR site:goomer.app OR site:cardapioweb.com OR site:menudino.com) "${cidade}" ${palavras}`];
+  if (plataforma === "ifood") return ifood;
+  if (plataforma === "99food") return food99;
+  return [...ifood, ...food99, ...menus];
 }
 
 function entidade(ponto: number): string {
@@ -111,20 +156,24 @@ function textoHtml(bruto: string): string {
     .trim();
 }
 
+function decodificarUmaVez(valor: string): string {
+  try {
+    return decodeURIComponent(valor);
+  } catch {
+    return valor;
+  }
+}
+
 function decodificarLink(href: string): string {
   let raw = href.replace(/&amp;/g, "&").trim();
   if (!raw || raw.startsWith("#") || raw.startsWith("javascript:")) return "";
   if (raw.startsWith("//")) raw = `https:${raw}`;
+  const ru = raw.match(/(?:^|[?&/])RU=([^/&]+)/i);
+  if (ru?.[1]) return decodificarUmaVez(ru[1]);
   try {
-    const url = new URL(raw, "https://html.duckduckgo.com");
+    const url = new URL(raw, "https://lite.duckduckgo.com");
     const uddg = url.searchParams.get("uddg");
-    if (uddg) {
-      try {
-        return decodeURIComponent(uddg);
-      } catch {
-        return uddg;
-      }
-    }
+    if (uddg) return decodificarUmaVez(uddg);
     if (url.hostname.includes("bing.com") && url.pathname.includes("/ck/")) {
       const token = (url.searchParams.get("u") || "").replace(/^a1/, "").replace(/-/g, "+").replace(/_/g, "/");
       const padded = token + "=".repeat((4 - (token.length % 4)) % 4);
@@ -132,65 +181,127 @@ function decodificarLink(href: string): string {
       if (decoded.startsWith("http")) return decoded;
       return "";
     }
-    if (url.hostname.includes("duckduckgo.com")) return "";
+    if (
+      url.hostname.includes("duckduckgo.com") ||
+      url.hostname.includes("bing.com") ||
+      url.hostname.includes("yahoo.com") ||
+      url.hostname.includes("yahoo.net")
+    ) {
+      return "";
+    }
     return url.toString();
   } catch {
     return "";
   }
 }
 
-function ancoras(html: string, modo: "ddg" | "bing"): Array<{ href: string; titulo: string }> {
+function extrairAncoras(
+  html: string,
+  re: RegExp,
+): Array<{ href: string; titulo: string }> {
   const encontrados: Array<{ href: string; titulo: string }> = [];
-  const re =
-    modo === "ddg"
-      ? /<a\b(?=[^>]*\bclass="[^"]*\bresult__a\b)[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi
-      : /<li[^>]*\bb_algo\b[^>]*>[\s\S]*?<h2[^>]*>\s*<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
   let match: RegExpExecArray | null;
   while ((match = re.exec(html))) {
     const href = decodificarLink(match[1] || "");
-    const titulo = textoHtml(match[2] || "");
-    if (href) encontrados.push({ href, titulo });
+    if (!href) continue;
+    if (!/ifood\.com|99food\.com|99app\.com|anota\.ai|goomer\.app|cardapioweb\.com|menudino\.com/i.test(href)) {
+      continue;
+    }
+    encontrados.push({ href, titulo: textoHtml(match[2] || "") });
   }
   return encontrados;
 }
 
-async function paginaBusca(url: string, init: RequestInit = {}): Promise<string> {
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      "User-Agent": NAVEGADOR,
-      "Accept-Language": "pt-BR,pt;q=0.9",
-      Accept: "text/html,application/xhtml+xml",
-      ...(init.headers || {}),
-    },
-    signal: AbortSignal.timeout(2800),
-    redirect: "follow",
-  });
-  if (!res.ok || res.status === 202) return "";
-  const html = await res.text();
-  if (/anomaly|captcha|bot challenge/i.test(html.slice(0, 800))) return "";
-  return html;
+function ancoras(html: string): Array<{ href: string; titulo: string }> {
+  return [
+    ...extrairAncoras(html, /<h2[^>]*>\s*<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi),
+    ...extrairAncoras(
+      html,
+      /<a\b(?=[^>]*\b(?:result-link|result__a)\b)[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi,
+    ),
+    ...extrairAncoras(html, /<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi),
+  ];
 }
 
-async function buscarDuckDuckGo(q: string): Promise<Array<{ href: string; titulo: string }>> {
-  const body = new URLSearchParams({ q });
-  let html = await paginaBusca("https://html.duckduckgo.com/html/", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
-  });
-  if (!html) {
-    html = await paginaBusca(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`);
+function sinalBusca(externo?: AbortSignal): AbortSignal {
+  const prazo = AbortSignal.timeout(2800);
+  if (!externo) return prazo;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([prazo, externo]);
+  return externo.aborted ? externo : prazo;
+}
+
+async function paginaBusca(
+  url: string,
+  init: RequestInit = {},
+  externo?: AbortSignal,
+): Promise<string> {
+  if (externo?.aborted) return "";
+  try {
+    const res = await fetch(url, {
+      ...init,
+      headers: {
+        "User-Agent": NAVEGADOR,
+        "Accept-Language": "pt-BR,pt;q=0.9",
+        Accept: "text/html,application/xhtml+xml",
+        ...(init.headers || {}),
+      },
+      signal: sinalBusca(externo),
+      redirect: "follow",
+    });
+    if (!res.ok || res.status === 202) return "";
+    const html = await res.text();
+    if (/anomaly|captcha|bot challenge/i.test(html.slice(0, 800))) return "";
+    return html;
+  } catch {
+    return "";
   }
-  return html ? ancoras(html, "ddg") : [];
 }
 
-async function buscarBing(q: string): Promise<Array<{ href: string; titulo: string }>> {
+async function buscarDuckDuckGoLite(
+  q: string,
+  sinal?: AbortSignal,
+): Promise<Array<{ href: string; titulo: string }>> {
+  const body = new URLSearchParams({ q });
+  let html = await paginaBusca(
+    "https://lite.duckduckgo.com/lite/",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    },
+    sinal,
+  );
+  if (!html) {
+    html = await paginaBusca(
+      `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(q)}`,
+      { method: "GET" },
+      sinal,
+    );
+  }
+  return html ? ancoras(html) : [];
+}
+
+async function buscarBing(
+  q: string,
+  sinal?: AbortSignal,
+): Promise<Array<{ href: string; titulo: string }>> {
   const url = new URL("https://www.bing.com/search");
   url.searchParams.set("q", q);
   url.searchParams.set("setlang", "pt-BR");
-  const html = await paginaBusca(url.toString(), { method: "GET" });
-  return html ? ancoras(html, "bing") : [];
+  const html = await paginaBusca(url.toString(), { method: "GET" }, sinal);
+  return html ? ancoras(html) : [];
+}
+
+async function buscarYahoo(
+  q: string,
+  sinal?: AbortSignal,
+): Promise<Array<{ href: string; titulo: string }>> {
+  const html = await paginaBusca(
+    `https://br.search.yahoo.com/search?p=${encodeURIComponent(q)}`,
+    { method: "GET" },
+    sinal,
+  );
+  return html ? ancoras(html) : [];
 }
 
 function partes(url: string): { host: string; path: string[] } | null {
@@ -300,7 +411,8 @@ function qualificarHit(
   const plataforma = plataformaDaUrlDelivery(hit.href.split("#")[0]);
   if (!plataforma) return null;
   const limpa = limparNomeLoja(hit.titulo, cidade);
-  const nome = limpa.length >= 2 ? limpa : nomeDoSlug(hit.href);
+  const tituloRuim = /https?:|www\.|›|ifood\.com|99food\.com/i.test(limpa);
+  const nome = !tituloRuim && limpa.length >= 2 ? limpa : nomeDoSlug(hit.href);
   if (nome.length < 2) return null;
   let url = hit.href.split("#")[0];
   try {
@@ -313,40 +425,80 @@ function qualificarHit(
   return { nome, url, plataforma, cidade, nicho };
 }
 
+function juntarLojas(listas: LojaDelivery[][]): LojaDelivery[] {
+  const lojas: LojaDelivery[] = [];
+  const vistos = new Set<string>();
+  for (const lista of listas) {
+    for (const loja of lista) {
+      const chave = loja.url.replace(/\/+$/, "").toLowerCase();
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      lojas.push(loja);
+      if (lojas.length >= 15) return lojas;
+    }
+  }
+  return lojas;
+}
+
+async function motoresEmParalelo(
+  q: string,
+  cidade: string,
+  nicho: string,
+): Promise<LojaDelivery[]> {
+  const ctrl = new AbortController();
+  const correr = async (
+    buscar: (
+      consulta: string,
+      sinal: AbortSignal,
+    ) => Promise<Array<{ href: string; titulo: string }>>,
+  ) => {
+    const hits = await buscar(q, ctrl.signal);
+    const lojas: LojaDelivery[] = [];
+    for (const hit of hits) {
+      const loja = qualificarHit(hit, cidade, nicho);
+      if (loja) lojas.push(loja);
+    }
+    if (lojas.length === 0) throw new Error("vazio");
+    ctrl.abort();
+    return lojas;
+  };
+  try {
+    return await Promise.any([
+      correr(buscarDuckDuckGoLite),
+      correr(buscarBing),
+      correr(buscarYahoo),
+    ]);
+  } catch {
+    return [];
+  }
+}
+
+async function buscarRodada(
+  cidade: string,
+  palavras: string,
+  plataforma: string,
+  flexivel: boolean,
+  nicho: string,
+): Promise<LojaDelivery[]> {
+  const termos = consultas(cidade, palavras, plataforma, flexivel);
+  const listas = await Promise.all(
+    termos.map((q) => motoresEmParalelo(q, cidade, nicho)),
+  );
+  return juntarLojas(listas);
+}
+
 export async function buscarLojasAppsDelivery(
   cidade: string,
   nicho: string,
+  plataforma?: string,
 ): Promise<LojaDelivery[]> {
   const local = cidade.trim().slice(0, 80);
   const tema = nicho.trim().slice(0, 80);
   if (local.length < 2 || tema.length < 2) return [];
   const palavras = palavrasDoNicho(tema);
-  const termos = consultas(local, palavras);
-  const montar = (hits: Array<{ href: string; titulo: string }>) => {
-    const lojas: LojaDelivery[] = [];
-    const vistos = new Set<string>();
-    for (const hit of hits) {
-      const loja = qualificarHit(hit, local, tema);
-      if (!loja) continue;
-      const chave = loja.url.replace(/\/+$/, "").toLowerCase();
-      if (vistos.has(chave)) continue;
-      vistos.add(chave);
-      lojas.push(loja);
-      if (lojas.length >= 15) break;
-    }
-    return lojas;
-  };
-  const ddg = await Promise.allSettled(termos.map((q) => buscarDuckDuckGo(q)));
-  const hitsDdg: Array<{ href: string; titulo: string }> = [];
-  for (const item of ddg) {
-    if (item.status === "fulfilled") hitsDdg.push(...item.value);
-  }
-  const doDdg = montar(hitsDdg);
-  if (doDdg.length > 0) return doDdg;
-  const bing = await Promise.allSettled(termos.map((q) => buscarBing(q)));
-  const hitsBing: Array<{ href: string; titulo: string }> = [];
-  for (const item of bing) {
-    if (item.status === "fulfilled") hitsBing.push(...item.value);
-  }
-  return montar(hitsBing);
+  const marca = fold(plataforma || "");
+  const foco = marca === "ifood" || marca === "99food" ? marca : "";
+  const comAspas = await buscarRodada(local, palavras, foco, false, tema);
+  if (comAspas.length > 0) return comAspas;
+  return buscarRodada(local, palavras, foco, true, tema);
 }

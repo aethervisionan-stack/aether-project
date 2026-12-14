@@ -250,6 +250,63 @@ function nichosProximos(nicho: string): string[] {
   return [];
 }
 
+/**
+ * Lojas já validadas no Radar quando a busca ao vivo volta vazia.
+ * Com iFood ou 99Food, filtra a plataforma e a URL do app, além de cidade e nicho.
+ */
+export async function leadsPorPlataforma(opts: {
+  userId: string;
+  nicho: string;
+  cidade: string;
+  pais: HunterPaisCode;
+  plataforma?: string;
+}): Promise<OportunidadeConcorrencia[]> {
+  const supabase = getSupabaseAdmin();
+  const marca = foldBusca(opts.plataforma || "");
+  let pedido = supabase
+    .from("lojas_globais")
+    .select("id, nome, url, plataforma, nicho, cidade, analise_ia, status, created_at")
+    .eq("status", "validada")
+    .order("created_at", { ascending: false })
+    .limit(400);
+  if (marca === "ifood") {
+    pedido = pedido.or("plataforma.ilike.%ifood%,url.ilike.%ifood.com%");
+  } else if (marca === "99food") {
+    pedido = pedido.or(
+      "plataforma.ilike.%99food%,url.ilike.%99food.com%,url.ilike.%99app.com%",
+    );
+  } else if (opts.plataforma?.trim()) {
+    pedido = pedido.ilike("plataforma", `%${opts.plataforma.trim()}%`);
+  }
+  const { data, error } = await pedido;
+  if (error || !data) return [];
+  const cidade = opts.cidade.trim();
+  const rows = (data as LojaGlobal[]).filter((loja) => {
+    const cidadeOk = !cidade || textoCombina(loja.cidade, cidade);
+    return cidadeOk && textoCombina(loja.nicho, opts.nicho);
+  });
+  if (rows.length === 0) return [];
+  const ids = rows.map((loja) => loja.id);
+  const seen = new Set<string>();
+  const { data: visto, error: vistoErr } = await supabase
+    .from("historico_afiliados")
+    .select("loja_id")
+    .eq("user_id", opts.userId)
+    .in("loja_id", ids);
+  if (!vistoErr) {
+    for (const row of visto || []) {
+      seen.add(String((row as { loja_id?: string }).loja_id || ""));
+    }
+  }
+  const novas = rows.filter((loja) => !seen.has(loja.id)).slice(0, 15);
+  if (novas.length === 0) return [];
+  await supabase.from("historico_afiliados").upsert(
+    novas.map((loja) => ({ user_id: opts.userId, loja_id: loja.id })),
+    { onConflict: "user_id,loja_id" },
+  );
+  return novas.map((loja) => lojaParaOportunidade(loja, opts.pais));
+}
+
 /** Até 15 lojas já validadas quando os espelhos do mapa não respondem. */
 export async function leadsRadarReserva(opts: {
   userId: string;

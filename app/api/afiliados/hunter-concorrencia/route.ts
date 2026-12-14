@@ -14,7 +14,7 @@ import {
   resolveHunterPais,
 } from "@/lib/saas/hunter-concorrencia";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
-import { leadsRadarReserva, publicarLojasHunter } from "@/lib/saas/lojas-globais";
+import { leadsPorPlataforma, publicarLojasHunter } from "@/lib/saas/lojas-globais";
 import { buscarConcorrentesOverpass, type EstabelecimentoOverpass } from "@/lib/saas/overpass-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
@@ -45,10 +45,39 @@ function nomeChave(nome: string): string {
     .replace(/[^a-z0-9]+/g, "");
 }
 
+const VAZIO_FILTRO =
+  "Nenhum estabelecimento encontrado neste filtro agora. Tente buscar sem restringir o nicho ou clique em Scan Rápido.";
+
+function aceitaPlataforma(
+  url: string,
+  plataforma: string,
+  alvo: { id: string; nome: string; hosts: readonly string[] } | undefined,
+): boolean {
+  if (!alvo) return true;
+  const endereco = url.toLowerCase();
+  const selo = plataforma
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (alvo.hosts.some((host) => endereco.includes(host))) return true;
+  if (alvo.id === "ifood" && (endereco.includes("ifood.com") || selo.includes("ifood"))) return true;
+  if (
+    alvo.id === "99food" &&
+    (endereco.includes("99food.com") || endereco.includes("99app.com") || selo.includes("99food"))
+  ) {
+    return true;
+  }
+  const nome = alvo.nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return Boolean(nome) && selo.includes(nome);
+}
+
 function unirCandidatos(
   delivery: LojaDelivery[],
   mapa: EstabelecimentoOverpass[],
-  alvo: { hosts: readonly string[] } | undefined,
+  alvo: { id: string; nome: string; hosts: readonly string[] } | undefined,
 ): Candidato[] {
   const saida: Candidato[] = [];
   const urls = new Set<string>();
@@ -75,7 +104,7 @@ function unirCandidatos(
     const url = canonicalStoreUrl(item.url);
     const nome = nomeChave(item.nome);
     if (!url || nome.length < 2) continue;
-    if (alvo && !alvo.hosts.some((host) => url.toLowerCase().includes(host))) continue;
+    if (!aceitaPlataforma(url, item.plataforma, alvo)) continue;
     if (urls.has(url) || nomes.has(nome)) continue;
     urls.add(url);
     nomes.add(nome);
@@ -144,7 +173,7 @@ export async function POST(request: Request) {
     const alvo = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
     const coletar = async (termo: string) => {
       const [apps, mapa] = await Promise.allSettled([
-        buscarLojasAppsDelivery(cidadeBusca, termo),
+        buscarLojasAppsDelivery(cidadeBusca, termo, alvo?.id),
         buscarConcorrentesOverpass({
           cidade: cidadeBusca,
           pais: paisMeta.region,
@@ -170,49 +199,45 @@ export async function POST(request: Request) {
         rodada = await coletar(amplo);
       }
     }
-    if (rodada.candidatos.length === 0 && rodada.mapaIndisponivel) {
-      const reserva = await leadsRadarReserva({
+    if (rodada.candidatos.length === 0) {
+      const reserva = await leadsPorPlataforma({
         userId: user.id,
         nicho,
+        cidade: cidadeBusca,
         pais: paisMeta.code,
+        plataforma: alvo?.id || "",
       });
-      const economiaReserva = reserva.lojas.reduce(
-        (total, item) => total + item.economiaEstimadaMes,
-        0,
-      );
-      return NextResponse.json({
-        ok: true,
-        source: "radar_global",
-        pais: paisMeta.code,
-        offset,
-        admin,
-        radarSalvo: 0,
-        oportunidades: reserva.lojas,
-        results: reserva.lojas,
-        leads: reserva.lojas,
-        kpis: {
-          lojasEncontradas: reserva.lojas.length,
-          economiaTotalMes: economiaReserva,
-          ticketMedioEconomia: reserva.lojas.length
-            ? Math.round(economiaReserva / reserva.lojas.length)
-            : 0,
-          plataformas: new Set(reserva.lojas.map((item) => item.concorrenteNome)).size,
+      if (reserva.length > 0) {
+        const economiaReserva = reserva.reduce(
+          (total, item) => total + item.economiaEstimadaMes,
+          0,
+        );
+        return NextResponse.json({
+          ok: true,
+          source: "radar_global",
           pais: paisMeta.code,
-          paisLabel: paisMeta.label,
-        },
-        diagnostico: reserva.aviso,
-      });
+          offset,
+          admin,
+          radarSalvo: 0,
+          oportunidades: reserva,
+          results: reserva,
+          leads: reserva,
+          kpis: {
+            lojasEncontradas: reserva.length,
+            economiaTotalMes: economiaReserva,
+            ticketMedioEconomia: reserva.length
+              ? Math.round(economiaReserva / reserva.length)
+              : 0,
+            plataformas: new Set(reserva.map((item) => item.concorrenteNome)).size,
+            pais: paisMeta.code,
+            paisLabel: paisMeta.label,
+          },
+          diagnostico: null,
+        });
+      }
+      return NextResponse.json({ error: VAZIO_FILTRO }, { status: 404 });
     }
     const filtrados = rodada.candidatos;
-    if (filtrados.length === 0) {
-      return NextResponse.json(
-        {
-          error:
-            "Não encontrei estabelecimentos com site ou Instagram nessa cidade. Tente outro nicho ou outra cidade.",
-        },
-        { status: 404 },
-      );
-    }
 
     const loaded = await loadAffiliateGeminiKey(user.id);
     const frases = loaded.ok && Date.now() - inicio < 6500
