@@ -50,7 +50,9 @@ type Props = {
 };
 
 function looksLikeVideoUrl(url: string): boolean {
-  return /\.(mp4|webm|mov)(\?|#|$)/i.test(url);
+  return (
+    /\.(mp4|webm|mov)(\?|#|$)/i.test(url) || url.startsWith("data:video/")
+  );
 }
 
 function looksLikeGifUrl(url: string): boolean {

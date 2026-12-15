@@ -121,12 +121,15 @@ export function PersonalizarVisual({
       conteudo?: ConteudoSite;
       nomeEmpresa?: string;
       catalogoFotos?: Array<File | null>;
+      /** null clears a pending file so a gallery URL is not overwritten. */
+      backgroundFile?: File | null;
     },
   ): Promise<SiteRecord | null> {
     const payload = opts?.conteudo ?? content;
     const fotos = opts?.catalogoFotos || [];
     const hasFotos = fotos.some((file) => file instanceof File);
-    const pendingBackground = backgroundFile;
+    const pendingBackground =
+      opts && "backgroundFile" in opts ? opts.backgroundFile : backgroundFile;
     setSaving(true);
     setError(null);
     try {
@@ -173,6 +176,9 @@ export function PersonalizarVisual({
       if (pendingBackground) setBackgroundFile(null);
       setDirty(false);
       setSavedAt(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+      if (opts?.backgroundFile !== undefined || pendingBackground) {
+        setFundoNotice("✅ Fundo 4K salvo e fixado na vitrine!");
+      }
       if (!opts?.silent) {
         /* toast via savedAt badge */
       }
@@ -274,6 +280,7 @@ export function PersonalizarVisual({
   // Autosave when dirty
   useEffect(() => {
     if (!dirty || !open || saving) return;
+    if (String(content.background_url || "").startsWith("blob:")) return;
     if (autosaveTimer.current) window.clearTimeout(autosaveTimer.current);
     autosaveTimer.current = window.setTimeout(() => {
       void persist({ silent: true });
@@ -442,6 +449,7 @@ export function PersonalizarVisual({
   }
 
   const [backgroundFile, setBackgroundFile] = useState<File | null>(null);
+  const [fundoNotice, setFundoNotice] = useState<string | null>(null);
   const [localDrafts, setLocalDrafts] = useState<ManualCatalogDraft[]>([]);
   const [localCats, setLocalCats] = useState<string[]>([]);
 
@@ -450,35 +458,61 @@ export function PersonalizarVisual({
       typeof themeOrId === "string"
         ? getBackgroundTheme(themeOrId)
         : themeOrId;
-    setBackgroundFile(null);
-    markDirty({
+    const url =
+      theme.kind === "video"
+        ? theme.videoUrl || ""
+        : theme.kind === "photo"
+          ? theme.imageUrl || ""
+          : "";
+    const motion = theme.kind === "video" && Boolean(url);
+    const next: ConteudoSite = {
+      ...content,
       background_theme: theme.id,
-      background_url:
-        theme.kind === "video"
-          ? theme.videoUrl || ""
-          : theme.kind === "photo"
-            ? theme.imageUrl || ""
-            : "",
+      background_url: url,
+      background_video_url: motion ? url : "",
+      background_type: motion ? "video" : url ? "photo" : "",
       corFundo: theme.wash,
-    });
+    };
+    setBackgroundFile(null);
+    setFundoNotice(null);
+    onChange(next);
+    setDirty(true);
+    setSavedAt(null);
+    void persist({ conteudo: next, backgroundFile: null, silent: true });
   }
 
   function applyCustomBackground(file: File, objectUrl: string) {
-    setBackgroundFile(file);
-    markDirty({
+    const next: ConteudoSite = {
+      ...content,
       background_theme: "custom_upload",
       background_url: objectUrl,
-    });
+      background_video_url: "",
+      background_type: "photo",
+    };
+    setBackgroundFile(file);
+    setFundoNotice(null);
+    onChange(next);
+    setDirty(true);
+    setSavedAt(null);
+    void persist({ conteudo: next, backgroundFile: file, silent: true });
   }
 
   function applyCustomGif(file: File, objectUrl: string) {
     const isVideo =
       file.type.startsWith("video/") || /\.mp4$/i.test(file.name);
-    setBackgroundFile(file);
-    markDirty({
+    const next: ConteudoSite = {
+      ...content,
       background_theme: isVideo ? "custom_gif_video" : "custom_gif",
       background_url: objectUrl,
-    });
+      background_video_url: "",
+      background_type: isVideo || /\.gif$/i.test(file.name) ? "video" : "photo",
+    };
+    setBackgroundFile(file);
+    setFundoNotice(null);
+    onChange(next);
+    setDirty(true);
+    setSavedAt(null);
+    void persist({ conteudo: next, backgroundFile: file, silent: true });
   }
 
   function catalogToDrafts(catalog: CatalogoProduto[]): ManualCatalogDraft[] {
@@ -807,6 +841,11 @@ export function PersonalizarVisual({
                     onUploadBackground={applyCustomBackground}
                     onUploadGif={applyCustomGif}
                   />
+                  {fundoNotice ? (
+                    <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-900">
+                      {fundoNotice}
+                    </p>
+                  ) : null}
 
                   <ConversionPalettes
                     selected={content.paletaPreset}

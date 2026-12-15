@@ -414,12 +414,28 @@ function chosenMotionUrl(
     .trim()
     .toLowerCase();
   const motion = (url: string) =>
-    /\.(mp4|webm|mov|gif)(\?|#|$)/i.test(url) ||
-    url.startsWith("blob:") ||
-    url.startsWith("data:");
-  if (motion(background)) return background;
-  if (motion(explicit)) {
-    if (type === "photo" && background && !motion(background)) return "";
+    /\.(mp4|webm|mov|gif)(\?|#|$)/i.test(url) || url.startsWith("data:video/");
+  if (background.startsWith("blob:")) {
+    /* drop ephemeral preview */
+  } else if (motion(background)) {
+    return background;
+  } else if (
+    background &&
+    !background.startsWith("blob:") &&
+    background !== explicit
+  ) {
+    return "";
+  }
+  if (explicit.startsWith("blob:")) return "";
+  if (motion(explicit) || explicit.startsWith("data:")) {
+    if (
+      type === "photo" &&
+      background &&
+      !background.startsWith("blob:") &&
+      !motion(background)
+    ) {
+      return "";
+    }
     return explicit;
   }
   const stored =

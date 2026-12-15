@@ -52,8 +52,7 @@ import {
   resolvePreviaDemoMedia,
 } from "@/lib/saas/previa-demo-media";
 import {
-  looksLikeGifUrl,
-  looksLikeVideoUrl,
+  resolveCreateBackground,
   stampStoreMedia,
   storeMediaColumns,
 } from "@/lib/saas/store-media";
@@ -423,6 +422,30 @@ export async function POST(request: Request) {
       }
     }
 
+    let uploadedBackgroundUrl = "";
+    const backgroundFile = form.get("background");
+    if (backgroundFile instanceof File && backgroundFile.size > 0) {
+      const ext =
+        backgroundFile.name.split(".").pop()?.toLowerCase() || "jpg";
+      const buffer = Buffer.from(await backgroundFile.arrayBuffer());
+      const isVideo =
+        backgroundFile.type.startsWith("video/") ||
+        /\.(mp4|webm|mov)$/i.test(backgroundFile.name);
+      const resolved = await resolveImageUrl({
+        supabase,
+        buffer,
+        contentType:
+          backgroundFile.type || (isVideo ? "video/mp4" : "image/jpeg"),
+        path: buildOwnerStoragePath({
+          ownerId: ownerIdEarly,
+          siteId: siteKeyEarly,
+          filename: `background-${Date.now()}.${ext}`,
+        }),
+        storageEnabled,
+      });
+      uploadedBackgroundUrl = resolved.url;
+    }
+
     let conteudo;
     try {
       conteudo = await generateSiteContent({
@@ -692,14 +715,6 @@ export async function POST(request: Request) {
       const formBgUrl = String(
         form.get("background_url") || form.get("backgroundUrl") || "",
       ).trim();
-      const resolvedBgTheme =
-        formBgTheme ||
-        String(conteudo.background_theme || "").trim() ||
-        demoMedia.backgroundTheme;
-      const resolvedBgUrl =
-        (formBgUrl && !formBgUrl.startsWith("blob:") ? formBgUrl : "") ||
-        String(conteudo.background_url || "").trim() ||
-        demoMedia.backgroundMotionUrl;
       const studioCreate = String(form.get("studio") || "") === "1";
       const formVideo = String(form.get("background_video_url") || "").trim();
       const nicheForMotion = nichoKey || nichoHint || "hamburgueria";
@@ -707,16 +722,18 @@ export async function POST(request: Request) {
       const official = picked.background_video_url
         ? picked
         : officialNicheLiveBackground("hamburgueria");
-      const formMotion =
-        (looksLikeVideoUrl(formVideo) || looksLikeGifUrl(formVideo)
-          ? formVideo
-          : "") ||
-        (looksLikeVideoUrl(resolvedBgUrl) || looksLikeGifUrl(resolvedBgUrl)
-          ? resolvedBgUrl
-          : "");
-      const motionUrl = studioCreate
-        ? formMotion || official.background_video_url
-        : formMotion;
+      const createdBg = resolveCreateBackground({
+        uploadedUrl: uploadedBackgroundUrl,
+        formUrl: formBgUrl,
+        formVideo,
+        contentUrl: String(conteudo.background_url || "").trim(),
+        studio: studioCreate,
+        officialVideo: official.background_video_url,
+        demoMotion: demoMedia.backgroundMotionUrl,
+        formTheme: formBgTheme || String(conteudo.background_theme || "").trim(),
+        demoTheme: demoMedia.backgroundTheme,
+        officialTheme: official.themeId,
+      });
       const poster =
         official.posterUrl || demoMedia.backgroundPosterUrl || demoMedia.still4kUrl;
       const banner =
@@ -726,15 +743,10 @@ export async function POST(request: Request) {
         ...conteudo,
         nicho: nichoKey || conteudo.nicho || "hamburgueria",
         tipoSite: "completo" as const,
-        background_theme: studioCreate
-          ? official.themeId || resolvedBgTheme
-          : resolvedBgTheme,
-        background_url: studioCreate ? motionUrl : resolvedBgUrl,
-        background_video_url: motionUrl,
-        background_type: (motionUrl ? "video" : resolvedBgUrl ? "photo" : "") as
-          | ""
-          | "video"
-          | "photo",
+        background_theme: createdBg.background_theme,
+        background_url: createdBg.background_url,
+        background_video_url: createdBg.background_video_url,
+        background_type: createdBg.background_type,
         background_poster_url: poster,
         poster_url: poster,
         banner_url: banner,

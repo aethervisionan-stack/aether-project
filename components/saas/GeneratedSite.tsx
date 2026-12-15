@@ -103,13 +103,17 @@ export function GeneratedSite({
         {/* Same motion / photo plate as landing /demo and /previa */}
         <StorePageBackground
           themeId={content.background_theme}
-          backgroundUrl={
-            savedMotion.video ||
-            content.background_url ||
-            (getBackgroundTheme(content.background_theme).kind === "video"
-              ? getBackgroundTheme(content.background_theme).videoUrl || ""
-              : "")
-          }
+          backgroundUrl={(() => {
+            const saved = String(content.background_url || "").trim();
+            const durable =
+              saved && !saved.startsWith("blob:") ? saved : "";
+            if (durable) return durable;
+            if (savedMotion.video && !savedMotion.video.startsWith("blob:")) {
+              return savedMotion.video;
+            }
+            const theme = getBackgroundTheme(content.background_theme);
+            return theme.kind === "video" ? theme.videoUrl || "" : "";
+          })()}
           posterUrl={savedMotion.poster || content.poster_url}
           accent={content.corPrimaria}
         />

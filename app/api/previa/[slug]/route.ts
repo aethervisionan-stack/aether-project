@@ -370,7 +370,20 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       ).trim();
       conteudoPartial = {
         ...conteudoPartial,
-        background_url: prevBg,
+        background_url: prevBg.startsWith("blob:") ? "" : prevBg,
+      };
+    }
+    if (
+      typeof conteudoPartial.background_video_url === "string" &&
+      conteudoPartial.background_video_url.startsWith("blob:")
+    ) {
+      const prevVideo = String(
+        (existing.conteudo_json as ConteudoSite | undefined)
+          ?.background_video_url || "",
+      ).trim();
+      conteudoPartial = {
+        ...conteudoPartial,
+        background_video_url: prevVideo.startsWith("blob:") ? "" : prevVideo,
       };
     }
 

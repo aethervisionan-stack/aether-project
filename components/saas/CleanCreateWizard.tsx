@@ -37,7 +37,7 @@ import {
   type CardapioImportado,
 } from "@/lib/saas/cardapio-importado";
 import { resolvePreviaDemoMedia } from "@/lib/saas/previa-demo-media";
-import { officialNicheLiveBackground } from "@/lib/store-backgrounds";
+import { uploadFundo4k } from "@/lib/saas/upload-fundo";
 import {
   formatCidadeUf,
   lookupViaCep,
@@ -179,6 +179,7 @@ export function CleanCreateWizard() {
   const [bannerPreview, setBannerPreview] = useState("");
   const logoRef = useRef<HTMLInputElement>(null);
   const bannerRef = useRef<HTMLInputElement>(null);
+  const backgroundFileRef = useRef<File | null>(null);
   const hydrated = useRef(false);
 
   const pack = useMemo(
@@ -206,7 +207,15 @@ export function CleanCreateWizard() {
     setDraft((prev) => {
       const next = { ...prev, ...partial };
       try {
-        sessionStorage.setItem(DRAFT_KEY, JSON.stringify(next));
+        const stored = { ...next };
+        if (String(stored.backgroundUrl || "").startsWith("blob:")) {
+          stored.backgroundUrl = String(prev.backgroundUrl || "").startsWith(
+            "blob:",
+          )
+            ? ""
+            : prev.backgroundUrl;
+        }
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify(stored));
       } catch {
         /* ignore */
       }
@@ -504,25 +513,23 @@ export function CleanCreateWizard() {
         (bgTheme.kind === "photo" ? bgTheme.imageUrl || "" : "") ||
         media.backgroundMotionUrl ||
         "";
-      if (studio) {
-        const official = officialNicheLiveBackground(nicho);
-        const motion =
-          official.background_video_url || media.backgroundMotionUrl || "";
-        form.set(
-          "background_theme",
-          official.themeId || media.backgroundTheme || bgThemeId,
-        );
-        form.set("background_url", motion);
-        form.set("background_video_url", motion);
-        form.set("background_type", motion ? "video" : "");
-        form.set(
-          "background_poster_url",
-          official.posterUrl || media.backgroundPosterUrl || "",
-        );
-        form.set("studio", "1");
-      } else {
-        form.set("background_theme", bgThemeId);
-        form.set("background_url", bgUrl);
+      const chosenBg = bgUrl.startsWith("blob:") ? "" : bgUrl;
+      const chosenMotion =
+        /\.(mp4|webm|mov|gif)(\?|#|$)/i.test(chosenBg) ||
+        chosenBg.startsWith("data:video/");
+      form.set("background_theme", bgThemeId);
+      if (chosenBg) {
+        form.set("background_url", chosenBg);
+        form.set("background_video_url", chosenMotion ? chosenBg : "");
+        form.set("background_type", chosenMotion ? "video" : "photo");
+      }
+      form.set(
+        "background_poster_url",
+        media.backgroundPosterUrl || "",
+      );
+      if (studio) form.set("studio", "1");
+      if (backgroundFileRef.current && !chosenBg) {
+        form.set("background", backgroundFileRef.current);
       }
       if (ref) form.set("afiliado_ref", ref);
       if (hasPartner) {
@@ -1112,6 +1119,7 @@ export function CleanCreateWizard() {
                   }
                   dense
                   onSelectTheme={(theme) => {
+                    backgroundFileRef.current = null;
                     const nextUrl =
                       theme.kind === "video" && theme.videoUrl
                         ? theme.videoUrl
@@ -1124,13 +1132,29 @@ export function CleanCreateWizard() {
                     });
                   }}
                   onUploadBackground={(file, objectUrl) => {
-                    void file;
+                    backgroundFileRef.current = file;
                     patch({
                       backgroundTheme: "custom_upload",
                       backgroundUrl: objectUrl,
                     });
+                    void uploadFundo4k(file)
+                      .then((saved) => {
+                        backgroundFileRef.current = null;
+                        patch({
+                          backgroundTheme: saved.background_theme,
+                          backgroundUrl: saved.url,
+                        });
+                      })
+                      .catch((err: unknown) => {
+                        setError(
+                          err instanceof Error
+                            ? err.message
+                            : "Não foi possível guardar o fundo 4K.",
+                        );
+                      });
                   }}
                   onUploadGif={(file, objectUrl) => {
+                    backgroundFileRef.current = file;
                     const isVideo =
                       file.type.startsWith("video/") ||
                       /\.mp4$/i.test(file.name);
@@ -1140,6 +1164,21 @@ export function CleanCreateWizard() {
                         : "custom_gif",
                       backgroundUrl: objectUrl,
                     });
+                    void uploadFundo4k(file)
+                      .then((saved) => {
+                        backgroundFileRef.current = null;
+                        patch({
+                          backgroundTheme: saved.background_theme,
+                          backgroundUrl: saved.url,
+                        });
+                      })
+                      .catch((err: unknown) => {
+                        setError(
+                          err instanceof Error
+                            ? err.message
+                            : "Não foi possível guardar o fundo 4K.",
+                        );
+                      });
                   }}
                 />
               </div>

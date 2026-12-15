@@ -55,12 +55,27 @@ function isLivePreviewUrl(url: string): boolean {
 }
 
 function isMotionUrl(url: string): boolean {
-  return looksLikeVideoUrl(url) || looksLikeGifUrl(url);
+  return (
+    looksLikeVideoUrl(url) ||
+    looksLikeGifUrl(url) ||
+    url.startsWith("data:video/")
+  );
+}
+
+/** Public https URL or optimized data URL. Browser blob: URLs never survive reload. */
+export function durableMediaUrl(raw: unknown): string {
+  const url = String(raw || "").trim();
+  if (!url || url.startsWith("blob:")) return "";
+  return url;
+}
+
+function isDurableStill(url: string): boolean {
+  return Boolean(url) && !url.startsWith("blob:") && !isMotionUrl(url);
 }
 
 /**
- * The URL on background_url is the latest pick. A new video/GIF/blob replaces
- * the stored loop. A different still clears it. An empty background keeps it.
+ * The URL on background_url is the latest pick. A new video/GIF replaces the
+ * stored loop. A different still clears it. An empty background keeps it.
  */
 export function resolveChosenMotion(input: {
   backgroundUrl?: string | null;
@@ -71,17 +86,18 @@ export function resolveChosenMotion(input: {
   const background = displayUrl(input.backgroundUrl);
   const explicit = displayUrl(input.videoUrl) || displayUrl(input.configVideoUrl);
   const type = String(input.backgroundType || "").trim().toLowerCase();
-  if (isLivePreviewUrl(background) || isMotionUrl(background)) return background;
+  if (background.startsWith("blob:")) {
+    /* ephemeral preview — fall through to a durable loop */
+  } else if (isMotionUrl(background) || background.startsWith("data:video/")) {
+    return background;
+  } else if (isDurableStill(background) && background !== explicit) {
+    return "";
+  }
+  if (explicit.startsWith("blob:")) {
+    return "";
+  }
   if (isLivePreviewUrl(explicit) || isMotionUrl(explicit)) {
-    // A photo plate is a still on purpose. A poster next to a saved loop is not.
-    if (
-      type === "photo" &&
-      background &&
-      !isMotionUrl(background) &&
-      !isLivePreviewUrl(background)
-    ) {
-      return "";
-    }
+    if (type === "photo" && isDurableStill(background)) return "";
     return explicit;
   }
   const stored = cleanUrl(explicit);
@@ -123,8 +139,11 @@ export function stampStoreMedia(
     configVideoUrl: raw?.config?.background_video_url,
     backgroundType: raw?.background_type || raw?.config?.background_type,
   });
-  const video = cleanUrl(chosen) || (fill ? cleanUrl(media?.backgroundMotionUrl) : "");
-  const background = cleanUrl(raw?.background_url);
+  const background = durableMediaUrl(raw?.background_url);
+  const explicitStill = isDurableStill(background);
+  const video =
+    durableMediaUrl(chosen) ||
+    (fill && !explicitStill ? cleanUrl(media?.backgroundMotionUrl) : "");
   const poster = firstUrl(
     raw?.background_poster_url,
     raw?.poster_url,
@@ -236,5 +255,50 @@ export function readSavedMotion(
     video,
     poster,
     banner: readSavedBanner(content, site),
+  };
+}
+
+/**
+ * Creation payload: the URL the lojista just picked wins over the niche
+ * default. Studio mode only fills the official loop when nothing durable
+ * was sent. blob: previews are ignored so they cannot null out the column.
+ */
+export function resolveCreateBackground(input: {
+  uploadedUrl?: string | null;
+  formUrl?: string | null;
+  formVideo?: string | null;
+  contentUrl?: string | null;
+  studio?: boolean;
+  officialVideo?: string | null;
+  demoMotion?: string | null;
+  formTheme?: string | null;
+  demoTheme?: string | null;
+  officialTheme?: string | null;
+}): {
+  background_url: string;
+  background_video_url: string;
+  background_type: "" | "video" | "photo";
+  background_theme: string;
+} {
+  const uploaded = durableMediaUrl(input.uploadedUrl);
+  const formUrl = durableMediaUrl(input.formUrl);
+  const formVideo = durableMediaUrl(input.formVideo);
+  const contentUrl = durableMediaUrl(input.contentUrl);
+  const chosen = uploaded || formUrl || formVideo || contentUrl;
+  const official = durableMediaUrl(input.officialVideo);
+  const demo = durableMediaUrl(input.demoMotion);
+  const url = chosen || (input.studio ? official || demo : demo);
+  const motion = Boolean(url) && isMotionUrl(url);
+  const theme =
+    String(input.formTheme || "").trim() ||
+    (input.studio && !chosen
+      ? String(input.officialTheme || "").trim()
+      : "") ||
+    String(input.demoTheme || "").trim();
+  return {
+    background_url: url,
+    background_video_url: motion ? url : "",
+    background_type: motion ? "video" : url ? "photo" : "",
+    background_theme: theme,
   };
 }

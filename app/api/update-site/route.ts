@@ -239,6 +239,19 @@ export async function POST(request: Request) {
       if (body.dominio?.trim()) dominio = body.dominio.trim();
     }
 
+    if (
+      typeof conteudoPartial.background_url === "string" &&
+      conteudoPartial.background_url.startsWith("blob:")
+    ) {
+      delete conteudoPartial.background_url;
+    }
+    if (
+      typeof conteudoPartial.background_video_url === "string" &&
+      conteudoPartial.background_video_url.startsWith("blob:")
+    ) {
+      delete conteudoPartial.background_video_url;
+    }
+
     if (!id) {
       return NextResponse.json(
         { error: "Identificador do site ausente. Recarregue a prévia." },

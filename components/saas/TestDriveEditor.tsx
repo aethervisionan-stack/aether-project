@@ -69,6 +69,7 @@ import {
   readSavedMotion,
   stampStoreMedia,
 } from "@/lib/saas/store-media";
+import { uploadFundo4k } from "@/lib/saas/upload-fundo";
 import {
   withContentDefaults,
   type ConteudoSite,
@@ -469,7 +470,7 @@ export function TestDriveEditor({
         content: saved,
       });
       onSaved(data.site);
-      setToast("✓ Fundo 4K fixado na loja");
+      setToast("✅ Fundo 4K salvo e fixado na vitrine!");
     } catch (err) {
       if (seq !== motionSaveSeq.current) return;
       setError(
@@ -1988,6 +1989,9 @@ export function DemoLiveStudio({
   const [publishError, setPublishError] = useState<string | null>(null);
   const bannerRef = useRef<HTMLInputElement>(null);
   const logoRef = useRef<HTMLInputElement>(null);
+  const backgroundFileRef = useRef<File | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const monthlyReais = Math.round(PRECO_MENSAL_CENTAVOS / 100);
   const bannerSuggestions = useMemo(() => {
     const pack = getNichePhotoPack(nicho);
@@ -2057,16 +2061,47 @@ export function DemoLiveStudio({
   if (!open) return null;
 
   function patch(partial: Partial<DemoStudioState>) {
-    const next = { ...state, ...partial };
+    const current = stateRef.current;
+    const next = { ...current, ...partial };
     onChange(next);
+    stateRef.current = next;
     try {
+      const stored = { ...next };
+      if (String(stored.backgroundUrl || "").startsWith("blob:")) {
+        stored.backgroundUrl = String(current.backgroundUrl || "").startsWith(
+          "blob:",
+        )
+          ? ""
+          : current.backgroundUrl;
+      }
       localStorage.setItem(
         `${DEMO_STORAGE_KEY}:${nicho}`,
-        JSON.stringify(next),
+        JSON.stringify(stored),
       );
     } catch {
       /* ignore quota */
     }
+  }
+
+  function rememberUploadedBackground(file: File, previewUrl: string, themeId: string) {
+    backgroundFileRef.current = file;
+    patch({ backgroundTheme: themeId, backgroundUrl: previewUrl });
+    void uploadFundo4k(file)
+      .then((saved) => {
+        backgroundFileRef.current = null;
+        patch({
+          backgroundTheme: saved.background_theme || themeId,
+          backgroundUrl: saved.url,
+        });
+        setPublishError(null);
+      })
+      .catch((err: unknown) => {
+        setPublishError(
+          err instanceof Error
+            ? err.message
+            : "Não foi possível guardar o fundo 4K.",
+        );
+      });
   }
 
   function applyImportedMenu(
@@ -2259,6 +2294,20 @@ export function DemoLiveStudio({
       const banner = String(state.bannerPreview || "").trim();
       if (banner && !banner.startsWith("blob:")) {
         form.set("hero_photo_url", banner);
+      }
+      const bg = String(state.backgroundUrl || "").trim();
+      const bgTheme = String(state.backgroundTheme || "").trim();
+      const bgMotion =
+        looksLikeVideoUrl(bg) ||
+        looksLikeGifUrl(bg) ||
+        bg.startsWith("data:video/");
+      if (bgTheme) form.set("background_theme", bgTheme);
+      if (bg && !bg.startsWith("blob:")) {
+        form.set("background_url", bg);
+        form.set("background_video_url", bgMotion ? bg : "");
+        form.set("background_type", bgMotion ? "video" : "photo");
+      } else if (backgroundFileRef.current) {
+        form.set("background", backgroundFileRef.current);
       }
 
       const genRes = await fetch("/api/generate-site", {
@@ -2742,7 +2791,8 @@ export function DemoLiveStudio({
               dense
               activeThemeId={state.backgroundTheme}
               activeBackgroundUrl={state.backgroundUrl}
-              onSelectTheme={(theme) =>
+              onSelectTheme={(theme) => {
+                backgroundFileRef.current = null;
                 patch({
                   backgroundTheme: theme.id,
                   backgroundUrl:
@@ -2751,25 +2801,20 @@ export function DemoLiveStudio({
                       : theme.kind === "photo"
                         ? theme.imageUrl || ""
                         : "",
-                })
-              }
-              onUploadBackground={(file, objectUrl) => {
-                void file;
-                patch({
-                  backgroundTheme: "custom_upload",
-                  backgroundUrl: objectUrl,
                 });
+              }}
+              onUploadBackground={(file, objectUrl) => {
+                rememberUploadedBackground(file, objectUrl, "custom_upload");
               }}
               onUploadGif={(file, objectUrl) => {
                 const isVideo =
                   file.type.startsWith("video/") ||
                   /\.mp4$/i.test(file.name);
-                patch({
-                  backgroundTheme: isVideo
-                    ? "custom_gif_video"
-                    : "custom_gif",
-                  backgroundUrl: objectUrl,
-                });
+                rememberUploadedBackground(
+                  file,
+                  objectUrl,
+                  isVideo ? "custom_gif_video" : "custom_gif",
+                );
               }}
             />
           ) : null}
