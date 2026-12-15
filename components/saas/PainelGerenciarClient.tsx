@@ -36,6 +36,7 @@ import {
   ManualBoasVindasModal,
 } from "@/components/painel/ManualBoasVindas";
 import { RecompraVipTab } from "@/components/painel/RecompraVipTab";
+import { WhatsappIaTab } from "@/components/painel/WhatsappIaTab";
 import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
@@ -104,6 +105,7 @@ type PainelDashTab =
   | "operacao"
   | "desempenho"
   | "recompra"
+  | "whatsapp"
   | "edicao"
   | "migracao"
   | "logistica"
@@ -119,6 +121,7 @@ const PAINEL_TABS: {
   { id: "operacao", label: "🔔 Ao Vivo", short: "Ao Vivo" },
   { id: "desempenho", label: "📅 Métricas", short: "Métricas" },
   { id: "recompra", label: "🔁 Recompra VIP", short: "🔁 VIP" },
+  { id: "whatsapp", label: "🤖 WhatsApp IA", short: "🤖 IA" },
   { id: "edicao", label: "🎨 Edição do Site", short: "Edição" },
   { id: "migracao", label: "🚀 Plano Migração", short: "Migração" },
   { id: "logistica", label: "🚚 Logística & Pagamentos", short: "Logística" },
@@ -1873,6 +1876,10 @@ export function PainelGerenciarClient() {
           </div>
         ) : null}
 
+        {dashTab === "whatsapp" && site ? (
+          <WhatsappIaTab siteId={site.id} storeName={site.nome_empresa} />
+        ) : null}
+
         {dashTab === "recompra" && site ? (
           <RecompraVipTab
             siteId={site.id}
@@ -2131,7 +2138,7 @@ export function PainelGerenciarClient() {
                   key={t.id}
                   type="button"
                   onClick={() => setDashTab(t.id)}
-                  className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold leading-tight ${
+                  className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[10px] font-semibold leading-tight min-[380px]:text-[11px] ${
                     active ? "bg-zinc-950 text-white" : "text-zinc-950"
                   }`}
                 >
