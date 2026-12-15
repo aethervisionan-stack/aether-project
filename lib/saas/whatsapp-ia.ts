@@ -288,6 +288,42 @@ export async function loadConexaoPublica(
   return conexaoPublica((data || null) as Partial<ConexaoRow> | null, link);
 }
 
+export async function loadCredencialWhatsapp(
+  siteId: string,
+): Promise<
+  | { phoneNumberId: string; wabaId: string; token: string }
+  | { error: string; status: number }
+> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("loja_whatsapp_conexoes")
+    .select("phone_number_id, waba_id, access_token")
+    .eq("site_id", siteId)
+    .maybeSingle();
+  if (error) {
+    if (missingTable(error.message)) {
+      return {
+        error: "A conexão do WhatsApp ainda está sendo preparada.",
+        status: 503,
+      };
+    }
+    return { error: "Não foi possível ler a conexão.", status: 500 };
+  }
+  const row = (data || null) as {
+    phone_number_id?: string;
+    waba_id?: string;
+    access_token?: string;
+  } | null;
+  if (!row?.access_token) {
+    return { error: "Conecte o WhatsApp da loja antes de continuar.", status: 400 };
+  }
+  return {
+    phoneNumberId: String(row.phone_number_id || ""),
+    wabaId: String(row.waba_id || ""),
+    token: String(row.access_token),
+  };
+}
+
 async function graphJson(
   path: string,
   token: string | null,

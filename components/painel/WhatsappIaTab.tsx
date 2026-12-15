@@ -54,6 +54,23 @@ const PONTOS = [
   "3. Você continua usando seu WhatsApp Business normalmente no celular.",
 ];
 
+type Modelo = {
+  id: string;
+  name: string;
+  status: string;
+  language: string;
+};
+
+function sanitizarNomeModelo(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+/, "")
+    .slice(0, 512);
+}
+
 function formatQuando(iso: string): string {
   const time = Date.parse(iso);
   if (!Number.isFinite(time)) return "";
@@ -97,6 +114,19 @@ export function WhatsappIaTab({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [destino, setDestino] = useState("");
+  const [mensagem, setMensagem] = useState(
+    "Olá! Seu pedido na Loja Teste 001 foi confirmado e já está em preparo.",
+  );
+  const [enviando, setEnviando] = useState(false);
+  const [envio, setEnvio] = useState("");
+  const [nomeModelo, setNomeModelo] = useState("pedido_confirmado_myn");
+  const [textoModelo, setTextoModelo] = useState(
+    "Olá! Recebemos seu pedido na nossa vitrine digital. Em breve sai para entrega!",
+  );
+  const [criando, setCriando] = useState(false);
+  const [modeloAviso, setModeloAviso] = useState("");
+  const [modelos, setModelos] = useState<Modelo[]>([]);
   const signupRef = useRef<SignupInfo | null>(null);
 
   const load = useCallback(async () => {
@@ -113,6 +143,22 @@ export function WhatsappIaTab({
       return;
     }
     setConexao(json.conexao || null);
+  }, [siteId]);
+
+  const loadModelos = useCallback(async () => {
+    const response = await fetch(
+      `/api/whatsapp/criar-modelo?siteId=${encodeURIComponent(siteId)}`,
+      { cache: "no-store" },
+    );
+    const json = (await response.json().catch(() => ({}))) as {
+      modelos?: Modelo[];
+      error?: string;
+    };
+    if (!response.ok) {
+      setModeloAviso(json.error || "Não foi possível listar os modelos.");
+      return;
+    }
+    setModelos(json.modelos || []);
   }, [siteId]);
 
   useEffect(() => {
@@ -132,6 +178,11 @@ export function WhatsappIaTab({
     }, 15000);
     return () => window.clearInterval(timer);
   }, [conexao?.conectado, load]);
+
+  useEffect(() => {
+    if (!conexao?.conectado) return;
+    void loadModelos();
+  }, [conexao?.conectado, loadModelos]);
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
@@ -265,6 +316,63 @@ export function WhatsappIaTab({
     }
   }
 
+  async function enviarMensagem() {
+    setEnviando(true);
+    setEnvio("");
+    try {
+      const response = await fetch("/api/whatsapp/enviar-teste", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ siteId, to: destino, body: mensagem }),
+      });
+      const json = (await response.json().catch(() => ({}))) as {
+        id?: string;
+        status?: string;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(json.error || "A Meta não enviou a mensagem.");
+      setEnvio(
+        json.id
+          ? `Mensagem enviada. Status: ${json.status || "sent"}. ID: ${json.id}`
+          : `Mensagem enviada. Status: ${json.status || "sent"}.`,
+      );
+    } catch (err) {
+      setEnvio(err instanceof Error ? err.message : "Não foi possível enviar a mensagem.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function criarModelo() {
+    setCriando(true);
+    setModeloAviso("");
+    try {
+      const response = await fetch("/api/whatsapp/criar-modelo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId,
+          name: sanitizarNomeModelo(nomeModelo).replace(/_+$/g, ""),
+          text: textoModelo,
+        }),
+      });
+      const json = (await response.json().catch(() => ({}))) as {
+        id?: string;
+        status?: string;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(json.error || "A Meta não criou o modelo.");
+      setModeloAviso(
+        `Modelo criado. Status: ${json.status || "PENDING"}${json.id ? `. ID: ${json.id}` : ""}.`,
+      );
+      await loadModelos();
+    } catch (err) {
+      setModeloAviso(err instanceof Error ? err.message : "Não foi possível criar o modelo.");
+    } finally {
+      setCriando(false);
+    }
+  }
+
   async function salvar(patch: { ativo?: boolean; tom?: Tom }) {
     setBusy(true);
     setNotice("");
@@ -386,6 +494,101 @@ export function WhatsappIaTab({
           <p className="mt-3 text-[13px] leading-relaxed text-zinc-700">{notice}</p>
         ) : null}
       </div>
+
+      {conexao?.conectado ? (
+        <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
+          <h3 className="text-[15px] font-semibold text-zinc-950">
+            📤 Enviar Mensagem pelo Painel (API Oficial)
+          </h3>
+          <label className="mt-3 block text-[12px] font-medium text-zinc-500">
+            Número de destino
+            <input
+              value={destino}
+              onChange={(event) => setDestino(event.target.value)}
+              inputMode="numeric"
+              placeholder="5514998062317"
+              className="mt-1 w-full rounded-2xl border border-zinc-200 px-3 py-3 text-[14px] text-zinc-950 outline-none"
+            />
+          </label>
+          <label className="mt-3 block text-[12px] font-medium text-zinc-500">
+            Mensagem
+            <textarea
+              value={mensagem}
+              onChange={(event) => setMensagem(event.target.value)}
+              rows={3}
+              className="mt-1 w-full rounded-2xl border border-zinc-200 px-3 py-3 text-[14px] text-zinc-950 outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={enviando}
+            onClick={() => void enviarMensagem()}
+            className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 text-[15px] font-semibold text-white disabled:opacity-60"
+          >
+            {enviando ? "Enviando…" : "Enviar Mensagem Agora"}
+          </button>
+          {envio ? (
+            <p className="mt-3 break-all rounded-2xl bg-emerald-50 px-3 py-3 text-[13px] leading-relaxed text-emerald-900">
+              {envio}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {conexao?.conectado ? (
+        <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
+          <h3 className="text-[15px] font-semibold text-zinc-950">
+            📋 Gerenciar & Criar Modelos de Mensagem (Templates)
+          </h3>
+          <label className="mt-3 block text-[12px] font-medium text-zinc-500">
+            Nome do modelo
+            <input
+              value={nomeModelo}
+              onChange={(event) => setNomeModelo(sanitizarNomeModelo(event.target.value))}
+              className="mt-1 w-full rounded-2xl border border-zinc-200 px-3 py-3 text-[14px] text-zinc-950 outline-none"
+            />
+          </label>
+          <label className="mt-3 block text-[12px] font-medium text-zinc-500">
+            Texto do modelo
+            <textarea
+              value={textoModelo}
+              onChange={(event) => setTextoModelo(event.target.value)}
+              rows={3}
+              className="mt-1 w-full rounded-2xl border border-zinc-200 px-3 py-3 text-[14px] text-zinc-950 outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={criando}
+            onClick={() => void criarModelo()}
+            className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-zinc-950 px-4 text-[15px] font-semibold text-white disabled:opacity-60"
+          >
+            {criando ? "Criando…" : "Criar Modelo na Meta"}
+          </button>
+          {modeloAviso ? (
+            <p className="mt-3 break-all text-[13px] leading-relaxed text-zinc-700">{modeloAviso}</p>
+          ) : null}
+          {modelos.length === 0 ? (
+            <p className="mt-3 text-[13px] leading-relaxed text-zinc-500">
+              Nenhum modelo listado ainda.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {modelos.map((modelo) => (
+                <li
+                  key={modelo.id || modelo.name}
+                  className="rounded-2xl bg-[#F5F5F7] px-3 py-3 text-[13px] text-zinc-800"
+                >
+                  <span className="font-semibold text-zinc-950">{modelo.name}</span>
+                  {" · "}
+                  {modelo.status || "PENDING"}
+                  {modelo.language ? ` · ${modelo.language}` : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
 
       {conexao?.conectado ? (
         <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
