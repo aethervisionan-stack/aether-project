@@ -127,6 +127,7 @@ export function WhatsappIaTab({
   const [criando, setCriando] = useState(false);
   const [modeloAviso, setModeloAviso] = useState("");
   const [modelos, setModelos] = useState<Modelo[]>([]);
+  const [listaPronta, setListaPronta] = useState(false);
   const signupRef = useRef<SignupInfo | null>(null);
 
   const load = useCallback(async () => {
@@ -155,10 +156,18 @@ export function WhatsappIaTab({
       error?: string;
     };
     if (!response.ok) {
-      setModeloAviso(json.error || "Não foi possível listar os modelos.");
+      const erro = json.error || "Não foi possível listar os modelos.";
+      setListaPronta(false);
+      setModeloAviso(
+        /conecte o whatsapp/i.test(erro)
+          ? "Não consegui listar os modelos agora. A loja continua conectada."
+          : erro,
+      );
       return;
     }
+    setListaPronta(true);
     setModelos(json.modelos || []);
+    setModeloAviso((atual) => (atual.startsWith("Modelo criado") ? atual : ""));
   }, [siteId]);
 
   useEffect(() => {
@@ -362,10 +371,10 @@ export function WhatsappIaTab({
         error?: string;
       };
       if (!response.ok) throw new Error(json.error || "A Meta não criou o modelo.");
+      await loadModelos();
       setModeloAviso(
         `Modelo criado. Status: ${json.status || "PENDING"}${json.id ? `. ID: ${json.id}` : ""}.`,
       );
-      await loadModelos();
     } catch (err) {
       setModeloAviso(err instanceof Error ? err.message : "Não foi possível criar o modelo.");
     } finally {
@@ -568,11 +577,11 @@ export function WhatsappIaTab({
           {modeloAviso ? (
             <p className="mt-3 break-all text-[13px] leading-relaxed text-zinc-700">{modeloAviso}</p>
           ) : null}
-          {modelos.length === 0 ? (
+          {listaPronta && modelos.length === 0 ? (
             <p className="mt-3 text-[13px] leading-relaxed text-zinc-500">
               Nenhum modelo listado ainda.
             </p>
-          ) : (
+          ) : listaPronta ? (
             <ul className="mt-3 space-y-2">
               {modelos.map((modelo) => (
                 <li
@@ -586,7 +595,7 @@ export function WhatsappIaTab({
                 </li>
               ))}
             </ul>
-          )}
+          ) : null}
         </div>
       ) : null}
 

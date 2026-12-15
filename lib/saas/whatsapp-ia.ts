@@ -64,6 +64,27 @@ export function phoneKey(value: unknown): string {
   return phone.length > 11 ? phone.slice(-11) : phone;
 }
 
+/** Celular brasileiro com DDI 55 e nono dígito, no formato 5514998062317. */
+export function telefoneComDdi(value: unknown): string {
+  const local = phoneKey(value);
+  if (!local) return "";
+  return local.startsWith("55") ? local : `55${local}`;
+}
+
+export function telefoneLookup(value: unknown): string[] {
+  const keys = new Set<string>();
+  const canon = telefoneComDdi(value);
+  if (canon) keys.add(canon);
+  const local = phoneKey(value);
+  if (local) keys.add(local);
+  if (local.length === 11 && local[2] === "9") {
+    const semNono = `${local.slice(0, 2)}${local.slice(3)}`;
+    keys.add(semNono);
+    keys.add(`55${semNono}`);
+  }
+  return [...keys];
+}
+
 export function phoneLookupKeys(value: unknown): string[] {
   const keys = new Set<string>();
   const add = (raw: string) => {
@@ -297,7 +318,9 @@ export async function loadCredencialWhatsapp(
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("loja_whatsapp_conexoes")
-    .select("phone_number_id, waba_id, access_token")
+    .select(
+      "site_id, phone_number_id, waba_id, display_phone_number, access_token, ativo, tom_atendimento, pausado_ate_por_contato, ultimas_respostas",
+    )
     .eq("site_id", siteId)
     .maybeSingle();
   if (error) {
@@ -721,8 +744,40 @@ function querFecharPedido(texto: string): boolean {
   );
 }
 
+function protegerUrls(texto: string): { texto: string; urls: string[] } {
+  const urls: string[] = [];
+  const limpo = texto.replace(/https?:\/\/[^\s)]+/gi, (url) => {
+    urls.push(url);
+    return `[[URL${urls.length - 1}]]`;
+  });
+  return { texto: limpo, urls };
+}
+
+function restaurarUrls(texto: string, urls: string[]): string {
+  return texto.replace(/\[\[URL(\d+)\]\]/g, (_, index) => urls[Number(index)] || "");
+}
+
+function garantirLinkLoja(texto: string, link: string): string {
+  const canonico = /^https:\/\/www\.mynewstore\.com\.br\/loja\/[a-z0-9-]+$/i.test(link)
+    ? link
+    : "";
+  let saida = texto.replace(/https?:\/\/[^\s)]+/gi, (url) => {
+    const puro = url.replace(/[.,!?]+$/g, "");
+    const pontuacao = url.slice(puro.length);
+    if (!canonico) {
+      return /www\.\./i.test(puro) ? puro : url;
+    }
+    if (puro === canonico) return url;
+    if (/mynewstore|www\.\.|\/loja\//i.test(puro)) return `${canonico}${pontuacao}`;
+    return url;
+  });
+  if (canonico) saida = saida.replace(/www\.\.com\.br[^\s)]*/gi, canonico);
+  return saida;
+}
+
 function limparFalaDeRobo(texto: string, jaConversando: boolean): string {
-  let saida = texto
+  const protegido = protegerUrls(texto);
+  let saida = protegido.texto
     .replace(/0%\s*de\s*comissão(?:\s+de\s+aplicativo)?/gi, "")
     .replace(/vitrine\s*4k/gi, "cardápio")
     .replace(/\bMYNEWSTORE\b/gi, "")
@@ -730,6 +785,7 @@ function limparFalaDeRobo(texto: string, jaConversando: boolean): string {
     .replace(/[ \t]{2,}/g, " ")
     .replace(/\s+([,.!?])/g, "$1")
     .trim();
+  saida = restaurarUrls(saida, protegido.urls);
   saida = saida.replace(/^(?:ol[aá]|oi)[,!]?\s*seja bem-vindo[a]?[.!]?\s*/i, "");
   if (jaConversando) {
     saida = saida.replace(/^(?:ol[aá]|oi)[,!]?\s+(?!.*\?)/i, "");
@@ -774,9 +830,19 @@ async function gerarResposta(input: {
   pergunta: string;
   pedido: string;
   falas: Fala[];
+  nomeSalvo?: string;
+  detalhes?: string[];
 }): Promise<string> {
-  const nome = nomeDoCliente(input.falas, input.pergunta);
+  const nome = input.nomeSalvo || nomeDoCliente(input.falas, input.pergunta);
   const jaConversando = input.falas.length > 0;
+  const jaPediuNome = input.falas.some(
+    (fala) =>
+      fala.papel === "atendente" &&
+      /como (?:você|voce) se chama|qual (?:é|e) o seu nome|como posso te chamar|me diz seu nome|qual seu nome/i.test(
+        fala.texto,
+      ),
+  );
+  const detalhes = (input.detalhes || []).filter(Boolean).slice(0, 8);
   const tom =
     input.tom === "direto"
       ? "Direto, sem enrolação, mas ainda humano."
@@ -785,13 +851,19 @@ async function gerarResposta(input: {
     `Você é o atendente da ${input.loja.nome} no WhatsApp. Fale como gente de verdade: mensagem curta, de 2 a 4 linhas, tom leve e direto.`,
     "Nunca diga Olá, seja bem-vindo. No primeiro oi, um oi curto basta. Se a conversa já começou, não cumprimente de novo.",
     nome
-      ? `O cliente se chama ${nome}. Use o nome com naturalidade e não pergunte de novo.`
-      : "Você ainda não sabe o nome. Se ele disser, passe a usar.",
+      ? `O cliente se chama ${nome}. Chame-o pelo nome com naturalidade durante a conversa e não pergunte o nome de novo.`
+      : jaPediuNome
+        ? "Você ainda não anotou o nome. Não insista em toda mensagem; se couber, pergunte de novo com leveza."
+        : "Você ainda não anotou o nome deste cliente. Responda com simpatia e pergunte o nome de um jeito natural logo no começo, para anotar no atendimento.",
+    detalhes.length
+      ? `Você já conhece este cliente. Use com naturalidade, sem recitar a ficha: ${detalhes.join("; ")}.`
+      : "",
     jaConversando
       ? "A conversa já está andando. Continue de onde parou, sem recomeçar."
       : "Este é o primeiro contato.",
     "Se ele falar algo casual, tipo agora deu, show ou boa, responda como pessoa e puxe uma pergunta de venda com um item real do cardápio. Tom de referência, sem inventar prato: Boa, Gui! Bateu aquela fome por aí? Hoje o nosso item tá saindo bem, quer dar uma olhada no cardápio?",
-    "Proibido falar de comissão, aplicativo, vitrine 4K, sistema ou MYNEWSTORE. O cliente quer comida boa, rapidez, preço justo e praticidade.",
+    "Proibido falar de comissão, aplicativo, vitrine 4K, sistema ou o nome da plataforma. O cliente quer comida boa, rapidez, preço justo e praticidade.",
+    `O link da loja é exceção: quando for enviar, copie exatamente este endereço, sem tirar nem mudar nenhuma letra: ${input.loja.link}`,
     "Não invente item, preço, horário ou status. Use só o cardápio e os dados abaixo.",
     `Quando perguntarem o cardápio, o que tem ou os valores, cite 3 ou 4 opções reais com preço, dê água na boca e mande o link para ele escolher e fechar: ${input.loja.link}`,
     "Toda resposta ajuda e termina abrindo a compra: uma pergunta leve, ou o link quando ele demonstrar interesse.",
@@ -802,7 +874,9 @@ async function gerarResposta(input: {
     `Entrega: ${input.loja.entrega}`,
     `Cardápio real:\n${input.loja.cardapio}`,
     input.pedido,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   const turnos = turnosDaConversa(input.falas, input.pergunta);
   let bruto = "";
 
@@ -869,7 +943,7 @@ async function gerarResposta(input: {
       .slice(0, 3);
     texto = [...linhas, input.loja.link].join("\n");
   }
-  return texto.slice(0, RESPOSTA_MAX);
+  return garantirLinkLoja(texto, input.loja.link).slice(0, RESPOSTA_MAX);
 }
 
 function erroDeDestinatario(err: unknown): boolean {
@@ -941,6 +1015,190 @@ async function appendLog(
     .eq("site_id", siteId);
 }
 
+type ClienteMemoria = {
+  telefone: string;
+  nome: string;
+  detalhes: string[];
+  historico: Fala[];
+};
+
+function nomeProprio(value: unknown): string {
+  const nome = String(value || "")
+    .trim()
+    .replace(/[^\p{L}\s'-]/gu, "")
+    .replace(/\s+/g, " ");
+  if (!nome || nome.length < 2 || nome.length > 40) return "";
+  if (/^(oi|ola|olá|opa|cliente|amigo|amigoa)$/i.test(nome)) return "";
+  const partes = nome.split(" ");
+  if (partes.length > 4) return "";
+  return partes.map((parte) => capitalizarNome(parte)).join(" ");
+}
+
+function detalhesDeLista(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => String(item || "").trim().slice(0, 160))
+    .filter(Boolean)
+    .slice(0, 20);
+}
+
+function juntarDetalhes(atuais: string[], novos: string[]): string[] {
+  const vistos = new Set<string>();
+  const saida: string[] = [];
+  for (const item of [...atuais, ...novos]) {
+    const texto = String(item || "").trim().slice(0, 160);
+    const chave = texto.toLowerCase();
+    if (!texto || vistos.has(chave)) continue;
+    vistos.add(chave);
+    saida.push(texto);
+    if (saida.length >= 20) break;
+  }
+  return saida;
+}
+
+function falasSalvas(value: unknown): Fala[] {
+  if (!Array.isArray(value)) return [];
+  const falas: Fala[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as { papel?: string; texto?: string };
+    const texto = String(row.texto || "").trim();
+    if (!texto) continue;
+    falas.push({
+      papel: row.papel === "atendente" ? "atendente" : "cliente",
+      texto,
+    });
+  }
+  return falas.slice(-8);
+}
+
+function detalhesHeuristicos(texto: string): string[] {
+  const fatos: string[] = [];
+  const mora = texto.match(
+    /\b(?:moro|mora|fica|entregar|entrega)\s+(?:no|na|em)\s+([^.,!\n]{3,40})/i,
+  );
+  if (mora?.[1]) fatos.push(`Entrega: ${mora[1].trim()}`);
+  const gosta = texto.match(
+    /\b(?:gosto de|prefiro|sempre peço|pede sempre|sem cebola|sem gluten|sem glúten)\s*([^.,!\n]{0,60})/i,
+  );
+  if (gosta?.[0]) fatos.push(gosta[0].trim());
+  return fatos;
+}
+
+async function lerCliente(siteId: string, phone: string): Promise<ClienteMemoria | null> {
+  const telefone = telefoneComDdi(phone);
+  const chaves = telefoneLookup(phone);
+  if (!telefone || !chaves.length) return null;
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("loja_whatsapp_clientes")
+    .select("telefone, nome, detalhes, historico_mensagens")
+    .eq("site_id", siteId)
+    .in("telefone", chaves)
+    .limit(5);
+  if (error) {
+    console.error("[whatsapp-meta] memoria", error.message);
+    return null;
+  }
+  const rows = (data || []) as Array<{
+    telefone?: string;
+    nome?: string;
+    detalhes?: unknown;
+    historico_mensagens?: unknown;
+  }>;
+  const row = rows.find((item) => item.telefone === telefone) || rows[0];
+  if (!row) return { telefone, nome: "", detalhes: [], historico: [] };
+  return {
+    telefone: String(row.telefone || telefone),
+    nome: nomeProprio(row.nome),
+    detalhes: detalhesDeLista(row.detalhes),
+    historico: falasSalvas(row.historico_mensagens),
+  };
+}
+
+async function extrairMemoriaCliente(
+  mensagem: string,
+): Promise<{ nome: string; detalhes: string[] }> {
+  const reserva = {
+    nome: nomeProprio(nomeDoCliente([], mensagem)),
+    detalhes: detalhesHeuristicos(mensagem),
+  };
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!geminiKey || /COLE_AQUI|YOUR_|SUA_CHAVE/i.test(geminiKey)) return reserva;
+  try {
+    const ai = new GoogleGenAI({ apiKey: geminiKey });
+    const model = process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
+    const response = await ai.models.generateContent({
+      model,
+      contents: mensagem.slice(0, 800),
+      config: {
+        systemInstruction:
+          'Extraia só o que o cliente disse nesta mensagem. Responda JSON: {"nome":"","detalhes":[]}. nome é o nome próprio se a pessoa se apresentou, senão "". detalhes são fatos curtos e úteis: bairro ou endereço de entrega, prato favorito, restrição, quantidade de pessoas ou pagamento. Não invente.',
+        temperature: 0,
+        maxOutputTokens: 180,
+        responseMimeType: "application/json",
+      },
+    });
+    const bruto = typeof response.text === "string" ? response.text.trim() : "";
+    const json = JSON.parse(bruto) as { nome?: unknown; detalhes?: unknown };
+    const nome = nomeProprio(json.nome) || reserva.nome;
+    const detalhes = juntarDetalhes(detalhesDeLista(json.detalhes), reserva.detalhes);
+    return { nome, detalhes };
+  } catch {
+    return reserva;
+  }
+}
+
+async function salvarCliente(input: {
+  siteId: string;
+  phone: string;
+  nome: string;
+  detalhes: string[];
+  historico: Fala[];
+}): Promise<void> {
+  const telefone = telefoneComDdi(input.phone);
+  if (!telefone) return;
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("loja_whatsapp_clientes")
+    .select("id, telefone")
+    .eq("site_id", input.siteId)
+    .in("telefone", telefoneLookup(input.phone))
+    .limit(5);
+  if (error) {
+    console.error("[whatsapp-meta] memoria", error.message);
+    return;
+  }
+  const rows = (data || []) as Array<{ id?: string; telefone?: string }>;
+  const alvo = rows.find((row) => row.telefone === telefone) || rows[0];
+  const payload = {
+    site_id: input.siteId,
+    telefone,
+    nome: input.nome || null,
+    detalhes: input.detalhes,
+    historico_mensagens: input.historico.slice(-8),
+    updated_at: new Date().toISOString(),
+  };
+  if (alvo?.id) {
+    const atualizado = await supabase
+      .from("loja_whatsapp_clientes")
+      .update(payload)
+      .eq("id", alvo.id);
+    if (atualizado.error) {
+      console.error("[whatsapp-meta] memoria", atualizado.error.message);
+    }
+    const extras = rows
+      .filter((row) => row.id && row.id !== alvo.id)
+      .map((row) => String(row.id));
+    if (extras.length) {
+      await supabase.from("loja_whatsapp_clientes").delete().in("id", extras);
+    }
+    return;
+  }
+  const inserido = await supabase.from("loja_whatsapp_clientes").insert(payload);
+  if (inserido.error) console.error("[whatsapp-meta] memoria", inserido.error.message);
+}
+
 export async function responderClienteWhatsapp(input: {
   phoneNumberId: string;
   from: string;
@@ -982,19 +1240,39 @@ export async function responderClienteWhatsapp(input: {
   const loja = await loadLoja(String(row.site_id));
   if (!loja) return pular("loja-nao-lida");
   const pedido = await ultimoPedido(String(row.site_id), input.from);
-  const falas = falasDoContato(asLogs(row.ultimas_respostas), input.from);
+  const cliente = await lerCliente(String(row.site_id), input.from);
+  const falas =
+    cliente && cliente.historico.length
+      ? cliente.historico
+      : falasDoContato(asLogs(row.ultimas_respostas), input.from);
+  const pergunta = input.text.slice(0, 800);
   const text = await gerarResposta({
     loja,
     tom: parseTom(row.tom_atendimento),
-    pergunta: input.text.slice(0, 800),
+    pergunta,
     pedido,
     falas,
+    nomeSalvo: cliente?.nome || nomeDoCliente(falas, pergunta),
+    detalhes: cliente?.detalhes || [],
   });
   await enviarMensagemWhatsapp({
     phoneNumberId: row.phone_number_id,
     token: row.access_token,
     to: input.from,
     body: text,
+  });
+  const extraido = await extrairMemoriaCliente(pergunta);
+  const historico = [
+    ...falas,
+    { papel: "cliente" as const, texto: pergunta.slice(0, 280) },
+    { papel: "atendente" as const, texto: text.slice(0, 500) },
+  ].slice(-8);
+  await salvarCliente({
+    siteId: String(row.site_id),
+    phone: input.from,
+    nome: extraido.nome || cliente?.nome || nomeDoCliente(falas, pergunta),
+    detalhes: juntarDetalhes(cliente?.detalhes || [], extraido.detalhes),
+    historico,
   });
   await appendLog(String(row.site_id), row.ultimas_respostas, {
     id: input.messageId,
