@@ -21,7 +21,7 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
-    sitemap: "https://saas-fawn-nine-85.vercel.app/sitemap.xml",
-    host: "saas-fawn-nine-85.vercel.app",
+    sitemap: "https://www.mynewstore.com.br/sitemap.xml",
+    host: "www.mynewstore.com.br",
   };
 }

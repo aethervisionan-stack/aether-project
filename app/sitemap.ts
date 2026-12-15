@@ -10,9 +10,7 @@ import { getSupabaseAdmin } from "@/lib/saas/supabase";
 export const revalidate = 3600;
 
 /** Canonical crawl host used by Google Search Console for M Y N. */
-const SEO_ORIGIN =
-  process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "") ||
-  "https://saas-fawn-nine-85.vercel.app";
+const SEO_ORIGIN = "https://www.mynewstore.com.br";
 
 /** Public indexable platform routes (never /painel or /api). */
 const PLATFORM_ROUTES: {
