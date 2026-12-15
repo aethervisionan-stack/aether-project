@@ -516,14 +516,40 @@ type LojaContexto = {
   entrega: string;
 };
 
+type LinhaLoja = {
+  nome_empresa?: string | null;
+  slug?: string | null;
+  dominio?: string | null;
+  cidade?: string | null;
+  conteudo_json?: unknown;
+};
+
 async function loadLoja(siteId: string): Promise<LojaContexto | null> {
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("sites")
-    .select("nome_empresa, slug, dominio, cidade, conteudo_json")
-    .eq("id", siteId)
-    .maybeSingle();
-  if (error || !data) return null;
+  const selecoes = [
+    "nome_empresa, slug, dominio, cidade, conteudo_json",
+    "nome_empresa, dominio, cidade, conteudo_json",
+  ];
+  let data: LinhaLoja | null = null;
+  let errorMessage = "";
+  for (const colunas of selecoes) {
+    const result = await supabase
+      .from("sites")
+      .select(colunas)
+      .eq("id", siteId)
+      .maybeSingle();
+    if (!result.error && result.data) {
+      data = result.data as LinhaLoja;
+      errorMessage = "";
+      break;
+    }
+    errorMessage = result.error?.message || "loja ausente";
+    if (!/slug/i.test(errorMessage)) break;
+  }
+  if (!data) {
+    console.error("[whatsapp-meta] loja", errorMessage || "ausente", siteId);
+    return null;
+  }
   const content = withContentDefaults(data.conteudo_json as Partial<ConteudoSite>, {
     cidade: String(data.cidade || ""),
   });
@@ -578,7 +604,12 @@ async function ultimoPedido(
     .eq("site_id", siteId)
     .order("updated_at", { ascending: false })
     .limit(40);
-  if (error || !Array.isArray(data)) return "Nenhum pedido recente deste telefone.";
+  if (error || !Array.isArray(data)) {
+    if (error) {
+      console.error("[whatsapp-meta] pedidos", error.message);
+    }
+    return "Nenhum pedido recente deste telefone.";
+  }
   for (const row of data) {
     const payload = (row as { payload?: unknown }).payload;
     if (!payload || typeof payload !== "object") continue;
@@ -750,12 +781,20 @@ export async function responderClienteWhatsapp(input: {
   messageId: string;
   text: string;
   timestampSec?: number;
-}): Promise<"sent" | "skipped"> {
+}): Promise<"sent" | `skipped:${string}`> {
+  const detalhe = {
+    phoneNumberId: input.phoneNumberId,
+    messageId: input.messageId,
+  };
+  const pular = (motivo: string): `skipped:${string}` => {
+    console.error("[whatsapp-meta] descartada", motivo, JSON.stringify(detalhe));
+    return `skipped:${motivo}`;
+  };
   const ageMs =
     input.timestampSec && input.timestampSec > 0
       ? Date.now() - input.timestampSec * 1000
       : 0;
-  if (ageMs > 2 * 60 * 1000) return "skipped";
+  if (ageMs > 2 * 60 * 1000) return pular("mensagem-antiga");
 
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
@@ -765,17 +804,17 @@ export async function responderClienteWhatsapp(input: {
     )
     .eq("phone_number_id", input.phoneNumberId)
     .maybeSingle();
-  if (error || !data) return "skipped";
+  if (error || !data) return pular(error ? "conexao-erro" : "conexao-ausente");
   const row = data as ConexaoRow;
-  if (row.ativo !== true || !row.access_token) return "skipped";
-  if (phonesMatch(row.display_phone_number, input.from)) return "skipped";
-  if (contatoEmPausa(row.pausado_ate_por_contato, input.from)) return "skipped";
+  if (row.ativo !== true || !row.access_token) return pular("atendente-inativo");
+  if (phonesMatch(row.display_phone_number, input.from)) return pular("mensagem-do-proprio-numero");
+  if (contatoEmPausa(row.pausado_ate_por_contato, input.from)) return pular("pausa-humana");
   if (asLogs(row.ultimas_respostas).some((item) => item.id === input.messageId)) {
-    return "skipped";
+    return pular("ja-respondida");
   }
 
   const loja = await loadLoja(String(row.site_id));
-  if (!loja) return "skipped";
+  if (!loja) return pular("loja-nao-lida");
   const pedido = await ultimoPedido(String(row.site_id), input.from);
   const resposta = await gerarResposta({
     loja,
