@@ -215,10 +215,10 @@ export default function TermosPage() {
               e a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018). O
               encarregado de dados / canal oficial de privacidade é{" "}
               <a
-                href="mailto:mystore.an@gmail.com"
+                href="mailto:mynewstore.an@gmail.com"
                 className="font-medium text-zinc-900 underline underline-offset-2"
               >
-                mystore.an@gmail.com
+                mynewstore.an@gmail.com
               </a>
               .
             </p>
@@ -250,10 +250,10 @@ export default function TermosPage() {
           <p className="text-[13px] text-zinc-500">
             Suporte oficial:{" "}
             <a
-              href="mailto:mystore.an@gmail.com"
+              href="mailto:mynewstore.an@gmail.com"
               className="font-medium text-zinc-700 underline underline-offset-2"
             >
-              mystore.an@gmail.com
+              mynewstore.an@gmail.com
             </a>
             {" · "}
             <a

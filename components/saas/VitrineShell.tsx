@@ -93,6 +93,33 @@ const LANDING_ANCHORS = [
   { href: "/#faq", label: "Dúvidas" },
 ] as const;
 
+const CONTATO_EMAIL = "mynewstore.an@gmail.com";
+
+function HeaderContactBar({ dark }: { dark: boolean }) {
+  return (
+    <div
+      className={
+        dark
+          ? "border-b border-white/10 bg-black/40"
+          : "border-b border-zinc-200/70 bg-white/80"
+      }
+    >
+      <div className={`${vt.container} flex h-9 items-center justify-end`}>
+        <a
+          href={`mailto:${CONTATO_EMAIL}`}
+          className={`text-[12px] font-medium tracking-tight transition ${
+            dark
+              ? "text-white/75 hover:text-white"
+              : "text-zinc-600 hover:text-zinc-950"
+          }`}
+        >
+          {CONTATO_EMAIL}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 const OFFICIAL_SOCIALS = [
   {
     id: "instagram",
@@ -213,6 +240,7 @@ export function VitrineShellHeader({
           sticky ? "sticky top-0 z-40" : ""
         } border-b border-white/10 bg-black/55 shadow-[0_1px_0_rgba(255,255,255,0.06)_inset] backdrop-blur-2xl`}
       >
+        <HeaderContactBar dark />
         <div
           className={`${vt.container} flex flex-wrap items-center gap-2 py-2 sm:h-16 sm:flex-nowrap sm:justify-between sm:gap-3 sm:py-0`}
         >
@@ -337,6 +365,7 @@ export function VitrineShellHeader({
           : "border-b border-zinc-200/60 bg-white/70 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset] backdrop-blur-2xl"
       }`}
     >
+      <HeaderContactBar dark={dark} />
       <div
         className={`${vt.container} flex flex-col gap-2 py-2 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-0`}
       >
@@ -486,14 +515,14 @@ export function VitrineShellFooter({
               >
                 Contato:{" "}
                 <a
-                  href="mailto:mystore.an@gmail.com"
+                  href={`mailto:${CONTATO_EMAIL}`}
                   className={`font-medium transition ${
                     dark
                       ? "text-white/75 hover:text-white"
                       : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
-                  mystore.an@gmail.com
+                  {CONTATO_EMAIL}
                 </a>
                 {" · "}
                 <a

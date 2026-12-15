@@ -67,10 +67,10 @@ export default function PrivacidadePage() {
               </strong>
               , o canal oficial do encarregado de dados (DPO / privacidade) é{" "}
               <a
-                href="mailto:mystore.an@gmail.com"
+                href="mailto:mynewstore.an@gmail.com"
                 className="font-medium text-zinc-900 underline underline-offset-2"
               >
-                mystore.an@gmail.com
+                mynewstore.an@gmail.com
               </a>
               {" · "}
               <a
@@ -248,10 +248,10 @@ export default function PrivacidadePage() {
           <p className="text-[13px] text-zinc-500">
             Encarregado / contato de privacidade (suporte oficial):{" "}
             <a
-              href="mailto:mystore.an@gmail.com"
+              href="mailto:mynewstore.an@gmail.com"
               className="font-medium text-zinc-700 underline underline-offset-2"
             >
-              mystore.an@gmail.com
+              mynewstore.an@gmail.com
             </a>
             {" · "}
             <a

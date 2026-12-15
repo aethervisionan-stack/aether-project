@@ -6,7 +6,7 @@ export const SUPORTE_MODEL = "gemini-2.5-flash";
 export const SUPORTE_MODEL_FALLBACK = "gemini-3.5-flash-lite";
 export const SUPORTE_TIMEOUT_MS = 8_000;
 export const SUPORTE_WA = "(14) 99199-7866";
-export const SUPORTE_EMAIL = "mystore.an@gmail.com";
+export const SUPORTE_EMAIL = "mynewstore.an@gmail.com";
 export const SUPORTE_WA_LINK =
   "https://wa.me/5514991997866?text=" +
   encodeURIComponent("Olá! Quero atendimento personalizado do M Y N.");

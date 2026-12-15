@@ -62,7 +62,7 @@ const WELCOME =
   "Olá! Sou o Suporte M Y N. Posso explicar de forma simples: criar site/agenda, preços, Pix, entrega e parceria. Se quiser pessoa de verdade, use o botão do WhatsApp.";
 
 const NETWORK_FALLBACK =
-  "Não consegui responder agora. Pode tentar de novo ou falar no WhatsApp (14) 99199-7866 · mystore.an@gmail.com.";
+  "Não consegui responder agora. Pode tentar de novo ou falar no WhatsApp (14) 99199-7866 · mynewstore.an@gmail.com.";
 
 type StoredState = {
   messages: ChatMessage[];
@@ -215,7 +215,7 @@ function buildWhatsAppUrl(messages: ChatMessage[]): string {
       lines.push(`• ${who}: ${text}`);
     }
   }
-  lines.push("", "E-mail oficial: mystore.an@gmail.com");
+  lines.push("", "E-mail oficial: mynewstore.an@gmail.com");
   const text = encodeURIComponent(lines.join("\n"));
   return `https://wa.me/${WA_NUMBER}?text=${text}`;
 }
