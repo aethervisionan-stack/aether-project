@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import {
-  ArrowUpRight,
   BookOpen,
   Check,
   Clapperboard,
@@ -119,7 +118,6 @@ import {
   SETUP_FEE_CAP_REAIS,
   setupFeeFloorReais,
   type AffiliateDomainType,
-  VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
   vipBannerStyle,
   type AffiliatePricingSnapshot,
@@ -639,7 +637,6 @@ export function AfiliadosClient() {
   const [userDisplayName, setUserDisplayName] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [saqueLoading, setSaqueLoading] = useState(false);
-  const [vipLoading, setVipLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [payload, setPayload] = useState<MePayload | null>(null);
@@ -1155,47 +1152,6 @@ export function AfiliadosClient() {
       setError(err instanceof Error ? err.message : "Falha na transferência.");
     } finally {
       setSaqueLoading(false);
-    }
-  }
-
-  async function resgatarVip(nivel: VipNivelId) {
-    setVipLoading(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await fetch("/api/afiliados/vip-resgatar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nivel }),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        message?: string;
-        resgates?: VipResgateRecord[];
-        warning?: string;
-      };
-      if (!res.ok) throw new Error(data.error || "Falha ao resgatar prêmio.");
-
-      const codigo = payload?.afiliado?.codigo || "";
-      const next = mergeResgates(
-        data.resgates || [
-          { nivel, resgatado_em: new Date().toISOString(), status: "solicitado" },
-        ],
-        localResgates,
-      );
-      setLocalResgates(next);
-      if (codigo) writeLocalVipResgates(codigo, next);
-
-      setNotice(
-        data.warning
-          ? `${data.message || "Resgate solicitado."} ${data.warning}`
-          : data.message || "Resgate de prêmio solicitado via Pix.",
-      );
-      await loadMe();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha no resgate.");
-    } finally {
-      setVipLoading(false);
     }
   }
 
@@ -2503,17 +2459,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   const proximo = payload?.vip?.proximo ?? null;
   const progressoPct = payload?.vip?.progressoPct ?? 0;
   const vendasParaProximo = payload?.vip?.vendasParaProximo;
-  const pendentesResgate = (payload?.vip?.niveisPendentesResgate || []).filter(
-    (id) => !resgatados.has(id),
-  );
-  const desbloqueados = vipNiveis
-    .filter((v) => vendasAtivadas >= v.minVendas)
-    .map((v) => v.id);
-  const claimable = desbloqueados.filter((id) => !resgatados.has(id));
-  const showResgateBtn = claimable.length > 0 || pendentesResgate.length > 0;
-  const nextClaimNivel = (claimable[claimable.length - 1] ||
-    pendentesResgate[pendentesResgate.length - 1]) as VipNivelId | undefined;
-
   const ranking = payload?.ranking;
   const rankingRows = ranking?.rows || [];
   const podioMeta =
@@ -2531,15 +2476,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   }
 
 
-  const nextBonusCentavos = proximo
-    ? VIP_BONUS_CENTAVOS[proximo.id as VipNivelId]
-    : null;
-  const nextBonusLabel =
-    nextBonusCentavos == null
-      ? proximo
-        ? "Kit Pro"
-        : "Topo VIP 7"
-      : formatBRLFromCentavos(nextBonusCentavos);
+  const nextPatenteLabel = proximo
+    ? proximo.recompensa
+    : "Coroa Black Chairman";
 
   const activeSectionLabel =
     DASH_TABS.find((t) => t.id === dashTab)?.label || "Parceiros";
@@ -2898,9 +2837,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
                     <div className="flex items-end justify-between gap-2">
                       <div>
-                        <p className={labelMuted}>Próximo Bônus</p>
-                        <p className={`mt-1 text-[22px] font-semibold tabular-nums leading-none ${titleTight}`}>
-                          {nextBonusLabel}
+                        <p className={labelMuted}>Próxima patente</p>
+                        <p className={`mt-1 text-[18px] font-semibold leading-tight ${titleTight}`}>
+                          {nextPatenteLabel}
                         </p>
                       </div>
                       {proximo ? (
@@ -5504,7 +5443,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         : nivel.id === 1
                           ? "0–4"
                           : `${nivel.minVendas}–${nivel.maxVendas - 1}`;
-                    const bonus = VIP_BONUS_CENTAVOS[nivel.id as VipNivelId];
                     const pct = nivelProgressPct(
                       nivel,
                       vendasAtivadas,
@@ -5557,46 +5495,19 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             <dd className="tabular-nums text-zinc-900">{faixa}</dd>
                           </div>
                           <div className="flex justify-between gap-1">
-                            <dt className="text-zinc-500">Comissão</dt>
-                            <dd className="text-right tabular-nums font-medium text-zinc-900">
-                              {formatBRLFromCentavos(nivel.comissaoCentavos)}
-                            </dd>
-                          </div>
-                          <div className="flex justify-between gap-1">
-                            <dt className="text-zinc-500">Bônus</dt>
-                            <dd className="text-right tabular-nums text-zinc-900">
-                              {bonus == null
-                                ? "Kit Pro"
-                                : formatBRLFromCentavos(bonus)}
+                            <dt className="text-zinc-500">Conquista</dt>
+                            <dd className="text-right font-medium text-zinc-900">
+                              {nivel.recompensa}
                             </dd>
                           </div>
                         </dl>
                         <p className="mt-2 flex-1 text-[11px] leading-relaxed text-zinc-500">
-                          {nivel.recompensa}
+                          Status visual. Sem bônus em dinheiro.
                         </p>
                       </div>
                     );
                   })}
                 </div>
-
-                {showResgateBtn && nextClaimNivel ? (
-                  <button
-                    type="button"
-                    disabled={vipLoading}
-                    onClick={() => void resgatarVip(nextClaimNivel)}
-                    className={btnBlue}
-                  >
-                    {vipLoading ? (
-                      <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
-                    ) : (
-                      <ArrowUpRight className="size-4" strokeWidth={1.5} aria-hidden />
-                    )}
-                    Resgatar Prêmio
-                    <span className="tabular-nums opacity-80">
-                      · VIP {nextClaimNivel}
-                    </span>
-                  </button>
-                ) : null}
 
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -5786,7 +5697,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         {stats?.faturamentoTotalLabel || "R$ 0,00"}
                       </p>
                       <p className="mt-1 text-[11px] text-zinc-500">
-                        Vendas + bônus VIP + rede 10%
+                        Vendas diretas + rede 10%
                       </p>
                     </div>
                     <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-3">

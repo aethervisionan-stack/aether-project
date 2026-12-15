@@ -596,7 +596,7 @@ export function persistAfiliadoPricingPrefsClient(
   return next;
 }
 
-/** Partners career VIP 1–7 — activated sales + dynamic commission + bonuses */
+/** Partners career VIP 1–7 — visual status only. No cash or extra commission. */
 export type VipNivelId = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type VipNivel = {
@@ -619,8 +619,8 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     metal: "Associate",
     minVendas: 0,
     maxVendas: 5,
-    comissaoCentavos: 15_000,
-    recompensa: "Kit Pro + Gerador IA",
+    comissaoCentavos: COMISSAO_AFILIADO_CENTAVOS,
+    recompensa: "Selo Oficial no Ranking",
     accent: "#6B7280",
   },
   {
@@ -629,8 +629,8 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     metal: "Senior Associate",
     minVendas: 5,
     maxVendas: 15,
-    comissaoCentavos: 15_000,
-    recompensa: "Bonificação +R$ 250",
+    comissaoCentavos: COMISSAO_AFILIADO_CENTAVOS,
+    recompensa: "Patente Desbloqueada",
     accent: "#B87333",
   },
   {
@@ -639,8 +639,8 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     metal: "Executive",
     minVendas: 15,
     maxVendas: 30,
-    comissaoCentavos: 15_500,
-    recompensa: "+R$ 600 + 1 licença vitalícia",
+    comissaoCentavos: COMISSAO_AFILIADO_CENTAVOS,
+    recompensa: "Destaque de Elite na Temporada",
     accent: "#8E9AAF",
   },
   {
@@ -649,8 +649,8 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     metal: "Director",
     minVendas: 30,
     maxVendas: 60,
-    comissaoCentavos: 16_000,
-    recompensa: "Bonificação +R$ 1.500",
+    comissaoCentavos: COMISSAO_AFILIADO_CENTAVOS,
+    recompensa: "Emblema de Director",
     accent: "#C9A227",
   },
   {
@@ -659,8 +659,8 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     metal: "Managing Director",
     minVendas: 60,
     maxVendas: 120,
-    comissaoCentavos: 16_500,
-    recompensa: "Bonificação +R$ 3.500",
+    comissaoCentavos: COMISSAO_AFILIADO_CENTAVOS,
+    recompensa: "Patente de Managing Director",
     accent: "#7B8CDE",
   },
   {
@@ -669,8 +669,8 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     metal: "Senior Partner",
     minVendas: 120,
     maxVendas: 250,
-    comissaoCentavos: 17_000,
-    recompensa: "Bonificação +R$ 8.000",
+    comissaoCentavos: COMISSAO_AFILIADO_CENTAVOS,
+    recompensa: "Selo Senior Partner",
     accent: "#059669",
   },
   {
@@ -679,8 +679,8 @@ export const VIP_NIVEIS: readonly VipNivel[] = [
     metal: "Black Chairman",
     minVendas: 250,
     maxVendas: null,
-    comissaoCentavos: 18_000,
-    recompensa: "Bonificação +R$ 20.000",
+    comissaoCentavos: COMISSAO_AFILIADO_CENTAVOS,
+    recompensa: "Coroa Black Chairman",
     accent: "#1C1917",
   },
 ] as const;
@@ -844,15 +844,15 @@ export function vipMeshTheme(nivelId: unknown): VipMeshTheme {
   return VIP_MESH_THEMES[normalizeVipNivelId(nivelId)];
 }
 
-/** Bonus amounts in centavos for VIP 2–7 (VIP 1 is Kit Pro). */
+/** VIP levels pay no cash bonus. Kept so older callers sum to zero. */
 export const VIP_BONUS_CENTAVOS: Record<VipNivelId, number | null> = {
   1: null,
-  2: 25_000,
-  3: 60_000,
-  4: 150_000,
-  5: 350_000,
-  6: 800_000,
-  7: 2_000_000,
+  2: null,
+  3: null,
+  4: null,
+  5: null,
+  6: null,
+  7: null,
 };
 
 /** Quarterly ranking prizes (Top 1–3) — Premiação Trimestral */
@@ -920,8 +920,9 @@ export function resolveVipNivel(vendasAtivadas: number): VipNivel {
   return current;
 }
 
-export function comissaoCentavosParaVendas(vendasAtivadas: number): number {
-  return resolveVipNivel(vendasAtivadas).comissaoCentavos;
+/** Level-up does not change commission. Sales pay the defined activation + R$20/mês. */
+export function comissaoCentavosParaVendas(_vendasAtivadas: number): number {
+  return COMISSAO_AFILIADO_CENTAVOS;
 }
 
 export function vipNiveisDesbloqueados(vendasAtivadas: number): VipNivelId[] {
@@ -1185,11 +1186,11 @@ export function pricingForAfiliadoRef(
       };
     }
 
-    // Domínio .com.br: VIP commission + R$50 retention, never below floor R$120.
+    // Domínio .com.br: flat base commission + R$50 retention. VIP does not raise it.
     const retencaoPlataformaCentavos = RETENCAO_DOMINIO_PROPRIO_CENTAVOS;
     const comissaoCentavos = Math.max(
       COMISSAO_DOMINIO_PROPRIO_PISO_CENTAVOS,
-      vip.comissaoCentavos,
+      COMISSAO_AFILIADO_CENTAVOS,
     );
     const ativacaoCentavos = Math.max(
       PISO_ATIVACAO_DOMINIO_PROPRIO_CENTAVOS,

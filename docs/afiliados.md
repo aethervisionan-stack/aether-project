@@ -8,21 +8,21 @@
 | Via afiliado (`afiliado_ref` / `ref_code` ativo) | R$ 200 (`unit_amount: 20000`) | R$ 70 (`STRIPE_PRICE_ID` ou `7000`) = R$ 50 plataforma + **R$ 20 recorrente eterna** ao afiliado |
 
 Checkout mensal: prefer `process.env.STRIPE_PRICE_ID` (Price R$ 70 no Dashboard); fallback `price_data.unit_amount = 7000`.  
-Na venda via afiliado, da ativação de R$ 200: domínio/taxas plataforma + **comissão dinâmica VIP 1–7** (R$ 150–R$ 180) no saldo Pix do parceiro. Em cada `invoice.paid` de renovação mensal (`subscription_cycle`), credita **R$ 20,00** fixos em `partner_commissions` (idempotente por `invoice.id`).
+O ganho do parceiro é a ativação que ele definiu (sem acréscimo por nível VIP) mais **R$ 20,00** por loja ativa. Em cada `invoice.paid` de renovação mensal (`subscription_cycle`), credita **R$ 20,00** fixos em `partner_commissions` (idempotente por `invoice.id`). A rede paga 10% do ganho líquido do indicado. Subir de VIP não credita bônus nem aumenta comissão.
 
 ## Plano de Carreira Partners (VIP 1–7)
 
-| Patamar | Contas | Comissão | Bonificação |
-| --- | --- | --- | --- |
-| VIP 1 | 0–4 | R$ 150 | Kit Pro + Gerador IA |
-| VIP 2 | 5+ | R$ 150 | +R$ 250 |
-| VIP 3 | 15+ | R$ 155 | +R$ 600 + 1 licença vitalícia |
-| VIP 4 | 30+ | R$ 160 | +R$ 1.500 |
-| VIP 5 | 60+ | R$ 165 | +R$ 3.500 |
-| VIP 6 | 120+ | R$ 170 | +R$ 8.000 |
-| VIP 7 | 250+ | R$ 180 | +R$ 20.000 |
+| Patamar | Contas | Conquista |
+| --- | --- | --- |
+| VIP 1 | 0–4 | Selo Oficial no Ranking |
+| VIP 2 | 5+ | Patente Desbloqueada |
+| VIP 3 | 15+ | Destaque de Elite na Temporada |
+| VIP 4 | 30+ | Emblema de Director |
+| VIP 5 | 60+ | Patente de Managing Director |
+| VIP 6 | 120+ | Selo Senior Partner |
+| VIP 7 | 250+ | Coroa Black Chairman |
 
-Resgates: **Resgatar Prêmio** → `/api/afiliados/vip-resgatar` (persiste em `afiliados.vip_resgates` se migration `20260323_afiliados_vip_resgates.sql` aplicada; senão localStorage + aviso).
+VIP é status visual (barra, emblema e coluna do ranking). Não há resgate em dinheiro.
 
 ## Ranking Oficial Top 10 — Premiação Trimestral
 
@@ -55,7 +55,7 @@ Canonical: `/parceiros`. Legacy `/afiliados` redirects (query preserved). Calcul
 - Login Supabase Auth (mesmo do `/painel`).
 - Header sticky: Vitrine Partners · perfil/sair.
 - Partner Card Space Black: código, VIP, Contas Ativadas, Saldo Pix, Transferir via Pix + chave.
-- Bento VIP 1–7 com progresso iOS, comissões e bônus; Resgatar Prêmio.
+- Bento VIP 1–7 com progresso e emblemas. Sem bônus em dinheiro ao subir de nível.
 - Ranking Top 10 (1º R$ 3.000 · 2º R$ 1.500 · 3º R$ 750).
 - Prospecção: `?ref=`, WhatsApp por nome da loja, carteira de indicados.
 - **Prévia Rápida:** modal Nome* · Nicho · Cor/tema · WhatsApp/Cidade opc. → `sites` com `status_pagamento=preview` + `conteudo_json` (`previa_slug`, `afiliado_id`, `afiliado_ref`, `nicho`). Link `/previa/[slug]?ref=CODIGO`. Lista Minhas Prévias: Copiar link / WhatsApp / Visualizar · Preencher passo a passo (wizard 3 etapas) · Enviar link cliente finalizar (`&ativar=1` → Stripe com ref).

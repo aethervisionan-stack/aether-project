@@ -86,7 +86,8 @@ Sempre assine mentalmente como "I.A Assistente".
 ## Carreira VIP 1–7
 - VIP sobe com vendas ativadas via ?ref=.
 - VIP 1 (0+) · VIP 2 (5+) · VIP 3 (15+) · VIP 4 (30+) · VIP 5 (60+) · VIP 6 (120+) · VIP 7 (250+).
-- Bônus de carreira até R$ 20.000 no VIP 7.
+- VIP é só status visual (selo, emblema e patente). Subir de nível não paga bônus nem aumenta comissão.
+- Dinheiro do parceiro: 100% da ativação que ele definiu + R$ 20/mês por loja ativa + 10% da rede.
 
 ## Objeções
 - “Já uso Apps de Entrega Tradicionais”: mantenha a captação + canal próprio · ~27% vs 0% · cartãozinho 10% · R$ 70 só após 30 dias · vs Cardápios Antigos / Engessados (PC, visual genérico).

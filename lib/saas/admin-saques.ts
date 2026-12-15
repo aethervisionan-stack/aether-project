@@ -1,5 +1,4 @@
 import {
-  VIP_BONUS_CENTAVOS,
   VIP_NIVEIS,
   formatBRLFromCentavos,
   normalizeAfiliadoCodigo,
@@ -110,8 +109,8 @@ async function resolveNomes(
   return map;
 }
 
-function vipValorCentavos(nivel: VipNivelId): number {
-  return VIP_BONUS_CENTAVOS[nivel] ?? 0;
+function vipValorCentavos(_nivel: VipNivelId): number {
+  return 0;
 }
 
 function vipMeta(nivel: VipNivelId) {
@@ -204,6 +203,7 @@ export async function listAdminPendentes(): Promise<AdminPendenteItem[]> {
     for (const r of resgates) {
       if (r.status !== "solicitado") continue;
       const valor = vipValorCentavos(r.nivel);
+      if (valor <= 0) continue;
       const meta = vipMeta(r.nivel);
       const pix = pixByAfiliado.get(id);
       items.push({

@@ -34,12 +34,12 @@ export async function POST(request: Request) {
       nivel,
       recompensa: meta?.recompensa || "",
       status: "solicitado",
-      message: `Resgate ${meta?.nome || `VIP ${nivel}`} solicitado via Pix — ${meta?.recompensa || "prêmio"}. Pagamento/envio em até 48h úteis.`,
+      message: `${meta?.nome || `VIP ${nivel}`} reconhecido: ${meta?.recompensa || "patente desbloqueada"}. O nível é status visual e não gera bonificação em dinheiro.`,
       ...result,
     });
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Falha ao resgatar bonificação.";
+      err instanceof Error ? err.message : "Falha ao registrar a patente VIP.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

@@ -6,9 +6,9 @@ import {
   CDC_ART_49_EXPLICACAO_SAQUE,
   CDC_ART_49_PARAGRAFO_UNICO,
   CDC_ART_49_TEXTO,
+  COMISSAO_AFILIADO_CENTAVOS,
   COMISSAO_GARANTIA_DIAS,
   COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
-  VIP_BONUS_CENTAVOS,
   buildVipProgresso,
   CONVITE_PARCEIRO_KEY,
   displayNomeAfiliado,
@@ -21,7 +21,6 @@ import {
   RANKING_PREMIACAO_BADGE,
   RANKING_PREMIACAO_COPY,
   VIP_NIVEIS,
-  type VipNivelId,
 } from "@/lib/saas/afiliados";
 import {
   buildRankingTrimestral,
@@ -153,7 +152,7 @@ export async function GET(req: Request) {
         : { resgates: [], persisted: false };
 
     const vip = buildVipProgresso(vendasAtivadas.length, vipResgates);
-    const comissaoAtual = vip.nivel.comissaoCentavos;
+    const comissaoAtual = COMISSAO_AFILIADO_CENTAVOS;
     const legacyGanhosRedeCentavos =
       rede.ganhosRedeCentavos || afiliado.ganhos_rede || 0;
     const subAffiliateBonusCentavos = tableReady
@@ -220,10 +219,7 @@ export async function GET(req: Request) {
       (sum, c) => sum + (c.comissao_centavos || comissaoAtual),
       0,
     );
-    const vipBonusCentavos = vip.niveisDesbloqueados.reduce((sum, id) => {
-      const bonus = VIP_BONUS_CENTAVOS[id as VipNivelId];
-      return sum + (bonus || 0);
-    }, 0);
+    const vipBonusCentavos = 0;
     const redeHistoricoCentavos = (afiliado.extrato_rede || [])
       .filter((e) => e.tipo === "bonus_indicacao" && e.valor_centavos > 0)
       .reduce((sum, e) => sum + e.valor_centavos, 0);
