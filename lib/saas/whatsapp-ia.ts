@@ -563,7 +563,7 @@ async function gerarResposta(input: {
   if (geminiKey && !/COLE_AQUI|YOUR_|SUA_CHAVE/i.test(geminiKey)) {
     try {
       const ai = new GoogleGenAI({ apiKey: geminiKey });
-      const model = process.env.GEMINI_SITE_MODEL?.trim() || "gemini-2.5-flash";
+      const model = process.env.GEMINI_SITE_MODEL?.trim() || "gemini-3.5-flash-lite";
       const response = await ai.models.generateContent({
         model,
         contents: user,
