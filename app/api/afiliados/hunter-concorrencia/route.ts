@@ -13,17 +13,9 @@ import {
   type OportunidadeConcorrencia,
   resolveHunterPais,
 } from "@/lib/saas/hunter-concorrencia";
-import { ehConsultaBrasil, ufValida } from "@/lib/saas/estado-loja";
+import { ehConsultaBrasil } from "@/lib/saas/estado-loja";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
-import {
-  leadsPorPlataforma,
-  lojaParaOportunidade,
-  paginarLojasBrasil,
-  publicarLojasHunter,
-  urlsNoHistorico,
-  type PaginacaoLojas,
-} from "@/lib/saas/lojas-globais";
-import { completarNichoSePouco } from "@/lib/saas/scan-nacional";
+import { publicarLojasHunter, urlsNoHistorico } from "@/lib/saas/lojas-globais";
 import { buscarConcorrentesOverpass, type EstabelecimentoOverpass } from "@/lib/saas/overpass-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
@@ -54,13 +46,10 @@ function nomeChave(nome: string): string {
     .replace(/[^a-z0-9]+/g, "");
 }
 
-const VAZIO_FILTRO =
-  "Nenhum estabelecimento encontrado neste filtro agora. Tente buscar sem restringir o nicho ou clique em Scan Rápido.";
+const VAZIO_AO_VIVO =
+  "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.";
 
-const AVISO_RADAR =
-  "A busca ao vivo foi substituída pelo Radar Global. Estes leads continuam válidos para abordagem.";
-
-type FonteHunter = "overpass" | "web_search" | "radar_global";
+type FonteHunter = "overpass" | "web_search";
 
 function respostaHunter(opts: {
   fonte: FonteHunter;
@@ -73,18 +62,11 @@ function respostaHunter(opts: {
   offset: number;
   admin: boolean;
   radarSalvo: number;
-  paginacao?: PaginacaoLojas | null;
-  nacional?: boolean;
   rodada?: number;
 }) {
   const economia = opts.lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
-  const encontradas = opts.paginacao?.total ?? opts.lista.length;
-  const source =
-    opts.fonte === "web_search"
-      ? "delivery"
-      : opts.fonte === "radar_global"
-        ? "radar_global"
-        : "overpass";
+  const encontradas = opts.lista.length;
+  const source = opts.fonte === "web_search" ? "delivery" : "overpass";
   return NextResponse.json({
     ok: true,
     source,
@@ -97,8 +79,8 @@ function respostaHunter(opts: {
     offset: opts.offset,
     admin: opts.admin,
     radarSalvo: opts.radarSalvo,
-    nacional: Boolean(opts.nacional),
-    paginacao: opts.paginacao || null,
+    nacional: false,
+    paginacao: null,
     rodada: opts.rodada ?? 0,
     oportunidades: opts.lista,
     results: opts.lista,
@@ -231,46 +213,25 @@ export async function POST(request: Request) {
 
     const admin = await isHunterAdmin(request, user.email);
     const cidadeInformada = String(body.cidade || "").trim();
-    const alvoNacional = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
-    if (paisMeta.code === "BR" && body.aoVivo !== true) {
-      const paginaPedida = Math.max(1, Number(body.pagina) || 1);
-      const estado = String(body.estado || "");
-      const cidadeFiltro = ehConsultaBrasil(cidadeInformada, paisMeta.code) ? "" : cidadeInformada;
-      const consultar = () =>
-        paginarLojasBrasil({
-          pagina: paginaPedida,
-          nicho,
-          plataforma: alvoNacional?.nome || "",
-          hosts: alvoNacional ? [...alvoNacional.hosts] : [],
-          estado,
-          cidade: cidadeFiltro,
-        });
-      let catalogo = await consultar();
-      let avisoVarredura: string | null = null;
-      if (
-        paginaPedida === 1 &&
-        catalogo.paginacao.total < 20 &&
-        !cidadeFiltro &&
-        !ufValida(estado)
-      ) {
-        avisoVarredura = await completarNichoSePouco(nicho);
-        catalogo = await consultar();
-      }
-      const lista = catalogo.lojas.map((loja) => lojaParaOportunidade(loja, paisMeta.code));
-      const diagnostico = [avisoVarredura, catalogo.warning].filter(Boolean).join(" ") || null;
-      return respostaHunter({
-        fonte: "radar_global",
-        lista,
-        totalBruto: catalogo.paginacao.total,
-        filtradasHistorico: 0,
-        diagnostico,
-        pais: paisMeta.code,
-        paisLabel: paisMeta.label,
-        offset: 0,
-        admin,
-        radarSalvo: 0,
-        paginacao: catalogo.paginacao,
-        nacional: true,
+    if (paisMeta.code === "BR" && cidadeInformada && ehConsultaBrasil(cidadeInformada, "BR")) {
+      return NextResponse.json({
+        ok: true,
+        oportunidades: [],
+        results: [],
+        leads: [],
+        diagnostico: VAZIO_AO_VIVO,
+        error: VAZIO_AO_VIVO,
+        rodada: 0,
+        nacional: false,
+        paginacao: null,
+        kpis: {
+          lojasEncontradas: 0,
+          economiaTotalMes: 0,
+          ticketMedioEconomia: 0,
+          plataformas: 0,
+          pais: paisMeta.code,
+          paisLabel: paisMeta.label,
+        },
       });
     }
     const cidadeBusca =
@@ -346,44 +307,32 @@ export async function POST(request: Request) {
         temMapa: coleta.temMapa || extra.temMapa,
       };
     }
-    if (candidatos.length === 0 && incluirVistas) {
-      const reserva = await leadsPorPlataforma({
-        userId: user.id,
-        nicho,
-        cidade: cidadeBusca,
-        pais: paisMeta.code,
-        plataforma: alvo?.id || "",
-      });
-      if (reserva.lojas.length > 0) {
-        return respostaHunter({
-          fonte: "radar_global",
-          lista: reserva.lojas,
-          totalBruto: reserva.totalBruto,
-          filtradasHistorico: reserva.filtradasHistorico,
-          diagnostico: AVISO_RADAR,
-          pais: paisMeta.code,
-          paisLabel: paisMeta.label,
-          offset,
-          admin,
-          radarSalvo: 0,
-          rodada: indiceBusca,
-        });
-      }
-    }
     const filtrados = incluirVistas ? candidatos : novas;
     if (filtrados.length === 0) {
       return NextResponse.json({
-        error: VAZIO_FILTRO,
-        diagnostico: avancou
-          ? "As páginas desta leva já estavam no seu histórico. Caçar de novo abre as próximas."
-          : VAZIO_FILTRO,
+        ok: true,
+        error: VAZIO_AO_VIVO,
+        diagnostico: VAZIO_AO_VIVO,
+        oportunidades: [],
+        results: [],
+        leads: [],
         rodada: indiceBusca,
+        nacional: false,
+        paginacao: null,
+        kpis: {
+          lojasEncontradas: 0,
+          economiaTotalMes: 0,
+          ticketMedioEconomia: 0,
+          plataformas: 0,
+          pais: paisMeta.code,
+          paisLabel: paisMeta.label,
+        },
         debug_info: {
           fonte: coleta.temApp ? "web_search" : "overpass",
           total_bruto: candidatos.length,
-          filtradas_historico: candidatos.length,
+          filtradas_historico: Math.max(0, candidatos.length - novas.length),
         },
-      }, { status: 200 });
+      });
     }
 
     const loaded = await loadAffiliateGeminiKey(user.id);
@@ -431,35 +380,19 @@ export async function POST(request: Request) {
       cidade: cidadeBusca,
       pais: paisMeta.code,
       items: oportunidades,
-      somenteIneditas: !incluirVistas,
+      somenteIneditas: true,
     });
     if (published.warning) {
-      console.error("[Modo Hunter Error]", "radar", published.warning);
+      console.error("[Modo Hunter Error]", "historico", published.warning);
     }
-    if (published.lojas.length === 0) {
-      return NextResponse.json({
-        error: VAZIO_FILTRO,
-        diagnostico: "As páginas desta leva já estavam no seu histórico. Caçar de novo abre as próximas.",
-        rodada: indiceBusca,
-        debug_info: {
-          fonte: coleta.temApp ? "web_search" : "overpass",
-          total_bruto: published.totalBruto,
-          filtradas_historico: published.filtradasHistorico,
-        },
-      });
-    }
-    const lista = published.lojas;
-    const repetidas = lista.some((item) => item.jaExibida);
     return respostaHunter({
       fonte: coleta.temApp ? "web_search" : "overpass",
-      lista,
-      totalBruto: published.totalBruto,
+      lista: oportunidades,
+      totalBruto: oportunidades.length,
       filtradasHistorico: published.filtradasHistorico,
-      diagnostico: repetidas
-        ? "O lote inclui lojas que você já viu, marcadas como Já exibida antes."
-        : avancou
-          ? "A primeira leva já estava no histórico. Esta resposta avançou para as próximas páginas e zonas."
-          : null,
+      diagnostico: avancou
+        ? "A primeira leva já estava no histórico. Esta resposta avançou para as próximas páginas e zonas."
+        : null,
       pais: paisMeta.code,
       paisLabel: paisMeta.label,
       offset,

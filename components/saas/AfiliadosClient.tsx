@@ -52,10 +52,7 @@ import {
   RadarGlobalPanel,
   type HunterProspectMode,
 } from "@/components/saas/HunterProspectingPanels";
-import {
-  PaginacaoNacional,
-  type PaginacaoNacionalDados,
-} from "@/components/saas/PaginacaoNacional";
+import type { PaginacaoNacionalDados } from "@/components/saas/PaginacaoNacional";
 import { ehConsultaBrasil, foldLocal, UFS_FILTRO } from "@/lib/saas/estado-loja";
 import {
   catalogoFromImport,
@@ -708,7 +705,6 @@ export function AfiliadosClient() {
   const [concPais, setConcPais] = useState<HunterPaisCode>("BR");
   const [concCidade, setConcCidade] = useState("");
   const [concEstadoUf, setConcEstadoUf] = useState("");
-  const [concPaginacao, setConcPaginacao] = useState<PaginacaoNacionalDados | null>(null);
   const [concIncluirVistas, setConcIncluirVistas] = useState(false);
   const [concRodada, setConcRodada] = useState(0);
   const [concRodadaChave, setConcRodadaChave] = useState("");
@@ -871,10 +867,9 @@ export function AfiliadosClient() {
   }, [concOportunidades, concFilterEstado, concFilterCidade]);
 
   const concPagina = useMemo(() => {
-    if (concPaginacao) return concOportunidades;
     if (concFiltered.length <= 50) return concFiltered;
     return concFiltered.slice(0, Math.max(50, concMostrar));
-  }, [concPaginacao, concOportunidades, concFiltered, concMostrar]);
+  }, [concFiltered, concMostrar]);
 
   const loadMe = useCallback(async () => {
     setLoading(true);
@@ -1955,24 +1950,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       return;
     }
     const cidadeBusca = (opts?.cidade ?? concCidade).trim();
-    const estadoBusca = (opts?.estado ?? concEstadoUf).trim();
-    const catalogo = concPais === "BR" && !opts?.aoVivo;
-    const nacional = catalogo || ehConsultaBrasil(cidadeBusca, concPais);
-    const append = Boolean(opts?.append) && !catalogo;
+    const append = Boolean(opts?.append);
     const nextOffset = append ? concOffset + 50 : 0;
-    const pagina = Math.max(1, opts?.pagina || 1);
-    const chaveRodada = `${concPais}|${concCidade.trim().toLowerCase()}|${concNicho.trim().toLowerCase()}|${concFiltro}`;
-    const rodadaEnvio = !nacional && chaveRodada === concRodadaChave ? concRodada : 0;
+    const chaveRodada = `${concPais}|${cidadeBusca.toLowerCase()}|${concNicho.trim().toLowerCase()}|${concFiltro}`;
+    const rodadaEnvio = chaveRodada === concRodadaChave ? concRodada : 0;
     setConcLoading(true);
     setError(null);
     setNotice(null);
     setConcDiagnostico(null);
     setConcProgress(
-      nacional
-        ? "Lendo lojas do Brasil no banco…"
-        : append
-          ? "Buscando mais no mapa…"
-          : "Lendo estabelecimentos no mapa aberto…",
+      append ? "Buscando mais no mapa…" : "Lendo estabelecimentos no mapa aberto…",
     );
     const progressTick = window.setInterval(() => {
       setConcProgress((prev) =>
@@ -1988,14 +1975,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         body: JSON.stringify({
           pais: concPais,
           cidade: cidadeBusca || undefined,
-          estado: catalogo ? estadoBusca || undefined : undefined,
           nicho: concNicho.trim(),
           concorrente: concFiltro.trim() || undefined,
           offset: nextOffset,
-          pagina: catalogo ? pagina : undefined,
-          rodada: catalogo ? undefined : rodadaEnvio,
-          incluirVistas: catalogo ? undefined : concIncluirVistas,
-          aoVivo: opts?.aoVivo || undefined,
+          rodada: rodadaEnvio,
+          incluirVistas: concIncluirVistas,
         }),
       });
       let data: {
@@ -2033,36 +2017,29 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             "A busca do Modo Hunter não devolveu lojas.",
         );
       }
-      if (!nacional && typeof data.rodada === "number") {
+      if (typeof data.rodada === "number") {
         setConcRodada(data.rodada + 1);
         setConcRodadaChave(chaveRodada);
       }
       if (incoming.length === 0) {
-        if (data.diagnostico || data.nacional || data.paginacao) {
-          setConcDiagnostico(data.diagnostico || data.error || null);
-          if (!append) setConcOportunidades([]);
-          setConcPaginacao(data.paginacao || null);
-          setConcKpis({
-            lojasEncontradas: data.paginacao?.total ?? data.kpis?.lojasEncontradas ?? 0,
-            economiaTotalMes: data.kpis?.economiaTotalMes ?? 0,
-            ticketMedioEconomia: data.kpis?.ticketMedioEconomia ?? 0,
-            plataformas: data.kpis?.plataformas ?? 0,
-            pais: concPais,
-            paisLabel: concPaisMeta.label,
-          });
-          setConcProgress(null);
-          return;
-        }
-        throw new Error("A busca do Modo Hunter não devolveu lojas.");
-      }
-      if (data.debug_info?.fonte === "radar_global") {
-        setConcDiagnostico(
+        const aviso =
           data.diagnostico ||
-            "A busca ao vivo foi substituída pelo Radar Global. Estes leads continuam válidos para abordagem.",
-        );
-      } else if (data.diagnostico) {
-        setConcDiagnostico(data.diagnostico);
+          data.error ||
+          "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.";
+        setConcDiagnostico(aviso);
+        if (!append) setConcOportunidades([]);
+        setConcKpis({
+          lojasEncontradas: 0,
+          economiaTotalMes: 0,
+          ticketMedioEconomia: 0,
+          plataformas: 0,
+          pais: concPais,
+          paisLabel: concPaisMeta.label,
+        });
+        setConcProgress(null);
+        return;
       }
+      if (data.diagnostico) setConcDiagnostico(data.diagnostico);
       const seen = new Set<string>();
       const merged: OportunidadeConcorrencia[] = [];
       const base = append ? concOportunidades : [];
@@ -2080,43 +2057,42 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       if (merged.length === 0) {
         if (!append) {
           setConcOportunidades([]);
-          setConcPaginacao(data.paginacao || null);
           setConcKpis({
-            lojasEncontradas: data.paginacao?.total ?? 0,
+            lojasEncontradas: 0,
             economiaTotalMes: 0,
             ticketMedioEconomia: 0,
             plataformas: 0,
             pais: concPais,
             paisLabel: concPaisMeta.label,
           });
+          setConcDiagnostico(
+            "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.",
+          );
         }
         return;
       }
       setConcOportunidades(merged);
-      setConcPaginacao(data.paginacao || (data.nacional ? null : null));
-      if (!append) setConcMostrar(merged.length > 50 ? 50 : merged.length);
+      if (!append) {
+        setConcFilterEstado("");
+        setConcFilterCidade("");
+        setConcMostrar(merged.length > 50 ? 50 : merged.length);
+      }
       setConcOffset(nextOffset);
       setConcSource(data.source || null);
       setConcKpis(
         data.kpis
           ? {
               ...data.kpis,
-              lojasEncontradas: data.paginacao?.total ?? merged.length,
+              lojasEncontradas: merged.length,
             }
           : null,
       );
       const paisLabel = concPaisMeta.label;
-      setConcProgress(
-        data.nacional
-          ? `Concluído · ${data.paginacao?.total ?? merged.length} loja(s) no Brasil`
-          : `Concluído · ${merged.length} loja(s) no mapa aberto`,
-      );
+      setConcProgress(`Concluído · ${merged.length} loja(s) no mapa aberto`);
       setNotice(
-        data.nacional
-          ? `Brasil · ${data.paginacao?.total ?? merged.length} loja(s) no banco.`
-          : merged.length > 0
-            ? `Mapa aberto · ${merged.length} loja(s) reais em ${paisLabel}.`
-            : `Nenhuma loja encontrada em ${paisLabel}. Ajuste nicho ou cidade e tente de novo.`,
+        merged.length > 0
+          ? `Mapa aberto · ${merged.length} loja(s) reais em ${paisLabel}.`
+          : "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.",
       );
     } catch (err) {
       setError(
@@ -4206,22 +4182,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </label>
                 </div>
 
-                {concPagina.length > 0 || (concPaginacao && concPaginacao.total > 0) ? (
+                {concPagina.length > 0 ? (
                   <>
                   <div className="flex flex-col gap-3">
-                    {concPaginacao && concPaginacao.total > 0 ? (
-                      <PaginacaoNacional
-                        dados={concPaginacao}
-                        lugar={concEstadoUf ? `Brasil (${concEstadoUf})` : "Brasil"}
-                        loading={concLoading}
-                        onPagina={(pagina) => void buscarHunterConcorrencia({ pagina })}
-                      />
-                    ) : (
                     <p className="text-[14px] font-semibold text-zinc-950">
                       Exibindo {concPagina.length} de {concFiltered.length} lojas encontradas
                     </p>
-                    )}
-                    {!concPaginacao && concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
+                    {concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
@@ -4382,15 +4349,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       );
                     })}
                   </ul>
-                  {concPaginacao && concPaginacao.total > 0 ? (
-                    <PaginacaoNacional
-                      dados={concPaginacao}
-                      lugar={concEstadoUf ? `Brasil (${concEstadoUf})` : "Brasil"}
-                      loading={concLoading}
-                      onPagina={(pagina) => void buscarHunterConcorrencia({ pagina })}
-                    />
-                  ) : null}
-                  {!concPaginacao && concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
+                  {concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
                     <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                       <button
                         type="button"
@@ -4423,11 +4382,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       aria-hidden
                     />
                     <p className="text-[14px] font-medium text-zinc-700">
-                      Escolha país + nicho e rode o scan profundo
+                      {concDiagnostico || "Escolha país + nicho e rode o scan profundo"}
                     </p>
-                    <p className="max-w-md text-[13px] text-zinc-500">
-                      Escolha o nicho, rode o scan e toque em Criar Site Modelo.
-                    </p>
+                    {concDiagnostico ? null : (
+                      <p className="max-w-md text-[13px] text-zinc-500">
+                        Escolha o nicho, rode o scan e toque em Clonar / Fila Turbo.
+                      </p>
+                    )}
                   </div>
                 )}
 

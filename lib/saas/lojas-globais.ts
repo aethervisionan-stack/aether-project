@@ -124,8 +124,8 @@ export function lojaParaOportunidade(
 }
 
 /**
- * Grava lojas novas no Radar e entrega ao afiliado as que ele ainda não recebeu.
- * Se a caça repetir a mesma cidade, completa com lojas do banco que ainda são inéditas para ele.
+ * Grava as lojas desta caça ao vivo e marca o histórico do afiliado.
+ * A lista devolvida é só o lote recebido: não completa com registros antigos do Radar.
  */
 export async function publicarLojasHunter(opts: {
   userId: string;
@@ -269,20 +269,6 @@ export async function publicarLojasHunter(opts: {
     }
     entregues.push(item);
     if (row?.id) entreguesIds.push(row.id);
-  }
-
-  if (!opts.somenteIneditas && entregues.length < 5) {
-    const complemento = await leadsPorPlataforma({
-      userId: opts.userId,
-      nicho,
-      cidade,
-      pais: opts.pais,
-    });
-    for (const loja of complemento.lojas) {
-      if (entregues.length >= 200) break;
-      if (entregues.some((item) => item.concorrenteUrl === loja.concorrenteUrl)) continue;
-      entregues.push(loja);
-    }
   }
 
   const novosHistorico = [...new Set(entreguesIds)].filter((id) => !seen.has(id));
