@@ -35,7 +35,7 @@ export function looksLikeVideoUrl(url: string): boolean {
 }
 
 export function looksLikeGifUrl(url: string): boolean {
-  return /\.gif(\?|#|$)/i.test(url);
+  return /\.gif(\?|#|$)/i.test(url) || url.startsWith("data:image/gif");
 }
 
 function firstUrl(...values: unknown[]): string {

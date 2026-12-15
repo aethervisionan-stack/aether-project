@@ -306,6 +306,17 @@ Montei um site modelo da {{nome}} em {{cidade}} — cardápio HD, pedidos e Pix 
 
 Quer que eu te mostre no celular agora?`;
 
+function oportunidadeSemSite(item: OportunidadeConcorrencia): boolean {
+  if (typeof item.semSite === "boolean") return item.semSite;
+  const nome = String(item.plataformaDetectada || item.concorrenteNome || "");
+  return !item.concorrenteUrl || /sem site/i.test(nome);
+}
+
+function scriptMigracao(item: OportunidadeConcorrencia): string {
+  const plataforma = String(item.plataformaDetectada || item.concorrenteNome || "o sistema atual");
+  return `Oi, ${item.nome}! Vi que vocês usam ${plataforma}. A MYNEWSTORE substitui esses sistemas caros: R$ 70/mês fixos e 0% de comissão, com vitrine 4K e Pix direto. Posso te mandar uma prévia melhor da loja?`;
+}
+
 const VIP_LS_KEY = "afiliado_vip_resgates";
 /** Fallback when pricing prefs not yet hydrated — locked R$20 eternal */
 const COMISSAO_ETERNA_REAIS_DEFAULT = COMISSAO_MENSAL_RECORRENTE_REAIS;
@@ -724,6 +735,7 @@ export function AfiliadosClient() {
   const [concOffset, setConcOffset] = useState(0);
   const [concFilterEstado, setConcFilterEstado] = useState("");
   const [concFilterCidade, setConcFilterCidade] = useState("");
+  const [concPresenca, setConcPresenca] = useState<"todos" | "sem" | "com">("todos");
   const [concWaTemplate, setConcWaTemplate] = useState(
     DEFAULT_WHATSAPP_MODELO_TEMPLATE,
   );
@@ -863,10 +875,30 @@ export function AfiliadosClient() {
     });
   }, [concOportunidades, concFilterEstado, concFilterCidade]);
 
+  const concContagens = useMemo(() => {
+    let sem = 0;
+    for (const item of concFiltered) {
+      if (oportunidadeSemSite(item)) sem += 1;
+    }
+    return {
+      sem,
+      com: concFiltered.length - sem,
+      todos: concFiltered.length,
+    };
+  }, [concFiltered]);
+
+  const concPorPresenca = useMemo(() => {
+    if (concPresenca === "sem") return concFiltered.filter(oportunidadeSemSite);
+    if (concPresenca === "com") {
+      return concFiltered.filter((item) => !oportunidadeSemSite(item));
+    }
+    return concFiltered;
+  }, [concFiltered, concPresenca]);
+
   const concPagina = useMemo(() => {
-    if (concFiltered.length <= 50) return concFiltered;
-    return concFiltered.slice(0, Math.max(50, concMostrar));
-  }, [concFiltered, concMostrar]);
+    if (concPorPresenca.length <= 50) return concPorPresenca;
+    return concPorPresenca.slice(0, Math.max(50, concMostrar));
+  }, [concPorPresenca, concMostrar]);
 
   const loadMe = useCallback(async () => {
     setLoading(true);
@@ -4121,19 +4153,56 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </label>
                 </div>
 
-                {concPagina.length > 0 ? (
+                {concFiltered.length > 0 ? (
                   <>
                   <div className="flex flex-col gap-3">
+                    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+                      {(
+                        [
+                          {
+                            id: "sem" as const,
+                            label: `🟢 Sem Site (${concContagens.sem})`,
+                          },
+                          {
+                            id: "com" as const,
+                            label: `🎯 Já Têm Site / Concorrentes (${concContagens.com})`,
+                          },
+                          {
+                            id: "todos" as const,
+                            label: `📋 Todos (${concContagens.todos})`,
+                          },
+                        ] as const
+                      ).map((filtro) => {
+                        const ativo = concPresenca === filtro.id;
+                        return (
+                          <button
+                            key={filtro.id}
+                            type="button"
+                            onClick={() => {
+                              setConcPresenca(filtro.id);
+                              setConcMostrar(50);
+                            }}
+                            className={`min-h-11 w-full whitespace-normal rounded-full px-3 py-2 text-center text-[13px] font-semibold leading-snug ${
+                              ativo
+                                ? "bg-[#18181B] text-white"
+                                : "bg-white text-zinc-800 ring-1 ring-zinc-200"
+                            }`}
+                          >
+                            {filtro.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                     <p className="text-[14px] font-semibold text-zinc-950">
-                      Exibindo {concPagina.length} de {concFiltered.length} lojas encontradas
+                      Exibindo {concPagina.length} de {concPorPresenca.length} lojas encontradas
                     </p>
-                    {concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
+                    {concPorPresenca.length > 50 && concPagina.length < concPorPresenca.length ? (
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={() =>
                             setConcMostrar((atual) =>
-                              Math.min(concFiltered.length, Math.max(50, atual) + 30),
+                              Math.min(concPorPresenca.length, Math.max(50, atual) + 30),
                             )
                           }
                           className={btnGhost}
@@ -4142,7 +4211,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         </button>
                         <button
                           type="button"
-                          onClick={() => setConcMostrar(concFiltered.length)}
+                          onClick={() => setConcMostrar(concPorPresenca.length)}
                           className={btnGhost}
                         >
                           Mostrar todas
@@ -4182,7 +4251,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               {opp.nome}
                             </p>
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                              {opp.concorrenteNome}
+                              {opp.plataformaDetectada || opp.concorrenteNome}
                             </span>
                             {opp.jaExibida ? (
                               <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-500">
@@ -4205,41 +4274,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             {opp.economiaEstimadaMes.toLocaleString("pt-BR")}
                             /mês
                           </p>
-                          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                            <a
-                              href={urlLoja}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
-                            >
-                              Ver Loja no App
-                            </a>
-                            <a
-                              href={
-                                opp.telefoneWhatsapp
-                                  ? `https://wa.me/${opp.telefoneWhatsapp}`
-                                  : `https://www.google.com/search?q=${encodeURIComponent(`${opp.nome} ${opp.cidade} whatsapp`)}`
-                              }
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
-                            >
-                              WhatsApp
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const texto = concWaTemplate
-                                  .replace(/\{\{nome\}\}/gi, opp.nome)
-                                  .replace(/\{\{cidade\}\}/gi, opp.cidade || "")
-                                  .replace(/\{\{link\}\}/gi, urlLoja);
-                                void navigator.clipboard.writeText(texto);
-                                setNotice("Abordagem copiada.");
-                              }}
-                              className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
-                            >
-                              Copiar Abordagem
-                            </button>
+                          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {oportunidadeSemSite(opp) ? null : (
+                              <a
+                                href={urlLoja}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                              >
+                                🔗 Abrir Site Atual
+                              </a>
+                            )}
                             <button
                               type="button"
                               disabled={busy || Boolean(concCloneKey)}
@@ -4262,8 +4307,31 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                   aria-hidden
                                 />
                               )}
-                              Clonar / Fila Turbo
+                              {oportunidadeSemSite(opp)
+                                ? "Clonar / Fila Turbo"
+                                : "🪄 Clonar / Criar Prévia 4K Melhor"}
                             </button>
+                            <a
+                              href={
+                                opp.telefoneWhatsapp
+                                  ? `https://wa.me/${opp.telefoneWhatsapp}?text=${encodeURIComponent(
+                                      oportunidadeSemSite(opp)
+                                        ? concWaTemplate
+                                            .replace(/\{\{nome\}\}/gi, opp.nome)
+                                            .replace(/\{\{cidade\}\}/gi, opp.cidade || "")
+                                            .replace(/\{\{link\}\}/gi, urlLoja)
+                                        : scriptMigracao(opp),
+                                    )}`
+                                  : `https://www.google.com/search?q=${encodeURIComponent(`${opp.nome} ${opp.cidade} whatsapp`)}`
+                              }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:col-span-2`}
+                            >
+                              {oportunidadeSemSite(opp)
+                                ? "WhatsApp"
+                                : "📲 Abordar no WhatsApp (Migração)"}
+                            </a>
                           </div>
                           {cloneModal &&
                           concCloneKey === null &&
@@ -4288,13 +4356,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       );
                     })}
                   </ul>
-                  {concFiltered.length > 50 && concPagina.length < concFiltered.length ? (
+                  {concPorPresenca.length > 50 && concPagina.length < concPorPresenca.length ? (
                     <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                       <button
                         type="button"
                         onClick={() =>
                           setConcMostrar((atual) =>
-                            Math.min(concFiltered.length, Math.max(50, atual) + 30),
+                            Math.min(concPorPresenca.length, Math.max(50, atual) + 30),
                           )
                         }
                         className={btnGhost}
@@ -4303,7 +4371,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       </button>
                       <button
                         type="button"
-                        onClick={() => setConcMostrar(concFiltered.length)}
+                        onClick={() => setConcMostrar(concPorPresenca.length)}
                         className={btnGhost}
                       >
                         Mostrar todas

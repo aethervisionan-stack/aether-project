@@ -101,6 +101,7 @@ const PLATAFORMAS: Array<{ nome: string; hosts: string[] }> = [
   { nome: "Delivery Direto", hosts: ["deliverydireto"] },
   { nome: "InstaDelivery", hosts: ["instadelivery"] },
   { nome: "iFood", hosts: ["ifood.com.br", "ifood.com"] },
+  { nome: "99Food", hosts: ["99food.com", "99app.com"] },
   { nome: "Trinks", hosts: ["trinks.com"] },
   { nome: "Avec", hosts: ["avec.app"] },
   { nome: "Glovo", hosts: ["glovoapp.com"] },
@@ -109,8 +110,7 @@ const PLATAFORMAS: Array<{ nome: string; hosts: string[] }> = [
   { nome: "Deliveroo", hosts: ["deliveroo"] },
   { nome: "TheFork", hosts: ["thefork"] },
   { nome: "Carta.menu", hosts: ["carta.menu"] },
-  { nome: "Instagram / Bio", hosts: ["instagram.com"] },
-  { nome: "Linktree", hosts: ["linktr.ee"] },
+  { nome: "Instagram / Linktree", hosts: ["instagram.com", "linktr.ee", "linktree.com"] },
   { nome: "Wix", hosts: ["wixsite.com"] },
 ];
 
@@ -122,6 +122,7 @@ export type EstabelecimentoOverpass = {
   endereco: string;
   cidade: string;
   nicho: string;
+  semSite?: boolean;
 };
 
 type OsmElement = {
@@ -189,7 +190,7 @@ export function classificarPlataforma(url: string): string {
   for (const item of PLATAFORMAS) {
     if (item.hosts.some((needle) => host.includes(needle))) return item.nome;
   }
-  return "Site Concorrente";
+  return "Site Externo";
 }
 
 function urlDigital(tags: Record<string, string>): string {
@@ -425,19 +426,20 @@ export async function buscarConcorrentesOverpass(opts: {
       const telefone = telefoneDe(tags);
       const endereco = enderecoDe(tags);
       if (!digital && !telefone && !endereco) continue;
-      const plataforma = digital ? classificarPlataforma(digital) : "Contato no mapa";
-      const url = normalizarUrlConcorrente(digital, nome, cidade, plataforma);
-      const chave = url.replace(/\/+$/, "").toLowerCase();
+      const plataforma = digital ? classificarPlataforma(digital) : "Sem site";
+      const url = digital ? normalizarUrlConcorrente(digital, nome, cidade, plataforma) : "";
+      const chave = (digital ? url : `sem:${fold(nome)}`).replace(/\/+$/, "").toLowerCase();
       if (vistos.has(chave)) continue;
       vistos.add(chave);
       const loja: EstabelecimentoOverpass = {
         nome: nome.slice(0, 180),
-        url,
-        plataforma,
+        url: digital ? url : "",
+        plataforma: digital ? plataforma : "Sem site",
         telefone,
         endereco,
         cidade,
         nicho,
+        semSite: !digital,
       };
       const texto = fold(`${nome} ${tags.cuisine || ""} ${tags.amenity || ""} ${tags.shop || ""} ${tags.craft || ""}`);
       const termos = nichoFold.split(/[^a-z0-9]+/).filter((parte) => parte.length >= 4);
@@ -463,17 +465,18 @@ export async function buscarConcorrentesOverpass(opts: {
       if (!digital && !telefoneDe(tags) && !enderecoDe(tags)) continue;
       const plataforma = digital ? classificarPlataforma(digital) : "Contato no mapa";
       const url = normalizarUrlConcorrente(digital, nome, cidade, plataforma);
-      const chave = url.replace(/\/+$/, "").toLowerCase();
+      const chave = (digital ? url : `sem:${fold(nome)}`).replace(/\/+$/, "").toLowerCase();
       if (vistos.has(chave)) continue;
       vistos.add(chave);
       lojas.push({
         nome: nome.slice(0, 180),
-        url,
-        plataforma,
+        url: digital ? url : "",
+        plataforma: digital ? plataforma : "Sem site",
         telefone: telefoneDe(tags),
         endereco: enderecoDe(tags),
         cidade,
         nicho,
+        semSite: !digital,
       });
       if (lojas.length >= limite) break;
     }

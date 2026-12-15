@@ -151,7 +151,45 @@ export type OportunidadeConcorrencia = {
   economiaEstimadaMes: number;
   motivoOportunidade: string;
   jaExibida?: boolean;
+  semSite?: boolean;
+  plataformaDetectada?: string;
 };
+
+export function detectarPlataformaUrl(url: string): string {
+  const bruto = String(url || "").trim();
+  if (!bruto) return "Sem site";
+  let host = bruto.toLowerCase();
+  try {
+    host = new URL(bruto.startsWith("http") ? bruto : `https://${bruto}`).hostname
+      .replace(/^www\./, "")
+      .toLowerCase();
+  } catch {
+    host = bruto.toLowerCase();
+  }
+  if (host.includes("anota.ai")) return "Anota AI";
+  if (host.includes("goomer.")) return "Goomer";
+  if (host.includes("cardapioweb")) return "Cardápio Web";
+  if (host.includes("ifood.com")) return "iFood";
+  if (host.includes("99food") || host.includes("99app.com")) return "99Food";
+  if (host.includes("menudino")) return "Menudino";
+  if (host.includes("olaclick")) return "OlaClick";
+  if (
+    host.includes("instagram.com") ||
+    host.includes("linktr.ee") ||
+    host.includes("linktree.com")
+  ) {
+    return "Instagram / Linktree";
+  }
+  if (
+    host.includes("google.") ||
+    host.includes("openstreetmap") ||
+    host.includes("duckduckgo") ||
+    host.includes("bing.com")
+  ) {
+    return "Sem site";
+  }
+  return "Site Externo";
+}
 
 export type HunterConcorrenciaKpis = {
   lojasEncontradas: number;

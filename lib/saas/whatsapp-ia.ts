@@ -47,10 +47,57 @@ export function digits(value: unknown): string {
   return String(value || "").replace(/\D+/g, "");
 }
 
+/** DDD + número com o 9º dígito, para o celular brasileiro bater com e sem ele. */
 export function phoneKey(value: unknown): string {
-  const phone = digits(value);
+  let phone = digits(value);
+  if (!phone) return "";
+  if (phone.startsWith("55") && (phone.length === 12 || phone.length === 13)) {
+    phone = phone.slice(2);
+  }
+  if (phone.length === 10 && /^[1-9]{2}[6-9]\d{7}$/.test(phone)) {
+    phone = `${phone.slice(0, 2)}9${phone.slice(2)}`;
+  }
   if (phone.startsWith("55") && phone.length > 11) return phone.slice(-11);
   return phone.length > 11 ? phone.slice(-11) : phone;
+}
+
+export function phoneLookupKeys(value: unknown): string[] {
+  const keys = new Set<string>();
+  const add = (raw: string) => {
+    const key = phoneKey(raw);
+    if (key) keys.add(key);
+  };
+  add(String(value || ""));
+  const phone = digits(value);
+  if (phone.startsWith("55") && phone.length > 11) keys.add(phone.slice(-11));
+  const local = phoneKey(value);
+  if (local.length === 11 && local[2] === "9") {
+    keys.add(`${local.slice(0, 2)}${local.slice(3)}`);
+  }
+  return [...keys];
+}
+
+export function waRecipientCandidates(value: unknown): string[] {
+  const out: string[] = [];
+  const push = (raw: string) => {
+    const phone = digits(raw);
+    if (phone.length >= 10 && !out.includes(phone)) out.push(phone);
+  };
+  push(String(value || ""));
+  const local = phoneKey(value);
+  if (local.length === 11 && local[2] === "9") {
+    push(`55${local}`);
+    push(`55${local.slice(0, 2)}${local.slice(3)}`);
+  } else if (local) {
+    push(local.startsWith("55") ? local : `55${local}`);
+  }
+  return out;
+}
+
+function phonesMatch(left: unknown, right: unknown): boolean {
+  const wanted = new Set(phoneLookupKeys(left));
+  if (!wanted.size) return false;
+  return phoneLookupKeys(right).some((key) => wanted.has(key));
 }
 
 export function parseTom(value: unknown): TomAtendimento {
@@ -71,10 +118,11 @@ export function contatoEmPausa(
   now = Date.now(),
 ): boolean {
   if (!map || typeof map !== "object") return false;
-  const until = Date.parse(
-    String((map as Record<string, unknown>)[phoneKey(phone)] || ""),
-  );
-  return Number.isFinite(until) && until > now;
+  const record = map as Record<string, unknown>;
+  return phoneLookupKeys(phone).some((key) => {
+    const until = Date.parse(String(record[key] || ""));
+    return Number.isFinite(until) && until > now;
+  });
 }
 
 export function marcarPausaHumana(
@@ -89,8 +137,8 @@ export function marcarPausaHumana(
       if (Number.isFinite(until) && until > now) next[key] = new Date(until).toISOString();
     }
   }
-  const key = phoneKey(phone);
-  if (key) next[key] = new Date(now + PAUSA_HUMANA_MS).toISOString();
+  const until = new Date(now + PAUSA_HUMANA_MS).toISOString();
+  for (const key of phoneLookupKeys(phone)) next[key] = until;
   return next;
 }
 
@@ -253,8 +301,10 @@ async function graphJson(
   });
   const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
-    const err = json.error as { message?: string } | undefined;
-    throw new Error(err?.message || "A Meta não confirmou a conexão.");
+    const err = json.error as { message?: string; code?: number } | undefined;
+    const error = new Error(err?.message || "A Meta não confirmou a conexão.");
+    (error as Error & { metaCode?: number }).metaCode = err?.code;
+    throw error;
   }
   return json;
 }
@@ -334,6 +384,8 @@ export async function conectarWhatsapp(input: {
   code: string;
   wabaId?: string;
   phoneNumberId?: string;
+  featureType?: string;
+  pularRegistro?: boolean;
 }): Promise<WhatsappConexaoPublica> {
   const token = await exchangeCode(input.code);
   const wantedPhone = String(input.phoneNumberId || "").trim();
@@ -366,9 +418,35 @@ export async function conectarWhatsapp(input: {
   }
 
   const wabaId = chosen.wabaId || wantedWaba;
+  const coexistencia =
+    input.pularRegistro === true ||
+    input.featureType === "whatsapp_business_app_onboarding";
+  if (!coexistencia) {
+    const pin = String(process.env.META_WHATSAPP_PIN || "").trim();
+    if (pin) {
+      await graphJson(`/${chosen.id}/register`, token, {
+        method: "POST",
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          pin,
+        }),
+      }).catch((err) => {
+        console.error(
+          "[whatsapp-conectar] register",
+          err instanceof Error ? err.message : "falha",
+        );
+      });
+    }
+  }
   if (wabaId) {
     await graphJson(`/${wabaId}/subscribed_apps`, token, { method: "POST" }).catch(
-      () => null,
+      (err) => {
+        console.error(
+          "[whatsapp-conectar] subscribed_apps",
+          err instanceof Error ? err.message : "falha",
+        );
+        return null;
+      },
     );
   }
 
@@ -501,13 +579,17 @@ async function ultimoPedido(
     .order("updated_at", { ascending: false })
     .limit(40);
   if (error || !Array.isArray(data)) return "Nenhum pedido recente deste telefone.";
-  const key = phoneKey(phone);
   for (const row of data) {
     const payload = (row as { payload?: unknown }).payload;
     if (!payload || typeof payload !== "object") continue;
     const order = payload as Record<string, unknown>;
-    const orderPhone = phoneKey(order.whatsapp || order.customerWhatsapp || order.phone);
-    if (!orderPhone || orderPhone !== key) continue;
+    const orderPhone =
+      order.whatsapp ||
+      order.customerWhatsapp ||
+      order.phone ||
+      order.telefone ||
+      order.cliente_whatsapp;
+    if (!phonesMatch(phone, orderPhone)) continue;
     const items = Array.isArray(order.items)
       ? order.items
           .map((item) => {
@@ -611,21 +693,42 @@ async function gerarResposta(input: {
   return fallbackReply(input.loja);
 }
 
+function erroDeDestinatario(err: unknown): boolean {
+  const coded = err as { metaCode?: number; message?: string };
+  if (coded.metaCode === 131026 || coded.metaCode === 131030) return true;
+  return /131026|131030|recipient|n[aã]o .*whatsapp|invalid parameter|phone number/i.test(
+    String(coded.message || err || ""),
+  );
+}
+
 export async function enviarMensagemWhatsapp(input: {
   phoneNumberId: string;
   token: string;
   to: string;
   body: string;
 }): Promise<void> {
-  await graphJson(`/${input.phoneNumberId}/messages`, input.token, {
-    method: "POST",
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: digits(input.to),
-      type: "text",
-      text: { body: input.body.slice(0, 4000) },
-    }),
-  });
+  const destinos = waRecipientCandidates(input.to);
+  let last: unknown = null;
+  for (let i = 0; i < destinos.length; i++) {
+    try {
+      await graphJson(`/${input.phoneNumberId}/messages`, input.token, {
+        method: "POST",
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: destinos[i],
+          type: "text",
+          text: { body: input.body.slice(0, 4000) },
+        }),
+      });
+      return;
+    } catch (err) {
+      last = err;
+      const outra = i < destinos.length - 1;
+      if (!outra || !erroDeDestinatario(err)) throw err;
+    }
+  }
+  if (last instanceof Error) throw last;
+  throw new Error("Não foi possível enviar a mensagem no WhatsApp.");
 }
 
 async function appendLog(
@@ -665,7 +768,7 @@ export async function responderClienteWhatsapp(input: {
   if (error || !data) return "skipped";
   const row = data as ConexaoRow;
   if (row.ativo !== true || !row.access_token) return "skipped";
-  if (phoneKey(row.display_phone_number) === phoneKey(input.from)) return "skipped";
+  if (phonesMatch(row.display_phone_number, input.from)) return "skipped";
   if (contatoEmPausa(row.pausado_ate_por_contato, input.from)) return "skipped";
   if (asLogs(row.ultimas_respostas).some((item) => item.id === input.messageId)) {
     return "skipped";

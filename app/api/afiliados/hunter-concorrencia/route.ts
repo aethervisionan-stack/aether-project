@@ -9,6 +9,7 @@ import {
 import {
   CONCORRENTES,
   canonicalStoreUrl,
+  detectarPlataformaUrl,
   normalizarUrlConcorrente,
   type OportunidadeConcorrencia,
   resolveHunterPais,
@@ -16,7 +17,7 @@ import {
 import { ehConsultaBrasil } from "@/lib/saas/estado-loja";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
 import { publicarLojasHunter, urlsNoHistorico } from "@/lib/saas/lojas-globais";
-import { buscarConcorrentesOverpass, type EstabelecimentoOverpass } from "@/lib/saas/overpass-concorrencia";
+import { buscarConcorrentesOverpass } from "@/lib/saas/overpass-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -36,7 +37,24 @@ type Candidato = {
   telefone: string;
   endereco: string;
   cidade: string;
+  semSite?: boolean;
 };
+
+function comPrazo<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
+}
 
 function nomeChave(nome: string): string {
   return nome
@@ -125,7 +143,7 @@ function aceitaPlataforma(
 
 function unirCandidatos(
   delivery: LojaDelivery[],
-  mapa: EstabelecimentoOverpass[],
+  mapa: Candidato[],
   alvo: { id: string; nome: string; hosts: readonly string[] } | undefined,
 ): Candidato[] {
   const saida: Candidato[] = [];
@@ -147,20 +165,28 @@ function unirCandidatos(
       telefone: loja.telefone,
       endereco: loja.endereco,
       cidade: loja.cidade,
+      semSite: Boolean(loja.semSite),
     })),
   ];
   for (const item of fila) {
-    const url = canonicalStoreUrl(item.url);
     const nome = nomeChave(item.nome);
-    if (!url || nome.length < 2) continue;
-    if (!aceitaPlataforma(url, item.plataforma, alvo)) continue;
-    if (urls.has(url) || nomes.has(nome)) continue;
-    urls.add(url);
+    if (nome.length < 2) continue;
+    const url = canonicalStoreUrl(item.url);
+    const semSite = Boolean(item.semSite) || !url || detectarPlataformaUrl(url) === "Sem site";
+    if (!semSite && !aceitaPlataforma(url, item.plataforma, alvo)) continue;
+    if (alvo && semSite) continue;
+    const chave = semSite ? `sem:${nome}:${nomeChave(item.cidade)}` : url;
+    if (urls.has(chave) || nomes.has(nome)) continue;
+    urls.add(chave);
     nomes.add(nome);
+    const plataforma = semSite
+      ? "Sem site"
+      : plataformaDaUrlDelivery(url) || detectarPlataformaUrl(url) || item.plataforma;
     saida.push({
       ...item,
-      url,
-      plataforma: plataformaDaUrlDelivery(url) || item.plataforma,
+      url: semSite ? "" : url,
+      plataforma,
+      semSite,
     });
   }
   return saida;
@@ -213,47 +239,39 @@ export async function POST(request: Request) {
 
     const admin = await isHunterAdmin(request, user.email);
     const cidadeInformada = String(body.cidade || "").trim();
-    if (paisMeta.code === "BR" && cidadeInformada && ehConsultaBrasil(cidadeInformada, "BR")) {
-      return NextResponse.json({
-        ok: true,
-        oportunidades: [],
-        results: [],
-        leads: [],
-        diagnostico: VAZIO_AO_VIVO,
-        error: VAZIO_AO_VIVO,
-        rodada: 0,
-        nacional: false,
-        paginacao: null,
-        kpis: {
-          lojasEncontradas: 0,
-          economiaTotalMes: 0,
-          ticketMedioEconomia: 0,
-          plataformas: 0,
-          pais: paisMeta.code,
-          paisLabel: paisMeta.label,
-        },
-      });
-    }
+    const consultaNacional =
+      !cidadeInformada || ehConsultaBrasil(cidadeInformada, paisMeta.code);
     const cidadeBusca =
-      String(body.cidade || "").trim() ||
-      (paisMeta.code === "ES"
-        ? "Madrid"
-        : paisMeta.code === "PT"
-          ? "Lisboa"
-          : paisMeta.code === "MX"
-            ? "Cidade do México"
-            : paisMeta.code === "US"
-              ? "Miami"
-              : "São Paulo");
+      cidadeInformada && !ehConsultaBrasil(cidadeInformada, paisMeta.code)
+        ? cidadeInformada
+        : paisMeta.code === "ES"
+          ? "Madrid"
+          : paisMeta.code === "PT"
+            ? "Lisboa"
+            : paisMeta.code === "MX"
+              ? "Cidade do México"
+              : paisMeta.code === "US"
+                ? "Miami"
+                : "São Paulo";
+    const cidadesVarredura = consultaNacional
+      ? [cidadeBusca, "Rio de Janeiro", "Curitiba", "Belo Horizonte", "Bauru", "Campinas"]
+      : [cidadeBusca];
     const inicio = Date.now();
+    const prazoMs = 18000;
     const alvo = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
     const incluirVistas = Boolean(body.incluirVistas);
     let indiceBusca = Math.max(0, Math.round(Number(body.rodada) || 0));
-    const coletar = async (termo: string, indice: number, esperaMs: number) => {
+    const vazioColeta = {
+      candidatos: [] as Candidato[],
+      mapaIndisponivel: true,
+      temApp: false,
+      temMapa: false,
+    };
+    const coletar = async (cidadeAlvo: string, termo: string, indice: number, esperaMs: number) => {
       const [apps, mapa] = await Promise.allSettled([
-        buscarLojasAppsDelivery(cidadeBusca, termo, alvo?.id, indice),
+        buscarLojasAppsDelivery(cidadeAlvo, termo, alvo?.id, indice),
         buscarConcorrentesOverpass({
-          cidade: cidadeBusca,
+          cidade: cidadeAlvo,
           pais: paisMeta.region,
           nicho: termo,
           limite: 500,
@@ -274,45 +292,72 @@ export async function POST(request: Request) {
     };
     const soNovas = async (lista: Candidato[]) => {
       if (incluirVistas || lista.length === 0) return lista;
-      const vistas = await urlsNoHistorico(user.id, lista.map((item) => item.url));
-      return lista.filter((item) => !vistas.has(canonicalStoreUrl(item.url)));
-    };
-    let coleta = await coletar(nicho, indiceBusca, 4200);
-    let avancou = false;
-    let candidatos = coleta.candidatos;
-    let novas = await soNovas(candidatos);
-    if (!incluirVistas && novas.length < 20 && Date.now() - inicio < 5200) {
-      const extra = await coletar(nicho, indiceBusca + 1, 2800);
-      indiceBusca += 1;
-      avancou = true;
-      const juntas = unirCandidatos(
-        [...candidatos, ...extra.candidatos].map((item) => ({
-          nome: item.nome,
-          url: item.url,
-          plataforma: item.plataforma,
-          telefone: item.telefone,
-          endereco: item.endereco,
-          cidade: item.cidade,
-          nicho,
-        })),
-        [],
-        alvo,
+      const vistas = await urlsNoHistorico(
+        user.id,
+        lista.map((item) => item.url).filter(Boolean),
       );
-      candidatos = juntas;
-      novas = await soNovas(juntas);
+      return lista.filter((item) => {
+        if (item.semSite || !item.url) return true;
+        return !vistas.has(canonicalStoreUrl(item.url));
+      });
+    };
+    let coleta = vazioColeta;
+    let avancou = false;
+    let estourouPrazo = false;
+    for (const cidadeAlvo of cidadesVarredura) {
+      if (Date.now() - inicio > prazoMs) {
+        estourouPrazo = true;
+        break;
+      }
+      const restante = prazoMs - (Date.now() - inicio);
+      const lote = await comPrazo(
+        coletar(cidadeAlvo, nicho, indiceBusca, Math.min(4200, restante)),
+        Math.min(8000, Math.max(1500, restante)),
+        vazioColeta,
+      );
+      if (lote === vazioColeta && restante < 8000) estourouPrazo = true;
+      const juntas = unirCandidatos([], [...coleta.candidatos, ...lote.candidatos], alvo);
       coleta = {
         candidatos: juntas,
-        mapaIndisponivel: coleta.mapaIndisponivel && extra.mapaIndisponivel,
-        temApp: coleta.temApp || extra.temApp,
-        temMapa: coleta.temMapa || extra.temMapa,
+        mapaIndisponivel: coleta.mapaIndisponivel && lote.mapaIndisponivel,
+        temApp: coleta.temApp || lote.temApp,
+        temMapa: coleta.temMapa || lote.temMapa,
       };
+      if (!consultaNacional) break;
+      if (coleta.candidatos.length >= 24) break;
+    }
+    let candidatos = coleta.candidatos;
+    let novas = await soNovas(candidatos);
+    if (!incluirVistas && novas.length < 20 && Date.now() - inicio < prazoMs - 3000) {
+      const extra = await comPrazo(
+        coletar(cidadeBusca, nicho, indiceBusca + 1, 2800),
+        6000,
+        vazioColeta,
+      );
+      if (extra !== vazioColeta) {
+        indiceBusca += 1;
+        avancou = true;
+        const juntas = unirCandidatos([], [...candidatos, ...extra.candidatos], alvo);
+        candidatos = juntas;
+        novas = await soNovas(juntas);
+        coleta = {
+          candidatos: juntas,
+          mapaIndisponivel: coleta.mapaIndisponivel && extra.mapaIndisponivel,
+          temApp: coleta.temApp || extra.temApp,
+          temMapa: coleta.temMapa || extra.temMapa,
+        };
+      } else {
+        estourouPrazo = true;
+      }
     }
     const filtrados = incluirVistas ? candidatos : novas;
     if (filtrados.length === 0) {
       return NextResponse.json({
         ok: true,
         error: VAZIO_AO_VIVO,
-        diagnostico: VAZIO_AO_VIVO,
+        diagnostico: estourouPrazo
+          ? "A busca ao vivo estourou o tempo. Tente de novo ou informe uma cidade."
+          : VAZIO_AO_VIVO,
         oportunidades: [],
         results: [],
         leads: [],
@@ -355,22 +400,27 @@ export async function POST(request: Request) {
         digitos && !digitos.startsWith(paisMeta.ddi) && digitos.length <= 13
           ? `${paisMeta.ddi}${digitos}`
           : digitos;
+      const detectada = loja.semSite ? "Sem site" : detectarPlataformaUrl(loja.url);
+      const semSite = detectada === "Sem site";
+      const nomePlataforma = semSite ? "Sem site" : detectada || loja.plataforma;
       return {
         nome: loja.nome,
         cidade: loja.cidade,
         cidadeUF: loja.endereco ? `${loja.cidade} · ${loja.endereco}` : loja.cidade,
         pais: paisMeta.code,
-        concorrenteNome: loja.plataforma,
-        concorrenteUrl: normalizarUrlConcorrente(
-          loja.url,
-          loja.nome,
-          loja.cidade,
-          loja.plataforma,
-        ),
+        concorrenteNome: nomePlataforma,
+        plataformaDetectada: nomePlataforma,
+        semSite,
+        concorrenteUrl: semSite
+          ? ""
+          : normalizarUrlConcorrente(loja.url, loja.nome, loja.cidade, nomePlataforma),
         telefoneWhatsapp: telefone,
-        economiaEstimadaMes: 1200,
+        economiaEstimadaMes: semSite ? 700 : 1200,
         motivoOportunidade:
-          frases.get(loja.url) || analiseTemplate(loja.plataforma, paisMeta.code),
+          frases.get(loja.url) ||
+          (semSite
+            ? "Comércio sem site próprio. A vitrine 4K da MYNEWSTORE entra no lugar do cardápio improvisado."
+            : analiseTemplate(nomePlataforma, paisMeta.code)),
       };
     });
 
@@ -390,9 +440,11 @@ export async function POST(request: Request) {
       lista: oportunidades,
       totalBruto: oportunidades.length,
       filtradasHistorico: published.filtradasHistorico,
-      diagnostico: avancou
-        ? "A primeira leva já estava no histórico. Esta resposta avançou para as próximas páginas e zonas."
-        : null,
+      diagnostico: estourouPrazo
+        ? "Parte da busca atingiu o tempo limite. Estas são as lojas já encontradas, com e sem site."
+        : avancou
+          ? "A primeira leva já estava no histórico. Esta resposta avançou para as próximas páginas e zonas."
+          : null,
       pais: paisMeta.code,
       paisLabel: paisMeta.label,
       offset,
@@ -405,10 +457,18 @@ export async function POST(request: Request) {
     console.error("[Modo Hunter Error]", 500, message.slice(0, 300));
     return NextResponse.json(
       {
+        ok: false,
         error:
           message && !/api[_ ]?key|AIza/i.test(message)
             ? message
             : "Falha no Modo Hunter.",
+        diagnostico:
+          message && !/api[_ ]?key|AIza/i.test(message)
+            ? message
+            : "Falha no Modo Hunter.",
+        oportunidades: [],
+        results: [],
+        leads: [],
       },
       { status: 500 },
     );

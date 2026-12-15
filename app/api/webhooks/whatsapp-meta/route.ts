@@ -50,6 +50,7 @@ export async function POST(request: Request) {
           metadata?: { phone_number_id?: string };
           messages?: Inbound[];
           message_echoes?: Array<{ to?: string; from?: string }>;
+          statuses?: unknown[];
         };
       }>;
     }>;
@@ -65,9 +66,10 @@ export async function POST(request: Request) {
     for (const change of entry.changes || []) {
       const phoneNumberId = String(change.value?.metadata?.phone_number_id || "");
       if (!phoneNumberId) continue;
-      if (change.field === "smb_message_echoes") {
-        for (const echo of change.value?.message_echoes || []) {
-          const customer = String(echo.to || "");
+      const echoes = change.value?.message_echoes || [];
+      if (change.field === "smb_message_echoes" || (echoes.length > 0 && change.field !== "messages")) {
+        for (const echo of echoes) {
+          const customer = String(echo.to || echo.from || "");
           if (customer) tasks.push(pausarContatoHumano(phoneNumberId, customer));
         }
         continue;

@@ -14,6 +14,8 @@ export async function POST(request: Request) {
       waba_id?: string;
       phoneNumberId?: string;
       phone_number_id?: string;
+      featureType?: string;
+      feature_type?: string;
     };
     const owner = await resolveOwnerSiteId(body.siteId || body.site_id);
     if ("error" in owner) {
@@ -26,11 +28,15 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    const featureType = String(body.featureType || body.feature_type || "").trim();
+    const coexistencia = featureType === "whatsapp_business_app_onboarding";
     const conexao = await conectarWhatsapp({
       siteId: owner.siteId,
       code,
       wabaId: body.wabaId || body.waba_id,
       phoneNumberId: body.phoneNumberId || body.phone_number_id,
+      featureType,
+      pularRegistro: coexistencia,
     });
     return NextResponse.json({ ok: true, conexao });
   } catch (err) {

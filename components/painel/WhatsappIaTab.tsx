@@ -23,6 +23,7 @@ type Conexao = {
 type SignupInfo = {
   phone_number_id?: string;
   waba_id?: string;
+  event?: string;
 };
 
 type FbAuth = { authResponse?: { code?: string } };
@@ -139,7 +140,11 @@ export function WhatsappIaTab({
         const data =
           typeof event.data === "string" ? JSON.parse(event.data) : event.data;
         if (data?.type === "WA_EMBEDDED_SIGNUP") {
-          signupRef.current = (data.data || null) as SignupInfo | null;
+          const payload = (data.data || {}) as SignupInfo;
+          signupRef.current = {
+            ...payload,
+            event: typeof data.event === "string" ? data.event : payload.event,
+          };
         }
       } catch {
         /* evento de outro fluxo da Meta */
@@ -219,8 +224,9 @@ export function WhatsappIaTab({
             response_type: "code",
             override_default_response_type: true,
             extras: {
-              setup: {},
+              feature: "whatsapp_embedded_signup",
               featureType: "whatsapp_business_app_onboarding",
+              version: "v4",
               sessionInfoVersion: "3",
             },
           },
@@ -235,6 +241,10 @@ export function WhatsappIaTab({
           code,
           wabaId: info?.waba_id || "",
           phoneNumberId: info?.phone_number_id || "",
+          featureType:
+            info?.event === "FINISH"
+              ? "whatsapp_embedded_signup"
+              : "whatsapp_business_app_onboarding",
         }),
       });
       const json = (await response.json().catch(() => ({}))) as {
