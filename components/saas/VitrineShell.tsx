@@ -598,6 +598,16 @@ export function VitrineShellFooter({
               >
                 Política de Privacidade
               </Link>
+              <Link
+                href="/exclusao-de-dados"
+                className={`text-[13px] font-medium transition ${
+                  dark
+                    ? "text-white/70 hover:text-white"
+                    : "text-zinc-600 hover:text-zinc-900"
+                }`}
+              >
+                Exclusão de Dados
+              </Link>
             </div>
           </nav>
         </div>
