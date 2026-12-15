@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   GRAPH_VERSION,
-  loadCredencialWhatsapp,
+  loadCredencialParaTeste,
   resolveOwnerSiteId,
 } from "@/lib/saas/whatsapp-ia";
 
@@ -37,7 +37,7 @@ function lerModelos(json: { data?: Array<Record<string, unknown>> }): Modelo[] {
 async function credencialDaLoja(siteId: string) {
   const owner = await resolveOwnerSiteId(siteId);
   if ("error" in owner) return owner;
-  const credencial = await loadCredencialWhatsapp(owner.siteId);
+  const credencial = await loadCredencialParaTeste(owner.siteId);
   if ("error" in credencial) return credencial;
   if (!credencial.wabaId) {
     return { error: "A conta WhatsApp da loja ainda não tem WABA.", status: 400 };

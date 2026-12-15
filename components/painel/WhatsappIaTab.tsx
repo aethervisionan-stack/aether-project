@@ -54,6 +54,14 @@ const PONTOS = [
   "3. Você continua usando seu WhatsApp Business normalmente no celular.",
 ];
 
+const PERGUNTAS_RAPIDAS = [
+  "Oi, qual o cardápio?",
+  "Quero fazer um pedido",
+  "Qual o horário de entrega?",
+];
+
+type Bolha = { de: "cliente" | "ia"; texto: string };
+
 type Modelo = {
   id: string;
   name: string;
@@ -128,6 +136,9 @@ export function WhatsappIaTab({
   const [modeloAviso, setModeloAviso] = useState("");
   const [modelos, setModelos] = useState<Modelo[]>([]);
   const [listaPronta, setListaPronta] = useState(false);
+  const [chat, setChat] = useState<Bolha[]>([]);
+  const [rascunho, setRascunho] = useState("");
+  const [simulando, setSimulando] = useState(false);
   const signupRef = useRef<SignupInfo | null>(null);
 
   const load = useCallback(async () => {
@@ -189,9 +200,9 @@ export function WhatsappIaTab({
   }, [conexao?.conectado, load]);
 
   useEffect(() => {
-    if (!conexao?.conectado) return;
+    if (loading) return;
     void loadModelos();
-  }, [conexao?.conectado, loadModelos]);
+  }, [loading, loadModelos]);
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
@@ -382,6 +393,43 @@ export function WhatsappIaTab({
     }
   }
 
+  async function simular(texto: string) {
+    const mensagemLivre = texto.trim();
+    if (!mensagemLivre || simulando) return;
+    const history = chat.map((bolha) => ({
+      role: bolha.de === "ia" ? "assistant" : "user",
+      text: bolha.texto,
+    }));
+    setChat((atual) => [...atual, { de: "cliente", texto: mensagemLivre }]);
+    setRascunho("");
+    setSimulando(true);
+    try {
+      const response = await fetch("/api/whatsapp/simular-ia", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ siteId, message: mensagemLivre, history }),
+      });
+      const json = (await response.json().catch(() => ({}))) as {
+        reply?: string;
+        error?: string;
+      };
+      if (!response.ok || !json.reply) {
+        throw new Error(json.error || "O atendente não respondeu agora.");
+      }
+      setChat((atual) => [...atual, { de: "ia", texto: json.reply || "" }]);
+    } catch (err) {
+      setChat((atual) => [
+        ...atual,
+        {
+          de: "ia",
+          texto: err instanceof Error ? err.message : "O atendente não respondeu agora.",
+        },
+      ]);
+    } finally {
+      setSimulando(false);
+    }
+  }
+
   async function salvar(patch: { ativo?: boolean; tom?: Tom }) {
     setBusy(true);
     setNotice("");
@@ -425,8 +473,23 @@ export function WhatsappIaTab({
           fechar o pedido na vitrine.
         </p>
 
-        {!conexao?.conectado ? (
-          <div className="mt-4 space-y-4">
+        <div className="mt-4 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="inline-flex w-fit max-w-full items-center rounded-full bg-emerald-50 px-3 py-1.5 text-[13px] font-semibold text-emerald-800">
+              🟢 Atendente IA Pronto para Teste
+            </span>
+            {conexao?.conectado ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void salvar({ ativo: !conexao.ativo })}
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-200 px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-60"
+              >
+                {conexao.ativo ? "Pausar robô" : "Ativar robô"}
+              </button>
+            ) : null}
+          </div>
+          {!conexao?.conectado ? (
             <ul className="space-y-2">
               {PONTOS.map((ponto) => (
                 <li
@@ -437,32 +500,17 @@ export function WhatsappIaTab({
                 </li>
               ))}
             </ul>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void conectar()}
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 text-center text-[15px] font-semibold leading-tight text-white disabled:opacity-60"
-            >
-              {busy ? "Abrindo o WhatsApp…" : "📲 Conectar Meu WhatsApp em 1 Clique"}
-            </button>
-          </div>
-        ) : (
-          <div className="mt-4 space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <span className="inline-flex w-fit max-w-full items-center rounded-full bg-emerald-50 px-3 py-1.5 text-[13px] font-semibold text-emerald-800">
-                {conexao.ativo
-                  ? "🟢 Atendente IA Ativo 24h"
-                  : "⏸ Robô pausado"}
-              </span>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void salvar({ ativo: !conexao.ativo })}
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-200 px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-60"
-              >
-                {conexao.ativo ? "Pausar robô" : "Ativar robô"}
-              </button>
-            </div>
+          ) : null}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void conectar()}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 text-center text-[15px] font-semibold leading-tight text-white disabled:opacity-60"
+          >
+            {busy ? "Abrindo o WhatsApp…" : "📲 Conectar Meu WhatsApp Próprio em 1 Clique"}
+          </button>
+          {conexao?.conectado ? (
+            <>
             {conexao.telefone ? (
               <p className="text-[13px] text-zinc-600">
                 Número ligado: {conexao.telefone}
@@ -496,16 +544,82 @@ export function WhatsappIaTab({
                 })}
               </div>
             </div>
-          </div>
-        )}
+            </>
+          ) : null}
+        </div>
 
         {notice ? (
           <p className="mt-3 text-[13px] leading-relaxed text-zinc-700">{notice}</p>
         ) : null}
       </div>
 
-      {conexao?.conectado ? (
-        <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
+      <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
+        <h3 className="text-[15px] font-semibold text-zinc-950">
+          💬 Testar Atendente IA ao Vivo (Simulador Interativo)
+        </h3>
+        <p className="mt-1 text-[13px] leading-relaxed text-zinc-600">
+          A resposta usa o cardápio real da {storeName} e o link da loja.
+        </p>
+        <div className="mt-3 flex flex-col gap-2">
+          {PERGUNTAS_RAPIDAS.map((pergunta) => (
+            <button
+              key={pergunta}
+              type="button"
+              disabled={simulando}
+              onClick={() => void simular(pergunta)}
+              className="min-h-11 rounded-2xl border border-zinc-200 px-3 text-left text-[13px] font-semibold text-zinc-950 disabled:opacity-60"
+            >
+              {pergunta}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
+          {chat.length === 0 ? (
+            <p className="text-[13px] leading-relaxed text-zinc-500">
+              Escolha uma pergunta ou escreva a sua. A resposta aparece aqui.
+            </p>
+          ) : (
+            chat.map((bolha, index) => (
+              <p
+                key={`${bolha.de}-${index}`}
+                className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-3 text-[13px] leading-relaxed ${
+                  bolha.de === "cliente"
+                    ? "ml-8 bg-zinc-950 text-white"
+                    : "mr-8 bg-[#F5F5F7] text-zinc-950"
+                }`}
+              >
+                {bolha.texto}
+              </p>
+            ))
+          )}
+          {simulando ? (
+            <p className="text-[13px] text-zinc-500">O atendente está digitando…</p>
+          ) : null}
+        </div>
+        <form
+          className="mt-3 flex flex-col gap-2 sm:flex-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void simular(rascunho);
+          }}
+        >
+          <input
+            value={rascunho}
+            onChange={(event) => setRascunho(event.target.value)}
+            placeholder="Escreva uma mensagem"
+            className="min-h-12 w-full rounded-2xl border border-zinc-200 px-3 text-[14px] text-zinc-950 outline-none"
+          />
+          <button
+            type="submit"
+            disabled={simulando || !rascunho.trim()}
+            className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-emerald-600 px-4 text-[14px] font-semibold text-white disabled:opacity-60"
+          >
+            Enviar
+          </button>
+        </form>
+      </div>
+
+      <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
           <h3 className="text-[15px] font-semibold text-zinc-950">
             📤 Enviar Mensagem pelo Painel (API Oficial)
           </h3>
@@ -542,10 +656,8 @@ export function WhatsappIaTab({
             </p>
           ) : null}
         </div>
-      ) : null}
 
-      {conexao?.conectado ? (
-        <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
+      <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
           <h3 className="text-[15px] font-semibold text-zinc-950">
             📋 Gerenciar & Criar Modelos de Mensagem (Templates)
           </h3>
@@ -597,7 +709,6 @@ export function WhatsappIaTab({
             </ul>
           ) : null}
         </div>
-      ) : null}
 
       {conexao?.conectado ? (
         <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">

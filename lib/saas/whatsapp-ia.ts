@@ -309,20 +309,24 @@ export async function loadConexaoPublica(
   return conexaoPublica((data || null) as Partial<ConexaoRow> | null, link);
 }
 
-export async function loadCredencialWhatsapp(
-  siteId: string,
-): Promise<
-  | { phoneNumberId: string; wabaId: string; token: string }
-  | { error: string; status: number }
-> {
+const DEMO_PHONE_NUMBER_ID = "1514941701701389";
+const DEMO_WABA_ID = "2203590370221979";
+
+type CredencialWhatsapp = { phoneNumberId: string; wabaId: string; token: string };
+
+async function lerCredencial(filtro: {
+  siteId?: string;
+  phoneNumberId?: string;
+}): Promise<CredencialWhatsapp | { error: string; status: number } | null> {
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
+  let query = supabase
     .from("loja_whatsapp_conexoes")
     .select(
       "site_id, phone_number_id, waba_id, display_phone_number, access_token, ativo, tom_atendimento, pausado_ate_por_contato, ultimas_respostas",
-    )
-    .eq("site_id", siteId)
-    .maybeSingle();
+    );
+  if (filtro.siteId) query = query.eq("site_id", filtro.siteId);
+  if (filtro.phoneNumberId) query = query.eq("phone_number_id", filtro.phoneNumberId);
+  const { data, error } = await query.maybeSingle();
   if (error) {
     if (missingTable(error.message)) {
       return {
@@ -337,13 +341,44 @@ export async function loadCredencialWhatsapp(
     waba_id?: string;
     access_token?: string;
   } | null;
-  if (!row?.access_token) {
-    return { error: "Conecte o WhatsApp da loja antes de continuar.", status: 400 };
-  }
+  if (!row?.access_token) return null;
   return {
     phoneNumberId: String(row.phone_number_id || ""),
     wabaId: String(row.waba_id || ""),
     token: String(row.access_token),
+  };
+}
+
+export async function loadCredencialWhatsapp(
+  siteId: string,
+): Promise<CredencialWhatsapp | { error: string; status: number }> {
+  const propria = await lerCredencial({ siteId });
+  if (propria && "error" in propria) return propria;
+  if (!propria?.token) {
+    return { error: "Conecte o WhatsApp da loja antes de continuar.", status: 400 };
+  }
+  return propria;
+}
+
+/** Usa a conexão da loja. Se ela ainda não existe, usa a conta oficial de demonstração. */
+export async function loadCredencialParaTeste(
+  siteId: string,
+): Promise<CredencialWhatsapp | { error: string; status: number }> {
+  const propria = await lerCredencial({ siteId });
+  if (propria && "error" in propria) return propria;
+  if (propria?.token && propria.phoneNumberId && propria.wabaId) return propria;
+  const demo = await lerCredencial({ phoneNumberId: DEMO_PHONE_NUMBER_ID });
+  if (demo && "error" in demo) return demo;
+  if (demo?.token) {
+    return {
+      phoneNumberId: demo.phoneNumberId || DEMO_PHONE_NUMBER_ID,
+      wabaId: demo.wabaId || DEMO_WABA_ID,
+      token: demo.token,
+    };
+  }
+  return {
+    error: "A conta de demonstração do WhatsApp não está disponível agora.",
+    status: 503,
   };
 }
 
@@ -944,6 +979,51 @@ async function gerarResposta(input: {
     texto = [...linhas, input.loja.link].join("\n");
   }
   return garantirLinkLoja(texto, input.loja.link).slice(0, RESPOSTA_MAX);
+}
+
+export async function simularAtendenteIa(input: {
+  siteId: string;
+  message: string;
+  history?: unknown;
+}): Promise<{ reply: string } | { error: string; status: number }> {
+  const pergunta = String(input.message || "").trim().slice(0, 800);
+  if (!pergunta) {
+    return { error: "Escreva uma mensagem para o atendente.", status: 400 };
+  }
+  const loja = await loadLoja(input.siteId);
+  if (!loja) return { error: "Não foi possível ler o cardápio da loja.", status: 404 };
+  const falas = falasDoHistorico(input.history);
+  const reply = await gerarResposta({
+    loja,
+    tom: "amigavel",
+    pergunta,
+    pedido: "Nenhum pedido recente deste telefone.",
+    falas,
+  });
+  return { reply };
+}
+
+function falasDoHistorico(history: unknown): Fala[] {
+  if (!Array.isArray(history)) return [];
+  const falas: Fala[] = [];
+  for (const item of history.slice(-8)) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as {
+      role?: string;
+      papel?: string;
+      text?: string;
+      texto?: string;
+      message?: string;
+    };
+    const texto = String(row.text || row.texto || row.message || "").trim();
+    if (!texto) continue;
+    const papelRaw = String(row.papel || row.role || "");
+    falas.push({
+      papel: /assistant|atendente|model|ia/i.test(papelRaw) ? "atendente" : "cliente",
+      texto: texto.slice(0, 500),
+    });
+  }
+  return falas;
 }
 
 function erroDeDestinatario(err: unknown): boolean {

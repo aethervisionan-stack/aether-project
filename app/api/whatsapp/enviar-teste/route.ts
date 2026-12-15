@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import {
   GRAPH_VERSION,
   digits,
-  loadCredencialWhatsapp,
+  loadCredencialParaTeste,
   resolveOwnerSiteId,
 } from "@/lib/saas/whatsapp-ia";
 
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function destinoComDdi(value: unknown): string {
-  let numero = digits(value);
+  let numero = digits(value).replace(/^0+/, "");
   if ((numero.length === 10 || numero.length === 11) && !numero.startsWith("55")) {
     numero = `55${numero}`;
   }
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     if ("error" in owner) {
       return NextResponse.json({ error: owner.error }, { status: owner.status });
     }
-    const credencial = await loadCredencialWhatsapp(owner.siteId);
+    const credencial = await loadCredencialParaTeste(owner.siteId);
     if ("error" in credencial) {
       return NextResponse.json({ error: credencial.error }, { status: credencial.status });
     }
