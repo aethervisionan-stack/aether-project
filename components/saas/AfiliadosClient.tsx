@@ -63,8 +63,9 @@ import { VipEvolutionBadge } from "@/components/saas/VipEvolutionBadge";
 import { VitrineLogo } from "@/components/VitrineLogo";
 import { VitrineShellHeader, vt } from "@/components/saas/VitrineShell";
 import {
-  ESTRATEGIAS_ESTUDIO,
+  buildEstrategiasEstudio,
   ESTUDIO_MATERIAL_TYPES,
+  type EstrategiaGrupo,
   type EstudioMaterialType,
 } from "@/lib/saas/estudio-ia-partners";
 import {
@@ -776,6 +777,9 @@ export function AfiliadosClient() {
   );
   const [estudioMaterial, setEstudioMaterial] =
     useState<EstudioMaterialType>("whatsapp_primeira");
+  const [estudioFiltro, setEstudioFiltro] = useState<
+    "todos" | EstrategiaGrupo
+  >("todos");
   const [estudioNome, setEstudioNome] = useState("");
   const [estudioNicho, setEstudioNicho] = useState("");
   const [estudioCidade, setEstudioCidade] = useState("");
@@ -2258,7 +2262,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       if (!reply) {
         throw new Error(data.error || "Resposta vazia do Estúdio IA.");
       }
-      setEstudioReply(reply);
+      setEstudioReply(aplicarCodigoParceiro(reply));
       setNotice("Material gerado.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha no Estúdio IA.");
@@ -2469,6 +2473,22 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
   const stats = payload?.stats;
   const codigo = payload?.afiliado?.codigo || "…";
+  const estrategiasEstudio = buildEstrategiasEstudio(
+    payload?.afiliado?.codigo || "",
+  );
+  const estrategiasVisiveis =
+    estudioFiltro === "todos"
+      ? estrategiasEstudio
+      : estrategiasEstudio.filter((item) => item.grupo === estudioFiltro);
+
+  function aplicarCodigoParceiro(text: string) {
+    const code = payload?.afiliado?.codigo?.trim() || "";
+    if (!code) return text;
+    return text
+      .replaceAll("SEU_CODIGO", code)
+      .replaceAll("ref=CODIGO", `ref=${code}`)
+      .replaceAll("convite=CODIGO", `convite=${code}`);
+  }
   const pixSalva = Boolean(
     payload?.afiliado?.pix_chave && payload?.afiliado?.pix_tipo,
   );
@@ -2639,7 +2659,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     ? "Código, patente e os números reais da sua operação."
                     : dashTab === "criar"
                       ? "Uma oferta no topo vale para a prévia manual e para o estúdio."
-                      : "R$\u00a070/mês (hospedagem, suporte e todas as atualizações) · afiliado R$\u00a020 eterno · VIP 1–7"}
+                      : dashTab === "estudio"
+                        ? "Textos com o seu código e a oferta de implantação R$ 0."
+                        : "R$\u00a070/mês (hospedagem, suporte e todas as atualizações) · afiliado R$\u00a020 eterno · VIP 1–7"}
               </p>
             </div>
 
@@ -4488,17 +4510,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Gerar material de venda
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    Âncora oficial R$ 300 / R$ 400 · seu link a partir de R$ 0 /
-                    R$ 50 + R$ 70 após 30 dias · 0% por pedido · Pix. Scripts
-                    prontos na aba{" "}
-                    <button
-                      type="button"
-                      onClick={() => goSection("treinamento")}
-                      className="font-medium text-zinc-800 underline-offset-2 hover:underline"
-                    >
-                      Treinamento
-                    </button>
-                    .
+                    O texto já sai com o seu link.
                   </p>
 
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -4509,7 +4521,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           key={t.id}
                           type="button"
                           onClick={() => setEstudioMaterial(t.id)}
-                          className={`rounded-full px-3.5 py-2 text-[12px] font-semibold transition ${
+                          className={`max-w-full whitespace-normal rounded-full px-3.5 py-2 text-left text-[12px] font-semibold leading-snug transition ${
                             active
                               ? "bg-[#18181B] text-white"
                               : "bg-[#F5F5F7] text-zinc-600 hover:text-zinc-900"
@@ -4592,7 +4604,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         <button
                           type="button"
                           onClick={() =>
-                            void copyText("estudio-reply", estudioReply)
+                            void copyText(
+                              "estudio-reply",
+                              aplicarCodigoParceiro(estudioReply),
+                            )
                           }
                           className={`flex-1 ${btnGhost}`}
                         >
@@ -4604,32 +4619,51 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           {copiedKey === "estudio-reply" ? "Copiado" : "Copiar"}
                         </button>
                         <a
-                          href={`https://wa.me/?text=${encodeURIComponent(estudioReply)}`}
+                          href={`https://wa.me/?text=${encodeURIComponent(aplicarCodigoParceiro(estudioReply))}`}
                           target="_blank"
                           rel="noreferrer"
-                          className={`flex-1 ${btnBlue}`}
+                          className={`min-w-0 flex-1 whitespace-normal ${btnBlue}`}
                         >
                           <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                          Abrir WhatsApp
+                          📲 Enviar no WhatsApp
                         </a>
                       </div>
                     </div>
                   ) : null}
                 </div>
 
-                <div>
-                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
-                    <Share2 className="size-3.5" strokeWidth={1.5} aria-hidden />
-                    Bloco B · Estratégias
-                  </p>
-                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
-                    8 scripts prontos
+                <div className="min-w-0">
+                  <h2 className={`text-[18px] font-semibold ${titleTight}`}>
+                    Playbooks e scripts
                   </h2>
-                  <p className="mt-1 text-[13px] text-zinc-500">
-                    Meta 50 lojas = R$ 1.000/mês eternos · recrutar parceiros 10% / R$ 15
-                  </p>
-                  <div className="mt-4 grid items-stretch gap-3 md:grid-cols-2">
-                    {ESTRATEGIAS_ESTUDIO.map((cardItem) => (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["todos", "Todos"],
+                        ["whatsapp", "WhatsApp & Fechamento"],
+                        ["tiktok", "TikTok & Reels"],
+                        ["recrutar", "Recrutar Parceiros"],
+                      ] as const
+                    ).map(([id, label]) => {
+                      const active = estudioFiltro === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setEstudioFiltro(id)}
+                          className={`max-w-full whitespace-normal rounded-full px-3.5 py-2 text-left text-[12px] font-semibold leading-snug ${
+                            active
+                              ? "bg-[#18181B] text-white"
+                              : "bg-white text-zinc-700 ring-1 ring-zinc-200"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-4 grid min-w-0 grid-cols-1 items-stretch gap-3 md:grid-cols-2">
+                    {estrategiasVisiveis.map((cardItem) => (
                       <div
                         key={cardItem.id}
                         className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}
@@ -4643,7 +4677,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               {cardItem.resumo}
                             </span>
                           </div>
-                          <p className="mt-3 max-h-36 overflow-y-auto text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-600">
+                          <p className="mt-3 max-h-64 overflow-y-auto text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-600">
                             {cardItem.texto}
                           </p>
                         </div>

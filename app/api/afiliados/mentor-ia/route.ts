@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import {
   buildEstudioPrompt,
+  ESTUDIO_SYSTEM_INSTRUCTION,
   type EstudioMaterialType,
 } from "@/lib/saas/estudio-ia-partners";
 import {
@@ -21,6 +22,11 @@ const ESTUDIO_TYPES = new Set<EstudioMaterialType>([
   "follow_up",
   "objecao_ifood",
   "tiktok_script",
+  "operacao_resgate",
+  "cartaozinho_10",
+  "objecao_preco",
+  "migrar_concorrente",
+  "atrair_parceiros_tiktok",
   "prompt_custom",
 ]);
 
@@ -164,7 +170,7 @@ export async function POST(request: Request) {
         model: MENTOR_IA_MODEL,
         contents: prompt,
         config: {
-          systemInstruction: MENTOR_IA_SYSTEM_INSTRUCTION,
+          systemInstruction: ESTUDIO_SYSTEM_INSTRUCTION,
           temperature: 0.6,
           maxOutputTokens: 700,
         },

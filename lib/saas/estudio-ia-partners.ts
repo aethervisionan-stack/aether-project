@@ -1,8 +1,6 @@
 /** Estúdio IA & Prompts — material types + strategy cards for /parceiros. */
 
 import {
-  BONUS_INDICACAO_CENTAVOS,
-  BONUS_INDICACAO_PCT,
   COMISSAO_MENSAL_RECORRENTE_CENTAVOS,
   formatBRLFromCentavos,
   PRECO_MENSAL_CENTAVOS,
@@ -16,6 +14,8 @@ export type EstudioMaterialType =
   | "operacao_resgate"
   | "cartaozinho_10"
   | "objecao_preco"
+  | "migrar_concorrente"
+  | "atrair_parceiros_tiktok"
   | "prompt_custom";
 
 export const ESTUDIO_MATERIAL_TYPES: {
@@ -26,37 +26,47 @@ export const ESTUDIO_MATERIAL_TYPES: {
   {
     id: "whatsapp_primeira",
     label: "WhatsApp — 1ª mensagem",
-    hint: "Abertura curta com prévia e CTA",
+    hint: "Abertura curta com a oferta e o link",
   },
   {
     id: "follow_up",
     label: "Follow-up 24h",
-    hint: "Retomada educada com link da prévia",
+    hint: "Retomada com o link da prévia",
   },
   {
     id: "objecao_ifood",
     label: "Objeção iFood / 99Food",
-    hint: "Economia vs ~27% + canal próprio",
+    hint: "0% por pedido contra a taxa do app",
   },
   {
     id: "tiktok_script",
     label: "Roteiro TikTok / Reels",
-    hint: "Gancho + prova + CTA QUERO",
+    hint: "Fala curta com a oferta de R$ 0",
   },
   {
     id: "operacao_resgate",
     label: "Operação Resgate",
-    hint: "Tirar pedidos do marketplace para o site",
+    hint: "Trazer o pedido recorrente para o site",
   },
   {
     id: "cartaozinho_10",
-    label: "Cartãozinho 10% OFF",
-    hint: "Texto para impressão na sacola",
+    label: "Cartãozinho da sacola",
+    hint: "Texto curto para imprimir",
   },
   {
     id: "objecao_preco",
     label: "Objeção preço",
-    hint: "Compare R$ 70 vs comissão de app",
+    hint: "R$ 0 hoje contra a tabela de R$ 300 / R$ 400",
+  },
+  {
+    id: "migrar_concorrente",
+    label: "🎯 Migrar Concorrente (Anota AI / Goomer)",
+    hint: "Troca de cardápio antigo pela vitrine",
+  },
+  {
+    id: "atrair_parceiros_tiktok",
+    label: "🤝 Atrair Parceiros no TikTok",
+    hint: "Convite falado com o link de parceiro",
   },
   {
     id: "prompt_custom",
@@ -67,7 +77,8 @@ export const ESTUDIO_MATERIAL_TYPES: {
 
 const mensal = formatBRLFromCentavos(PRECO_MENSAL_CENTAVOS);
 const comissao = formatBRLFromCentavos(COMISSAO_MENSAL_RECORRENTE_CENTAVOS);
-const bonus = formatBRLFromCentavos(BONUS_INDICACAO_CENTAVOS);
+
+export const ESTUDIO_SYSTEM_INSTRUCTION = `Você escreve como uma pessoa no WhatsApp ou no TikTok: frases curtas, tom de conversa, sem lista de benefícios e sem cara de anúncio. Não invente preço. Use exatamente o link que o pedido informar.`;
 
 export function buildEstudioPrompt(opts: {
   materialType: EstudioMaterialType;
@@ -81,21 +92,27 @@ export function buildEstudioPrompt(opts: {
   const nome = opts.nomeLoja.trim() || "a loja";
   const nicho = opts.nicho.trim() || "negócio local";
   const cidade = opts.cidade.trim() || "sua cidade";
-  const ref = opts.refCode?.trim() || "CODIGO";
-  const origin = (opts.appOrigin || "").replace(/\/$/, "");
-  const previaHint = origin
-    ? `${origin}/previa/SLUG?ref=${ref}`
-    : `/previa/SLUG?ref=${ref}`;
+  const ref = opts.refCode?.trim() || "";
+  const origin = (opts.appOrigin || "https://mynewstore.com.br").replace(
+    /\/$/,
+    "",
+  );
+  const linkVenda = ref
+    ? `${origin}/?ref=${encodeURIComponent(ref)}`
+    : `${origin}/`;
+  const linkConvite = ref
+    ? `${origin}/parceiros?convite=${encodeURIComponent(ref)}`
+    : `${origin}/parceiros`;
 
-  const baseFacts = `Fatos oficiais (não invente preços):
-- Dia 0: só a criação do site (implantação). A mensalidade ${mensal} começa após 30 dias.
-- ${mensal}/mês inclui hospedagem, suporte e TODAS as atualizações futuras do produto.
-- Dual iFood/99Food: loja mantém os apps + site próprio com cardápio ~10% mais barato e cartãozinho na sacola.
-- Comissão do parceiro: ${comissao}/mês ETERNA por loja ativa indicada.
-- Zero comissão por pedido / 0% sobre vendas da loja.
-- Pagamento Pix via Asaas (saque do parceiro).
-- Link de atribuição: ?ref=${ref}
-- Prévia pública: ${previaHint}`;
+  const baseFacts = `Fatos oficiais. Não invente outro preço:
+- Implantação R$ 0 (Grátis) hoje, com 30 dias grátis para testar.
+- No site oficial a tabela cheia é R$ 300 no subdomínio e R$ 400 no domínio .com.br.
+- Depois dos 30 dias, a mensalidade é ${mensal}/mês.
+- 0% de comissão por pedido. O Pix cai na conta do lojista.
+- Link da oferta deste parceiro, copie exatamente: ${linkVenda}
+- Link para recrutar parceiro, copie exatamente: ${linkConvite}`;
+
+  const voz = `Escreva como gente falando, em poucas frases. Sem título, sem markdown, sem emoji em excesso. Coloque o link completo no final.`;
 
   if (opts.materialType === "prompt_custom") {
     const custom = (opts.customPrompt || "").trim();
@@ -105,129 +122,136 @@ Loja: ${nome}
 Nicho: ${nicho}
 Cidade: ${cidade}
 
-Pedido do parceiro:
-${custom || "Monte um copy persuasivo para oferecer o MYN."}
+Pedido:
+${custom || "Monte um texto curto para oferecer a loja."}
 
-Responda só com o texto final pronto para copiar (sem markdown, sem título).`;
+${voz}`;
   }
 
   const intents: Record<Exclude<EstudioMaterialType, "prompt_custom">, string> =
     {
-      whatsapp_primeira: `Escreva a PRIMEIRA mensagem de WhatsApp para o dono de "${nome}" (${nicho} em ${cidade}). Tom parceiro MYN, Apple/premium, CTA para ver a prévia. Mencione: hoje só a criação do site; ${mensal}/mês após 30 dias; dual iFood + site próprio; 10% off no cardápio; cartãozinho; zero taxa por pedido e Pix. Máx. 120 palavras.`,
-      follow_up: `Escreva um FOLLOW-UP educado (24h depois) para "${nome}" (${nicho}, ${cidade}) que ainda não respondeu. Relembre a prévia, reforçe carência de 30 dias (hoje só criação; ${mensal} depois), 0% por pedido e dual iFood. Máx. 90 palavras.`,
-      objecao_ifood: `O dono de "${nome}" (${nicho} em ${cidade}) disse que já usa iFood/99Food. Monte a resposta que rebate com economia vs ~27% de comissão, dual (mantém apps + canal próprio WhatsApp/Pix), ${mensal}/mês só após 30 dias, 10% off no cardápio próprio, cartãozinho na sacola e zero taxa por pedido no MYN. Máx. 130 palavras.`,
-      tiktok_script: `Roteiro curto TikTok/Reels (gancho → problema → solução MYN → CTA "QUERO"/WhatsApp) para prospectar "${nome}" ou negócios iguais (${nicho} em ${cidade}). Inclua carência 30 dias (hoje só criação), ${mensal}/mês depois, dual iFood, -10% e renda eterna do parceiro (${comissao}/loja). Formato falado, 45–60s.`,
-      operacao_resgate: `Monte o script "Operação Resgate" para "${nome}" (${nicho} em ${cidade}): como tirar pedidos do iFood/99Food para o site próprio com cardápio 10% mais barato, cartãozinho, Pix Asaas e ${mensal}/mês só após 30 dias (hoje só criação). Inclua frases prontas pra WhatsApp e sacola. Máx. 160 palavras.`,
-      cartaozinho_10: `Escreva o texto de CARTÃOZINHO impresso (sacola) para "${nome}" (${nicho} em ${cidade}): "Peça pelo WhatsApp e ganhe 10% OFF — mais barato que iFood/99Food". Inclua placeholders [NÚMERO] e [LINK]. Tom direto, 40–70 palavras.`,
-      objecao_preco: `O dono de "${nome}" acha ${mensal}/mês caro. Explique que no dia 0 paga só a criação; a mensalidade começa após 30 dias. Compare com 1 mês de comissão de app (~27%), mostre dual iFood + -10% + cartãozinho, e ${comissao}/mês eterno pro parceiro. Máx. 110 palavras.`,
+      whatsapp_primeira: `Primeira mensagem de WhatsApp para o dono de "${nome}" (${nicho} em ${cidade}). Convide a ver a vitrine. Diga que hoje a implantação é R$ 0 (Grátis) e que ele testa 30 dias. Compare com a tabela cheia de R$ 300 / R$ 400. Depois, ${mensal}/mês e 0% por pedido, Pix na conta dele. Feche com ${linkVenda}. Até 70 palavras. ${voz}`,
+      follow_up: `Follow-up de WhatsApp, um dia depois, para "${nome}" (${nicho} em ${cidade}). Pergunte se viu a vitrine e lembre a implantação R$ 0 (Grátis) com 30 dias para testar, contra a tabela de R$ 300 / R$ 400. Depois ${mensal}/mês e 0% por pedido. Feche com ${linkVenda}. Até 55 palavras. ${voz}`,
+      objecao_ifood: `"${nome}" (${nicho} em ${cidade}) disse que já usa app de entrega. Responda que pode manter o app e ter o site próprio, onde o Pix cai na conta e não há comissão por pedido. Hoje a implantação é R$ 0 (Grátis), com 30 dias para testar, contra a tabela de R$ 300 / R$ 400. Depois, ${mensal}/mês. Feche com ${linkVenda}. Até 80 palavras. ${voz}`,
+      tiktok_script: `Fala de TikTok ou Reels, 20 a 30 segundos, para donos de ${nicho} em ${cidade}. Gancho, a oferta de implantação R$ 0 (Grátis) com 30 dias para testar, a tabela cheia de R$ 300 / R$ 400, e depois ${mensal}/mês com 0% por pedido. Termine mandando chamar no WhatsApp e cite ${linkVenda}. ${voz}`,
+      operacao_resgate: `Texto curto para "${nome}" (${nicho} em ${cidade}) trazer o cliente que já pede no app para o site próprio. Pix na conta, 0% por pedido, implantação R$ 0 (Grátis) hoje e 30 dias para testar. Depois ${mensal}/mês. Feche com ${linkVenda}. Até 80 palavras. ${voz}`,
+      cartaozinho_10: `Texto de cartão de sacola para "${nome}" em ${cidade}. Convide a pedir pelo site, com Pix direto e sem comissão de aplicativo. Deixe um espaço para o WhatsApp e feche com ${linkVenda}. Até 45 palavras. ${voz}`,
+      objecao_preco: `"${nome}" achou caro. Explique que hoje a implantação é R$ 0 (Grátis), com 30 dias para testar, enquanto a tabela do site oficial é R$ 300 ou R$ 400. A mensalidade de ${mensal} só começa depois. No site, 0% por pedido e o Pix cai na conta. Feche com ${linkVenda}. Até 70 palavras. ${voz}`,
+      migrar_concorrente: `Mensagem de WhatsApp para "${nome}" (${nicho} em ${cidade}) que usa Anota AI ou Goomer. Convide a trocar o cardápio antigo por uma vitrine própria. Hoje a implantação é R$ 0 (Grátis), com 30 dias para testar, contra a tabela cheia de R$ 300 / R$ 400. Depois ${mensal}/mês, 0% por pedido e Pix na conta. Feche com ${linkVenda}. Até 80 palavras. ${voz}`,
+      atrair_parceiros_tiktok: `Fala de TikTok, 20 a 30 segundos, para atrair novos parceiros em ${cidade}. Conte que cada loja ativa paga ${comissao}/mês enquanto ela renovar, e que o lojista começa com implantação R$ 0 (Grátis) e 30 dias para testar. Convide a entrar pelo link ${linkConvite}. ${voz}`,
     };
 
   return `${baseFacts}
 
-${intents[opts.materialType]}
-
-Responda só com o texto final pronto para copiar (sem markdown, sem título).`;
+${intents[opts.materialType]}`;
 }
+
+export type EstrategiaGrupo = "whatsapp" | "tiktok" | "recrutar";
 
 export type EstrategiaCard = {
   id: string;
   titulo: string;
   resumo: string;
   texto: string;
+  grupo: EstrategiaGrupo;
 };
 
-export const ESTRATEGIAS_ESTUDIO: EstrategiaCard[] = [
-  {
-    id: "meta-50-lojas",
-    titulo: "Meta Ads → 50 lojas",
-    resumo: "R$ 1.000/mês eternos",
-    texto: `Meta: 50 lojas ativas = R$ 1.000/mês ETERNOS (${comissao} × 50).
+export function buildEstrategiasEstudio(refCode?: string): EstrategiaCard[] {
+  const code = String(refCode || "").trim();
+  const venda = code
+    ? `https://mynewstore.com.br/?ref=${encodeURIComponent(code)}`
+    : "https://mynewstore.com.br/";
+  const convite = code
+    ? `https://mynewstore.com.br/parceiros?convite=${encodeURIComponent(code)}`
+    : "https://mynewstore.com.br/parceiros";
 
-Playbook:
-1) Criativo: “Seu comércio ainda sem site próprio?” + print de prévia.
-2) Público: donos de restaurante/barbearia/clínica num raio de 25 km.
-3) CTA: WhatsApp com Prévia Rápida + ?ref=SEU_CODIGO.
-4) Funil: Radar/Hunter → Prévia → follow-up 24h → ativação ${mensal}/mês.
+  return [
+    {
+      id: "meta-50-lojas",
+      grupo: "whatsapp",
+      titulo: "Caminho até 50 lojas",
+      resumo: `${comissao} × 50 lojas`,
+      texto: `50 lojas ativas fecham ${comissao} por loja, todo mês, enquanto elas renovarem.
 
-Foque em quem NÃO tem site (pin verde no Hunter). Cada ativação paga ${comissao}/mês pra sempre.`,
-  },
-  {
-    id: "recrutar-parceiros",
-    titulo: "Recrutar parceiros",
-    resumo: `${BONUS_INDICACAO_PCT}% · ${bonus}`,
-    texto: `Indique parceiros e ganhe ${BONUS_INDICACAO_PCT}% da comissão base = ${bonus} por ativação do indicado (1 nível).
+1) Mostre a vitrine no celular.
+2) Diga: hoje a implantação é R$ 0 (Grátis), com 30 dias para testar. No site oficial a tabela é R$ 300 ou R$ 400.
+3) Depois dos 30 dias, a mensalidade é ${mensal}/mês e não há comissão por pedido. O Pix cai na conta do lojista.
+4) Mande o link: ${venda}`,
+    },
+    {
+      id: "recrutar-parceiros",
+      grupo: "recrutar",
+      titulo: "Recrutar parceiros",
+      resumo: `${comissao} por loja ativa`,
+      texto: `Oi! Eu monto vitrine para comércio local. O lojista começa com implantação R$ 0 (Grátis) e 30 dias para testar. No site a tabela cheia é R$ 300 ou R$ 400. Depois, ${mensal}/mês e 0% por pedido, com Pix na conta dele.
 
-Script:
-“Tô no MYN Partners: crio sites pra comércios locais com IA e recebo ${comissao}/mês eterno por loja ativa. Se entrar com meu convite, eu te ensino o Hunter + Prévia. Topa?”
+Cada loja que fica ativa paga ${comissao}/mês para quem indicou. Se quiser entrar comigo: ${convite}`,
+    },
+    {
+      id: "hunter-alta-chance",
+      grupo: "whatsapp",
+      titulo: "Hunter · loja sem site",
+      resumo: "Primeira mensagem",
+      texto: `Oi! Passei aqui na sua cidade e montei uma vitrine da sua loja para você ver no celular.
 
-Link: /parceiros?convite=SEU_CODIGO
-Cookie convite_parceiro atribui o bônus automaticamente.`,
-  },
-  {
-    id: "hunter-alta-chance",
-    titulo: "Hunter · Alta Chance",
-    resumo: "Pins verdes sem site",
-    texto: `Abra Hunter Global → cidade/país + nicho → busque.
-Priorize pins ESMERALDA (sem site próprio).
+Hoje a implantação é R$ 0 (Grátis), com 30 dias para testar. No site oficial essa ativação aparece por R$ 300 ou R$ 400. Depois dos 30 dias fica ${mensal}/mês, sem comissão por pedido, e o Pix cai na sua conta.
 
-Fluxo 1 clique:
-⚡ Gerar Prévia + Chamar no WhatsApp
-→ link /previa/[slug]?ref=CODIGO
+${venda}`,
+    },
+    {
+      id: "whatsapp-balcao",
+      grupo: "whatsapp",
+      titulo: "No balcão",
+      resumo: "Mostrar e enviar",
+      texto: `No balcão, abra a vitrine no celular e fale:
 
-Pitch: “Montei uma prévia do seu negócio em 30s. Hoje só a criação; ${mensal}/mês após 30 dias, dual iFood, -10% no cardápio, cartãozinho e 0% por pedido.”`,
-  },
-  {
-    id: "whatsapp-balcao",
-    titulo: "Balcão / presencial",
-    resumo: "Prévia no celular",
-    texto: `No balcão: abra Prévia Rápida, digite o nome da loja e mostre no celular.
+“Em um minuto você vê a loja no ar. Hoje a implantação é R$ 0, e você testa 30 dias. No site a tabela é R$ 300 ou R$ 400. Depois, ${mensal} por mês, sem taxa por pedido, e o Pix cai na sua conta.”
 
-Fala:
-“Em 30 segundos eu deixo o site do seu negócio no ar pra você ver. Se curtir, ativa com cartão — hoje só a criação; ${mensal}/mês depois de 30 dias, dual iFood, 10% off e cartãozinho, sem taxa por pedido.”
+Peça o WhatsApp e envie: ${venda}`,
+    },
+    {
+      id: "objecao-preco",
+      grupo: "whatsapp",
+      titulo: "Quando acham caro",
+      resumo: "Tabela cheia × R$ 0",
+      texto: `Entendo. No site oficial a ativação está R$ 300 no subdomínio e R$ 400 no .com.br. Com este convite você começa hoje por R$ 0 (Grátis) e testa 30 dias.
 
-Feche com o link ?ref= e peça o WhatsApp pra mandar a prévia.`,
-  },
-  {
-    id: "objecao-preco",
-    titulo: "Objeção “está caro”",
-    resumo: "Compare com marketplace",
-    texto: `Resposta:
-“Um mês de comissão do iFood/99 costuma passar de ${mensal}. no MYN você mantém os apps e soma presença própria + WhatsApp/Pix com 0% por pedido. Hoje paga só a criação; a mensalidade ${mensal} começa após 30 dias e cobre hospedagem, suporte e TODAS as atualizações futuras — e eu te ajudo a montar a prévia agora.”
+A mensalidade de ${mensal} só começa depois. No seu site não tem comissão por pedido: o Pix cai na sua conta.
 
-Ofereça subdomínio grátis no trial e mostre o simulador de economia.`,
-  },
-  {
-    id: "followup-24h",
-    titulo: "Follow-up 24h",
-    resumo: "Não deixar esfriar",
-    texto: `Template:
-“Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular? Se quiser, ajusto as cores com a logo de vocês hoje ainda. Hoje só a criação; ${mensal}/mês depois de 30 dias (hospedagem + suporte + todas as atualizações), sem taxa por pedido.”
+${venda}`,
+    },
+    {
+      id: "followup-24h",
+      grupo: "whatsapp",
+      titulo: "Follow-up no dia seguinte",
+      resumo: "Retomar a vitrine",
+      texto: `Oi! Ontem te mandei a vitrine. Conseguiu abrir no celular?
 
-Anexe de novo /previa/…?ref=CODIGO. Se não responder em 3 dias, mude o ângulo pra economia vs iFood + dual + cartãozinho.`,
-  },
-  {
-    id: "conteudo-organico",
-    titulo: "Reels / TikTok orgânico",
-    resumo: "Gancho + QUERO",
-    texto: `Roteiro 40s:
-1) Gancho: “Negócio sem site em 2026?”
-2) Problema: depende só de iFood/Instagram.
-3) Solução: MYN monta prévia em minutos · hoje só criação · ${mensal}/mês após 30 dias (hospedagem + suporte + updates) · dual iFood · -10% · cartãozinho · 0% por pedido.
-4) CTA: comenta QUERO / link na bio com ?ref=.
+Se quiser, eu ajusto as fotos hoje. A implantação continua R$ 0 (Grátis), com 30 dias para testar. A tabela do site é R$ 300 ou R$ 400. Depois, ${mensal}/mês e 0% por pedido.
 
-Poste 1 Reels/dia na sua cidade + nicho. Responda QUERO com Prévia Rápida no mesmo dia.`,
-  },
-  {
-    id: "bola-neve-vip",
-    titulo: "Bola de neve VIP",
-    resumo: "Ativações → ranking",
-    texto: `Meta semanal: 5 prévias + 2 follow-ups + 1 indicação de parceiro.
+${venda}`,
+    },
+    {
+      id: "conteudo-organico",
+      grupo: "tiktok",
+      titulo: "Reels da oferta R$ 0",
+      resumo: "20 a 30 segundos",
+      texto: `Fala para o vídeo:
 
-Cada ativação:
-• sobe VIP 1→7 (bônus até R$ 20k)
-• gera ${comissao}/mês eterno
-• alimenta o Top 10 (1º R$ 3.000)
+“Seu comércio ainda paga tabela cheia para ter site? No oficial está R$ 300 ou R$ 400. Com o meu link você implanta por R$ 0, testa 30 dias e só depois paga ${mensal} por mês. Sem comissão por pedido. O Pix cai na sua conta.”
 
-Checklist diário: Hunter Global (pins verdes) → Prévia → WhatsApp → follow-up → convite parceiro (${bonus}).`,
-  },
-];
+Na legenda, o link: ${venda}`,
+    },
+    {
+      id: "bola-neve-vip",
+      grupo: "recrutar",
+      titulo: "Indicar quem também vende",
+      resumo: "Convite de parceiro",
+      texto: `Todo dia: uma vitrine nova e um convite para quem também fala com comércio local.
+
+Para o lojista: implantação R$ 0 (Grátis), 30 dias para testar, depois ${mensal}/mês e 0% por pedido. Link: ${venda}
+
+Para quem quer ser parceiro: cada loja ativa rende ${comissao}/mês. Convite: ${convite}`,
+    },
+  ];
+}
