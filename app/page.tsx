@@ -67,6 +67,13 @@ const jsonLdGraph = {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "Organization",
+      name: "MYN",
+      alternateName: ["M Y N", "My New Store"],
+      url: "https://www.mynewstore.com.br",
+      logo: "https://www.mynewstore.com.br/icon-192x192.png",
+    },
+    {
       "@type": "SoftwareApplication",
       name: "MYN",
       applicationCategory: "BusinessApplication",
