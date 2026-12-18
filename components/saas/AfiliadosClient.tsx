@@ -113,10 +113,7 @@ import {
   PLATFORM_FLOOR_MENSAL_REAIS,
   readAfiliadoPricingPrefsClient,
   readConviteParceiroClient,
-  normalizeSetupFee,
   resolveAffiliateCustomPricing,
-  SETUP_FEE_CAP_REAIS,
-  setupFeeFloorReais,
   type AffiliateDomainType,
   VIP_NIVEIS,
   vipBannerStyle,
@@ -320,6 +317,23 @@ function scriptMigracao(item: OportunidadeConcorrencia): string {
 const VIP_LS_KEY = "afiliado_vip_resgates";
 /** Fallback when pricing prefs not yet hydrated — locked R$20 eternal */
 const COMISSAO_ETERNA_REAIS_DEFAULT = COMISSAO_MENSAL_RECORRENTE_REAIS;
+
+const MANUAL_PREVIEW_NICHES: ReadonlyArray<{
+  id: NichoPreviaId | "outro";
+  label: string;
+  emoji: string;
+}> = [
+  { id: "hamburgueria", label: "Hamburgueria", emoji: "🍔" },
+  { id: "pizzaria", label: "Pizzaria", emoji: "🍕" },
+  { id: "acai", label: "Açaí", emoji: "🍧" },
+  { id: "marmitaria", label: "Marmitaria", emoji: "🍱" },
+  { id: "bebidas", label: "Disk Bebidas", emoji: "🍻" },
+  { id: "sushi", label: "Sushi", emoji: "🍣" },
+  { id: "salao", label: "Salão & Beleza", emoji: "💇‍♀️" },
+  { id: "barbearia", label: "Barbearia", emoji: "💈" },
+  { id: "pet", label: "Pet Shop", emoji: "🐾" },
+  { id: "outro", label: "Outro", emoji: "✨" },
+];
 
 const card = vt.cardFlush;
 const labelMuted = vt.label;
@@ -665,19 +679,16 @@ export function AfiliadosClient() {
   const [previaCreating, setPreviaCreating] = useState(false);
   const [previaNome, setPreviaNome] = useState("");
   const [studioLeadNome, setStudioLeadNome] = useState("");
-  const [studioLeadNicho, setStudioLeadNicho] = useState("");
-  const [studioPlano, setStudioPlano] = useState<"1" | "2">("1");
-  const [studioPrecoDraft, setStudioPrecoDraft] = useState("0");
   const [menuImportado, setMenuImportado] = useState<CardapioImportado | null>(
     null,
   );
-  const [previaNicho, setPreviaNicho] = useState<NichoPreviaId>("restaurante");
+  const [previaNicho, setPreviaNicho] = useState<NichoPreviaId>("hamburgueria");
   const [previaNichoOutro, setPreviaNichoOutro] = useState("");
   const [previaPaleta, setPreviaPaleta] =
     useState<PaletaPreset>("vermelho_apetite");
   const [previaWhatsapp, setPreviaWhatsapp] = useState("");
   const [previaCidade, setPreviaCidade] = useState("");
-  const [previaChipId, setPreviaChipId] = useState<string>("restaurante");
+  const [previaChipId, setPreviaChipId] = useState<string>("hamburgueria");
   const [previaBannerUrl, setPreviaBannerUrl] = useState("");
   const [previaBannerPreview, setPreviaBannerPreview] = useState("");
   const [previaBannerFile, setPreviaBannerFile] = useState<File | null>(null);
@@ -2626,7 +2637,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   ? "Crie imagens, templates e roteiros de vídeo em 4K pelo chat com IA ou baixe nossos modelos prontos de alta conversão."
                   : dashTab === "visao"
                     ? "Código, patente e os números reais da sua operação."
-                    : "R$\u00a070/mês (hospedagem, suporte e todas as atualizações) · afiliado R$\u00a020 eterno · VIP 1–7"}
+                    : dashTab === "criar"
+                      ? "Uma oferta no topo vale para a prévia manual e para o estúdio."
+                      : "R$\u00a070/mês (hospedagem, suporte e todas as atualizações) · afiliado R$\u00a020 eterno · VIP 1–7"}
               </p>
             </div>
 
@@ -2941,39 +2954,26 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
             {/* TAB: Criar & Prospectar */}
             {dashTab === "criar" ? (
-              <section className="mx-auto max-w-xl space-y-4">
-                {!lastPrevia ? (
-                  <LowTicketPricingConfigurator
-                    value={{
-                      domainType: affiliatePricing.domainType,
-                      setupFee: affiliatePricing.setupFee,
-                    }}
-                    onChange={setAffiliatePricing}
-                    compact
-                  />
-                ) : null}
-                <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
-                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
-                    <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
-                    Manual · {formatBRLFromCentavos(affiliatePricing.monthlyCentavos)}
-                    /mês · afiliado{" "}
-                    {formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))}{" "}
-                    eterno
-                    {affiliatePricing.setupFee > 0
-                      ? ` · implantação ${formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}`
-                      : " · R$ 0 Grátis"}
-                  </p>
-                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
+              <section className="mx-auto w-full min-w-0 max-w-3xl space-y-4">
+                <AffiliatePricingSelector
+                  value={{
+                    domainType: affiliatePricing.domainType,
+                    setupFee: affiliatePricing.setupFee,
+                  }}
+                  onChange={setAffiliatePricing}
+                />
+                <div className={`${card} min-w-0 break-words p-5 sm:p-6`}>
+                  <h2 className={`text-[18px] font-semibold ${titleTight}`}>
                     Criar Prévia Manual
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    Só nome, nicho e cidade — gera o link com ?ref= pronto para
-                    WhatsApp. Banner 4K, logo temática e fundo em movimento entram
-                    automáticos pelo nicho.
+                    Nome, nicho e cidade. O banner 4K acompanha o nicho.
                   </p>
                   <div className="mt-4">
                     <ImportarCardapioButton
+                      dropzone
                       nicho={previaNicho}
+                      label="📸 Subir Print ou PDF do Cardápio (A IA monta tudo sozinha)"
                       onImported={(menu) => {
                         setMenuImportado(menu);
                         if (menu.nomeLoja && !previaNome.trim()) {
@@ -3000,40 +3000,35 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </label>
                     <div>
                       <p className="text-[13px] text-zinc-500">Nicho</p>
-                      <div className="mt-1.5 space-y-3">
-                        {NICHO_CHIP_GROUP_ORDER.map((group) => {
-                          const chips = NICHO_CHIPS.filter((c) => c.group === group);
-                          if (!chips.length) return null;
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                        {MANUAL_PREVIEW_NICHES.map((item) => {
+                          const selected = previaChipId === item.id;
                           return (
-                            <div key={`manual-${group}`}>
-                              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
-                                {NICHO_CHIP_GROUP_LABELS[group]}
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {chips.map((chip) => {
-                                  const selected = previaChipId === chip.id;
-                                  return (
-                                    <button
-                                      key={chip.id}
-                                      type="button"
-                                      onClick={() => {
-                                        setPreviaChipId(chip.id);
-                                        if (chip.id === "outro") return;
-                                        setPreviaNicho(chip.id as NichoPreviaId);
-                                        setPreviaNichoOutro("");
-                                      }}
-                                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-medium transition ${
-                                        selected
-                                          ? "bg-[#18181B] text-white"
-                                          : "bg-[#F5F5F7] text-zinc-700 hover:bg-zinc-200"
-                                      }`}
-                                    >
-                                      {chip.label}
-                                    </button>
+                            <button
+                              key={item.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => {
+                                setPreviaChipId(item.id);
+                                if (item.id === "outro") {
+                                  setPreviaNicho(
+                                    parseNichoPreviaId(previaNichoOutro || "loja"),
                                   );
-                                })}
-                              </div>
-                            </div>
+                                } else {
+                                  setPreviaNicho(item.id);
+                                  setPreviaNichoOutro("");
+                                }
+                                if (!previaBannerFile) setPreviaBannerUrl("");
+                              }}
+                              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold leading-snug transition ${
+                                selected
+                                  ? "bg-[#18181B] text-white"
+                                  : "bg-[#F5F5F7] text-zinc-800 hover:bg-zinc-200"
+                              }`}
+                            >
+                              <span aria-hidden>{item.emoji}</span>
+                              {item.label}
+                            </button>
                           );
                         })}
                       </div>
@@ -3166,10 +3161,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     disabled={previaCreating}
                     onClick={() => {
                       if (alertMissingPreviaFields()) return;
-                      void (async () => {
-                        const created = await criarPreviaRapida();
-                        if (created) setPreviaModalOpen(true);
-                      })();
+                      void criarPreviaRapida();
                     }}
                     className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 py-3.5 text-[15px] font-semibold text-white shadow-lg transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
                   >
@@ -3184,73 +3176,67 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     )}
                     Gerar Prévia
                   </button>
+
+                {lastPrevia ? (
+                  <div className="mt-5 rounded-3xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5">
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-emerald-800">
+                      Prévia pronta
+                    </p>
+                    <p className={`mt-1 text-[18px] font-semibold ${titleTight}`}>
+                      {lastPrevia.nome_empresa}
+                    </p>
+                    <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                      <Link
+                        href={lastPrevia.link_previa}
+                        target="_blank"
+                        className="inline-flex min-h-11 min-w-0 items-center justify-center whitespace-normal rounded-full bg-white px-3 text-center text-[13px] font-semibold leading-snug text-zinc-950"
+                      >
+                        👁️ Ver Prévia 4K
+                      </Link>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(
+                          whatsappMsgForPrevia(lastPrevia),
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 min-w-0 items-center justify-center whitespace-normal rounded-full bg-[#18181B] px-3 text-center text-[13px] font-semibold leading-snug text-white"
+                      >
+                        📲 Mandar no WhatsApp com Script
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyText(
+                            "previa-pronta",
+                            absoluteLink(lastPrevia.link_previa),
+                          )
+                        }
+                        className="inline-flex min-h-11 min-w-0 items-center justify-center whitespace-normal rounded-full border border-zinc-300 bg-white px-3 text-center text-[13px] font-semibold leading-snug text-zinc-950"
+                      >
+                        {copiedKey === "previa-pronta"
+                          ? "Link copiado"
+                          : "📋 Copiar Link"}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
                 </div>
 
-                <div className={`${card} min-w-0 break-words p-6 sm:p-8`}>
-                  <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
-                    🎨 NOVO · ESTÚDIO INTERATIVO AO VIVO
-                  </p>
-                  <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
-                    Gerar Link Estúdio &quot;Modele com as Próprias Mãos&quot;
+                <div className={`${card} min-w-0 break-words p-5 sm:p-6`}>
+                  <h2 className={`text-[18px] font-semibold ${titleTight}`}>
+                    Link Estúdio &quot;Modele com as Próprias Mãos&quot;
                   </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    O lead abre o estúdio, modela a loja ao vivo e, ao publicar,
-                    o checkout cobra exatamente o valor de ativação que você
-                    definir. Piso R$ 0 no subdomínio ou R$ 50 no .com.br, teto
-                    R$ 1.000, e R$ 70/mês após 30 dias. O repasse líquido segue
-                    a taxa operacional do Stripe e a trava de 7 dias (CDC Art.
-                    49).
+                  <p className="mt-1 text-[13px] text-zinc-500">
+                    Ativação desta oferta:{" "}
+                    {affiliatePricing.setupFee <= 0
+                      ? "R$ 0 Grátis"
+                      : formatBRLFromCentavos(affiliatePricing.setupFeeCentavos)}
+                    {" · "}
+                    {affiliatePricing.domainType === "paid"
+                      ? "Domínio .com.br"
+                      : "Subdomínio"}
                   </p>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    {(
-                      [
-                        ["1", "Subdomínio · piso R$ 0"],
-                        ["2", ".com.br · piso R$ 50"],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => {
-                          setStudioPlano(id);
-                          const domain = id === "2" ? "paid" : "free";
-                          setStudioPrecoDraft(
-                            String(
-                              normalizeSetupFee(studioPrecoDraft, domain),
-                            ),
-                          );
-                        }}
-                        className={`rounded-2xl border px-3 py-2.5 text-left text-[12px] font-semibold ${
-                          studioPlano === id
-                            ? "border-zinc-950 bg-zinc-950 text-white"
-                            : "border-zinc-200 bg-white text-zinc-800"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
                   <label className="mt-4 block text-[13px] text-zinc-500">
-                    Valor de ativação (R$)
-                    <input
-                      value={studioPrecoDraft}
-                      onChange={(e) => setStudioPrecoDraft(e.target.value)}
-                      onBlur={() => {
-                        const domain = studioPlano === "2" ? "paid" : "free";
-                        setStudioPrecoDraft(
-                          String(normalizeSetupFee(studioPrecoDraft, domain)),
-                        );
-                      }}
-                      inputMode="decimal"
-                      className={`mt-1.5 ${inputApple}`}
-                    />
-                  </label>
-                  <p className="mt-1 text-[11px] text-zinc-400">
-                    Entre R${" "}
-                    {setupFeeFloorReais(studioPlano === "2" ? "paid" : "free")}{" "}
-                    e R$ {SETUP_FEE_CAP_REAIS.toLocaleString("pt-BR")}.
-                  </p>
-                  <label className="mt-3 block text-[13px] text-zinc-500">
                     Nome do lead (opcional)
                     <input
                       value={studioLeadNome}
@@ -3259,65 +3245,36 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       className={`mt-1.5 ${inputApple}`}
                     />
                   </label>
-                  <label className="mt-3 block text-[13px] text-zinc-500">
-                    Nicho (opcional)
-                    <select
-                      value={studioLeadNicho}
-                      onChange={(e) => setStudioLeadNicho(e.target.value)}
-                      className={`mt-1.5 ${inputApple}`}
-                    >
-                      <option value="">O lead escolhe no estúdio</option>
-                      {NICHOS_PREVIA.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
                   <button
                     type="button"
                     onClick={() => {
                       const codigo = payload?.afiliado?.codigo || "";
                       if (!codigo) return;
-                      const domain = studioPlano === "2" ? "paid" : "free";
-                      const preco = normalizeSetupFee(studioPrecoDraft, domain);
-                      setStudioPrecoDraft(String(preco));
                       const qs = new URLSearchParams();
                       qs.set("modo", "studio");
                       qs.set("ref", codigo);
-                      qs.set("preco", String(preco));
-                      qs.set("plano", studioPlano);
-                      if (studioLeadNome.trim()) {
-                        qs.set("nome", studioLeadNome.trim());
+                      qs.set("preco", String(affiliatePricing.setupFee));
+                      qs.set(
+                        "plano",
+                        affiliatePricing.domainType === "paid" ? "2" : "1",
+                      );
+                      const nome = studioLeadNome.trim() || previaNome.trim();
+                      if (nome) qs.set("nome", nome);
+                      if (previaChipId !== "outro" && previaNicho) {
+                        qs.set("nicho", previaNicho);
                       }
-                      if (studioLeadNicho) qs.set("nicho", studioLeadNicho);
-                      const origin = resolveClientAppOrigin();
                       void copyText(
                         "studio-link",
-                        `${origin}/criar-loja?${qs.toString()}`,
+                        `${resolveClientAppOrigin()}/criar-loja?${qs.toString()}`,
                       );
                     }}
-                    className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 py-3.5 text-[15px] font-semibold text-white shadow-lg transition hover:bg-zinc-800"
+                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 py-3.5 text-[15px] font-semibold text-white transition hover:bg-zinc-800"
                   >
                     {copiedKey === "studio-link"
                       ? "Link do estúdio copiado"
                       : "Copiar Link Direto de Estúdio"}
                   </button>
                 </div>
-                {lastPrevia && dashTab === "criar" ? (
-                  <LowTicketPricingConfigurator
-                    value={{
-                      domainType:
-                        lastPrevia.domain_type || affiliatePricing.domainType,
-                      setupFee:
-                        lastPrevia.setup_fee ?? affiliatePricing.setupFee,
-                    }}
-                    onChange={setAffiliatePricing}
-                    onSaveAndCopy={(pricing) =>
-                      salvarValorPreviaECopiarLink(lastPrevia, pricing)
-                    }
-                  />
-                ) : null}
               </section>
             ) : null}
 

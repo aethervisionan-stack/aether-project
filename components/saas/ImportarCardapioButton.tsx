@@ -216,14 +216,19 @@ export function ImportarCardapioButton({
   onImported,
   label = "📸 Subir Foto/Print do Cardápio Atual (A IA monta tudo sozinha)",
   prominent = true,
+  dropzone = false,
 }: {
   nicho: string;
   onImported: (menu: CardapioImportado) => void;
   label?: string;
   prominent?: boolean;
+  /** Large drag-and-drop surface with an attached-file count. */
+  dropzone?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [fileCount, setFileCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -239,6 +244,7 @@ export function ImportarCardapioButton({
     setBusy(true);
     setError(null);
     setNote(null);
+    setFileCount(files.length);
     try {
       const menu = await readMenuFromFiles(files, nicho);
       onImported(menu);
@@ -251,6 +257,65 @@ export function ImportarCardapioButton({
     } finally {
       setBusy(false);
     }
+  }
+
+  const fileLabel =
+    fileCount === 1
+      ? "1 arquivo anexado"
+      : fileCount > 1
+        ? `${fileCount} arquivos anexados`
+        : "Nenhum arquivo anexado";
+
+  if (dropzone) {
+    return (
+      <div
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragOver(false);
+          void onPick(event.dataTransfer.files);
+        }}
+        className={`rounded-3xl border-2 border-dashed px-4 py-6 text-center transition ${
+          dragOver
+            ? "border-zinc-950 bg-zinc-50"
+            : "border-zinc-300 bg-white hover:border-zinc-500"
+        }`}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf"
+          multiple
+          className="sr-only"
+          onChange={(event) => void onPick(event.target.files)}
+        />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+          className="mx-auto inline-flex min-h-12 max-w-full items-center justify-center gap-2 whitespace-normal rounded-2xl bg-zinc-950 px-4 py-3 text-[14px] font-semibold leading-snug text-white disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /> : null}
+          {busy ? "Lendo cardápio…" : label}
+        </button>
+        <p className="mt-3 text-[13px] text-zinc-600">
+          Arraste o print ou o PDF aqui, ou toque para selecionar.
+        </p>
+        <p className="mt-1 text-[12px] font-semibold tabular-nums text-zinc-900">
+          {fileLabel}
+        </p>
+        {note ? <p className="mt-2 text-[12px] font-medium text-emerald-700">{note}</p> : null}
+        {error ? (
+          <p className="mt-2 text-[12px] font-medium text-red-700" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
   }
 
   return (
