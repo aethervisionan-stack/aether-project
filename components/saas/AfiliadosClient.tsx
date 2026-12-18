@@ -42,6 +42,7 @@ import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSele
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
 import { ClientAuthPanel } from "@/components/saas/ClientAuthPanel";
 import { LowTicketPricingConfigurator } from "@/components/saas/LowTicketPricingConfigurator";
+import { CopysCampeasPanel } from "@/components/saas/CopysCampeasPanel";
 import { KitCriativosParceiros } from "@/components/saas/KitCriativosParceiros";
 import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
 import {
@@ -68,6 +69,7 @@ import {
   type EstudioMaterialType,
 } from "@/lib/saas/estudio-ia-partners";
 import {
+  buildCopysCampeas,
   buildScriptsVenda,
   buildTreinamentoModulos,
   CARTAOZINHO_IMPRESSO_OFICIAL,
@@ -781,6 +783,9 @@ export function AfiliadosClient() {
     "todos" | EstrategiaGrupo
   >("todos");
   const [checklistFeitos, setChecklistFeitos] = useState<string[]>([]);
+  const [copysModalAberto, setCopysModalAberto] = useState(false);
+  const [copyLeadNome, setCopyLeadNome] = useState("");
+  const [copyLeadLink, setCopyLeadLink] = useState("");
   useEffect(() => {
     try {
       const raw = localStorage.getItem("myn-checklist-24h");
@@ -2376,9 +2381,33 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   const headerAvatar =
     perfilAvatarUrl || payload?.afiliado?.avatar_url || "";
   const headerVipNivel = (payload?.vip?.nivel?.id || 1) as VipNivelId;
+  const primeiroNomeParceiro = (() => {
+    const bruto = String(payload?.afiliado?.nome || perfilNome || "").trim();
+    const primeiro = bruto.split(/\s+/).filter(Boolean)[0] || "";
+    return primeiro || "Parceiro MYN";
+  })();
+  const linkOficialParceiro =
+    referralLink ||
+    (payload?.afiliado?.codigo
+      ? `https://mynewstore.com.br/?ref=${encodeURIComponent(payload.afiliado.codigo)}`
+      : "https://mynewstore.com.br");
+  const copysCampeas = buildCopysCampeas({
+    nomeParceiro: primeiroNomeParceiro,
+    nomeLoja: copyLeadNome,
+    linkPrevia: copyLeadLink,
+    linkParceiro: linkOficialParceiro,
+  });
 
   const trailing = loggedIn ? (
     <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => setCopysModalAberto(true)}
+        aria-label="Copys Campeãs"
+        className="inline-flex h-8 shrink-0 items-center rounded-full bg-zinc-950 px-2.5 text-[11px] font-semibold text-white sm:h-9 sm:px-3 sm:text-[12px]"
+      >
+        🔥 Copys Campeãs
+      </button>
       <button
         type="button"
         onClick={() => setDashTab("ganhos")}
@@ -6105,6 +6134,30 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
             {dashTab === "treinamento" ? (
               <section className="space-y-6">
+                <div className="overflow-hidden rounded-[28px] bg-zinc-950 text-white">
+                  <div className="px-5 py-6 sm:px-8 sm:py-8">
+                    <p className="text-[12px] font-medium text-emerald-300">
+                      Toque na ferida + pacote completo
+                    </p>
+                    <h2 className="mt-1.5 text-[18px] font-semibold leading-snug tracking-tight sm:text-[22px]">
+                      🔥 Arsenal Oficial de Copys Campeãs (Toque na Ferida + Pacote Completo)
+                    </h2>
+                    <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-zinc-300">
+                      O texto já sai com o seu nome. Sem o link da prévia, entra o seu link oficial.
+                    </p>
+                  </div>
+                  <div className="bg-zinc-50 px-5 py-5 text-zinc-950 sm:px-8 sm:py-6">
+                    <CopysCampeasPanel
+                      nomeLoja={copyLeadNome}
+                      linkPrevia={copyLeadLink}
+                      onNomeLoja={setCopyLeadNome}
+                      onLinkPrevia={setCopyLeadLink}
+                      copys={copysCampeas}
+                      copiedKey={copiedKey}
+                      onCopy={(id, texto) => void copyText(id, texto)}
+                    />
+                  </div>
+                </div>
                 <div className={`${card} p-6 sm:p-8`}>
                   <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
                     <GraduationCap
@@ -6813,6 +6866,51 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
               📲 Abrir WhatsApp e Avançar para o Próximo
             </button>
+          </div>
+        </div>
+      ) : null}
+
+      {copysModalAberto ? (
+        <div
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/45 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Copys Campeãs"
+          onClick={() => setCopysModalAberto(false)}
+        >
+          <div
+            className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-zinc-950 px-5 py-4 text-white sm:px-6">
+              <div className="min-w-0">
+                <h2 className="text-[16px] font-semibold leading-snug">
+                  🔥 Copys Campeãs
+                </h2>
+                <p className="mt-1 text-[12px] leading-relaxed text-zinc-300">
+                  Copie e abra no WhatsApp sem sair da tela.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCopysModalAberto(false)}
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"
+                aria-label="Fechar Copys Campeãs"
+              >
+                <X className="size-4" strokeWidth={1.5} aria-hidden />
+              </button>
+            </div>
+            <div className="px-5 py-5 sm:px-6">
+              <CopysCampeasPanel
+                nomeLoja={copyLeadNome}
+                linkPrevia={copyLeadLink}
+                onNomeLoja={setCopyLeadNome}
+                onLinkPrevia={setCopyLeadLink}
+                copys={copysCampeas}
+                copiedKey={copiedKey}
+                onCopy={(id, texto) => void copyText(id, texto)}
+              />
+            </div>
           </div>
         </div>
       ) : null}

@@ -242,3 +242,89 @@ WhatsApp: [NÚMERO DA LOJA]
 Site: [LINK DA LOJA]
 
 Pix direto na conta da loja · 0% de comissão por pedido.`;
+
+export type CopyCampea = {
+  id: string;
+  titulo: string;
+  selo: string;
+  texto: string;
+};
+
+/** Três copys prontas, com nome do parceiro, loja e link já substituídos. */
+export function buildCopysCampeas(opts: {
+  nomeParceiro?: string;
+  nomeLoja?: string;
+  linkPrevia?: string;
+  linkParceiro?: string;
+}): CopyCampea[] {
+  const nome = String(opts.nomeParceiro || "").trim() || "Parceiro MYN";
+  const loja = String(opts.nomeLoja || "").trim() || "sua loja";
+  const previa = String(opts.linkPrevia || "").trim();
+  const oficial =
+    String(opts.linkParceiro || "").trim() || "https://mynewstore.com.br";
+  const link = previa || oficial;
+
+  return [
+    {
+      id: "copy-choque-margem",
+      titulo: "Copy 1 — Choque de Margem",
+      selo: "iFood / 99Food",
+      texto: `Oi! Aqui é ${nome}.
+
+A cada R$ 10.000 que a ${loja} vende no iFood ou no 99Food, quase R$ 3.000 ficam com o app. Isso sai do caixa todo mês.
+
+No painel MYN o pedido fica com você:
+
+• 0% de comissão e Pix direto na sua conta
+• Atendente IA 24h no WhatsApp
+• IA Vision nas fotos do cardápio
+• Esteira ao vivo e motoboy
+• QR Code pronto para a sacola
+• Tudo 100% pelo celular
+
+A implantação é R$ 0 (Grátis) hoje, com 30 dias grátis para testar. Depois, R$ 70 por mês, fixos.
+
+A prévia da ${loja} já está aqui: ${link}`,
+    },
+    {
+      id: "copy-whatsapp-manual",
+      titulo: "Copy 2 — Fuga de Clientes no WhatsApp Manual",
+      selo: "Horário de pico",
+      texto: `Oi! Aqui é ${nome}.
+
+No horário de pico, a ${loja} perde venda enquanto alguém demora para mandar PDF ou foto no WhatsApp. O cliente não espera.
+
+O pacote do painel responde no lugar:
+
+• Cardápio digital 4K
+• Atendente IA com memória dos clientes
+• Pix direto, 0% por pedido
+• IA Vision nas fotos
+• Gestão ao vivo e QR Code na sacola
+
+Implantação R$ 0 (Grátis) hoje e 30 dias grátis para testar.
+
+Abre a prévia da ${loja}: ${link}`,
+    },
+    {
+      id: "copy-migracao",
+      titulo: "Copy 3 — Migração de Concorrentes",
+      selo: "Anota AI / Goomer / Cardápio Web",
+      texto: `Oi! Aqui é ${nome}.
+
+Vi que a ${loja} usa Anota AI, Goomer ou Cardápio Web. Dá para sair do sistema antigo sem pagar implantação.
+
+Na MYN a loja ganha:
+
+• Vitrine 4K cinematográfica
+• Atendente IA oficial no WhatsApp
+• IA Vision nas fotos
+• Pix direto, 0% por pedido, e SEO grátis no Google
+• Painel 100% no celular
+
+A migração é grátis (R$ 0) e você testa 30 dias.
+
+A prévia da ${loja} já está aqui: ${link}`,
+    },
+  ];
+}
