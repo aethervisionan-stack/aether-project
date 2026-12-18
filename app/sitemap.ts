@@ -2,14 +2,16 @@ import type { MetadataRoute } from "next";
 import { demoNicheSlugs } from "@/lib/saas/demo-niches";
 import {
   ACTIVE_STORE_STATUSES,
-  isCustomComBrDomain,
   storefrontSlugFromDominio,
 } from "@/lib/saas/store-seo";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 
 export const revalidate = 3600;
 
-/** Canonical crawl host used by Google Search Console for M Y N. */
+/**
+ * Canonical crawl host. The apex https://mynewstore.com.br answers 308 to
+ * this www origin, so every sitemap URL stays on the host that returns 200.
+ */
 const SEO_ORIGIN = "https://www.mynewstore.com.br";
 
 /** Public indexable platform routes (never /painel or /api). */
@@ -62,54 +64,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from("sites")
-      .select("dominio, slug, status_pagamento, updated_at, created_at")
+      .select("dominio, status_pagamento, created_at")
       .in("status_pagamento", [...ACTIVE_STORE_STATUSES])
       .limit(5000);
 
     if (!error && Array.isArray(data)) {
       for (const row of data) {
         const dominio = String(row.dominio || "").trim();
-        const slugCol = String(
-          (row as { slug?: string | null }).slug || "",
-        ).trim();
-        const slug =
-          slugCol || (dominio ? storefrontSlugFromDominio(dominio) : "");
-        const updatedRaw =
-          String((row as { updated_at?: string }).updated_at || "") ||
-          String((row as { created_at?: string }).created_at || "");
+        const slug = dominio ? storefrontSlugFromDominio(dominio) : "";
+        const updatedRaw = String(
+          (row as { created_at?: string }).created_at || "",
+        );
         const lastModified = updatedRaw ? new Date(updatedRaw) : now;
         const safeLast = Number.isFinite(lastModified.getTime())
           ? lastModified
           : now;
 
-        if (slug) {
+        if (slug && /^[a-z0-9][a-z0-9-]{0,62}$/i.test(slug)) {
           push({
-            url: `${SEO_ORIGIN}/loja/${slug}`,
+            url: `${SEO_ORIGIN}/loja/${encodeURIComponent(slug)}`,
             lastModified: safeLast,
             changeFrequency: "daily",
             priority: 0.9,
           });
-        }
-
-        if (dominio) {
-          const host = dominio
-            .replace(/^https?:\/\//, "")
-            .split("/")[0]
-            .split(":")[0]
-            .toLowerCase();
-          if (
-            host &&
-            (isCustomComBrDomain(dominio) ||
-              host.endsWith(".mynewstore.com.br") ||
-              host.endsWith(".vitrineapp.com.br"))
-          ) {
-            push({
-              url: `https://${host}`,
-              lastModified: safeLast,
-              changeFrequency: "daily",
-              priority: 0.9,
-            });
-          }
         }
       }
     }

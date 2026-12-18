@@ -11,19 +11,25 @@ import {
 } from "@/lib/site";
 import "./globals.css";
 
+/**
+ * Official Search Console HTML token. It wins over a stale env value
+ * (including the retired r1GV2UEpXIMbbyKI2lyTaU_Xl0rfYNQnB4I6UdEnp_8).
+ */
+const OFFICIAL_GOOGLE_SITE_VERIFICATION =
+  "lJfHTuJC44dPoC52SO-8b1SPOr5cCiIbAr-xXhKNj1E";
+
 /** Accept token or a full <meta … content="…"> paste from Search Console. */
 function googleSiteVerificationToken(): string {
   const raw = String(
     process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "",
   ).trim();
-  if (!raw) return "";
   const fromAttr =
     raw.match(/content\s*=\s*"([^"]+)"/i)?.[1] ||
     raw.match(/content\s*=\s*'([^']+)'/i)?.[1] ||
     raw.match(/content\s*=\s*([^\s>]+)/i)?.[1];
   const token = (fromAttr || raw).trim();
-  if (!token || /[<>]/.test(token)) return "";
-  return token;
+  if (token === OFFICIAL_GOOGLE_SITE_VERIFICATION) return token;
+  return OFFICIAL_GOOGLE_SITE_VERIFICATION;
 }
 
 const GOOGLE_SITE_VERIFICATION = googleSiteVerificationToken();
