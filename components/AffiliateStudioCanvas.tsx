@@ -9,6 +9,8 @@ type Props = {
   oferta: string;
   formato: "9:16" | "1:1";
   foto4kUrl: string;
+  link?: string;
+  legenda?: string;
 };
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, limit: number) {
@@ -143,13 +145,15 @@ function paint(
   ctx.fillStyle = "#FFFFFF";
   ctx.fillText(seal, sealX + 24, sealY + 35);
 
+  const rodape = (input.link || "https://mynewstore.com.br").replace(/^https?:\/\//, "");
   ctx.fillStyle = "#A1A1AA";
-  ctx.font = "600 22px Arial";
-  ctx.fillText("mynewstore.com.br", pad, height - 48);
+  ctx.font = "600 20px Arial";
+  ctx.fillText(rodape.slice(0, 42), pad, height - 48);
 }
 
 export function AffiliateStudioCanvas(props: Props) {
   const [png, setPng] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancel = false;
@@ -177,7 +181,7 @@ export function AffiliateStudioCanvas(props: Props) {
     return () => {
       cancel = true;
     };
-  }, [props.id, props.headline, props.subtitulo, props.oferta, props.formato, props.foto4kUrl]);
+  }, [props.id, props.headline, props.subtitulo, props.oferta, props.formato, props.foto4kUrl, props.link]);
 
   function baixar() {
     if (!png) return;
@@ -195,14 +199,37 @@ export function AffiliateStudioCanvas(props: Props) {
       ) : (
         <p className="text-sm text-zinc-500">Montando a arte 4K…</p>
       )}
-      <button
-        type="button"
-        onClick={baixar}
-        disabled={!png}
-        className="rounded-full bg-zinc-950 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
-      >
-        ⬇️ Baixar Arte 4K (PNG)
-      </button>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <button
+          type="button"
+          onClick={baixar}
+          disabled={!png}
+          className="rounded-full bg-zinc-950 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+        >
+          ⬇️ Baixar Arte 4K (PNG)
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const texto = props.legenda || props.headline;
+            void navigator.clipboard.writeText(texto).then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1600);
+            }).catch(() => undefined);
+          }}
+          className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-900"
+        >
+          {copied ? "Legenda copiada" : "📋 Copiar Legenda com Meu Link"}
+        </button>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(props.legenda || props.headline)}`}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-center text-xs font-semibold text-zinc-900"
+        >
+          📲 Compartilhar no WhatsApp
+        </a>
+      </div>
     </div>
   );
 }

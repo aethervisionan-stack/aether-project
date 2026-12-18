@@ -13,27 +13,27 @@ const OFICIAIS: Array<{
     file: "hamburgueria-9x16.png",
     title: "Hamburgueria",
     ratio: "9/16",
-    copy: `HAMBURGUERIA: PARE DE PERDER 27% POR PEDIDO
+    copy: `HAMBURGUERIA COM IMPLANTAÇÃO GRÁTIS
 
-Tenha seu cardápio próprio e venda sem taxas abusivas. 0% de comissão · Pix direto na conta. Vitrine 4K pronta em 2 min.
+Hoje a implantação é R$ 0 (Grátis), com 30 dias para testar. Depois, R$ 70/mês. 0% de comissão por pedido e o Pix cai na conta.
 
-0–3s Gancho: “Vinte e sete por cento de cada pedido está indo embora.”
-3–15s Demonstração: mostra o smash burger no celular e o Pix caindo com taxa zero.
-15–25s Chamada: “Sua loja fica pronta em dois minutos. Link na bio.”
+0–3s Gancho: “Sua hamburgueria pode ter site hoje, sem pagar implantação.”
+3–15s Demonstração: o smash burger no celular e o Pix caindo na conta.
+15–30s Chamada: “Testa 30 dias. O link está aqui.”
 
-#hamburgueria #delivery #pix #semcomissao #MYN`,
+#hamburgueria #delivery #pix #MYN`,
   },
   {
     file: "pizzaria-9x16.png",
     title: "Pizzaria",
     ratio: "9/16",
-    copy: `PIZZARIA: PARE DE PERDER 27% POR PEDIDO
+    copy: `PIZZARIA: 30 DIAS GRÁTIS E 0% DE TAXA
 
-Cardápio próprio, pizza 4K e o Pix na sua conta. Taxa M Y N: R$ 0,00.
+Implantação R$ 0 (Grátis) hoje, 30 dias para testar e depois R$ 70/mês. Sem comissão por pedido. O Pix cai na conta da pizzaria.
 
-0–3s Gancho: “Essa pizza não precisa pagar comissão de app.”
-3–15s Demonstração: a calabresa no celular e o aviso de Pix recebido.
-15–25s Chamada: “Crie sua loja agora. Link na bio.”
+0–3s Gancho: “Essa pizza pode vender no site próprio sem taxa.”
+3–15s Demonstração: a calabresa no celular e o Pix na conta.
+15–30s Chamada: “A implantação é grátis hoje. O link está aqui.”
 
 #pizzaria #delivery #pix #MYN`,
   },
@@ -41,13 +41,13 @@ Cardápio próprio, pizza 4K e o Pix na sua conta. Taxa M Y N: R$ 0,00.
     file: "marmitaria-9x16.png",
     title: "Marmitaria",
     ratio: "9/16",
-    copy: `MARMITARIA: PARE DE PERDER 27% POR PEDIDO
+    copy: `MARMITARIA COM SITE PRÓPRIO
 
-Marmita executiva no seu cardápio, pedido no WhatsApp e 0% de comissão.
+Implantação R$ 0 (Grátis) hoje, 30 dias para testar e depois R$ 70/mês. 0% de comissão por pedido. O Pix cai na conta.
 
-0–3s Gancho: “Marmita boa não precisa dividir o lucro com aplicativo.”
-3–15s Demonstração: o prato no celular e o Pix de R$ 53,80 sem taxa.
-15–25s Chamada: “Sua vitrine fica pronta em dois minutos. Link na bio.”
+0–3s Gancho: “A marmita pode sair no seu site, sem taxa por pedido.”
+3–15s Demonstração: o prato no celular e o Pix na conta.
+15–30s Chamada: “Testa 30 dias. O link está aqui.”
 
 #marmitaria #delivery #pix #MYN`,
   },
@@ -55,11 +55,11 @@ Marmita executiva no seu cardápio, pedido no WhatsApp e 0% de comissão.
     file: "banner-geral.png",
     title: "Banner geral",
     ratio: "16/9",
-    copy: `Seu site e delivery próprio com IA. 0% de comissão por pedido. Pix direto na conta, cardápio 4K e sem taxas abusivas.
+    copy: `Seu site e delivery próprio. Implantação R$ 0 (Grátis) hoje, 30 dias para testar e depois R$ 70/mês. 0% de comissão por pedido. O Pix cai na conta.
 
-0–3s Gancho: “Sua loja, seu Pix, zero comissão.”
-3–15s Demonstração: o celular com a vitrine 4K e os pedidos entrando.
-15–25s Chamada: “Comece grátis agora em mynewstore.com.br.”
+0–3s Gancho: “Implantação grátis hoje. Você testa 30 dias.”
+3–15s Demonstração: o celular com a vitrine e o Pix na conta.
+15–30s Chamada: “O link com o meu código está aqui.”
 
 #delivery #lojaonline #pix #MYN #mynewstore`,
   },
@@ -72,9 +72,18 @@ export function CriativosOficiaisStudio({
 }) {
   const [copied, setCopied] = useState<string | null>(null);
 
+  function legendaComLink(text: string) {
+    const link = referralLink.trim() || "https://mynewstore.com.br";
+    const base = text
+      .replace(/https?:\/\/(?:www\.)?mynewstore\.com\.br\S*/gi, link)
+      .replace(/R\$\s*150[^\n.]*/gi, "implantação R$ 0 (Grátis) hoje")
+      .trim();
+    return base.includes(link) ? base : `${base}\n\n${link}`;
+  }
+
   async function copy(key: string, text: string) {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(legendaComLink(text));
       setCopied(key);
       window.setTimeout(() => setCopied(null), 1600);
     } catch {

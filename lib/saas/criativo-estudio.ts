@@ -74,15 +74,20 @@ export function copyLocalEstudio(
   const preco = mensagem.match(/R\$\s*\d[\d.]*(?:,\d{2})?(?:\s+[A-Za-zÀ-ú]+){0,2}/);
   return {
     headline: TITULOS[nicho] || TITULOS.delivery,
-    subtitulo: "Cardápio próprio com Pix direto. Taxa M Y N: R$ 0,00.",
-    oferta: preco?.[0]?.replace(/\s+/g, " ").trim() || "0% de comissão",
+    subtitulo: "Implantação grátis hoje. 30 dias para testar. Depois, R$ 70/mês.",
+    oferta: /gratis|grátis|r\$\s*0/i.test(mensagem)
+      ? "Implantação R$ 0"
+      : preco?.[0]?.replace(/\s+/g, " ").trim() || "0% de comissão",
     nicho,
     formato,
     foto4kUrl: foto4kDoNicho(nicho),
   };
 }
 
-export function roteiroLocal(mensagem: string) {
+export function roteiroLocal(
+  mensagem: string,
+  link = "https://mynewstore.com.br",
+) {
   const nicho = nichoDaMensagem(mensagem);
   const titulo = TITULOS[nicho] || TITULOS.delivery;
   return `GANCHO 0-3s
@@ -91,18 +96,18 @@ ${titulo}
 DEMONSTRAÇÃO 3-15s
 Mostre o celular com a loja no ar, o pedido caindo e o Pix na conta. Pedido do afiliado: ${mensagem}
 
-CHAMADA 15-25s
-Chame para criar a loja em mynewstore.com.br. Fale 0% de comissão e Pix direto.
+CHAMADA 15-30s
+A implantação é R$ 0 hoje, com 30 dias para testar. Depois, R$ 70 por mês, sem comissão por pedido. O Pix cai na conta do lojista.
 
 CENAS
 1. Close no balcão do nicho ${nicho}.
-2. Mockup do iPhone com o cardápio.
-3. Notificação de Pix com taxa R$ 0,00.
+2. Mockup do celular com a vitrine.
+3. Notificação de Pix sem taxa por pedido.
 
 LEGENDA
 ${titulo}
-0% de comissão. Pix direto na conta.
-mynewstore.com.br
+Implantação R$ 0 (Grátis) hoje, 30 dias para testar e depois R$ 70/mês. 0% de comissão por pedido. O Pix cai na conta do lojista.
+${link}
 
 HASHTAGS
 #MYN #mynewstore #pix #semtaxa`;

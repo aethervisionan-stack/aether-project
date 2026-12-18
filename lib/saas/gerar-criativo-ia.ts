@@ -51,9 +51,10 @@ Agency rules:
 - Carbon black background #09090B and emerald glow #10B981
 - Realistic modern smartphone mockup with a sharp photo of the niche inside the screen
 - Correct Brazilian Portuguese, no spelling errors
+- Official offer only: free setup today (R$ 0), 30 days to try, then R$ 70 per month, 0% per order. Never write R$ 150.
 - Seal exactly: 0% COMISSÃO · PIX DIRETO NA CONTA
 - Pix notification with Taxa MYN R$ 0,00
-- Footer: ${input.link || "mynewstore.com.br"}
+- Footer: ${input.link || "https://mynewstore.com.br"}
 - One finished poster. No watermark, no blur, no extra brands.`;
 }
 
@@ -225,7 +226,7 @@ async function copyPeloTexto(ai: GoogleGenAI, mensagem: string): Promise<Partial
               text: `Escreva a copy de um anúncio brasileiro da M Y N. Responda só JSON com as chaves headline, subtitulo, oferta e nicho.
 headline: até 52 caracteres, caixa alta, sem erro de português.
 subtitulo: até 90 caracteres, sobre 0% de comissão e Pix direto.
-oferta: o preço ou condição que o afiliado pediu, senão "0% de comissão".
+oferta: a condição que o afiliado pediu. Se falou em grátis, use "Implantação R$ 0". Nunca escreva R$ 150. Se não houver preço, use "0% de comissão".
 nicho: um destes: hamburgueria, pizzaria, marmitaria, acai, sushi, salao, barbearia, manicure, bebidas, pix, delivery.
 Pedido: ${mensagem}`,
             },
@@ -305,33 +306,33 @@ export async function gerarCriativoChat(input: {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const mensagem = clip(input.mensagemUsuario, 800);
   if (!mensagem) throw new Error("Escreva o que a arte deve mostrar.");
-  const link = clip(input.link, 80) || "mynewstore.com.br";
+  const link = clip(input.link, 180) || "https://mynewstore.com.br";
   const semChave = placeholderKey(apiKey);
 
   if (input.tipoSaida === "video") {
     if (semChave) {
-      const storyboard = roteiroLocal(mensagem);
+      const storyboard = roteiroLocal(mensagem, link);
       return { kind: "video", storyboard, legenda: storyboard, model: "estudio-local" };
     }
     try {
       const storyboard = await askText(
         new GoogleGenAI({ apiKey: apiKey! }),
-        `Você dirige vídeos curtos da M Y N (mynewstore.com.br), loja própria com 0% de comissão e Pix direto.
-Escreva em português do Brasil, sem erro de ortografia, um storyboard completo de 25 segundos pronto para gravar e postar.
+        `Você dirige vídeos curtos da M Y N, loja própria com implantação R$ 0 hoje, 30 dias para testar, depois R$ 70/mês, 0% de comissão e Pix na conta do lojista.
+Escreva em português do Brasil, sem erro de ortografia, um storyboard de 30 segundos pronto para gravar e postar.
 Qualidade visual das cenas: ${input.qualidade === "fhd" ? "Full HD" : "4K Ultra HD"}.
 Formato: ${input.formato}.
 Pedido do afiliado: ${mensagem}
-Link para a chamada final: ${link}
+Link para a chamada final, copie exatamente: ${link}
 
 Estrutura obrigatória:
 GANCHO 0-3s
 DEMONSTRAÇÃO 3-15s
-CHAMADA 15-25s
+CHAMADA 15-30s
 CENAS (visual, fala e texto na tela de cada cena)
 LEGENDA
 HASHTAGS
 
-Inclua 0% de comissão e Pix direto na conta. Não invente preço que o afiliado não pediu.`,
+Inclua a implantação grátis, os 30 dias, os R$ 70/mês, 0% por pedido e o link. Nunca escreva R$ 150.`,
       );
       const legenda = storyboard.split(/LEGENDA/i)[1]?.trim() || storyboard;
       return { kind: "video", storyboard, legenda, model: TEXT_MODELS[0] };
@@ -342,7 +343,7 @@ Inclua 0% de comissão e Pix direto na conta. Não invente preço que o afiliado
         0,
         err instanceof Error ? err.message : "falha",
       );
-      const storyboard = roteiroLocal(mensagem);
+      const storyboard = roteiroLocal(mensagem, link);
       return { kind: "video", storyboard, legenda: storyboard, model: "estudio-local" };
     }
   }
