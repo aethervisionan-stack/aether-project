@@ -15,7 +15,6 @@ import {
   MapPin,
   MessageCircle,
   Phone,
-  Play,
   Plus,
   Radar,
   RefreshCw,
@@ -69,10 +68,11 @@ import {
   type EstudioMaterialType,
 } from "@/lib/saas/estudio-ia-partners";
 import {
+  buildScriptsVenda,
+  buildTreinamentoModulos,
   CARTAOZINHO_IMPRESSO_OFICIAL,
-  SCRIPTS_VENDA_OFICIAIS,
-  TREINAMENTO_MODULOS,
-  TREINAMENTO_YOUTUBE_PLACEHOLDERS,
+  CHECKLIST_FECHAMENTO_24H,
+  type ChecklistAcao,
 } from "@/lib/saas/treinamento-parceiros";
 
 const HunterGlobalMap = dynamic(
@@ -780,6 +780,18 @@ export function AfiliadosClient() {
   const [estudioFiltro, setEstudioFiltro] = useState<
     "todos" | EstrategiaGrupo
   >("todos");
+  const [checklistFeitos, setChecklistFeitos] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("myn-checklist-24h");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return;
+      setChecklistFeitos(parsed.filter((item) => typeof item === "string"));
+    } catch {
+      /* preferência local inválida */
+    }
+  }, []);
   const [estudioNome, setEstudioNome] = useState("");
   const [estudioNicho, setEstudioNicho] = useState("");
   const [estudioCidade, setEstudioCidade] = useState("");
@@ -2480,6 +2492,37 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     estudioFiltro === "todos"
       ? estrategiasEstudio
       : estrategiasEstudio.filter((item) => item.grupo === estudioFiltro);
+  const modulosTreinamento = buildTreinamentoModulos(
+    payload?.afiliado?.codigo || "",
+  );
+  const scriptsVenda = buildScriptsVenda(payload?.afiliado?.codigo || "");
+
+  function toggleChecklist(id: string) {
+    setChecklistFeitos((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((item) => item !== id)
+        : [...prev, id];
+      try {
+        localStorage.setItem("myn-checklist-24h", JSON.stringify(next));
+      } catch {
+        /* storage cheio ou bloqueado */
+      }
+      return next;
+    });
+  }
+
+  function abrirPassoChecklist(acao: ChecklistAcao) {
+    if (acao === "whatsapp") {
+      const texto = scriptsVenda[1]?.texto || scriptsVenda[0]?.texto || "";
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(texto)}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+      return;
+    }
+    goSection(acao);
+  }
 
   function aplicarCodigoParceiro(text: string) {
     const code = payload?.afiliado?.codigo?.trim() || "";
@@ -6075,21 +6118,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Treinamento & Scripts de Venda
                   </h2>
                   <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                    Módulos 1–5 · Scripts 1–6 prontos · Tabela oficial R$ 300 /
-                    R$ 400 (âncora) · seu link promocional a partir de R$ 0 / R$
-                    50 + R$ 70 após 30 dias · 0% por pedido · Pix · Entrega
-                    própria
-                  </p>
-                  <p className="mt-2 text-[12px] text-zinc-500">
-                    Estúdio IA (gerar copy com Gemini) fica na aba{" "}
-                    <button
-                      type="button"
-                      onClick={() => goSection("estudio")}
-                      className="font-medium text-zinc-800 underline-offset-2 hover:underline"
-                    >
-                      Estúdio IA
-                    </button>
-                    .
+                    Subdomínio R$ 0,00 hoje · .com.br a partir de R$ 50 · R$
+                    70/mês após 30 dias. O link já leva o seu código.
                   </p>
                 </div>
 
@@ -6107,7 +6137,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Operação Resgate — passo a passo
                   </h2>
                   <ol className="mt-4 space-y-3">
-                    {TREINAMENTO_MODULOS.map((mod) => (
+                    {modulosTreinamento.map((mod) => (
                       <li
                         key={mod.id}
                         className={`${card} flex gap-3 p-6 sm:p-8 ${
@@ -6138,7 +6168,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 className="flex gap-2 text-[13px] leading-relaxed text-zinc-700"
                               >
                                 <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-zinc-900" />
-                                <span>{p}</span>
+                                <span className="min-w-0 break-words">{p}</span>
                               </li>
                             ))}
                           </ul>
@@ -6155,16 +6185,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       strokeWidth={1.5}
                       aria-hidden
                     />
-                    Scripts 1–6
+                    Scripts 1–7
                   </p>
                   <h2 className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}>
-                    Scripts de venda oficiais
+                    Scripts de venda
                   </h2>
                   <p className="mt-1 text-[13px] text-zinc-500">
-                    Texto exato · botão Copiar Script
+                    A prévia já vai no texto. Copie ou abra no WhatsApp.
                   </p>
-                  <div className="mt-4 grid items-stretch gap-3 md:grid-cols-2">
-                    {SCRIPTS_VENDA_OFICIAIS.map((script) => (
+                  <div className="mt-4 grid min-w-0 grid-cols-1 items-stretch gap-3 md:grid-cols-2">
+                    {scriptsVenda.map((script) => (
                       <div
                         key={script.id}
                         className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}
@@ -6180,40 +6210,55 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               {script.canal}
                             </span>
                           </div>
-                          <div className="mt-3 max-h-48 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
+                          <div className="mt-3 max-h-48 overflow-y-auto break-words rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
                             {script.texto}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void copyText(script.id, script.texto)
-                          }
-                          className={btnGhost}
-                        >
-                          {copiedKey === script.id ? (
-                            <Check
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyText(script.id, script.texto)
+                            }
+                            className={`min-w-0 flex-1 ${btnGhost}`}
+                          >
+                            {copiedKey === script.id ? (
+                              <Check
+                                className="size-4"
+                                strokeWidth={1.5}
+                                aria-hidden
+                              />
+                            ) : (
+                              <Copy
+                                className="size-4"
+                                strokeWidth={1.5}
+                                aria-hidden
+                              />
+                            )}
+                            {copiedKey === script.id
+                              ? "Copiado"
+                              : "Copiar Script"}
+                          </button>
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(script.texto)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={`min-w-0 flex-1 whitespace-normal ${btnBlue}`}
+                          >
+                            <MessageCircle
                               className="size-4"
                               strokeWidth={1.5}
                               aria-hidden
                             />
-                          ) : (
-                            <Copy
-                              className="size-4"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                          )}
-                          {copiedKey === script.id
-                            ? "Copiado"
-                            : "Copiar Script"}
-                        </button>
+                            📲 Abrir no WhatsApp
+                          </a>
+                        </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="grid items-stretch gap-3 sm:grid-cols-2">
+                <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-2">
                   <div
                     className={`${card} flex h-full flex-col justify-between gap-4 p-6 sm:p-8`}
                   >
@@ -6228,87 +6273,105 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         Substitua [NÚMERO DA LOJA] e [LINK DA LOJA] antes de
                         imprimir.
                       </p>
-                      <div className="mt-3 max-h-44 overflow-y-auto rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
+                      <div className="mt-3 max-h-44 overflow-y-auto break-words rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700">
                         {CARTAOZINHO_IMPRESSO}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyText("cartaozinho", CARTAOZINHO_IMPRESSO)
-                      }
-                      className={btnGhost}
-                    >
-                      {copiedKey === "cartaozinho" ? (
-                        <Check
-                          className="size-4"
-                          strokeWidth={1.5}
-                          aria-hidden
-                        />
-                      ) : (
-                        <Copy
-                          className="size-4"
-                          strokeWidth={1.5}
-                          aria-hidden
-                        />
-                      )}
-                      {copiedKey === "cartaozinho"
-                        ? "Copiado"
-                        : "Copiar Script"}
-                    </button>
-                  </div>
-
-                  <div>
-                    <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-700">
-                      <Play className="size-3.5" strokeWidth={1.5} aria-hidden />
-                      Vídeos (YouTube)
-                    </p>
-                    <h2
-                      className={`mt-1.5 text-[18px] font-semibold ${titleTight}`}
-                    >
-                      Aulas em vídeo
-                    </h2>
-                    <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-800">
-                      As aulas gravadas estão sendo finalizadas e serão liberadas
-                      em breve. Scripts prontos de WhatsApp/E-mail continuam 100%
-                      liberados acima.
-                    </p>
-                    <div className="mt-4 grid gap-3">
-                      {TREINAMENTO_YOUTUBE_PLACEHOLDERS.map((yt) => (
-                        <div
-                          key={yt.id}
-                          aria-disabled
-                          className={`${card} relative flex cursor-not-allowed gap-3 overflow-hidden p-3 opacity-90 sm:p-4`}
-                        >
-                          <div
-                            className="relative flex aspect-video w-[7.5rem] shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white sm:w-36"
-                            aria-hidden
-                          >
-                            <Play className="size-7" strokeWidth={1.5} />
-                            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
-                              {yt.duracao}
-                            </span>
-                          </div>
-                          <div className="min-w-0 flex-1 py-0.5">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-zinc-700">
-                              Módulo {yt.modulo} · YouTube
-                            </p>
-                            <p
-                              className={`mt-1 text-[13px] font-semibold leading-snug ${titleTight}`}
-                            >
-                              {yt.titulo}
-                            </p>
-                            <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-900">
-                              🔒 Em breve
-                            </span>
-                          </div>
-                          <div
-                            className="pointer-events-none absolute inset-0 rounded-2xl bg-white/35"
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyText("cartaozinho", CARTAOZINHO_IMPRESSO)
+                        }
+                        className={`min-w-0 flex-1 ${btnGhost}`}
+                      >
+                        {copiedKey === "cartaozinho" ? (
+                          <Check
+                            className="size-4"
+                            strokeWidth={1.5}
                             aria-hidden
                           />
-                        </div>
-                      ))}
+                        ) : (
+                          <Copy
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        )}
+                        {copiedKey === "cartaozinho"
+                          ? "Copiado"
+                          : "Copiar Script"}
+                      </button>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(CARTAOZINHO_IMPRESSO)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`min-w-0 flex-1 whitespace-normal ${btnBlue}`}
+                      >
+                        <MessageCircle
+                          className="size-4"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                        📲 Abrir no WhatsApp
+                      </a>
                     </div>
+                  </div>
+
+                  <div className={`${card} flex h-full flex-col p-6 sm:p-8`}>
+                    <h2 className={`text-[18px] font-semibold ${titleTight}`}>
+                      ⚡ Checklist do Primeiro Fechamento em 24h
+                    </h2>
+                    <p className="mt-1 text-[13px] text-zinc-500">
+                      {checklistFeitos.length} de {CHECKLIST_FECHAMENTO_24H.length}{" "}
+                      feitos. Toque para marcar e abra o passo.
+                    </p>
+                    <ol className="mt-4 space-y-2">
+                      {CHECKLIST_FECHAMENTO_24H.map((passo, index) => {
+                        const feito = checklistFeitos.includes(passo.id);
+                        return (
+                          <li
+                            key={passo.id}
+                            className="flex min-w-0 items-start gap-2 rounded-2xl bg-[#F5F5F7] p-3"
+                          >
+                            <button
+                              type="button"
+                              aria-pressed={feito}
+                              onClick={() => toggleChecklist(passo.id)}
+                              className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${
+                                feito
+                                  ? "bg-zinc-900 text-white"
+                                  : "bg-white text-zinc-700 ring-1 ring-zinc-200"
+                              }`}
+                            >
+                              {feito ? (
+                                <Check className="size-3.5" strokeWidth={2} aria-hidden />
+                              ) : (
+                                index + 1
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => abrirPassoChecklist(passo.acao)}
+                              className="min-w-0 flex-1 text-left"
+                            >
+                              <span
+                                className={`block text-[13px] font-semibold leading-snug ${
+                                  feito
+                                    ? "text-zinc-400 line-through"
+                                    : "text-zinc-900"
+                                }`}
+                              >
+                                {passo.titulo}
+                              </span>
+                              <span className="mt-0.5 block text-[12px] leading-relaxed text-zinc-500">
+                                {passo.detalhe}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
                   </div>
                 </div>
               </section>

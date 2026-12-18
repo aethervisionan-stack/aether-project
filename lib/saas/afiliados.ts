@@ -1450,90 +1450,57 @@ export function parseExtratoRede(raw: unknown): ExtratoRedeEntry[] {
   return out;
 }
 
-/** @deprecated Prefer SCRIPTS_VENDA_OFICIAIS in treinamento-parceiros.ts */
+/** @deprecated Use buildScriptsVenda() in treinamento-parceiros.ts */
 export const SCRIPTS_VENDA = [
   {
     id: "presencial",
-    titulo: "Script 1 — Presencial (balcão / visita)",
-    texto: `Olá! Sou parceiro MYN — a gente monta o site ou a loja online do seu negócio em minutos, com fotos 4K e visual profissional.
+    titulo: "Script 1 — No balcão",
+    texto: `Oi! Já deixei a vitrine da sua loja pronta neste celular.
 
-Você escolhe o visual, eu mostro a prévia agora no celular e te mando o link. Se gostar, ativa com cartão:
+No subdomínio MYN a ativação é R$ 0,00 hoje, grátis, e você testa 30 dias. Depois, R$ 70 por mês, sem comissão por pedido. O Pix cai na sua conta.
 
-• Subdomínio: R$ 50 hoje
-• Domínio .com.br: R$ 100 hoje
-• Depois: R$ 70/mês só após 30 dias (hospedagem, suporte e todas as atualizações)
-
-Pix direto na sua conta · 0% de comissão por pedido · entrega Uber ou a sua própria.
-
-Quer que eu monte a prévia com o nome da sua empresa agora?`,
+Se quiser o domínio .com.br, a ativação começa em R$ 50 hoje. A mensalidade de R$ 70 também só depois dos 30 dias.`,
   },
   {
     id: "whatsapp",
-    titulo: "Script 2 — WhatsApp (primeira mensagem)",
-    texto: `Oi! Tudo bem?
-Sou parceiro MYN e monto sites/lojas digitais pra negócios locais — com fotos 4K e Pix sem comissão.
+    titulo: "Script 2 — Primeira mensagem",
+    texto: `Oi! Montei a prévia da sua loja e já te mando o link.
 
-Em poucos minutos crio uma prévia com o nome da sua empresa. Se curtir, ativa assim:
-• R$ 50 (subdomínio) ou R$ 100 (.com.br) hoje
-• R$ 70/mês só depois de 30 dias
-• 0% por pedido · Pix direto · Uber ou entrega própria
-
-Posso montar a prévia agora e te mandar o link? É só me passar:
-1) Nome do negócio
-2) WhatsApp de atendimento
-3) Cidade`,
+Hoje o subdomínio sai de graça (R$ 0,00) e você testa 30 dias. Depois é R$ 70 por mês, com 0% por pedido e Pix na sua conta. O domínio .com.br começa em R$ 50 hoje.`,
   },
   {
     id: "followup",
-    titulo: "Script 3 — Follow-up 24h",
-    texto: `Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular?
+    titulo: "Script 3 — No dia seguinte",
+    texto: `Oi! Te mandei a prévia ontem. Conseguiu abrir no celular?
 
-Se quiser, ajusto as cores com a logo de vocês hoje ainda. Resumo rápido:
-• Hoje só a criação: R$ 50 ou R$ 100
-• R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações)
-• 0% por pedido · Pix direto · Uber ou entrega própria
-
-Link de novo: [LINK DA PRÉVIA]
-
-Qualquer dúvida é só responder aqui.`,
+A oferta continua igual: subdomínio R$ 0,00 hoje, 30 dias grátis para testar, depois R$ 70/mês. Domínio .com.br a partir de R$ 50 hoje. Sem comissão por pedido.`,
   },
   {
     id: "objecao-ifood",
-    titulo: "Script 4 — Objeção Apps de Entrega Tradicionais",
-    texto: `Entendo — Apps de Entrega Tradicionais trazem cliente novo. A ideia não é desligar esses apps.
+    titulo: "Script 4 — Já usa app de entrega",
+    texto: `Pode continuar no app. A ideia é ter o seu site também, sem taxa por pedido.
 
-No MYN você mantém a captação e soma o canal próprio (site + WhatsApp + Pix):
-• Nos Apps de Entrega Tradicionais a comissão costuma ficar perto de 27% por pedido
-• No canal próprio MYN: 0% de comissão · Pix direto na sua conta na hora
-• Diferente de Cardápios Antigos / Engessados: 100% pelo celular em 2 minutos, vitrine 4K + IA nas fotos
-• Cardápio 10% mais barato + cartãozinho na sacola → o cliente pede de novo pelo seu WhatsApp
-
-Hoje paga só a criação (R$ 50 ou R$ 100). R$ 70/mês só após 30 dias de carência. Delivery + agenda + domínio .com.br no Google.
-
-Quer ver a conta com a prévia do seu negócio no celular?`,
+No subdomínio a ativação é R$ 0,00 hoje, com 30 dias grátis. Depois, R$ 70/mês. O .com.br começa em R$ 50 hoje. O Pix cai na sua conta.`,
   },
   {
     id: "reels",
     titulo: "Script 5 — Reels / TikTok",
-    texto: `Seu negócio ainda sem site ou cardápio digital?
+    texto: `Seu comércio ainda paga tabela cheia para ter site?
 
-Eu sou parceiro MYN: monto a prévia em minutos, com fotos 4K.
-Ativação R$ 50 (subdomínio) ou R$ 100 (.com.br) + R$ 70/mês só depois de 30 dias.
-Zero taxa por pedido. Pix direto. Entrega Uber ou própria.
-
-Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e te mando no WhatsApp.`,
+Com o meu link o subdomínio sai por R$ 0,00 hoje. Você testa 30 dias e só depois paga R$ 70 por mês, sem comissão por pedido. O .com.br começa em R$ 50.`,
   },
   {
-    id: "fechamento-cartaozinho",
-    titulo: "Script 6 — Fechamento Cartãozinho (Operação Resgate)",
-    texto: `Olha só a conta: Apps de Entrega Tradicionais costumam ficar perto de 27% por pedido. Cardápios Antigos / Engessados exigem PC, visual genérico e planos caros.
+    id: "fechamento",
+    titulo: "Script 6 — Fechamento",
+    texto: `No app a taxa fica em cada pedido. No seu site, 0% por pedido e o Pix cai na sua conta.
 
-No MYN você mantém a captação dos apps e soma o site próprio — hoje só a criação (R$ 50 ou R$ 100); R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações), 0% de comissão, Pix na hora, vitrine 4K + IA, delivery + agenda + Google.
+Ativação do subdomínio: R$ 0,00 hoje e 30 dias para testar. Depois, R$ 70/mês. Domínio .com.br a partir de R$ 50 hoje.`,
+  },
+  {
+    id: "migracao",
+    titulo: "Script 7 — Migração de Sistema Atual",
+    texto: `Vi que você já usa Anota AI, Goomer ou Cardápio Web. A MYN traz o cardápio inteiro em cerca de 2 minutos, com vitrine 4K e Atendente IA no WhatsApp.
 
-No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
-
-Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido no MYN com Pix.
-
-Quer que eu monte a prévia e o texto do cartãozinho agora?`,
+A implantação do subdomínio é grátis: R$ 0,00 hoje, 30 dias para testar, depois R$ 70 por mês fixos. Sem comissão por pedido. O .com.br começa em R$ 50 hoje.`,
   },
 ] as const;

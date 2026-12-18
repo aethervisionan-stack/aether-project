@@ -1,6 +1,6 @@
 /**
- * Treinamento & Scripts de Venda — módulos 1–5, scripts 1–6 e vídeos (placeholder).
- * Textos oficiais MYN (https://mynewstore.com.br).
+ * Treinamento & Scripts de Venda — módulos 1–5 e scripts 1–7.
+ * Oferta oficial: subdomínio R$ 0 hoje + 30 dias grátis; .com.br a partir de R$ 50.
  */
 
 export type TreinamentoModulo = {
@@ -19,223 +19,226 @@ export type ScriptVendaOficial = {
   texto: string;
 };
 
-export type YoutubePlaceholder = {
+export type ChecklistAcao =
+  | "perfil"
+  | "concorrencia"
+  | "whatsapp"
+  | "previas"
+  | "criar";
+
+export type ChecklistPasso = {
   id: string;
   titulo: string;
-  duracao: string;
-  modulo: number;
+  detalhe: string;
+  acao: ChecklistAcao;
 };
 
-/** Módulos oficiais 1–5 (Operação Resgate + carreira). */
-export const TREINAMENTO_MODULOS: TreinamentoModulo[] = [
+function linkVenda(codigo?: string) {
+  const code = String(codigo || "").trim();
+  return code
+    ? `https://mynewstore.com.br/?ref=${encodeURIComponent(code)}`
+    : "https://mynewstore.com.br/";
+}
+
+function linkConvite(codigo?: string) {
+  const code = String(codigo || "").trim();
+  return code
+    ? `https://mynewstore.com.br/parceiros?ref=${encodeURIComponent(code)}`
+    : "https://mynewstore.com.br/parceiros";
+}
+
+/** Módulos 1–5 com o código real do parceiro já no texto. */
+export function buildTreinamentoModulos(codigo?: string): TreinamentoModulo[] {
+  const venda = linkVenda(codigo);
+  const convite = linkConvite(codigo);
+  return [
+    {
+      id: "mod-1",
+      n: 1,
+      titulo: "Ache o comércio e mande a prévia",
+      resumo: "Não peça cadastro. A vitrine já vai no primeiro contato.",
+      pontos: [
+        "Abra o Hunter e escolha um comércio da sua cidade.",
+        "Priorize quem não tem site. Quem já tem sistema entra no Script 7.",
+        "Salve o WhatsApp e envie a prévia no mesmo minuto.",
+      ],
+    },
+    {
+      id: "mod-2",
+      n: 2,
+      titulo: "A prévia sai com o seu código",
+      resumo: "Nome, nicho e cidade. O link já atribui a venda a você.",
+      pontos: [
+        "Prévia Rápida: nome + nicho + cidade → link pronto.",
+        "Fotos e fundo 4K entram sozinhos pelo nicho.",
+        `Envie este link: ${venda}`,
+      ],
+    },
+    {
+      id: "mod-3",
+      n: 3,
+      titulo: "Canal próprio, sem taxa por pedido",
+      resumo: "O lojista pode manter os apps e receber o Pix na conta dele.",
+      pontos: [
+        "O site próprio não cobra comissão por pedido.",
+        "O Pix cai direto na conta do lojista.",
+        "Quem já pede no app passa a ter um segundo caminho, o da loja.",
+      ],
+    },
+    {
+      id: "mod-4",
+      n: 4,
+      titulo: "Feche na oferta oficial",
+      resumo:
+        "Subdomínio grátis hoje. Domínio .com.br a partir de R$ 50.",
+      pontos: [
+        "Ativação subdomínio MYN: R$ 0,00 (Grátis) hoje + 30 dias grátis para testar + R$ 70/mês após 30 dias. 0% de comissão por pedido.",
+        "Ativação domínio .com.br: a partir de R$ 50 hoje + R$ 70/mês após 30 dias.",
+        "No site oficial a tabela cheia é R$ 300 no subdomínio e R$ 400 no .com.br.",
+        "Vitrine 4K e Atendente IA no WhatsApp entram na mesma mensalidade.",
+      ],
+    },
+    {
+      id: "mod-5",
+      n: 5,
+      titulo: "Cada loja ativa paga R$ 20/mês",
+      resumo: "A comissão começa depois dos 30 dias e segue enquanto a loja renovar.",
+      pontos: [
+        "R$ 20/mês por loja ativa, depois do período de teste.",
+        "Saque com trava de 7 dias (CDC Art. 49).",
+        "Indique parceiros: 10% sobre o ganho líquido do indicado.",
+        `Convite: ${convite}`,
+      ],
+    },
+  ];
+}
+
+/** Scripts 1–7 prontos para copiar ou abrir no WhatsApp. */
+export function buildScriptsVenda(codigo?: string): ScriptVendaOficial[] {
+  const link = linkVenda(codigo);
+  return [
+    {
+      id: "script-1",
+      n: 1,
+      titulo: "Script 1 — No balcão",
+      canal: "Presencial",
+      texto: `Oi! Já deixei a vitrine da sua loja pronta neste celular.
+
+No subdomínio MYN a ativação é R$ 0,00 hoje, grátis, e você testa 30 dias. Depois, R$ 70 por mês, sem comissão por pedido. O Pix cai na sua conta.
+
+Se quiser o domínio .com.br, a ativação começa em R$ 50 hoje. A mensalidade de R$ 70 também só depois dos 30 dias.
+
+Abre aqui: ${link}`,
+    },
+    {
+      id: "script-2",
+      n: 2,
+      titulo: "Script 2 — Primeira mensagem",
+      canal: "WhatsApp",
+      texto: `Oi! Montei a prévia da sua loja e já te mando o link.
+
+Hoje o subdomínio sai de graça (R$ 0,00) e você testa 30 dias. Depois é R$ 70 por mês, com 0% por pedido e Pix na sua conta. O domínio .com.br começa em R$ 50 hoje.
+
+${link}`,
+    },
+    {
+      id: "script-3",
+      n: 3,
+      titulo: "Script 3 — No dia seguinte",
+      canal: "WhatsApp",
+      texto: `Oi! Te mandei a prévia ontem. Conseguiu abrir no celular?
+
+A oferta continua igual: subdomínio R$ 0,00 hoje, 30 dias grátis para testar, depois R$ 70/mês. Domínio .com.br a partir de R$ 50 hoje. Sem comissão por pedido.
+
+${link}`,
+    },
+    {
+      id: "script-4",
+      n: 4,
+      titulo: "Script 4 — Já usa app de entrega",
+      canal: "WhatsApp",
+      texto: `Pode continuar no app. A ideia é ter o seu site também, sem taxa por pedido.
+
+No subdomínio a ativação é R$ 0,00 hoje, com 30 dias grátis. Depois, R$ 70/mês. O .com.br começa em R$ 50 hoje. O Pix cai na sua conta.
+
+A prévia já está aqui: ${link}`,
+    },
+    {
+      id: "script-5",
+      n: 5,
+      titulo: "Script 5 — Reels / TikTok",
+      canal: "Reels / TikTok",
+      texto: `Seu comércio ainda paga tabela cheia para ter site?
+
+Com o meu link o subdomínio sai por R$ 0,00 hoje. Você testa 30 dias e só depois paga R$ 70 por mês, sem comissão por pedido. O .com.br começa em R$ 50.
+
+Chama no WhatsApp que a prévia já vai pronta: ${link}`,
+    },
+    {
+      id: "script-6",
+      n: 6,
+      titulo: "Script 6 — Fechamento",
+      canal: "WhatsApp",
+      texto: `No app a taxa fica em cada pedido. No seu site, 0% por pedido e o Pix cai na sua conta.
+
+Ativação do subdomínio: R$ 0,00 hoje e 30 dias para testar. Depois, R$ 70/mês. Domínio .com.br a partir de R$ 50 hoje.
+
+A prévia está pronta: ${link}`,
+    },
+    {
+      id: "script-7",
+      n: 7,
+      titulo: "Script 7 — Migração de Sistema Atual",
+      canal: "Já têm site",
+      texto: `Vi que você já usa Anota AI, Goomer ou Cardápio Web. A MYN traz o cardápio inteiro em cerca de 2 minutos, com vitrine 4K e Atendente IA no WhatsApp.
+
+A implantação do subdomínio é grátis: R$ 0,00 hoje, 30 dias para testar, depois R$ 70 por mês fixos. Sem comissão por pedido. O .com.br começa em R$ 50 hoje. Fica mais barato e mais moderno do que o sistema atual.
+
+A prévia já está aqui: ${link}`,
+    },
+  ];
+}
+
+/** Cinco passos do primeiro fechamento. O estado de “feito” fica no navegador. */
+export const CHECKLIST_FECHAMENTO_24H: ChecklistPasso[] = [
   {
-    id: "mod-1",
-    n: 1,
-    titulo: "Prospecte no iFood e no Maps",
-    resumo:
-      "Liste restaurantes e comércios locais. Aborde com script pronto e seu ?ref=.",
-    pontos: [
-      "Use Hunter Concorrência ou Hunter Global Mapa.",
-      "Priorize quem não tem site próprio.",
-      "Salve WhatsApp e cidade antes de mandar a prévia.",
-    ],
+    id: "pix",
+    titulo: "Cadastre a chave Pix",
+    detalhe: "Em Perfil, salve a chave para receber a comissão.",
+    acao: "perfil",
   },
   {
-    id: "mod-2",
-    n: 2,
-    titulo: "Mostre a Prévia Rápida",
-    resumo:
-      "Em segundos monte um site do nicho com mídias 4K e envie no WhatsApp.",
-    pontos: [
-      "Prévia Rápida: nome + nicho + cidade → link pronto.",
-      "Fotos e fundo 4K entram automáticos por nicho.",
-      "Sempre envie com ?ref=SEU_CODIGO.",
-    ],
+    id: "previa",
+    titulo: "Gere a primeira prévia no Hunter",
+    detalhe: "Escolha um comércio da cidade e monte a vitrine agora.",
+    acao: "concorrencia",
   },
   {
-    id: "mod-3",
-    n: 3,
-    titulo: "Método do Cartãozinho de 10%",
-    resumo:
-      "Passo central: o dono mantém iFood/99 e resgata margem no canal próprio.",
-    pontos: [
-      "Mantenha iFood e 99Food ligados — eles trazem cliente novo.",
-      "No site/WhatsApp próprio, ofereça 10% mais barato que no app.",
-      "Cartãozinho impresso em TODA sacola de entrega.",
-      "Cliente chama no WhatsApp → fecha com Pix (0% por pedido).",
-    ],
+    id: "leads",
+    titulo: "Aborde 20 leads",
+    detalhe: "Mande a prévia pronta. Não peça dados antes do link.",
+    acao: "whatsapp",
   },
   {
-    id: "mod-4",
-    n: 4,
-    titulo: "Feche com Prévia Detalhada + planos oficiais",
-    resumo:
-      "Peça a logo, mostre Vision 4K e feche nos planos R$ 50 / R$ 100.",
-    pontos: [
-      "Plano subdomínio: R$ 50 hoje + R$ 70/mês após 30 dias.",
-      "Plano .com.br: R$ 100 hoje + R$ 70/mês após 30 dias.",
-      "0% comissão da plataforma nas vendas · Pix direto · Uber ou entrega própria.",
-      "IA Vision / Estúdio 4K para fotos de cardápio nítidas.",
-    ],
+    id: "resposta",
+    titulo: "Acompanhe quem abriu",
+    detalhe: "Quem viu a vitrine hoje merece resposta hoje.",
+    acao: "previas",
   },
   {
-    id: "mod-5",
-    n: 5,
-    titulo: "Bola de neve VIP + rede 10%",
-    resumo:
-      "Cada ativação sobe VIP e gera R$ 20/mês eternos. Indique parceiros.",
-    pontos: [
-      "R$ 20/mês eternos por loja ativa (depois do trial de 30 dias).",
-      "Saque com trava de 7 dias (CDC Art. 49).",
-      "Indique parceiros: 10% sobre o ganho líquido do indicado.",
-      "Convite oficial: https://mynewstore.com.br/parceiros?ref=SEU_CODIGO",
-    ],
-  },
-];
-
-/**
- * Scripts oficiais 1–6 — texto exato para copiar (pt-BR simples).
- * Preços: R$ 50 / R$ 100 + R$ 70 após 30 dias · 0% taxa por pedido.
- */
-export const SCRIPTS_VENDA_OFICIAIS: ScriptVendaOficial[] = [
-  {
-    id: "script-1",
-    n: 1,
-    titulo: "Script 1 — Presencial (balcão / visita)",
-    canal: "Presencial",
-    texto: `Olá! Sou parceiro MYN — a gente monta o site ou a loja online do seu negócio em minutos, com fotos 4K e visual profissional.
-
-Você escolhe o visual, eu mostro a prévia agora no celular e te mando o link. Se gostar, ativa com cartão:
-
-• Subdomínio: R$ 50 hoje
-• Domínio .com.br: R$ 100 hoje
-• Depois: R$ 70/mês só após 30 dias (hospedagem, suporte e todas as atualizações)
-
-Pix direto na sua conta · 0% de comissão por pedido · entrega Uber ou a sua própria.
-
-Quer que eu monte a prévia com o nome da sua empresa agora?`,
-  },
-  {
-    id: "script-2",
-    n: 2,
-    titulo: "Script 2 — WhatsApp (primeira mensagem)",
-    canal: "WhatsApp",
-    texto: `Oi! Tudo bem?
-Sou parceiro MYN e monto sites/lojas digitais pra negócios locais — com fotos 4K e Pix sem comissão.
-
-Em poucos minutos crio uma prévia com o nome da sua empresa. Se curtir, ativa assim:
-• R$ 50 (subdomínio) ou R$ 100 (.com.br) hoje
-• R$ 70/mês só depois de 30 dias
-• 0% por pedido · Pix direto · Uber ou entrega própria
-
-Posso montar a prévia agora e te mandar o link? É só me passar:
-1) Nome do negócio
-2) WhatsApp de atendimento
-3) Cidade`,
-  },
-  {
-    id: "script-3",
-    n: 3,
-    titulo: "Script 3 — Follow-up 24h",
-    canal: "WhatsApp",
-    texto: `Oi [Nome]! Ontem te mandei a prévia de [Loja]. Deu pra ver no celular?
-
-Se quiser, ajusto as cores com a logo de vocês hoje ainda. Resumo rápido:
-• Hoje só a criação: R$ 50 ou R$ 100
-• R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações)
-• 0% por pedido · Pix direto · Uber ou entrega própria
-
-Link de novo: [LINK DA PRÉVIA]
-
-Qualquer dúvida é só responder aqui.`,
-  },
-  {
-    id: "script-4",
-    n: 4,
-    titulo: "Script 4 — Objeção Apps de Entrega Tradicionais",
-    canal: "Objeção",
-    texto: `Entendo — Apps de Entrega Tradicionais trazem cliente novo. A ideia não é desligar esses apps.
-
-No MYN você mantém a captação e soma o canal próprio (site + WhatsApp + Pix):
-• Nos Apps de Entrega Tradicionais a comissão costuma ficar perto de 27% por pedido
-• No canal próprio MYN: 0% de comissão · Pix direto na sua conta na hora
-• Diferente de Cardápios Antigos / Engessados: 100% pelo celular em 2 minutos, vitrine 4K + IA nas fotos
-• Cardápio 10% mais barato + cartãozinho na sacola → o cliente pede de novo pelo seu WhatsApp
-
-Hoje paga só a criação (R$ 50 ou R$ 100). R$ 70/mês só após 30 dias de carência. Delivery + agenda + domínio .com.br no Google.
-
-Quer ver a conta com a prévia do seu negócio no celular?`,
-  },
-  {
-    id: "script-5",
-    n: 5,
-    titulo: "Script 5 — Reels / TikTok",
-    canal: "Reels / TikTok",
-    texto: `Seu negócio ainda sem site ou cardápio digital?
-
-Eu sou parceiro MYN: monto a prévia em minutos, com fotos 4K.
-Ativação R$ 50 (subdomínio) ou R$ 100 (.com.br) + R$ 70/mês só depois de 30 dias.
-Zero taxa por pedido. Pix direto. Entrega Uber ou própria.
-
-Comenta “QUERO” ou chama no link da bio que eu monto a sua prévia agora e te mando no WhatsApp.`,
-  },
-  {
-    id: "script-6",
-    n: 6,
-    titulo: "Script 6 — Fechamento Cartãozinho (Operação Resgate)",
-    canal: "Fechamento",
-    texto: `Olha só a conta: Apps de Entrega Tradicionais costumam ficar perto de 27% por pedido. Cardápios Antigos / Engessados exigem PC, visual genérico e planos caros.
-
-No MYN você mantém a captação dos apps e soma o site próprio — hoje só a criação (R$ 50 ou R$ 100); R$ 70/mês só após 30 dias (hospedagem + suporte + atualizações), 0% de comissão, Pix na hora, vitrine 4K + IA, delivery + agenda + Google.
-
-No cardápio próprio oferece 10% de desconto. Mesmo com o desconto, sobra cerca de +17% a mais no bolso em cada venda (27% − 10%).
-
-Método: cartãozinho na sacola → cliente chama no WhatsApp → pedido no MYN com Pix.
-
-Quer que eu monte a prévia e o texto do cartãozinho agora?`,
-  },
-];
-
-/** Cards de vídeo YouTube (placeholder até URLs oficiais). */
-export const TREINAMENTO_YOUTUBE_PLACEHOLDERS: YoutubePlaceholder[] = [
-  {
-    id: "yt-1",
-    titulo: "Módulo 1 — Como prospectar no iFood e no Maps",
-    duracao: "08:00",
-    modulo: 1,
-  },
-  {
-    id: "yt-2",
-    titulo: "Módulo 2 — Prévia Rápida e mídias 4K",
-    duracao: "06:30",
-    modulo: 2,
-  },
-  {
-    id: "yt-3",
-    titulo: "Módulo 3 — Método do Cartãozinho de 10%",
-    duracao: "10:00",
-    modulo: 3,
-  },
-  {
-    id: "yt-4",
-    titulo: "Módulo 4 — Fechar nos planos R$ 50 / R$ 100",
-    duracao: "07:45",
-    modulo: 4,
-  },
-  {
-    id: "yt-5",
-    titulo: "Módulo 5 — VIP, saque 7 dias e rede 10%",
-    duracao: "09:15",
-    modulo: 5,
+    id: "fechar",
+    titulo: "Feche a primeira loja no mesmo dia",
+    detalhe:
+      "Subdomínio R$ 0,00 hoje, 30 dias grátis, depois R$ 70/mês.",
+    acao: "criar",
   },
 ];
 
 /** Texto do cartãozinho impresso (sacola). */
-export const CARTAOZINHO_IMPRESSO_OFICIAL = `PEÇA PELO WHATSAPP E GANHE 10% OFF
-Mais barato que nos Apps de Entrega Tradicionais!
+export const CARTAOZINHO_IMPRESSO_OFICIAL = `PEÇA PELO SITE E PAGUE COM PIX
+Sem taxa de aplicativo.
 
 WhatsApp: [NÚMERO DA LOJA]
-Site / cardápio: [LINK DA LOJA]
+Site: [LINK DA LOJA]
 
-Pix direto · 0% de comissão · sem taxa de aplicativo.
-Coloque este cartãozinho em TODA sacola.`;
+Pix direto na conta da loja · 0% de comissão por pedido.`;
