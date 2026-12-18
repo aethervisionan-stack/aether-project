@@ -2490,7 +2490,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   const nivelAtual = payload?.vip?.nivel || vipNiveis[0];
   const proximo = payload?.vip?.proximo ?? null;
   const progressoPct = payload?.vip?.progressoPct ?? 0;
-  const vendasParaProximo = payload?.vip?.vendasParaProximo;
   const ranking = payload?.ranking;
   const rankingRows = ranking?.rows || [];
   const podioMeta =
@@ -2507,10 +2506,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível: ${stats?.saldoDisponivelLabel || stats?.saldoLabel || "R$ 0,00"}${saldoEmLiberacaoCentavos > 0 ? ` · ${formatBRLFromCentavos(saldoEmLiberacaoCentavos)} em liberação (${garantiaDias} dias CDC Art. 49)` : ""}.`;
   }
 
-
-  const nextPatenteLabel = proximo
-    ? proximo.recompensa
-    : "Coroa Black Chairman";
 
   const activeSectionLabel =
     DASH_TABS.find((t) => t.id === dashTab)?.label || "Parceiros";
@@ -2629,7 +2624,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
                 {dashTab === "kit"
                   ? "Crie imagens, templates e roteiros de vídeo em 4K pelo chat com IA ou baixe nossos modelos prontos de alta conversão."
-                  : "R$\u00a070/mês (hospedagem, suporte e todas as atualizações) · afiliado R$\u00a020 eterno · VIP 1–7"}
+                  : dashTab === "visao"
+                    ? "Código, patente e os números reais da sua operação."
+                    : "R$\u00a070/mês (hospedagem, suporte e todas as atualizações) · afiliado R$\u00a020 eterno · VIP 1–7"}
               </p>
             </div>
 
@@ -2665,28 +2662,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               <>
             {/* SECTION: Visão Geral & Calculadora */}
             {dashTab === "visao" ? (
-              <section className="space-y-4">
-                <div className={`${card} relative overflow-hidden p-6 sm:p-8`}>
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 opacity-90"
-                    style={{
-                      background: `
-                        radial-gradient(ellipse 60% 55% at 0% 0%, rgba(16,185,129,0.08), transparent 55%),
-                        radial-gradient(ellipse 45% 40% at 100% 10%, rgba(24,24,27,0.04), transparent 50%)
-                      `,
-                    }}
-                  />
-                  <div className="relative space-y-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1.5 pl-3.5 pr-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
-                        <span className="font-mono text-[13px] font-semibold tabular-nums tracking-wide text-zinc-900 sm:text-[14px]">
+              <section className="min-w-0 space-y-4 overflow-x-hidden">
+                <div className={`${card} p-5 sm:p-6`}>
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-zinc-200 bg-white py-1.5 pl-3.5 pr-1.5">
+                        <span className="truncate font-mono text-[13px] font-semibold tracking-wide text-zinc-900 sm:text-[14px]">
                           {codigo}
                         </span>
                         <button
                           type="button"
                           onClick={() => void copyText("codigo", codigo)}
-                          className="inline-flex min-h-11 items-center gap-1 rounded-full bg-[#18181B] px-3 text-[13px] font-medium text-white"
+                          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#18181B] px-3 text-[13px] font-medium text-white"
                         >
                           {copiedKey === "codigo" ? (
                             <Check className="size-3.5" strokeWidth={1.5} aria-hidden />
@@ -2697,158 +2684,67 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         </button>
                       </div>
                       <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white"
-                        style={{
-                          background: vipBannerStyle(nivelAtual.id).accent,
-                        }}
+                        className="inline-flex items-center rounded-full px-3 py-1.5 text-[12px] font-semibold text-white"
+                        style={{ background: vipBannerStyle(nivelAtual.id).accent }}
                       >
-                        {vipDisplayName(nivelAtual)}
-                        <span className="font-normal text-white/70">
-                          · {vipBannerStyle(nivelAtual.id).label}
-                        </span>
+                        {vipDisplayName(nivelAtual)} · {vipBannerStyle(nivelAtual.id).label}
                       </span>
                     </div>
-                    <h2 className="max-w-3xl text-[22px] font-semibold leading-snug tracking-tight text-zinc-900 sm:text-[28px]">
-                      Construa sua Máquina de Renda Recorrente: Receba R$&nbsp;20,00/mês no Pix por CADA loja ativa — mês após mês, enquanto ela vender.
-                    </h2>
-                    <p className="max-w-2xl text-[15px] leading-relaxed text-zinc-600 sm:text-[16px]">
-                      Seu Plano de Escala Previsível: Feche 1 vez, receba todos os meses no piloto automático enquanto os lojistas economizam milhares de reais em taxas.
-                    </p>
-                    <div>
-                      <p className={labelMuted}>Seu link de indicação</p>
-                      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <input
-                          readOnly
-                          value={referralLink}
-                          className={`${inputApple} min-w-0 font-mono text-base`}
-                          aria-label="Link de indicação"
+                    <div className="w-full min-w-0 sm:max-w-[240px]">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-zinc-500">
+                        <span>Próxima patente</span>
+                        <span className="truncate text-zinc-800">
+                          {proximo ? vipDisplayName(proximo) : "Topo"}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                        <div
+                          className="h-full rounded-full bg-[#18181B] transition-[width] duration-700 ease-out"
+                          style={{ width: `${proximo ? progressoPct : 100}%` }}
                         />
-                        <button
-                          type="button"
-                          onClick={() => void copyText("link-visao", referralLink)}
-                          className={btnGhost}
-                        >
-                          {copiedKey === "link-visao" ? "Copiado" : "Copiar link"}
-                        </button>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <div className={`${card} space-y-5 p-6 sm:p-8`}>
-                  <div>
-                    <h3 className={`text-[17px] font-semibold ${titleTight}`}>
-                      Calculadora de lucro
-                    </h3>
-                    <p className="mt-1 text-[13px] text-zinc-500">
-                      3 controles · mensalidade travada R$&nbsp;
-                      {PLATFORM_FLOOR_MENSAL_REAIS} (R$&nbsp;50 plataforma + R$&nbsp;
-                      {COMISSAO_MENSAL_RECORRENTE_REAIS} afiliado) · só a implantação
-                      é sua
+                <div className="grid min-w-0 grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
+                  <div className={`${card} flex h-full flex-col justify-between p-4 sm:p-5`}>
+                    <p className={labelMuted}>Lojas Ativas</p>
+                    <p className={`mt-2 text-[26px] font-semibold tabular-nums leading-none sm:text-[28px] ${titleTight}`}>
+                      {stats?.vendasAtivadas ?? 0}
                     </p>
-                  </div>
-                  <AffiliatePriceAnchorCard
-                    chosenSetupFee={affiliatePricing.setupFee}
-                  />
-                  <AffiliatePricingSelector
-                    value={{
-                      domainType: affiliatePricing.domainType,
-                      setupFee: affiliatePricing.setupFee,
-                    }}
-                    onChange={setAffiliatePricing}
-                  />
-                  <label className="block space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={labelMuted}>
-                        Lojas fechadas / semana
-                      </span>
-                      <span className="text-[14px] font-semibold tabular-nums text-zinc-900">
-                        {sitesSemana}
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={1}
-                      max={15}
-                      step={1}
-                      value={sitesSemana}
-                      onChange={(e) => setSitesSemana(Number(e.target.value))}
-                      className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
-                    />
-                  </label>
-                  <div className="grid items-stretch gap-3 sm:grid-cols-3">
-                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-4">
-                      <p className={labelMuted}>Lucro implantação / mês</p>
-                      <p
-                        className={`mt-2 text-[22px] font-semibold tabular-nums ${titleTight}`}
-                      >
-                        {ganhosMes.implantacaoLabel}
-                      </p>
-                      <p className="mt-1 text-[12px] text-zinc-500">
-                        {ganhosMes.sitesMes} lojas ×{" "}
-                        {formatBRLFromCentavos(
-                          Math.round(lucroImplantacaoReais * 100),
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex h-full flex-col justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4">
-                      <p className={labelMuted}>Renda mensal passiva</p>
-                      <p className="mt-2 text-[22px] font-semibold tabular-nums text-emerald-800">
-                        {ganhosMes.rendaMensalLabel}
-                      </p>
-                      <p className="mt-1 text-[12px] text-emerald-700/70">
-                        {ganhosMes.lojasAtivas} lojas × R$&nbsp;
-                        {COMISSAO_MENSAL_RECORRENTE_REAIS} eterno
-                      </p>
-                    </div>
-                    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-[#18181B] p-4 text-white">
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-white/50">
-                        Total 12 meses
-                      </p>
-                      <p className="mt-2 text-[22px] font-semibold tabular-nums tracking-tight">
-                        {ganhosMes.total12Label}
-                      </p>
-                      <p className="mt-1 text-[12px] text-white/55">
-                        Implantação + 12× mensal
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid items-stretch gap-3 sm:grid-cols-3">
-                  <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
-                    <div>
-                      <p className={labelMuted}>Vendas</p>
-                      <p className={`mt-1 text-[28px] font-semibold tabular-nums leading-none ${titleTight}`}>
-                        {stats?.vendasAtivadas ?? 0}
-                      </p>
-                    </div>
                     <p className="mt-2 text-[12px] text-zinc-500">
-                      {stats?.emNegociacao ?? 0} em negociação ·{" "}
-                      {stats?.sitesCriados ?? 0} total
+                      {stats?.emNegociacao ?? 0} em negociação
                     </p>
                   </div>
-
-                  <div className={`${card} flex h-full flex-col justify-between gap-3 p-6 sm:p-8`}>
+                  <div className={`${card} flex h-full flex-col justify-between p-4 sm:p-5`}>
+                    <p className={labelMuted}>Renda Mensal Passiva</p>
+                    <p className="mt-2 text-[22px] font-semibold tabular-nums leading-none text-emerald-800 sm:text-[26px]">
+                      {formatBRLFromCentavos(
+                        (stats?.vendasAtivadas ?? 0) *
+                          COMISSAO_MENSAL_RECORRENTE_REAIS *
+                          100,
+                      )}
+                    </p>
+                    <p className="mt-2 text-[12px] text-zinc-500">
+                      {stats?.vendasAtivadas ?? 0} lojas × R$&nbsp;20,00/mês
+                    </p>
+                  </div>
+                  <div className={`${card} flex h-full flex-col justify-between gap-3 p-4 sm:p-5`}>
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className={labelMuted}>Saldo disponível</p>
-                        <p className={`mt-1 text-[24px] font-semibold tabular-nums leading-none text-emerald-800 ${titleTight}`}>
+                      <div className="min-w-0">
+                        <p className={labelMuted}>Saldo Pix Disponível</p>
+                        <p className="mt-2 text-[22px] font-semibold tabular-nums leading-none text-emerald-800 sm:text-[26px]">
                           {stats?.saldoDisponivelLabel ||
                             stats?.saldoLabel ||
                             "R$ 0,00"}
                         </p>
-                        {saldoEmLiberacaoCentavos > 0 ? (
-                          <p className="mt-1.5 text-[12px] font-medium text-amber-800">
-                            {stats?.saldoEmLiberacaoLabel} em liberação
-                          </p>
-                        ) : null}
                       </div>
                       <button
                         type="button"
                         disabled={saqueLoading || !podeSacar}
                         onClick={() => void solicitarSaque()}
-                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white disabled:opacity-40"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#18181B] px-3 text-[12px] font-medium text-white disabled:opacity-40"
                       >
                         {saqueLoading ? (
                           <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} aria-hidden />
@@ -2858,41 +2754,130 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         Sacar
                       </button>
                     </div>
-                    <p className="text-[12px] text-zinc-500">
-                      {saqueHint ||
-                        (stats && stats.solicitadoCentavos > 0
-                          ? `${stats.solicitadoLabel} em transferência`
-                          : `Trava ${garantiaDias}d CDC Art. 49 · ${comissaoLabel} / conta`)}
+                    <p className="text-[11px] leading-relaxed text-zinc-500">
+                      {saldoEmLiberacaoCentavos > 0
+                        ? `${stats?.saldoEmLiberacaoLabel} em liberação`
+                        : saqueHint || "Pix na conta, após a trava de 7 dias"}
                     </p>
                   </div>
+                  <div className={`${card} flex h-full flex-col justify-between p-4 sm:p-5`}>
+                    <div>
+                      <p className={labelMuted}>Meta do Dia</p>
+                      <p className={`mt-2 text-[15px] font-semibold leading-snug ${titleTight}`}>
+                        Feche a próxima loja hoje
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => goSection("concorrencia")}
+                      className="mt-3 text-left text-[13px] font-semibold text-zinc-900 underline-offset-2 hover:underline"
+                    >
+                      Abrir Hunter & Fila Turbo →
+                    </button>
+                  </div>
+                </div>
 
-                  <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
-                    <div className="flex items-end justify-between gap-2">
-                      <div>
-                        <p className={labelMuted}>Próxima patente</p>
-                        <p className={`mt-1 text-[18px] font-semibold leading-tight ${titleTight}`}>
-                          {nextPatenteLabel}
+                <div className={`${card} min-w-0 p-5 sm:p-6`}>
+                  <h3 className={`text-[17px] font-semibold ${titleTight}`}>
+                    Calculadora de lucro
+                  </h3>
+                  <div className="mt-5 grid min-w-0 items-start gap-5 lg:grid-cols-2">
+                    <div className="min-w-0 space-y-4">
+                      <AffiliatePricingSelector
+                        value={{
+                          domainType: affiliatePricing.domainType,
+                          setupFee: affiliatePricing.setupFee,
+                        }}
+                        onChange={setAffiliatePricing}
+                      />
+                      <label className="block space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={labelMuted}>Lojas fechadas / semana</span>
+                          <span className="text-[14px] font-semibold tabular-nums text-zinc-900">
+                            {sitesSemana}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={1}
+                          max={15}
+                          step={1}
+                          value={sitesSemana}
+                          onChange={(e) => setSitesSemana(Number(e.target.value))}
+                          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-200 accent-zinc-900"
+                        />
+                      </label>
+                      <div className="min-w-0">
+                        <p className={labelMuted}>Link de indicação com esta oferta</p>
+                        <div className="mt-2 flex min-w-0 flex-col gap-2">
+                          <input
+                            readOnly
+                            value={detalhadaLink || `${OFFICIAL_APP_URL}/`}
+                            className={`${inputApple} min-w-0 font-mono text-[13px]`}
+                            aria-label="Link de indicação com a oferta selecionada"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyText(
+                                "link-oferta",
+                                detalhadaLink || OFFICIAL_APP_URL,
+                              )
+                            }
+                            className={`${btnGhost} w-full sm:w-auto`}
+                          >
+                            {copiedKey === "link-oferta"
+                              ? "Copiado"
+                              : "Copiar Link com Essa Oferta"}
+                          </button>
+                        </div>
+                      </div>
+                      <AffiliatePriceAnchorCard
+                        chosenSetupFee={affiliatePricing.setupFee}
+                        domainType={affiliatePricing.domainType}
+                      />
+                    </div>
+                    <div className="grid min-w-0 gap-3">
+                      <div className="rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-4">
+                        <p className={labelMuted}>Lucro implantação / mês</p>
+                        <p className={`mt-2 text-[22px] font-semibold tabular-nums ${titleTight}`}>
+                          {ganhosMes.implantacaoLabel}
+                        </p>
+                        <p className="mt-1 text-[12px] text-zinc-500">
+                          {ganhosMes.sitesMes} lojas ×{" "}
+                          {formatBRLFromCentavos(
+                            Math.round(lucroImplantacaoReais * 100),
+                          )}
                         </p>
                       </div>
-                      {proximo ? (
-                        <p className="text-[12px] text-zinc-500">
-                          {vipDisplayName(proximo)}
-                          {vendasParaProximo != null
-                            ? ` · ${vendasParaProximo}`
-                            : ""}
+                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+                        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-emerald-800">
+                          Renda Mensal Passiva
                         </p>
-                      ) : null}
-                    </div>
-                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-                      <div
-                        className="h-full rounded-full bg-[#18181B] transition-[width] duration-700 ease-out"
-                        style={{ width: `${proximo ? progressoPct : 100}%` }}
-                      />
+                        <p className="mt-2 text-[28px] font-semibold tabular-nums leading-none text-emerald-900">
+                          {ganhosMes.rendaMensalLabel}
+                        </p>
+                        <p className="mt-2 text-[13px] text-emerald-800/80">
+                          {ganhosMes.lojasAtivas} lojas neste ritmo × R$&nbsp;
+                          {COMISSAO_MENSAL_RECORRENTE_REAIS},00/mês
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-[#18181B] p-5 text-white">
+                        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-white/60">
+                          Total 12 Meses
+                        </p>
+                        <p className="mt-2 text-[28px] font-semibold tabular-nums leading-none">
+                          {ganhosMes.total12Label}
+                        </p>
+                        <p className="mt-2 text-[13px] text-white/60">
+                          Implantação do ritmo + 12× a renda passiva
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <div className={`${card} p-6 sm:p-8`}>
+                <div className={`${card} p-5 sm:p-6`}>
                   <h2 className={`text-[17px] font-semibold ${titleTight}`}>
                     Plano em 3 passos até{" "}
                     {formatBRLFromCentavos(
@@ -2901,11 +2886,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     /mês
                   </h2>
                   <p className="mt-1 text-[13px] text-zinc-500">
-                    50 lojas ativas ×{" "}
-                    {formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))}{" "}
-                    eterno
+                    50 lojas ativas × R$&nbsp;{COMISSAO_MENSAL_RECORRENTE_REAIS},00/mês
                   </p>
-                  <ol className="mt-4 space-y-3">
+                  <ol className="mt-4 grid items-stretch gap-3 lg:grid-cols-3">
                     {[
                       {
                         n: "1",
@@ -2923,34 +2906,32 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       },
                       {
                         n: "3",
-                        title: `Receba ${formatBRLFromCentavos(Math.round(lucroPorLojaReais * 100))} eternos e saque Pix`,
-                        body: "Implantação no dia 0; R$ 20 só quando a mensalidade começar após 30 dias. Cadastre Pix e saque pelo painel Asaas.",
+                        title: `Receba R$ ${COMISSAO_MENSAL_RECORRENTE_REAIS},00 eternos e saque Pix`,
+                        body: "A implantação entra no dia do fechamento. Os R$ 20,00 de cada loja entram quando a mensalidade começa, após 30 dias.",
                         cta: () => goSection("ganhos"),
                         ctaLabel: "Meus ganhos",
                       },
                     ].map((step) => (
                       <li
                         key={step.n}
-                        className="flex gap-3 rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-4"
+                        className="flex h-full flex-col rounded-2xl border border-zinc-200/80 bg-[#FAFAFA] p-4"
                       >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[12px] font-semibold text-white">
+                        <span className="flex size-8 items-center justify-center rounded-full bg-zinc-900 text-[12px] font-semibold text-white">
                           {step.n}
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[14px] font-semibold text-zinc-900">
-                            {step.title}
-                          </p>
-                          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-                            {step.body}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={step.cta}
-                            className="mt-2 text-[12px] font-semibold text-zinc-900 underline-offset-2 hover:underline"
-                          >
-                            {step.ctaLabel} →
-                          </button>
-                        </div>
+                        <p className="mt-3 text-[14px] font-semibold text-zinc-900">
+                          {step.title}
+                        </p>
+                        <p className="mt-1 flex-1 text-[13px] leading-relaxed text-zinc-500">
+                          {step.body}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={step.cta}
+                          className="mt-3 text-left text-[13px] font-semibold text-zinc-900 underline-offset-2 hover:underline"
+                        >
+                          {step.ctaLabel} →
+                        </button>
                       </li>
                     ))}
                   </ol>
@@ -6123,6 +6104,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
                 <AffiliatePriceAnchorCard
                   chosenSetupFee={affiliatePricing.setupFee}
+                  domainType={affiliatePricing.domainType}
                 />
 
                 <div>

@@ -9,28 +9,43 @@ import {
   SETUP_FLOOR_PAID_REAIS,
 } from "@/lib/saas/afiliados";
 
-const SCRIPT_TEMPLATE = `Se você entrar direto no nosso site oficial hoje, a ativação custa R$ ${OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS},00. Como estou te enviando o convite direto pelo nosso programa de expansão, consigo liberar sua loja completa por apenas R$ [valor escolhido pelo parceiro] hoje — e você só começa a pagar os R$ 70/mês daqui a 30 dias!`;
-
 type Props = {
   className?: string;
-  /** Optional chosen partner setup fee shown inside the script preview. */
+  /** Chosen partner setup fee shown inside the script preview. */
   chosenSetupFee?: number;
+  /** A · subdomínio (tabela R$ 300) ou B · domínio .com.br (tabela R$ 400). */
+  domainType?: "free" | "paid";
 };
+
+function offerPhrase(fee: number): string {
+  if (fee <= 0) return "R$ 0 (Grátis)";
+  return `R$ ${fee.toLocaleString("pt-BR")}`;
+}
+
+function buildAnchorScript(
+  chosenSetupFee: number | undefined,
+  domainType: "free" | "paid",
+): string {
+  const tabela =
+    domainType === "paid"
+      ? OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS
+      : OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS;
+  const plano =
+    domainType === "paid" ? "Domínio .com.br" : "Subdomínio";
+  const oferta =
+    typeof chosenSetupFee === "number" && Number.isFinite(chosenSetupFee)
+      ? offerPhrase(chosenSetupFee)
+      : "R$ [valor escolhido pelo parceiro]";
+  return `Se você entrar direto no nosso site oficial hoje, a ativação do ${plano} custa R$ ${tabela} na tabela cheia (Subdomínio R$ ${OFFICIAL_DIRECT_SETUP_SUBDOMAIN_REAIS} · Domínio .com.br R$ ${OFFICIAL_DIRECT_SETUP_DOMAIN_REAIS}). Como estou te enviando o convite direto pelo nosso programa de expansão, consigo liberar sua loja completa por apenas ${oferta} hoje — e você só começa a pagar os R$ 70/mês daqui a 30 dias!`;
+}
 
 export function AffiliatePriceAnchorCard({
   className = "",
   chosenSetupFee,
+  domainType = "free",
 }: Props) {
   const [copied, setCopied] = useState(false);
-  const script =
-    typeof chosenSetupFee === "number" && Number.isFinite(chosenSetupFee)
-      ? SCRIPT_TEMPLATE.replace(
-          "R$ [valor escolhido pelo parceiro]",
-          chosenSetupFee <= 0
-            ? "R$ 0 (Grátis)"
-            : `R$ ${chosenSetupFee.toLocaleString("pt-BR")}`,
-        )
-      : SCRIPT_TEMPLATE;
+  const script = buildAnchorScript(chosenSetupFee, domainType);
 
   async function copyScript() {
     try {
@@ -69,7 +84,7 @@ export function AffiliatePriceAnchorCard({
         no .com.br).
       </p>
       <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-300">
-        Script pronto · 1 clique
+        Script de Ancoragem
       </p>
       <p className="mt-2 rounded-xl border border-white/20 bg-white/10 px-3 py-3 text-[13px] leading-relaxed text-white">
         {script}

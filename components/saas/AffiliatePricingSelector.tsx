@@ -192,6 +192,11 @@ export function AffiliatePricingSelector({
           {LOW_TICKET_SETUP_PRESETS[domainType].map((preset) => {
             const selected =
               Math.round(setupFee * 100) === Math.round(preset.value * 100);
+            const recommended =
+              !compact && domainType === "free" && preset.value === 0;
+            const label = recommended
+              ? "R$ 0 Grátis (Recomendado para Fechar Rápido)"
+              : preset.label;
             return (
               <button
                 key={`calc-${domainType}-${preset.value}`}
@@ -199,13 +204,15 @@ export function AffiliatePricingSelector({
                 onClick={() =>
                   setSetupFee(normalizeSetupFee(preset.value, domainType))
                 }
-                className={`inline-flex min-h-8 items-center rounded-full border px-3 text-[12px] font-medium transition ${
+                className={`inline-flex min-h-8 max-w-full items-center whitespace-normal rounded-full border px-3 py-1.5 text-left text-[12px] font-medium leading-snug transition ${
                   selected
                     ? "border-zinc-900 bg-zinc-900 text-white"
-                    : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                    : recommended
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-900 hover:border-emerald-400"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
                 }`}
               >
-                {preset.label}
+                {label}
               </button>
             );
           })}
