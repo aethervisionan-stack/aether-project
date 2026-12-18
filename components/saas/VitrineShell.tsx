@@ -90,35 +90,11 @@ const AREA_NAV: { id: VitrineNavId; href: string; label: string }[] = [
 const LANDING_ANCHORS = [
   { href: "/#recursos", label: "Recursos" },
   { href: "/#demos", label: "Modelos ao vivo" },
+  { href: "/#estudio-maos", label: "Estúdio IA" },
   { href: "/#faq", label: "Dúvidas" },
 ] as const;
 
 const CONTATO_EMAIL = "mynewstore.an@gmail.com";
-
-function HeaderContactBar({ dark }: { dark: boolean }) {
-  return (
-    <div
-      className={
-        dark
-          ? "border-b border-white/10 bg-black/40"
-          : "border-b border-zinc-200/70 bg-white/80"
-      }
-    >
-      <div className={`${vt.container} flex h-9 items-center justify-end`}>
-        <a
-          href={`mailto:${CONTATO_EMAIL}`}
-          className={`text-[12px] font-medium tracking-tight transition ${
-            dark
-              ? "text-white/75 hover:text-white"
-              : "text-zinc-600 hover:text-zinc-950"
-          }`}
-        >
-          {CONTATO_EMAIL}
-        </a>
-      </div>
-    </div>
-  );
-}
 
 const OFFICIAL_SOCIALS = [
   {
@@ -240,45 +216,41 @@ export function VitrineShellHeader({
           sticky ? "sticky top-0 z-40" : ""
         } border-b border-white/10 bg-black/55 shadow-[0_1px_0_rgba(255,255,255,0.06)_inset] backdrop-blur-2xl`}
       >
-        <HeaderContactBar dark />
-        <div
-          className={`${vt.container} flex flex-wrap items-center gap-2 py-2 sm:h-16 sm:flex-nowrap sm:justify-between sm:gap-3 sm:py-0`}
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-4 lg:gap-8">
-            <VitrineLogo size="md" href="/" inverted />
-            <nav
-              aria-label="Seções da página"
-              className="hidden items-center gap-1 md:flex"
-            >
-              {LANDING_ANCHORS.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="rounded-full px-3 py-1.5 text-[13px] font-medium tracking-tight text-white/70 transition hover:bg-white/10 hover:text-white"
-                >
-                  {item.label}
-                </Link>
-              ))}
-              <span
-                className="mx-1 hidden h-4 w-px bg-white/15 lg:block"
-                aria-hidden
-              />
-              <OfficialSocialLinks className="hidden lg:flex" />
-            </nav>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="mx-auto flex h-16 w-full min-w-0 max-w-6xl items-center gap-2 px-4 sm:px-6 lg:px-8">
+          <VitrineLogo size="md" href="/" inverted />
+          <nav
+            aria-label="Seções da página"
+            className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex"
+          >
+            {LANDING_ANCHORS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium tracking-tight text-white/70 transition hover:bg-white/10 hover:text-white"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <Link
               href="/painel"
-              className="hidden min-h-11 items-center rounded-full px-3 text-[13px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex"
+              className="hidden h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex"
             >
               Minha Loja
             </Link>
             <Link
               href="/parceiros"
-              className="hidden min-h-11 items-center rounded-full px-3 text-[13px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex"
+              className="hidden h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex"
             >
               Área do Parceiro
+            </Link>
+            <Link
+              href="/criar-loja"
+              className="hidden h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3.5 text-[13px] font-semibold text-zinc-950 transition hover:bg-zinc-100 lg:inline-flex"
+            >
+              Criar minha loja
+              <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
             </Link>
             <button
               type="button"
@@ -296,13 +268,6 @@ export function VitrineShellHeader({
             </button>
             {trailing}
           </div>
-          <Link
-            href="/criar-loja"
-            className={`${vt.btnBlackGlass} h-11 w-full px-3.5 text-[13px] sm:w-auto`}
-          >
-            Criar minha loja
-            <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-          </Link>
         </div>
 
         {mobileOpen ? (
@@ -343,7 +308,7 @@ export function VitrineShellHeader({
               <Link
                 href="/criar-loja"
                 onClick={() => setMobileOpen(false)}
-                className={`${vt.btnBlackGlass} mt-1 h-11 w-full text-[14px]`}
+                className="mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white px-5 text-[14px] font-semibold text-zinc-950 transition hover:bg-zinc-100"
               >
                 Criar minha loja
                 <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
@@ -365,7 +330,6 @@ export function VitrineShellHeader({
           : "border-b border-zinc-200/60 bg-white/70 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset] backdrop-blur-2xl"
       }`}
     >
-      <HeaderContactBar dark={dark} />
       <div
         className={`${vt.container} flex flex-col gap-2 py-2 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-0`}
       >
@@ -496,9 +460,9 @@ export function VitrineShellFooter({
           : "mt-auto border-t border-zinc-200/70 bg-white/70 backdrop-blur-xl"
       }
     >
-      <div className={`${vt.footer} flex flex-col gap-5 py-12`}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-2">
+      <div className={`${vt.footer} flex flex-col gap-8 py-16`}>
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr] lg:items-start">
+          <div className="space-y-3">
             <VitrineLogo size="sm" href="/" inverted={dark} />
             <p
               className={`text-[12px] leading-relaxed ${
@@ -507,45 +471,47 @@ export function VitrineShellFooter({
             >
               © 2026 M Y N
             </p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <p
-                className={`text-[12px] leading-relaxed ${
-                  dark ? "text-white/55" : "text-zinc-500"
+            <p
+              className={`text-[13px] leading-relaxed ${
+                dark ? "text-white/70" : "text-zinc-600"
+              }`}
+            >
+              <a
+                href={`mailto:${CONTATO_EMAIL}`}
+                className={`font-medium transition ${
+                  dark ? "hover:text-white" : "hover:text-zinc-950"
                 }`}
               >
-                Contato:{" "}
-                <a
-                  href={`mailto:${CONTATO_EMAIL}`}
-                  className={`font-medium transition ${
-                    dark
-                      ? "text-white/75 hover:text-white"
-                      : "text-zinc-600 hover:text-zinc-900"
-                  }`}
-                >
-                  {CONTATO_EMAIL}
-                </a>
-                {" · "}
-                <a
-                  href="https://wa.me/5514991997866"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`font-medium transition ${
-                    dark
-                      ? "text-white/75 hover:text-white"
-                      : "text-zinc-600 hover:text-zinc-900"
-                  }`}
-                >
-                  WhatsApp (14) 99199-7866
-                </a>
-              </p>
-              <OfficialSocialLinks tone={dark ? "dark" : "light"} />
-            </div>
+                {CONTATO_EMAIL}
+              </a>
+            </p>
+            <p
+              className={`text-[13px] leading-relaxed ${
+                dark ? "text-white/70" : "text-zinc-600"
+              }`}
+            >
+              <a
+                href="https://wa.me/5514991997866"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`font-medium transition ${
+                  dark ? "hover:text-white" : "hover:text-zinc-950"
+                }`}
+              >
+                WhatsApp (14) 99199-7866
+              </a>
+            </p>
+            <OfficialSocialLinks tone={dark ? "dark" : "light"} />
           </div>
-          <nav
-            aria-label="Acesso rápido e documentos"
-            className="flex flex-col gap-3 sm:items-end"
-          >
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
+          <nav aria-label="Links rápidos" className="flex flex-col gap-2">
+            <p
+              className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${
+                dark ? "text-white/40" : "text-zinc-400"
+              }`}
+            >
+              Links rápidos
+            </p>
+            <div className="flex flex-col gap-2">
               <Link
                 href="/painel"
                 className={`text-[13px] font-semibold transition ${
@@ -577,7 +543,16 @@ export function VitrineShellFooter({
                 Criar minha loja
               </Link>
             </div>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end">
+          </nav>
+          <nav aria-label="Documentos legais" className="flex flex-col gap-2">
+            <p
+              className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${
+                dark ? "text-white/40" : "text-zinc-400"
+              }`}
+            >
+              Legal
+            </p>
+            <div className="flex flex-col gap-2">
               <Link
                 href="/termos"
                 className={`text-[13px] font-medium transition ${

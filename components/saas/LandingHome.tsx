@@ -196,7 +196,7 @@ export function LandingHome() {
         </div>
 
         <div
-          className={`${vt.container} grid min-h-[88vh] items-center gap-12 py-16 sm:gap-14 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:py-24`}
+          className={`${vt.container} grid items-center gap-12 py-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16 lg:py-24`}
         >
           <div className="min-w-0">
             <span className={vt.glassBadgeDark}>
@@ -228,7 +228,7 @@ export function LandingHome() {
               </button>
             </div>
 
-            <ul className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            <ul className="mt-8 grid grid-cols-2 gap-3">
               {HERO_METRICS.map((item) => (
                 <li
                   key={item.label}
@@ -252,7 +252,7 @@ export function LandingHome() {
         id="recursos"
         className={`${vt.darkSection} scroll-mt-24`}
       >
-        <div className={`${vt.container} ${vt.sectionPad}`}>
+        <div className={`${vt.container} py-16 md:py-24`}>
           <div className="mx-auto max-w-3xl text-center">
             <span className={vt.glassBadgeDark}>Recursos</span>
             <h2 className={`mt-4 ${vt.darkHeading}`}>
@@ -262,7 +262,7 @@ export function LandingHome() {
               Seis capacidades claras para vender, agendar e crescer com a MYN.
             </p>
           </div>
-          <ul className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mx-auto mt-12 grid max-w-6xl grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
               <li key={f.title} className={`flex h-full flex-col ${vt.darkCard}`}>
                 <GlassIcon icon={f.icon} />
@@ -280,7 +280,7 @@ export function LandingHome() {
 
       {/* 3 · Como funciona */}
       <section className={vt.darkSection}>
-        <div className={`${vt.container} ${vt.sectionPad}`}>
+        <div className={`${vt.container} py-16 md:py-24`}>
           <div className="mx-auto max-w-3xl text-center">
             <span className={vt.glassBadgeDark}>Como funciona</span>
             <h2 className={`mt-4 ${vt.darkHeading}`}>
@@ -290,24 +290,30 @@ export function LandingHome() {
               Do zero à vitrine 4K — sem comissão e sem complicação.
             </p>
           </div>
-          <ol className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-3">
+          <div className="relative mx-auto mt-12 max-w-5xl">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute left-[18%] right-[18%] top-5 hidden h-px bg-gradient-to-r from-transparent via-white/35 to-transparent md:block"
+            />
+            <ol className="grid items-stretch gap-4 md:grid-cols-3 md:gap-6">
             {STEPS.map((s) => (
-              <li key={s.n} className={`flex h-full flex-col ${vt.darkCard}`}>
-                <div className="flex items-center gap-3">
-                  <GlassIcon icon={s.icon} />
-                  <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/40">
-                    {s.n}
-                  </span>
+              <li key={s.n} className="flex h-full flex-col">
+                <span className="relative z-10 mb-4 inline-flex size-10 items-center justify-center self-start rounded-full border border-white/25 bg-zinc-950 text-[12px] font-semibold tracking-tight text-white">
+                  {s.n}
+                </span>
+                <div className={`flex h-full flex-col ${vt.darkCard}`}>
+                  <GlassIcon icon={s.icon} size="sm" />
+                  <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-white">
+                    {s.title}
+                  </h3>
+                  <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-white/55">
+                    {s.body}
+                  </p>
                 </div>
-                <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-white">
-                  {s.title}
-                </h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-white/55">
-                  {s.body}
-                </p>
               </li>
             ))}
-          </ol>
+            </ol>
+          </div>
         </div>
       </section>
 
@@ -321,7 +327,7 @@ export function LandingHome() {
         aria-label="Comparativo Apps de Entrega, Cardápios Antigos e M Y N"
         className={vt.darkSection}
       >
-        <div className={`${vt.container} ${vt.sectionPad}`}>
+        <div className={`${vt.container} py-16 md:py-24`}>
           <div className="mx-auto max-w-3xl text-center">
             <span className={`${vt.glassBadgeDark} mx-auto`}>
               <GlassIcon icon={Scale} size="xs" />
@@ -337,7 +343,7 @@ export function LandingHome() {
             </p>
           </div>
 
-          <div className="mx-auto mt-12 grid max-w-6xl items-stretch gap-4 lg:grid-cols-3">
+          <div className="mx-auto mt-12 grid max-w-6xl items-stretch gap-4 pt-2 lg:grid-cols-3">
             {COMPARE_COLUMNS.map((col) => (
               <article
                 key={col.id}
@@ -404,7 +410,7 @@ export function LandingHome() {
 
       {/* 7 · Planos */}
       <main id="criar" className={`${vt.darkSection} scroll-mt-24`}>
-        <div className={`${vt.container} ${vt.sectionPad}`}>
+        <div className={`${vt.container} py-16 md:py-24`}>
           <div className="mx-auto max-w-3xl text-center">
             <span className={vt.glassBadgeDark}>Planos</span>
             <h2 className={`mt-4 ${vt.darkHeading}`}>
@@ -416,7 +422,7 @@ export function LandingHome() {
             </p>
           </div>
 
-          <div className="mx-auto mt-12 grid max-w-6xl items-stretch gap-5 lg:grid-cols-3">
+          <div className="mx-auto mt-12 grid max-w-6xl items-stretch gap-5 pt-2 lg:grid-cols-3">
             <article className={`flex h-full flex-col ${vt.darkCard}`}>
               <GlassIcon icon={Store} />
               <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-white/40">
@@ -461,7 +467,7 @@ export function LandingHome() {
             </article>
 
             <article
-              className={`relative flex h-full flex-col ${vt.darkCard} border-white/25 ring-1 ring-white/20`}
+              className={`relative flex h-full flex-col ${vt.darkCard} border-white/30 bg-gradient-to-b from-white/[0.1] to-white/[0.04] ring-1 ring-white/25`}
             >
               <span className="absolute -top-3 left-6 inline-flex items-center rounded-full border border-white/20 bg-zinc-950 px-3 py-1 text-[11px] font-semibold tracking-tight text-white">
                 Recomendado

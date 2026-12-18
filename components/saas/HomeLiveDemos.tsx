@@ -13,7 +13,7 @@ export function HomeLiveDemos() {
       aria-label="Modelos ao vivo por nicho"
       className={`${vt.darkSection} scroll-mt-24`}
     >
-      <div className={`${vt.container} ${vt.sectionPad}`}>
+      <div className={`${vt.container} py-16 md:py-24`}>
         <div className="mx-auto max-w-3xl text-center">
           <span className={vt.glassBadgeDark}>Modelos ao vivo</span>
           <h2 className={`mt-4 ${vt.darkHeading}`}>
@@ -25,7 +25,7 @@ export function HomeLiveDemos() {
           </p>
         </div>
 
-        <ul className="mx-auto mt-12 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ul className="mx-auto mt-12 grid max-w-6xl grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {DEMO_NICHES.map((demo) => {
             const bannerSrc =
               demo.bannerPhotoUrl || demo.still4kUrl || demo.backgroundPosterUrl;
@@ -34,7 +34,7 @@ export function HomeLiveDemos() {
                 <article
                   className={`flex h-full flex-col overflow-hidden ${vt.darkCardFlush}`}
                 >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-zinc-900">
+                  <div className="relative aspect-video overflow-hidden bg-zinc-900">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={bannerSrc}
@@ -67,7 +67,7 @@ export function HomeLiveDemos() {
                     </div>
                   </div>
                   <div className="flex flex-1 flex-col gap-3 p-5">
-                    <p className="text-[13px] leading-relaxed text-white/55">
+                    <p className="line-clamp-3 min-h-[3.75rem] text-[13px] leading-relaxed text-white/55">
                       {demo.blurb}
                     </p>
                     <Link

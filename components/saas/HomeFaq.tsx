@@ -45,7 +45,7 @@ export function HomeFaq() {
       aria-label="Perguntas frequentes"
       className={`${vt.darkSection} scroll-mt-24`}
     >
-      <div className={`${vt.container} ${vt.sectionPad}`}>
+      <div className={`${vt.container} py-16 md:py-24`}>
         <div className="mx-auto max-w-3xl text-center">
           <span className={`${vt.glassBadgeDark} mx-auto`}>
             <HelpCircle className="size-3.5 text-white/80" strokeWidth={1.75} />
@@ -98,7 +98,7 @@ export function HomeFaq() {
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <p className="border-t border-white/10 px-5 pb-5 pt-3 text-[14px] leading-relaxed text-white/55 sm:px-6 sm:pb-6">
+                      <p className="border-t border-white/10 px-5 pb-5 pt-3 text-[14px] leading-relaxed text-white/75 sm:px-6 sm:pb-6">
                         {item.a}
                       </p>
                     </div>
