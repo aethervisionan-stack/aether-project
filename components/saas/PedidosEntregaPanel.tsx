@@ -339,6 +339,10 @@ export function PedidosEntregaPanel({
   const [demoBusy, setDemoBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [motoboyPhone, setMotoboyPhone] = useState("");
+  const [fleet, setFleet] = useState<
+    { id: string; nome: string; status: string }[]
+  >([]);
+  const [assigningId, setAssigningId] = useState("");
   const autoPrintKey = `myn-auto-print:${siteId}`;
   const paperKey = `myn-print-mm:${siteId}`;
 
@@ -410,6 +414,74 @@ export function PedidosEntregaPanel({
     const t = window.setInterval(() => void load(), 15000);
     return () => window.clearInterval(t);
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadFleet() {
+      try {
+        const res = await fetch(
+          `/api/lojista/entregadores?siteId=${encodeURIComponent(siteId)}`,
+          { cache: "no-store", credentials: "include" },
+        );
+        const data = (await res.json()) as {
+          ok?: boolean;
+          drivers?: { id: string; nome: string; status: string }[];
+        };
+        if (!cancelled && data.ok) {
+          setFleet(
+            (data.drivers || []).filter((driver) => driver.status === "aprovado"),
+          );
+        }
+      } catch {
+        /* a escolha manual aparece no próximo ciclo */
+      }
+    }
+    void loadFleet();
+    const timer = window.setInterval(() => void loadFleet(), 20000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [siteId]);
+
+  async function assignDriver(order: OrderRow, driverId: string) {
+    if (!driverId) return;
+    setAssigningId(order.id);
+    setError(null);
+    try {
+      const res = await fetch("/api/lojista/entregadores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          siteId,
+          action: "atribuir",
+          orderId: order.id,
+          driverId,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Não foi possível escolher o motoboy.");
+      }
+      const chosen = fleet.find((driver) => driver.id === driverId);
+      setOrders((prev) =>
+        prev.map((row) =>
+          row.id === order.id
+            ? {
+                ...row,
+                entregador_id: driverId,
+                entregador_nome: chosen?.nome || row.entregador_nome,
+              }
+            : row,
+        ),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao atribuir o motoboy.");
+    } finally {
+      setAssigningId("");
+    }
+  }
 
   const demoOrder = useMemo(
     () => orders.find((order) => isDemoOrder(order)) || null,
@@ -1196,6 +1268,32 @@ export function PedidosEntregaPanel({
                     <p className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-semibold text-emerald-900">
                       🛵 Enviado para: {o.entregador_nome}
                     </p>
+                  ) : null}
+                  {fleet.length > 1 &&
+                  o.fulfillment !== "pickup" &&
+                  (current === "preparo" || current === "entrega") ? (
+                    <label
+                      className="mt-2 block text-[12px] font-semibold text-zinc-700"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      Qual motoboy vai levar este pedido
+                      <select
+                        value={o.entregador_id || ""}
+                        disabled={assigningId === o.id}
+                        onChange={(event) => {
+                          event.stopPropagation();
+                          void assignDriver(o, event.target.value);
+                        }}
+                        className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
+                      >
+                        <option value="">Escolher motoboy</option>
+                        {fleet.map((driver) => (
+                          <option key={driver.id} value={driver.id}>
+                            {driver.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   ) : null}
                   {o.items?.length ? (
                     <ul className="mt-2 space-y-1 text-[12px] font-medium text-zinc-800">

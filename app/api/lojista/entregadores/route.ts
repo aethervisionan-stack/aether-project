@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import {
+  assignOrderToPartnerDriver,
   markPartnerSettlementPaid,
   merchantPartnerBoard,
+  registerMerchantDriver,
   removePartnerDriver,
   saveRouting,
   updatePartnerLink,
@@ -102,7 +104,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: resolved.error }, { status: resolved.status });
     }
     const action = String(body.action || "");
-    if (action === "remover") {
+    if (action === "cadastrar") {
+      await registerMerchantDriver(resolved.siteId, {
+        nome: String(body.nome || ""),
+        whatsapp: String(body.whatsapp || ""),
+        pin: String(body.pin || ""),
+        pix: String(body.pix || ""),
+      });
+    } else if (action === "atribuir") {
+      await assignOrderToPartnerDriver(
+        resolved.siteId,
+        String(body.orderId || ""),
+        String(body.driverId || ""),
+      );
+    } else if (action === "remover") {
       const next = await removePartnerDriver(
         resolved.siteId,
         String(body.driverId || ""),
@@ -150,6 +165,11 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao atualizar vínculo.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    const status = /Informe|PIN|WhatsApp|motoboy|Pedido|retirada|aprovado/i.test(
+      message,
+    )
+      ? 400
+      : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

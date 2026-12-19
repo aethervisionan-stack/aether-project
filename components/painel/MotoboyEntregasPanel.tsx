@@ -9,11 +9,16 @@ type DriverRow = {
   nome: string;
   whatsapp: string;
   pix: string;
+  pin?: string;
   status: string;
   online: boolean;
   corridasHoje: number;
   taxasHoje: number;
 };
+
+function randomDriverPin(): string {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
 
 export function MotoboyEntregasPanel({
   siteId,
@@ -39,6 +44,12 @@ export function MotoboyEntregasPanel({
   );
   const [principalId, setPrincipalId] = useState("");
   const [busyKey, setBusyKey] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [novoNome, setNovoNome] = useState("");
+  const [novoWhats, setNovoWhats] = useState("");
+  const [novoPin, setNovoPin] = useState(randomDriverPin);
+  const [novoPix, setNovoPix] = useState("");
+  const [savingDriver, setSavingDriver] = useState(false);
   const savingRef = useState({ current: false })[0];
 
   const inviteLink = slug
@@ -166,6 +177,51 @@ export function MotoboyEntregasPanel({
     }
   }
 
+  function accessMessage(driver: DriverRow): string {
+    return `Acesso de entregas da ${storeName}. Abra este link: ${inviteLink}. Entre com o WhatsApp ${driver.whatsapp} e o PIN ${driver.pin || "cadastrado"}.`;
+  }
+
+  async function saveNewDriver() {
+    setSavingDriver(true);
+    setMsg(null);
+    savingRef.current = true;
+    try {
+      const res = await fetch("/api/lojista/entregadores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          siteId,
+          action: "cadastrar",
+          nome: novoNome,
+          whatsapp: novoWhats,
+          pin: novoPin,
+          pix: novoPix,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        drivers?: DriverRow[];
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Não foi possível cadastrar o motoboy.");
+      }
+      if (data.drivers) setDrivers(data.drivers);
+      setFormOpen(false);
+      setNovoNome("");
+      setNovoWhats("");
+      setNovoPin(randomDriverPin());
+      setNovoPix("");
+      setMsg("Motoboy cadastrado e ativado.");
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Falha ao cadastrar.");
+    } finally {
+      savingRef.current = false;
+      setSavingDriver(false);
+    }
+  }
+
   async function mutateDrivers(body: Record<string, unknown>, key: string) {
     if (!siteId) {
       setMsg("Loja não identificada. Recarregue o painel.");
@@ -285,12 +341,78 @@ export function MotoboyEntregasPanel({
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-        <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-          🤝 Motoboys Parceiros Vinculados
-        </h2>
-        <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
-          Aprove o vínculo, copie a chave Pix e feche o acerto de cada motoboy.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
+              🤝 Motoboys Parceiros Vinculados
+            </h2>
+            <p className="mt-1 text-[13px] font-semibold text-zinc-950">
+              🛵 Frota Vinculada: {drivers.filter((driver) => driver.status === "aprovado").length} ativo(s)
+            </p>
+            <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
+              Cadastre quantos motoboys a loja precisar, aprove vínculos e feche o acerto de cada um.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setFormOpen((open) => !open);
+              if (!formOpen) setNovoPin(randomDriverPin());
+            }}
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white"
+          >
+            + Cadastrar Novo Motoboy
+          </button>
+        </div>
+        {formOpen ? (
+          <div className="mt-4 grid gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-3">
+            <label className="block text-[12px] font-semibold text-zinc-700">
+              Nome do Motoboy
+              <input
+                value={novoNome}
+                onChange={(e) => setNovoNome(e.target.value)}
+                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-semibold text-zinc-950"
+                placeholder="Nome completo"
+              />
+            </label>
+            <label className="block text-[12px] font-semibold text-zinc-700">
+              WhatsApp
+              <input
+                value={novoWhats}
+                onChange={(e) => setNovoWhats(e.target.value)}
+                inputMode="tel"
+                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-semibold text-zinc-950"
+                placeholder="WhatsApp do motoboy"
+              />
+            </label>
+            <label className="block text-[12px] font-semibold text-zinc-700">
+              PIN de acesso (4 a 6 dígitos)
+              <input
+                value={novoPin}
+                onChange={(e) => setNovoPin(e.target.value.replace(/\D+/g, "").slice(0, 6))}
+                inputMode="numeric"
+                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[16px] font-semibold tracking-[0.2em] text-zinc-950"
+              />
+            </label>
+            <label className="block text-[12px] font-semibold text-zinc-700">
+              Chave Pix do Motoboy (opcional)
+              <input
+                value={novoPix}
+                onChange={(e) => setNovoPix(e.target.value)}
+                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-semibold text-zinc-950"
+                placeholder="Para o acerto do fim do turno"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={savingDriver}
+              onClick={() => void saveNewDriver()}
+              className="inline-flex min-h-12 items-center justify-center rounded-full bg-emerald-600 px-4 text-[14px] font-semibold text-white disabled:opacity-40"
+            >
+              {savingDriver ? "Salvando…" : "Salvar e Ativar Motoboy"}
+            </button>
+          </div>
+        ) : null}
 
         <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-zinc-200 px-3 py-2 text-[13px] font-semibold text-zinc-950">
           ⚡ Roteamento Automático: Enviar pedidos pagos direto para o motoboy parceiro vinculado
@@ -452,9 +574,25 @@ export function MotoboyEntregasPanel({
                       </span>
                     ) : null}
                     {driver.status === "aprovado" ? (
-                      <span className="inline-flex min-h-11 items-center rounded-full bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-800">
-                        ✅ Aprovado
-                      </span>
+                      <>
+                        <span className="inline-flex min-h-11 items-center rounded-full bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-800">
+                          ✅ Aprovado
+                        </span>
+                        <a
+                          href={
+                            inviteLink
+                              ? waLink(driver.whatsapp, accessMessage(driver))
+                              : undefined
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                          className={`inline-flex min-h-11 items-center rounded-full px-3 text-[13px] font-semibold text-white ${
+                            inviteLink ? "bg-emerald-600" : "pointer-events-none bg-zinc-300"
+                          }`}
+                        >
+                          📲 Enviar Acesso no WhatsApp
+                        </a>
+                      </>
                     ) : (
                       <button
                         type="button"

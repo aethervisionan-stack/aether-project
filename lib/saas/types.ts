@@ -73,7 +73,6 @@ function parsePartnerDrivers(raw: unknown): ConteudoSite["entregadores_parceiros
       createdAt: String(row.createdAt || ""),
       acerto_pago_em: String(row.acerto_pago_em || "").trim().slice(0, 40),
     });
-    if (rows.length >= 40) break;
   }
   return rows;
 }

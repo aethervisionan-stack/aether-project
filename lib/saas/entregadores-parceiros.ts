@@ -195,6 +195,76 @@ export async function registerPartnerDriver(input: {
   return { status: driver.status, storeName: loaded.site.nome_empresa };
 }
 
+export async function registerMerchantDriver(
+  siteId: string,
+  input: { nome: string; whatsapp: string; pin: string; pix?: string },
+): Promise<PartnerDriver> {
+  const nome = input.nome.trim().slice(0, 80);
+  const whatsapp = digitsPhone(input.whatsapp);
+  const pin = partnerPin(input.pin);
+  const pix = String(input.pix || "").trim().slice(0, 80);
+  if (nome.length < 3) throw new Error("Informe o nome do motoboy.");
+  if (whatsapp.length < 10) throw new Error("Informe um WhatsApp válido.");
+  if (pin.length < 4) throw new Error("O PIN precisa ter de 4 a 6 dígitos.");
+
+  const content = await readSiteContent(siteId);
+  if (!content) throw new Error("Loja não encontrada.");
+  const existing = content.entregadores_parceiros.find(
+    (row) => row.whatsapp === whatsapp,
+  );
+  if (existing) {
+    throw new Error("Esse WhatsApp já está vinculado nesta loja.");
+  }
+  const driver: PartnerDriver = {
+    id: randomUUID(),
+    nome,
+    whatsapp,
+    pin,
+    pix,
+    status: "aprovado",
+    online: false,
+    session_token: "",
+    session_exp: "",
+    createdAt: new Date().toISOString(),
+    acerto_pago_em: "",
+  };
+  await writeSiteContent(siteId, {
+    ...content,
+    entregadores_parceiros: [...content.entregadores_parceiros, driver],
+  });
+  return driver;
+}
+
+export async function assignOrderToPartnerDriver(
+  siteId: string,
+  orderId: string,
+  driverId: string,
+): Promise<void> {
+  const content = await readSiteContent(siteId);
+  if (!content) throw new Error("Loja não encontrada.");
+  const driver = content.entregadores_parceiros.find((row) => row.id === driverId);
+  if (!driver || driver.status !== "aprovado") {
+    throw new Error("Escolha um motoboy aprovado desta loja.");
+  }
+  const stored = await getLojaPedido(orderId, siteId);
+  if (!stored || stored.site_id !== siteId) {
+    throw new Error("Pedido não encontrado.");
+  }
+  const payload = { ...stored.payload };
+  if (String(payload.fulfillment || "delivery") === "pickup") {
+    throw new Error("Pedido de retirada não vai para motoboy.");
+  }
+  payload.entregador_id = driver.id;
+  payload.entregador_nome = driver.nome;
+  payload.updatedAt = new Date().toISOString();
+  await upsertLojaPedido({
+    id: orderId,
+    siteId,
+    payload,
+    updatedAt: String(payload.updatedAt),
+  });
+}
+
 export async function loginPartnerDriver(input: {
   slug: string;
   whatsapp: string;
@@ -730,6 +800,7 @@ export async function merchantPartnerBoard(siteId: string) {
     content,
     drivers: content.entregadores_parceiros.map((driver) => ({
       ...publicPartner(driver),
+      pin: driver.pin,
       ...settlementForDriver(orders, driver.id, driver.acerto_pago_em),
     })),
   };
