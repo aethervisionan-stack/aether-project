@@ -155,6 +155,7 @@ import {
 import {
   CONCORRENTES,
   HUNTER_PAISES,
+  chanceMigracaoLead,
   concorrentesForPais,
   normalizarUrlConcorrente,
   type HunterConcorrenciaKpis,
@@ -735,6 +736,7 @@ export function AfiliadosClient() {
   const [concNichoChipId, setConcNichoChipId] = useState<string>("pizzaria");
   const [concNichoOutro, setConcNichoOutro] = useState("");
   const [concFiltro, setConcFiltro] = useState("");
+  const [concOrdenarMigracao, setConcOrdenarMigracao] = useState(false);
   const [concDiagnostico, setConcDiagnostico] = useState<string | null>(null);
   const [concMode, setConcMode] = useState<HunterProspectMode>("radar");
   const [concKeyGate, setConcKeyGate] = useState(false);
@@ -898,14 +900,26 @@ export function AfiliadosClient() {
   const concFiltered = useMemo(() => {
     const estado = foldLocal(concFilterEstado);
     const cidade = foldLocal(concFilterCidade);
-    if (!estado && !cidade) return concOportunidades;
+    const foco = concFiltro.trim();
     return concOportunidades.filter((o) => {
       const uf = foldLocal(`${o.cidadeUF} ${o.cidade}`);
       if (estado && !uf.includes(estado)) return false;
       if (cidade && !uf.includes(cidade)) return false;
-      return true;
+      if (!foco) return true;
+      const blob = foldLocal(
+        `${o.concorrenteUrl} ${o.concorrenteNome} ${o.plataformaDetectada || ""}`,
+      );
+      if (foco === "anota") return blob.includes("anota");
+      if (foco === "goomer") return blob.includes("goomer");
+      if (foco === "cardapioweb") return blob.includes("cardapio") || blob.includes("cardapioweb");
+      if (foco === "menudino_olaclick") {
+        return blob.includes("menudino") || blob.includes("olaclick");
+      }
+      if (foco === "menudino") return blob.includes("menudino");
+      if (foco === "olaclick") return blob.includes("olaclick");
+      return blob.includes(foldLocal(foco));
     });
-  }, [concOportunidades, concFilterEstado, concFilterCidade]);
+  }, [concOportunidades, concFilterEstado, concFilterCidade, concFiltro]);
 
   const concContagens = useMemo(() => {
     let sem = 0;
@@ -920,12 +934,19 @@ export function AfiliadosClient() {
   }, [concFiltered]);
 
   const concPorPresenca = useMemo(() => {
-    if (concPresenca === "sem") return concFiltered.filter(oportunidadeSemSite);
-    if (concPresenca === "com") {
-      return concFiltered.filter((item) => !oportunidadeSemSite(item));
-    }
-    return concFiltered;
-  }, [concFiltered, concPresenca]);
+    const base =
+      concPresenca === "sem"
+        ? concFiltered.filter(oportunidadeSemSite)
+        : concPresenca === "com"
+          ? concFiltered.filter((item) => !oportunidadeSemSite(item))
+          : concFiltered;
+    if (!concOrdenarMigracao) return base;
+    return [...base].sort(
+      (a, b) =>
+        (b.chanceMigracao ?? chanceMigracaoLead(b)) -
+        (a.chanceMigracao ?? chanceMigracaoLead(a)),
+    );
+  }, [concFiltered, concPresenca, concOrdenarMigracao]);
 
   const concPagina = useMemo(() => {
     if (concPorPresenca.length <= 50) return concPorPresenca;
@@ -3845,6 +3866,33 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 </div>
 
                 <div className={`${card} p-6 sm:p-8`}>
+                  <div className="mb-4 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: "", label: "Todos os Concorrentes" },
+                        { id: "anota", label: "🔥 Anota AI (Mensalidade Alta)" },
+                        { id: "goomer", label: "🍕 Goomer" },
+                        { id: "cardapioweb", label: "📱 Cardápio Web" },
+                        { id: "menudino_olaclick", label: "🍔 Menudino / OlaClick" },
+                      ] as const
+                    ).map((pill) => {
+                      const ativo = concFiltro === pill.id;
+                      return (
+                        <button
+                          key={pill.id || "todos"}
+                          type="button"
+                          onClick={() => setConcFiltro(pill.id)}
+                          className={`min-h-11 rounded-full px-3 text-[12px] font-semibold ${
+                            ativo
+                              ? "bg-[#18181B] text-white"
+                              : "bg-white text-zinc-800 ring-1 ring-zinc-200"
+                          }`}
+                        >
+                          {pill.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <label className="block text-[13px] text-zinc-500">
                       País
@@ -3873,6 +3921,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         className={`mt-1.5 ${inputApple}`}
                       >
                         <option value="">Todas</option>
+                        <option value="menudino_olaclick">Menudino / OlaClick</option>
                         {(concPlataformas.length > 0
                           ? concPlataformas
                           : [...CONCORRENTES]
@@ -4225,9 +4274,22 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         );
                       })}
                     </div>
-                    <p className="text-[14px] font-semibold text-zinc-950">
-                      Exibindo {concPagina.length} de {concPorPresenca.length} lojas encontradas
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[14px] font-semibold text-zinc-950">
+                        Exibindo {concPagina.length} de {concPorPresenca.length} lojas encontradas
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setConcOrdenarMigracao((atual) => !atual)}
+                        className={`min-h-11 rounded-full px-3 text-[12px] font-semibold ${
+                          concOrdenarMigracao
+                            ? "bg-emerald-600 text-white"
+                            : "bg-white text-zinc-800 ring-1 ring-zinc-200"
+                        }`}
+                      >
+                        🎯 Ordenar por Maior % de Migração
+                      </button>
+                    </div>
                     {concPorPresenca.length > 50 && concPagina.length < concPorPresenca.length ? (
                       <div className="flex flex-wrap gap-2">
                         <button
@@ -4276,6 +4338,38 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               />
                             </label>
                             <div className="min-w-0 flex-1">
+                          {(() => {
+                            const chance =
+                              opp.chanceMigracao ?? chanceMigracaoLead(opp);
+                            const alta = chance >= 80;
+                            return (
+                              <div className="mb-3">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                      alta
+                                        ? "bg-emerald-100 text-emerald-800"
+                                        : "bg-amber-100 text-amber-900"
+                                    }`}
+                                  >
+                                    {alta ? "🎯" : "⚡"} {chance}% chance de migrar
+                                  </span>
+                                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                    💰 Economia Alta (~R$ 150–300/mês)
+                                  </span>
+                                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-800">
+                                    ⚡ Migração 1 Clique
+                                  </span>
+                                </div>
+                                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                                  <div
+                                    className={`h-full rounded-full ${alta ? "bg-emerald-500" : "bg-amber-400"}`}
+                                    style={{ width: `${chance}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })()}
                           <div className="flex flex-wrap items-center gap-2">
                             <p
                               className={`text-[14px] font-semibold ${titleTight}`}

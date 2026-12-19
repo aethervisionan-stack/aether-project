@@ -68,8 +68,8 @@ export const CONCORRENTES = [
   {
     id: "olaclick",
     nome: "OlaClick",
-    host: "olaclick.com",
-    hosts: ["olaclick.com"],
+    host: "olaclick.app",
+    hosts: ["olaclick.app", "olaclick.com"],
     label: "OlaClick",
     paises: ["BR", "MX", "ES"] as HunterPaisCode[],
   },
@@ -153,7 +153,45 @@ export type OportunidadeConcorrencia = {
   jaExibida?: boolean;
   semSite?: boolean;
   plataformaDetectada?: string;
+  /** 55–96. Calculado pelos sinais do lead. */
+  chanceMigracao?: number;
 };
+
+const PLATAFORMAS_MENSALIDADE_ALTA = /anota\.ai|goomer\.app|cardapioweb\.com|anota ai|goomer|card[aá]pio web/;
+
+function whatsappValido(telefone: string): boolean {
+  const digitos = String(telefone || "").replace(/\D/g, "");
+  return digitos.length >= 10 && digitos.length <= 15;
+}
+
+/** Score de migração entre 55% e 96% a partir dos sinais do lead. */
+export function chanceMigracaoLead(lead: {
+  concorrenteUrl?: string;
+  concorrenteNome?: string;
+  plataformaDetectada?: string;
+  telefoneWhatsapp?: string;
+  motivoOportunidade?: string;
+  semSite?: boolean;
+}): number {
+  const blob = `${lead.concorrenteUrl || ""} ${lead.concorrenteNome || ""} ${lead.plataformaDetectada || ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const usaConcorrente =
+    !lead.semSite &&
+    /anota|goomer|cardapioweb|menudino|olaclick|ifood|99food/.test(blob);
+  let score = 55;
+  if (PLATAFORMAS_MENSALIDADE_ALTA.test(blob)) score += 20;
+  if (whatsappValido(lead.telefoneWhatsapp || "")) score += 12;
+  const texto = `${lead.motivoOportunidade || ""} ${blob}`.toLowerCase();
+  if (
+    usaConcorrente ||
+    /cardapio simples|sem ia|4k|improvisad|sem site|oportunidade visual/.test(texto)
+  ) {
+    score += 9;
+  }
+  return Math.min(96, Math.max(55, score));
+}
 
 export function detectarPlataformaUrl(url: string): string {
   const bruto = String(url || "").trim();

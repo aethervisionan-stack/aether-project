@@ -9,6 +9,7 @@ import {
 import {
   CONCORRENTES,
   canonicalStoreUrl,
+  chanceMigracaoLead,
   detectarPlataformaUrl,
   normalizarUrlConcorrente,
   type OportunidadeConcorrencia,
@@ -127,6 +128,15 @@ function aceitaPlataforma(
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
   if (alvo.hosts.some((host) => endereco.includes(host))) return true;
+  if (alvo.id === "menudino_olaclick") {
+    return (
+      endereco.includes("menudino.com") ||
+      endereco.includes("olaclick.app") ||
+      endereco.includes("olaclick.com") ||
+      selo.includes("menudino") ||
+      selo.includes("olaclick")
+    );
+  }
   if (alvo.id === "ifood" && (endereco.includes("ifood.com") || selo.includes("ifood"))) return true;
   if (
     alvo.id === "99food" &&
@@ -258,7 +268,15 @@ export async function POST(request: Request) {
       : [cidadeBusca];
     const inicio = Date.now();
     const prazoMs = 18000;
-    const alvo = CONCORRENTES.find((item) => item.id === String(body.concorrente || "").trim());
+    const concorrenteId = String(body.concorrente || "").trim();
+    const alvo =
+      concorrenteId === "menudino_olaclick"
+        ? {
+            id: "menudino_olaclick",
+            nome: "Menudino",
+            hosts: ["menudino.com", "olaclick.app", "olaclick.com"] as const,
+          }
+        : CONCORRENTES.find((item) => item.id === concorrenteId);
     const incluirVistas = Boolean(body.incluirVistas);
     let indiceBusca = Math.max(0, Math.round(Number(body.rodada) || 0));
     const vazioColeta = {
@@ -421,8 +439,12 @@ export async function POST(request: Request) {
           (semSite
             ? "Comércio sem site próprio. A vitrine 4K da MYNEWSTORE entra no lugar do cardápio improvisado."
             : analiseTemplate(nomePlataforma, paisMeta.code)),
+        chanceMigracao: 55,
       };
-    });
+    }).map((item) => ({
+      ...item,
+      chanceMigracao: chanceMigracaoLead(item),
+    }));
 
     const published = await publicarLojasHunter({
       userId: user.id,

@@ -131,8 +131,21 @@ function consultas(cidade: string, palavras: string, plataforma: string, flexive
   const menus = flexivel
     ? [`(site:anota.ai OR site:goomer.app OR site:cardapioweb.com OR site:menudino.com) ${cidade} ${palavras}`]
     : [`(site:anota.ai OR site:goomer.app OR site:cardapioweb.com OR site:menudino.com) "${cidade}" ${palavras}`];
+  const local = flexivel ? `${cidade} ${palavras}` : `"${cidade}" ${palavras}`;
   if (plataforma === "ifood") return ifood;
   if (plataforma === "99food") return food99;
+  if (plataforma === "anota") {
+    return [`(site:pedido.anota.ai OR site:anota.ai) ${local}`];
+  }
+  if (plataforma === "goomer") return [`site:goomer.app ${local}`];
+  if (plataforma === "cardapioweb") return [`site:cardapioweb.com ${local}`];
+  if (plataforma === "menudino") return [`site:menudino.com ${local}`];
+  if (plataforma === "olaclick") {
+    return [`(site:olaclick.app OR site:olaclick.com) ${local}`];
+  }
+  if (plataforma === "menudino_olaclick") {
+    return [`(site:menudino.com OR site:olaclick.app OR site:olaclick.com) ${local}`];
+  }
   return [...ifood, ...food99, ...menus];
 }
 
@@ -358,6 +371,8 @@ export function plataformaDaUrlDelivery(url: string): string | null {
     { host: "goomer.app", nome: "Goomer" },
     { host: "cardapioweb.com", nome: "Cardápio Web" },
     { host: "menudino.com", nome: "MenuDino" },
+    { host: "olaclick.app", nome: "OlaClick" },
+    { host: "olaclick.com", nome: "OlaClick" },
   ];
   const raiz = raizes.find((item) => host === item.host || host.endsWith(`.${item.host}`));
   if (!raiz) return null;
@@ -564,13 +579,30 @@ async function buscarRodada(
     }
   }
   const salto = offsets[0];
-  for (const termo of variacoesDaRodada(nicho, rodada)) {
-    const q = `(site:ifood.com.br/delivery OR site:99food.com OR site:anota.ai OR site:goomer.app OR site:cardapioweb.com OR site:menudino.com) ${cidade} ${termo}`;
-    tarefas.push(motoresEmParalelo(q, cidade, nicho, salto));
-  }
-  const instagram = `site:instagram.com "${cidade}" ("delivery" OR "peça pelo link" OR "agende seu horário" OR "cardápio")`;
-  for (const inicio of offsets) {
-    tarefas.push(motoresEmParalelo(instagram, cidade, nicho, inicio));
+  const focado =
+    plataforma === "anota" ||
+    plataforma === "goomer" ||
+    plataforma === "cardapioweb" ||
+    plataforma === "menudino" ||
+    plataforma === "olaclick" ||
+    plataforma === "menudino_olaclick" ||
+    plataforma === "ifood" ||
+    plataforma === "99food";
+  if (!focado) {
+    for (const termo of variacoesDaRodada(nicho, rodada)) {
+      const q = `(site:ifood.com.br/delivery OR site:99food.com OR site:anota.ai OR site:goomer.app OR site:cardapioweb.com OR site:menudino.com) ${cidade} ${termo}`;
+      tarefas.push(motoresEmParalelo(q, cidade, nicho, salto));
+    }
+    const instagram = `site:instagram.com "${cidade}" ("delivery" OR "peça pelo link" OR "agende seu horário" OR "cardápio")`;
+    for (const inicio of offsets) {
+      tarefas.push(motoresEmParalelo(instagram, cidade, nicho, inicio));
+    }
+  } else if (rodada > 0) {
+    for (const termo of variacoesDaRodada(nicho, rodada)) {
+      for (const q of consultas(cidade, termo, plataforma, true)) {
+        tarefas.push(motoresEmParalelo(q, cidade, nicho, salto));
+      }
+    }
   }
   return juntarLojas(await Promise.all(tarefas));
 }
@@ -586,6 +618,16 @@ export async function buscarLojasAppsDelivery(
   if (local.length < 2 || tema.length < 2) return [];
   const palavras = palavrasDoNicho(tema);
   const marca = fold(plataforma || "");
-  const foco = marca === "ifood" || marca === "99food" ? marca : "";
+  const focos = new Set([
+    "ifood",
+    "99food",
+    "anota",
+    "goomer",
+    "cardapioweb",
+    "menudino",
+    "olaclick",
+    "menudino_olaclick",
+  ]);
+  const foco = focos.has(marca) ? marca : "";
   return buscarRodada(local, palavras, foco, tema, Math.max(0, Math.round(rodada) || 0));
 }
