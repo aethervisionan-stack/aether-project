@@ -6,6 +6,7 @@ import {
 } from "@/lib/saas/complementos";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import {
+  deleteLojaPedido,
   getLojaPedido,
   listLojaPedidoPayloads,
   upsertLojaPedido,
@@ -94,6 +95,8 @@ export type SiteOrder = {
   /** Partner driver assigned when the merchant accepts a delivery order. */
   entregador_id?: string;
   entregador_nome?: string;
+  /** Temporary kitchen simulation. Excluded from real cash totals. */
+  isDemo?: boolean;
   /** Last local mutation, used to merge with the Supabase copy. */
   updatedAt?: string;
 };
@@ -360,6 +363,8 @@ function pedidoPayload(order: SiteOrder, updatedAt: string) {
     changeFor: order.changeFor || 0,
     entregador_id: order.entregador_id || "",
     entregador_nome: order.entregador_nome || "",
+    isDemo: order.isDemo === true,
+    external_source: order.external_source || "",
   };
 }
 
@@ -545,6 +550,7 @@ export type PersistedPainelOrder = {
   external_source?: string;
   entregador_id?: string;
   entregador_nome?: string;
+  isDemo?: boolean;
 };
 
 export async function listPersistedPainelOrders(
@@ -587,6 +593,8 @@ export async function listPersistedPainelOrders(
         bairro: String(p.bairro || ""),
         entregador_id: String(p.entregador_id || ""),
         entregador_nome: String(p.entregador_nome || ""),
+        external_source: String(p.external_source || ""),
+        isDemo: p.isDemo === true || String(p.id || "") === "DEMO-01",
       });
     }
     return rows;
@@ -627,4 +635,79 @@ export function listSiteOrdersBySiteId(siteId: string): SiteOrder[] {
   return Array.from(store().values())
     .filter((o) => o.siteId === id)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+export const DEMO_ORDER_ID = "DEMO-01";
+
+export function isDemoPedidoPayload(payload: Record<string, unknown> | null | undefined): boolean {
+  if (!payload) return false;
+  return (
+    payload.isDemo === true ||
+    String(payload.id || "") === DEMO_ORDER_ID ||
+    String(payload.external_source || "") === "DEMO"
+  );
+}
+
+/** Temporary paid delivery used by the kitchen simulation. */
+export async function createDemoDeliveryOrder(
+  siteId: string,
+  empresa: string,
+): Promise<Record<string, unknown>> {
+  await removeDemoDeliveryOrder(siteId);
+  const now = new Date().toISOString();
+  const payload: Record<string, unknown> = {
+    id: DEMO_ORDER_ID,
+    siteId,
+    empresa,
+    isDemo: true,
+    external_source: "DEMO",
+    status: "paid",
+    payMethod: "pix",
+    fulfillment: "delivery",
+    delivery_option: "own",
+    customerName: "Cliente Demo",
+    whatsapp: "",
+    address: "Rua das Flores, 120 - Centro",
+    notes: "Pedido de demonstração",
+    items: [
+      { nome: "Combo Smash", qty: 1, subtotal: 32 },
+      { nome: "Refri", qty: 1, subtotal: 10 },
+    ],
+    valorProdutos: 42,
+    valorFrete99: 6,
+    total: 48,
+    pagamento_confirmado: true,
+    fulfillment_status: "novo",
+    fila_status: "novo",
+    visualizado: false,
+    createdAt: now,
+    paidAt: now,
+    updatedAt: now,
+    entregador_id: "",
+    entregador_nome: "",
+  };
+  const saved = await upsertLojaPedido({
+    id: DEMO_ORDER_ID,
+    siteId,
+    payload,
+    createdAt: now,
+    updatedAt: now,
+  });
+  if (!saved) throw new Error("Não foi possível salvar o pedido de demonstração.");
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  await supabase.from("loja_pedido_status").upsert(
+    {
+      id: DEMO_ORDER_ID,
+      site_id: siteId,
+      etapa: "recebido",
+      fulfillment: "delivery",
+      updated_at: now,
+    },
+    { onConflict: "id" },
+  );
+  return payload;
+}
+
+export async function removeDemoDeliveryOrder(siteId: string): Promise<void> {
+  await deleteLojaPedido(DEMO_ORDER_ID, siteId);
 }

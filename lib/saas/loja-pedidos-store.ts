@@ -101,11 +101,12 @@ export async function getLojaPedido(
   siteId?: string,
 ): Promise<LojaPedidoRow | null> {
   const supabase = getSupabaseAdmin({ cache: "no-store" });
-  const { data, error } = await supabase
+  let query = supabase
     .from("loja_pedidos")
     .select("id, site_id, payload, updated_at")
-    .eq("id", orderId)
-    .maybeSingle();
+    .eq("id", orderId);
+  if (siteId) query = query.eq("site_id", siteId);
+  const { data, error } = await query.maybeSingle();
   if (!error && data) {
     const payload = asPayload((data as { payload?: unknown }).payload);
     if (!payload) return null;
@@ -173,4 +174,31 @@ export async function upsertLojaPedido(input: {
   ];
   await writeArchive(input.siteId, next);
   return true;
+}
+
+export async function deleteLojaPedido(
+  orderId: string,
+  siteId: string,
+): Promise<void> {
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  const removed = await supabase
+    .from("loja_pedidos")
+    .delete()
+    .eq("id", orderId)
+    .eq("site_id", siteId);
+  if (removed.error && !missingTable(removed.error.message)) {
+    throw removed.error;
+  }
+  const rows = await readArchive(siteId);
+  if (rows.some((row) => row.id === orderId)) {
+    await writeArchive(
+      siteId,
+      rows.filter((row) => row.id !== orderId),
+    );
+  }
+  await supabase
+    .from("loja_pedido_status")
+    .delete()
+    .eq("id", orderId)
+    .eq("site_id", siteId);
 }

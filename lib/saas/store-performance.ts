@@ -27,6 +27,8 @@ export type PerformanceOrder = {
   payMethod?: string;
   fulfillment?: string;
   valorFrete?: number;
+  isDemo?: boolean;
+  external_source?: string;
 };
 
 export type PerformanceAppointment = {
@@ -310,7 +312,16 @@ function periodBounds(id: PeriodId, today: string): {
   return { startKey: `${today.slice(0, 4)}-01-01`, endKey: today };
 }
 
+export function isDemoOrder(order: PerformanceOrder): boolean {
+  return (
+    order.isDemo === true ||
+    String(order.id || "") === "DEMO-01" ||
+    String(order.external_source || "") === "DEMO"
+  );
+}
+
 export function isPaidOrder(order: PerformanceOrder): boolean {
+  if (isDemoOrder(order)) return false;
   return (
     order.pagamento_confirmado === true ||
     String(order.status || "").toLowerCase() === "paid"

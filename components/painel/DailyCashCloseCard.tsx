@@ -15,6 +15,9 @@ export type CashCloseOrder = {
   valorFrete?: number;
   pagamento_confirmado?: boolean;
   status?: string;
+  id?: string;
+  isDemo?: boolean;
+  external_source?: string;
 };
 
 function orderDay(order: CashCloseOrder, rolloverHour: number): string {
@@ -38,6 +41,13 @@ export function DailyCashCloseCard({
 
   const summary = useMemo(() => {
     const todayOrders = orders.filter((order) => {
+      if (
+        order.isDemo === true ||
+        order.id === "DEMO-01" ||
+        order.external_source === "DEMO"
+      ) {
+        return false;
+      }
       const paid =
         order.pagamento_confirmado === true ||
         order.status === "paid" ||

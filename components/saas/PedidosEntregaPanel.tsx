@@ -71,6 +71,7 @@ type OrderRow = {
   changeFor?: number;
   entregador_id?: string;
   entregador_nome?: string;
+  isDemo?: boolean;
 };
 
 export type PedidosAppointment = {
@@ -179,7 +180,7 @@ function laneForOrder(o: OrderRow): BoardLane {
 }
 
 function isDemoOrder(o: OrderRow): boolean {
-  return o.id === "DEMO-01" || o.external_source === "DEMO";
+  return o.isDemo === true || o.id === "DEMO-01" || o.external_source === "DEMO";
 }
 
 function waitMinutes(iso: string, now: number): number {
@@ -335,7 +336,7 @@ export function PedidosEntregaPanel({
   const [soundOpen, setSoundOpen] = useState(false);
   const [printerOpen, setPrinterOpen] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
-  const [demoOrder, setDemoOrder] = useState<OrderRow | null>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [motoboyPhone, setMotoboyPhone] = useState("");
   const autoPrintKey = `myn-auto-print:${siteId}`;
@@ -410,10 +411,11 @@ export function PedidosEntregaPanel({
     return () => window.clearInterval(t);
   }, [load]);
 
-  const boardOrders = useMemo(
-    () => (demoOrder ? [demoOrder, ...orders] : orders),
-    [demoOrder, orders],
+  const demoOrder = useMemo(
+    () => orders.find((order) => isDemoOrder(order)) || null,
+    [orders],
   );
+  const boardOrders = orders;
 
   const unackedNovos = useMemo(
     () =>
@@ -486,6 +488,7 @@ export function PedidosEntregaPanel({
     let vendasHoje = 0;
     let faturamentoMes = 0;
     for (const o of orders) {
+      if (isDemoOrder(o)) continue;
       const t = new Date(o.createdAt).getTime();
       if (!Number.isFinite(t)) continue;
       const paid =
@@ -530,10 +533,6 @@ export function PedidosEntregaPanel({
 
   async function acknowledgeOrder(order: OrderRow) {
     if (order.visualizado || isAwaitingPayment(order)) return;
-    if (isDemoOrder(order)) {
-      setDemoOrder((prev) => (prev ? { ...prev, visualizado: true } : prev));
-      return;
-    }
     setOrders((prev) =>
       prev.map((row) =>
         row.id === order.id ? { ...row, visualizado: true } : row,
@@ -565,23 +564,6 @@ export function PedidosEntregaPanel({
     const waLane: BoardLane = forceConclude
       ? "entrega"
       : nextLane(current) || "entrega";
-    if (isDemoOrder(order)) {
-      setDemoOrder((prev) =>
-        prev
-          ? {
-              ...prev,
-              visualizado: true,
-              fulfillment_status: forceConclude ? "delivered" : target,
-              fila_status: forceConclude
-                ? "concluido"
-                : target === "em_preparo"
-                  ? "em_preparo"
-                  : prev.fila_status,
-            }
-          : prev,
-      );
-      return;
-    }
     setBusyId(order.id);
     setError(null);
     setOrders((prev) =>
@@ -615,17 +597,19 @@ export function PedidosEntregaPanel({
         throw new Error(data.error || "Falha ao atualizar status.");
       }
       await load();
-      const href = waLink(
-        order.whatsapp || "",
-        forceConclude
-          ? statusWaMessage(storeName, order, "entrega").replace(
-              /pronto para retirada|saiu para entrega.*/,
-              "foi concluído. Obrigado!",
-            )
-          : statusWaMessage(storeName, order, waLane),
-      );
-      if (href && href !== "#") {
-        window.open(href, "_blank", "noopener,noreferrer");
+      if (!isDemoOrder(order)) {
+        const href = waLink(
+          order.whatsapp || "",
+          forceConclude
+            ? statusWaMessage(storeName, order, "entrega").replace(
+                /pronto para retirada|saiu para entrega.*/,
+                "foi concluído. Obrigado!",
+              )
+            : statusWaMessage(storeName, order, waLane),
+        );
+        if (href && href !== "#") {
+          window.open(href, "_blank", "noopener,noreferrer");
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao atualizar");
@@ -695,47 +679,70 @@ export function PedidosEntregaPanel({
     });
   }
 
-  function simularPedido() {
-    const agora = new Date().toISOString();
-    const demo: OrderRow = {
-      id: "DEMO-01",
-      status: "paid",
-      payMethod: "pix",
-      fulfillment: "pickup",
-      fulfillment_status: "novo",
-      fila_status: "novo",
-      pagamento_confirmado: true,
-      visualizado: false,
-      customerName: "Cliente Demo",
-      address: "",
-      total: 42,
-      createdAt: agora,
-      paidAt: agora,
-      items: [
-        { nome: "Combo Smash", qty: 1, subtotal: 32 },
-        { nome: "Refri", qty: 1, subtotal: 10 },
-      ],
-      external_source: "DEMO",
-    };
-    setDemoOrder(demo);
-    setLane("novos");
-    setNowMs(Date.now());
-    unlockBrowserAudio();
-    setManagerVoiceEnabled(true);
-    playKitchenDoubleBell();
-    announceOrderByVoice({
-      id: demo.id,
-      orderNumber: "DEMO-01",
-      customerName: demo.customerName,
-      items: demo.items,
-      total: demo.total,
-      payMethod: demo.payMethod,
-      fulfillment: demo.fulfillment,
-      notes: "Pedido de demonstração",
-      address: "",
-    });
-    markOrdersAnnounced([demo.id]);
-    announcedRef.current?.add(demo.id);
+  async function simularPedido() {
+    setDemoBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/lojista/pedidos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ siteId, demo: true }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        order?: OrderRow;
+      };
+      if (!res.ok || !data.ok || !data.order) {
+        throw new Error(data.error || "Não foi possível iniciar a simulação.");
+      }
+      const demo = data.order;
+      setLane("novos");
+      setNowMs(Date.now());
+      unlockBrowserAudio();
+      setManagerVoiceEnabled(true);
+      playKitchenDoubleBell();
+      announceOrderByVoice({
+        id: demo.id,
+        orderNumber: "DEMO-01",
+        customerName: demo.customerName,
+        items: demo.items,
+        total: demo.total,
+        payMethod: demo.payMethod,
+        fulfillment: demo.fulfillment,
+        notes: "Pedido de demonstração",
+        address: demo.address,
+      });
+      markOrdersAnnounced([demo.id]);
+      announcedRef.current?.add(demo.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao simular pedido.");
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
+  async function sairDaSimulacao() {
+    setDemoBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/lojista/pedidos", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ siteId, demo: true, orderId: "DEMO-01" }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Não foi possível sair da simulação.");
+      }
+      setOrders((prev) => prev.filter((order) => !isDemoOrder(order)));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao sair da simulação.");
+    } finally {
+      setDemoBusy(false);
+    }
   }
 
   function escolherBobina(mm: ThermalPaperMm) {
@@ -947,14 +954,15 @@ export function PedidosEntregaPanel({
       {demoOrder ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2">
           <p className="text-[13px] font-semibold text-amber-950">
-            Simulação #DEMO-01 · 1x Combo Smash + 1x Refri · R$ 42,00 · Pix Pago
+            Simulação #DEMO-01 · Entrega · Rua das Flores, 120 - Centro · 1x Combo Smash + 1x Refri · R$ 48,00 · Taxa R$ 6,00 · Pix Pago
           </p>
           <button
             type="button"
-            onClick={() => setDemoOrder(null)}
-            className="inline-flex min-h-11 items-center rounded-full border border-amber-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
+            disabled={demoBusy}
+            onClick={() => void sairDaSimulacao()}
+            className="inline-flex min-h-11 items-center rounded-full border border-amber-300 bg-white px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
           >
-            🗑️ Limpar Simulação
+            {demoBusy ? "Salvando..." : "✕ Sair da Simulação"}
           </button>
         </div>
       ) : null}
@@ -1124,10 +1132,11 @@ export function PedidosEntregaPanel({
             </p>
             <button
               type="button"
-              onClick={() => simularPedido()}
-              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white"
+              disabled={demoBusy}
+              onClick={() => void simularPedido()}
+              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white disabled:opacity-50"
             >
-              🧪 Simular Pedido Real Agora
+              {demoBusy ? "Salvando..." : "🧪 Simular Pedido Real Agora"}
             </button>
           </div>
         ) : (

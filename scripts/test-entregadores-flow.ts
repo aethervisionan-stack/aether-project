@@ -225,6 +225,91 @@ async function main() {
       fail(`Login por token falhou: ${JSON.stringify(tokenLogin.body)}`);
     }
 
+    const demoCreated = await json(
+      await fetch(`${BASE}/api/lojista/pedidos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({ siteId, demo: true }),
+      }),
+    );
+    const demoOrder = demoCreated.body.order as
+      | {
+          id?: string;
+          fulfillment?: string;
+          address?: string;
+          isDemo?: boolean;
+          valorFrete99?: number;
+        }
+      | undefined;
+    if (
+      !demoCreated.res.ok ||
+      demoOrder?.id !== "DEMO-01" ||
+      demoOrder.fulfillment !== "delivery" ||
+      demoOrder.isDemo !== true ||
+      demoOrder.address !== "Rua das Flores, 120 - Centro" ||
+      Number(demoOrder.valorFrete99) !== 6
+    ) {
+      fail(`Simulação não persistiu o pedido de entrega: ${JSON.stringify(demoCreated.body)}`);
+    }
+    const demoBefore = await json(
+      await fetch(
+        `${BASE}/api/entregadores/sessao?session=${encodeURIComponent(session)}`,
+      ),
+    );
+    const demoBeforeOrders = (demoBefore.body.orders || []) as { id?: string }[];
+    if (demoBeforeOrders.some((order) => order.id === "DEMO-01")) {
+      fail("DEMO-01 apareceu para o entregador antes do aceite.");
+    }
+    const demoAccepted = await json(
+      await fetch(`${BASE}/api/lojista/pedidos`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({
+          siteId,
+          orderId: "DEMO-01",
+          fulfillment_status: "em_preparo",
+        }),
+      }),
+    );
+    if (!demoAccepted.res.ok || demoAccepted.body.ok !== true) {
+      fail(`Aceitar DEMO-01 falhou: ${JSON.stringify(demoAccepted.body)}`);
+    }
+    const demoStored = await dbDriver();
+    const demoPayload =
+      (demoStored.loja_pedidos_arquivo || []).find((row) => row.id === "DEMO-01")
+        ?.payload || {};
+    if (String(demoPayload.entregador_id || "") !== driverId) {
+      fail(`DEMO-01 não foi roteado ao motoboy: ${JSON.stringify(demoPayload)}`);
+    }
+    const demoVisible = await json(
+      await fetch(
+        `${BASE}/api/entregadores/sessao?session=${encodeURIComponent(session)}`,
+      ),
+    );
+    const demoVisibleOrders = (demoVisible.body.orders || []) as {
+      id?: string;
+      address?: string;
+    }[];
+    const demoOnPortal = demoVisibleOrders.find((order) => order.id === "DEMO-01");
+    if (!demoOnPortal || demoOnPortal.address !== "Rua das Flores, 120 - Centro") {
+      fail(`DEMO-01 não apareceu no portal do entregador: ${JSON.stringify(demoVisible.body)}`);
+    }
+    const demoGone = await json(
+      await fetch(`${BASE}/api/lojista/pedidos`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({ siteId, demo: true, orderId: "DEMO-01" }),
+      }),
+    );
+    if (!demoGone.res.ok || demoGone.body.ok !== true) {
+      fail(`Sair da simulação falhou: ${JSON.stringify(demoGone.body)}`);
+    }
+    if (
+      ((await dbDriver()).loja_pedidos_arquivo || []).some((row) => row.id === "DEMO-01")
+    ) {
+      fail("DEMO-01 continuou no banco depois de sair da simulação.");
+    }
+
     const created = await json(
       await fetch(`${BASE}/api/lojista/pedidos`, {
         method: "POST",

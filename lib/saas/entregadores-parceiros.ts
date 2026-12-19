@@ -337,13 +337,20 @@ export async function ordersForPartner(
     );
   }
   if (!driverCanReceive(content, driver)) return [];
-  const open = orders.filter(
-    (order) =>
-      (isReleasedPaidOrder(order) || isOutForDelivery(order)) &&
-      assignedTo(order, driver.id),
-  );
+  const open = orders.filter((order) => {
+    if (!(isReleasedPaidOrder(order) || isOutForDelivery(order))) return false;
+    if (!assignedTo(order, driver.id)) return false;
+    if (!order.isDemo) return true;
+    const fs = order.fulfillment_status.toLowerCase();
+    const fila = order.fila_status.toLowerCase();
+    return fila !== "novo" && fs !== "novo" && fs !== "new";
+  });
   if (!content.roteamento_automatico) {
-    return open.filter(isOutForDelivery);
+    return open.filter(
+      (order) =>
+        isOutForDelivery(order) ||
+        (order.isDemo && isReleasedPaidOrder(order) && order.fila_status !== "novo"),
+    );
   }
   if (content.roteamento_modo === "principal") {
     await assignOrdersToDriver(
@@ -442,7 +449,11 @@ export function settlementForDriver(orders: DriverOrder[], driverId: string) {
     const assigned = String(
       (order as DriverOrder & { entregador_id?: string }).entregador_id || "",
     );
-    return assigned === driverId && isDeliveredToday(order, start);
+    return (
+      assigned === driverId &&
+      !order.isDemo &&
+      isDeliveredToday(order, start)
+    );
   });
   const taxas = done.reduce((sum, order) => sum + (Number(order.fee) || 0), 0);
   return {

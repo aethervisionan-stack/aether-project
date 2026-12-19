@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import {
+  createDemoDeliveryOrder,
   createSiteOrder,
   getSiteOrder,
   listPersistedPainelOrders,
   listSiteOrdersBySiteId,
   patchSiteOrder,
+  removeDemoDeliveryOrder,
   updatePersistedPedidoStatus,
   type SiteOrder,
 } from "@/lib/saas/site-orders";
@@ -120,6 +122,7 @@ export async function GET(request: Request) {
         external_source: order.external_source,
         entregador_id: order.entregador_id || previous?.entregador_id,
         entregador_nome: order.entregador_nome || previous?.entregador_nome,
+        isDemo: order.isDemo === true || previous?.isDemo === true,
       });
     }
     const orders = Array.from(byId.values());
@@ -218,6 +221,7 @@ export async function POST(request: Request) {
       external_source?: string;
       fulfillment?: "delivery" | "pickup";
       empresa?: string;
+      demo?: boolean;
     };
     const resolved = await resolveOwnerSiteId(body.siteId);
     if ("error" in resolved) {
@@ -225,6 +229,20 @@ export async function POST(request: Request) {
         { error: resolved.error },
         { status: resolved.status },
       );
+    }
+
+    if (body.demo === true) {
+      const supabase = getSupabaseAdmin();
+      const { data } = await supabase
+        .from("sites")
+        .select("nome_empresa")
+        .eq("id", resolved.siteId)
+        .maybeSingle();
+      const order = await createDemoDeliveryOrder(
+        resolved.siteId,
+        String(data?.nome_empresa || "Loja"),
+      );
+      return NextResponse.json({ ok: true, order });
     }
 
     const total = Number(body.total);
@@ -291,6 +309,35 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, order: patched || created });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao criar";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const body = (await request.json().catch(() => ({}))) as {
+      siteId?: string;
+      demo?: boolean;
+      orderId?: string;
+    };
+    const resolved = await resolveOwnerSiteId(body.siteId);
+    if ("error" in resolved) {
+      return NextResponse.json(
+        { error: resolved.error },
+        { status: resolved.status },
+      );
+    }
+    const orderId = String(body.orderId || "").trim();
+    if (body.demo !== true && orderId !== "DEMO-01") {
+      return NextResponse.json(
+        { error: "Só a simulação pode ser removida por aqui." },
+        { status: 400 },
+      );
+    }
+    await removeDemoDeliveryOrder(resolved.siteId);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Falha ao remover";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

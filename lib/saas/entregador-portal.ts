@@ -24,6 +24,7 @@ export type DriverOrder = {
   fulfillment_status: string;
   fila_status: string;
   entregador_id: string;
+  isDemo: boolean;
 };
 
 export function newDriverToken(): string {
@@ -152,6 +153,10 @@ function toDriverOrder(
     fulfillment_status: String(payload.fulfillment_status || ""),
     fila_status: String(payload.fila_status || ""),
     entregador_id: String(payload.entregador_id || ""),
+    isDemo:
+      payload.isDemo === true ||
+      id === "DEMO-01" ||
+      String(payload.external_source || "") === "DEMO",
   };
 }
 
@@ -193,7 +198,9 @@ export async function listPartnerVisibleOrders(siteId: string): Promise<DriverOr
 
 export function settlementFromOrders(orders: DriverOrder[]) {
   const start = startOfSaoPauloDay();
-  const done = orders.filter((order) => isDeliveredToday(order, start));
+  const done = orders.filter(
+    (order) => !order.isDemo && isDeliveredToday(order, start),
+  );
   const taxas = done.reduce((sum, order) => sum + (Number(order.fee) || 0), 0);
   return {
     corridasHoje: done.length,
