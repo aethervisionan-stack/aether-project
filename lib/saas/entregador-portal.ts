@@ -23,6 +23,8 @@ export type DriverOrder = {
   fulfillment: string;
   fulfillment_status: string;
   fila_status: string;
+  status?: string;
+  tipo_entrega?: string;
   entregador_id: string;
   isDemo: boolean;
 };
@@ -53,15 +55,21 @@ export function isOutForDelivery(order: {
   fulfillment?: string;
   fulfillment_status?: string;
   fila_status?: string;
+  status?: string;
+  tipo_entrega?: string;
 }): boolean {
-  if (String(order.fulfillment || "") === "pickup") return false;
+  const tipo = String(order.tipo_entrega || order.fulfillment || "delivery").toLowerCase();
+  if (tipo === "pickup" || tipo === "retirada") return false;
   const fs = String(order.fulfillment_status || "").toLowerCase();
   const fila = String(order.fila_status || "").toLowerCase();
+  const status = String(order.status || "").toLowerCase();
   if (
     fs === "delivered" ||
     fs === "concluido" ||
     fs === "done" ||
-    fila === "concluido"
+    fila === "concluido" ||
+    status === "concluido" ||
+    status === "entregue"
   ) {
     return false;
   }
@@ -70,9 +78,14 @@ export function isOutForDelivery(order: {
     fs === "uber_dispatched" ||
     fs === "em_entrega" ||
     fs === "em_rota" ||
+    fs === "entrega" ||
+    fs === "saiu_para_entrega" ||
     fs === "retirada" ||
     fs === "ready" ||
-    fila === "em_rota"
+    fila === "em_rota" ||
+    fila === "entrega" ||
+    status === "entrega" ||
+    status === "saiu_para_entrega"
   );
 }
 
@@ -120,6 +133,8 @@ export function orderPayloadPaid(payload: Record<string, unknown>): boolean {
     status === "pago" ||
     status === "pix_pago" ||
     status === "cartao_pago" ||
+    status === "entrega" ||
+    status === "saiu_para_entrega" ||
     Boolean(String(payload.paidAt || "").trim())
   );
 }
@@ -149,9 +164,11 @@ function toDriverOrder(
     changeFor: Number(payload.changeFor) || 0,
     createdAt: String(payload.createdAt || ""),
     deliveredAt: String(payload.deliveredAt || ""),
-    fulfillment: String(payload.fulfillment || "delivery"),
-    fulfillment_status: String(payload.fulfillment_status || ""),
+    fulfillment: String(payload.fulfillment || payload.tipo_entrega || "delivery"),
+    fulfillment_status: String(payload.fulfillment_status || payload.status || ""),
     fila_status: String(payload.fila_status || ""),
+    status: String(payload.status || ""),
+    tipo_entrega: String(payload.tipo_entrega || payload.fulfillment || "delivery"),
     entregador_id: String(payload.entregador_id || ""),
     isDemo:
       payload.isDemo === true ||
@@ -191,7 +208,16 @@ export async function listPartnerVisibleOrders(siteId: string): Promise<DriverOr
   for (const record of payloads) {
     const order = toDriverOrder(record, false);
     if (!order) continue;
-    if (orderPayloadPaid(record) || isOutForDelivery(order)) rows.push(order);
+    if (
+      orderPayloadPaid(record) ||
+      isOutForDelivery({
+        ...order,
+        status: String(record.status || ""),
+        tipo_entrega: String(record.tipo_entrega || record.fulfillment || ""),
+      })
+    ) {
+      rows.push(order);
+    }
   }
   return rows;
 }
@@ -221,6 +247,7 @@ export async function confirmDriverDelivery(
   const deliveredAt = new Date().toISOString();
   payload.fulfillment_status = "delivered";
   payload.fila_status = "concluido";
+  payload.status = "concluido";
   payload.visualizado = true;
   payload.deliveredAt = deliveredAt;
   payload.updatedAt = deliveredAt;

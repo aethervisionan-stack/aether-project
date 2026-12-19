@@ -83,15 +83,32 @@ export async function listLojaPedidoPayloads(
     .eq("site_id", siteId)
     .order("updated_at", { ascending: false })
     .limit(limit);
+  const merged = new Map<string, { payload: Record<string, unknown>; updatedAt: string }>();
   if (!error && Array.isArray(data)) {
-    return data
-      .map((row) => asPayload((row as { payload?: unknown }).payload))
-      .filter((row): row is Record<string, unknown> => Boolean(row));
+    for (const row of data) {
+      const payload = asPayload((row as { payload?: unknown }).payload);
+      const id = String(payload?.id || "").trim();
+      if (!id || !payload) continue;
+      merged.set(id, {
+        payload,
+        updatedAt: String(payload.updatedAt || ""),
+      });
+    }
+  } else if (error && !missingTable(error.message)) {
+    return [];
   }
-  if (error && !missingTable(error.message)) return [];
   const archive = await readArchive(siteId);
-  return archive
-    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+  for (const row of archive) {
+    const previous = merged.get(row.id);
+    if (
+      !previous ||
+      Date.parse(row.updated_at || "") >= Date.parse(previous.updatedAt || "")
+    ) {
+      merged.set(row.id, { payload: row.payload, updatedAt: row.updated_at });
+    }
+  }
+  return [...merged.values()]
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .slice(0, limit)
     .map((row) => row.payload);
 }
@@ -107,20 +124,31 @@ export async function getLojaPedido(
     .eq("id", orderId);
   if (siteId) query = query.eq("site_id", siteId);
   const { data, error } = await query.maybeSingle();
-  if (!error && data) {
-    const payload = asPayload((data as { payload?: unknown }).payload);
-    if (!payload) return null;
-    return {
-      id: String((data as { id?: string }).id || orderId),
-      site_id: String((data as { site_id?: string }).site_id || ""),
-      payload,
-      updated_at: String((data as { updated_at?: string }).updated_at || ""),
-    };
+  const tableRow =
+    !error && data
+      ? (() => {
+          const payload = asPayload((data as { payload?: unknown }).payload);
+          if (!payload) return null;
+          return {
+            id: String((data as { id?: string }).id || orderId),
+            site_id: String((data as { site_id?: string }).site_id || ""),
+            payload,
+            updated_at: String((data as { updated_at?: string }).updated_at || ""),
+          } satisfies LojaPedidoRow;
+        })()
+      : null;
+  if (siteId) {
+    const archived = (await readArchive(siteId)).find((row) => row.id === orderId);
+    if (archived && tableRow) {
+      return Date.parse(archived.updated_at || "") >= Date.parse(tableRow.updated_at || "")
+        ? archived
+        : tableRow;
+    }
+    if (archived) return archived;
   }
+  if (tableRow) return tableRow;
   if (error && !missingTable(error.message)) return null;
-  if (!siteId) return null;
-  const rows = await readArchive(siteId);
-  return rows.find((row) => row.id === orderId) || null;
+  return null;
 }
 
 function assignedDriverId(payload: Record<string, unknown> | undefined): string {
@@ -160,18 +188,27 @@ export async function upsertLojaPedido(input: {
     }
   }
   const supabase = getSupabaseAdmin({ cache: "no-store" });
-  const { error } = await supabase.from("loja_pedidos").upsert(
-    {
-      id: input.id,
-      site_id: input.siteId,
-      payload,
-      created_at: input.createdAt || updatedAt,
-      updated_at: updatedAt,
-    },
-    { onConflict: "id" },
-  );
-  if (!error) return true;
-  if (!missingTable(error.message)) return false;
+  const existingTable = await supabase
+    .from("loja_pedidos")
+    .select("site_id")
+    .eq("id", input.id)
+    .maybeSingle();
+  const foreignDemo =
+    input.id === "DEMO-01" &&
+    existingTable.data &&
+    String((existingTable.data as { site_id?: string }).site_id || "") !== input.siteId;
+  const { error } = foreignDemo
+    ? { error: null }
+    : await supabase.from("loja_pedidos").upsert(
+        {
+          id: input.id,
+          site_id: input.siteId,
+          payload,
+          created_at: input.createdAt || updatedAt,
+          updated_at: updatedAt,
+        },
+        { onConflict: "id" },
+      );
   const rows = await readArchive(input.siteId);
   const next = [
     {
@@ -183,6 +220,8 @@ export async function upsertLojaPedido(input: {
     ...rows.filter((row) => row.id !== input.id),
   ];
   await writeArchive(input.siteId, next);
+  if (!error) return true;
+  if (!missingTable(error.message)) return false;
   return true;
 }
 
@@ -226,11 +265,27 @@ export async function claimLojaPedidoIfUnassigned(input: {
     .select("id");
   if (!claimed.error) {
     if (Array.isArray(claimed.data) && claimed.data.length > 0) {
+      await upsertLojaPedido({
+        id: input.id,
+        siteId: input.siteId,
+        payload,
+        updatedAt,
+      });
       await touchPedidoStatus(input.siteId, input.id, payload, updatedAt);
       return "claimed";
     }
     const again = await getLojaPedido(input.id, input.siteId);
-    return assignedDriverId(again?.payload) === input.driverId ? "claimed" : "taken";
+    if (assignedDriverId(again?.payload) === input.driverId) return "claimed";
+    if (assignedDriverId(again?.payload)) return "taken";
+    const wrote = await upsertLojaPedido({
+      id: input.id,
+      siteId: input.siteId,
+      payload,
+      updatedAt,
+    });
+    if (!wrote) return "taken";
+    const verified = await getLojaPedido(input.id, input.siteId);
+    return assignedDriverId(verified?.payload) === input.driverId ? "claimed" : "taken";
   }
   if (!missingTable(claimed.error.message)) return "taken";
 

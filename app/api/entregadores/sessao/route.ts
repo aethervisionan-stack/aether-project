@@ -61,6 +61,7 @@ export async function GET(request: Request) {
         orders: board.mine,
         mine: board.mine,
         queue: board.queue,
+        disponiveis: board.queue,
         settlement: settlementForDriver(all, partner.driver.id),
       });
     }
@@ -81,6 +82,7 @@ export async function GET(request: Request) {
       orders: board.mine,
       mine: board.mine,
       queue: board.queue,
+      disponiveis: board.queue,
       settlement: settlementForDriver(all, fleet.id),
     });
   } catch (err) {

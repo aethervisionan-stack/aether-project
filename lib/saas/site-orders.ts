@@ -432,9 +432,12 @@ function etapaPublica(fulfillmentStatus?: string, filaStatus?: string): string {
     fs === "uber_dispatched" ||
     fs === "em_entrega" ||
     fs === "em_rota" ||
+    fs === "entrega" ||
+    fs === "saiu_para_entrega" ||
     fs === "retirada" ||
     fs === "ready" ||
-    fila === "em_rota"
+    fila === "em_rota" ||
+    fila === "entrega"
   ) {
     return "saiu";
   }
@@ -468,6 +471,19 @@ export async function updatePersistedPedidoStatus(
     }
     if (patch.fila_status) payload.fila_status = patch.fila_status;
     if (patch.visualizado === true) payload.visualizado = true;
+    const goingOut =
+      patch.fulfillment_status === "out_for_delivery" ||
+      patch.fulfillment_status === "entrega" ||
+      patch.fulfillment_status === "saiu_para_entrega" ||
+      patch.fila_status === "em_rota" ||
+      patch.fila_status === "entrega";
+    if (goingOut) {
+      payload.fulfillment_status = "out_for_delivery";
+      payload.fila_status = "em_rota";
+      payload.status = "entrega";
+      payload.tipo_entrega =
+        String(payload.fulfillment || "") === "pickup" ? "retirada" : "entrega";
+    }
     payload.updatedAt = updatedAt;
     const write = await upsertLojaPedido({
       id: orderId,
@@ -497,8 +513,11 @@ export async function updatePersistedPedidoStatus(
       patch.fulfillment_status === "em_preparo" ||
       patch.fulfillment_status === "preparing" ||
       patch.fulfillment_status === "out_for_delivery" ||
+      patch.fulfillment_status === "entrega" ||
+      patch.fulfillment_status === "saiu_para_entrega" ||
       patch.fila_status === "em_preparo" ||
-      patch.fila_status === "em_rota";
+      patch.fila_status === "em_rota" ||
+      patch.fila_status === "entrega";
     if (accepted) {
       const { routeAcceptedDeliveryOrder } = await import(
         "@/lib/saas/entregadores-parceiros"
@@ -563,7 +582,10 @@ export async function listPersistedPainelOrders(
       const id = String(p.id || "").trim();
       if (!id) continue;
       const paid =
-        p.pagamento_confirmado === true || String(p.status || "") === "paid";
+        p.pagamento_confirmado === true ||
+        String(p.status || "") === "paid" ||
+        String(p.status || "") === "entrega" ||
+        String(p.status || "") === "saiu_para_entrega";
       if (!paid) continue;
       rows.push({
         id,
@@ -664,6 +686,7 @@ export async function createDemoDeliveryOrder(
     status: "paid",
     payMethod: "pix",
     fulfillment: "delivery",
+    tipo_entrega: "entrega",
     delivery_option: "own",
     customerName: "Cliente Demo",
     whatsapp: "",

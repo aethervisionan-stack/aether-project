@@ -32,10 +32,18 @@ export async function GET(request: Request) {
     }
     const orders = await listDriverOrders(loaded.site.id);
     const settlement = settlementFromOrders(orders);
+    const disponiveis = orders.filter((order) =>
+      isOutForDelivery({
+        ...order,
+        status: order.status,
+        tipo_entrega: order.tipo_entrega,
+      }),
+    );
     return NextResponse.json({
       ok: true,
       storeName: loaded.site.nome_empresa,
-      orders: orders.filter(isOutForDelivery),
+      orders: disponiveis,
+      disponiveis,
       settlement: {
         corridasHoje: settlement.corridasHoje,
         taxasHoje: settlement.taxasHoje,

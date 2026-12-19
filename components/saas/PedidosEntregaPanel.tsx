@@ -165,7 +165,7 @@ function isAwaitingPayment(o: OrderRow): boolean {
 }
 
 function laneForOrder(o: OrderRow): BoardLane {
-  const fs = String(o.fulfillment_status || o.fila_status || "").toLowerCase();
+  const fs = String(o.fulfillment_status || o.fila_status || o.status || "").toLowerCase();
   if (
     fs === "delivered" ||
     fs === "concluido" ||
@@ -178,6 +178,8 @@ function laneForOrder(o: OrderRow): BoardLane {
     fs === "out_for_delivery" ||
     fs === "uber_dispatched" ||
     fs === "em_entrega" ||
+    fs === "entrega" ||
+    fs === "saiu_para_entrega" ||
     fs === "retirada" ||
     fs === "ready"
   ) {

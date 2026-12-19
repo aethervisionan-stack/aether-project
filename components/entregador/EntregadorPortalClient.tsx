@@ -133,6 +133,7 @@ export function EntregadorPortalClient({
         orders?: DriverOrder[];
         mine?: DriverOrder[];
         queue?: DriverOrder[];
+        disponiveis?: DriverOrder[];
         settlement?: Settlement;
         online?: boolean;
       };
@@ -144,10 +145,15 @@ export function EntregadorPortalClient({
         return;
       }
       const nextOrders = data.mine || data.orders || [];
-      const nextQueue = data.queue || [];
+      const nextQueue = data.disponiveis || data.queue || [];
       const visible = [...nextOrders, ...nextQueue];
       const fresh = visible.filter((order) => !seenRef.has(order.id));
+      const freshQueue = nextQueue.filter((order) => !seenRef.has(order.id));
       if (seenRef.size > 0 && fresh.length > 0) playDriverAlert();
+      if (nextOrders.length === 0 && freshQueue.length > 0) {
+        setTab("queue");
+        if (seenRef.size === 0) playDriverAlert();
+      }
       for (const order of visible) seenRef.add(order.id);
       setOrders(nextOrders);
       setQueue(nextQueue);
@@ -358,17 +364,21 @@ export function EntregadorPortalClient({
           }`}
         >
           <Icon3D icon={Flame} size="sm" active={tab === "mine"} variant="emerald" />
-          Minhas Entregas
+          Minhas Entregas ({orders.length})
         </button>
         <button
           type="button"
           onClick={() => setTab("queue")}
           className={`group inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-2 text-[13px] font-semibold ${
             tab === "queue" ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
+          } ${
+            queue.length > 0
+              ? "animate-pulse ring-2 ring-emerald-400 bg-emerald-50 text-emerald-950"
+              : ""
           }`}
         >
-          <Icon3D icon={Package} size="sm" active={tab === "queue"} />
-          Disponíveis na Fila
+          <Icon3D icon={Package} size="sm" active={tab === "queue"} variant="emerald" />
+          Disponíveis na Fila ({queue.length})
         </button>
       </div>
 

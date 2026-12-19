@@ -430,13 +430,9 @@ function skippedBy(order: DriverOrder, driverId: string, payload?: Record<string
 }
 
 function isQueueReady(order: DriverOrder): boolean {
-  if (order.fulfillment === "pickup") return false;
+  const tipo = String(order.tipo_entrega || order.fulfillment || "").toLowerCase();
+  if (tipo === "pickup" || tipo === "retirada") return false;
   if (!isReleasedPaidOrder(order) && !isOutForDelivery(order)) return false;
-  if (order.isDemo) {
-    const fs = order.fulfillment_status.toLowerCase();
-    const fila = order.fila_status.toLowerCase();
-    if (fila === "novo" || fs === "novo" || fs === "new") return false;
-  }
   return isOutForDelivery(order) || order.fulfillment_status.toLowerCase() === "ready";
 }
 
@@ -451,7 +447,16 @@ export async function partnerQueueBoard(
   for (const payload of payloads) {
     const order = toDriverOrderSafe(payload);
     if (!order) continue;
-    if (!orderPayloadPaid(payload) && !isOutForDelivery(order)) continue;
+    if (
+      !orderPayloadPaid(payload) &&
+      !isOutForDelivery({
+        ...order,
+        status: String(payload.status || ""),
+        tipo_entrega: String(payload.tipo_entrega || payload.fulfillment || ""),
+      })
+    ) {
+      continue;
+    }
     const assigned = String(order.entregador_id || "").trim();
     if (assigned === driver.id && isReleasedPaidOrder(order)) {
       mine.push(order);
@@ -484,9 +489,11 @@ function toDriverOrderSafe(payload: Record<string, unknown>): DriverOrder | null
     changeFor: Number(payload.changeFor) || 0,
     createdAt: String(payload.createdAt || ""),
     deliveredAt: String(payload.deliveredAt || ""),
-    fulfillment: String(payload.fulfillment || "delivery"),
-    fulfillment_status: String(payload.fulfillment_status || ""),
+    fulfillment: String(payload.fulfillment || payload.tipo_entrega || "delivery"),
+    fulfillment_status: String(payload.fulfillment_status || payload.status || ""),
     fila_status: String(payload.fila_status || ""),
+    status: String(payload.status || ""),
+    tipo_entrega: String(payload.tipo_entrega || payload.fulfillment || "delivery"),
     entregador_id: String(payload.entregador_id || ""),
     isDemo:
       payload.isDemo === true ||
@@ -517,7 +524,9 @@ export async function routeAcceptedDeliveryOrder(
   if (String(payload.fulfillment || "delivery") === "pickup") return;
   const paid =
     payload.pagamento_confirmado === true ||
-    String(payload.status || "").toLowerCase() === "paid";
+    String(payload.status || "").toLowerCase() === "paid" ||
+    String(payload.status || "").toLowerCase() === "entrega" ||
+    String(payload.status || "").toLowerCase() === "saiu_para_entrega";
   if (!paid) return;
 
   if (content.roteamento_modo === "principal") {
@@ -618,6 +627,7 @@ export async function confirmPartnerDelivery(
   const deliveredAt = new Date().toISOString();
   payload.fulfillment_status = "delivered";
   payload.fila_status = "concluido";
+  payload.status = "concluido";
   payload.visualizado = true;
   payload.deliveredAt = deliveredAt;
   payload.updatedAt = deliveredAt;
@@ -889,6 +899,7 @@ export async function confirmStoreSessionDelivery(session: string, orderId: stri
   const deliveredAt = new Date().toISOString();
   payload.fulfillment_status = "delivered";
   payload.fila_status = "concluido";
+  payload.status = "concluido";
   payload.visualizado = true;
   payload.deliveredAt = deliveredAt;
   payload.updatedAt = deliveredAt;
