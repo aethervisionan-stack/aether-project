@@ -31,6 +31,7 @@ import {
   listComissoesRecorrentesEmLiberacao,
   listHistoricoComissoesRecorrentes,
   listSaquesDoAfiliado,
+  loadAfiliadoPixIdentity,
   loadVipResgates,
   sumSubAffiliateBonusCentavos,
   updateAfiliadoPerfil,
@@ -107,6 +108,12 @@ export async function GET(req: Request) {
       });
 
     let afiliado = rawAfiliado;
+    const identity = await loadAfiliadoPixIdentity(afiliado);
+    afiliado = {
+      ...afiliado,
+      pix_titular: identity.titular,
+      pix_documento: identity.documento,
+    };
     const foreignOwned = foreignPartnerResponse(
       req,
       {
@@ -363,8 +370,10 @@ export async function PATCH(request: Request) {
       sobrenome?: string;
       bio_curta?: string;
       cidade_estado?: string;
+      cidade?: string;
       whatsapp?: string;
       avatar_url?: string;
+      foto_url?: string;
       avatar_data_url?: string;
       pix_tipo?: string;
       pix_chave?: string;
@@ -406,7 +415,17 @@ export async function PATCH(request: Request) {
     }
 
     let avatar_url =
-      typeof body.avatar_url === "string" ? body.avatar_url.trim() : undefined;
+      typeof body.avatar_url === "string"
+        ? body.avatar_url.trim()
+        : typeof body.foto_url === "string"
+          ? body.foto_url.trim()
+          : undefined;
+    const cidadeEstado =
+      body.cidade_estado !== undefined
+        ? String(body.cidade_estado || "").trim()
+        : body.cidade !== undefined
+          ? String(body.cidade || "").trim()
+          : undefined;
 
     const dataUrl =
       typeof body.avatar_data_url === "string"
@@ -474,9 +493,7 @@ export async function PATCH(request: Request) {
         ...(body.bio_curta !== undefined
           ? { bio_curta: String(body.bio_curta || "").trim() }
           : {}),
-        ...(body.cidade_estado !== undefined
-          ? { cidade_estado: String(body.cidade_estado || "").trim() }
-          : {}),
+        ...(cidadeEstado !== undefined ? { cidade_estado: cidadeEstado } : {}),
         ...(body.whatsapp !== undefined
           ? { whatsapp: String(body.whatsapp || "").trim() }
           : {}),
@@ -485,31 +502,22 @@ export async function PATCH(request: Request) {
           ? { pix_tipo: pixTipo || "" }
           : {}),
         ...(pixChave !== undefined ? { pix_chave: pixChave } : {}),
+        ...(body.pix_titular !== undefined
+          ? { pix_titular: String(body.pix_titular || "").trim() }
+          : {}),
+        ...(body.pix_documento !== undefined
+          ? { pix_documento: String(body.pix_documento || "").trim() }
+          : {}),
       },
     });
-
-    if (body.pix_titular !== undefined || body.pix_documento !== undefined) {
-      const { updateAfiliadoPix, ensureAfiliadoForUser: ensurePix } =
-        await import("@/lib/saas/afiliados-server");
-      const ensured = await ensurePix({
-        userId: user.id,
-        email: user.email || "",
-      });
-      if (ensured.afiliado.pix_tipo && ensured.afiliado.pix_chave) {
-        await updateAfiliadoPix({
-          userId: user.id,
-          pixTipo: ensured.afiliado.pix_tipo,
-          pixChave: ensured.afiliado.pix_chave,
-          pixTitular: body.pix_titular,
-          pixDocumento: body.pix_documento,
-        });
-      }
-    }
 
     // Best-effort: mirror nome/whatsapp into auth metadata for other surfaces.
     try {
       const supabase = getSupabaseAdmin();
-      const nextMeta: Record<string, unknown> = { ...meta };
+      const fresh = await supabase.auth.admin.getUserById(user.id);
+      const nextMeta: Record<string, unknown> = {
+        ...((fresh.data.user?.user_metadata || meta) as Record<string, unknown>),
+      };
       const full = displayNomeAfiliado(afiliado, metaNome);
       if (full) nextMeta.nome = full;
       if (afiliado.whatsapp) nextMeta.whatsapp = afiliado.whatsapp;

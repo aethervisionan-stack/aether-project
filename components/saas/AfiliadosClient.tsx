@@ -1192,8 +1192,10 @@ export function AfiliadosClient() {
           cidade_estado: perfilCidade,
           pix_tipo: pixTipo || undefined,
           pix_chave: pixChave || undefined,
-          pix_titular: pixTitular || undefined,
-          pix_documento: pixDocumento || undefined,
+          pix_titular: pixTitular,
+          pix_documento: pixDocumento,
+          cidade: perfilCidade,
+          foto_url: perfilAvatarUrl || undefined,
           ...(perfilAvatarDataUrl
             ? { avatar_data_url: perfilAvatarDataUrl }
             : perfilAvatarUrl

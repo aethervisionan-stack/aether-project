@@ -59,6 +59,7 @@ const AFILIADO_SELECT_PERFIL =
   "nome, sobrenome, avatar_url, bio_curta, cidade_estado, whatsapp";
 const AFILIADO_SELECT_REDE = `${AFILIADO_SELECT_BASE}, ${AFILIADO_SELECT_PERFIL}, indicado_por_codigo, indicado_por_user_id, referred_by, ganhos_rede, extrato_rede`;
 const AFILIADO_SELECT_FULL = `${AFILIADO_SELECT_BASE}, ${AFILIADO_SELECT_PERFIL}`;
+const AFILIADO_SELECT_SAFE = `${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}`;
 
 type SiteRow = {
   id: string;
@@ -72,12 +73,12 @@ type SiteRow = {
 function isMissingRelation(err: { message?: string; code?: string } | null) {
   if (!err) return false;
   const msg = String(err.message || "").toLowerCase();
+  if (msg.includes("column") && msg.includes("does not exist")) return false;
   return (
     err.code === "42P01" ||
     err.code === "PGRST205" ||
-    msg.includes("does not exist") ||
     msg.includes("could not find the table") ||
-    msg.includes("schema cache")
+    (msg.includes("relation") && msg.includes("does not exist"))
   );
 }
 
@@ -207,11 +208,17 @@ async function selectAfiliadoByUserId(userId: string) {
     return withPerfil;
   }
   if (withRede.error && isPixIdentityColumnMissing(withRede.error)) {
-    return supabase
+    const withoutPix = await supabase
       .from("afiliados")
       .select(
         `${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}, indicado_por_codigo, indicado_por_user_id, referred_by, ganhos_rede, extrato_rede`,
       )
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!withoutPix.error) return withoutPix;
+    return supabase
+      .from("afiliados")
+      .select(`${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}`)
       .eq("user_id", userId)
       .maybeSingle();
   }
@@ -259,11 +266,17 @@ async function selectAfiliadoByCodigo(codigo: string) {
     return withPerfil;
   }
   if (withRede.error && isPixIdentityColumnMissing(withRede.error)) {
-    return supabase
+    const withoutPix = await supabase
       .from("afiliados")
       .select(
         `${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}, indicado_por_codigo, indicado_por_user_id, referred_by, ganhos_rede, extrato_rede`,
       )
+      .eq("codigo", ref)
+      .maybeSingle();
+    if (!withoutPix.error) return withoutPix;
+    return supabase
+      .from("afiliados")
+      .select(`${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}`)
       .eq("codigo", ref)
       .maybeSingle();
   }
@@ -591,10 +604,17 @@ export async function ensureAfiliadoForUser(opts: {
       const res = await supabase
         .from("afiliados")
         .insert(insertPayload)
-        .select(AFILIADO_SELECT_REDE)
+        .select(AFILIADO_SELECT_SAFE)
         .single();
       created = (res.data as Record<string, unknown> | null) || null;
       insertErr = res.error;
+      if (insertErr) {
+        const existing = await selectAfiliadoByUserId(opts.userId);
+        if (existing.data) {
+          created = existing.data as Record<string, unknown>;
+          insertErr = null;
+        }
+      }
     }
 
     if (insertErr && isMissingColumn(insertErr, "referred_by") && indicador) {
@@ -603,7 +623,7 @@ export async function ensureAfiliadoForUser(opts: {
       const res = await supabase
         .from("afiliados")
         .insert(withoutReferred)
-        .select(AFILIADO_SELECT_REDE)
+        .select(AFILIADO_SELECT_SAFE)
         .single();
       created = (res.data as Record<string, unknown> | null) || null;
       insertErr = res.error;
@@ -626,10 +646,17 @@ export async function ensureAfiliadoForUser(opts: {
       const res = await supabase
         .from("afiliados")
         .insert(basePayload)
-        .select(AFILIADO_SELECT_BASE)
+        .select(AFILIADO_SELECT_SAFE)
         .single();
       created = (res.data as Record<string, unknown> | null) || null;
       insertErr = res.error;
+      if (insertErr) {
+        const existing = await selectAfiliadoByUserId(opts.userId);
+        if (existing.data) {
+          created = existing.data as Record<string, unknown>;
+          insertErr = null;
+        }
+      }
     }
 
     if (!insertErr && created) {
@@ -760,9 +787,7 @@ export async function updateAfiliadoPix(opts: {
 
   if (error || !data) {
     if (isMissingRelation(error)) {
-      throw new Error(
-        "Aplique a migration supabase/migrations/20260322_afiliados.sql para salvar a chave Pix.",
-      );
+      throw new Error("Não foi possível salvar a chave Pix agora.");
     }
     throw new Error(error?.message || "Falha ao salvar chave Pix.");
   }
@@ -785,6 +810,8 @@ export type AfiliadoPerfilUpdate = {
   whatsapp?: string;
   pix_tipo?: PixTipo | "";
   pix_chave?: string;
+  pix_titular?: string;
+  pix_documento?: string;
 };
 
 export async function updateAfiliadoPerfil(opts: {
@@ -821,46 +848,58 @@ export async function updateAfiliadoPerfil(opts: {
   if (patch.pix_chave !== undefined) {
     update.pix_chave = String(patch.pix_chave || "").trim().slice(0, 200);
   }
-
-  const { data, error } = await supabase
-    .from("afiliados")
-    .update(update)
-    .eq("user_id", opts.userId)
-    .select(AFILIADO_SELECT_REDE)
-    .single();
-
-  if (error || !data) {
-    if (isMissingRelation(error)) {
-      throw new Error(
-        "Aplique supabase/migrations/20260322_afiliados.sql e 20260328_afiliado_perfil.sql.",
-      );
-    }
-    if (
-      isMissingColumn(error, "nome") ||
-      isMissingColumn(error, "sobrenome") ||
-      isMissingColumn(error, "avatar_url") ||
-      isMissingColumn(error, "whatsapp") ||
-      isMissingColumn(error, "cidade_estado") ||
-      isMissingColumn(error, "bio_curta")
-    ) {
-      throw new Error(
-        "Aplique supabase/migrations/20260328_afiliado_perfil.sql para salvar o perfil.",
-      );
-    }
-    // Retry without perfil columns if rede select fails, then base.
-    const retry = await supabase
-      .from("afiliados")
-      .update(update)
-      .eq("user_id", opts.userId)
-      .select(AFILIADO_SELECT_FULL)
-      .single();
-    if (!retry.error && retry.data) {
-      return mapAfiliadoRow(retry.data as Record<string, unknown>);
-    }
-    throw new Error(error?.message || "Falha ao salvar perfil.");
+  if (patch.pix_titular !== undefined) {
+    update.pix_titular = String(patch.pix_titular || "").trim().slice(0, 120);
+  }
+  if (patch.pix_documento !== undefined) {
+    update.pix_documento = String(patch.pix_documento || "")
+      .replace(/\D+/g, "")
+      .slice(0, 14);
   }
 
-  return mapAfiliadoRow(data as Record<string, unknown>);
+  const selects = [
+    AFILIADO_SELECT_REDE,
+    AFILIADO_SELECT_FULL,
+    `${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}`,
+    AFILIADO_SELECT_BASE_LEGACY,
+  ];
+
+  let lastError: { message?: string; code?: string } | null = null;
+  for (const select of selects) {
+    const attemptUpdate = { ...update };
+    if (!select.includes("pix_titular")) {
+      delete attemptUpdate.pix_titular;
+      delete attemptUpdate.pix_documento;
+    }
+    const { data, error } = await supabase
+      .from("afiliados")
+      .update(attemptUpdate)
+      .eq("user_id", opts.userId)
+      .select(select)
+      .single();
+    if (!error && data) {
+      const mapped = mapAfiliadoRow(data as unknown as Record<string, unknown>);
+      if (patch.pix_titular !== undefined || patch.pix_documento !== undefined) {
+        await writePixIdentityMeta(
+          opts.userId,
+          String(patch.pix_titular || mapped.pix_titular || mapped.nome || "").trim(),
+          String(patch.pix_documento || mapped.pix_documento || "").replace(/\D+/g, ""),
+        );
+      }
+      const identity = await loadAfiliadoPixIdentity(mapped);
+      return {
+        ...mapped,
+        pix_titular: identity.titular,
+        pix_documento: identity.documento,
+      };
+    }
+    lastError = error;
+    if (isMissingRelation(error)) {
+      throw new Error("Não foi possível salvar o perfil agora.");
+    }
+  }
+
+  throw new Error(lastError?.message || "Falha ao salvar perfil.");
 }
 
 export type ChatPerfilEnrichment = {
