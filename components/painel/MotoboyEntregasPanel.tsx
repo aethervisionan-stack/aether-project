@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatBRL } from "@/lib/saas/commerce";
 import { waLink } from "@/components/saas/layouts/shared";
 
@@ -51,6 +51,16 @@ export function MotoboyEntregasPanel({
   const [novoPix, setNovoPix] = useState("");
   const [savingDriver, setSavingDriver] = useState(false);
   const savingRef = useState({ current: false })[0];
+  const acertoDrivers = useMemo(
+    () =>
+      [...drivers].sort((left, right) => {
+        const byRuns =
+          (Number(right.corridasHoje) || 0) - (Number(left.corridasHoje) || 0);
+        if (byRuns !== 0) return byRuns;
+        return left.nome.localeCompare(right.nome, "pt-BR");
+      }),
+    [drivers],
+  );
 
   const inviteLink = slug
     ? `https://mynewstore.com.br/entregador?loja=${encodeURIComponent(slug)}`
@@ -700,6 +710,93 @@ export function MotoboyEntregasPanel({
               {emRota}
             </p>
           </div>
+        </div>
+
+        <div className="mt-5">
+          <h3 className="text-[14px] font-semibold tracking-tight text-zinc-950">
+            📊 Produtividade & Acerto Individual por Motoboy
+          </h3>
+          <p className="mt-1 text-[13px] font-medium text-zinc-700">
+            Todos os motoboys vinculados, com as entregas concluídas hoje e o valor a pagar de cada um.
+          </p>
+          {acertoDrivers.length === 0 ? (
+            <p className="mt-3 text-[13px] font-medium text-zinc-600">
+              Nenhum motoboy vinculado ainda.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {acertoDrivers.map((driver) => {
+                const corridasHoje = Number(driver.corridasHoje) || 0;
+                const valorReceberHoje = Number(driver.taxasHoje) || 0;
+                return (
+                  <li
+                    key={`acerto-${driver.id}`}
+                    className="rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-3"
+                  >
+                    <div className="flex flex-col gap-2 min-[520px]:flex-row min-[520px]:items-start min-[520px]:justify-between">
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-zinc-950">
+                          {driver.nome}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex min-h-8 items-center rounded-full px-2.5 text-[12px] font-semibold ${
+                              driver.online
+                                ? "bg-emerald-50 text-emerald-800"
+                                : "bg-zinc-200 text-zinc-700"
+                            }`}
+                          >
+                            {driver.online ? "🟢 Online" : "⚪ Offline"}
+                          </span>
+                          <span className="text-[13px] font-semibold text-zinc-800">
+                            PIN {driver.pin || "----"}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="min-[520px]:text-right">
+                        <p className="text-[15px] font-semibold tabular-nums text-zinc-950">
+                          {corridasHoje} entrega(s) hoje
+                        </p>
+                        <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-zinc-950">
+                          {formatBRL(valorReceberHoje)} a pagar
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-col gap-2 min-[420px]:flex-row min-[420px]:flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => void copyPix(driver)}
+                        className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950 min-[420px]:w-auto"
+                      >
+                        {pixCopiedId === driver.id
+                          ? "Chave Pix copiada!"
+                          : "💸 Copiar Chave Pix"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          busyKey === `acerto-${driver.id}` || valorReceberHoje <= 0
+                        }
+                        onClick={() =>
+                          void mutateDrivers(
+                            { action: "acerto", driverId: driver.id },
+                            `acerto-${driver.id}`,
+                          )
+                        }
+                        className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-zinc-950 px-3 text-[13px] font-semibold text-white disabled:opacity-40 min-[420px]:w-auto"
+                      >
+                        {busyKey === `acerto-${driver.id}`
+                          ? "Salvando..."
+                          : valorReceberHoje <= 0
+                            ? "✅ Acerto em dia"
+                            : "✅ Zerar / Marcar Acerto Pago"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       </section>
     </div>
