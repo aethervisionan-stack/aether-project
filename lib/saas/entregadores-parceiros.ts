@@ -1,0 +1,445 @@
+import { randomBytes, randomUUID } from "crypto";
+import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import {
+  isDeliveredToday,
+  isOutForDelivery,
+  listPartnerVisibleOrders,
+  loadDriverSite,
+  startOfSaoPauloDay,
+  type DriverOrder,
+} from "@/lib/saas/entregador-portal";
+import {
+  sanitizeDomainSlug,
+  storefrontSlugFromDominio,
+} from "@/lib/saas/domain";
+import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
+
+export type PartnerDriver = ConteudoSite["entregadores_parceiros"][number];
+
+export function digitsPhone(raw: unknown): string {
+  return String(raw || "").replace(/\D+/g, "").slice(0, 15);
+}
+
+export function partnerPin(raw: unknown): string {
+  return String(raw || "").replace(/\D+/g, "").slice(0, 6);
+}
+
+export function publicPartner(driver: PartnerDriver) {
+  return {
+    id: driver.id,
+    nome: driver.nome,
+    whatsapp: driver.whatsapp,
+    pix: driver.pix,
+    status: driver.status,
+    online: driver.online,
+    createdAt: driver.createdAt,
+  };
+}
+
+async function readSiteContent(siteId: string): Promise<ConteudoSite | null> {
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  const { data, error } = await supabase
+    .from("sites")
+    .select("conteudo_json, cidade, estilo")
+    .eq("id", siteId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return withContentDefaults(data.conteudo_json as Partial<ConteudoSite>, {
+    cidade: String(data.cidade || ""),
+    estilo: data.estilo,
+  });
+}
+
+async function writeSiteContent(siteId: string, content: ConteudoSite): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase
+    .from("sites")
+    .update({ conteudo_json: content })
+    .eq("id", siteId);
+  if (error) throw error;
+  await mirrorPartnersTable(siteId, content.entregadores_parceiros);
+}
+
+async function mirrorPartnersTable(siteId: string, drivers: PartnerDriver[]) {
+  try {
+    const supabase = getSupabaseAdmin();
+    for (const driver of drivers) {
+      await supabase.from("entregadores_parceiros").upsert(
+        {
+          id: driver.id,
+          site_id: siteId,
+          nome: driver.nome,
+          whatsapp: driver.whatsapp,
+          pin: driver.pin,
+          pix: driver.pix,
+          status: driver.status,
+          online: driver.online,
+          session_token: driver.session_token,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" },
+      );
+    }
+  } catch {
+    /* a loja continua no JSONB se a tabela ainda não existir */
+  }
+}
+
+export async function registerPartnerDriver(input: {
+  slug: string;
+  nome: string;
+  whatsapp: string;
+  pin: string;
+  pix: string;
+}): Promise<{ status: PartnerDriver["status"]; storeName: string }> {
+  const loaded = await loadDriverSite(input.slug);
+  if (!loaded) throw new Error("Loja não encontrada.");
+  const nome = input.nome.trim().slice(0, 80);
+  const whatsapp = digitsPhone(input.whatsapp);
+  const pin = partnerPin(input.pin);
+  const pix = input.pix.trim().slice(0, 80);
+  if (nome.length < 3) throw new Error("Informe o nome completo.");
+  if (whatsapp.length < 10) throw new Error("Informe um WhatsApp válido.");
+  if (pin.length < 4) throw new Error("O PIN precisa ter de 4 a 6 dígitos.");
+  if (!pix) throw new Error("Informe a chave Pix para receber os acertos.");
+
+  const content = await readSiteContent(loaded.site.id);
+  if (!content) throw new Error("Loja não encontrada.");
+  const existing = content.entregadores_parceiros.find(
+    (row) => row.whatsapp === whatsapp,
+  );
+  if (existing) {
+    throw new Error("Esse WhatsApp já pediu vínculo nesta loja. Entre com o PIN.");
+  }
+  const driver: PartnerDriver = {
+    id: randomUUID(),
+    nome,
+    whatsapp,
+    pin,
+    pix,
+    status: "pendente",
+    online: false,
+    session_token: "",
+    createdAt: new Date().toISOString(),
+  };
+  await writeSiteContent(loaded.site.id, {
+    ...content,
+    entregadores_parceiros: [...content.entregadores_parceiros, driver],
+  });
+  return { status: driver.status, storeName: loaded.site.nome_empresa };
+}
+
+export async function loginPartnerDriver(input: {
+  slug: string;
+  whatsapp: string;
+  pin: string;
+}): Promise<{
+  session: string;
+  slug: string;
+  storeName: string;
+  driver: ReturnType<typeof publicPartner>;
+}> {
+  const loaded = await loadDriverSite(input.slug);
+  if (!loaded) throw new Error("Loja não encontrada.");
+  const whatsapp = digitsPhone(input.whatsapp);
+  const pin = partnerPin(input.pin);
+  const content = await readSiteContent(loaded.site.id);
+  if (!content) throw new Error("Loja não encontrada.");
+  const driver = content.entregadores_parceiros.find(
+    (row) => row.whatsapp === whatsapp && row.pin === pin,
+  );
+  if (!driver) throw new Error("WhatsApp ou PIN inválido.");
+  if (driver.status === "pendente") {
+    throw new Error("Seu cadastro ainda aguarda aprovação do lojista.");
+  }
+  if (driver.status !== "aprovado") {
+    throw new Error("Seu vínculo com esta loja está pausado.");
+  }
+  const session = `${loaded.site.id}.${randomBytes(16).toString("hex")}`;
+  const nextDrivers = content.entregadores_parceiros.map((row) =>
+    row.id === driver.id ? { ...row, session_token: session, online: true } : row,
+  );
+  await writeSiteContent(loaded.site.id, {
+    ...content,
+    entregadores_parceiros: nextDrivers,
+  });
+  return {
+    session,
+    slug:
+      storefrontSlugFromDominio(String(loaded.site.dominio || "")) ||
+      sanitizeDomainSlug(String(loaded.site.slug || "")) ||
+      input.slug,
+    storeName: loaded.site.nome_empresa,
+    driver: publicPartner({ ...driver, online: true, session_token: session }),
+  };
+}
+
+export async function partnerFromSession(session: string): Promise<{
+  siteId: string;
+  slug: string;
+  storeName: string;
+  content: ConteudoSite;
+  driver: PartnerDriver;
+} | null> {
+  const token = String(session || "").trim();
+  const split = token.indexOf(".");
+  if (split < 1) return null;
+  const siteId = token.slice(0, split);
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  const { data, error } = await supabase
+    .from("sites")
+    .select("id, dominio, nome_empresa, cidade, estilo, conteudo_json")
+    .eq("id", siteId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const content = withContentDefaults(data.conteudo_json as Partial<ConteudoSite>, {
+    cidade: String(data.cidade || ""),
+    estilo: data.estilo,
+  });
+  const driver = content.entregadores_parceiros.find(
+    (item) => item.session_token && item.session_token === token,
+  );
+  if (!driver) return null;
+  const slug =
+    storefrontSlugFromDominio(String(data.dominio || "")) ||
+    sanitizeDomainSlug(String(data.nome_empresa || ""));
+  return {
+    siteId: String(data.id),
+    slug,
+    storeName: String(data.nome_empresa || "Loja"),
+    content,
+    driver,
+  };
+}
+
+export function driverCanReceive(
+  content: ConteudoSite,
+  driver: PartnerDriver,
+): boolean {
+  if (driver.status !== "aprovado" || !driver.online) return false;
+  if (!content.roteamento_automatico) return true;
+  if (content.roteamento_modo === "principal") {
+    return content.motoboy_principal_id === driver.id;
+  }
+  return true;
+}
+
+export function isReleasedPaidOrder(order: DriverOrder): boolean {
+  if (order.fulfillment === "pickup") return false;
+  const fs = order.fulfillment_status.toLowerCase();
+  const fila = order.fila_status.toLowerCase();
+  if (
+    fs === "delivered" ||
+    fs === "concluido" ||
+    fs === "done" ||
+    fila === "concluido" ||
+    fila === "aguardando_pagamento" ||
+    fs === "aguardando_pagamento"
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function assignedTo(order: DriverOrder, driverId: string): boolean {
+  const assigned = String(order.entregador_id || "").trim();
+  return !assigned || assigned === driverId;
+}
+
+export async function ordersForPartner(
+  siteId: string,
+  content: ConteudoSite,
+  driver: PartnerDriver,
+): Promise<DriverOrder[]> {
+  const orders = await listPartnerVisibleOrders(siteId);
+  if (driver.status !== "aprovado") return [];
+  if (!driver.online) {
+    return orders.filter(
+      (order) => isOutForDelivery(order) && order.entregador_id === driver.id,
+    );
+  }
+  if (!driverCanReceive(content, driver)) return [];
+  const open = orders.filter(
+    (order) =>
+      (isReleasedPaidOrder(order) || isOutForDelivery(order)) &&
+      assignedTo(order, driver.id),
+  );
+  if (!content.roteamento_automatico) {
+    return open.filter(isOutForDelivery);
+  }
+  if (content.roteamento_modo === "principal") {
+    await assignOrdersToDriver(
+      siteId,
+      open.filter((order) => !order.entregador_id).map((order) => order.id),
+      driver.id,
+    );
+    return open.map((order) =>
+      order.entregador_id ? order : { ...order, entregador_id: driver.id },
+    );
+  }
+  return open;
+}
+
+async function assignOrdersToDriver(
+  siteId: string,
+  orderIds: string[],
+  driverId: string,
+) {
+  if (orderIds.length === 0) return;
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  for (const orderId of orderIds.slice(0, 40)) {
+    const { data } = await supabase
+      .from("loja_pedidos")
+      .select("payload")
+      .eq("id", orderId)
+      .eq("site_id", siteId)
+      .maybeSingle();
+    const raw = (data as { payload?: unknown } | null)?.payload;
+    if (!raw || typeof raw !== "object") continue;
+    const payload = { ...(raw as Record<string, unknown>) };
+    if (String(payload.entregador_id || "").trim()) continue;
+    payload.entregador_id = driverId;
+    payload.updatedAt = new Date().toISOString();
+    await supabase
+      .from("loja_pedidos")
+      .update({ payload, updated_at: payload.updatedAt })
+      .eq("id", orderId)
+      .eq("site_id", siteId);
+  }
+}
+
+export function settlementForDriver(orders: DriverOrder[], driverId: string) {
+  const start = startOfSaoPauloDay();
+  const done = orders.filter((order) => {
+    const assigned = String(
+      (order as DriverOrder & { entregador_id?: string }).entregador_id || "",
+    );
+    return assigned === driverId && isDeliveredToday(order, start);
+  });
+  const taxas = done.reduce((sum, order) => sum + (Number(order.fee) || 0), 0);
+  return {
+    corridasHoje: done.length,
+    taxasHoje: Number(taxas.toFixed(2)),
+  };
+}
+
+export async function setPartnerOnline(
+  session: string,
+  online: boolean,
+): Promise<PartnerDriver | null> {
+  const found = await partnerFromSession(session);
+  if (!found || found.driver.status !== "aprovado") return null;
+  const nextDrivers = found.content.entregadores_parceiros.map((row) =>
+    row.id === found.driver.id ? { ...row, online } : row,
+  );
+  await writeSiteContent(found.siteId, {
+    ...found.content,
+    entregadores_parceiros: nextDrivers,
+  });
+  return { ...found.driver, online };
+}
+
+export async function confirmPartnerDelivery(
+  session: string,
+  orderId: string,
+): Promise<DriverOrder | null> {
+  const found = await partnerFromSession(session);
+  if (!found || found.driver.status !== "aprovado") return null;
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  const { data, error } = await supabase
+    .from("loja_pedidos")
+    .select("payload, site_id")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (error || !data) return null;
+  if (String((data as { site_id?: string }).site_id || "") !== found.siteId) {
+    return null;
+  }
+  const raw = (data as { payload?: unknown }).payload;
+  if (!raw || typeof raw !== "object") return null;
+  const visible = await ordersForPartner(found.siteId, found.content, found.driver);
+  if (!visible.some((order) => order.id === orderId)) return null;
+  const payload = { ...(raw as Record<string, unknown>) };
+  const deliveredAt = new Date().toISOString();
+  payload.fulfillment_status = "delivered";
+  payload.fila_status = "concluido";
+  payload.visualizado = true;
+  payload.deliveredAt = deliveredAt;
+  payload.updatedAt = deliveredAt;
+  payload.entregador_id = found.driver.id;
+  const write = await supabase
+    .from("loja_pedidos")
+    .update({ payload, updated_at: deliveredAt })
+    .eq("id", orderId)
+    .eq("site_id", found.siteId);
+  if (write.error) return null;
+  await supabase.from("loja_pedido_status").upsert(
+    {
+      id: orderId,
+      site_id: found.siteId,
+      etapa: "entregue",
+      fulfillment: "delivery",
+      updated_at: deliveredAt,
+    },
+    { onConflict: "id" },
+  );
+  const orders = await listPartnerVisibleOrders(found.siteId);
+  return orders.find((order) => order.id === orderId) || null;
+}
+
+export async function updatePartnerLink(
+  siteId: string,
+  driverId: string,
+  status: "aprovado" | "pausado",
+): Promise<ConteudoSite | null> {
+  const content = await readSiteContent(siteId);
+  if (!content) return null;
+  const next: ConteudoSite = {
+    ...content,
+    entregadores_parceiros: content.entregadores_parceiros.map((row) =>
+      row.id === driverId
+        ? {
+            ...row,
+            status,
+            online: status === "aprovado" ? row.online : false,
+            session_token: status === "aprovado" ? row.session_token : "",
+          }
+        : row,
+    ),
+  };
+  await writeSiteContent(siteId, next);
+  return next;
+}
+
+export async function saveRouting(
+  siteId: string,
+  input: {
+    roteamento_automatico: boolean;
+    roteamento_modo: "todos_online" | "principal";
+    motoboy_principal_id: string;
+  },
+): Promise<ConteudoSite | null> {
+  const content = await readSiteContent(siteId);
+  if (!content) return null;
+  const next: ConteudoSite = {
+    ...content,
+    roteamento_automatico: input.roteamento_automatico,
+    roteamento_modo: input.roteamento_modo,
+    motoboy_principal_id: input.motoboy_principal_id,
+  };
+  await writeSiteContent(siteId, next);
+  return next;
+}
+
+export async function merchantPartnerBoard(siteId: string) {
+  const content = await readSiteContent(siteId);
+  if (!content) return null;
+  const orders = await listPartnerVisibleOrders(siteId);
+  return {
+    content,
+    drivers: content.entregadores_parceiros.map((driver) => ({
+      ...publicPartner(driver),
+      ...settlementForDriver(orders, driver.id),
+    })),
+  };
+}

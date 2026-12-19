@@ -18,6 +18,7 @@ export type DriverOrder = {
   fulfillment: string;
   fulfillment_status: string;
   fila_status: string;
+  entregador_id: string;
 };
 
 export function newDriverToken(): string {
@@ -105,19 +106,31 @@ export function startOfSaoPauloDay(now = new Date()): number {
   return Date.parse(`${year}-${month}-${day}T00:00:00-03:00`);
 }
 
-function paidOnline(payload: Record<string, unknown>): boolean {
-  const method = String(payload.payMethod || "").toLowerCase();
-  const paid =
-    payload.pagamento_confirmado === true || String(payload.status || "") === "paid";
-  return paid && (method === "pix" || method === "card");
+export function orderPayloadPaid(payload: Record<string, unknown>): boolean {
+  const status = String(payload.status || "").toLowerCase();
+  return (
+    payload.pagamento_confirmado === true ||
+    status === "paid" ||
+    status === "pago" ||
+    status === "pix_pago" ||
+    status === "cartao_pago" ||
+    Boolean(String(payload.paidAt || "").trim())
+  );
 }
 
-function toDriverOrder(payload: Record<string, unknown>): DriverOrder | null {
+function paidOnline(payload: Record<string, unknown>): boolean {
+  const method = String(payload.payMethod || "").toLowerCase();
+  return orderPayloadPaid(payload) && (method === "pix" || method === "card");
+}
+
+function toDriverOrder(
+  payload: Record<string, unknown>,
+  requirePaid = true,
+): DriverOrder | null {
   const id = String(payload.id || "").trim();
   if (!id) return null;
-  const paid =
-    payload.pagamento_confirmado === true || String(payload.status || "") === "paid";
-  if (!paid) return null;
+  const paid = orderPayloadPaid(payload);
+  if (requirePaid && !paid) return null;
   return {
     id,
     customerName: String(payload.customerName || "Cliente"),
@@ -133,6 +146,7 @@ function toDriverOrder(payload: Record<string, unknown>): DriverOrder | null {
     fulfillment: String(payload.fulfillment || "delivery"),
     fulfillment_status: String(payload.fulfillment_status || ""),
     fila_status: String(payload.fila_status || ""),
+    entregador_id: String(payload.entregador_id || ""),
   };
 }
 
@@ -166,6 +180,27 @@ export async function listDriverOrders(siteId: string): Promise<DriverOrder[]> {
     if (!payload || typeof payload !== "object") continue;
     const order = toDriverOrder(payload as Record<string, unknown>);
     if (order) rows.push(order);
+  }
+  return rows;
+}
+
+export async function listPartnerVisibleOrders(siteId: string): Promise<DriverOrder[]> {
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  const { data, error } = await supabase
+    .from("loja_pedidos")
+    .select("payload")
+    .eq("site_id", siteId)
+    .order("updated_at", { ascending: false })
+    .limit(200);
+  if (error || !Array.isArray(data)) return [];
+  const rows: DriverOrder[] = [];
+  for (const row of data) {
+    const payload = (row as { payload?: unknown }).payload;
+    if (!payload || typeof payload !== "object") continue;
+    const record = payload as Record<string, unknown>;
+    const order = toDriverOrder(record, false);
+    if (!order) continue;
+    if (orderPayloadPaid(record) || isOutForDelivery(order)) rows.push(order);
   }
   return rows;
 }

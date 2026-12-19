@@ -5,6 +5,26 @@ import { formatBRL } from "@/lib/saas/commerce";
 import { mapsSearchUrl, wazeSearchUrl } from "@/lib/saas/delivery-ops";
 import { waLink } from "@/components/saas/layouts/shared";
 
+function playDriverAlert() {
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.value = 0.08;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.25);
+  } catch {
+    /* o celular pode bloquear o som até o primeiro toque */
+  }
+}
+
 type DriverOrder = {
   id: string;
   customerName: string;
@@ -41,9 +61,43 @@ export function EntregadorPortalClient({
   });
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [session, setSession] = useState("");
+  const [online, setOnline] = useState(false);
+  const seenRef = useState(() => new Set<string>())[0];
 
   const load = useCallback(
-    async (nextPin = pin, nextToken = token) => {
+    async (nextPin = pin, nextToken = token, nextSession = session) => {
+      if (nextSession) {
+        const res = await fetch(
+          `/api/entregadores/sessao?session=${encodeURIComponent(nextSession)}`,
+          { cache: "no-store" },
+        );
+        const data = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          slug?: string;
+          orders?: DriverOrder[];
+          settlement?: Settlement;
+          online?: boolean;
+        };
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Não foi possível abrir as entregas.");
+        }
+        if (data.slug && data.slug !== slug) {
+          window.location.replace(`/entregador/${encodeURIComponent(data.slug)}`);
+          return;
+        }
+        const nextOrders = data.orders || [];
+        const fresh = nextOrders.filter((order) => !seenRef.has(order.id));
+        if (seenRef.size > 0 && fresh.length > 0) playDriverAlert();
+        for (const order of nextOrders) seenRef.add(order.id);
+        setOrders(nextOrders);
+        setSettlement(data.settlement || { corridasHoje: 0, taxasHoje: 0 });
+        setOnline(data.online === true);
+        setUnlocked(true);
+        setError(null);
+        return;
+      }
       const params = new URLSearchParams({ slug });
       if (nextToken) params.set("token", nextToken);
       if (nextPin) params.set("pin", nextPin);
@@ -72,11 +126,20 @@ export function EntregadorPortalClient({
         /* o acesso vale só nesta visita */
       }
     },
-    [pin, slug, storageKey, token],
+    [pin, seenRef, session, slug, storageKey, token],
   );
 
   useEffect(() => {
     try {
+      const savedSession = window.localStorage.getItem("myn-entregador-sessao") || "";
+      if (savedSession) {
+        setSession(savedSession);
+        void load("", "", savedSession).catch((err) => {
+          setUnlocked(false);
+          setError(err instanceof Error ? err.message : "Sessão expirada.");
+        });
+        return;
+      }
       const saved = window.sessionStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved) as { pin?: string; token?: string };
@@ -105,18 +168,22 @@ export function EntregadorPortalClient({
     if (!unlocked) return;
     const timer = window.setInterval(() => {
       void load().catch(() => undefined);
-    }, 15000);
+    }, session ? 5000 : 15000);
     return () => window.clearInterval(timer);
-  }, [load, unlocked]);
+  }, [load, session, unlocked]);
 
   async function confirm(orderId: string) {
     setBusyId(orderId);
     setError(null);
     try {
-      const res = await fetch("/api/entregador", {
+      const res = await fetch(session ? "/api/entregadores/sessao" : "/api/entregador", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, pin, token, orderId }),
+        body: JSON.stringify(
+          session
+            ? { session, action: "confirmar", orderId }
+            : { slug, pin, token, orderId },
+        ),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -179,6 +246,27 @@ export function EntregadorPortalClient({
           Entregas de agora
         </p>
         <h1 className="mt-1 text-[1.35rem] font-semibold leading-tight">{storeName}</h1>
+        {session ? (
+          <button
+            type="button"
+            onClick={() => {
+              const next = !online;
+              setOnline(next);
+              void fetch("/api/entregadores/sessao", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ session, action: "online", online: next }),
+              }).then(() => load());
+            }}
+            className={`mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-2xl px-3 text-[14px] font-semibold ${
+              online ? "bg-emerald-500 text-white" : "bg-zinc-800 text-white"
+            }`}
+          >
+            {online
+              ? "🟢 Estou Online (Disponível para Entregas)"
+              : "⚪ Estou Offline"}
+          </button>
+        ) : null}
         <p className="mt-2 text-[14px] font-semibold text-emerald-300">
           Hoje: {settlement.corridasHoje} corrida
           {settlement.corridasHoje === 1 ? "" : "s"} · {formatBRL(settlement.taxasHoje)} em taxas

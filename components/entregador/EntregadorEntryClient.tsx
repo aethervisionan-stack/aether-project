@@ -4,42 +4,82 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
 
-export function EntregadorEntryClient() {
+export function EntregadorEntryClient({ initialLoja }: { initialLoja: string }) {
   const router = useRouter();
-  const [slug, setSlug] = useState("");
+  const [tab, setTab] = useState<"entrar" | "cadastro">(
+    initialLoja ? "cadastro" : "entrar",
+  );
+  const [slug, setSlug] = useState(initialLoja);
+  const [nome, setNome] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
   const [pin, setPin] = useState("");
+  const [pix, setPix] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
 
   async function enter() {
     const store = sanitizeDomainSlug(slug);
-    const code = pin.replace(/\D+/g, "").slice(0, 4);
-    if (!store || code.length !== 4) {
-      setError("Informe o código da loja e o PIN de 4 dígitos.");
+    const code = pin.replace(/\D+/g, "").slice(0, 6);
+    if (!store || whatsapp.replace(/\D+/g, "").length < 10 || code.length < 4) {
+      setError("Informe a loja, o WhatsApp e o PIN.");
       return;
     }
     setBusy(true);
     setError(null);
+    setOk(null);
     try {
-      const params = new URLSearchParams({ slug: store, pin: code });
-      const res = await fetch(`/api/entregador?${params.toString()}`, {
-        cache: "no-store",
+      const res = await fetch("/api/entregadores/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: store, whatsapp, pin: code }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Loja ou PIN inválido.");
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        session?: string;
+        slug?: string;
+      };
+      if (!res.ok || !data.ok || !data.session) {
+        throw new Error(data.error || "Não foi possível entrar.");
       }
-      try {
-        window.sessionStorage.setItem(
-          `myn-entregador:${store}`,
-          JSON.stringify({ pin: code, token: "" }),
-        );
-      } catch {
-        /* o portal pede o PIN de novo se o navegador bloquear */
-      }
-      router.push(`/entregador/${store}`);
+      window.localStorage.setItem("myn-entregador-sessao", data.session);
+      router.push(`/entregador/${data.slug || store}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível entrar.");
+      setError(err instanceof Error ? err.message : "Falha ao entrar.");
+      setBusy(false);
+    }
+  }
+
+  async function register() {
+    const store = sanitizeDomainSlug(slug);
+    const code = pin.replace(/\D+/g, "").slice(0, 6);
+    setBusy(true);
+    setError(null);
+    setOk(null);
+    try {
+      const res = await fetch("/api/entregadores/cadastro", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: store,
+          nome,
+          whatsapp,
+          pin: code,
+          pix,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string; storeName?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Não foi possível cadastrar.");
+      }
+      setOk(
+        `Cadastro enviado para ${data.storeName || "a loja"}. Aguarde o lojista aprovar o vínculo.`,
+      );
+      setTab("entrar");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha no cadastro.");
+    } finally {
       setBusy(false);
     }
   }
@@ -50,44 +90,89 @@ export function EntregadorEntryClient() {
         Portal do Entregador
       </p>
       <h1 className="mt-2 text-[1.6rem] font-semibold leading-tight">
-        Entre com o código da loja
+        Entregas da loja no celular
       </h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-zinc-300">
-        Digite o slug da loja e o PIN de 4 dígitos. Você cai direto nas entregas em rota.
-      </p>
-      <label className="mt-6 block text-[13px] font-semibold text-zinc-200">
-        Código da loja
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("entrar")}
+          className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
+            tab === "entrar" ? "bg-white text-zinc-950" : "bg-zinc-900 text-white"
+          }`}
+        >
+          Já tenho cadastro (Entrar)
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("cadastro")}
+          className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
+            tab === "cadastro" ? "bg-white text-zinc-950" : "bg-zinc-900 text-white"
+          }`}
+        >
+          Cadastrar como Entregador
+        </button>
+      </div>
+
+      {tab === "cadastro" ? (
+        <label className="mt-5 block text-[13px] font-semibold text-zinc-200">
+          Nome completo
+          <input
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            className="mt-1 min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 text-[16px] font-semibold text-white"
+          />
+        </label>
+      ) : null}
+
+      <label className="mt-3 block text-[13px] font-semibold text-zinc-200">
+        WhatsApp
         <input
-          value={slug}
-          onChange={(e) => setSlug(e.target.value)}
-          placeholder="ex.: pizzariadojoao"
-          autoCapitalize="none"
-          autoCorrect="off"
+          value={whatsapp}
+          onChange={(e) => setWhatsapp(e.target.value)}
+          inputMode="tel"
           className="mt-1 min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 text-[16px] font-semibold text-white"
         />
       </label>
       <label className="mt-3 block text-[13px] font-semibold text-zinc-200">
-        PIN de 4 dígitos
+        PIN / senha de 4 a 6 dígitos
         <input
           value={pin}
-          onChange={(e) => setPin(e.target.value.replace(/\D+/g, "").slice(0, 4))}
+          onChange={(e) => setPin(e.target.value.replace(/\D+/g, "").slice(0, 6))}
           inputMode="numeric"
-          autoComplete="one-time-code"
-          placeholder="0000"
-          className="mt-1 min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 text-center text-[28px] font-semibold tracking-[0.4em] text-white"
+          className="mt-1 min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 text-center text-[24px] font-semibold tracking-[0.3em] text-white"
+        />
+      </label>
+      {tab === "cadastro" ? (
+        <label className="mt-3 block text-[13px] font-semibold text-zinc-200">
+          Chave Pix
+          <input
+            value={pix}
+            onChange={(e) => setPix(e.target.value)}
+            className="mt-1 min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 text-[16px] font-semibold text-white"
+          />
+        </label>
+      ) : null}
+      <label className="mt-3 block text-[13px] font-semibold text-zinc-200">
+        Código / slug da loja
+        <input
+          value={slug}
+          onChange={(e) => setSlug(e.target.value)}
+          autoCapitalize="none"
+          autoCorrect="off"
+          placeholder="ex.: pizzariadojoao"
+          className="mt-1 min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 text-[16px] font-semibold text-white"
         />
       </label>
       <button
         type="button"
         disabled={busy}
-        onClick={() => void enter()}
+        onClick={() => void (tab === "entrar" ? enter() : register())}
         className="mt-4 inline-flex min-h-14 items-center justify-center rounded-2xl bg-white text-[16px] font-semibold text-zinc-950 disabled:opacity-40"
       >
-        {busy ? "Entrando…" : "Abrir entregas"}
+        {busy ? "Aguarde…" : tab === "entrar" ? "Entrar" : "Enviar cadastro"}
       </button>
-      {error ? (
-        <p className="mt-3 text-[14px] font-semibold text-amber-300">{error}</p>
-      ) : null}
+      {ok ? <p className="mt-3 text-[14px] font-semibold text-emerald-300">{ok}</p> : null}
+      {error ? <p className="mt-3 text-[14px] font-semibold text-amber-300">{error}</p> : null}
     </main>
   );
 }

@@ -23,6 +23,36 @@ import {
   parseNeighborhoodFees,
   parseStoreCoupons,
 } from "./delivery-ops";
+
+function parsePartnerDrivers(raw: unknown): ConteudoSite["entregadores_parceiros"] {
+  if (!Array.isArray(raw)) return [];
+  const rows: ConteudoSite["entregadores_parceiros"] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const id = String(row.id || "").trim();
+    const nome = String(row.nome || "").trim();
+    const whatsapp = String(row.whatsapp || "").replace(/\D+/g, "");
+    const pin = String(row.pin || "").replace(/\D+/g, "").slice(0, 6);
+    if (!id || !nome || whatsapp.length < 10 || pin.length < 4) continue;
+    const statusRaw = String(row.status || "pendente");
+    const status =
+      statusRaw === "aprovado" || statusRaw === "pausado" ? statusRaw : "pendente";
+    rows.push({
+      id,
+      nome: nome.slice(0, 80),
+      whatsapp: whatsapp.slice(0, 15),
+      pin,
+      pix: String(row.pix || "").trim().slice(0, 80),
+      status,
+      online: row.online === true,
+      session_token: String(row.session_token || "").trim().slice(0, 64),
+      createdAt: String(row.createdAt || ""),
+    });
+    if (rows.length >= 40) break;
+  }
+  return rows;
+}
 import {
   isArquitetura,
   isObjetivo,
@@ -280,6 +310,23 @@ export type ConteudoSite = {
   entregador_pin: string;
   /** Secret token that opens the driver portal without typing the PIN. */
   entregador_token: string;
+  /** Partner riders who asked to join this store. */
+  entregadores_parceiros: {
+    id: string;
+    nome: string;
+    whatsapp: string;
+    pin: string;
+    pix: string;
+    status: "pendente" | "aprovado" | "pausado";
+    online: boolean;
+    session_token: string;
+    createdAt: string;
+  }[];
+  /** Send paid delivery orders straight to linked riders. */
+  roteamento_automatico: boolean;
+  /** all_online = every approved online rider; principal = one main rider. */
+  roteamento_modo: "todos_online" | "principal";
+  motoboy_principal_id: string;
   /** Accept orders via WhatsApp */
   pedido_whatsapp: boolean;
   /** Accept online Pix/card checkout */
@@ -822,6 +869,22 @@ export function withContentDefaults(
     )
       .trim()
       .slice(0, 64),
+    entregadores_parceiros: parsePartnerDrivers(
+      (raw as { entregadores_parceiros?: unknown } | null | undefined)
+        ?.entregadores_parceiros,
+    ),
+    roteamento_automatico:
+      (raw as { roteamento_automatico?: unknown } | null | undefined)
+        ?.roteamento_automatico === true,
+    roteamento_modo:
+      (raw as { roteamento_modo?: unknown } | null | undefined)?.roteamento_modo ===
+      "principal"
+        ? "principal"
+        : "todos_online",
+    motoboy_principal_id: String(
+      (raw as { motoboy_principal_id?: unknown } | null | undefined)
+        ?.motoboy_principal_id || "",
+    ).trim(),
     pedido_whatsapp:
       raw?.pedido_whatsapp === false ||
       (raw as { pedidoWhatsapp?: boolean } | null | undefined)

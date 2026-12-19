@@ -20,11 +20,32 @@ export function MotoboyEntregasPanel({
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [drivers, setDrivers] = useState<
+    {
+      id: string;
+      nome: string;
+      whatsapp: string;
+      pix: string;
+      status: string;
+      online: boolean;
+      corridasHoje: number;
+      taxasHoje: number;
+    }[]
+  >([]);
+  const [autoRoute, setAutoRoute] = useState(false);
+  const [routeMode, setRouteMode] = useState<"todos_online" | "principal">(
+    "todos_online",
+  );
+  const [principalId, setPrincipalId] = useState("");
 
   const link =
     slug && token && typeof window !== "undefined"
       ? `${window.location.origin}/entregador/${slug}?token=${encodeURIComponent(token)}`
       : "";
+  const inviteLink = slug
+    ? `https://mynewstore.com.br/entregador?loja=${encodeURIComponent(slug)}`
+    : "";
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +66,25 @@ export function MotoboyEntregasPanel({
         };
         if (!res.ok || !data.ok || cancelled) return;
         setSlug(data.slug || "");
+        const partners = await fetch(
+          `/api/lojista/entregadores?siteId=${encodeURIComponent(siteId)}`,
+          { cache: "no-store" },
+        );
+        const partnerData = (await partners.json()) as {
+          ok?: boolean;
+          drivers?: typeof drivers;
+          roteamento_automatico?: boolean;
+          roteamento_modo?: "todos_online" | "principal";
+          motoboy_principal_id?: string;
+        };
+        if (partnerData.ok) {
+          setDrivers(partnerData.drivers || []);
+          setAutoRoute(partnerData.roteamento_automatico === true);
+          setRouteMode(
+            partnerData.roteamento_modo === "principal" ? "principal" : "todos_online",
+          );
+          setPrincipalId(partnerData.motoboy_principal_id || "");
+        }
         setToken(data.token || "");
         setPin(data.pin || "");
         setPhone(data.motoboy_whatsapp || "");
@@ -173,6 +213,225 @@ export function MotoboyEntregasPanel({
         {msg ? (
           <p className="mt-2 text-[13px] font-semibold text-zinc-950">{msg}</p>
         ) : null}
+      </section>
+
+      <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+        <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
+          🤝 Motoboys Parceiros Vinculados
+        </h2>
+        <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
+          Envie o convite, aprove o vínculo e acompanhe o acerto de cada motoboy.
+        </p>
+        <div className="mt-3 grid gap-2 min-[520px]:grid-cols-2">
+          <button
+            type="button"
+            disabled={!inviteLink}
+            onClick={() => {
+              if (!inviteLink) return;
+              void navigator.clipboard.writeText(inviteLink).then(() => {
+                setInviteCopied(true);
+                window.setTimeout(() => setInviteCopied(false), 1600);
+              });
+            }}
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-40"
+          >
+            {inviteCopied ? "Convite copiado" : "📋 Copiar Link de Cadastro do Motoboy"}
+          </button>
+          <a
+            href={
+              inviteLink
+                ? phone
+                  ? waLink(
+                      phone,
+                      `Convite para entregar na ${storeName}: ${inviteLink}`,
+                    )
+                  : `https://wa.me/?text=${encodeURIComponent(`Convite para entregar na ${storeName}: ${inviteLink}`)}`
+                : undefined
+            }
+            target="_blank"
+            rel="noreferrer"
+            className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[13px] font-semibold text-white ${
+              inviteLink ? "bg-emerald-600" : "pointer-events-none bg-zinc-300"
+            }`}
+          >
+            📲 Enviar Convite no WhatsApp
+          </a>
+        </div>
+        {inviteLink ? (
+          <p className="mt-2 break-all text-[12px] font-medium text-zinc-600">{inviteLink}</p>
+        ) : null}
+
+        <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-zinc-200 px-3 py-2 text-[13px] font-semibold text-zinc-950">
+          ⚡ Roteamento Automático: Enviar pedidos pagos direto para o motoboy parceiro vinculado
+          <input
+            type="checkbox"
+            checked={autoRoute}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setAutoRoute(next);
+              void fetch("/api/lojista/entregadores", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  siteId,
+                  action: "roteamento",
+                  roteamento_automatico: next,
+                  roteamento_modo: routeMode,
+                  motoboy_principal_id: principalId,
+                }),
+              });
+            }}
+          />
+        </label>
+        <div className="mt-2 grid gap-2 min-[520px]:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => {
+              setRouteMode("todos_online");
+              void fetch("/api/lojista/entregadores", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  siteId,
+                  action: "roteamento",
+                  roteamento_automatico: autoRoute,
+                  roteamento_modo: "todos_online",
+                  motoboy_principal_id: principalId,
+                }),
+              });
+            }}
+            className={`min-h-11 rounded-full px-3 text-[13px] font-semibold ${
+              routeMode === "todos_online"
+                ? "bg-zinc-950 text-white"
+                : "border border-zinc-300 bg-white text-zinc-950"
+            }`}
+          >
+            Todos os motoboys aprovados online
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRouteMode("principal");
+              void fetch("/api/lojista/entregadores", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  siteId,
+                  action: "roteamento",
+                  roteamento_automatico: autoRoute,
+                  roteamento_modo: "principal",
+                  motoboy_principal_id: principalId,
+                }),
+              });
+            }}
+            className={`min-h-11 rounded-full px-3 text-[13px] font-semibold ${
+              routeMode === "principal"
+                ? "bg-zinc-950 text-white"
+                : "border border-zinc-300 bg-white text-zinc-950"
+            }`}
+          >
+            1 Motoboy Principal
+          </button>
+        </div>
+        {routeMode === "principal" ? (
+          <select
+            value={principalId}
+            onChange={(e) => {
+              const next = e.target.value;
+              setPrincipalId(next);
+              void fetch("/api/lojista/entregadores", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  siteId,
+                  action: "roteamento",
+                  roteamento_automatico: autoRoute,
+                  roteamento_modo: "principal",
+                  motoboy_principal_id: next,
+                }),
+              });
+            }}
+            className="mt-2 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+          >
+            <option value="">Escolha o motoboy principal</option>
+            {drivers
+              .filter((driver) => driver.status === "aprovado")
+              .map((driver) => (
+                <option key={driver.id} value={driver.id}>
+                  {driver.nome}
+                </option>
+              ))}
+          </select>
+        ) : null}
+
+        <ul className="mt-4 space-y-3">
+          {drivers.length === 0 ? (
+            <li className="text-[13px] font-medium text-zinc-600">
+              Nenhum motoboy pediu vínculo ainda.
+            </li>
+          ) : (
+            drivers.map((driver) => (
+              <li
+                key={driver.id}
+                className="rounded-2xl border border-zinc-200 px-3 py-3"
+              >
+                <p className="text-[14px] font-semibold text-zinc-950">
+                  {driver.nome} · {driver.online ? "🟢 Online" : "⚪ Offline"} ·{" "}
+                  {driver.status}
+                </p>
+                <p className="mt-1 text-[13px] font-medium text-zinc-700">
+                  WhatsApp {driver.whatsapp} · Pix {driver.pix || "não informado"}
+                </p>
+                <p className="mt-1 text-[13px] font-semibold text-zinc-950">
+                  Hoje: {driver.corridasHoje} corrida
+                  {driver.corridasHoje === 1 ? "" : "s"} · {formatBRL(driver.taxasHoje)} a receber
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void fetch("/api/lojista/entregadores", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          siteId,
+                          action: "aprovar",
+                          driverId: driver.id,
+                        }),
+                      }).then(async (res) => {
+                        const data = (await res.json()) as { drivers?: typeof drivers };
+                        if (data.drivers) setDrivers(data.drivers);
+                      })
+                    }
+                    className="inline-flex min-h-11 items-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white"
+                  >
+                    ✅ Aprovar Vínculo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void fetch("/api/lojista/entregadores", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          siteId,
+                          action: "pausar",
+                          driverId: driver.id,
+                        }),
+                      }).then(async (res) => {
+                        const data = (await res.json()) as { drivers?: typeof drivers };
+                        if (data.drivers) setDrivers(data.drivers);
+                      })
+                    }
+                    className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950"
+                  >
+                    ⏸️ Pausar / Remover
+                  </button>
+                </div>
+              </li>
+            ))
+          )}
+        </ul>
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
