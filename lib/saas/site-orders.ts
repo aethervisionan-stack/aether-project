@@ -82,6 +82,10 @@ export type SiteOrder = {
   visualizado?: boolean;
   /** Manual launch from iFood / 99Food board */
   external_source?: string;
+  couponCode?: string;
+  couponDiscount?: number;
+  bairro?: string;
+  changeFor?: number;
   /** Last local mutation, used to merge with the Supabase copy. */
   updatedAt?: string;
 };
@@ -121,6 +125,10 @@ export type CreateSiteOrderInput = {
   pagamento_confirmado?: boolean;
   visualizado?: boolean;
   external_source?: string;
+  couponCode?: string;
+  couponDiscount?: number;
+  bairro?: string;
+  changeFor?: number;
 };
 
 const g = globalThis as typeof globalThis & {
@@ -235,6 +243,10 @@ export function createSiteOrder(input: CreateSiteOrderInput): SiteOrder {
     pagamento_confirmado: false,
     visualizado: false,
     external_source: input.external_source,
+    couponCode: input.couponCode,
+    couponDiscount: input.couponDiscount,
+    bairro: input.bairro,
+    changeFor: input.changeFor,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -332,6 +344,12 @@ function pedidoPayload(order: SiteOrder, updatedAt: string) {
     fulfillment_status: order.fulfillment_status || "",
     pagamento_confirmado: order.pagamento_confirmado === true,
     delivery_option: order.delivery_option || "",
+    valorProdutos: order.valorProdutos || 0,
+    valorFrete99: order.valorFrete99 || 0,
+    couponCode: order.couponCode || "",
+    couponDiscount: order.couponDiscount || 0,
+    bairro: order.bairro || "",
+    changeFor: order.changeFor || 0,
   };
 }
 
@@ -496,6 +514,12 @@ export type PersistedPainelOrder = {
   paidAt?: string;
   items?: { nome: string; qty: number; subtotal: number; obs?: string }[];
   empresa?: string;
+  valorProdutos?: number;
+  valorFrete?: number;
+  couponCode?: string;
+  couponDiscount?: number;
+  changeFor?: number;
+  bairro?: string;
   uberDirectId?: string;
   uberDirectStatus?: string;
   uberTrackingUrl?: string;
@@ -544,6 +568,12 @@ export async function listPersistedPainelOrders(
         items: Array.isArray(p.items)
           ? (p.items as PersistedPainelOrder["items"])
           : [],
+        valorProdutos: Number(p.valorProdutos) || 0,
+        valorFrete: Number(p.valorFrete99 ?? p.valorFreteUber) || 0,
+        couponCode: String(p.couponCode || ""),
+        couponDiscount: Number(p.couponDiscount) || 0,
+        changeFor: Number(p.changeFor) || 0,
+        bairro: String(p.bairro || ""),
       });
     }
     return rows;

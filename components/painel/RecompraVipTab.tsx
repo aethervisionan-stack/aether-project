@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { CartaoSacolaGenerator } from "@/components/painel/CartaoSacolaGenerator";
 import { formatBRL } from "@/lib/saas/commerce";
+import {
+  couponLabel,
+  repurchaseCouponText,
+  type StoreCoupon,
+} from "@/lib/saas/delivery-ops";
 
 type RawOrder = {
   id: string;
@@ -203,11 +208,13 @@ export function RecompraVipTab({
   storeName,
   storeLink,
   storeSlug,
+  coupons = [],
 }: {
   siteId: string;
   storeName: string;
   storeLink: string;
   storeSlug: string;
+  coupons?: StoreCoupon[];
 }) {
   const [orders, setOrders] = useState<RawOrder[]>([]);
   const [withoutPhone, setWithoutPhone] = useState(0);
@@ -272,6 +279,27 @@ export function RecompraVipTab({
   function chooseIncentive(id: IncentiveId) {
     setIncentive(id);
     setMessage(templateFor(id));
+  }
+
+  const activeCoupon = coupons.find((coupon) => coupon.active) || null;
+
+  function sendRepurchaseCoupon(client: ClientRow) {
+    if (!activeCoupon) return;
+    const text = repurchaseCouponText({
+      firstName: firstName(client.name),
+      storeName,
+      couponCode: activeCoupon.code,
+      couponLabel: couponLabel(activeCoupon),
+      storeLink,
+    });
+    const href = `https://wa.me/${waDigits(client.phone)}?text=${encodeURIComponent(text)}`;
+    window.open(href, "_blank", "noopener,noreferrer");
+    setSent((prev) => {
+      const next = new Set(prev);
+      next.add(client.phone);
+      writeSent(siteId, next);
+      return next;
+    });
   }
 
   function sendInvite(client: ClientRow) {
@@ -435,6 +463,16 @@ export function RecompraVipTab({
                     >
                       📲 Enviar Convite VIP
                     </button>
+                    {client.missing ? (
+                      <button
+                        type="button"
+                        disabled={!activeCoupon}
+                        onClick={() => sendRepurchaseCoupon(client)}
+                        className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-emerald-600 bg-white px-4 text-[13px] font-semibold text-emerald-800 disabled:opacity-40 sm:w-auto"
+                      >
+                        🎁 Mandar Cupom de Recompra no WhatsApp
+                      </button>
+                    ) : null}
                   </div>
                 </li>
               );

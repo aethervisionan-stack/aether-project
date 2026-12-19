@@ -66,6 +66,13 @@ import {
 } from "@/lib/saas/complementos";
 import { ComplementosEscolhidos } from "@/components/saas/ComplementosEscolhidos";
 import type { ConteudoSite, SiteRecord } from "@/lib/saas/types";
+import {
+  couponDiscountBrl,
+  findActiveCoupon,
+  parseNeighborhoodFees,
+  parseStoreCoupons,
+  resolveOwnDeliveryFeeBrl,
+} from "@/lib/saas/delivery-ops";
 import { readSavedBanner } from "@/lib/saas/store-media";
 import {
   formatOwnDeliveryEta,
@@ -197,6 +204,10 @@ export function TransactionPanel({
   );
   const [customerName, setCustomerName] = useState("");
   const [address, setAddress] = useState("");
+  const [bairro, setBairro] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [changeFor, setChangeFor] = useState("");
   const [notes, setNotes] = useState("");
   const [payMethod, setPayMethod] = useState<
     "pix" | "card" | "on_delivery" | "link"
@@ -434,7 +445,22 @@ export function TransactionPanel({
 
   const freteGratisUnlocked =
     deliveryOption === "own" && valorProdutos >= freeDeliveryMin;
-  const ownFeeBrl = getOwnDeliveryFeeBrl(content, valorProdutos);
+  const neighborhoods = parseNeighborhoodFees(content.delivery_neighborhoods);
+  const bairroEscolhido = bairro === "__outro" ? "" : bairro;
+  const ownFeeBrl =
+    neighborhoods.length > 0
+      ? resolveOwnDeliveryFeeBrl(content, {
+          fulfillment: "delivery",
+          productsBrl: valorProdutos,
+          bairro: bairroEscolhido,
+          address,
+        })
+      : getOwnDeliveryFeeBrl(content, valorProdutos);
+  const activeCoupon = findActiveCoupon(
+    parseStoreCoupons(content.store_coupons),
+    couponCode,
+  );
+  const couponDiscount = couponDiscountBrl(activeCoupon, valorProdutos);
   const ownEtaLabel = formatOwnDeliveryEta(content);
 
   const valorFreteUber =
@@ -470,7 +496,8 @@ export function TransactionPanel({
         : valorFrete99;
   const total = Number(
     (
-      (Number.isFinite(valorProdutos) ? valorProdutos : 0) +
+      (Number.isFinite(valorProdutos) ? valorProdutos : 0) -
+      couponDiscount +
       (Number.isFinite(valorFrete) ? valorFrete : 0)
     ).toFixed(2),
   );
@@ -627,6 +654,9 @@ export function TransactionPanel({
           valorProdutos,
           valorFrete99: valorFrete,
           valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
+          bairro: bairroEscolhido,
+          couponCode,
+          changeFor: Number(String(changeFor).replace(",", ".")) || undefined,
           delivery_option:
             fulfillment === "delivery"
               ? deliveryOption === "uber" && uberEnabled
@@ -738,6 +768,9 @@ export function TransactionPanel({
           valorProdutos,
           valorFrete99: valorFrete,
           valorFreteUber: valorFreteUber > 0 ? valorFreteUber : undefined,
+          bairro: bairroEscolhido,
+          couponCode,
+          changeFor: Number(String(changeFor).replace(",", ".")) || undefined,
           delivery_option:
             fulfillment === "delivery"
               ? deliveryOption === "uber" && uberEnabled
@@ -1505,6 +1538,21 @@ export function TransactionPanel({
                         : ""}
                     </p>
                   ) : null}
+                  {fulfillment === "delivery" && neighborhoods.length > 0 ? (
+                    <select
+                      value={bairro}
+                      onChange={(e) => setBairro(e.target.value)}
+                      className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-base"
+                    >
+                      <option value="">Escolha o bairro</option>
+                      {neighborhoods.map((row) => (
+                        <option key={row.bairro} value={row.bairro}>
+                          {row.bairro} · {formatBRL(row.taxa)}
+                        </option>
+                      ))}
+                      <option value="__outro">Outro bairro</option>
+                    </select>
+                  ) : null}
                   {fulfillment === "delivery" && (
                     <input
                       value={address}
@@ -1513,6 +1561,33 @@ export function TransactionPanel({
                       className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-base"
                     />
                   )}
+                  <div className="flex gap-2">
+                    <input
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      placeholder="Cupom"
+                      className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-base"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const found = findActiveCoupon(
+                          parseStoreCoupons(content.store_coupons),
+                          couponInput,
+                        );
+                        if (!found) {
+                          setCouponCode("");
+                          setCheckoutNotice("Cupom inválido ou pausado.");
+                          return;
+                        }
+                        setCouponCode(found.code);
+                        setCheckoutNotice(`Cupom ${found.code} aplicado.`);
+                      }}
+                      className="min-h-11 rounded-xl border border-slate-200 px-3 text-xs font-semibold"
+                    >
+                      Aplicar
+                    </button>
+                  </div>
                   {fulfillment === "delivery" &&
                     (ownEnabled || uberEnabled) && (
                       <div className="grid gap-2">
@@ -1611,6 +1686,15 @@ export function TransactionPanel({
                     ))}
                   </div>
 
+                  {payMethod === "on_delivery" ? (
+                    <input
+                      value={changeFor}
+                      onChange={(e) => setChangeFor(e.target.value)}
+                      placeholder="Dinheiro: troco para R$"
+                      inputMode="decimal"
+                      className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-base"
+                    />
+                  ) : null}
                   {payMethod === "pix" && (
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                       {!hasMerchantPix ? (
@@ -1712,6 +1796,12 @@ export function TransactionPanel({
                 >
                   {checkoutNotice}
                 </p>
+              ) : null}
+              {couponDiscount > 0 ? (
+                <div className="mb-1 flex items-center justify-between text-xs text-emerald-700">
+                  <span>Cupom {couponCode}</span>
+                  <span>-{formatBRL(couponDiscount)}</span>
+                </div>
               ) : null}
               <div className="mb-3 flex items-center justify-between text-sm">
                 <span className="text-slate-600">

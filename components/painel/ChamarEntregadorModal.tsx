@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatBRL } from "@/lib/saas/commerce";
+import { motoboyDispatchText, wazeSearchUrl, mapsSearchUrl } from "@/lib/saas/delivery-ops";
 
 export type EntregaDespacho = {
   id: string;
+  orderLabel: string;
   customerName: string;
   phone: string;
   address: string;
@@ -32,21 +34,15 @@ function formatPhone(phone: string): string {
   return phone.trim() || "não informado";
 }
 
-function mapsUrl(address: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.trim())}`;
-}
-
 function deliveryText(order: EntregaDespacho): string {
-  const address = order.address.trim() || "Endereço não informado no pedido";
-  const charge = order.pagoNoPix
-    ? "Pagamento: já pago no Pix — não cobrar na entrega"
-    : `Valor a cobrar: ${formatBRL(order.total)}`;
-  return [
-    `Cliente: ${order.customerName.trim() || "Cliente"}`,
-    `WhatsApp: ${formatPhone(order.phone)}`,
-    `Endereço: ${address}`,
-    charge,
-  ].join("\n");
+  return motoboyDispatchText({
+    orderLabel: order.orderLabel,
+    customerName: order.customerName,
+    address: order.address,
+    total: order.total,
+    pagoNoPix: order.pagoNoPix,
+    formatMoney: formatBRL,
+  });
 }
 
 async function copyText(value: string): Promise<boolean> {
@@ -87,10 +83,12 @@ const SHORTCUTS: { label: string; href: string; hint?: string }[] = [
 export function ChamarEntregadorModal({
   order,
   siteId,
+  initialRider = "",
   onClose,
 }: {
   order: EntregaDespacho | null;
   siteId: string;
+  initialRider?: string;
   onClose: () => void;
 }) {
   const storageKey = `myn-motoboy-whatsapp:${siteId}`;
@@ -106,11 +104,11 @@ export function ChamarEntregadorModal({
     setCopied(false);
     setCopyError(null);
     try {
-      setRider(window.localStorage.getItem(storageKey) || "");
+      setRider(window.localStorage.getItem(storageKey) || initialRider || "");
     } catch {
-      setRider("");
+      setRider(initialRider || "");
     }
-  }, [order, storageKey]);
+  }, [order, storageKey, initialRider]);
 
   useEffect(() => {
     if (!order) return;
@@ -147,12 +145,13 @@ export function ChamarEntregadorModal({
   function sendToRider() {
     const phone = waDigits(rider);
     if (!phone) return;
-    const route = address ? mapsUrl(address) : "";
-    const message = route
-      ? `${text}\n\nRota no mapa: ${route}`
-      : text;
+    void fetch("/api/lojista/operacao", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ siteId, motoboy_whatsapp: rider }),
+    });
     window.open(
-      `https://wa.me/${phone}?text=${encodeURIComponent(message)}`,
+      `https://wa.me/${phone}?text=${encodeURIComponent(text)}`,
       "_blank",
       "noopener,noreferrer",
     );
@@ -258,10 +257,30 @@ export function ChamarEntregadorModal({
             type="button"
             onClick={sendToRider}
             disabled={waDigits(rider).length < 12}
-            className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white disabled:opacity-40 sm:w-auto"
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white disabled:opacity-40"
           >
-            📲 Enviar Rota para Meu Motoboy
+            🛵 Despachar no WhatsApp do Motoboy
           </button>
+          {address ? (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <a
+                href={mapsSearchUrl(address)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950"
+              >
+                Google Maps
+              </a>
+              <a
+                href={wazeSearchUrl(address)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950"
+              >
+                Waze
+              </a>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

@@ -16,7 +16,13 @@ import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { parseSelectedComplements } from "@/lib/saas/complementos";
 import { withContentDefaults } from "@/lib/saas/types";
 import {
-  getOwnDeliveryFeeBrl,
+  couponDiscountBrl,
+  findActiveCoupon,
+  orderTotalBrl,
+  parseStoreCoupons,
+  resolveOwnDeliveryFeeBrl,
+} from "@/lib/saas/delivery-ops";
+import {
   offersOwnDelivery,
   offersUberDelivery,
 } from "@/lib/saas/flexible-delivery";
@@ -188,8 +194,12 @@ export async function POST(request: Request) {
         console.warn("[checkout/loja] uber quote refresh failed", err);
       }
     } else if (fulfillment === "delivery" && delivery_option === "own") {
-      const ownFee = getOwnDeliveryFeeBrl(store, valorProdutos);
-      valorFrete99 = ownFee;
+      valorFrete99 = resolveOwnDeliveryFeeBrl(content, {
+        fulfillment,
+        productsBrl: valorProdutos,
+        bairro: String(body.bairro || ""),
+        address,
+      });
       valorFreteUber = undefined;
       quote_id = undefined;
       quote_expires_at = undefined;
@@ -197,7 +207,12 @@ export async function POST(request: Request) {
       customer_fee_cents = undefined;
     }
 
-    const total = Number((valorProdutos + valorFrete99).toFixed(2));
+    const coupon = findActiveCoupon(
+      parseStoreCoupons(content.store_coupons),
+      String(body.couponCode || body.coupon || ""),
+    );
+    const couponDiscount = couponDiscountBrl(coupon, valorProdutos);
+    const total = orderTotalBrl(valorProdutos, valorFrete99, couponDiscount);
 
     const buyer =
       body.buyer && typeof body.buyer === "object"
@@ -219,6 +234,10 @@ export async function POST(request: Request) {
       notes: String(body.notes || "").trim(),
       lines,
       total,
+      couponCode: coupon?.code,
+      couponDiscount,
+      bairro: String(body.bairro || "").trim() || undefined,
+      changeFor: Number(body.changeFor) || undefined,
       valorProdutos: Number(valorProdutos.toFixed(2)),
       valorFrete99: Number(valorFrete99.toFixed(2)),
       valorFreteUber:

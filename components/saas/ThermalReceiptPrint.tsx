@@ -29,6 +29,8 @@ export type ThermalReceiptOrder = {
   deliveryFee?: number;
   paymentLabel?: string;
   changeFor?: number;
+  displayNumber?: string;
+  discount?: number;
   kind?: "delivery" | "pickup" | "appointment";
 };
 
@@ -67,19 +69,19 @@ function badgeLabel(order: ThermalReceiptOrder): string {
 }
 
 function paymentBlock(order: ThermalReceiptOrder): string {
+  const label = String(order.paymentLabel || "").toUpperCase();
+  if (label.includes("PIX")) return "PIX PAGO";
+  if (label.includes("CART")) return "CARTÃO";
+  if (typeof order.changeFor === "number" && order.changeFor > 0) {
+    return `DINHEIRO - TROCO PARA ${formatBRL(order.changeFor)}`;
+  }
+  if (/dinheiro|entrega|on_delivery/i.test(label)) return "DINHEIRO";
   const paid =
     Boolean(order.paidAt) ||
-    String(order.status || "").toLowerCase() === "paid" ||
-    /pix|cart[aã]o|online/i.test(String(order.paymentLabel || ""));
-  if (paid) {
-    const how = String(order.paymentLabel || "PIX / CARTÃO").toUpperCase();
-    return `[ PAGO ONLINE — ${escapeHtml(how)} ]`;
-  }
-  const troco =
-    typeof order.changeFor === "number" && order.changeFor > 0
-      ? ` (TROCO P/ ${formatBRL(order.changeFor)})`
-      : "";
-  return `[ COBRAR NA ENTREGA — PIX / CARTÃO / DINHEIRO${escapeHtml(troco)} ]`;
+    String(order.status || "").toLowerCase() === "paid";
+  if (paid && /pix/i.test(label)) return "PIX PAGO";
+  if (paid) return "PIX PAGO";
+  return "DINHEIRO";
 }
 
 function itemsBlock(items: ThermalReceiptItem[] | undefined, notes?: string): string {
@@ -115,7 +117,7 @@ function itemsBlock(items: ThermalReceiptItem[] | undefined, notes?: string): st
   return rows.join('<div class="dash">--------------------------------</div>');
 }
 
-/** Build printable HTML for 80mm (and 58mm-friendly) thermal kitchen/courier slip. */
+/** Build printable HTML for 58mm and 80mm thermal kitchen/courier slips. */
 export function buildThermalReceiptHtml(
   store: ThermalReceiptStore,
   order: ThermalReceiptOrder,
@@ -126,10 +128,16 @@ export function buildThermalReceiptHtml(
       ? order.subtotal
       : Math.max(0, order.total - (order.deliveryFee || 0));
   const deliveryFee = order.deliveryFee || 0;
-  const pedidoNum = String(order.id || "")
+  const pedidoNum = String(order.displayNumber || order.id || "")
+    .replace(/^#/, "")
     .replace(/\W/g, "")
     .slice(0, 8)
     .toUpperCase();
+  const pedidoLabel = order.displayNumber
+    ? order.displayNumber.startsWith("#")
+      ? order.displayNumber
+      : `#${order.displayNumber}`
+    : `#${pedidoNum}`;
 
   return `<!doctype html>
 <html lang="pt-BR">
@@ -175,7 +183,7 @@ export function buildThermalReceiptHtml(
     white-space: nowrap;
     overflow: hidden;
   }
-  .item { margin: 4px 0; }
+  .item { margin: 6px 0; font-size: 15px; font-weight: 800; }
   .sub { margin-left: 8px; font-size: 11px; }
   .obs-box {
     margin-top: 4px;
@@ -204,21 +212,42 @@ export function buildThermalReceiptHtml(
     text-align: center;
     letter-spacing: 1px;
   }
-  @media print {
-    html, body { width: 80mm; }
-    .no-print { display: none !important; }
+  .paper {
+    display: flex;
+    gap: 6px;
+    margin: 8px 2mm 0;
   }
-  @media (max-width: 58mm) {
-    html, body, .wrap { width: 58mm; max-width: 58mm; }
+  .paper button {
+    flex: 1;
+    min-height: 36px;
+    font: inherit;
+    font-weight: 800;
+  }
+  body.mm58, body.mm58 .wrap { width: 58mm; max-width: 58mm; }
+  body.mm58 .wrap { width: 54mm; }
+  @media print {
+    .paper { display: none !important; }
+    body.mm58 { width: 58mm; }
+    @page { size: 80mm auto; margin: 2mm; }
+  }
+  body.mm58 {
+    /* 58mm bobina */
+  }
+  @media print {
+    body.mm58 { width: 58mm !important; }
   }
 </style>
 </head>
-<body>
+<body class="mm80">
+  <div class="paper">
+    <button type="button" onclick="setPaper('80')">80mm</button>
+    <button type="button" onclick="setPaper('58')">58mm</button>
+  </div>
   <div class="wrap">
     <h1>${escapeHtml(store.name || "LOJA")}</h1>
     ${phone ? `<div class="muted">Tel/WhatsApp: ${escapeHtml(phone)}</div>` : ""}
     <div class="muted">${escapeHtml(formatDateTime(order.createdAt))}</div>
-    <div class="pedido">PEDIDO #00${escapeHtml(pedidoNum)}</div>
+    <div class="pedido">PEDIDO ${escapeHtml(pedidoLabel)}</div>
     <span class="badge">${escapeHtml(badgeLabel(order))}</span>
     ${order.external_source ? `<div class="muted" style="margin-top:4px">Origem: ${escapeHtml(order.external_source)}</div>` : ""}
 
@@ -226,9 +255,9 @@ export function buildThermalReceiptHtml(
     <div><strong>Cliente:</strong> ${escapeHtml(order.customerName || "Cliente")}</div>
     ${order.whatsapp ? `<div><strong>WhatsApp:</strong> ${escapeHtml(order.whatsapp)}</div>` : ""}
     ${
-      order.fulfillment !== "pickup" && order.kind !== "pickup" && order.address
-        ? `<div style="margin-top:4px"><strong>ENTREGA:</strong><br/>${escapeHtml(order.address)}</div>`
-        : ""
+      order.fulfillment === "pickup" || order.kind === "pickup"
+        ? `<div style="margin-top:4px"><strong>RETIRADA NO BALCÃO</strong></div>`
+        : `<div style="margin-top:4px"><strong>ENTREGA:</strong><br/>${escapeHtml(order.address || "Endereço não informado")}</div>`
     }
 
     <div class="dash">--------------------------------</div>
@@ -237,17 +266,22 @@ export function buildThermalReceiptHtml(
     <div class="dash">--------------------------------</div>
     <div class="money">
       <div>Subtotal: ${formatBRL(subtotal)}</div>
-      ${deliveryFee > 0 ? `<div>Taxa de Entrega: ${formatBRL(deliveryFee)}</div>` : ""}
-      <div class="total">TOTAL A COBRAR / PAGO: ${formatBRL(order.total)}</div>
+      ${order.discount && order.discount > 0 ? `<div>Cupom: -${formatBRL(order.discount)}</div>` : ""}
+      <div>Taxa de Entrega: ${deliveryFee > 0 ? formatBRL(deliveryFee) : "R$ 0,00"}</div>
+      <div class="total">TOTAL: ${formatBRL(order.total)}</div>
     </div>
-    <div class="pay">${paymentBlock(order)}</div>
+    <div class="pay">${escapeHtml(paymentBlock(order))}</div>
 
     <div class="foot">Pedido via M Y N · Sem comissão</div>
     <div class="cut">- - - - corte - - - -</div>
   </div>
   <script>
+    function setPaper(mm) {
+      document.body.className = mm === "58" ? "mm58" : "mm80";
+      window.print();
+    }
     window.onload = function () {
-      setTimeout(function () { window.print(); }, 80);
+      setTimeout(function () { setPaper("80"); }, 80);
     };
   </script>
 </body>

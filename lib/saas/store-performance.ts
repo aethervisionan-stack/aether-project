@@ -24,6 +24,9 @@ export type PerformanceOrder = {
   paidAt?: string;
   customerName?: string;
   items?: { nome?: string; qty?: number }[];
+  payMethod?: string;
+  fulfillment?: string;
+  valorFrete?: number;
 };
 
 export type PerformanceAppointment = {

@@ -53,6 +53,10 @@ type OrderRow = {
   }[];
   empresa?: string;
   external_source?: string;
+  valorProdutos?: number;
+  valorFrete?: number;
+  couponDiscount?: number;
+  changeFor?: number;
 };
 
 export type PedidosAppointment = {
@@ -96,9 +100,26 @@ function pagoNoPix(o: OrderRow): boolean {
   return method === "pix" && paid;
 }
 
-function despachoDe(o: OrderRow): EntregaDespacho {
+function displayNumber(order: OrderRow, all: OrderRow[]): string {
+  const day = new Date(order.createdAt).toDateString();
+  const sameDay = all
+    .filter((row) => new Date(row.createdAt).toDateString() === day)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const index = Math.max(1, sameDay.findIndex((row) => row.id === order.id) + 1);
+  return `#${String(index).padStart(3, "0")}`;
+}
+
+function paymentLabel(order: OrderRow): string {
+  const method = String(order.payMethod || "").toLowerCase();
+  if (method === "pix") return "PIX PAGO";
+  if (method === "card") return "CARTÃO";
+  return "DINHEIRO";
+}
+
+function despachoDe(o: OrderRow, all: OrderRow[]): EntregaDespacho {
   return {
     id: o.id,
+    orderLabel: displayNumber(o, all),
     customerName: o.customerName || "Cliente",
     phone: String(o.whatsapp || ""),
     address: String(o.address || ""),
@@ -282,6 +303,37 @@ export function PedidosEntregaPanel({
   const [extItens, setExtItens] = useState("");
   const [extSource, setExtSource] = useState<"ifood" | "99">("ifood");
   const [despacho, setDespacho] = useState<EntregaDespacho | null>(null);
+  const [autoPrint, setAutoPrint] = useState(false);
+  const [motoboyPhone, setMotoboyPhone] = useState("");
+  const autoPrintKey = `myn-auto-print:${siteId}`;
+
+  useEffect(() => {
+    try {
+      setAutoPrint(window.localStorage.getItem(autoPrintKey) === "1");
+    } catch {
+      setAutoPrint(false);
+    }
+  }, [autoPrintKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/lojista/operacao?siteId=${encodeURIComponent(siteId)}`,
+        );
+        const data = (await res.json()) as { motoboy_whatsapp?: string };
+        if (!cancelled && data.motoboy_whatsapp) {
+          setMotoboyPhone(data.motoboy_whatsapp);
+        }
+      } catch {
+        /* o modal ainda lê o número salvo neste aparelho */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [siteId]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -489,6 +541,9 @@ export function PedidosEntregaPanel({
         throw new Error(data.error || "Falha ao atualizar status.");
       }
       await load();
+      if (autoPrint && current === "novos" && !forceConclude) {
+        printComanda(order);
+      }
       const href = waLink(
         order.whatsapp || "",
         forceConclude
@@ -525,6 +580,12 @@ export function PedidosEntregaPanel({
         external_source: order.external_source,
         items: order.items,
         kind: order.fulfillment === "pickup" ? "pickup" : "delivery",
+        displayNumber: displayNumber(order, orders),
+        subtotal: order.valorProdutos,
+        deliveryFee: order.valorFrete,
+        discount: order.couponDiscount,
+        paymentLabel: paymentLabel(order),
+        changeFor: order.changeFor,
       },
     );
     if (!ok) {
@@ -604,6 +665,22 @@ export function PedidosEntregaPanel({
             <Plus className="size-3.5" strokeWidth={1.75} aria-hidden />
             + Lançar Pedido Externo (iFood / 99)
           </button>
+          <label className="inline-flex h-11 items-center gap-2 rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950">
+            <input
+              type="checkbox"
+              checked={autoPrint}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setAutoPrint(next);
+                try {
+                  window.localStorage.setItem(autoPrintKey, next ? "1" : "0");
+                } catch {
+                  /* o toggle vale só nesta sessão */
+                }
+              }}
+            />
+            ⚡ Auto-imprimir ao aceitar pedido
+          </label>
         </div>
       </div>
 
@@ -829,11 +906,11 @@ export function PedidosEntregaPanel({
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation();
-                        setDespacho(despachoDe(o));
+                        setDespacho(despachoDe(o, orders));
                       }}
                       className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white hover:bg-emerald-700 sm:w-auto"
                     >
-                      🛵 Chamar Entregador
+                      🛵 Despachar no WhatsApp do Motoboy
                     </button>
                   ) : null}
                   <button
@@ -846,7 +923,7 @@ export function PedidosEntregaPanel({
                     className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 hover:border-zinc-900 sm:w-auto"
                   >
                     <Printer className="size-3.5" strokeWidth={1.75} aria-hidden />
-                    🖨️ Imprimir Comanda (80mm)
+                    🖨️ Imprimir Comanda
                   </button>
                   {o.whatsapp ? (
                     <a
@@ -930,6 +1007,7 @@ export function PedidosEntregaPanel({
       <ChamarEntregadorModal
         order={despacho}
         siteId={siteId}
+        initialRider={motoboyPhone}
         onClose={() => setDespacho(null)}
       />
     </section>

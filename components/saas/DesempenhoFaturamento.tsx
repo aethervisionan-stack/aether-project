@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { MerchantMetricsCalendar } from "@/components/MerchantMetricsCalendar";
+import { DailyCashCloseCard } from "@/components/painel/DailyCashCloseCard";
 import { msUntilNextRollover } from "@/lib/metrics-date-bounds";
 import type {
   OpenSession,
@@ -16,6 +17,7 @@ type Props = {
   rolloverHour: number;
   rolloverSaving?: boolean;
   onRolloverHourChange: (hour: number) => void;
+  storeName?: string;
 };
 
 export function DesempenhoFaturamento({
@@ -25,6 +27,7 @@ export function DesempenhoFaturamento({
   rolloverHour,
   rolloverSaving = false,
   onRolloverHourChange,
+  storeName = "sua loja",
 }: Props) {
   const [orders, setOrders] = useState<PerformanceOrder[]>([]);
   const [now, setNow] = useState(() => new Date());
@@ -60,6 +63,12 @@ export function DesempenhoFaturamento({
   }, [siteId, rolloverHour]);
 
   return (
+    <div className="space-y-4">
+    <DailyCashCloseCard
+      orders={orders}
+      rolloverHour={rolloverHour}
+      storeName={storeName}
+    />
     <MerchantMetricsCalendar
       orders={orders}
       appointments={appointments}
@@ -69,5 +78,6 @@ export function DesempenhoFaturamento({
       rolloverSaving={rolloverSaving}
       onRolloverHourChange={onRolloverHourChange}
     />
+    </div>
   );
 }

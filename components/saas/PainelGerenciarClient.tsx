@@ -38,6 +38,8 @@ import {
 import { RecompraVipTab } from "@/components/painel/RecompraVipTab";
 import { WhatsappIaTab } from "@/components/painel/WhatsappIaTab";
 import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
+import { NeighborhoodFeesPanel } from "@/components/painel/NeighborhoodFeesPanel";
+import { CouponsPanel } from "@/components/painel/CouponsPanel";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
 import { VitrineLogo } from "@/components/VitrineLogo";
@@ -1790,6 +1792,23 @@ export function PainelGerenciarClient() {
                 {horarioSaving ? "Salvando…" : "Salvar horário"}
               </button>
             </section>
+            {content ? (
+              <NeighborhoodFeesPanel
+                siteId={site.id}
+                initialNeighborhoods={content.delivery_neighborhoods || []}
+                initialDefaultFee={content.delivery_default_fee || 0}
+                initialFreeMin={
+                  content.frete_gratis_min ||
+                  (content.own_delivery_free_threshold || 0) / 100
+                }
+              />
+            ) : null}
+            {content ? (
+              <CouponsPanel
+                siteId={site.id}
+                initialCoupons={content.store_coupons || []}
+              />
+            ) : null}
             {isLoja ? (
               <>
               <UberDirectSettingsPanel
@@ -1892,6 +1911,7 @@ export function PainelGerenciarClient() {
                 ? `${window.location.origin}${siteUrl.startsWith("/") ? siteUrl : `/${siteUrl}`}`
                 : siteUrl)
             }
+            coupons={content?.store_coupons || []}
           />
         ) : null}
 
@@ -1900,6 +1920,7 @@ export function PainelGerenciarClient() {
         {dashTab === "desempenho" && site ? (
           <DesempenhoFaturamento
             siteId={site.id}
+            storeName={site.nome_empresa}
             sessions={content?.loja_aberta_sessoes || []}
             rolloverHour={content?.daily_rollover_hour || 0}
             rolloverSaving={rolloverSaving}

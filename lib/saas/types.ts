@@ -20,6 +20,10 @@ import {
   type EstiloVisual,
 } from "./estilo-visual";
 import {
+  parseNeighborhoodFees,
+  parseStoreCoupons,
+} from "./delivery-ops";
+import {
   isArquitetura,
   isObjetivo,
   isPaletaPreset,
@@ -259,6 +263,19 @@ export type ConteudoSite = {
   taxa_entrega: number;
   /** Free-delivery threshold in BRL (0 = unset) */
   frete_gratis_min: number;
+  /** Neighborhood delivery fees in BRL, stored in conteudo_json. */
+  delivery_neighborhoods: { bairro: string; taxa: number }[];
+  /** Fee in BRL for neighborhoods that are not in the table. */
+  delivery_default_fee: number;
+  /** Promo coupons validated at storefront checkout. */
+  store_coupons: {
+    code: string;
+    kind: "percent" | "fixed";
+    value: number;
+    active: boolean;
+  }[];
+  /** Fixed rider WhatsApp for 1-click dispatch. */
+  motoboy_whatsapp: string;
   /** Accept orders via WhatsApp */
   pedido_whatsapp: boolean;
   /** Accept online Pix/card checkout */
@@ -769,6 +786,26 @@ export function withContentDefaults(
       );
       return Number.isFinite(n) && n >= 0 ? n : 0;
     })(),
+    delivery_neighborhoods: parseNeighborhoodFees(
+      (raw as { delivery_neighborhoods?: unknown } | null | undefined)
+        ?.delivery_neighborhoods,
+    ),
+    delivery_default_fee: (() => {
+      const n = Number(
+        (raw as { delivery_default_fee?: unknown } | null | undefined)
+          ?.delivery_default_fee,
+      );
+      return Number.isFinite(n) && n >= 0 ? Number(n.toFixed(2)) : 0;
+    })(),
+    store_coupons: parseStoreCoupons(
+      (raw as { store_coupons?: unknown } | null | undefined)?.store_coupons,
+    ),
+    motoboy_whatsapp: String(
+      (raw as { motoboy_whatsapp?: unknown } | null | undefined)
+        ?.motoboy_whatsapp || "",
+    )
+      .trim()
+      .slice(0, 20),
     pedido_whatsapp:
       raw?.pedido_whatsapp === false ||
       (raw as { pedidoWhatsapp?: boolean } | null | undefined)

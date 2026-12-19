@@ -24,7 +24,7 @@ export function FreeDeliveryProgress({
         <span className="text-zinc-600">
           {unlocked
             ? "Frete grátis desbloqueado"
-            : `Faltam ${formatBRL(remaining)} p/ frete grátis`}
+            : `Faltam ${formatBRL(remaining)} para Frete Grátis!`}
         </span>
         <span className="tabular-nums text-zinc-400">
           {Math.round(progress * 100)}%

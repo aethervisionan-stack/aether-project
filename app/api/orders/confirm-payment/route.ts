@@ -9,6 +9,14 @@ import {
   type SiteOrder,
 } from "@/lib/saas/site-orders";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import {
+  couponDiscountBrl,
+  findActiveCoupon,
+  orderTotalBrl,
+  parseStoreCoupons,
+  resolveOwnDeliveryFeeBrl,
+} from "@/lib/saas/delivery-ops";
+import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 import { parseSelectedComplements } from "@/lib/saas/complementos";
 import { triggerUberDirectDispatch } from "@/lib/saas/uber-direct-dispatch";
 import {
@@ -275,9 +283,40 @@ export async function POST(request: Request) {
       }
     }
 
-    const total =
-      Number(body.total) ||
-      Number((valorProdutos + valorFreteUber).toFixed(2));
+    let couponCode = "";
+    let couponDiscount = 0;
+    if (delivery_option === "own" || body.couponCode || body.coupon) {
+      const supabase = getSupabaseAdmin();
+      const { data: siteRow } = await supabase
+        .from("sites")
+        .select("conteudo_json, cidade, estilo")
+        .eq("id", siteId)
+        .maybeSingle();
+      const content = withContentDefaults(
+        (siteRow?.conteudo_json || {}) as Partial<ConteudoSite>,
+        { cidade: String(siteRow?.cidade || ""), estilo: siteRow?.estilo },
+      );
+      if (fulfillment === "delivery" && delivery_option === "own") {
+        valorFreteUber = resolveOwnDeliveryFeeBrl(content, {
+          fulfillment,
+          productsBrl: valorProdutos,
+          bairro: String(body.bairro || ""),
+          address,
+        });
+      }
+      const coupon = findActiveCoupon(
+        parseStoreCoupons(content.store_coupons),
+        String(body.couponCode || body.coupon || ""),
+      );
+      couponCode = coupon?.code || "";
+      couponDiscount = couponDiscountBrl(coupon, valorProdutos);
+    }
+
+    const total = orderTotalBrl(
+      valorProdutos,
+      valorFreteUber,
+      couponDiscount,
+    );
 
     const order = createSiteOrder({
       siteId,
@@ -291,6 +330,10 @@ export async function POST(request: Request) {
       notes: String(body.notes || "").trim(),
       lines,
       total,
+      couponCode: couponCode || undefined,
+      couponDiscount,
+      bairro: String(body.bairro || "").trim() || undefined,
+      changeFor: Number(body.changeFor) || undefined,
       pixPayload:
         typeof body.pixPayload === "string" ? body.pixPayload : undefined,
       valorProdutos: Number(valorProdutos.toFixed(2)),
