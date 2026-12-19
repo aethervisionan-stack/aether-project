@@ -9,6 +9,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   announceOrderByVoice,
   markOrdersAnnounced,
@@ -20,7 +21,13 @@ import {
 } from "@/components/painel/ChamarEntregadorModal";
 import { formatBRL } from "@/lib/saas/commerce";
 import { waLink } from "@/components/saas/layouts/shared";
-import { printThermalReceipt } from "@/components/saas/ThermalReceiptPrint";
+import {
+  imprimirComandaMontada,
+  ThermalReceiptSlip,
+  type ComandaParaImprimir,
+  type ThermalPaperMm,
+  type ThermalReceiptOrder,
+} from "@/components/saas/ThermalReceiptPrint";
 
 type BoardLane = "novos" | "preparo" | "entrega" | "concluidos" | "agenda";
 
@@ -304,16 +311,22 @@ export function PedidosEntregaPanel({
   const [extSource, setExtSource] = useState<"ifood" | "99">("ifood");
   const [despacho, setDespacho] = useState<EntregaDespacho | null>(null);
   const [autoPrint, setAutoPrint] = useState(false);
+  const [paperMm, setPaperMm] = useState<ThermalPaperMm>(80);
+  const [comandaParaImprimir, setComandaParaImprimir] =
+    useState<ComandaParaImprimir | null>(null);
+  const [printerHelpOpen, setPrinterHelpOpen] = useState(false);
   const [motoboyPhone, setMotoboyPhone] = useState("");
   const autoPrintKey = `myn-auto-print:${siteId}`;
+  const paperKey = `myn-print-mm:${siteId}`;
 
   useEffect(() => {
     try {
       setAutoPrint(window.localStorage.getItem(autoPrintKey) === "1");
+      setPaperMm(window.localStorage.getItem(paperKey) === "58" ? 58 : 80);
     } catch {
       setAutoPrint(false);
     }
-  }, [autoPrintKey]);
+  }, [autoPrintKey, paperKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -502,6 +515,9 @@ export function PedidosEntregaPanel({
 
   async function advanceOrder(order: OrderRow, forceConclude = false) {
     const current = laneForOrder(order);
+    if (autoPrint && current === "novos" && !forceConclude) {
+      printComanda(order);
+    }
     const target = forceConclude
       ? "delivered"
       : statusForLane(nextLane(current) || "entrega");
@@ -541,9 +557,6 @@ export function PedidosEntregaPanel({
         throw new Error(data.error || "Falha ao atualizar status.");
       }
       await load();
-      if (autoPrint && current === "novos" && !forceConclude) {
-        printComanda(order);
-      }
       const href = waLink(
         order.whatsapp || "",
         forceConclude
@@ -563,9 +576,22 @@ export function PedidosEntregaPanel({
     }
   }
 
+  function montarEImprimir(order: ThermalReceiptOrder, storeLabel = storeName) {
+    flushSync(() => {
+      setComandaParaImprimir({
+        store: {
+          name: storeLabel,
+          phone: storePhone,
+          whatsapp: storePhone,
+        },
+        order,
+      });
+    });
+    imprimirComandaMontada();
+  }
+
   function printComanda(order: OrderRow) {
-    const ok = printThermalReceipt(
-      { name: order.empresa || storeName, phone: storePhone, whatsapp: storePhone },
+    montarEImprimir(
       {
         id: order.id,
         customerName: order.customerName,
@@ -587,11 +613,34 @@ export function PedidosEntregaPanel({
         paymentLabel: paymentLabel(order),
         changeFor: order.changeFor,
       },
+      order.empresa || storeName,
     );
-    if (!ok) {
-      setError(
-        "Permita pop-ups neste site para imprimir a comanda térmica 80mm.",
-      );
+  }
+
+  function testarImpressora() {
+    montarEImprimir({
+      id: "TESTE",
+      displayNumber: "#TESTE",
+      customerName: "Teste MYN",
+      fulfillment: "pickup",
+      kind: "pickup",
+      items: [{ nome: "Combo Smash", qty: 1, subtotal: 35 }],
+      subtotal: 35,
+      deliveryFee: 0,
+      total: 35,
+      paymentLabel: "PIX PAGO",
+      status: "paid",
+      paidAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  function escolherBobina(mm: ThermalPaperMm) {
+    setPaperMm(mm);
+    try {
+      window.localStorage.setItem(paperKey, String(mm));
+    } catch {
+      /* a largura vale só nesta sessão */
     }
   }
 
@@ -681,6 +730,55 @@ export function PedidosEntregaPanel({
             />
             ⚡ Auto-imprimir ao aceitar pedido
           </label>
+          <div className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white p-1">
+            {([58, 80] as const).map((mm) => (
+              <button
+                key={mm}
+                type="button"
+                onClick={() => escolherBobina(mm)}
+                className={`h-9 rounded-full px-3 text-[12px] font-semibold ${
+                  paperMm === mm ? "bg-zinc-950 text-white" : "text-zinc-800"
+                }`}
+              >
+                {mm}mm
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => testarImpressora()}
+            className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 hover:border-zinc-900"
+          >
+            🖨️ Testar Impressora
+          </button>
+          <div className="relative">
+            <button
+              type="button"
+              aria-expanded={printerHelpOpen}
+              onClick={() => setPrinterHelpOpen((open) => !open)}
+              className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
+            >
+              ? Como conectar impressora
+            </button>
+            {printerHelpOpen ? (
+              <div className="absolute right-0 z-20 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-zinc-200 bg-white p-4 text-left shadow-lg">
+                <p className="text-[13px] font-semibold text-zinc-950">
+                  Como conectar a impressora
+                </p>
+                <ol className="mt-2 list-decimal space-y-2 pl-4 text-[12px] font-medium leading-relaxed text-zinc-700">
+                  <li>
+                    PC (USB/Wi-Fi): instale o driver no Windows e deixe a impressora como padrão. Dica opcional: abra o Chrome com `--kiosk-printing` para imprimir direto, sem pop-up.
+                  </li>
+                  <li>
+                    Celular (Bluetooth): pareie a mini-impressora no Bluetooth do celular, ou use o app gratuito RawBT no Android.
+                  </li>
+                  <li>
+                    Toque em Testar Impressora e confira se saiu o Pedido #TESTE.
+                  </li>
+                </ol>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -917,8 +1015,8 @@ export function PedidosEntregaPanel({
                     type="button"
                     onClick={(event) => {
                       event.stopPropagation();
-                      void acknowledgeOrder(o);
                       printComanda(o);
+                      void acknowledgeOrder(o);
                     }}
                     className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 hover:border-zinc-900 sm:w-auto"
                   >
@@ -1003,6 +1101,9 @@ export function PedidosEntregaPanel({
         <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13px] font-medium text-red-900">
           {error}
         </p>
+      ) : null}
+      {comandaParaImprimir ? (
+        <ThermalReceiptSlip comanda={comandaParaImprimir} paperMm={paperMm} />
       ) : null}
       <ChamarEntregadorModal
         order={despacho}

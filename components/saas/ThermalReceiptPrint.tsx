@@ -288,20 +288,193 @@ export function buildThermalReceiptHtml(
 </html>`;
 }
 
+export type ThermalPaperMm = 58 | 80;
+
+export type ComandaParaImprimir = {
+  store: ThermalReceiptStore;
+  order: ThermalReceiptOrder;
+};
+
+function pedidoLabelOf(order: ThermalReceiptOrder): string {
+  if (order.displayNumber) {
+    return order.displayNumber.startsWith("#")
+      ? order.displayNumber
+      : `#${order.displayNumber}`;
+  }
+  const pedidoNum = String(order.id || "")
+    .replace(/\W/g, "")
+    .slice(0, 8)
+    .toUpperCase();
+  return `#${pedidoNum}`;
+}
+
+/** Comanda montada na própria página, para o print não depender de pop-up. */
+export function ThermalReceiptSlip({
+  comanda,
+  paperMm,
+}: {
+  comanda: ComandaParaImprimir;
+  paperMm: ThermalPaperMm;
+}) {
+  const { store, order } = comanda;
+  const width = paperMm === 58 ? "58mm" : "80mm";
+  const inner = paperMm === 58 ? "54mm" : "76mm";
+  const subtotal =
+    typeof order.subtotal === "number"
+      ? order.subtotal
+      : Math.max(0, order.total - (order.deliveryFee || 0));
+  const deliveryFee = order.deliveryFee || 0;
+  const phone = store.whatsapp || store.phone || "";
+  const pickup = order.fulfillment === "pickup" || order.kind === "pickup";
+
+  return (
+    <>
+      <style>{`
+        @media screen {
+          #myn-comanda-print {
+            position: fixed;
+            left: -10000px;
+            top: 0;
+            width: ${width};
+          }
+        }
+        @media print {
+          @page { size: ${width} auto; margin: 2mm; }
+          html, body { background: #fff !important; }
+          body * { visibility: hidden !important; }
+          #myn-comanda-print, #myn-comanda-print * { visibility: visible !important; }
+          #myn-comanda-print {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: ${width} !important;
+            max-width: ${width} !important;
+            background: #fff !important;
+            color: #000 !important;
+          }
+        }
+      `}</style>
+      <div
+        id="myn-comanda-print"
+        style={{
+          width,
+          maxWidth: width,
+          padding: "2mm",
+          background: "#fff",
+          color: "#000",
+          fontFamily:
+            'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+          fontSize: 12,
+          lineHeight: 1.35,
+        }}
+      >
+        <div style={{ width: inner }}>
+          <h1 style={{ fontSize: 16, margin: "0 0 2px", fontWeight: 800, textTransform: "uppercase" }}>
+            {store.name || "LOJA"}
+          </h1>
+          {phone ? <div>Tel/WhatsApp: {phone}</div> : null}
+          <div>{formatDateTime(order.createdAt)}</div>
+          <div style={{ margin: "8px 0 4px", fontSize: 15, fontWeight: 800 }}>
+            PEDIDO {pedidoLabelOf(order)}
+          </div>
+          <div style={{ display: "inline-block", marginTop: 6, padding: "2px 6px", border: "2px solid #000", fontWeight: 800 }}>
+            {badgeLabel(order)}
+          </div>
+          <div style={{ margin: "6px 0" }}>--------------------------------</div>
+          <div>
+            <strong>Cliente:</strong> {order.customerName || "Cliente"}
+          </div>
+          {order.whatsapp ? (
+            <div>
+              <strong>WhatsApp:</strong> {order.whatsapp}
+            </div>
+          ) : null}
+          <div style={{ marginTop: 4 }}>
+            {pickup ? (
+              <strong>RETIRADA NO BALCÃO</strong>
+            ) : (
+              <>
+                <strong>ENTREGA:</strong>
+                <br />
+                {order.address || "Endereço não informado"}
+              </>
+            )}
+          </div>
+          <div style={{ margin: "6px 0" }}>--------------------------------</div>
+          {(order.items || []).length ? (
+            (order.items || []).map((item, index) => (
+              <div key={`${item.nome}-${index}`} style={{ margin: "6px 0", fontSize: 15, fontWeight: 800 }}>
+                {Math.max(1, Number(item.qty) || 1)}x {item.nome}
+                {(item.complementos || []).map((row, rowIndex) => (
+                  <div key={rowIndex} style={{ marginLeft: 8, fontSize: 11, fontWeight: 500 }}>
+                    {row.grupo}: {row.qty > 1 ? `${row.qty}x ` : ""}
+                    {row.nome}
+                  </div>
+                ))}
+                {item.obs ? (
+                  <div style={{ marginLeft: 8, fontSize: 11 }}>OBS: {item.obs}</div>
+                ) : null}
+              </div>
+            ))
+          ) : (
+            <div style={{ fontWeight: 800 }}>(itens não listados)</div>
+          )}
+          {order.notes ? (
+            <div style={{ marginTop: 4, padding: 4, border: "1.5px dashed #000", fontWeight: 700 }}>
+              OBS: {order.notes}
+            </div>
+          ) : null}
+          <div style={{ margin: "6px 0" }}>--------------------------------</div>
+          <div>Subtotal: {formatBRL(subtotal)}</div>
+          {order.discount && order.discount > 0 ? (
+            <div>Cupom: -{formatBRL(order.discount)}</div>
+          ) : null}
+          <div>Taxa de Entrega: {deliveryFee > 0 ? formatBRL(deliveryFee) : "R$ 0,00"}</div>
+          <div style={{ fontSize: 15, fontWeight: 800, marginTop: 4 }}>
+            TOTAL: {formatBRL(order.total)}
+          </div>
+          <div
+            style={{
+              marginTop: 8,
+              padding: "5px 4px",
+              border: "2px solid #000",
+              fontWeight: 800,
+              textAlign: "center",
+            }}
+          >
+            {paymentBlock(order)}
+          </div>
+          <div style={{ marginTop: 10, textAlign: "center", fontSize: 10 }}>
+            Pedido via M Y N · Sem comissão
+          </div>
+          <div style={{ marginTop: 8, textAlign: "center" }}>- - - - corte - - - -</div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 /**
- * Opens a clean print window for thermal 80mm receipt and triggers window.print().
- * Returns false if the popup was blocked.
+ * Imprime a comanda já renderizada na página.
+ * O chamador deve montar o cupom antes desta função e só então esperar a rede.
+ */
+export function imprimirComandaMontada(): void {
+  window.requestAnimationFrame(() => {
+    window.setTimeout(() => {
+      window.print();
+    }, 100);
+  });
+}
+
+/**
+ * Mantido para chamadas antigas. Prefira montar ThermalReceiptSlip e imprimirComandaMontada.
  */
 export function printThermalReceipt(
   store: ThermalReceiptStore,
   order: ThermalReceiptOrder,
 ): boolean {
   const html = buildThermalReceiptHtml(store, order);
-  const w = window.open(
-    "",
-    "_blank",
-    "noopener,noreferrer,width=420,height=720",
-  );
+  const w = window.open("", "_blank", "width=420,height=720");
   if (!w) return false;
   w.document.open();
   w.document.write(html);
