@@ -35,7 +35,10 @@ import { DesempenhoFaturamento } from "@/components/saas/DesempenhoFaturamento";
 import { EconomiaAppsSimulator } from "@/components/saas/EconomiaAppsSimulator";
 import { RolloverHourField } from "@/components/saas/RolloverHourField";
 import { reconcileOpenSessions } from "@/lib/saas/store-performance";
-import { unlockBrowserAudio } from "@/lib/voice-announcer";
+import {
+  installKitchenAudioUnlock,
+  unlockBrowserAudio,
+} from "@/lib/voice-announcer";
 import { AjudaTooltip } from "@/components/saas/AjudaTooltip";
 import {
   PersonalizarVisual,
@@ -466,6 +469,10 @@ export function PainelGerenciarClient() {
       setDashTab("edicao");
     }
   }, [search]);
+
+  useEffect(() => {
+    return installKitchenAudioUnlock();
+  }, []);
 
   useEffect(() => {
     void load();

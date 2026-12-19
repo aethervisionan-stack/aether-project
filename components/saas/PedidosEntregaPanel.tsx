@@ -15,11 +15,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   announceOrderByVoice,
+  installKitchenAudioUnlock,
+  isKitchenAudioBlocked,
   isManagerVoiceEnabled,
   markOrdersAnnounced,
+  playKitchenSiren,
+  releaseDemoAnnouncement,
   repeatLastOrder,
   setManagerVoiceEnabled,
   silenceSpeechQueue,
+  subscribeKitchenAudio,
   subscribeManagerVoice,
   testManagerVoice,
   unlockBrowserAudio,
@@ -341,6 +346,7 @@ export function PedidosEntregaPanel({
   const [soundOpen, setSoundOpen] = useState(false);
   const [printerOpen, setPrinterOpen] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [audioBlocked, setAudioBlocked] = useState(true);
   const [demoBusy, setDemoBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [motoboyPhone, setMotoboyPhone] = useState("");
@@ -507,11 +513,21 @@ export function PedidosEntregaPanel({
   const novosCount = unackedNovos.length;
 
   useEffect(() => {
+    const stopUnlock = installKitchenAudioUnlock();
+    const syncBlocked = () => setAudioBlocked(isKitchenAudioBlocked());
+    syncBlocked();
+    const stopListen = subscribeKitchenAudio(syncBlocked);
     const unlock = () => {
       kitchenBellContext();
+      unlockBrowserAudio();
+      syncBlocked();
     };
     window.addEventListener("pointerdown", unlock);
-    return () => window.removeEventListener("pointerdown", unlock);
+    return () => {
+      stopUnlock();
+      stopListen();
+      window.removeEventListener("pointerdown", unlock);
+    };
   }, []);
 
   useEffect(() => {
@@ -524,22 +540,27 @@ export function PedidosEntregaPanel({
   const announcedRef = useRef<Set<string> | null>(null);
   const unackedKey = unackedNovos.map((order) => order.id).join("|");
   useEffect(() => {
+    if (loading) return;
     if (announcedRef.current === null) {
-      const ids = unackedNovos.map((order) => order.id);
-      announcedRef.current = new Set(ids);
-      markOrdersAnnounced(ids);
-      return;
+      announcedRef.current = new Set(
+        unackedNovos.filter((order) => !isDemoOrder(order)).map((order) => order.id),
+      );
+      markOrdersAnnounced([...announcedRef.current]);
     }
-    const fresh = unackedNovos.filter(
-      (order) =>
-        !announcedRef.current?.has(order.id) && !wasOrderAnnounced(order.id),
-    );
+    const fresh = unackedNovos.filter((order) => {
+      if (announcedRef.current?.has(order.id)) return false;
+      if (isDemoOrder(order)) return true;
+      return !wasOrderAnnounced(order.id);
+    });
     if (fresh.length === 0) return;
     for (const order of fresh) announcedRef.current.add(order.id);
-    const timer = window.setTimeout(() => {
-      for (const order of fresh) {
-        announceOrderByVoice({
+    for (const order of fresh) {
+      announceOrderByVoice(
+        {
           id: order.id,
+          orderNumber: isDemoOrder(order)
+            ? "DEMO-01"
+            : displayNumber(order, orders).replace(/^#/, ""),
           customerName: order.customerName,
           items: order.items,
           total: order.total,
@@ -547,11 +568,16 @@ export function PedidosEntregaPanel({
           fulfillment: order.fulfillment,
           notes: order.notes,
           address: order.address,
-        });
-      }
-    }, 700);
-    return () => window.clearTimeout(timer);
-  }, [unackedKey, unackedNovos]);
+          paid:
+            order.pagamento_confirmado === true ||
+            order.status === "paid" ||
+            Boolean(order.paidAt),
+          isDemo: isDemoOrder(order),
+        },
+        { force: isDemoOrder(order) },
+      );
+    }
+  }, [unackedKey, unackedNovos, orders, loading]);
 
   useEffect(() => {
     const now = new Date();
@@ -777,18 +803,24 @@ export function PedidosEntregaPanel({
       setNowMs(Date.now());
       unlockBrowserAudio();
       setManagerVoiceEnabled(true);
-      playKitchenDoubleBell();
-      announceOrderByVoice({
-        id: demo.id,
-        orderNumber: "DEMO-01",
-        customerName: demo.customerName,
-        items: demo.items,
-        total: demo.total,
-        payMethod: demo.payMethod,
-        fulfillment: demo.fulfillment,
-        notes: "Pedido de demonstração",
-        address: demo.address,
-      });
+      playKitchenSiren();
+      releaseDemoAnnouncement(demo.id);
+      announceOrderByVoice(
+        {
+          id: demo.id,
+          orderNumber: "DEMO-01",
+          customerName: demo.customerName,
+          items: demo.items,
+          total: demo.total,
+          payMethod: demo.payMethod || "pix",
+          fulfillment: demo.fulfillment,
+          notes: "Pedido de demonstração",
+          address: demo.address,
+          paid: true,
+          isDemo: true,
+        },
+        { force: true },
+      );
       markOrdersAnnounced([demo.id]);
       announcedRef.current?.add(demo.id);
       await load();
@@ -852,9 +884,33 @@ export function PedidosEntregaPanel({
           fulfillment: "delivery",
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        order?: OrderRow;
+      };
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "Falha ao lançar pedido externo.");
+      }
+      const created = data.order;
+      if (created?.id) {
+        announceOrderByVoice(
+          {
+            id: created.id,
+            orderNumber: created.id.slice(0, 8).toUpperCase(),
+            customerName: created.customerName || extNome.trim(),
+            items: created.items,
+            total: created.total || total,
+            payMethod: created.payMethod || "on_delivery",
+            fulfillment: created.fulfillment || "delivery",
+            notes: created.notes,
+            address: created.address,
+            paid: false,
+          },
+          { force: true },
+        );
+        announcedRef.current?.add(created.id);
+        markOrdersAnnounced([created.id]);
       }
       setExtNome("");
       setExtWhats("");
@@ -871,6 +927,11 @@ export function PedidosEntregaPanel({
 
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7">
+      {audioBlocked ? (
+        <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-950">
+          Toque na tela para ativar o áudio da cozinha
+        </p>
+      ) : null}
       <div className="flex flex-col gap-2 min-[720px]:flex-row min-[720px]:items-center min-[720px]:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="relative">
@@ -905,14 +966,20 @@ export function PedidosEntregaPanel({
                   </button>
                   <button
                     type="button"
-                    onClick={() => testManagerVoice()}
+                    onClick={() => {
+                      unlockBrowserAudio();
+                      testManagerVoice();
+                    }}
                     className="inline-flex min-h-11 items-center rounded-xl px-3 text-left text-[13px] font-semibold text-zinc-950 hover:bg-zinc-50"
                   >
                     Testar voz
                   </button>
                   <button
                     type="button"
-                    onClick={() => repeatLastOrder()}
+                    onClick={() => {
+                      unlockBrowserAudio();
+                      repeatLastOrder();
+                    }}
                     className="inline-flex min-h-11 items-center rounded-xl px-3 text-left text-[13px] font-semibold text-zinc-950 hover:bg-zinc-50"
                   >
                     Repetir último

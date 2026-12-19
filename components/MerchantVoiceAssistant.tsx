@@ -280,7 +280,10 @@ export function ManagerVoiceBar() {
         </button>
         <button
           type="button"
-          onClick={() => testManagerVoice()}
+          onClick={() => {
+            unlockBrowserAudio();
+            testManagerVoice();
+          }}
           aria-label="Testar voz agora"
           className="inline-flex h-9 items-center rounded-full border border-zinc-300 bg-white px-3 text-[12px] font-semibold text-zinc-950"
         >
@@ -288,7 +291,10 @@ export function ManagerVoiceBar() {
         </button>
         <button
           type="button"
-          onClick={() => repeatLastOrder()}
+          onClick={() => {
+            unlockBrowserAudio();
+            repeatLastOrder();
+          }}
           aria-label="Repetir último pedido"
           className="inline-flex h-9 items-center rounded-full border border-zinc-300 bg-white px-3 text-[12px] font-semibold text-zinc-950"
         >

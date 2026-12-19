@@ -5,14 +5,15 @@
 
 const ENABLED_KEY = "myn-gerente-voz";
 const SETTINGS_KEY = "myn-gerente-voz-ajustes";
-const ANNOUNCED_KEY = "myn-gerente-voz-anunciados";
 const VOICE_EVENT = "myn-gerente-voz";
+const KITCHEN_AUDIO_EVENT = "myn-cozinha-audio";
 const QUEUE_GAP_MS = 700;
 const WATCHDOG_MS = 15_000;
 const BURST_MIN = 3;
-const ANNOUNCED_LIMIT = 200;
 const NORMAL_RATE = 1;
 const FAST_RATE = 1.65;
+const KITCHEN_RATE = 1.02;
+const KITCHEN_SPEAK_DELAY_MS = 600;
 
 export type VoiceRate = "normal" | "fast";
 
@@ -40,6 +41,8 @@ export type VoiceOrderAnnouncement = {
   fulfillment?: string;
   notes?: string;
   address?: string;
+  paid?: boolean;
+  isDemo?: boolean;
 };
 
 const DEFAULT_SETTINGS: VoiceSettings = {
@@ -50,10 +53,22 @@ const DEFAULT_SETTINGS: VoiceSettings = {
 
 let sharedAudio: AudioContext | null = null;
 
+let kitchenAudioUnlocked = false;
+let kitchenUnlockInstalled = false;
+
+function markKitchenAudioUnlocked(): void {
+  if (kitchenAudioUnlocked) return;
+  kitchenAudioUnlocked = true;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(KITCHEN_AUDIO_EVENT));
+  }
+}
+
 /** Prime speech and the audio graph inside a click, so later playback is allowed. */
 export function unlockBrowserAudio(): void {
   if (typeof window === "undefined") return;
   try {
+    window.speechSynthesis?.resume();
     window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
   } catch {
     /* o navegador recusou a fala vazia */
@@ -64,10 +79,96 @@ export function unlockBrowserAudio(): void {
       (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
     if (!sharedAudio || sharedAudio.state === "closed") sharedAudio = new Ctx();
-    void sharedAudio.resume();
+    void sharedAudio.resume().then(() => {
+      if (sharedAudio?.state === "running") markKitchenAudioUnlocked();
+    });
+    if (sharedAudio.state === "running") markKitchenAudioUnlocked();
   } catch {
     /* este aparelho não abriu o contexto de áudio */
   }
+}
+
+export function isKitchenAudioBlocked(): boolean {
+  if (typeof window === "undefined") return false;
+  if (kitchenAudioUnlocked) return false;
+  try {
+    if (sharedAudio?.state === "running") {
+      markKitchenAudioUnlocked();
+      return false;
+    }
+  } catch {
+    /* o contexto ainda não abriu */
+  }
+  return true;
+}
+
+export function subscribeKitchenAudio(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(KITCHEN_AUDIO_EVENT, listener);
+  return () => window.removeEventListener(KITCHEN_AUDIO_EVENT, listener);
+}
+
+/** First tap, click or key unlocks kitchen audio for the rest of the session. */
+export function installKitchenAudioUnlock(): () => void {
+  if (typeof window === "undefined") return () => {};
+  if (kitchenUnlockInstalled) return () => {};
+  kitchenUnlockInstalled = true;
+  const unlock = () => {
+    unlockBrowserAudio();
+    markKitchenAudioUnlocked();
+    window.removeEventListener("click", unlock);
+    window.removeEventListener("touchstart", unlock);
+    window.removeEventListener("keydown", unlock);
+  };
+  window.addEventListener("click", unlock);
+  window.addEventListener("touchstart", unlock);
+  window.addEventListener("keydown", unlock);
+  return () => {
+    window.removeEventListener("click", unlock);
+    window.removeEventListener("touchstart", unlock);
+    window.removeEventListener("keydown", unlock);
+    kitchenUnlockInstalled = false;
+  };
+}
+
+function kitchenAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    if (!sharedAudio || sharedAudio.state === "closed") sharedAudio = new Ctx();
+    if (sharedAudio.state === "suspended") void sharedAudio.resume();
+    return sharedAudio;
+  } catch {
+    return null;
+  }
+}
+
+/** Short kitchen chime used before the spoken order. */
+export function playKitchenSiren(): void {
+  const ctx = kitchenAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.9, now);
+  master.connect(ctx.destination);
+  const strike = (when: number, freq: number) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, when);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(0.72, when + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.38);
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start(when);
+    osc.stop(when + 0.42);
+  };
+  strike(now, 880);
+  strike(now + 0.16, 1318);
 }
 
 export function isManagerVoiceEnabled(): boolean {
@@ -118,26 +219,16 @@ export function subscribeManagerVoice(listener: () => void): () => void {
   };
 }
 
-function spokenMoney(value: number): string {
-  const amount = Number.isFinite(value) ? value : 0;
-  const reais = Math.floor(Math.abs(amount));
-  const centavos = Math.round((Math.abs(amount) - reais) * 100);
-  const reaisLabel = reais === 1 ? "1 real" : `${reais} reais`;
-  if (centavos <= 0) return reaisLabel;
-  const centLabel = centavos === 1 ? "1 centavo" : `${centavos} centavos`;
-  return `${reaisLabel} e ${centLabel}`;
-}
-
-function paymentLabel(payMethod?: string): string {
-  if (payMethod === "card") return "no cartão";
-  if (payMethod === "pix") return "no Pix";
-  if (payMethod === "on_delivery") return "pelo WhatsApp";
-  if (payMethod === "link") return "por link";
-  return "confirmado";
+function paymentLabel(payMethod?: string, paid?: boolean): string {
+  const method = String(payMethod || "").toLowerCase();
+  if (method === "pix" && paid !== false) return "Pago no Pix";
+  if (method === "card" && paid !== false) return "Pago no cartão";
+  if (method === "pix") return "Pago no Pix";
+  return "Cobrar na entrega";
 }
 
 function fulfillmentLabel(fulfillment?: string): string {
-  return fulfillment === "pickup" ? "retirada no balcão" : "entrega";
+  return fulfillment === "pickup" ? "Retirada no balcão" : "Entrega";
 }
 
 function itemSummary(
@@ -152,24 +243,23 @@ function itemSummary(
         .filter(Boolean)
         .slice(0, 3)
         .join(", ");
-      const base = `${Math.max(1, item.qty)} ${item.nome}`;
+      const base = `${Math.max(1, item.qty)}x ${item.nome}`;
       return extras ? `${base} com ${extras}` : base;
     });
   return parts.length > 0 ? parts.join(", ") : "itens do pedido";
 }
 
+function spokenOrderNumber(order: VoiceOrderAnnouncement): string {
+  const explicit = String(order.orderNumber || "").trim().replace(/^#/, "");
+  if (explicit) return explicit;
+  const compact = String(order.id || "").replace(/[^a-z0-9]/gi, "");
+  if (compact.length >= 4) return compact.slice(0, 8).toUpperCase();
+  return compact.toUpperCase() || "novo";
+}
+
 export function orderAnnouncementText(order: VoiceOrderAnnouncement): string {
   const nome = String(order.customerName || "").trim() || "cliente";
-  const base = `Atenção, novo pedido confirmado de ${nome}: ${itemSummary(order.items)}. Total de ${spokenMoney(order.total)}, pagamento ${paymentLabel(order.payMethod)}, ${fulfillmentLabel(order.fulfillment)}.`;
-  if (!getVoiceSettings().readExtras) return base;
-  const extras: string[] = [];
-  const notes = String(order.notes || "").trim();
-  const address = String(order.address || "").trim();
-  if (notes) extras.push(`Observação: ${notes}`);
-  if (address && order.fulfillment !== "pickup") {
-    extras.push(`Endereço: ${address}`);
-  }
-  return extras.length > 0 ? `${base} ${extras.join(". ")}.` : base;
+  return `Novo pedido número ${spokenOrderNumber(order)}, para ${nome}. ${itemSummary(order.items)}. ${fulfillmentLabel(order.fulfillment)}. ${paymentLabel(order.payMethod, order.paid)}.`;
 }
 
 function voiceId(voice: SpeechSynthesisVoice): string {
@@ -189,7 +279,7 @@ function voiceScore(voice: SpeechSynthesisVoice): number {
   ) {
     score += 30;
   }
-  if (name.includes("google") || name.includes("microsoft")) score += 8;
+  if (name.includes("google") || name.includes("microsoft")) score += 18;
   if (
     name.includes("luciana") ||
     name.includes("francisca") ||
@@ -307,47 +397,30 @@ export function speakConversational(text: string, onend?: () => void): void {
   synth.speak(utterance);
 }
 
-function loadAnnouncedIds(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(ANNOUNCED_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((id): id is string => typeof id === "string" && id.length > 0);
-  } catch {
-    return [];
-  }
-}
-
-function saveAnnouncedIds(ids: string[]): void {
-  if (typeof window === "undefined") return;
-  const trimmed = ids.slice(-ANNOUNCED_LIMIT);
-  window.localStorage.setItem(ANNOUNCED_KEY, JSON.stringify(trimmed));
-}
+const sessionAnnouncedIds = new Set<string>();
 
 export function wasOrderAnnounced(id: string): boolean {
   const key = id.trim();
   if (!key) return false;
-  return loadAnnouncedIds().includes(key);
+  return sessionAnnouncedIds.has(key);
 }
 
 /** Remember ids that are already on the board so a reload does not read them again. */
 export function markOrdersAnnounced(ids: string[]): void {
-  const incoming = ids.map((id) => id.trim()).filter(Boolean);
-  if (incoming.length === 0 || typeof window === "undefined") return;
-  const merged = loadAnnouncedIds();
-  for (const id of incoming) {
-    if (!merged.includes(id)) merged.push(id);
+  for (const id of ids) {
+    const key = id.trim();
+    if (key) sessionAnnouncedIds.add(key);
   }
-  saveAnnouncedIds(merged);
 }
 
 function rememberAnnounced(id: string | undefined): void {
   const key = String(id || "").trim();
-  if (!key) return;
-  const ids = loadAnnouncedIds().filter((item) => item !== key);
-  ids.push(key);
-  saveAnnouncedIds(ids);
+  if (key) sessionAnnouncedIds.add(key);
+}
+
+function forgetAnnounced(id: string | undefined): void {
+  const key = String(id || "").trim();
+  if (key) sessionAnnouncedIds.delete(key);
 }
 
 function spokenTicket(order: VoiceOrderAnnouncement): string {
@@ -485,30 +558,117 @@ export function speakPtBr(text: string, opts?: { interrupt?: boolean }): void {
   enqueue({ kind: "text", text: phrase });
 }
 
-/** Announces a confirmed order. Stays quiet when the merchant paused the voice. */
-export function announceOrderByVoice(order: VoiceOrderAnnouncement): void {
-  if (typeof window === "undefined" || !isManagerVoiceEnabled()) return;
-  const id = String(order.id || "").trim();
-  if (id && wasOrderAnnounced(id)) return;
-  if (
-    id &&
-    queue.some(
-      (job) => job.kind === "order" && !job.repeat && job.order.id === id,
-    )
-  ) {
+let kitchenSpeakTimer: number | null = null;
+let kitchenSpeakToken = 0;
+const kitchenSpeakQueue: string[] = [];
+let kitchenSpeaking = false;
+
+function finishKitchenSpeak(token: number): void {
+  if (token !== kitchenSpeakToken) return;
+  kitchenSpeaking = false;
+  pumpKitchenSpeakQueue();
+}
+
+function speakKitchenPhrase(phrase: string, token: number): void {
+  if (typeof window === "undefined" || !window.speechSynthesis) {
+    finishKitchenSpeak(token);
     return;
   }
+  const synth = window.speechSynthesis;
+  try {
+    synth.cancel();
+    synth.resume();
+  } catch {
+    /* o Chrome às vezes recusa o cancelamento da fila muda */
+  }
+  let started = false;
+  const speakNow = (voices: SpeechSynthesisVoice[]) => {
+    if (started || token !== kitchenSpeakToken) return;
+    started = true;
+    const utterance = new SpeechSynthesisUtterance(phrase);
+    const voice = pickVoice(voices, getVoiceSettings().voiceURI);
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang || "pt-BR";
+    utterance.rate = KITCHEN_RATE;
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+    utterance.onend = () => finishKitchenSpeak(token);
+    utterance.onerror = () => finishKitchenSpeak(token);
+    try {
+      synth.speak(utterance);
+    } catch {
+      finishKitchenSpeak(token);
+    }
+  };
+  const ready = synth.getVoices();
+  if (ready.length > 0) {
+    speakNow(ready);
+    return;
+  }
+  const onVoices = () => {
+    synth.removeEventListener("voiceschanged", onVoices);
+    speakNow(synth.getVoices());
+  };
+  synth.addEventListener("voiceschanged", onVoices);
+  synth.getVoices();
+  window.setTimeout(() => {
+    synth.removeEventListener("voiceschanged", onVoices);
+    speakNow(synth.getVoices());
+  }, 400);
+}
+
+function pumpKitchenSpeakQueue(): void {
+  if (kitchenSpeaking || kitchenSpeakQueue.length === 0) return;
+  const phrase = kitchenSpeakQueue.shift();
+  if (!phrase) return;
+  kitchenSpeaking = true;
+  const token = ++kitchenSpeakToken;
+  unlockBrowserAudio();
+  playKitchenSiren();
+  if (kitchenSpeakTimer !== null) window.clearTimeout(kitchenSpeakTimer);
+  kitchenSpeakTimer = window.setTimeout(() => {
+    kitchenSpeakTimer = null;
+    if (token !== kitchenSpeakToken) return;
+    speakKitchenPhrase(phrase, token);
+  }, KITCHEN_SPEAK_DELAY_MS);
+}
+
+/**
+ * Lê o pedido da cozinha em voz alta.
+ * Só silencia quando o lojista desligou o locutor. Pedidos demo e de teste entram igual.
+ */
+export function falarPedidoCozinha(texto: string): void {
+  if (typeof window === "undefined") return;
+  if (!isManagerVoiceEnabled()) return;
+  const phrase = cleanPhrase(texto);
+  if (!phrase) return;
+  kitchenSpeakQueue.push(phrase);
+  pumpKitchenSpeakQueue();
+}
+
+/** Announces a confirmed order. Stays quiet when the merchant paused the voice. */
+export function announceOrderByVoice(
+  order: VoiceOrderAnnouncement,
+  opts?: { force?: boolean },
+): void {
+  if (typeof window === "undefined" || !isManagerVoiceEnabled()) return;
+  const id = String(order.id || "").trim();
+  const demo =
+    order.isDemo === true ||
+    id === "DEMO-01" ||
+    String(order.orderNumber || "").replace(/^#/, "") === "DEMO-01";
+  if (!opts?.force && !demo && id && wasOrderAnnounced(id)) return;
+  if (id) rememberAnnounced(id);
   lastOrder = order;
-  enqueue({ kind: "order", order });
+  falarPedidoCozinha(orderAnnouncementText(order));
 }
 
 export function repeatLastOrder(): void {
   if (!lastOrder) {
-    speakPtBr("Ainda não há um pedido recente para repetir.", { interrupt: true });
+    falarPedidoCozinha("Ainda não há um pedido recente para repetir.");
     return;
   }
-  queue.unshift({ kind: "order", order: lastOrder, repeat: true });
-  pumpQueue();
+  falarPedidoCozinha(orderAnnouncementText(lastOrder));
 }
 
 /** Drops every pending line and stops the one that is playing. */
@@ -521,16 +681,27 @@ export function silenceSpeechQueue(): void {
   clearWatchdog();
   clearGap();
   window.speechSynthesis?.cancel();
+  kitchenSpeakToken += 1;
+  kitchenSpeakQueue.length = 0;
+  kitchenSpeaking = false;
+  if (kitchenSpeakTimer !== null) {
+    window.clearTimeout(kitchenSpeakTimer);
+    kitchenSpeakTimer = null;
+  }
 }
 
 export function testManagerVoice(): void {
-  speakPtBr(
-    "Olá. Eu sou o gerente da sua loja. Vou avisar em voz alta cada pedido confirmado.",
-    { interrupt: true },
+  falarPedidoCozinha(
+    "Novo pedido número teste, para cliente da loja. 1x Combo Smash. Entrega. Pago no Pix.",
   );
 }
 
 /** Speaks a sample order even when automatic announcements are paused. */
 export function testStoreOrderVoice(order: VoiceOrderAnnouncement): void {
-  speakPtBr(orderAnnouncementText(order), { interrupt: true });
+  lastOrder = order;
+  falarPedidoCozinha(orderAnnouncementText(order));
+}
+
+export function releaseDemoAnnouncement(id = "DEMO-01"): void {
+  forgetAnnounced(id);
 }
