@@ -16,7 +16,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ManagerVoiceBar,
   MerchantVoiceAssistant,
   LiveTalkButton,
 } from "@/components/MerchantVoiceAssistant";
@@ -1335,10 +1334,11 @@ export function PainelGerenciarClient() {
 
           <main className="min-w-0 flex-1 px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-10">
             <div className="mb-4 rounded-2xl border border-zinc-200 bg-white px-3 py-3">
+              <div className={dashTab === "operacao" ? "flex flex-col gap-2 min-[720px]:flex-row min-[720px]:items-center min-[720px]:justify-between" : ""}>
               <h1 className="truncate text-[15px] font-semibold tracking-tight text-zinc-950">
                 {site.nome_empresa}
               </h1>
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className={dashTab === "operacao" ? "grid grid-cols-2 gap-2 min-[520px]:grid-cols-4" : "mt-2 grid grid-cols-2 gap-2"}>
               <button
                 type="button"
                 disabled={lojaToggleBusy}
@@ -1353,6 +1353,15 @@ export function PainelGerenciarClient() {
                     ? "🟢 Loja Aberta"
                     : "🔴 Fechada"}
               </button>
+              <a
+                href={siteUrl}
+                target={isActive ? "_blank" : undefined}
+                rel={isActive ? "noreferrer" : undefined}
+                className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full bg-zinc-950 px-3 text-[13px] font-semibold text-white"
+              >
+                Ver Loja
+                <ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden />
+              </a>
               <button
                 type="button"
                 onClick={() => void copyOfficialLink()}
@@ -1371,15 +1380,7 @@ export function PainelGerenciarClient() {
                 <MessageCircle className="size-3.5" strokeWidth={1.75} aria-hidden />
                 WhatsApp
               </button>
-              <a
-                href={siteUrl}
-                target={isActive ? "_blank" : undefined}
-                rel={isActive ? "noreferrer" : undefined}
-                className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full bg-zinc-950 px-3 text-[13px] font-semibold text-white"
-              >
-                Ver Loja
-                <ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden />
-              </a>
+              </div>
               </div>
             </div>
 
@@ -1462,7 +1463,6 @@ export function PainelGerenciarClient() {
 
             {dashTab === "operacao" ? (
           <div className="space-y-4">
-            <ManagerVoiceBar />
             <PedidosEntregaPanel
               siteId={site.id}
               storeName={site.nome_empresa}

@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  Bell,
   Loader2,
-  Package,
   Printer,
   MessageCircle,
   Plus,
@@ -12,7 +10,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   announceOrderByVoice,
+  isManagerVoiceEnabled,
   markOrdersAnnounced,
+  repeatLastOrder,
+  setManagerVoiceEnabled,
+  silenceSpeechQueue,
+  subscribeManagerVoice,
+  testManagerVoice,
+  unlockBrowserAudio,
   wasOrderAnnounced,
 } from "@/lib/voice-announcer";
 import {
@@ -171,6 +176,16 @@ function laneForOrder(o: OrderRow): BoardLane {
   return "novos";
 }
 
+function isDemoOrder(o: OrderRow): boolean {
+  return o.id === "DEMO-01" || o.external_source === "DEMO";
+}
+
+function waitMinutes(iso: string, now: number): number {
+  const start = Date.parse(iso);
+  if (!Number.isFinite(start)) return 0;
+  return Math.max(0, Math.floor((now - start) / 60000));
+}
+
 function isConcluded(o: OrderRow): boolean {
   const fs = String(o.fulfillment_status || "").toLowerCase();
   return (
@@ -315,6 +330,11 @@ export function PedidosEntregaPanel({
   const [comandaParaImprimir, setComandaParaImprimir] =
     useState<ComandaParaImprimir | null>(null);
   const [printerHelpOpen, setPrinterHelpOpen] = useState(false);
+  const [soundOpen, setSoundOpen] = useState(false);
+  const [printerOpen, setPrinterOpen] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [demoOrder, setDemoOrder] = useState<OrderRow | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [motoboyPhone, setMotoboyPhone] = useState("");
   const autoPrintKey = `myn-auto-print:${siteId}`;
   const paperKey = `myn-print-mm:${siteId}`;
@@ -327,6 +347,16 @@ export function PedidosEntregaPanel({
       setAutoPrint(false);
     }
   }, [autoPrintKey, paperKey]);
+
+  useEffect(() => {
+    setVoiceOn(isManagerVoiceEnabled());
+    return subscribeManagerVoice(() => setVoiceOn(isManagerVoiceEnabled()));
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -378,16 +408,21 @@ export function PedidosEntregaPanel({
     return () => window.clearInterval(t);
   }, [load]);
 
+  const boardOrders = useMemo(
+    () => (demoOrder ? [demoOrder, ...orders] : orders),
+    [demoOrder, orders],
+  );
+
   const unackedNovos = useMemo(
     () =>
-      orders.filter(
+      boardOrders.filter(
         (o) =>
           !isAwaitingPayment(o) &&
           !o.visualizado &&
           laneForOrder(o) === "novos" &&
           !isConcluded(o),
       ),
-    [orders],
+    [boardOrders],
   );
   const novosCount = unackedNovos.length;
 
@@ -461,14 +496,14 @@ export function PedidosEntregaPanel({
 
   const filtered = useMemo(
     () =>
-      orders.filter((o) => {
+      boardOrders.filter((o) => {
         if (lane === "agenda") return false;
         if (isAwaitingPayment(o)) return false;
         if (lane === "concluidos") return isConcluded(o);
         if (isConcluded(o)) return false;
         return laneForOrder(o) === lane;
       }),
-    [orders, lane],
+    [boardOrders, lane],
   );
 
   const counts = useMemo(() => {
@@ -479,7 +514,7 @@ export function PedidosEntregaPanel({
       concluidos: 0,
       agenda: appointments.length,
     };
-    for (const o of orders) {
+    for (const o of boardOrders) {
       if (isAwaitingPayment(o)) continue;
       if (isConcluded(o)) {
         c.concluidos += 1;
@@ -489,10 +524,14 @@ export function PedidosEntregaPanel({
       if (l !== "agenda" && l !== "concluidos") c[l] += 1;
     }
     return c;
-  }, [orders, appointments.length]);
+  }, [boardOrders, appointments.length]);
 
   async function acknowledgeOrder(order: OrderRow) {
     if (order.visualizado || isAwaitingPayment(order)) return;
+    if (isDemoOrder(order)) {
+      setDemoOrder((prev) => (prev ? { ...prev, visualizado: true } : prev));
+      return;
+    }
     setOrders((prev) =>
       prev.map((row) =>
         row.id === order.id ? { ...row, visualizado: true } : row,
@@ -524,6 +563,23 @@ export function PedidosEntregaPanel({
     const waLane: BoardLane = forceConclude
       ? "entrega"
       : nextLane(current) || "entrega";
+    if (isDemoOrder(order)) {
+      setDemoOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              visualizado: true,
+              fulfillment_status: forceConclude ? "delivered" : target,
+              fila_status: forceConclude
+                ? "concluido"
+                : target === "em_preparo"
+                  ? "em_preparo"
+                  : prev.fila_status,
+            }
+          : prev,
+      );
+      return;
+    }
     setBusyId(order.id);
     setError(null);
     setOrders((prev) =>
@@ -606,7 +662,9 @@ export function PedidosEntregaPanel({
         external_source: order.external_source,
         items: order.items,
         kind: order.fulfillment === "pickup" ? "pickup" : "delivery",
-        displayNumber: displayNumber(order, orders),
+        displayNumber: isDemoOrder(order)
+          ? "#DEMO-01"
+          : displayNumber(order, orders),
         subtotal: order.valorProdutos,
         deliveryFee: order.valorFrete,
         discount: order.couponDiscount,
@@ -633,6 +691,49 @@ export function PedidosEntregaPanel({
       paidAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
     });
+  }
+
+  function simularPedido() {
+    const agora = new Date().toISOString();
+    const demo: OrderRow = {
+      id: "DEMO-01",
+      status: "paid",
+      payMethod: "pix",
+      fulfillment: "pickup",
+      fulfillment_status: "novo",
+      fila_status: "novo",
+      pagamento_confirmado: true,
+      visualizado: false,
+      customerName: "Cliente Demo",
+      address: "",
+      total: 42,
+      createdAt: agora,
+      paidAt: agora,
+      items: [
+        { nome: "Combo Smash", qty: 1, subtotal: 32 },
+        { nome: "Refri", qty: 1, subtotal: 10 },
+      ],
+      external_source: "DEMO",
+    };
+    setDemoOrder(demo);
+    setLane("novos");
+    setNowMs(Date.now());
+    unlockBrowserAudio();
+    setManagerVoiceEnabled(true);
+    playKitchenDoubleBell();
+    announceOrderByVoice({
+      id: demo.id,
+      orderNumber: "DEMO-01",
+      customerName: demo.customerName,
+      items: demo.items,
+      total: demo.total,
+      payMethod: demo.payMethod,
+      fulfillment: demo.fulfillment,
+      notes: "Pedido de demonstração",
+      address: "",
+    });
+    markOrdersAnnounced([demo.id]);
+    announcedRef.current?.add(demo.id);
   }
 
   function escolherBobina(mm: ThermalPaperMm) {
@@ -685,102 +786,176 @@ export function PedidosEntregaPanel({
 
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-[1.05rem] font-semibold tracking-tight text-zinc-950">
-            <Package className="size-5" strokeWidth={1.5} aria-hidden />
-            Pedidos
-          </h2>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white">
-            <Bell className="size-3.5" strokeWidth={1.75} aria-hidden />
-            {novosCount
-              ? `Campainha tocando (${novosCount})`
-              : "Campainha da cozinha"}
-          </span>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 hover:border-zinc-900"
-          >
-            Atualizar
-          </button>
-          <button
-            type="button"
-            onClick={() => setExtOpen((v) => !v)}
-            className="inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white hover:bg-zinc-800"
-          >
-            <Plus className="size-3.5" strokeWidth={1.75} aria-hidden />
-            + Lançar Pedido Externo (iFood / 99)
-          </button>
-          <label className="inline-flex h-11 items-center gap-2 rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950">
-            <input
-              type="checkbox"
-              checked={autoPrint}
-              onChange={(event) => {
-                const next = event.target.checked;
-                setAutoPrint(next);
-                try {
-                  window.localStorage.setItem(autoPrintKey, next ? "1" : "0");
-                } catch {
-                  /* o toggle vale só nesta sessão */
-                }
-              }}
-            />
-            ⚡ Auto-imprimir ao aceitar pedido
-          </label>
-          <div className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white p-1">
-            {([58, 80] as const).map((mm) => (
-              <button
-                key={mm}
-                type="button"
-                onClick={() => escolherBobina(mm)}
-                className={`h-9 rounded-full px-3 text-[12px] font-semibold ${
-                  paperMm === mm ? "bg-zinc-950 text-white" : "text-zinc-800"
-                }`}
-              >
-                {mm}mm
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => testarImpressora()}
-            className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 hover:border-zinc-900"
-          >
-            🖨️ Testar Impressora
-          </button>
+      <div className="flex flex-col gap-2 min-[720px]:flex-row min-[720px]:items-center min-[720px]:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="relative">
             <button
               type="button"
-              aria-expanded={printerHelpOpen}
-              onClick={() => setPrinterHelpOpen((open) => !open)}
-              className="inline-flex h-11 items-center rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
+              aria-expanded={soundOpen}
+              onClick={() => {
+                setSoundOpen((open) => !open);
+                setPrinterOpen(false);
+              }}
+              className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
             >
-              ? Como conectar impressora
+              🔊 Som & Locutor IA
             </button>
-            {printerHelpOpen ? (
-              <div className="absolute right-0 z-20 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-zinc-200 bg-white p-4 text-left shadow-lg">
-                <p className="text-[13px] font-semibold text-zinc-950">
-                  Como conectar a impressora
+            {soundOpen ? (
+              <div className="absolute left-0 z-30 mt-2 w-[min(18rem,calc(100vw-2.5rem))] rounded-2xl border border-zinc-200 bg-white p-3 shadow-lg">
+                <p className="text-[12px] font-semibold text-zinc-600">
+                  {voiceOn ? "Sirene ativa" : "Sirene desligada"}
+                  {novosCount ? ` · campainha tocando (${novosCount})` : ""}
                 </p>
-                <ol className="mt-2 list-decimal space-y-2 pl-4 text-[12px] font-medium leading-relaxed text-zinc-700">
-                  <li>
-                    PC (USB/Wi-Fi): instale o driver no Windows e deixe a impressora como padrão. Dica opcional: abra o Chrome com `--kiosk-printing` para imprimir direto, sem pop-up.
-                  </li>
-                  <li>
-                    Celular (Bluetooth): pareie a mini-impressora no Bluetooth do celular, ou use o app gratuito RawBT no Android.
-                  </li>
-                  <li>
-                    Toque em Testar Impressora e confira se saiu o Pedido #TESTE.
-                  </li>
-                </ol>
+                <div className="mt-2 grid gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockBrowserAudio();
+                      setManagerVoiceEnabled(!voiceOn);
+                    }}
+                    className="inline-flex min-h-11 items-center rounded-xl px-3 text-left text-[13px] font-semibold text-zinc-950 hover:bg-zinc-50"
+                  >
+                    {voiceOn ? "Desligar sirene" : "Ativar sirene"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => testManagerVoice()}
+                    className="inline-flex min-h-11 items-center rounded-xl px-3 text-left text-[13px] font-semibold text-zinc-950 hover:bg-zinc-50"
+                  >
+                    Testar voz
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => repeatLastOrder()}
+                    className="inline-flex min-h-11 items-center rounded-xl px-3 text-left text-[13px] font-semibold text-zinc-950 hover:bg-zinc-50"
+                  >
+                    Repetir último
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockBrowserAudio();
+                      playKitchenDoubleBell();
+                    }}
+                    className="inline-flex min-h-11 items-center rounded-xl px-3 text-left text-[13px] font-semibold text-zinc-950 hover:bg-zinc-50"
+                  >
+                    Campainha
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => silenceSpeechQueue()}
+                    className="inline-flex min-h-11 items-center rounded-xl px-3 text-left text-[13px] font-semibold text-zinc-950 hover:bg-zinc-50"
+                  >
+                    Silenciar
+                  </button>
+                </div>
               </div>
             ) : null}
           </div>
+          <div className="relative">
+            <button
+              type="button"
+              aria-expanded={printerOpen}
+              onClick={() => {
+                setPrinterOpen((open) => !open);
+                setSoundOpen(false);
+              }}
+              className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
+            >
+              🖨️ Impressora ({paperMm}mm)
+            </button>
+            {printerOpen ? (
+              <div className="absolute left-0 z-30 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-2xl border border-zinc-200 bg-white p-3 shadow-lg">
+                <label className="flex min-h-11 items-center gap-2 text-[13px] font-semibold text-zinc-950">
+                  <input
+                    type="checkbox"
+                    checked={autoPrint}
+                    onChange={(event) => {
+                      const next = event.target.checked;
+                      setAutoPrint(next);
+                      try {
+                        window.localStorage.setItem(autoPrintKey, next ? "1" : "0");
+                      } catch {
+                        /* o toggle vale só nesta sessão */
+                      }
+                    }}
+                  />
+                  ⚡ Auto-imprimir ao aceitar pedido
+                </label>
+                <div className="mt-2 inline-flex rounded-full border border-zinc-300 p-1">
+                  {([58, 80] as const).map((mm) => (
+                    <button
+                      key={mm}
+                      type="button"
+                      onClick={() => escolherBobina(mm)}
+                      className={`h-9 rounded-full px-3 text-[12px] font-semibold ${
+                        paperMm === mm ? "bg-zinc-950 text-white" : "text-zinc-800"
+                      }`}
+                    >
+                      {mm}mm
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => testarImpressora()}
+                  className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950"
+                >
+                  🖨️ Testar Impressora
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={printerHelpOpen}
+                  onClick={() => setPrinterHelpOpen((open) => !open)}
+                  className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-[13px] font-semibold text-zinc-700"
+                >
+                  ? Como conectar impressora
+                </button>
+                {printerHelpOpen ? (
+                  <ol className="mt-1 list-decimal space-y-2 pl-4 text-[12px] font-medium leading-relaxed text-zinc-700">
+                    <li>
+                      PC (USB/Wi-Fi): instale o driver no Windows e deixe a impressora como padrão. Dica opcional: abra o Chrome com `--kiosk-printing` para imprimir direto, sem pop-up.
+                    </li>
+                    <li>
+                      Celular (Bluetooth): pareie a mini-impressora no Bluetooth do celular, ou use o app gratuito RawBT no Android.
+                    </li>
+                    <li>
+                      Toque em Testar Impressora e confira se saiu o Pedido #TESTE.
+                    </li>
+                  </ol>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          <span className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-emerald-700">
+            <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
+            Ao vivo
+          </span>
         </div>
+        <button
+          type="button"
+          onClick={() => setExtOpen((v) => !v)}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white hover:bg-zinc-800 min-[720px]:w-auto"
+        >
+          <Plus className="size-3.5" strokeWidth={1.75} aria-hidden />
+          + Pedido Externo (iFood / Balcão)
+        </button>
       </div>
+
+      {demoOrder ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2">
+          <p className="text-[13px] font-semibold text-amber-950">
+            Simulação #DEMO-01 · 1x Combo Smash + 1x Refri · R$ 42,00 · Pix Pago
+          </p>
+          <button
+            type="button"
+            onClick={() => setDemoOrder(null)}
+            className="inline-flex min-h-11 items-center rounded-full border border-amber-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
+          >
+            🗑️ Limpar Simulação
+          </button>
+        </div>
+      ) : null}
 
       {novosCount > 0 ? (
         <div
@@ -937,10 +1112,28 @@ export function PedidosEntregaPanel({
           Carregando…
         </p>
       ) : filtered.length === 0 ? (
-        <p className="mt-4 text-[13px] font-medium text-zinc-800">
-          Nenhum pedido nesta etapa. Novos checkouts e lançamentos externos
-          aparecem em Novos.
-        </p>
+        lane === "novos" ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 px-4 py-6 text-center">
+            <p className="text-[15px] font-semibold text-zinc-950">
+              Nenhum pedido novo agora
+            </p>
+            <p className="mx-auto mt-1 max-w-md text-[13px] font-medium leading-relaxed text-zinc-700">
+              Simule um pedido real para ouvir a sirene, o locutor e testar Aceitar, Preparo, Entrega e a impressão.
+            </p>
+            <button
+              type="button"
+              onClick={() => simularPedido()}
+              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white"
+            >
+              🧪 Simular Pedido Real Agora
+            </button>
+          </div>
+        ) : (
+          <p className="mt-4 text-[13px] font-medium text-zinc-800">
+            Nenhum pedido nesta etapa. Novos checkouts e lançamentos externos
+            aparecem em Novos.
+          </p>
+        )
       ) : (
         <ul className="mt-4 divide-y divide-zinc-100">
           {filtered.map((o) => {
@@ -953,10 +1146,26 @@ export function PedidosEntregaPanel({
                 className="flex cursor-pointer flex-wrap items-start justify-between gap-3 py-4"
               >
                 <div className="min-w-0">
+                  {lane === "novos" || lane === "preparo" || lane === "entrega" ? (
+                    (() => {
+                      const mins = waitMinutes(o.createdAt, nowMs);
+                      const tone =
+                        mins >= 30
+                          ? "animate-pulse bg-red-600 text-white"
+                          : mins >= 15
+                            ? "bg-amber-100 text-amber-950"
+                            : "bg-emerald-100 text-emerald-900";
+                      return (
+                        <p className={`mb-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${tone}`}>
+                          {mins} min
+                        </p>
+                      );
+                    })()
+                  ) : null}
                   <p className="truncate text-[15px] font-semibold text-zinc-950">
-                    #{o.id.slice(0, 8).toUpperCase()} ·{" "}
+                    {isDemoOrder(o) ? "#DEMO-01" : `#${o.id.slice(0, 8).toUpperCase()}`} ·{" "}
                     {o.customerName || "Cliente"}
-                    {o.external_source ? (
+                    {o.external_source && o.external_source !== "DEMO" ? (
                       <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-950">
                         {o.external_source}
                       </span>
@@ -965,7 +1174,7 @@ export function PedidosEntregaPanel({
                   <p className="mt-0.5 text-[13px] font-medium text-zinc-800">
                     {o.fulfillment === "pickup" ? "Retirada" : "Entrega"}
                     {o.delivery_option === "own" ? " · Motoboy" : ""} ·{" "}
-                    {formatBRL(o.total)} · {o.status}
+                    {formatBRL(o.total)} · {isDemoOrder(o) ? "Pix Pago" : o.status}
                   </p>
                   {o.address ? (
                     <p className="mt-0.5 text-[12px] font-medium text-zinc-800">
