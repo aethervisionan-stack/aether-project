@@ -21,6 +21,9 @@ type Body = {
  */
 export async function POST(req: Request) {
   try {
+    const { enforceAiRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceAiRateLimit(req);
+    if (limited) return limited;
     const body = (await req.json().catch(() => ({}))) as Body;
     const nome = String(body.nome || body.dishName || "").trim();
     const descricao = String(body.descricao || body.category || "").trim();

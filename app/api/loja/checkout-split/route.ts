@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import { createSplitPixPayment, FRETE_99_PADRAO } from "@/lib/saas/asaas";
+import { createSplitPixPayment } from "@/lib/saas/asaas";
 import {
   createSiteOrder,
   patchSiteOrder,
   type CreateSiteOrderInput,
 } from "@/lib/saas/site-orders";
-import { parseSelectedComplements } from "@/lib/saas/complementos";
+import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import { withContentDefaults } from "@/lib/saas/types";
+import { resolveOwnDeliveryFeeBrl } from "@/lib/saas/delivery-ops";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +21,9 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(request: Request) {
   try {
+    const { enforceCommerceRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceCommerceRateLimit(request, "checkout");
+    if (limited) return limited;
     const body = (await request.json()) as Record<string, unknown>;
 
     const siteId = String(body.siteId || "").trim();
@@ -51,44 +56,40 @@ export async function POST(request: Request) {
           ? body.items
           : [];
 
-    const lines = linesRaw
-      .map((row) => {
-        const r = (row || {}) as Record<string, unknown>;
-        const product = (r.product || r) as Record<string, unknown>;
-        const nome = String(product.nome || r.nome || "Item");
-        const preco = Number(product.preco ?? r.preco ?? 0) || 0;
-        const qty = Math.max(1, Number(r.qty ?? product.qty ?? 1) || 1);
-        const id = String(product.id || r.id || nome);
-        return {
-          product: {
-            id,
-            nome,
-            descricao: String(product.descricao || ""),
-            preco,
-            categoria: String(product.categoria || "Geral"),
-            destaque: Boolean(product.destaque),
-          },
-          qty,
-          subtotal: Number(r.subtotal ?? preco * qty) || preco * qty,
-          notes: String(r.notes || ""),
-          complementos: parseSelectedComplements(r.complementos),
-        };
-      })
-      .filter((l) => l.product.nome);
-
-    if (lines.length === 0) {
-      return NextResponse.json({ error: "cart/items required" }, { status: 400 });
+    const supabase = getSupabaseAdmin();
+    const { data: site } = await supabase
+      .from("sites")
+      .select("id, cidade, estilo, conteudo_json")
+      .eq("id", siteId)
+      .maybeSingle();
+    if (!site) {
+      return NextResponse.json({ error: "site_not_found" }, { status: 404 });
     }
-
-    const valorProdutos = Number(
-      body.valorProdutos ??
-        lines.reduce((sum, l) => sum + l.subtotal, 0),
+    const content = withContentDefaults(
+      site.conteudo_json as Record<string, unknown>,
+      { cidade: String(site.cidade || ""), estilo: site.estilo },
     );
+    const { repriceCartFromCatalog } = await import("@/lib/security/priceGuard");
+    let lines;
+    let valorProdutos;
+    try {
+      const priced = repriceCartFromCatalog(content.catalogo || [], linesRaw);
+      lines = priced.lines;
+      valorProdutos = priced.valorProdutos;
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Preço inválido." },
+        { status: 400 },
+      );
+    }
     const valorFrete99 =
       fulfillment === "delivery"
-        ? Number(
-            body.valorFrete99 ?? body.frete99 ?? FRETE_99_PADRAO,
-          ) || FRETE_99_PADRAO
+        ? resolveOwnDeliveryFeeBrl(content, {
+            fulfillment,
+            productsBrl: valorProdutos,
+            bairro: String(body.bairro || ""),
+            address: String(body.address || ""),
+          })
         : 0;
     const total = Number((valorProdutos + valorFrete99).toFixed(2));
 

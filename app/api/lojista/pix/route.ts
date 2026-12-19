@@ -28,13 +28,13 @@ function normalizePixTipo(raw: unknown): string {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const siteId = String(body.siteId || body.site_id || "").trim();
-    if (!siteId) {
-      return NextResponse.json(
-        { error: "siteId é obrigatório." },
-        { status: 400 },
-      );
+    const requestedId = String(body.siteId || body.site_id || "").trim();
+    const { resolveOwnerSiteId } = await import("@/lib/security/ownerAuth");
+    const owner = await resolveOwnerSiteId(requestedId);
+    if ("error" in owner) {
+      return NextResponse.json({ error: owner.error }, { status: owner.status });
     }
+    const siteId = owner.siteId;
 
     const pixTipo = normalizePixTipo(body.pixTipo || body.pix_tipo);
     const pixChave = String(body.pixChave || body.pix_chave || body.chavePix || "")

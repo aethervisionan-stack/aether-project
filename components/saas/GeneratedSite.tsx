@@ -16,6 +16,7 @@ import {
 } from "@/lib/saas/types";
 import { fonteTituloStack } from "@/lib/saas/studio-fonts";
 import { readSavedMotion } from "@/lib/saas/store-media";
+import { StorefrontReportLink } from "@/components/saas/StorefrontReportLink";
 
 const editorialDisplay = Cormorant_Garamond({
   subsets: ["latin"],
@@ -130,7 +131,7 @@ export function GeneratedSite({
           onContentChange={onContentChange}
           theme={theme}
         />
-        <StorefrontCredit />
+        <StorefrontCredit storeName={site.nome_empresa} />
       </div>
     );
   }
@@ -138,17 +139,18 @@ export function GeneratedSite({
   return (
     <div className={fontVars}>
       <Layout {...layoutProps} content={contentForLayout} />
-      <StorefrontCredit />
+      <StorefrontCredit storeName={site.nome_empresa} />
     </div>
   );
 }
 
-function StorefrontCredit() {
+function StorefrontCredit({ storeName }: { storeName: string }) {
   return (
     <footer className="relative z-10 border-t border-black/5 bg-white/80 px-4 py-6 text-center">
       <p className="text-[11px] font-medium tracking-[0.16em] text-zinc-400">
         Powered by M Y N
       </p>
+      <StorefrontReportLink storeName={storeName || "esta loja"} />
     </footer>
   );
 }

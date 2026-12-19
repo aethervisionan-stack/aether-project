@@ -46,6 +46,9 @@ function trimHistory(messages: SupportChatMessage[]): SupportChatMessage[] {
 
 export async function POST(request: Request) {
   try {
+    const { enforceAiRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceAiRateLimit(request);
+    if (limited) return limited;
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (isPlaceholderKey(apiKey)) {
       return NextResponse.json(

@@ -13,7 +13,6 @@ import {
   type CreateSiteOrderInput,
 } from "@/lib/saas/site-orders";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
-import { parseSelectedComplements } from "@/lib/saas/complementos";
 import { withContentDefaults } from "@/lib/saas/types";
 import {
   couponDiscountBrl,
@@ -46,6 +45,9 @@ export async function POST(request: Request) {
   let fallbackWhatsapp = "";
   let fallbackAccountId = "";
   try {
+    const { enforceCommerceRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceCommerceRateLimit(request, "checkout");
+    if (limited) return limited;
     const body = (await request.json()) as Record<string, unknown>;
     const siteId = String(body.siteId || "").trim();
     const empresa = String(body.empresa || "").trim();
@@ -100,39 +102,19 @@ export async function POST(request: Request) {
           ? body.items
           : [];
 
-    const lines = linesRaw
-      .map((row) => {
-        const r = (row || {}) as Record<string, unknown>;
-        const product = (r.product || r) as Record<string, unknown>;
-        const nome = String(product.nome || r.nome || "Item");
-        const preco = Number(product.preco ?? r.preco ?? 0) || 0;
-        const qty = Math.max(1, Number(r.qty ?? product.qty ?? 1) || 1);
-        const id = String(product.id || r.id || nome);
-        return {
-          product: {
-            id,
-            nome,
-            descricao: String(product.descricao || ""),
-            preco,
-            categoria: String(product.categoria || "Geral"),
-            destaque: Boolean(product.destaque),
-          },
-          qty,
-          subtotal: Number(r.subtotal ?? preco * qty) || preco * qty,
-          notes: String(r.notes || ""),
-          complementos: parseSelectedComplements(r.complementos),
-        };
-      })
-      .filter((l) => l.product.nome);
-
-    if (lines.length === 0) {
-      return NextResponse.json({ error: "cart/items required" }, { status: 400 });
+    const { repriceCartFromCatalog } = await import("@/lib/security/priceGuard");
+    let lines;
+    let valorProdutos;
+    try {
+      const priced = repriceCartFromCatalog(content.catalogo || [], linesRaw);
+      lines = priced.lines;
+      valorProdutos = priced.valorProdutos;
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Preço inválido." },
+        { status: 400 },
+      );
     }
-
-    const valorProdutos = Number(
-      body.valorProdutos ??
-        lines.reduce((sum, l) => sum + l.subtotal, 0),
-    );
     const address = String(body.address || "").trim();
 
     const store = storeFromSiteRow(site as Record<string, unknown>);

@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { resolveOwnerSiteId, simularAtendenteIa } from "@/lib/saas/whatsapp-ia";
+import { enforceAiRateLimit } from "@/lib/security/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
+    const limited = enforceAiRateLimit(request);
+    if (limited) return limited;
     const body = (await request.json().catch(() => ({}))) as {
       siteId?: string;
       site_id?: string;

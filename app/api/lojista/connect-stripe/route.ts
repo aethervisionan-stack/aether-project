@@ -18,7 +18,13 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const siteId = String(body.siteId || body.site_id || "").trim();
+    const requestedId = String(body.siteId || body.site_id || "").trim();
+    const { resolveOwnerSiteId } = await import("@/lib/security/ownerAuth");
+    const owner = await resolveOwnerSiteId(requestedId);
+    if ("error" in owner) {
+      return NextResponse.json({ error: owner.error }, { status: owner.status });
+    }
+    const siteId = owner.siteId;
     const email = String(
       body.email || body.lojista_email || "",
     )

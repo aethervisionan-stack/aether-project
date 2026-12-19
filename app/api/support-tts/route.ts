@@ -141,6 +141,9 @@ async function synthesizeOpenAI(text: string, apiKey: string) {
 }
 
 export async function POST(request: Request) {
+  const { enforceAiRateLimit } = await import("@/lib/security/rateLimit");
+  const limited = enforceAiRateLimit(request);
+  if (limited) return limited;
   let body: { text?: string } = {};
   try {
     body = (await request.json()) as typeof body;

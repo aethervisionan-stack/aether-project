@@ -78,12 +78,22 @@ function slugify(value: string): string {
 
 export async function POST(request: Request) {
   try {
+    const { enforceCommerceRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceCommerceRateLimit(request, "criar-loja");
+    if (limited) return limited;
     const form = await request.formData();
 
     const nomeEmpresa = String(form.get("nomeEmpresa") || "").trim();
     const whatsapp = String(form.get("whatsapp") || "").trim();
     const cidade = String(form.get("cidade") || "").trim();
     const dominioBase = sanitizeDomainSlug(String(form.get("dominio") || ""));
+    if (dominioBase) {
+      const { storeSlugError } = await import("@/lib/security/slugGuard");
+      const slugError = storeSlugError(dominioBase);
+      if (slugError) {
+        return NextResponse.json({ error: slugError }, { status: 400 });
+      }
+    }
     const tipoDominio = parseTipoDominio(
       form.get("tipo_dominio") || form.get("tipoDominio") || "dominio_proprio",
     );
@@ -364,11 +374,17 @@ export async function POST(request: Request) {
         filename: `${i + 1}.${ext}`,
       });
       const buffer = Buffer.from(await file.arrayBuffer());
+      const { assertSafeUpload } = await import("@/lib/security/uploadGuard");
+      const safe = assertSafeUpload({
+        buffer,
+        filename: file.name,
+        declaredType: file.type,
+      });
 
       const resolved = await resolveImageUrl({
         supabase,
         buffer,
-        contentType: file.type || "image/jpeg",
+        contentType: safe.mime,
         path,
         storageEnabled,
       });
@@ -385,11 +401,17 @@ export async function POST(request: Request) {
       if (!(value instanceof File) || value.size <= 0) continue;
       const index = Number.parseInt(match[1], 10);
       const ext = value.name.split(".").pop()?.toLowerCase() || "jpg";
-      const buffer = Buffer.from(await value.arrayBuffer());
+        const buffer = Buffer.from(await value.arrayBuffer());
+      const { assertSafeUpload } = await import("@/lib/security/uploadGuard");
+      const safe = assertSafeUpload({
+        buffer,
+        filename: value.name,
+        declaredType: value.type,
+      });
       const resolved = await resolveImageUrl({
         supabase,
         buffer,
-        contentType: value.type || "image/jpeg",
+        contentType: safe.mime,
         path: buildOwnerStoragePath({
           ownerId: ownerIdEarly,
           siteId: siteKeyEarly,
@@ -967,6 +989,9 @@ export async function POST(request: Request) {
       err instanceof Error
         ? err.message
         : "Erro interno ao gerar o site. Tente novamente.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    const status = /arquivo|jpeg|png|webp|gif|pdf|8 MB|bloqueado/i.test(message)
+      ? 400
+      : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

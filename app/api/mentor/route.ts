@@ -145,6 +145,9 @@ async function callGeminiOfficial(
 
 export async function POST(req: Request) {
   try {
+    const { enforceAiRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceAiRateLimit(req);
+    if (limited) return limited;
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
     if (isPlaceholderKey(geminiKey)) {
       return NextResponse.json(

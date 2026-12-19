@@ -13,6 +13,9 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
+    const { enforceCommerceRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceCommerceRateLimit(request, "pedidos");
+    if (limited) return limited;
     const body = (await request.json()) as {
       method?: PayMethod;
       destPubkey?: string;

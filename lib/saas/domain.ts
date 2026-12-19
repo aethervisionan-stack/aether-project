@@ -2,6 +2,7 @@ import {
   isReservedSensitiveSlug,
   RESERVED_SENSITIVE_SLUGS,
 } from "@/lib/slug-guard";
+import { isReservedStoreSlug } from "@/lib/security/slugGuard";
 
 /** Platform free-subdomain apex (stores: slug.mynewstore.com.br). */
 export const VITRINEAPP_ROOT_DOMAIN = "mynewstore.com.br";
@@ -37,7 +38,7 @@ export const RESERVED_PLATFORM_SUBDOMAINS = [
 ] as const;
 
 export function isReservedPlatformSubdomain(slugRaw: string): boolean {
-  return isReservedSensitiveSlug(slugRaw);
+  return isReservedSensitiveSlug(slugRaw) || isReservedStoreSlug(slugRaw);
 }
 
 export type TipoDominio = "subdominio_gratis" | "dominio_proprio";

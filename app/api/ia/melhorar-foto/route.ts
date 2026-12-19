@@ -22,6 +22,9 @@ type Body = {
 
 export async function POST(req: Request) {
   try {
+    const { enforceAiRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceAiRateLimit(req);
+    if (limited) return limited;
     const body = (await req.json()) as Body;
     const imageBase64 = String(body.imageBase64 || "").trim() || undefined;
     const imageUrl = String(body.imageUrl || "").trim() || undefined;

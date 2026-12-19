@@ -65,6 +65,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const { enforceAiRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceAiRateLimit(request);
+    if (limited) return limited;
     const session = await afiliadoDaSessao();
     if (!session) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });

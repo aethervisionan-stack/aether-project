@@ -36,10 +36,24 @@ export async function POST(request: Request) {
       file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name);
     const isGif = file.type === "image/gif" || /\.gif$/i.test(file.name);
     const buffer = Buffer.from(await file.arrayBuffer());
+    let contentType = file.type || (isVideo ? "video/mp4" : "image/jpeg");
+    if (!isVideo) {
+      const { assertSafeUpload } = await import("@/lib/security/uploadGuard");
+      contentType = assertSafeUpload({
+        buffer,
+        filename: file.name,
+        declaredType: file.type,
+      }).mime;
+    } else if (buffer.length > 8 * 1024 * 1024) {
+      return NextResponse.json(
+        { error: "Arquivo maior que 8 MB." },
+        { status: 400 },
+      );
+    }
     const resolved = await resolveImageUrl({
       supabase,
       buffer,
-      contentType: file.type || (isVideo ? "video/mp4" : "image/jpeg"),
+      contentType,
       path: buildOwnerStoragePath({
         ownerId: authUser?.id || "",
         siteId: "fundo-4k",
@@ -62,6 +76,9 @@ export async function POST(request: Request) {
       err instanceof Error
         ? err.message
         : "Não foi possível guardar o fundo 4K.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    const status = /arquivo|jpeg|png|webp|gif|pdf|8 MB|bloqueado/i.test(message)
+      ? 400
+      : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

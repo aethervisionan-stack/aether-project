@@ -116,9 +116,15 @@ export async function POST(request: Request) {
         .filter((f): f is File => f instanceof File && f.size > 0)
         .slice(0, 5)) {
         const buffer = Buffer.from(await file.arrayBuffer());
+        const { assertSafeUpload } = await import("@/lib/security/uploadGuard");
+        const safe = assertSafeUpload({
+          buffer,
+          filename: file.name,
+          declaredType: file.type,
+        });
         newGalleryFiles.push({
           buffer,
-          contentType: file.type || "image/jpeg",
+          contentType: safe.mime,
           name: file.name,
         });
       }
@@ -129,10 +135,16 @@ export async function POST(request: Request) {
         const index = Number.parseInt(match[1], 10);
         const ext = value.name.split(".").pop()?.toLowerCase() || "jpg";
         const buffer = Buffer.from(await value.arrayBuffer());
+        const { assertSafeUpload } = await import("@/lib/security/uploadGuard");
+        const safe = assertSafeUpload({
+          buffer,
+          filename: value.name,
+          declaredType: value.type,
+        });
         const resolved = await resolveImageUrl({
           supabase,
           buffer,
-          contentType: value.type || "image/jpeg",
+          contentType: safe.mime,
           path: buildOwnerStoragePath({
             ownerId,
             siteId: siteKey,
@@ -259,6 +271,12 @@ export async function POST(request: Request) {
       );
     }
 
+    const { resolveOwnerSiteId } = await import("@/lib/security/ownerAuth");
+    const owner = await resolveOwnerSiteId(id);
+    if ("error" in owner) {
+      return NextResponse.json({ error: owner.error }, { status: owner.status });
+    }
+
     const { data: existing, error: fetchError } = await supabase
       .from("sites")
       .select("*")
@@ -306,9 +324,15 @@ export async function POST(request: Request) {
       if (explicit.length) return explicit;
       return merged.categoriasOrdem;
     })();
+    const { sanitizePlainText } = await import("@/lib/security/sanitize");
     let catalogo: CatalogoProduto[] = normalizeCatalogo(
       conteudoPartial.catalogo ?? merged.catalogo,
-    );
+    ).map((item) => ({
+      ...item,
+      nome: sanitizePlainText(item.nome, 120),
+      descricao: sanitizePlainText(item.descricao, 500),
+    }));
+    if (nomeEmpresa) nomeEmpresa = sanitizePlainText(nomeEmpresa, 120);
 
     if (catalogPhotoByIndex.size > 0) {
       catalogo = catalogo.map((item, index) => {
@@ -410,7 +434,9 @@ export async function POST(request: Request) {
           ? parseTipoDominio(existingTipo)
           : inferTipoDominioFromFqdn(dominio);
       const storeSlug = sanitizeDomainSlug(dominio) || dominio;
-      if (isReservedPlatformSubdomain(storeSlug)) {
+      const { storeSlugError } = await import("@/lib/security/slugGuard");
+      const slugError = storeSlugError(storeSlug);
+      if (slugError || isReservedPlatformSubdomain(storeSlug)) {
         return NextResponse.json(
           {
             error: `“${storeSlug}” é reservado pela plataforma. Escolha outro endereço.`,
@@ -508,6 +534,9 @@ export async function POST(request: Request) {
       err instanceof Error
         ? err.message
         : "Erro ao atualizar o site. Tente novamente.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    const status = /arquivo|jpeg|png|webp|gif|pdf|8 MB|bloqueado/i.test(message)
+      ? 400
+      : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

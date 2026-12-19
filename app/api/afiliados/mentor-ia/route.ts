@@ -82,6 +82,9 @@ function resolveAppOrigin(request: Request, bodyOrigin?: string): string {
 
 export async function POST(request: Request) {
   try {
+    const { enforceAiRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceAiRateLimit(request);
+    if (limited) return limited;
     // Public on /parceiros (login + logged-in): same posture as support-chat.
     // Auth is optional — when present we still bind the user for telemetry.
     await getSupabaseAuthUser().catch(() => null);

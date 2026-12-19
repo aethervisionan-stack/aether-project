@@ -212,6 +212,9 @@ export async function PATCH(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const { enforceCommerceRateLimit } = await import("@/lib/security/rateLimit");
+    const limited = enforceCommerceRateLimit(request, "pedidos");
+    if (limited) return limited;
     const body = (await request.json().catch(() => ({}))) as {
       siteId?: string;
       customerName?: string;

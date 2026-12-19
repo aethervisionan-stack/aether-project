@@ -625,5 +625,8 @@ export function buildLocalBusinessJsonLd(
 }
 
 export function localBusinessJsonLdScript(site: SiteRecord, url?: string): string {
-  return JSON.stringify(buildLocalBusinessJsonLd(site, url ? { url } : undefined));
+  return JSON.stringify(buildLocalBusinessJsonLd(site, url ? { url } : undefined)).replace(
+    /</g,
+    "\\u003c",
+  );
 }
