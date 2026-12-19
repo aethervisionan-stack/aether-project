@@ -386,10 +386,10 @@ export function MotoboyEntregasPanel({
               />
             </label>
             <label className="block text-[12px] font-semibold text-zinc-700">
-              PIN de acesso (4 a 6 dígitos)
+              PIN de acesso (4 dígitos)
               <input
                 value={novoPin}
-                onChange={(e) => setNovoPin(e.target.value.replace(/\D+/g, "").slice(0, 6))}
+                onChange={(e) => setNovoPin(e.target.value.replace(/\D+/g, "").slice(0, 4))}
                 inputMode="numeric"
                 className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[16px] font-semibold tracking-[0.2em] text-zinc-950"
               />

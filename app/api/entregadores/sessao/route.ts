@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import {
+  claimPartnerOrder,
   confirmPartnerDelivery,
   confirmStoreSessionDelivery,
   DRIVER_SESSION_COOKIE,
-  ordersForPartner,
   partnerFromSession,
+  partnerQueueBoard,
+  releasePartnerOrder,
   setPartnerOnline,
   settlementForDriver,
+  skipPartnerOrder,
   storeSessionOrders,
   storeSessionSite,
 } from "@/lib/saas/entregadores-parceiros";
@@ -45,11 +48,7 @@ export async function GET(request: Request) {
           { status: 403 },
         );
       }
-      const orders = await ordersForPartner(
-        partner.siteId,
-        partner.content,
-        partner.driver,
-      );
+      const board = await partnerQueueBoard(partner.siteId, partner.driver);
       const all = await listPartnerVisibleOrders(partner.siteId);
       return NextResponse.json({
         ok: true,
@@ -57,8 +56,11 @@ export async function GET(request: Request) {
         slug: partner.slug,
         online: partner.driver.online,
         driverName: partner.driver.nome,
+        driverId: partner.driver.id,
         partner: true,
-        orders,
+        orders: board.mine,
+        mine: board.mine,
+        queue: board.queue,
         settlement: settlementForDriver(all, partner.driver.id),
       });
     }
@@ -107,6 +109,36 @@ export async function POST(request: Request) {
         );
       }
       return NextResponse.json({ ok: true, order });
+    }
+    if (action === "pegar") {
+      const claimed = await claimPartnerOrder(session, String(body.orderId || ""));
+      if (!claimed.ok) {
+        return NextResponse.json(
+          { error: claimed.error, taken: claimed.taken },
+          { status: claimed.taken ? 409 : 400 },
+        );
+      }
+      return NextResponse.json({ ok: true });
+    }
+    if (action === "pular") {
+      const skipped = await skipPartnerOrder(session, String(body.orderId || ""));
+      if (!skipped) {
+        return NextResponse.json(
+          { error: "Não foi possível pular este pedido." },
+          { status: 409 },
+        );
+      }
+      return NextResponse.json({ ok: true });
+    }
+    if (action === "devolver") {
+      const released = await releasePartnerOrder(session, String(body.orderId || ""));
+      if (!released) {
+        return NextResponse.json(
+          { error: "Não foi possível devolver este pedido para a fila." },
+          { status: 409 },
+        );
+      }
+      return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
   } catch (err) {

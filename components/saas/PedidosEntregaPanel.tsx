@@ -445,7 +445,6 @@ export function PedidosEntregaPanel({
   }, [siteId]);
 
   async function assignDriver(order: OrderRow, driverId: string) {
-    if (!driverId) return;
     setAssigningId(order.id);
     setError(null);
     try {
@@ -471,7 +470,7 @@ export function PedidosEntregaPanel({
             ? {
                 ...row,
                 entregador_id: driverId,
-                entregador_nome: chosen?.nome || row.entregador_nome,
+                entregador_nome: driverId ? chosen?.nome || row.entregador_nome : "",
               }
             : row,
         ),
@@ -1264,9 +1263,9 @@ export function PedidosEntregaPanel({
                       {o.address}
                     </p>
                   ) : null}
-                  {o.entregador_nome ? (
+                  {o.entregador_id && o.entregador_nome ? (
                     <p className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-semibold text-emerald-900">
-                      🛵 Enviado para: {o.entregador_nome}
+                      🛵 Em rota com: {o.entregador_nome}
                     </p>
                   ) : null}
                   {fleet.length > 1 &&
@@ -1276,7 +1275,7 @@ export function PedidosEntregaPanel({
                       className="mt-2 block text-[12px] font-semibold text-zinc-700"
                       onClick={(event) => event.stopPropagation()}
                     >
-                      Qual motoboy vai levar este pedido
+                      Atribuir a:
                       <select
                         value={o.entregador_id || ""}
                         disabled={assigningId === o.id}
@@ -1286,7 +1285,7 @@ export function PedidosEntregaPanel({
                         }}
                         className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
                       >
-                        <option value="">Escolher motoboy</option>
+                        <option value="">Fila Aberta da Frota</option>
                         {fleet.map((driver) => (
                           <option key={driver.id} value={driver.id}>
                             {driver.nome}

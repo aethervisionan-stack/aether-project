@@ -115,7 +115,7 @@ export async function POST(request: Request) {
       await assignOrderToPartnerDriver(
         resolved.siteId,
         String(body.orderId || ""),
-        String(body.driverId || ""),
+        String(body.driverId || "").trim(),
       );
     } else if (action === "remover") {
       const next = await removePartnerDriver(

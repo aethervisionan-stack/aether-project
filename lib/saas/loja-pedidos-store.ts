@@ -123,12 +123,17 @@ export async function getLojaPedido(
   return rows.find((row) => row.id === orderId) || null;
 }
 
+function assignedDriverId(payload: Record<string, unknown> | undefined): string {
+  return String(payload?.entregador_id || "").trim();
+}
+
 export async function upsertLojaPedido(input: {
   id: string;
   siteId: string;
   payload: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
+  clearAssignment?: boolean;
 }): Promise<boolean> {
   const updatedAt = input.updatedAt || new Date().toISOString();
   const previous = await getLojaPedido(input.id, input.siteId);
@@ -137,17 +142,22 @@ export async function upsertLojaPedido(input: {
     id: input.id,
     updatedAt,
   };
-  if (
-    !String(payload.entregador_id || "").trim() &&
-    previous?.payload.entregador_id
-  ) {
-    payload.entregador_id = previous.payload.entregador_id;
-  }
-  if (
-    !String(payload.entregador_nome || "").trim() &&
-    previous?.payload.entregador_nome
-  ) {
-    payload.entregador_nome = previous.payload.entregador_nome;
+  if (input.clearAssignment) {
+    payload.entregador_id = "";
+    payload.entregador_nome = "";
+  } else {
+    if (
+      !String(payload.entregador_id || "").trim() &&
+      previous?.payload.entregador_id
+    ) {
+      payload.entregador_id = previous.payload.entregador_id;
+    }
+    if (
+      !String(payload.entregador_nome || "").trim() &&
+      previous?.payload.entregador_nome
+    ) {
+      payload.entregador_nome = previous.payload.entregador_nome;
+    }
   }
   const supabase = getSupabaseAdmin({ cache: "no-store" });
   const { error } = await supabase.from("loja_pedidos").upsert(
@@ -174,6 +184,149 @@ export async function upsertLojaPedido(input: {
   ];
   await writeArchive(input.siteId, next);
   return true;
+}
+
+export async function claimLojaPedidoIfUnassigned(input: {
+  id: string;
+  siteId: string;
+  driverId: string;
+  driverName: string;
+}): Promise<"claimed" | "taken" | "missing"> {
+  const stored = await getLojaPedido(input.id, input.siteId);
+  if (!stored || stored.site_id !== input.siteId) return "missing";
+  const current = assignedDriverId(stored.payload);
+  if (current && current !== input.driverId) return "taken";
+  if (current === input.driverId) return "claimed";
+
+  const updatedAt = new Date().toISOString();
+  const payload: Record<string, unknown> = {
+    ...stored.payload,
+    id: input.id,
+    entregador_id: input.driverId,
+    entregador_nome: input.driverName,
+    fulfillment_status:
+      String(stored.payload.fulfillment_status || "").toLowerCase() === "ready"
+        ? "out_for_delivery"
+        : stored.payload.fulfillment_status,
+    fila_status:
+      String(stored.payload.fulfillment_status || "").toLowerCase() === "ready" ||
+      String(stored.payload.fila_status || "").toLowerCase() === "pronto"
+        ? "em_rota"
+        : stored.payload.fila_status,
+    updatedAt,
+  };
+
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  const claimed = await supabase
+    .from("loja_pedidos")
+    .update({ payload, updated_at: updatedAt })
+    .eq("id", input.id)
+    .eq("site_id", input.siteId)
+    .or("payload->>entregador_id.is.null,payload->>entregador_id.eq.")
+    .select("id");
+  if (!claimed.error) {
+    if (Array.isArray(claimed.data) && claimed.data.length > 0) {
+      await touchPedidoStatus(input.siteId, input.id, payload, updatedAt);
+      return "claimed";
+    }
+    const again = await getLojaPedido(input.id, input.siteId);
+    return assignedDriverId(again?.payload) === input.driverId ? "claimed" : "taken";
+  }
+  if (!missingTable(claimed.error.message)) return "taken";
+
+  const latest = await getLojaPedido(input.id, input.siteId);
+  if (!latest) return "missing";
+  const latestId = assignedDriverId(latest.payload);
+  if (latestId && latestId !== input.driverId) return "taken";
+  const wrote = await upsertLojaPedido({
+    id: input.id,
+    siteId: input.siteId,
+    payload,
+    updatedAt,
+  });
+  if (!wrote) return "taken";
+  const verified = await getLojaPedido(input.id, input.siteId);
+  return assignedDriverId(verified?.payload) === input.driverId ? "claimed" : "taken";
+}
+
+async function touchPedidoStatus(
+  siteId: string,
+  orderId: string,
+  payload: Record<string, unknown>,
+  updatedAt: string,
+) {
+  try {
+    const supabase = getSupabaseAdmin({ cache: "no-store" });
+    const delivered =
+      String(payload.fulfillment_status || "").toLowerCase() === "delivered" ||
+      String(payload.fila_status || "").toLowerCase() === "concluido";
+    await supabase.from("loja_pedido_status").upsert(
+      {
+        id: orderId,
+        site_id: siteId,
+        etapa: delivered ? "entregue" : "em_rota",
+        fulfillment: "delivery",
+        updated_at: updatedAt,
+      },
+      { onConflict: "id" },
+    );
+  } catch {
+    /* o portal ainda atualiza no próximo ciclo */
+  }
+}
+
+export async function releaseLojaPedidoAssignment(input: {
+  id: string;
+  siteId: string;
+  driverId?: string;
+}): Promise<"released" | "missing" | "forbidden"> {
+  const stored = await getLojaPedido(input.id, input.siteId);
+  if (!stored || stored.site_id !== input.siteId) return "missing";
+  const current = assignedDriverId(stored.payload);
+  if (input.driverId && current && current !== input.driverId) return "forbidden";
+  const updatedAt = new Date().toISOString();
+  const payload: Record<string, unknown> = {
+    ...stored.payload,
+    id: input.id,
+    entregador_id: "",
+    entregador_nome: "",
+    updatedAt,
+  };
+  const wrote = await upsertLojaPedido({
+    id: input.id,
+    siteId: input.siteId,
+    payload,
+    updatedAt,
+    clearAssignment: true,
+  });
+  if (!wrote) return "missing";
+  await touchPedidoStatus(input.siteId, input.id, payload, updatedAt);
+  return "released";
+}
+
+export async function skipLojaPedidoForDriver(input: {
+  id: string;
+  siteId: string;
+  driverId: string;
+}): Promise<boolean> {
+  const stored = await getLojaPedido(input.id, input.siteId);
+  if (!stored || stored.site_id !== input.siteId) return false;
+  if (assignedDriverId(stored.payload)) return false;
+  const skipped = Array.isArray(stored.payload.fila_pulada_por)
+    ? stored.payload.fila_pulada_por.map((row) => String(row || "").trim()).filter(Boolean)
+    : [];
+  if (!skipped.includes(input.driverId)) skipped.push(input.driverId);
+  const updatedAt = new Date().toISOString();
+  return upsertLojaPedido({
+    id: input.id,
+    siteId: input.siteId,
+    payload: {
+      ...stored.payload,
+      fila_pulada_por: skipped.slice(-40),
+      updatedAt,
+    },
+    updatedAt,
+  });
 }
 
 export async function deleteLojaPedido(

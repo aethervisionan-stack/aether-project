@@ -55,6 +55,8 @@ export function EntregadorPortalClient({
   const [token, setToken] = useState(initialToken);
   const [unlocked, setUnlocked] = useState(Boolean(initialToken));
   const [orders, setOrders] = useState<DriverOrder[]>([]);
+  const [queue, setQueue] = useState<DriverOrder[]>([]);
+  const [tab, setTab] = useState<"mine" | "queue">("mine");
   const [settlement, setSettlement] = useState<Settlement>({
     corridasHoje: 0,
     taxasHoje: 0,
@@ -127,6 +129,8 @@ export function EntregadorPortalClient({
         slug?: string;
         partner?: boolean;
         orders?: DriverOrder[];
+        mine?: DriverOrder[];
+        queue?: DriverOrder[];
         settlement?: Settlement;
         online?: boolean;
       };
@@ -137,11 +141,14 @@ export function EntregadorPortalClient({
         window.location.replace(`/entregador/${encodeURIComponent(data.slug)}`);
         return;
       }
-      const nextOrders = data.orders || [];
-      const fresh = nextOrders.filter((order) => !seenRef.has(order.id));
+      const nextOrders = data.mine || data.orders || [];
+      const nextQueue = data.partner ? data.queue || [] : [];
+      const visible = [...nextOrders, ...nextQueue];
+      const fresh = visible.filter((order) => !seenRef.has(order.id));
       if (seenRef.size > 0 && fresh.length > 0) playDriverAlert();
-      for (const order of nextOrders) seenRef.add(order.id);
+      for (const order of visible) seenRef.add(order.id);
       setOrders(nextOrders);
+      setQueue(nextQueue);
       setSettlement(data.settlement || { corridasHoje: 0, taxasHoje: 0 });
       setOnline(data.online === true);
       setPartnerSession(data.partner === true);
@@ -225,7 +232,10 @@ export function EntregadorPortalClient({
     };
   }, [load, slug, unlocked]);
 
-  async function confirm(orderId: string) {
+  async function runOrderAction(
+    orderId: string,
+    action: "confirmar" | "pegar" | "pular" | "devolver",
+  ) {
     setBusyId(orderId);
     setError(null);
     try {
@@ -233,7 +243,7 @@ export function EntregadorPortalClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ session, action: "confirmar", orderId }),
+        body: JSON.stringify({ session, action, orderId }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -241,12 +251,16 @@ export function EntregadorPortalClient({
         settlement?: Settlement;
       };
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Não foi possível confirmar.");
+        throw new Error(data.error || "Não foi possível atualizar este pedido.");
       }
       if (data.settlement) setSettlement(data.settlement);
+      if (action === "pegar") setTab("mine");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha ao confirmar.");
+      const message =
+        err instanceof Error ? err.message : "Falha ao atualizar o pedido.";
+      await load().catch(() => undefined);
+      setError(message);
     } finally {
       setBusyId(null);
     }
@@ -330,13 +344,38 @@ export function EntregadorPortalClient({
         </p>
       ) : null}
 
-      {orders.length === 0 ? (
+      {partnerSession ? (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setTab("mine")}
+            className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
+              tab === "mine" ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
+            }`}
+          >
+            🔥 Minhas Entregas
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("queue")}
+            className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
+              tab === "queue" ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
+            }`}
+          >
+            📦 Disponíveis na Fila
+          </button>
+        </div>
+      ) : null}
+
+      {(partnerSession && tab === "queue" ? queue : orders).length === 0 ? (
         <p className="mt-6 text-center text-[15px] font-semibold text-zinc-700">
-          Nenhuma entrega em rota agora.
+          {partnerSession && tab === "queue"
+            ? "Nenhum pedido disponível na fila agora."
+            : "Nenhuma entrega exclusiva agora."}
         </p>
       ) : (
         <ul className="mt-3 space-y-3">
-          {orders.map((order) => {
+          {(partnerSession && tab === "queue" ? queue : orders).map((order) => {
             const address = order.address.trim();
             const troco =
               !order.paidOnline && order.changeFor > order.total
@@ -346,6 +385,7 @@ export function EntregadorPortalClient({
               order.whatsapp,
               `Olá! Sou o entregador da ${storeName} e já estou saindo/chegando com seu pedido.`,
             );
+            const queueCard = partnerSession && tab === "queue";
             return (
               <li
                 key={order.id}
@@ -373,40 +413,71 @@ export function EntregadorPortalClient({
                     Troco para {formatBRL(order.changeFor)} · levar {formatBRL(troco)}
                   </p>
                 ) : null}
-                <div className="mt-3 grid gap-2">
-                  <a
-                    href={wazeSearchUrl(address || storeName)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-zinc-950 text-[16px] font-semibold text-white"
-                  >
-                    🗺️ Abrir no Waze
-                  </a>
-                  <a
-                    href={mapsSearchUrl(address || storeName)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-14 items-center justify-center rounded-2xl border border-zinc-300 bg-white text-[16px] font-semibold text-zinc-950"
-                  >
-                    📍 Google Maps
-                  </a>
-                  <a
-                    href={wa}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-emerald-600 text-[16px] font-semibold text-white"
-                  >
-                    💬 Avisar Cliente no WhatsApp
-                  </a>
-                  <button
-                    type="button"
-                    disabled={busyId === order.id}
-                    onClick={() => void confirm(order.id)}
-                    className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-emerald-700 text-[16px] font-semibold text-white disabled:opacity-50"
-                  >
-                    {busyId === order.id ? "Confirmando…" : "✅ Confirmar Entrega"}
-                  </button>
-                </div>
+                {queueCard ? (
+                  <div className="mt-3 grid gap-2">
+                    <button
+                      type="button"
+                      disabled={busyId === order.id}
+                      onClick={() => void runOrderAction(order.id, "pegar")}
+                      className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-zinc-950 text-[16px] font-semibold text-white disabled:opacity-50"
+                    >
+                      {busyId === order.id ? "Pegando…" : "🛵 Pegar Essa Entrega"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === order.id}
+                      onClick={() => void runOrderAction(order.id, "pular")}
+                      className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-zinc-300 bg-white text-[14px] font-semibold text-zinc-700 disabled:opacity-50"
+                    >
+                      ✕ Pular
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-3 grid gap-2">
+                    <a
+                      href={wazeSearchUrl(address || storeName)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-zinc-950 text-[16px] font-semibold text-white"
+                    >
+                      🗺️ Waze
+                    </a>
+                    <a
+                      href={mapsSearchUrl(address || storeName)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-14 items-center justify-center rounded-2xl border border-zinc-300 bg-white text-[16px] font-semibold text-zinc-950"
+                    >
+                      📍 Maps
+                    </a>
+                    <a
+                      href={wa}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-emerald-600 text-[16px] font-semibold text-white"
+                    >
+                      💬 WhatsApp Cliente
+                    </a>
+                    <button
+                      type="button"
+                      disabled={busyId === order.id}
+                      onClick={() => void runOrderAction(order.id, "confirmar")}
+                      className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-emerald-700 text-[16px] font-semibold text-white disabled:opacity-50"
+                    >
+                      {busyId === order.id ? "Confirmando…" : "✅ Confirmar Entrega"}
+                    </button>
+                    {partnerSession ? (
+                      <button
+                        type="button"
+                        disabled={busyId === order.id}
+                        onClick={() => void runOrderAction(order.id, "devolver")}
+                        className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-zinc-300 bg-white text-[13px] font-semibold text-zinc-700 disabled:opacity-50"
+                      >
+                        ↩️ Devolver para Fila
+                      </button>
+                    ) : null}
+                  </div>
+                )}
               </li>
             );
           })}
