@@ -229,6 +229,8 @@ export async function POST(request: Request) {
       fulfillment?: "delivery" | "pickup";
       empresa?: string;
       demo?: boolean;
+      valorFrete?: number | string;
+      valorFrete99?: number | string;
     };
     const resolved = await resolveOwnerSiteId(body.siteId);
     if ("error" in resolved) {
@@ -300,6 +302,7 @@ export async function POST(request: Request) {
       total,
       fulfillment_status: "new",
       external_source: source,
+      valorFrete99: Number(body.valorFrete99 ?? body.valorFrete) || 0,
     });
 
     const patched = patchSiteOrder(created.id, {

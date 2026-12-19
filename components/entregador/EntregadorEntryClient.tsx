@@ -1,14 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
+
+const SESSION_KEY = "myn-entregador-sessao";
+const STORE_KEY = "myn-entregador-loja";
+
+async function clearDriverBrowserSession() {
+  try {
+    window.localStorage.removeItem(SESSION_KEY);
+    window.localStorage.removeItem(STORE_KEY);
+  } catch {
+    /* o formulário de entrada segue disponível */
+  }
+  try {
+    await fetch("/api/entregadores/logout", {
+      method: "POST",
+      credentials: "include",
+    });
+  } catch {
+    /* o cookie antigo expira no próximo login */
+  }
+}
 
 export function EntregadorEntryClient({ initialLoja }: { initialLoja: string }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"entrar" | "cadastro">(
-    initialLoja ? "cadastro" : "entrar",
-  );
+  const [tab, setTab] = useState<"entrar" | "cadastro">("entrar");
   const [slug, setSlug] = useState(initialLoja);
   const [nome, setNome] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -17,6 +35,27 @@ export function EntregadorEntryClient({ initialLoja }: { initialLoja: string }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+
+  useEffect(() => {
+    const wanted = sanitizeDomainSlug(initialLoja);
+    if (!wanted) return;
+    setSlug(wanted);
+    setTab("entrar");
+    let savedStore = "";
+    let savedSession = "";
+    try {
+      savedStore = sanitizeDomainSlug(
+        window.localStorage.getItem(STORE_KEY) || "",
+      );
+      savedSession = window.localStorage.getItem(SESSION_KEY) || "";
+    } catch {
+      savedStore = "";
+      savedSession = "";
+    }
+    if ((savedStore || savedSession) && savedStore !== wanted) {
+      void clearDriverBrowserSession();
+    }
+  }, [initialLoja]);
 
   async function enter() {
     const store = sanitizeDomainSlug(slug);
@@ -44,7 +83,8 @@ export function EntregadorEntryClient({ initialLoja }: { initialLoja: string }) 
       if (!res.ok || !data.ok || !data.session) {
         throw new Error(data.error || "Não foi possível entrar.");
       }
-      window.localStorage.setItem("myn-entregador-sessao", data.session);
+      window.localStorage.setItem(SESSION_KEY, data.session);
+      window.localStorage.setItem(STORE_KEY, data.slug || store);
       router.push(`/entregador/${data.slug || store}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao entrar.");

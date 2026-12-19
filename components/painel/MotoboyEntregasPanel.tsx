@@ -18,10 +18,6 @@ type DriverRow = {
   taxasHoje: number;
 };
 
-function randomDriverPin(): string {
-  return String(Math.floor(1000 + Math.random() * 9000));
-}
-
 export function MotoboyEntregasPanel({
   siteId,
   storeName,
@@ -36,7 +32,6 @@ export function MotoboyEntregasPanel({
   const [taxas, setTaxas] = useState(0);
   const [emRota, setEmRota] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [pixCopiedId, setPixCopiedId] = useState("");
   const [drivers, setDrivers] = useState<DriverRow[]>([]);
@@ -46,10 +41,9 @@ export function MotoboyEntregasPanel({
   );
   const [principalId, setPrincipalId] = useState("");
   const [busyKey, setBusyKey] = useState("");
-  const [formOpen, setFormOpen] = useState(false);
   const [novoNome, setNovoNome] = useState("");
   const [novoWhats, setNovoWhats] = useState("");
-  const [novoPin, setNovoPin] = useState(randomDriverPin);
+  const [novoPin, setNovoPin] = useState("");
   const [novoPix, setNovoPix] = useState("");
   const [savingDriver, setSavingDriver] = useState(false);
   const savingRef = useState({ current: false })[0];
@@ -131,37 +125,6 @@ export function MotoboyEntregasPanel({
     };
   }, [savingRef, siteId]);
 
-  async function savePin() {
-    setSaving(true);
-    setMsg(null);
-    try {
-      const res = await fetch("/api/lojista/entregador", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          siteId,
-          pin,
-          motoboy_whatsapp: phone,
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        pin?: string;
-      };
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Não foi possível salvar o PIN.");
-      }
-      if (data.pin) setPin(data.pin);
-      setMsg("PIN e WhatsApp do motoboy salvos.");
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Falha ao salvar.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function copyInvite() {
     if (!inviteLink) return;
     try {
@@ -220,12 +183,24 @@ export function MotoboyEntregasPanel({
         throw new Error(data.error || "Não foi possível cadastrar o motoboy.");
       }
       if (data.drivers) setDrivers(data.drivers);
-      setFormOpen(false);
       setNovoNome("");
       setNovoWhats("");
-      setNovoPin(randomDriverPin());
+      setNovoPin("");
       setNovoPix("");
-      setMsg("Motoboy cadastrado e ativado.");
+      setMsg("Motoboy cadastrado e vinculado.");
+      try {
+        const refreshed = await fetch(
+          `/api/lojista/entregadores?siteId=${encodeURIComponent(siteId)}`,
+          { cache: "no-store", credentials: "include" },
+        );
+        const board = (await refreshed.json()) as {
+          ok?: boolean;
+          drivers?: DriverRow[];
+        };
+        if (board.ok && board.drivers) setDrivers(board.drivers);
+      } catch {
+        /* a resposta do cadastro já atualizou as listas */
+      }
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Falha ao cadastrar.");
     } finally {
@@ -314,37 +289,63 @@ export function MotoboyEntregasPanel({
               inviteLink ? "bg-emerald-600" : "pointer-events-none bg-zinc-300"
             }`}
           >
-            Enviar no WhatsApp do Motoboy
+            Enviar no WhatsApp
           </a>
         </div>
-        <div className="mt-4 grid gap-2 min-[640px]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto]">
+        {pin ? (
+          <p className="mt-3 text-[12px] font-medium text-zinc-600">
+            PIN geral da loja: <span className="font-semibold tracking-[0.2em] text-zinc-800">{pin}</span>
+          </p>
+        ) : null}
+        <div className="mt-5 grid gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-3">
+          <h3 className="text-[14px] font-semibold tracking-tight text-zinc-950">
+            Cadastrar & Vincular Motoboy Agora
+          </h3>
           <label className="block text-[12px] font-semibold text-zinc-700">
-            PIN de 4 dígitos
+            Nome do Motoboy
             <input
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D+/g, "").slice(0, 4))}
-              inputMode="numeric"
-              placeholder="0000"
-              className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px] font-semibold tracking-[0.3em] text-zinc-950"
+              value={novoNome}
+              onChange={(e) => setNovoNome(e.target.value)}
+              className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-semibold text-zinc-950"
+              placeholder="Nome completo"
             />
           </label>
           <label className="block text-[12px] font-semibold text-zinc-700">
-            WhatsApp do motoboy padrão
+            WhatsApp
             <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              value={novoWhats}
+              onChange={(e) => setNovoWhats(e.target.value)}
               inputMode="tel"
-              placeholder="WhatsApp do entregador"
-              className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+              className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-semibold text-zinc-950"
+              placeholder="WhatsApp do motoboy"
+            />
+          </label>
+          <label className="block text-[12px] font-semibold text-zinc-700">
+            PIN de 4 dígitos
+            <input
+              value={novoPin}
+              onChange={(e) => setNovoPin(e.target.value.replace(/\D+/g, "").slice(0, 4))}
+              inputMode="numeric"
+              className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[16px] font-semibold tracking-[0.2em] text-zinc-950"
+              placeholder="0000"
+            />
+          </label>
+          <label className="block text-[12px] font-semibold text-zinc-700">
+            Chave Pix (opcional)
+            <input
+              value={novoPix}
+              onChange={(e) => setNovoPix(e.target.value)}
+              className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-semibold text-zinc-950"
+              placeholder="Para o acerto do fim do turno"
             />
           </label>
           <button
             type="button"
-            disabled={saving || pin.length !== 4}
-            onClick={() => void savePin()}
-            className="inline-flex min-h-11 items-center justify-center self-end rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-40"
+            disabled={savingDriver}
+            onClick={() => void saveNewDriver()}
+            className="inline-flex min-h-12 items-center justify-center rounded-full bg-emerald-600 px-4 text-[14px] font-semibold text-white disabled:opacity-40"
           >
-            {saving ? "Salvando…" : "Salvar PIN"}
+            {savingDriver ? "Salvando…" : "Salvar e Vincular Motoboy"}
           </button>
         </div>
         {msg ? (
@@ -362,69 +363,10 @@ export function MotoboyEntregasPanel({
               Frota Vinculada: {drivers.filter((driver) => driver.status === "aprovado").length} ativo(s)
             </p>
             <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
-              Cadastre quantos motoboys a loja precisar, aprove vínculos e feche o acerto de cada um.
+              Os motoboys vinculados pelo formulário acima entram nesta lista na hora, já aprovados.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setFormOpen((open) => !open);
-              if (!formOpen) setNovoPin(randomDriverPin());
-            }}
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white"
-          >
-            + Cadastrar Novo Motoboy
-          </button>
         </div>
-        {formOpen ? (
-          <div className="mt-4 grid gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-3">
-            <label className="block text-[12px] font-semibold text-zinc-700">
-              Nome do Motoboy
-              <input
-                value={novoNome}
-                onChange={(e) => setNovoNome(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-semibold text-zinc-950"
-                placeholder="Nome completo"
-              />
-            </label>
-            <label className="block text-[12px] font-semibold text-zinc-700">
-              WhatsApp
-              <input
-                value={novoWhats}
-                onChange={(e) => setNovoWhats(e.target.value)}
-                inputMode="tel"
-                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-semibold text-zinc-950"
-                placeholder="WhatsApp do motoboy"
-              />
-            </label>
-            <label className="block text-[12px] font-semibold text-zinc-700">
-              PIN de acesso (4 dígitos)
-              <input
-                value={novoPin}
-                onChange={(e) => setNovoPin(e.target.value.replace(/\D+/g, "").slice(0, 4))}
-                inputMode="numeric"
-                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[16px] font-semibold tracking-[0.2em] text-zinc-950"
-              />
-            </label>
-            <label className="block text-[12px] font-semibold text-zinc-700">
-              Chave Pix do Motoboy (opcional)
-              <input
-                value={novoPix}
-                onChange={(e) => setNovoPix(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-[14px] font-semibold text-zinc-950"
-                placeholder="Para o acerto do fim do turno"
-              />
-            </label>
-            <button
-              type="button"
-              disabled={savingDriver}
-              onClick={() => void saveNewDriver()}
-              className="inline-flex min-h-12 items-center justify-center rounded-full bg-emerald-600 px-4 text-[14px] font-semibold text-white disabled:opacity-40"
-            >
-              {savingDriver ? "Salvando…" : "Salvar e Ativar Motoboy"}
-            </button>
-          </div>
-        ) : null}
 
         <label className="group mt-4 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-zinc-200 px-3 py-2 text-[13px] font-semibold text-zinc-950">
           <span className="inline-flex items-start gap-2">

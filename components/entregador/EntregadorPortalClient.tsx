@@ -75,20 +75,37 @@ export function EntregadorPortalClient({
     setSession(nextSession);
     try {
       window.localStorage.setItem("myn-entregador-sessao", nextSession);
+      window.localStorage.setItem("myn-entregador-loja", slug);
     } catch {
       /* o cookie HttpOnly mantém o acesso */
     }
-  }, []);
+  }, [slug]);
 
   const clearSession = useCallback(() => {
     setSession("");
     setPartnerSession(false);
     try {
       window.localStorage.removeItem("myn-entregador-sessao");
+      window.localStorage.removeItem("myn-entregador-loja");
+      window.sessionStorage.removeItem(storageKey);
     } catch {
       /* segue para o PIN */
     }
-  }, []);
+  }, [storageKey]);
+
+  const switchStore = useCallback(async () => {
+    clearSession();
+    setUnlocked(false);
+    try {
+      await fetch("/api/entregadores/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      /* a tela de entrada abre mesmo sem o cookie */
+    }
+    window.location.assign("/entregador");
+  }, [clearSession]);
 
   const openStoreAccess = useCallback(
     async (nextPin = "", nextToken = "") => {
@@ -161,6 +178,12 @@ export function EntregadorPortalClient({
       setOnline(data.online === true);
       setPartnerSession(data.partner === true);
       setSession(activeSession);
+      try {
+        window.localStorage.setItem("myn-entregador-sessao", activeSession);
+        window.localStorage.setItem("myn-entregador-loja", data.slug || slug);
+      } catch {
+        /* o cookie HttpOnly mantém o acesso */
+      }
       setUnlocked(true);
       setError(null);
     },
@@ -173,6 +196,12 @@ export function EntregadorPortalClient({
     async function boot() {
       try {
         const savedSession = window.localStorage.getItem("myn-entregador-sessao") || "";
+        const savedStore = window.localStorage.getItem("myn-entregador-loja") || "";
+        if (savedStore && savedStore !== slug) {
+          clearSession();
+          window.location.replace(`/entregador?loja=${encodeURIComponent(slug)}`);
+          return;
+        }
         if (savedSession) {
           try {
             await load("", "", savedSession);
@@ -315,11 +344,22 @@ export function EntregadorPortalClient({
   return (
     <main className="mx-auto min-h-dvh w-full max-w-[480px] bg-zinc-50 px-3 py-4 text-zinc-950">
       <header className="rounded-2xl bg-zinc-950 px-4 py-4 text-white">
-        <p className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-zinc-400">
-          <Icon3D icon={Bike} variant="emerald" />
-          Entregas de agora
-        </p>
-        <h1 className="mt-1 text-[1.35rem] font-semibold leading-tight">{storeName}</h1>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-zinc-400">
+              <Icon3D icon={Bike} variant="emerald" />
+              Entregas de agora
+            </p>
+            <h1 className="mt-1 text-[1.35rem] font-semibold leading-tight">{storeName}</h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => void switchStore()}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-zinc-600 px-3 text-[12px] font-semibold text-white"
+          >
+            Trocar Loja / Sair
+          </button>
+        </div>
         {partnerSession ? (
           <button
             type="button"
