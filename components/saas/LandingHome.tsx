@@ -81,20 +81,20 @@ const FEATURES: { title: string; body: string; icon: LucideIcon }[] = [
 const STEPS: { n: string; title: string; body: string; icon: LucideIcon }[] = [
   {
     n: "01",
-    title: "Informe seu negócio",
-    body: "Nome, nicho e cidade. Menos de um minuto — sem briefing eterno.",
+    title: "Informe seu negócio ou suba seu cardápio",
+    body: "Digite o nome e a cidade — ou envie um print ou PDF do seu cardápio atual em menos de um minuto.",
     icon: PenLine,
   },
   {
     n: "02",
-    title: "A IA monta a vitrine 4K",
-    body: "Cardápio ou tabela de serviços HD, cores e layout prontos para editar no celular.",
+    title: "A IA monta a vitrine 4K pronta",
+    body: "Produtos, fotos HD, descrições vendedoras e taxas de entrega organizados automaticamente no celular.",
     icon: Sparkles,
   },
   {
     n: "03",
-    title: "Venda ou agende sem comissão",
-    body: "Ative WhatsApp + Pix. Em minutos o cliente já pede ou marca horário com você.",
+    title: "Venda com Pix direto e 0% de comissão",
+    body: "Receba na hora na sua conta bancária, com Atendente IA, cozinha ao vivo e portal para seus motoboys.",
     icon: Rocket,
   },
 ];
@@ -140,14 +140,32 @@ const COMPARE_COLUMNS = [
   },
 ] as const;
 
-const PLAN_SHARED = [
-  "Plano Inteligente de Migração (Apps → Site Próprio)",
-  "IA Vision: nome e legenda automática nas fotos",
-  "SEO Google da sua cidade (Grátis)",
-  "Entrega própria + retirada (99 e Uber Direct em breve)",
-  "Portal Mobile do Entregador + Acerto de Corridas (Incluso)",
-  `Hospedagem e atualizações no R$ ${MYSTORE_MONTHLY}/mês`,
-  "Pix na conta · 0% de comissão · Garantia 30 dias",
+const PLAN_1_POINTS = [
+  "Vitrine 4K completa em subdomínio oficial mynewstore.com.br",
+  "Cardápio por Print, Foto ou PDF com IA Vision em 2 minutos",
+  "Pix Automático & Cartão direto na sua conta (0% de comissão)",
+  "Cozinha Ao Vivo com Locutor de Voz e Impressão Térmica (58/80mm)",
+  "Portal Mobile do Entregador & Acerto Automático de Frota",
+  "Atendente IA 24h na Vitrine + Recompra VIP e Cupons",
+  "Hospedagem, suporte e atualizações inclusos (Garantia 30 dias)",
+] as const;
+
+const PLAN_2_POINTS = [
+  "Tudo do Plano 1 incluso, mais:",
+  "Registro e configuração do seu Domínio Próprio .com.br",
+  "Indexação e SEO Local no Google da sua cidade",
+  "Autoridade máxima para anúncios no Instagram, TikTok e Google",
+  "Migração assistida do seu cardápio atual sem digitação manual",
+  "Garantia incondicional de 30 dias + 0% de comissão por pedido",
+] as const;
+
+const PLAN_3_POINTS = [
+  "Tudo dos Planos 1 e 2, mais:",
+  "Desenvolvimento personalizado pelo time técnico M Y N",
+  "Fluxos exclusivos para franquias, redes ou operações complexas",
+  "Acompanhamento prioritário 1 a 1 no WhatsApp",
+  "Portal do Entregador, IA Vision e SEO Google inclusos",
+  "0% de comissão por venda · Garantia de 30 dias",
 ] as const;
 
 function scrollToId(id: string) {
@@ -438,10 +456,10 @@ export function LandingHome() {
                 Depois R$&nbsp;{MYSTORE_MONTHLY}/mês após 30 dias de carência.
               </p>
               <p className="mt-3 inline-flex max-w-full whitespace-normal rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-left text-[13px] font-semibold leading-snug text-emerald-300">
-                +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
+                Economize até {APP_FEE_PCT}% em taxas de aplicativo todo mês
               </p>
               <ul className="mt-4 space-y-2 text-[13px] text-white/65">
-                {PLAN_SHARED.map((text) => (
+                {PLAN_1_POINTS.map((text) => (
                   <li key={text} className="inline-flex items-start gap-1.5">
                     {text.includes("Portal Mobile") ? (
                       <Icon3D icon={Bike} variant="emerald" size="sm" />
@@ -487,16 +505,15 @@ export function LandingHome() {
                 </span>
               </p>
               <p className="mt-2 text-[14px] leading-relaxed text-white/55">
-                Ativação com domínio .com.br · depois R$&nbsp;
-                {MYSTORE_MONTHLY}/mês após 30 dias.
+                Depois R$&nbsp;{MYSTORE_MONTHLY}/mês após 30 dias.
               </p>
               <p className="mt-3 inline-flex max-w-full whitespace-normal rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-left text-[13px] font-semibold leading-snug text-emerald-300">
-                +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
+                Economize até {APP_FEE_PCT}% em taxas de aplicativo todo mês
               </p>
               <ul className="mt-4 space-y-2 text-[13px] text-white/65">
-                {PLAN_SHARED.map((text) => (
+                {PLAN_2_POINTS.map((text) => (
                   <li key={text} className="inline-flex items-start gap-1.5">
-                    {text.includes("Portal Mobile") ? (
+                    {text.includes("Portal") ? (
                       <Icon3D icon={Bike} variant="emerald" size="sm" />
                     ) : (
                       <Check
@@ -547,22 +564,12 @@ export function LandingHome() {
                 Projeto do zero conforme a complexidade do seu negócio.
               </p>
               <p className="mt-3 inline-flex max-w-full whitespace-normal rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-left text-[13px] font-semibold leading-snug text-emerald-300">
-                +{APP_FEE_PCT}% de lucro mensal sobre o faturamento total
+                Economize até {APP_FEE_PCT}% em taxas de aplicativo todo mês
               </p>
               <ul className="mt-4 space-y-2 text-[13px] text-zinc-200">
-                {(
-                  [
-                    "Plano Inteligente de Migração incluso",
-                    "IA Vision + SEO Google grátis",
-                    "Desenvolvimento personalizado pelo time M Y N",
-                    "Acompanhamento 1 a 1 no WhatsApp",
-                    "Pix direto · 0% de comissão",
-                    "Portal Mobile do Entregador + Acerto de Corridas (Incluso)",
-                    "Garantia 30 dias",
-                  ] as const
-                ).map((text) => (
+                {PLAN_3_POINTS.map((text) => (
                   <li key={text} className="inline-flex items-start gap-1.5">
-                    {text.includes("Portal Mobile") ? (
+                    {text.includes("Portal do Entregador") ? (
                       <Icon3D icon={Bike} variant="emerald" size="sm" />
                     ) : (
                       <Check
