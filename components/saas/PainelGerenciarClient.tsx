@@ -1656,7 +1656,12 @@ export function PainelGerenciarClient() {
           <MotoboyEntregasPanel siteId={site.id} storeName={site.nome_empresa} />
         ) : null}
 
-        {dashTab === "manual" ? <ManualBoasVindas /> : null}
+        {dashTab === "manual" ? (
+          <ManualBoasVindas
+            siteId={site?.id || ""}
+            onOpenTab={(tab) => setDashTab(tab)}
+          />
+        ) : null}
 
         {dashTab === "desempenho" && site ? (
           <DesempenhoFaturamento
@@ -1949,6 +1954,11 @@ export function PainelGerenciarClient() {
       )}
       <ManualBoasVindasModal
         open={welcomeOpen}
+        siteId={site?.id || ""}
+        onOpenTab={(tab) => {
+          setWelcomeOpen(false);
+          setDashTab(tab);
+        }}
         onConfirm={() => {
           if (site?.id) {
             try {
