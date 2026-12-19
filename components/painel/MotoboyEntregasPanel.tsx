@@ -425,7 +425,7 @@ export function MotoboyEntregasPanel({
         ) : null}
 
         <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-zinc-200 px-3 py-2 text-[13px] font-semibold text-zinc-950">
-          ⚡ Roteamento Automático: Enviar pedidos pagos direto para o motoboy parceiro vinculado
+          ⚡ Despacho Automático: Repassar dados da entrega para o motoboy assim que o pedido for aprovado (o valor da venda fica 100% na sua conta)
           <input
             type="checkbox"
             checked={autoRoute}
