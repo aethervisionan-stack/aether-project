@@ -1,14 +1,26 @@
 ﻿"use client";
 
 import {
+  ArrowUpRight,
+  Bell,
+  BookOpen,
+  Bot,
+  BarChart3,
   CalendarClock,
   Copy,
+  CreditCard,
   ExternalLink,
+  Globe,
   Loader2,
   LogOut,
   MessageCircle,
+  Repeat,
   ShieldAlert,
+  Store,
+  TrendingUp,
+  Truck,
   Volume2,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -37,6 +49,7 @@ import { WhatsappIaTab } from "@/components/painel/WhatsappIaTab";
 import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
 import { CouponsPanel } from "@/components/painel/CouponsPanel";
 import { MotoboyEntregasPanel } from "@/components/painel/MotoboyEntregasPanel";
+import { NavIcon3D } from "@/components/painel/NavIcon3D";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
 import { VitrineLogo } from "@/components/VitrineLogo";
@@ -104,18 +117,29 @@ const PAINEL_TABS: {
   id: PainelDashTab;
   label: string;
   short: string;
+  group: "operacao" | "vitrine" | "crescimento";
+  icon: LucideIcon;
 }[] = [
-  { id: "operacao", label: "🔔 Ao Vivo", short: "Ao Vivo" },
-  { id: "desempenho", label: "📅 Métricas", short: "Métricas" },
-  { id: "recompra", label: "🔁 Recompra VIP", short: "🔁 VIP" },
-  { id: "whatsapp", label: "🤖 WhatsApp IA", short: "🤖 IA" },
-  { id: "edicao", label: "🎨 Edição do Site", short: "Edição" },
-  { id: "migracao", label: "🚀 Plano Migração", short: "Migração" },
-  { id: "logistica", label: "🚚 Logística & Pagamentos", short: "Logística" },
-  { id: "motoboy", label: "🛵 Motoboy / Entregas", short: "Motoboy" },
-  { id: "google", label: "📈 Google & Pixel", short: "Google" },
-  { id: "assinatura", label: "👑 Assinatura & Domínio", short: "Assinatura" },
-  { id: "manual", label: "📘 Manual de Boas-Vindas", short: "Manual" },
+  { id: "operacao", label: "Pedidos & Cozinha", short: "Pedidos", group: "operacao", icon: Bell },
+  { id: "motoboy", label: "Frota & Entregas", short: "Frota", group: "operacao", icon: Truck },
+  { id: "whatsapp", label: "Atendimento IA", short: "IA", group: "operacao", icon: Bot },
+  { id: "edicao", label: "Cardápio & Vitrine", short: "Cardápio", group: "vitrine", icon: Store },
+  { id: "logistica", label: "Pagamentos & Frete", short: "Frete", group: "vitrine", icon: CreditCard },
+  { id: "google", label: "SEO & Rastreamento", short: "SEO", group: "vitrine", icon: TrendingUp },
+  { id: "desempenho", label: "Faturamento & Métricas", short: "Métricas", group: "crescimento", icon: BarChart3 },
+  { id: "recompra", label: "Retenção & Recompra", short: "Recompra", group: "crescimento", icon: Repeat },
+  { id: "migracao", label: "Migração de Apps", short: "Migração", group: "crescimento", icon: ArrowUpRight },
+  { id: "assinatura", label: "Plano & Domínio", short: "Plano", group: "crescimento", icon: Globe },
+  { id: "manual", label: "Guia de Operação", short: "Guia", group: "crescimento", icon: BookOpen },
+];
+
+const PAINEL_TAB_GROUPS: {
+  id: "operacao" | "vitrine" | "crescimento";
+  label: string;
+}[] = [
+  { id: "operacao", label: "OPERAÇÃO DIÁRIA" },
+  { id: "vitrine", label: "VITRINE & CONFIGURAÇÕES" },
+  { id: "crescimento", label: "CRESCIMENTO & CONTA" },
 ];
 
 type PainelAppointment = {
@@ -1159,33 +1183,41 @@ export function PainelGerenciarClient() {
         <VitrineShellHeader active="painel" trailing={logoutBtn} />
 
         <div className="mx-auto flex w-full max-w-7xl gap-0 lg:gap-6 lg:px-6 lg:pb-10 lg:pt-4">
-          <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-64 shrink-0 flex-col overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-3 lg:flex">
+          <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-72 shrink-0 flex-col overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-3 lg:flex">
             <p className="px-2 pb-2 text-[11px] font-medium text-zinc-500">
               {authMode === "demo" ? "Simulação" : "Minha Loja"}
             </p>
-            <nav className="flex flex-1 flex-col gap-1" aria-label="Menu do painel">
-              {PAINEL_TABS.map((t) => {
-                const active = dashTab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setDashTab(t.id)}
-                    className={`inline-flex items-center rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition ${
-                      active
-                        ? "bg-zinc-950 text-white"
-                        : "text-zinc-950 hover:bg-zinc-100"
-                    }`}
-                  >
-                    <span className="leading-snug">{t.label}</span>
-                  </button>
-                );
-              })}
+            <nav className="flex flex-1 flex-col gap-3" aria-label="Menu do painel">
+              {PAINEL_TAB_GROUPS.map((group) => (
+                <div key={group.id} className="flex flex-col gap-1">
+                  <p className="px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                    {group.label}
+                  </p>
+                  {PAINEL_TABS.filter((t) => t.group === group.id).map((t) => {
+                    const active = dashTab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setDashTab(t.id)}
+                        className={`group inline-flex items-center gap-2 rounded-xl px-2 py-2 text-left text-[13px] font-semibold transition ${
+                          active
+                            ? "bg-zinc-950 text-white"
+                            : "text-zinc-950 hover:bg-zinc-100"
+                        }`}
+                      >
+                        <NavIcon3D icon={t.icon} active={active} />
+                        <span className="leading-snug">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
             </nav>
             <div className="mt-3 border-t border-zinc-100 pt-3">{logoutBtn}</div>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-10">
+          <main className="min-w-0 flex-1 px-4 pb-[calc(12rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-0 lg:pb-10">
             <div className="mb-4 rounded-2xl border border-zinc-200 bg-white px-3 py-3">
               <div className={dashTab === "operacao" ? "flex flex-col gap-2 min-[720px]:flex-row min-[720px]:items-center min-[720px]:justify-between" : ""}>
               <h1 className="truncate text-[15px] font-semibold tracking-tight text-zinc-950">
@@ -1897,7 +1929,7 @@ export function PainelGerenciarClient() {
           aria-label="Menu inferior"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
         >
-          <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
+          <div className="mx-auto flex max-w-3xl gap-1 overflow-x-auto pb-0.5">
             {PAINEL_TABS.map((t) => {
               const active = dashTab === t.id;
               return (
@@ -1905,10 +1937,11 @@ export function PainelGerenciarClient() {
                   key={t.id}
                   type="button"
                   onClick={() => setDashTab(t.id)}
-                  className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[10px] font-semibold leading-tight min-[380px]:text-[11px] ${
+                  className={`group flex min-h-14 min-w-[4.4rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold leading-tight ${
                     active ? "bg-zinc-950 text-white" : "text-zinc-950"
                   }`}
                 >
+                  <NavIcon3D icon={t.icon} active={active} />
                   <span className="max-w-full text-center">{t.short}</span>
                 </button>
               );
@@ -1917,7 +1950,7 @@ export function PainelGerenciarClient() {
         </nav>
       </div>
 
-      <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-end px-3 bottom-[calc(8rem+env(safe-area-inset-bottom))] lg:bottom-5 lg:right-5 lg:px-0">
+        <div className="pointer-events-none fixed inset-x-0 z-[45] flex justify-end px-3 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] lg:bottom-5 lg:right-5 lg:px-0">
         <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-200/80 bg-white/95 p-1 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.55)] backdrop-blur-xl">
           <LiveTalkButton size="dock" />
           <button
