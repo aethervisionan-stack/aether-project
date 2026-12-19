@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import {
+  markPartnerSettlementPaid,
   merchantPartnerBoard,
   removePartnerDriver,
   saveRouting,
@@ -114,6 +115,14 @@ export async function POST(request: Request) {
         resolved.siteId,
         String(body.driverId || ""),
         action === "aprovar" ? "aprovado" : "pausado",
+      );
+      if (!next) {
+        return NextResponse.json({ error: "Loja não encontrada." }, { status: 404 });
+      }
+    } else if (action === "acerto") {
+      const next = await markPartnerSettlementPaid(
+        resolved.siteId,
+        String(body.driverId || ""),
       );
       if (!next) {
         return NextResponse.json({ error: "Loja não encontrada." }, { status: 404 });

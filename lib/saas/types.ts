@@ -71,6 +71,7 @@ function parsePartnerDrivers(raw: unknown): ConteudoSite["entregadores_parceiros
       session_token: String(row.session_token || "").trim().slice(0, 160),
       session_exp: String(row.session_exp || "").trim().slice(0, 40),
       createdAt: String(row.createdAt || ""),
+      acerto_pago_em: String(row.acerto_pago_em || "").trim().slice(0, 40),
     });
     if (rows.length >= 40) break;
   }
@@ -345,6 +346,7 @@ export type ConteudoSite = {
       session_token: string;
       session_exp: string;
       createdAt: string;
+      acerto_pago_em: string;
     }[];
     /** Driver portal sessions issued after PIN, token, or partner login. */
     entregador_sessoes: {

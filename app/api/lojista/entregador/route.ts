@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import {
+  isOutForDelivery,
   listDriverOrders,
   newDriverToken,
   normalizeDriverPin,
@@ -101,7 +102,11 @@ export async function GET(request: Request) {
         .eq("id", resolved.siteId);
       if (saveErr) throw saveErr;
     }
-    const settlement = settlementFromOrders(await listDriverOrders(resolved.siteId));
+    const orders = await listDriverOrders(resolved.siteId);
+    const settlement = settlementFromOrders(orders);
+    const pedidosEmRota = orders.filter(
+      (order) => !order.isDemo && isOutForDelivery(order),
+    ).length;
     return NextResponse.json({
       ok: true,
       slug: siteSlug(data),
@@ -110,6 +115,7 @@ export async function GET(request: Request) {
       motoboy_whatsapp: content.motoboy_whatsapp,
       corridasHoje: settlement.corridasHoje,
       taxasHoje: settlement.taxasHoje,
+      pedidosEmRota,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao ler o motoboy.";

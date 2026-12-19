@@ -186,6 +186,7 @@ export async function registerPartnerDriver(input: {
     session_token: "",
     session_exp: "",
     createdAt: new Date().toISOString(),
+    acerto_pago_em: "",
   };
   await writeSiteContent(loaded.site.id, {
     ...content,
@@ -443,8 +444,13 @@ export async function routeAcceptedDeliveryOrder(
   });
 }
 
-export function settlementForDriver(orders: DriverOrder[], driverId: string) {
+export function settlementForDriver(
+  orders: DriverOrder[],
+  driverId: string,
+  paidAt = "",
+) {
   const start = startOfSaoPauloDay();
+  const paidMs = Date.parse(paidAt);
   const done = orders.filter((order) => {
     const assigned = String(
       (order as DriverOrder & { entregador_id?: string }).entregador_id || "",
@@ -455,11 +461,33 @@ export function settlementForDriver(orders: DriverOrder[], driverId: string) {
       isDeliveredToday(order, start)
     );
   });
-  const taxas = done.reduce((sum, order) => sum + (Number(order.fee) || 0), 0);
+  const unpaid = done.filter((order) => {
+    if (!Number.isFinite(paidMs)) return true;
+    const stamp = Date.parse(order.deliveredAt || order.createdAt || "");
+    return !Number.isFinite(stamp) || stamp > paidMs;
+  });
+  const taxas = unpaid.reduce((sum, order) => sum + (Number(order.fee) || 0), 0);
   return {
     corridasHoje: done.length,
     taxasHoje: Number(taxas.toFixed(2)),
   };
+}
+
+export async function markPartnerSettlementPaid(
+  siteId: string,
+  driverId: string,
+): Promise<ConteudoSite | null> {
+  const content = await readSiteContent(siteId);
+  if (!content) return null;
+  const paidAt = new Date().toISOString();
+  const next: ConteudoSite = {
+    ...content,
+    entregadores_parceiros: content.entregadores_parceiros.map((row) =>
+      row.id === driverId ? { ...row, acerto_pago_em: paidAt } : row,
+    ),
+  };
+  await writeSiteContent(siteId, next);
+  return next;
 }
 
 export async function setPartnerOnline(
@@ -702,7 +730,7 @@ export async function merchantPartnerBoard(siteId: string) {
     content,
     drivers: content.entregadores_parceiros.map((driver) => ({
       ...publicPartner(driver),
-      ...settlementForDriver(orders, driver.id),
+      ...settlementForDriver(orders, driver.id, driver.acerto_pago_em),
     })),
   };
 }

@@ -4,6 +4,17 @@ import { useEffect, useState } from "react";
 import { formatBRL } from "@/lib/saas/commerce";
 import { waLink } from "@/components/saas/layouts/shared";
 
+type DriverRow = {
+  id: string;
+  nome: string;
+  whatsapp: string;
+  pix: string;
+  status: string;
+  online: boolean;
+  corridasHoje: number;
+  taxasHoje: number;
+};
+
 export function MotoboyEntregasPanel({
   siteId,
   storeName,
@@ -12,27 +23,16 @@ export function MotoboyEntregasPanel({
   storeName: string;
 }) {
   const [slug, setSlug] = useState("");
-  const [token, setToken] = useState("");
   const [pin, setPin] = useState("");
   const [phone, setPhone] = useState("");
   const [corridas, setCorridas] = useState(0);
   const [taxas, setTaxas] = useState(0);
-  const [copied, setCopied] = useState(false);
+  const [emRota, setEmRota] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [inviteCopied, setInviteCopied] = useState(false);
-  const [drivers, setDrivers] = useState<
-    {
-      id: string;
-      nome: string;
-      whatsapp: string;
-      pix: string;
-      status: string;
-      online: boolean;
-      corridasHoje: number;
-      taxasHoje: number;
-    }[]
-  >([]);
+  const [pixCopiedId, setPixCopiedId] = useState("");
+  const [drivers, setDrivers] = useState<DriverRow[]>([]);
   const [autoRoute, setAutoRoute] = useState(false);
   const [routeMode, setRouteMode] = useState<"todos_online" | "principal">(
     "todos_online",
@@ -41,13 +41,17 @@ export function MotoboyEntregasPanel({
   const [busyKey, setBusyKey] = useState("");
   const savingRef = useState({ current: false })[0];
 
-  const link =
-    slug && token && typeof window !== "undefined"
-      ? `${window.location.origin}/entregador/${slug}?token=${encodeURIComponent(token)}`
-      : "";
   const inviteLink = slug
     ? `https://mynewstore.com.br/entregador?loja=${encodeURIComponent(slug)}`
     : "";
+  const inviteMessage = inviteLink
+    ? `Convite para entregar na ${storeName}. Abra este link: ${inviteLink}. Para entrar, informe o PIN da loja ${pin || "de 4 dígitos"}. Se ainda não tiver cadastro, crie o seu no mesmo link e informe sua chave Pix para receber os acertos.`
+    : "";
+  const inviteWa = inviteLink
+    ? phone
+      ? waLink(phone, inviteMessage)
+      : `https://wa.me/?text=${encodeURIComponent(inviteMessage)}`
+    : undefined;
 
   useEffect(() => {
     let cancelled = false;
@@ -60,11 +64,11 @@ export function MotoboyEntregasPanel({
         const data = (await res.json()) as {
           ok?: boolean;
           slug?: string;
-          token?: string;
           pin?: string;
           motoboy_whatsapp?: string;
           corridasHoje?: number;
           taxasHoje?: number;
+          pedidosEmRota?: number;
         };
         if (!res.ok || !data.ok || cancelled || savingRef.current) return;
         setSlug(data.slug || "");
@@ -74,7 +78,7 @@ export function MotoboyEntregasPanel({
         );
         const partnerData = (await partners.json()) as {
           ok?: boolean;
-          drivers?: typeof drivers;
+          drivers?: DriverRow[];
           roteamento_automatico?: boolean;
           roteamento_modo?: "todos_online" | "principal";
           motoboy_principal_id?: string;
@@ -87,11 +91,11 @@ export function MotoboyEntregasPanel({
           );
           setPrincipalId(partnerData.motoboy_principal_id || "");
         }
-        setToken(data.token || "");
         setPin(data.pin || "");
         setPhone(data.motoboy_whatsapp || "");
         setCorridas(Number(data.corridasHoje) || 0);
         setTaxas(Number(data.taxasHoje) || 0);
+        setEmRota(Number(data.pedidosEmRota) || 0);
       } catch {
         /* o card tenta de novo no próximo foco */
       }
@@ -121,13 +125,11 @@ export function MotoboyEntregasPanel({
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
-        token?: string;
         pin?: string;
       };
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "Não foi possível salvar o PIN.");
       }
-      if (data.token) setToken(data.token);
       if (data.pin) setPin(data.pin);
       setMsg("PIN e WhatsApp do motoboy salvos.");
     } catch (err) {
@@ -137,14 +139,30 @@ export function MotoboyEntregasPanel({
     }
   }
 
-  async function copyLink() {
-    if (!link) return;
+  async function copyInvite() {
+    if (!inviteLink) return;
     try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
+      await navigator.clipboard.writeText(inviteLink);
+      setInviteCopied(true);
+      window.setTimeout(() => setInviteCopied(false), 1600);
     } catch {
-      setMsg(link);
+      setMsg(inviteLink);
+    }
+  }
+
+  async function copyPix(driver: DriverRow) {
+    const chave = String(driver.pix || "").trim();
+    if (!chave) {
+      setMsg("Este motoboy ainda não cadastrou a chave Pix.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(chave);
+      setPixCopiedId(driver.id);
+      setMsg("Chave Pix copiada!");
+      window.setTimeout(() => setPixCopiedId(""), 1600);
+    } catch {
+      setMsg(chave);
     }
   }
 
@@ -166,7 +184,7 @@ export function MotoboyEntregasPanel({
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
-        drivers?: typeof drivers;
+        drivers?: DriverRow[];
         roteamento_automatico?: boolean;
         roteamento_modo?: "todos_online" | "principal";
         motoboy_principal_id?: string;
@@ -184,6 +202,7 @@ export function MotoboyEntregasPanel({
       if (typeof data.motoboy_principal_id === "string") {
         setPrincipalId(data.motoboy_principal_id);
       }
+      if (body.action === "acerto") setMsg("Acerto marcado como pago.");
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Falha ao salvar.");
     } finally {
@@ -192,71 +211,74 @@ export function MotoboyEntregasPanel({
     }
   }
 
-  const wa = waLink(
-    phone,
-    `Link das entregas da ${storeName}: ${link}${pin ? ` · PIN ${pin}` : ""}`,
-  );
-
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-        <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-          🛵 Link Direto do Motoboy
+      <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+        <h2 className="text-[16px] font-semibold tracking-tight text-zinc-950">
+          📲 Convidar & Conectar Motoboy
         </h2>
         <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
-          O entregador abre o portal no celular, vê só os pedidos em rota e confirma a entrega.
+          Um único link para o motoboy entrar com o PIN da loja ou criar o cadastro com a chave Pix.
         </p>
-        <label className="mt-4 block text-[13px] font-semibold text-zinc-950">
-          PIN de 4 dígitos
-          <input
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D+/g, "").slice(0, 4))}
-            inputMode="numeric"
-            placeholder="0000"
-            className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px] font-semibold tracking-[0.3em] text-zinc-950"
-          />
-        </label>
-        <label className="mt-3 block text-[13px] font-semibold text-zinc-950">
-          WhatsApp do motoboy
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            inputMode="tel"
-            placeholder="WhatsApp do entregador"
-            className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
-          />
-        </label>
-        <button
-          type="button"
-          disabled={saving || pin.length !== 4}
-          onClick={() => void savePin()}
-          className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white disabled:opacity-40"
-        >
-          {saving ? "Salvando…" : "Salvar PIN do entregador"}
-        </button>
+        {inviteLink ? (
+          <p className="mt-3 break-all rounded-2xl bg-zinc-50 px-3 py-3 text-[13px] font-semibold text-zinc-950">
+            {inviteLink}
+          </p>
+        ) : (
+          <p className="mt-3 text-[13px] font-medium text-zinc-600">
+            Carregando o link oficial da loja…
+          </p>
+        )}
         <div className="mt-3 grid gap-2 min-[520px]:grid-cols-2">
           <button
             type="button"
-            disabled={!link}
-            onClick={() => void copyLink()}
-            className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-40"
+            disabled={!inviteLink}
+            onClick={() => void copyInvite()}
+            className="inline-flex min-h-12 items-center justify-center rounded-full bg-zinc-950 px-4 text-[14px] font-semibold text-white disabled:opacity-40"
           >
-            {copied ? "Link copiado" : "📋 Copiar Link do Entregador"}
+            {inviteCopied ? "Link de convite copiado" : "📋 Copiar Link de Convite"}
           </button>
           <a
-            href={phone && link ? wa : undefined}
+            href={inviteWa}
             target="_blank"
             rel="noreferrer"
-            className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[13px] font-semibold text-white ${
-              phone && link ? "bg-emerald-600" : "pointer-events-none bg-zinc-300"
+            className={`inline-flex min-h-12 items-center justify-center rounded-full px-4 text-[14px] font-semibold text-white ${
+              inviteLink ? "bg-emerald-600" : "pointer-events-none bg-zinc-300"
             }`}
           >
-            📲 Enviar Link no WhatsApp do Motoboy
+            📲 Enviar no WhatsApp do Motoboy
           </a>
         </div>
-        {link ? (
-          <p className="mt-3 break-all text-[12px] font-medium text-zinc-600">{link}</p>
-        ) : null}
+        <div className="mt-4 grid gap-2 min-[640px]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto]">
+          <label className="block text-[12px] font-semibold text-zinc-700">
+            PIN de 4 dígitos
+            <input
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D+/g, "").slice(0, 4))}
+              inputMode="numeric"
+              placeholder="0000"
+              className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[16px] font-semibold tracking-[0.3em] text-zinc-950"
+            />
+          </label>
+          <label className="block text-[12px] font-semibold text-zinc-700">
+            WhatsApp do motoboy padrão
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              inputMode="tel"
+              placeholder="WhatsApp do entregador"
+              className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={saving || pin.length !== 4}
+            onClick={() => void savePin()}
+            className="inline-flex min-h-11 items-center justify-center self-end rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-40"
+          >
+            {saving ? "Salvando…" : "Salvar PIN"}
+          </button>
+        </div>
         {msg ? (
           <p className="mt-2 text-[13px] font-semibold text-zinc-950">{msg}</p>
         ) : null}
@@ -267,46 +289,8 @@ export function MotoboyEntregasPanel({
           🤝 Motoboys Parceiros Vinculados
         </h2>
         <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
-          Envie o convite, aprove o vínculo e acompanhe o acerto de cada motoboy.
+          Aprove o vínculo, copie a chave Pix e feche o acerto de cada motoboy.
         </p>
-        <div className="mt-3 grid gap-2 min-[520px]:grid-cols-2">
-          <button
-            type="button"
-            disabled={!inviteLink}
-            onClick={() => {
-              if (!inviteLink) return;
-              void navigator.clipboard.writeText(inviteLink).then(() => {
-                setInviteCopied(true);
-                window.setTimeout(() => setInviteCopied(false), 1600);
-              });
-            }}
-            className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-40"
-          >
-            {inviteCopied ? "Convite copiado" : "📋 Copiar Link de Cadastro do Motoboy"}
-          </button>
-          <a
-            href={
-              inviteLink
-                ? phone
-                  ? waLink(
-                      phone,
-                      `Convite para entregar na ${storeName}: ${inviteLink}`,
-                    )
-                  : `https://wa.me/?text=${encodeURIComponent(`Convite para entregar na ${storeName}: ${inviteLink}`)}`
-                : undefined
-            }
-            target="_blank"
-            rel="noreferrer"
-            className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[13px] font-semibold text-white ${
-              inviteLink ? "bg-emerald-600" : "pointer-events-none bg-zinc-300"
-            }`}
-          >
-            📲 Enviar Convite no WhatsApp
-          </a>
-        </div>
-        {inviteLink ? (
-          <p className="mt-2 break-all text-[12px] font-medium text-zinc-600">{inviteLink}</p>
-        ) : null}
 
         <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-zinc-200 px-3 py-2 text-[13px] font-semibold text-zinc-950">
           ⚡ Roteamento Automático: Enviar pedidos pagos direto para o motoboy parceiro vinculado
@@ -411,97 +395,137 @@ export function MotoboyEntregasPanel({
               Nenhum motoboy pediu vínculo ainda.
             </li>
           ) : (
-            drivers.map((driver) => (
-              <li
-                key={driver.id}
-                className="rounded-2xl border border-zinc-200 px-3 py-3"
-              >
-                <p className="text-[14px] font-semibold text-zinc-950">
-                  {driver.nome} · {driver.online ? "🟢 Online" : "⚪ Offline"} ·{" "}
-                  {driver.status}
-                </p>
-                <p className="mt-1 text-[13px] font-medium text-zinc-700">
-                  WhatsApp {driver.whatsapp} · Pix {driver.pix || "não informado"}
-                </p>
-                <p className="mt-1 text-[13px] font-semibold text-zinc-950">
-                  Hoje: {driver.corridasHoje} corrida
-                  {driver.corridasHoje === 1 ? "" : "s"} · {formatBRL(driver.taxasHoje)} a receber
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {driver.status === "aprovado" ? (
-                    <span className="inline-flex min-h-11 items-center rounded-full bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-800">
-                      ✅ Aprovado
-                    </span>
-                  ) : (
+            drivers.map((driver) => {
+              const awaiting =
+                driver.status === "pendente" || driver.status === "pausado";
+              return (
+                <li
+                  key={driver.id}
+                  className={`rounded-2xl border px-3 py-3 ${
+                    awaiting
+                      ? "border-amber-200 bg-amber-50/70"
+                      : "border-zinc-200"
+                  }`}
+                >
+                  <p className="text-[14px] font-semibold text-zinc-950">
+                    {driver.nome} · {driver.online ? "🟢 Online" : "⚪ Offline"}
+                  </p>
+                  <p className="mt-1 text-[13px] font-medium text-zinc-700">
+                    WhatsApp {driver.whatsapp} · Pix {driver.pix || "não informado"}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <p className="text-[13px] font-semibold text-zinc-950">
+                      Hoje: {driver.corridasHoje} corrida
+                      {driver.corridasHoje === 1 ? "" : "s"} · {formatBRL(driver.taxasHoje)} a receber
+                    </p>
                     <button
                       type="button"
-                      disabled={busyKey === `aprovar-${driver.id}`}
-                      onClick={() =>
-                        void mutateDrivers(
-                          { action: "aprovar", driverId: driver.id },
-                          `aprovar-${driver.id}`,
-                        )
-                      }
-                      className="inline-flex min-h-11 items-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white disabled:opacity-50"
+                      onClick={() => void copyPix(driver)}
+                      className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
                     >
-                      {busyKey === `aprovar-${driver.id}` ? "Salvando..." : "✅ Aprovar Vínculo"}
+                      {pixCopiedId === driver.id ? "Chave Pix copiada!" : "💸 Copiar Chave Pix"}
                     </button>
-                  )}
-                  {driver.status === "aprovado" ? (
                     <button
                       type="button"
-                      disabled={busyKey === `pausar-${driver.id}`}
+                      disabled={
+                        busyKey === `acerto-${driver.id}` || driver.taxasHoje <= 0
+                      }
                       onClick={() =>
                         void mutateDrivers(
-                          { action: "pausar", driverId: driver.id },
-                          `pausar-${driver.id}`,
+                          { action: "acerto", driverId: driver.id },
+                          `acerto-${driver.id}`,
                         )
                       }
-                      className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center rounded-full bg-zinc-950 px-3 text-[13px] font-semibold text-white disabled:opacity-40"
                     >
-                      {busyKey === `pausar-${driver.id}` ? "Salvando..." : "⏸️ Pausar"}
-                    </button>
-                  ) : null}
-                  {driver.status === "aprovado" ? (
-                    <button
-                      type="button"
-                      disabled={busyKey === `principal-${driver.id}`}
-                      onClick={() =>
-                        void mutateDrivers(
-                          {
-                            action: "roteamento",
-                            roteamento_automatico: autoRoute,
-                            roteamento_modo: "principal",
-                            motoboy_principal_id: driver.id,
-                          },
-                          `principal-${driver.id}`,
-                        )
-                      }
-                      className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
-                    >
-                      {busyKey === `principal-${driver.id}`
+                      {busyKey === `acerto-${driver.id}`
                         ? "Salvando..."
-                        : principalId === driver.id
-                          ? "⭐ Motoboy Principal"
-                          : "⭐ Definir como Principal"}
+                        : driver.taxasHoje <= 0
+                          ? "✅ Acerto em dia"
+                          : "✅ Marcar Acerto Pago"}
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    disabled={busyKey === `remover-${driver.id}`}
-                    onClick={() =>
-                      void mutateDrivers(
-                        { action: "remover", driverId: driver.id },
-                        `remover-${driver.id}`,
-                      )
-                    }
-                    className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
-                  >
-                    {busyKey === `remover-${driver.id}` ? "Salvando..." : "🗑️ Remover"}
-                  </button>
-                </div>
-              </li>
-            ))
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {awaiting ? (
+                      <span className="inline-flex min-h-11 items-center rounded-full bg-amber-100 px-3 text-[13px] font-semibold text-amber-900">
+                        ⏳ Aguardando Aprovação
+                      </span>
+                    ) : null}
+                    {driver.status === "aprovado" ? (
+                      <span className="inline-flex min-h-11 items-center rounded-full bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-800">
+                        ✅ Aprovado
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyKey === `aprovar-${driver.id}`}
+                        onClick={() =>
+                          void mutateDrivers(
+                            { action: "aprovar", driverId: driver.id },
+                            `aprovar-${driver.id}`,
+                          )
+                        }
+                        className="inline-flex min-h-11 items-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white disabled:opacity-50"
+                      >
+                        {busyKey === `aprovar-${driver.id}` ? "Salvando..." : "✅ Aprovar Vínculo"}
+                      </button>
+                    )}
+                    {driver.status === "aprovado" ? (
+                      <button
+                        type="button"
+                        disabled={busyKey === `pausar-${driver.id}`}
+                        onClick={() =>
+                          void mutateDrivers(
+                            { action: "pausar", driverId: driver.id },
+                            `pausar-${driver.id}`,
+                          )
+                        }
+                        className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
+                      >
+                        {busyKey === `pausar-${driver.id}` ? "Salvando..." : "⏸️ Pausar"}
+                      </button>
+                    ) : null}
+                    {driver.status === "aprovado" ? (
+                      <button
+                        type="button"
+                        disabled={busyKey === `principal-${driver.id}`}
+                        onClick={() =>
+                          void mutateDrivers(
+                            {
+                              action: "roteamento",
+                              roteamento_automatico: autoRoute,
+                              roteamento_modo: "principal",
+                              motoboy_principal_id: driver.id,
+                            },
+                            `principal-${driver.id}`,
+                          )
+                        }
+                        className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
+                      >
+                        {busyKey === `principal-${driver.id}`
+                          ? "Salvando..."
+                          : principalId === driver.id
+                            ? "⭐ Motoboy Principal"
+                            : "⭐ Definir como Principal"}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={busyKey === `remover-${driver.id}`}
+                      onClick={() =>
+                        void mutateDrivers(
+                          { action: "remover", driverId: driver.id },
+                          `remover-${driver.id}`,
+                        )
+                      }
+                      className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
+                    >
+                      {busyKey === `remover-${driver.id}` ? "Salvando..." : "🗑️ Remover"}
+                    </button>
+                  </div>
+                </li>
+              );
+            })
           )}
         </ul>
       </section>
@@ -513,7 +537,7 @@ export function MotoboyEntregasPanel({
         <p className="mt-1 text-[13px] font-medium text-zinc-700">
           Soma automática das corridas concluídas hoje para acertar o motoboy no fim do turno.
         </p>
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="mt-4 grid grid-cols-1 gap-2 min-[520px]:grid-cols-3">
           <div className="rounded-2xl bg-zinc-50 px-3 py-3">
             <p className="text-[12px] font-semibold text-zinc-600">Corridas hoje</p>
             <p className="mt-1 text-[1.4rem] font-semibold tabular-nums text-zinc-950">
@@ -524,6 +548,12 @@ export function MotoboyEntregasPanel({
             <p className="text-[12px] font-semibold text-zinc-600">Taxas de entrega</p>
             <p className="mt-1 text-[1.4rem] font-semibold tabular-nums text-zinc-950">
               {formatBRL(taxas)}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-zinc-50 px-3 py-3">
+            <p className="text-[12px] font-semibold text-zinc-600">📦 Pedidos em Rota Agora</p>
+            <p className="mt-1 text-[1.4rem] font-semibold tabular-nums text-zinc-950">
+              {emRota}
             </p>
           </div>
         </div>
