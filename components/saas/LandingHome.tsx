@@ -3,18 +3,22 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  Bell,
   Bike,
-  CalendarDays,
+  Bot,
+  Camera,
   Check,
+  FileScan,
+  Globe,
   Globe2,
-  ImageIcon,
   MessageCircle,
   PenLine,
+  QrCode,
+  Repeat,
   Rocket,
   Scale,
   Sparkles,
   Store,
-  Wallet,
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -33,39 +37,44 @@ const PLANO2_HOJE = 400;
 
 const FEATURES: { title: string; body: string; icon: LucideIcon }[] = [
   {
-    title: "Pix direto na conta",
-    body: "Cliente paga e o dinheiro cai no seu Pix — sem app intermediário comendo a margem.",
-    icon: Wallet,
+    title: "Cardápio por Print ou PDF em 2 Min",
+    body: "Suba um print, foto ou PDF do seu cardápio atual e a IA monta sua vitrine completa na hora, sem digitação manual.",
+    icon: FileScan,
   },
   {
-    title: "Agenda automática para serviços",
-    body: "Salão, manicure, barbearia, estética e pet: cliente escolhe horário e confirma no WhatsApp.",
-    icon: CalendarDays,
+    title: "Pix Automático & 0% de Comissão",
+    body: "QR Code Pix na hora e Cartão direto na sua conta bancária — pare de entregar quase 30% do seu faturamento aos apps.",
+    icon: QrCode,
   },
   {
-    title: "IA Vision que nomeia e legenda fotos",
-    body: "Envie a foto do prato ou do procedimento — a IA nomeia, descreve e deixa a vitrine irresistível.",
-    icon: Sparkles,
+    title: "Atendente IA 24h no WhatsApp",
+    body: "Atendimento cordial e inteligente que tira dúvidas do cardápio e conduz o cliente até o fechamento do pedido.",
+    icon: Bot,
   },
   {
-    title: "Fundos 4K em movimento",
-    body: "Sua loja respira com vídeos e atmosferas reais — não parece template genérico.",
-    icon: ImageIcon,
+    title: "Cozinha Ao Vivo, Voz IA & Impressão",
+    body: "Locutor de voz que lê cada pedido em voz alta e impressão térmica automática (58mm/80mm) direto no balcão.",
+    icon: Bell,
   },
   {
-    title: "Domínio .com.br no Google",
-    body: "Domínio próprio e sua loja nas buscas do Google da sua cidade — o cliente te acha antes do concorrente no app.",
-    icon: Globe2,
-  },
-  {
-    title: "Pedidos e reservas no WhatsApp",
-    body: "Tudo fecha onde você já atende — ticket limpo, confirmação rápida, zero comissão por pedido.",
-    icon: MessageCircle,
-  },
-  {
-    title: "Portal Mobile do Entregador & Acerto Automático",
-    body: "Link direto sem app para o motoboy abrir rotas no Waze/Maps em 1 toque, confirmar entregas e fechar o acerto de taxas do turno automaticamente.",
+    title: "Portal do Entregador & Frota",
+    body: "Acesso mobile sem app para seus motoboys pegarem entregas na fila, abrirem Waze/Maps em 1 toque e fecharem o acerto Pix.",
     icon: Bike,
+  },
+  {
+    title: "IA Vision & Fundos 4K em Movimento",
+    body: "Vitrine cinematográfica com fundos 4K vivos e IA que nomeia e cria descrições vendedoras para cada foto.",
+    icon: Camera,
+  },
+  {
+    title: "Recompra VIP & Cupons Relâmpago",
+    body: "Resgate clientes sumidos (+15 dias) pelo WhatsApp em 1 clique e ative cupons promocionais para lotar dias fracos.",
+    icon: Repeat,
+  },
+  {
+    title: "Domínio Próprio & SEO no Google",
+    body: "Sua loja indexada nas buscas do Google da sua cidade para o cliente encontrar você direto, antes dos aplicativos.",
+    icon: Globe,
   },
 ];
 
@@ -243,17 +252,13 @@ export function LandingHome() {
               O poder da plataforma, sem entregar a margem
             </h2>
             <p className={vt.darkLead}>
-              Capacidades claras para vender, agendar, entregar e crescer com a MYN.
+              Capacidades claras para vender, atender, entregar e crescer com a MYN.
             </p>
           </div>
-          <ul className="mx-auto mt-12 grid max-w-6xl grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <ul className="mx-auto mt-12 grid max-w-6xl grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map((f) => (
               <li key={f.title} className={`group flex h-full flex-col ${vt.darkCard}`}>
-                <Icon3D
-                  icon={f.icon}
-                  size="lg"
-                  variant={f.icon === Bike ? "emerald" : "neutral"}
-                />
+                <Icon3D icon={f.icon} size="md" variant="emerald" />
                 <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-white">
                   {f.title}
                 </h3>

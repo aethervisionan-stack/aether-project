@@ -32,10 +32,10 @@ export function Icon3D({
   const tone = active || variant === "emerald" ? "emerald" : variant;
   const skin =
     tone === "emerald"
-      ? "border-t border-emerald-300/50 border-x border-b border-white/10 bg-gradient-to-b from-emerald-400/35 via-emerald-500/15 to-teal-950/50 shadow-[0_4px_18px_rgba(16,185,129,0.35),inset_0_1px_1px_rgba(255,255,255,0.35)]"
+      ? "border border-emerald-500/25 border-t-emerald-400/35 bg-gradient-to-b from-emerald-950/60 to-[#090D0C] shadow-[0_4px_14px_rgba(16,185,129,0.12)]"
       : tone === "amber"
-        ? "border-t border-amber-300/45 border-x border-b border-white/10 bg-gradient-to-b from-amber-400/30 via-amber-500/10 to-amber-950/40 shadow-[0_6px_14px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,255,255,0.25)]"
-        : "border-t border-white/30 border-x border-b border-white/10 bg-gradient-to-b from-white/[0.14] via-white/[0.04] to-black/40 shadow-[0_6px_14px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,255,255,0.25)]";
+        ? "border border-amber-500/20 border-t-amber-400/30 bg-gradient-to-b from-amber-950/50 to-[#0B0A09] shadow-[0_4px_10px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08)]"
+        : "border border-white/[0.08] border-t-white/[0.15] bg-[#0B0F0E] bg-gradient-to-b from-zinc-800/40 to-zinc-950/90 shadow-[0_4px_10px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08)]";
 
   return (
     <span
@@ -45,12 +45,12 @@ export function Icon3D({
       <Icon
         className={`${SIZE_ICON[size]} ${
           tone === "emerald"
-            ? "text-emerald-50"
+            ? "text-emerald-400"
             : tone === "amber"
-              ? "text-amber-50"
-              : "text-white"
+              ? "text-amber-400"
+              : "text-zinc-300"
         }`}
-        strokeWidth={2.2}
+        strokeWidth={1.5}
       />
     </span>
   );
