@@ -118,12 +118,81 @@ export function MotoboyEntregasPanel({
       }
     }
     void load();
-    const timer = window.setInterval(() => void load(), 20000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 4000);
+    function onVisible() {
+      if (document.visibilityState === "visible") void load();
+    }
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [savingRef, siteId]);
+
+  useEffect(() => {
+    if (!siteId) return;
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) return;
+    let cancelled = false;
+    let channel: { unsubscribe?: () => void } | null = null;
+    async function refreshDrivers() {
+      try {
+        const partners = await fetch(
+          `/api/lojista/entregadores?siteId=${encodeURIComponent(siteId)}`,
+          { cache: "no-store", credentials: "include" },
+        );
+        const partnerData = (await partners.json()) as {
+          ok?: boolean;
+          drivers?: DriverRow[];
+        };
+        if (!cancelled && partnerData.ok) setDrivers(partnerData.drivers || []);
+      } catch {
+        /* o intervalo de 4s tenta de novo */
+      }
+    }
+    void import("@supabase/supabase-js").then(({ createClient }) => {
+      if (cancelled) return;
+      const client = createClient(url, key, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const sub = client
+        .channel(`frota-${siteId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "entregadores_parceiros",
+            filter: `site_id=eq.${siteId}`,
+          },
+          () => {
+            void refreshDrivers();
+          },
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "sites",
+            filter: `id=eq.${siteId}`,
+          },
+          () => {
+            void refreshDrivers();
+          },
+        )
+        .subscribe();
+      channel = { unsubscribe: () => void client.removeChannel(sub) };
+    });
+    return () => {
+      cancelled = true;
+      channel?.unsubscribe?.();
+    };
+  }, [siteId]);
 
   async function copyInvite() {
     if (!inviteLink) return;
@@ -494,8 +563,17 @@ export function MotoboyEntregasPanel({
                       : "border-zinc-200"
                   }`}
                 >
-                  <p className="text-[14px] font-semibold text-zinc-950">
-                    {driver.nome} · {driver.online ? "Online" : "Offline"}
+                  <p className="inline-flex flex-wrap items-center gap-2 text-[14px] font-semibold text-zinc-950">
+                    {driver.nome}
+                    <span
+                      className={`inline-flex min-h-8 items-center rounded-full px-2.5 text-[12px] font-semibold ${
+                        driver.online
+                          ? "bg-emerald-50 text-emerald-800"
+                          : "bg-zinc-200 text-zinc-700"
+                      }`}
+                    >
+                      {driver.online ? "Online" : "Offline"}
+                    </span>
                   </p>
                   <p className="mt-1 text-[13px] font-medium text-zinc-700">
                     WhatsApp {driver.whatsapp} · Pix {driver.pix || "não informado"}

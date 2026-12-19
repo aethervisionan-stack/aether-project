@@ -366,12 +366,32 @@ export function EntregadorPortalClient({
             onClick={() => {
               const next = !online;
               setOnline(next);
-              void fetch("/api/entregadores/sessao", {
-                method: "POST",
+              void fetch("/api/entregadores/status", {
+                method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
-                body: JSON.stringify({ session, action: "online", online: next }),
-              }).then(() => load("", "", session));
+                body: JSON.stringify({ session, online: next }),
+              })
+                .then(async (res) => {
+                  const data = (await res.json().catch(() => ({}))) as {
+                    ok?: boolean;
+                    online?: boolean;
+                    error?: string;
+                  };
+                  if (!res.ok || data.ok !== true) {
+                    throw new Error(data.error || "Não foi possível atualizar o status.");
+                  }
+                  setOnline(data.online === true);
+                  await load("", "", session);
+                })
+                .catch((err) => {
+                  setOnline(!next);
+                  setError(
+                    err instanceof Error
+                      ? err.message
+                      : "Não foi possível atualizar o status.",
+                  );
+                });
             }}
             className={`mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-2xl px-3 text-[14px] font-semibold ${
               online ? "bg-emerald-500 text-white" : "bg-zinc-800 text-white"
@@ -381,6 +401,11 @@ export function EntregadorPortalClient({
               ? "Estou Online (Disponível para Entregas)"
               : "Estou Offline"}
           </button>
+        ) : null}
+        {partnerSession && !online ? (
+          <p className="mt-2 text-[13px] font-semibold text-amber-300">
+            Você está Offline — ative Online para receber novas entregas na fila
+          </p>
         ) : null}
         <p className="mt-2 inline-flex items-center gap-2 text-[14px] font-semibold text-emerald-300">
           <Icon3D icon={Package} size="sm" variant="emerald" />

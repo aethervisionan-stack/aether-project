@@ -610,6 +610,17 @@ export async function setPartnerOnline(
     ...found.content,
     entregadores_parceiros: nextDrivers,
   });
+  const updatedAt = new Date().toISOString();
+  try {
+    const supabase = getSupabaseAdmin({ cache: "no-store" });
+    await supabase
+      .from("entregadores_parceiros")
+      .update({ online, updated_at: updatedAt })
+      .eq("id", found.driver.id)
+      .eq("site_id", found.siteId);
+  } catch {
+    /* o JSONB da loja já guarda o status se a tabela ainda não existir */
+  }
   return { ...found.driver, online };
 }
 
