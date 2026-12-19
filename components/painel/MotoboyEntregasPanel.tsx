@@ -386,7 +386,55 @@ export function MotoboyEntregasPanel({
                   Hoje: {driver.corridasHoje} corrida
                   {driver.corridasHoje === 1 ? "" : "s"} · {formatBRL(driver.taxasHoje)} a receber
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {driver.status === "aprovado" ? (
+                    <span className="inline-flex min-h-11 items-center rounded-full bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-800">
+                      ✅ Vínculo Aprovado
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void fetch("/api/lojista/entregadores", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            siteId,
+                            action: "aprovar",
+                            driverId: driver.id,
+                          }),
+                        }).then(async (res) => {
+                          const data = (await res.json()) as { drivers?: typeof drivers };
+                          if (data.drivers) setDrivers(data.drivers);
+                        })
+                      }
+                      className="inline-flex min-h-11 items-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white"
+                    >
+                      ✅ Aprovar Vínculo
+                    </button>
+                  )}
+                  {driver.status === "aprovado" ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void fetch("/api/lojista/entregadores", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            siteId,
+                            action: "pausar",
+                            driverId: driver.id,
+                          }),
+                        }).then(async (res) => {
+                          const data = (await res.json()) as { drivers?: typeof drivers };
+                          if (data.drivers) setDrivers(data.drivers);
+                        })
+                      }
+                      className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950"
+                    >
+                      ⏸️ Pausar
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() =>
@@ -395,27 +443,7 @@ export function MotoboyEntregasPanel({
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
                           siteId,
-                          action: "aprovar",
-                          driverId: driver.id,
-                        }),
-                      }).then(async (res) => {
-                        const data = (await res.json()) as { drivers?: typeof drivers };
-                        if (data.drivers) setDrivers(data.drivers);
-                      })
-                    }
-                    className="inline-flex min-h-11 items-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white"
-                  >
-                    ✅ Aprovar Vínculo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void fetch("/api/lojista/entregadores", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          siteId,
-                          action: "pausar",
+                          action: "remover",
                           driverId: driver.id,
                         }),
                       }).then(async (res) => {
@@ -425,7 +453,7 @@ export function MotoboyEntregasPanel({
                     }
                     className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950"
                   >
-                    ⏸️ Pausar / Remover
+                    🗑️ Remover
                   </button>
                 </div>
               </li>

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { loginPartnerDriver } from "@/lib/saas/entregadores-parceiros";
+import {
+  driverSessionCookie,
+  loginPartnerDriver,
+} from "@/lib/saas/entregadores-parceiros";
 import { sanitizeDomainSlug } from "@/lib/saas/domain";
 
 export const runtime = "nodejs";
@@ -13,7 +16,9 @@ export async function POST(request: Request) {
       whatsapp: String(body.whatsapp || ""),
       pin: String(body.pin || ""),
     });
-    return NextResponse.json({ ok: true, ...result });
+    const response = NextResponse.json({ ok: true, ...result });
+    response.cookies.set(driverSessionCookie(result.session));
+    return response;
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao entrar.";
     return NextResponse.json({ error: message }, { status: 401 });

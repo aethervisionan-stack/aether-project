@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import {
   confirmPartnerDelivery,
+  confirmStoreSessionDelivery,
+  DRIVER_SESSION_COOKIE,
   ordersForPartner,
   partnerFromSession,
   setPartnerOnline,
   settlementForDriver,
+  storeSessionOrders,
+  storeSessionSite,
 } from "@/lib/saas/entregadores-parceiros";
 import { listPartnerVisibleOrders } from "@/lib/saas/entregador-portal";
 
@@ -13,36 +17,65 @@ export const dynamic = "force-dynamic";
 
 function sessionFrom(request: Request, body?: Record<string, unknown>) {
   const url = new URL(request.url);
+  const cookie = request.headers
+    .get("cookie")
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${DRIVER_SESSION_COOKIE}=`));
+  const cookieValue = cookie
+    ? decodeURIComponent(cookie.slice(DRIVER_SESSION_COOKIE.length + 1))
+    : "";
   return String(
     body?.session ||
       url.searchParams.get("session") ||
       request.headers.get("x-entregador-session") ||
+      cookieValue ||
       "",
   ).trim();
 }
 
 export async function GET(request: Request) {
   try {
-    const found = await partnerFromSession(sessionFrom(request));
-    if (!found) {
+    const session = sessionFrom(request);
+    const partner = await partnerFromSession(session);
+    if (partner) {
+      if (partner.driver.status !== "aprovado") {
+        return NextResponse.json(
+          { error: "Seu vínculo ainda não está aprovado." },
+          { status: 403 },
+        );
+      }
+      const orders = await ordersForPartner(
+        partner.siteId,
+        partner.content,
+        partner.driver,
+      );
+      const all = await listPartnerVisibleOrders(partner.siteId);
+      return NextResponse.json({
+        ok: true,
+        storeName: partner.storeName,
+        slug: partner.slug,
+        online: partner.driver.online,
+        driverName: partner.driver.nome,
+        partner: true,
+        orders,
+        settlement: settlementForDriver(all, partner.driver.id),
+      });
+    }
+
+    const store = await storeSessionSite(session);
+    if (!store) {
       return NextResponse.json({ error: "Sessão inválida." }, { status: 401 });
     }
-    if (found.driver.status !== "aprovado") {
-      return NextResponse.json(
-        { error: "Seu vínculo ainda não está aprovado." },
-        { status: 403 },
-      );
-    }
-    const orders = await ordersForPartner(found.siteId, found.content, found.driver);
-    const all = await listPartnerVisibleOrders(found.siteId);
+    const board = await storeSessionOrders(store.siteId);
     return NextResponse.json({
       ok: true,
-      storeName: found.storeName,
-      slug: found.slug,
-      online: found.driver.online,
-      driverName: found.driver.nome,
-      orders,
-      settlement: settlementForDriver(all, found.driver.id),
+      storeName: store.storeName,
+      slug: store.slug,
+      online: false,
+      partner: false,
+      orders: board.orders,
+      settlement: board.settlement,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao carregar.";
@@ -63,10 +96,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, online: driver.online });
     }
     if (action === "confirmar") {
-      const order = await confirmPartnerDelivery(
-        session,
-        String(body.orderId || ""),
-      );
+      const orderId = String(body.orderId || "");
+      const partnerOrder = await confirmPartnerDelivery(session, orderId);
+      const order =
+        partnerOrder || (await confirmStoreSessionDelivery(session, orderId));
       if (!order) {
         return NextResponse.json(
           { error: "Não foi possível confirmar essa entrega." },

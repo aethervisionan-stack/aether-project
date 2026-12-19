@@ -32,6 +32,7 @@ export function EntregadorEntryClient({ initialLoja }: { initialLoja: string }) 
       const res = await fetch("/api/entregadores/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ slug: store, whatsapp, pin: code }),
       });
       const data = (await res.json()) as {

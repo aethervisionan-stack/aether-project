@@ -24,6 +24,28 @@ import {
   parseStoreCoupons,
 } from "./delivery-ops";
 
+function parseDriverSessions(raw: unknown): ConteudoSite["entregador_sessoes"] {
+  if (!Array.isArray(raw)) return [];
+  const rows: ConteudoSite["entregador_sessoes"] = [];
+  const now = Date.now();
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const token = String(row.token || "").trim().slice(0, 160);
+    const exp = String(row.exp || "").trim();
+    const expMs = Date.parse(exp);
+    if (!token || !Number.isFinite(expMs) || expMs <= now) continue;
+    rows.push({
+      token,
+      exp,
+      kind: row.kind === "parceiro" ? "parceiro" : "loja",
+      driverId: String(row.driverId || "").trim().slice(0, 80),
+    });
+    if (rows.length >= 40) break;
+  }
+  return rows;
+}
+
 function parsePartnerDrivers(raw: unknown): ConteudoSite["entregadores_parceiros"] {
   if (!Array.isArray(raw)) return [];
   const rows: ConteudoSite["entregadores_parceiros"] = [];
@@ -46,7 +68,8 @@ function parsePartnerDrivers(raw: unknown): ConteudoSite["entregadores_parceiros
       pix: String(row.pix || "").trim().slice(0, 80),
       status,
       online: row.online === true,
-      session_token: String(row.session_token || "").trim().slice(0, 64),
+      session_token: String(row.session_token || "").trim().slice(0, 160),
+      session_exp: String(row.session_exp || "").trim().slice(0, 40),
       createdAt: String(row.createdAt || ""),
     });
     if (rows.length >= 40) break;
@@ -318,10 +341,18 @@ export type ConteudoSite = {
     pin: string;
     pix: string;
     status: "pendente" | "aprovado" | "pausado";
-    online: boolean;
-    session_token: string;
-    createdAt: string;
-  }[];
+      online: boolean;
+      session_token: string;
+      session_exp: string;
+      createdAt: string;
+    }[];
+    /** Driver portal sessions issued after PIN, token, or partner login. */
+    entregador_sessoes: {
+      token: string;
+      exp: string;
+      kind: "loja" | "parceiro";
+      driverId: string;
+    }[];
   /** Send paid delivery orders straight to linked riders. */
   roteamento_automatico: boolean;
   /** all_online = every approved online rider; principal = one main rider. */
@@ -872,6 +903,10 @@ export function withContentDefaults(
     entregadores_parceiros: parsePartnerDrivers(
       (raw as { entregadores_parceiros?: unknown } | null | undefined)
         ?.entregadores_parceiros,
+    ),
+    entregador_sessoes: parseDriverSessions(
+      (raw as { entregador_sessoes?: unknown } | null | undefined)
+        ?.entregador_sessoes,
     ),
     roteamento_automatico:
       (raw as { roteamento_automatico?: unknown } | null | undefined)

@@ -1,10 +1,14 @@
 import { randomBytes, randomUUID } from "crypto";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import {
+  confirmDriverDelivery,
+  driverAccessOk,
   isDeliveredToday,
   isOutForDelivery,
+  listDriverOrders,
   listPartnerVisibleOrders,
   loadDriverSite,
+  settlementFromOrders,
   startOfSaoPauloDay,
   type DriverOrder,
 } from "@/lib/saas/entregador-portal";
@@ -15,6 +19,52 @@ import {
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
 export type PartnerDriver = ConteudoSite["entregadores_parceiros"][number];
+
+export const DRIVER_SESSION_COOKIE = "myn_entregador_sessao";
+export const DRIVER_SESSION_MAX_AGE = 60 * 60 * 24 * 7;
+
+export function driverSessionCookie(session: string) {
+  return {
+    name: DRIVER_SESSION_COOKIE,
+    value: session,
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: DRIVER_SESSION_MAX_AGE,
+  };
+}
+
+function sessionExpiryIso() {
+  return new Date(Date.now() + DRIVER_SESSION_MAX_AGE * 1000).toISOString();
+}
+
+function newDriverSession(siteId: string) {
+  return `${siteId}.${randomBytes(24).toString("hex")}`;
+}
+
+function sessionStillValid(exp: string) {
+  if (!exp) return true;
+  const ms = Date.parse(exp);
+  return Number.isFinite(ms) && ms > Date.now();
+}
+
+function withIssuedSession(
+  content: ConteudoSite,
+  session: string,
+  kind: "loja" | "parceiro",
+  driverId: string,
+): ConteudoSite {
+  const exp = sessionExpiryIso();
+  const kept = content.entregador_sessoes.filter((row) => row.token !== session);
+  return {
+    ...content,
+    entregador_sessoes: [
+      ...kept,
+      { token: session, exp, kind, driverId },
+    ].slice(-40),
+  };
+}
 
 export function digitsPhone(raw: unknown): string {
   return String(raw || "").replace(/\D+/g, "").slice(0, 15);
@@ -120,6 +170,7 @@ export async function registerPartnerDriver(input: {
     status: "pendente",
     online: false,
     session_token: "",
+    session_exp: "",
     createdAt: new Date().toISOString(),
   };
   await writeSiteContent(loaded.site.id, {
@@ -155,14 +206,22 @@ export async function loginPartnerDriver(input: {
   if (driver.status !== "aprovado") {
     throw new Error("Seu vínculo com esta loja está pausado.");
   }
-  const session = `${loaded.site.id}.${randomBytes(16).toString("hex")}`;
+  const session = newDriverSession(loaded.site.id);
+  const exp = sessionExpiryIso();
   const nextDrivers = content.entregadores_parceiros.map((row) =>
-    row.id === driver.id ? { ...row, session_token: session, online: true } : row,
+    row.id === driver.id
+      ? { ...row, session_token: session, session_exp: exp, online: true }
+      : row,
   );
-  await writeSiteContent(loaded.site.id, {
-    ...content,
-    entregadores_parceiros: nextDrivers,
-  });
+  await writeSiteContent(
+    loaded.site.id,
+    withIssuedSession(
+      { ...content, entregadores_parceiros: nextDrivers },
+      session,
+      "parceiro",
+      driver.id,
+    ),
+  );
   return {
     session,
     slug:
@@ -196,10 +255,15 @@ export async function partnerFromSession(session: string): Promise<{
     cidade: String(data.cidade || ""),
     estilo: data.estilo,
   });
+  const listed = content.entregador_sessoes.find((item) => item.token === token);
   const driver = content.entregadores_parceiros.find(
-    (item) => item.session_token && item.session_token === token,
+    (item) =>
+      item.session_token &&
+      item.session_token === token &&
+      sessionStillValid(item.session_exp || listed?.exp || ""),
   );
   if (!driver) return null;
+  if (listed && !sessionStillValid(listed.exp)) return null;
   const slug =
     storefrontSlugFromDominio(String(data.dominio || "")) ||
     sanitizeDomainSlug(String(data.nome_empresa || ""));
@@ -403,6 +467,7 @@ export async function updatePartnerLink(
             status,
             online: status === "aprovado" ? row.online : false,
             session_token: status === "aprovado" ? row.session_token : "",
+            session_exp: status === "aprovado" ? row.session_exp : "",
           }
         : row,
     ),
@@ -429,6 +494,106 @@ export async function saveRouting(
   };
   await writeSiteContent(siteId, next);
   return next;
+}
+
+export async function removePartnerDriver(
+  siteId: string,
+  driverId: string,
+): Promise<ConteudoSite | null> {
+  const content = await readSiteContent(siteId);
+  if (!content) return null;
+  const next: ConteudoSite = {
+    ...content,
+    entregadores_parceiros: content.entregadores_parceiros.filter(
+      (row) => row.id !== driverId,
+    ),
+    entregador_sessoes: content.entregador_sessoes.filter(
+      (row) => row.driverId !== driverId,
+    ),
+    motoboy_principal_id:
+      content.motoboy_principal_id === driverId ? "" : content.motoboy_principal_id,
+  };
+  await writeSiteContent(siteId, next);
+  return next;
+}
+
+export async function openStoreDriverSession(input: {
+  slug: string;
+  pin?: string;
+  token?: string;
+}): Promise<{ session: string; slug: string; storeName: string }> {
+  const loaded = await loadDriverSite(input.slug);
+  if (!loaded) throw new Error("Loja não encontrada.");
+  if (!driverAccessOk(loaded.content, input)) {
+    throw new Error("PIN ou link inválido.");
+  }
+  const content = await readSiteContent(loaded.site.id);
+  if (!content) throw new Error("Loja não encontrada.");
+  const session = newDriverSession(loaded.site.id);
+  await writeSiteContent(
+    loaded.site.id,
+    withIssuedSession(content, session, "loja", ""),
+  );
+  return {
+    session,
+    slug:
+      storefrontSlugFromDominio(String(loaded.site.dominio || "")) ||
+      sanitizeDomainSlug(String(loaded.site.slug || "")) ||
+      input.slug,
+    storeName: loaded.site.nome_empresa,
+  };
+}
+
+export async function storeSessionSite(session: string): Promise<{
+  siteId: string;
+  slug: string;
+  storeName: string;
+  content: ConteudoSite;
+} | null> {
+  const token = String(session || "").trim();
+  const split = token.indexOf(".");
+  if (split < 1) return null;
+  const siteId = token.slice(0, split);
+  const content = await readSiteContent(siteId);
+  if (!content) return null;
+  const listed = content.entregador_sessoes.find(
+    (item) => item.token === token && item.kind === "loja" && sessionStillValid(item.exp),
+  );
+  if (!listed) return null;
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
+  const { data } = await supabase
+    .from("sites")
+    .select("id, dominio, nome_empresa")
+    .eq("id", siteId)
+    .maybeSingle();
+  if (!data) return null;
+  const slug =
+    storefrontSlugFromDominio(String(data.dominio || "")) ||
+    sanitizeDomainSlug(String(data.nome_empresa || ""));
+  return {
+    siteId,
+    slug,
+    storeName: String(data.nome_empresa || "Loja"),
+    content,
+  };
+}
+
+export async function storeSessionOrders(siteId: string) {
+  const orders = await listDriverOrders(siteId);
+  const settlement = settlementFromOrders(orders);
+  return {
+    orders: orders.filter(isOutForDelivery),
+    settlement: {
+      corridasHoje: settlement.corridasHoje,
+      taxasHoje: settlement.taxasHoje,
+    },
+  };
+}
+
+export async function confirmStoreSessionDelivery(session: string, orderId: string) {
+  const found = await storeSessionSite(session);
+  if (!found) return null;
+  return confirmDriverDelivery(found.siteId, orderId);
 }
 
 export async function merchantPartnerBoard(siteId: string) {

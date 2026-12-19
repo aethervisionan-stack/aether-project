@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBRL } from "@/lib/saas/commerce";
 import { mapsSearchUrl, wazeSearchUrl } from "@/lib/saas/delivery-ops";
 import { waLink } from "@/components/saas/layouts/shared";
@@ -62,107 +62,130 @@ export function EntregadorPortalClient({
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [session, setSession] = useState("");
+  const [partnerSession, setPartnerSession] = useState(false);
   const [online, setOnline] = useState(false);
   const seenRef = useState(() => new Set<string>())[0];
+  const bootedRef = useRef(false);
 
-  const load = useCallback(
-    async (nextPin = pin, nextToken = token, nextSession = session) => {
-      if (nextSession) {
-        const res = await fetch(
-          `/api/entregadores/sessao?session=${encodeURIComponent(nextSession)}`,
-          { cache: "no-store" },
-        );
-        const data = (await res.json()) as {
-          ok?: boolean;
-          error?: string;
-          slug?: string;
-          orders?: DriverOrder[];
-          settlement?: Settlement;
-          online?: boolean;
-        };
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || "Não foi possível abrir as entregas.");
-        }
-        if (data.slug && data.slug !== slug) {
-          window.location.replace(`/entregador/${encodeURIComponent(data.slug)}`);
-          return;
-        }
-        const nextOrders = data.orders || [];
-        const fresh = nextOrders.filter((order) => !seenRef.has(order.id));
-        if (seenRef.size > 0 && fresh.length > 0) playDriverAlert();
-        for (const order of nextOrders) seenRef.add(order.id);
-        setOrders(nextOrders);
-        setSettlement(data.settlement || { corridasHoje: 0, taxasHoje: 0 });
-        setOnline(data.online === true);
-        setUnlocked(true);
-        setError(null);
-        return;
-      }
-      const params = new URLSearchParams({ slug });
-      if (nextToken) params.set("token", nextToken);
-      if (nextPin) params.set("pin", nextPin);
-      const res = await fetch(`/api/entregador?${params.toString()}`, {
-        cache: "no-store",
+  const rememberSession = useCallback((nextSession: string) => {
+    setSession(nextSession);
+    try {
+      window.localStorage.setItem("myn-entregador-sessao", nextSession);
+    } catch {
+      /* o cookie HttpOnly mantém o acesso */
+    }
+  }, []);
+
+  const clearSession = useCallback(() => {
+    setSession("");
+    setPartnerSession(false);
+    try {
+      window.localStorage.removeItem("myn-entregador-sessao");
+    } catch {
+      /* segue para o PIN */
+    }
+  }, []);
+
+  const openStoreAccess = useCallback(
+    async (nextPin = "", nextToken = "") => {
+      const res = await fetch("/api/entregadores/acesso", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ slug, pin: nextPin, token: nextToken }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
+        session?: string;
+      };
+      if (!res.ok || !data.ok || !data.session) {
+        throw new Error(data.error || "PIN ou link inválido.");
+      }
+      rememberSession(data.session);
+      return data.session;
+    },
+    [rememberSession, slug],
+  );
+
+  const load = useCallback(
+    async (nextPin = pin, nextToken = token, nextSession = session) => {
+      let activeSession = nextSession;
+      if (!activeSession && (nextPin || nextToken)) {
+        activeSession = await openStoreAccess(nextPin, nextToken);
+      }
+      if (!activeSession) {
+        throw new Error("Informe o PIN da loja.");
+      }
+      const res = await fetch(
+        `/api/entregadores/sessao?session=${encodeURIComponent(activeSession)}`,
+        { cache: "no-store", credentials: "include" },
+      );
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        slug?: string;
+        partner?: boolean;
         orders?: DriverOrder[];
         settlement?: Settlement;
+        online?: boolean;
       };
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "Não foi possível abrir as entregas.");
       }
-      setOrders(data.orders || []);
+      if (data.slug && data.slug !== slug) {
+        window.location.replace(`/entregador/${encodeURIComponent(data.slug)}`);
+        return;
+      }
+      const nextOrders = data.orders || [];
+      const fresh = nextOrders.filter((order) => !seenRef.has(order.id));
+      if (seenRef.size > 0 && fresh.length > 0) playDriverAlert();
+      for (const order of nextOrders) seenRef.add(order.id);
+      setOrders(nextOrders);
       setSettlement(data.settlement || { corridasHoje: 0, taxasHoje: 0 });
+      setOnline(data.online === true);
+      setPartnerSession(data.partner === true);
+      setSession(activeSession);
       setUnlocked(true);
       setError(null);
-      try {
-        window.sessionStorage.setItem(
-          storageKey,
-          JSON.stringify({ pin: nextPin, token: nextToken }),
-        );
-      } catch {
-        /* o acesso vale só nesta visita */
-      }
     },
-    [pin, seenRef, session, slug, storageKey, token],
+    [openStoreAccess, pin, seenRef, session, slug, token],
   );
 
   useEffect(() => {
-    try {
-      const savedSession = window.localStorage.getItem("myn-entregador-sessao") || "";
-      if (savedSession) {
-        setSession(savedSession);
-        void load("", "", savedSession).catch((err) => {
-          setUnlocked(false);
-          setError(err instanceof Error ? err.message : "Sessão expirada.");
-        });
-        return;
-      }
-      const saved = window.sessionStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved) as { pin?: string; token?: string };
-        if (parsed.token) setToken(parsed.token);
-        if (parsed.pin) setPin(parsed.pin);
-        if (parsed.token || parsed.pin) {
-          void load(parsed.pin || "", parsed.token || initialToken).catch((err) => {
-            setUnlocked(false);
-            setError(err instanceof Error ? err.message : "Acesso expirado.");
-          });
+    if (bootedRef.current) return;
+    bootedRef.current = true;
+    async function boot() {
+      try {
+        const savedSession = window.localStorage.getItem("myn-entregador-sessao") || "";
+        if (savedSession) {
+          try {
+            await load("", "", savedSession);
+            return;
+          } catch {
+            clearSession();
+          }
+        }
+        if (initialToken) {
+          await load("", initialToken, "");
           return;
         }
-      }
-    } catch {
-      /* segue para o PIN */
-    }
-    if (initialToken) {
-      void load("", initialToken).catch((err) => {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { pin?: string; token?: string };
+          if (parsed.token) setToken(parsed.token);
+          if (parsed.pin) setPin(parsed.pin);
+          if (parsed.token || parsed.pin) {
+            await load(parsed.pin || "", parsed.token || initialToken, "");
+          }
+        }
+      } catch (err) {
         setUnlocked(false);
-        setError(err instanceof Error ? err.message : "Link inválido.");
-      });
+        setError(err instanceof Error ? err.message : "Não foi possível entrar.");
+      }
     }
-  }, [initialToken, load, storageKey]);
+    void boot();
+  }, [clearSession, initialToken, load, storageKey]);
 
   useEffect(() => {
     if (!unlocked) return;
@@ -176,14 +199,11 @@ export function EntregadorPortalClient({
     setBusyId(orderId);
     setError(null);
     try {
-      const res = await fetch(session ? "/api/entregadores/sessao" : "/api/entregador", {
+      const res = await fetch("/api/entregadores/sessao", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          session
-            ? { session, action: "confirmar", orderId }
-            : { slug, pin, token, orderId },
-        ),
+        credentials: "include",
+        body: JSON.stringify({ session, action: "confirmar", orderId }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -224,7 +244,7 @@ export function EntregadorPortalClient({
           type="button"
           disabled={pin.length !== 4}
           onClick={() =>
-            void load(pin, "").catch((err) =>
+            void load(pin, "", "").catch((err) =>
               setError(err instanceof Error ? err.message : "PIN inválido."),
             )
           }
@@ -246,7 +266,7 @@ export function EntregadorPortalClient({
           Entregas de agora
         </p>
         <h1 className="mt-1 text-[1.35rem] font-semibold leading-tight">{storeName}</h1>
-        {session ? (
+        {partnerSession ? (
           <button
             type="button"
             onClick={() => {
@@ -255,8 +275,9 @@ export function EntregadorPortalClient({
               void fetch("/api/entregadores/sessao", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
+                credentials: "include",
                 body: JSON.stringify({ session, action: "online", online: next }),
-              }).then(() => load());
+              }).then(() => load("", "", session));
             }}
             className={`mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-2xl px-3 text-[14px] font-semibold ${
               online ? "bg-emerald-500 text-white" : "bg-zinc-800 text-white"

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readPainelSessionFromCookies } from "@/lib/saas/painel-session";
 import {
   merchantPartnerBoard,
+  removePartnerDriver,
   saveRouting,
   updatePartnerLink,
 } from "@/lib/saas/entregadores-parceiros";
@@ -100,7 +101,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: resolved.error }, { status: resolved.status });
     }
     const action = String(body.action || "");
-    if (action === "aprovar" || action === "pausar") {
+    if (action === "remover") {
+      const next = await removePartnerDriver(
+        resolved.siteId,
+        String(body.driverId || ""),
+      );
+      if (!next) {
+        return NextResponse.json({ error: "Loja não encontrada." }, { status: 404 });
+      }
+    } else if (action === "aprovar" || action === "pausar") {
       const next = await updatePartnerLink(
         resolved.siteId,
         String(body.driverId || ""),
