@@ -297,8 +297,8 @@ export function LowTicketPricingConfigurator({
           {saving
             ? "Salvando…"
             : savedFlash
-              ? "✓ Valor salvo · link copiado"
-              : "💾 Salvar Valor na Prévia & Copiar Link de Ativação"}
+              ? "Valor salvo · link copiado"
+              : "Salvar Valor na Prévia & Copiar Link de Ativação"}
         </button>
       ) : null}
     </div>

@@ -294,7 +294,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
   const monthlyLabel = formatBRLFromCentavos(affiliatePricing.monthlyCentavos);
   const partnerNote = hasAfiliadoRef ? " · Condição promocional do parceiro" : "";
   const priceBarLabel = `Hoje só a criação (${setupLabel}) · ${monthlyLabel}/mês após 30 dias · Google da sua cidade (Grátis) · 0% comissão${partnerNote}`;
-  const ctaPriceLabel = `🚀 Publicar Loja Oficial (hoje ${setupLabel} · R$ 70/mês após 30 dias)`;
+  const ctaPriceLabel = `Publicar Loja Oficial (hoje ${setupLabel} · R$ 70/mês após 30 dias)`;
 
   async function startStripeCheckout() {
     if (!termsAccepted) {
@@ -445,7 +445,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
           editLabel={
             authBusy
               ? "Abrindo Google…"
-              : "✏️ Personalizar Minha Loja Agora"
+              : "Personalizar Minha Loja Agora"
           }
           onCustomize={() => void openCustomizeWithGoogle()}
           onPublish={() => void startStripeCheckout()}
@@ -752,7 +752,7 @@ export function PreviewClient({ initialSite }: { initialSite: SiteRecord }) {
         }}
         onSaved={(next) => {
           applySavedSite(next);
-          setSaveToast("✓ Alterações salvas na sua prévia");
+          setSaveToast("Alterações salvas na sua prévia");
         }}
       />
 

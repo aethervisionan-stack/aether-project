@@ -25,7 +25,7 @@ export function RolloverHourField({
   return (
     <div>
       <p className={compact ? "text-[12px] font-semibold text-zinc-800" : "text-[13px] font-semibold text-zinc-950"}>
-        🕛 Virada do Caixa Diário
+        Virada do Caixa Diário
       </p>
       {compact ? (
         <select

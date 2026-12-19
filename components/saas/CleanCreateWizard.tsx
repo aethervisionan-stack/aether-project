@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
 import { BackgroundThemeGallery } from "@/components/saas/storefront/BackgroundThemeGallery";
@@ -678,7 +679,8 @@ export function CleanCreateWizard() {
               ? "Plano 1 · Subdomínio M Y N"
               : "Criar minha loja"}
         </p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-zinc-950 md:text-4xl">
+        <h1 className="mt-1 inline-flex items-center gap-2 text-3xl font-semibold tracking-tight text-zinc-950 md:text-4xl">
+          <Icon3D icon={Store} variant="emerald" size="lg" />
           Monte sua vitrine em 3 passos
         </h1>
         <p className="mt-2 text-[15px] leading-relaxed text-zinc-600">
@@ -790,17 +792,13 @@ export function CleanCreateWizard() {
                           setImportedMenu(null);
                           patch({ nicho: id, bannerUrl: "" });
                         }}
-                        className={`flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition ${
+                        className={`group flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition ${
                           selected
                             ? "border-zinc-950 bg-zinc-950 text-white"
                             : "border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400"
                         }`}
                       >
-                        <Icon
-                          className={`size-5 ${selected ? "text-white" : "text-zinc-700"}`}
-                          strokeWidth={1.75}
-                          aria-hidden
-                        />
+                        <Icon3D icon={Icon} active={selected} size="sm" />
                         <span className="text-[13px] font-semibold leading-snug">
                           {label}
                         </span>
@@ -823,7 +821,7 @@ export function CleanCreateWizard() {
                     }`}
                   >
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide opacity-80">
-                      <Zap className="size-3.5" aria-hidden />
+                      <Icon3D icon={Zap} size="sm" variant="emerald" />
                       2 min
                     </span>
                     <span className="mt-1 block text-[15px] font-semibold">
@@ -849,7 +847,7 @@ export function CleanCreateWizard() {
                     }`}
                   >
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide opacity-80">
-                      <Wand2 className="size-3.5" aria-hidden />
+                      <Icon3D icon={Wand2} size="sm" />
                       Passo a passo
                     </span>
                     <span className="mt-1 block text-[15px] font-semibold">

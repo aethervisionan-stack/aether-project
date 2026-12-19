@@ -60,12 +60,12 @@ export const ESTUDIO_MATERIAL_TYPES: {
   },
   {
     id: "migrar_concorrente",
-    label: "🎯 Migrar Concorrente (Anota AI / Goomer)",
+    label: "Migrar Concorrente (Anota AI / Goomer)",
     hint: "Troca de cardápio antigo pela vitrine",
   },
   {
     id: "atrair_parceiros_tiktok",
-    label: "🤝 Atrair Parceiros no TikTok",
+    label: "Atrair Parceiros no TikTok",
     hint: "Convite falado com o link de parceiro",
   },
   {

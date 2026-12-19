@@ -19,22 +19,22 @@ type StatusPayload = {
 const STEPS: { id: Etapa; title: string; text: string }[] = [
   {
     id: "recebido",
-    title: "✅ Pedido Recebido",
+    title: "Pedido Recebido",
     text: "Seu pedido foi enviado para a loja e está aguardando confirmação.",
   },
   {
     id: "preparo",
-    title: "👨‍🍳 Em Preparo",
+    title: "Em Preparo",
     text: "A cozinha já está preparando o seu pedido com todo cuidado!",
   },
   {
     id: "saiu",
-    title: "🛵 Saiu para Entrega",
+    title: "Saiu para Entrega",
     text: "Atenção! Seu pedido acabou de sair para entrega — fique atento para receber o entregador!",
   },
   {
     id: "entregue",
-    title: "🎉 Pedido Entregue",
+    title: "Pedido Entregue",
     text: "Pedido concluído! Bom apetite e obrigado por pedir direto com a gente.",
   },
 ];
@@ -115,8 +115,8 @@ function alertOutForDelivery(storeName: string, pickup: boolean) {
   try {
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
     const title = pickup
-      ? `🛍️ Seu pedido em ${storeName} está pronto para retirada!`
-      : `🛵 Seu pedido em ${storeName} saiu para entrega! Aguarde o entregador.`;
+      ? `Seu pedido em ${storeName} está pronto para retirada!`
+      : `Seu pedido em ${storeName} saiu para entrega! Aguarde o entregador.`;
     new Notification(title);
   } catch {
     /* a notificação do sistema pode estar bloqueada */
@@ -269,7 +269,7 @@ export function PedidoAoVivoTracker({
     step.id === "saiu" && pickup
       ? {
           ...step,
-          title: "🛍️ Pronto para Retirada",
+          title: "Pronto para Retirada",
           text: "Atenção! Seu pedido está pronto para retirada — pode vir buscar na loja.",
         }
       : step,
@@ -281,8 +281,8 @@ export function PedidoAoVivoTracker({
   );
   const showFloat = Boolean(orderId) && etapa !== "entregue" && !open;
   const banner = pickup
-    ? "🛍️ SEU PEDIDO ESTÁ PRONTO PARA RETIRADA! Pode vir buscar na loja."
-    : "🛵 SEU PEDIDO SAIU PARA ENTREGA! Fique atento ao portão/campainha para receber seu pedido.";
+    ? "SEU PEDIDO ESTÁ PRONTO PARA RETIRADA! Pode vir buscar na loja."
+    : "SEU PEDIDO SAIU PARA ENTREGA! Fique atento ao portão/campainha para receber seu pedido.";
 
   return (
     <>
@@ -299,7 +299,7 @@ export function PedidoAoVivoTracker({
               : "bottom-[max(1rem,env(safe-area-inset-bottom))]"
           }`}
         >
-          🛵 Acompanhar meu pedido #{short}
+          Acompanhar meu pedido #{short}
         </button>
       ) : null}
 
@@ -368,7 +368,7 @@ export function PedidoAoVivoTracker({
                 rel="noreferrer"
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-zinc-950 px-3 text-center text-[13px] font-semibold text-white"
               >
-                📲 Falar com a Loja no WhatsApp
+                Falar com a Loja no WhatsApp
               </a>
             ) : null}
             <button

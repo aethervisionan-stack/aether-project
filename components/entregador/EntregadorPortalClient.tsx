@@ -1,6 +1,8 @@
 "use client";
 
+import { Bike, Flame, Package } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { formatBRL } from "@/lib/saas/commerce";
 import { mapsSearchUrl, wazeSearchUrl } from "@/lib/saas/delivery-ops";
 import { waLink } from "@/components/saas/layouts/shared";
@@ -269,7 +271,8 @@ export function EntregadorPortalClient({
   if (!unlocked) {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col justify-center bg-zinc-950 px-4 py-8 text-white">
-        <p className="text-[13px] font-semibold uppercase tracking-wide text-zinc-400">
+        <p className="inline-flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-zinc-400">
+          <Icon3D icon={Bike} variant="emerald" />
           Portal do entregador
         </p>
         <h1 className="mt-2 text-[1.6rem] font-semibold leading-tight">{storeName}</h1>
@@ -306,7 +309,8 @@ export function EntregadorPortalClient({
   return (
     <main className="mx-auto min-h-dvh w-full max-w-[480px] bg-zinc-50 px-3 py-4 text-zinc-950">
       <header className="rounded-2xl bg-zinc-950 px-4 py-4 text-white">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-zinc-400">
+        <p className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-zinc-400">
+          <Icon3D icon={Bike} variant="emerald" />
           Entregas de agora
         </p>
         <h1 className="mt-1 text-[1.35rem] font-semibold leading-tight">{storeName}</h1>
@@ -328,11 +332,12 @@ export function EntregadorPortalClient({
             }`}
           >
             {online
-              ? "🟢 Estou Online (Disponível para Entregas)"
-              : "⚪ Estou Offline"}
+              ? "Estou Online (Disponível para Entregas)"
+              : "Estou Offline"}
           </button>
         ) : null}
-        <p className="mt-2 text-[14px] font-semibold text-emerald-300">
+        <p className="mt-2 inline-flex items-center gap-2 text-[14px] font-semibold text-emerald-300">
+          <Icon3D icon={Package} size="sm" variant="emerald" />
           Hoje: {settlement.corridasHoje} corrida
           {settlement.corridasHoje === 1 ? "" : "s"} · {formatBRL(settlement.taxasHoje)} em taxas
         </p>
@@ -348,20 +353,22 @@ export function EntregadorPortalClient({
         <button
           type="button"
           onClick={() => setTab("mine")}
-          className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
+          className={`group inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-2 text-[13px] font-semibold ${
             tab === "mine" ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
           }`}
         >
-          🔥 Minhas Entregas
+          <Icon3D icon={Flame} size="sm" active={tab === "mine"} variant="emerald" />
+          Minhas Entregas
         </button>
         <button
           type="button"
           onClick={() => setTab("queue")}
-          className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
+          className={`group inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-2 text-[13px] font-semibold ${
             tab === "queue" ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
           }`}
         >
-          📦 Disponíveis na Fila
+          <Icon3D icon={Package} size="sm" active={tab === "queue"} />
+          Disponíveis na Fila
         </button>
       </div>
 
@@ -419,7 +426,14 @@ export function EntregadorPortalClient({
                       onClick={() => void runOrderAction(order.id, "pegar")}
                       className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-zinc-950 text-[16px] font-semibold text-white disabled:opacity-50"
                     >
-                      {busyId === order.id ? "Pegando…" : "🛵 Pegar Essa Entrega"}
+                      {busyId === order.id ? (
+                        "Pegando…"
+                      ) : (
+                        <span className="inline-flex items-center gap-2">
+                          <Icon3D icon={Bike} size="sm" variant="emerald" />
+                          Pegar Essa Entrega
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"
@@ -427,7 +441,7 @@ export function EntregadorPortalClient({
                       onClick={() => void runOrderAction(order.id, "pular")}
                       className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-zinc-300 bg-white text-[14px] font-semibold text-zinc-700 disabled:opacity-50"
                     >
-                      ✕ Pular
+                      Pular
                     </button>
                   </div>
                 ) : (
@@ -438,7 +452,7 @@ export function EntregadorPortalClient({
                       rel="noreferrer"
                       className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-zinc-950 text-[16px] font-semibold text-white"
                     >
-                      🗺️ Waze
+                      Waze
                     </a>
                     <a
                       href={mapsSearchUrl(address || storeName)}
@@ -446,7 +460,7 @@ export function EntregadorPortalClient({
                       rel="noreferrer"
                       className="inline-flex min-h-14 items-center justify-center rounded-2xl border border-zinc-300 bg-white text-[16px] font-semibold text-zinc-950"
                     >
-                      📍 Maps
+                      Maps
                     </a>
                     <a
                       href={wa}
@@ -454,7 +468,7 @@ export function EntregadorPortalClient({
                       rel="noreferrer"
                       className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-emerald-600 text-[16px] font-semibold text-white"
                     >
-                      💬 WhatsApp Cliente
+                      WhatsApp Cliente
                     </a>
                     <button
                       type="button"
@@ -462,7 +476,7 @@ export function EntregadorPortalClient({
                       onClick={() => void runOrderAction(order.id, "confirmar")}
                       className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-emerald-700 text-[16px] font-semibold text-white disabled:opacity-50"
                     >
-                      {busyId === order.id ? "Confirmando…" : "✅ Confirmar Entrega"}
+                      {busyId === order.id ? "Confirmando…" : "Confirmar Entrega"}
                     </button>
                     <button
                       type="button"
@@ -470,7 +484,7 @@ export function EntregadorPortalClient({
                       onClick={() => void runOrderAction(order.id, "devolver")}
                       className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-zinc-300 bg-white text-[13px] font-semibold text-zinc-700 disabled:opacity-50"
                     >
-                      ↩️ Devolver para Fila
+                      Devolver para Fila
                     </button>
                   </div>
                 )}

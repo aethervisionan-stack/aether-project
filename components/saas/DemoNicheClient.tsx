@@ -481,7 +481,7 @@ export function DemoNicheClient({ demo }: { demo: DemoNiche }) {
             <span className="truncate">
               {authBusy
                 ? "Abrindo Google…"
-                : "✏️ Personalizar Minha Loja Agora"}
+                : "Personalizar Minha Loja Agora"}
             </span>
           </button>
           {authError ? (

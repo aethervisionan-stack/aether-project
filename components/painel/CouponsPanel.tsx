@@ -1,6 +1,8 @@
 "use client";
 
+import { Ticket } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import {
   couponLabel,
   type StoreCoupon,
@@ -84,8 +86,9 @@ export function CouponsPanel({
 
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-      <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-        🎟️ Cupons Promocionais
+      <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-zinc-950">
+        <Icon3D icon={Ticket} variant="amber" />
+        Cupons Promocionais
       </h2>
       <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
         Crie códigos como VOLTA10 ou SEXTOU. O cliente aplica no checkout da vitrine.

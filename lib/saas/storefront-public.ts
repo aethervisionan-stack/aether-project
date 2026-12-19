@@ -8,10 +8,10 @@ import {
 export const OFFICIAL_STORE_ORIGIN = "https://www.mynewstore.com.br";
 
 export const WELCOME_LOJA_ATIVA =
-  "🎉 Sua loja oficial está ativa! Agora conclua a conexão bancária abaixo para começar a receber automaticamente.";
+  "Sua loja oficial está ativa! Agora conclua a conexão bancária abaixo para começar a receber automaticamente.";
 
 export const STRIPE_CONNECT_VERIFIED_BADGE =
-  "✅ CONTA BANCÁRIA CONECTADA E VERIFICADA";
+  "CONTA BANCÁRIA CONECTADA E VERIFICADA";
 
 export const STRIPE_CONNECT_VERIFIED_TITLE =
   "Recebimento automático via Stripe Connect ativo";

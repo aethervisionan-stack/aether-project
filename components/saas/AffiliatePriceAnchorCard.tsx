@@ -62,7 +62,7 @@ export function AffiliatePriceAnchorCard({
       className={`rounded-2xl border-2 border-zinc-950 bg-zinc-950 p-5 text-white sm:p-6 ${className}`}
     >
       <h3 className="text-[15px] font-semibold tracking-tight text-white sm:text-[16px]">
-        🎯 Arma Secreta de Fechamento: Tabela Cheia Oficial a Seu Favor
+        Arma Secreta de Fechamento: Tabela Cheia Oficial a Seu Favor
       </h3>
       <p className="mt-3 text-[13px] leading-relaxed text-white opacity-100">
         Na página inicial oficial da M Y N, os planos são exibidos pelo valor de

@@ -34,6 +34,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -324,18 +325,17 @@ const COMISSAO_ETERNA_REAIS_DEFAULT = COMISSAO_MENSAL_RECORRENTE_REAIS;
 const MANUAL_PREVIEW_NICHES: ReadonlyArray<{
   id: NichoPreviaId | "outro";
   label: string;
-  emoji: string;
 }> = [
-  { id: "hamburgueria", label: "Hamburgueria", emoji: "🍔" },
-  { id: "pizzaria", label: "Pizzaria", emoji: "🍕" },
-  { id: "acai", label: "Açaí", emoji: "🍧" },
-  { id: "marmitaria", label: "Marmitaria", emoji: "🍱" },
-  { id: "bebidas", label: "Disk Bebidas", emoji: "🍻" },
-  { id: "sushi", label: "Sushi", emoji: "🍣" },
-  { id: "salao", label: "Salão & Beleza", emoji: "💇‍♀️" },
-  { id: "barbearia", label: "Barbearia", emoji: "💈" },
-  { id: "pet", label: "Pet Shop", emoji: "🐾" },
-  { id: "outro", label: "Outro", emoji: "✨" },
+  { id: "hamburgueria", label: "Hamburgueria" },
+  { id: "pizzaria", label: "Pizzaria" },
+  { id: "acai", label: "Açaí" },
+  { id: "marmitaria", label: "Marmitaria" },
+  { id: "bebidas", label: "Disk Bebidas" },
+  { id: "sushi", label: "Sushi" },
+  { id: "salao", label: "Salão & Beleza" },
+  { id: "barbearia", label: "Barbearia" },
+  { id: "pet", label: "Pet Shop" },
+  { id: "outro", label: "Outro" },
 ];
 
 const card = vt.cardFlush;
@@ -2453,7 +2453,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         aria-label="Copys Campeãs"
         className="inline-flex h-8 shrink-0 items-center rounded-full bg-zinc-950 px-2.5 text-[11px] font-semibold text-white sm:h-9 sm:px-3 sm:text-[12px]"
       >
-        🔥 Copys Campeãs
+        Copys Campeãs
       </button>
       <button
         type="button"
@@ -2678,17 +2678,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             aria-selected={active}
             title={t.label}
             onClick={() => goSection(t.id)}
-            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold tracking-tight transition ${
+            className={`group flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold tracking-tight transition ${
               active
                 ? "bg-zinc-950 text-white shadow-sm"
                 : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
             }`}
           >
-            <Icon
-              className={`size-4 shrink-0 ${active ? "text-white" : "text-zinc-400"}`}
-              strokeWidth={1.75}
-              aria-hidden
-            />
+            <Icon3D icon={Icon} active={active} size="sm" />
             <span className="min-w-0 leading-snug">{t.label}</span>
           </button>
         );
@@ -2743,7 +2739,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     Partners
                   </span>
                 </div>
-                <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-zinc-900">
+                <h1 className="mt-1 inline-flex items-center gap-2 text-[20px] font-semibold tracking-tight text-zinc-900">
+                  <Icon3D
+                    icon={DASH_TABS.find((t) => t.id === dashTab)?.Icon || LayoutDashboard}
+                    variant="emerald"
+                  />
                   {activeSectionLabel}
                 </h1>
                 {dashTab === "kit" ? (
@@ -2768,7 +2768,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             </div>
 
             <div className="hidden lg:block">
-              <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-[26px]">
+              <h1 className="inline-flex items-center gap-2 text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-[26px]">
+                <Icon3D
+                  icon={DASH_TABS.find((t) => t.id === dashTab)?.Icon || LayoutDashboard}
+                  variant="emerald"
+                  size="lg"
+                />
                 {activeSectionLabel}
               </h1>
               <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-500 sm:text-[14px]">
@@ -2863,7 +2868,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
                 <div className="grid min-w-0 grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
                   <div className={`${card} flex h-full flex-col justify-between p-4 sm:p-5`}>
-                    <p className={labelMuted}>Lojas Ativas</p>
+                    <p className={`${labelMuted} inline-flex items-center gap-2`}>
+                      <Icon3D icon={Store} size="sm" />
+                      Lojas Ativas
+                    </p>
                     <p className={`mt-2 text-[26px] font-semibold tabular-nums leading-none sm:text-[28px] ${titleTight}`}>
                       {stats?.vendasAtivadas ?? 0}
                     </p>
@@ -2872,7 +2880,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </p>
                   </div>
                   <div className={`${card} flex h-full flex-col justify-between p-4 sm:p-5`}>
-                    <p className={labelMuted}>Renda Mensal Passiva</p>
+                    <p className={`${labelMuted} inline-flex items-center gap-2`}>
+                      <Icon3D icon={Wallet} size="sm" variant="emerald" />
+                      Renda Mensal Passiva
+                    </p>
                     <p className="mt-2 text-[22px] font-semibold tabular-nums leading-none text-emerald-800 sm:text-[26px]">
                       {formatBRLFromCentavos(
                         (stats?.vendasAtivadas ?? 0) *
@@ -2887,7 +2898,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   <div className={`${card} flex h-full flex-col justify-between gap-3 p-4 sm:p-5`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className={labelMuted}>Saldo Pix Disponível</p>
+                        <p className={`${labelMuted} inline-flex items-center gap-2`}>
+                          <Icon3D icon={Wallet} size="sm" variant="amber" />
+                          Saldo Pix Disponível
+                        </p>
                         <p className="mt-2 text-[22px] font-semibold tabular-nums leading-none text-emerald-800 sm:text-[26px]">
                           {stats?.saldoDisponivelLabel ||
                             stats?.saldoLabel ||
@@ -3114,7 +3128,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     <ImportarCardapioButton
                       dropzone
                       nicho={previaNicho}
-                      label="📸 Subir Print ou PDF do Cardápio (A IA monta tudo sozinha)"
+                      label="Subir Print ou PDF do Cardápio (A IA monta tudo sozinha)"
                       onImported={(menu) => {
                         setMenuImportado(menu);
                         if (menu.nomeLoja && !previaNome.trim()) {
@@ -3167,7 +3181,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                   : "bg-[#F5F5F7] text-zinc-800 hover:bg-zinc-200"
                               }`}
                             >
-                              <span aria-hidden>{item.emoji}</span>
                               {item.label}
                             </button>
                           );
@@ -3332,7 +3345,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         target="_blank"
                         className="inline-flex min-h-11 min-w-0 items-center justify-center whitespace-normal rounded-full bg-white px-3 text-center text-[13px] font-semibold leading-snug text-zinc-950"
                       >
-                        👁️ Ver Prévia 4K
+                        Ver Prévia 4K
                       </Link>
                       <a
                         href={`https://wa.me/?text=${encodeURIComponent(
@@ -3342,7 +3355,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         rel="noopener noreferrer"
                         className="inline-flex min-h-11 min-w-0 items-center justify-center whitespace-normal rounded-full bg-[#18181B] px-3 text-center text-[13px] font-semibold leading-snug text-white"
                       >
-                        📲 Mandar no WhatsApp com Script
+                        Mandar no WhatsApp com Script
                       </a>
                       <button
                         type="button"
@@ -3356,7 +3369,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       >
                         {copiedKey === "previa-pronta"
                           ? "Link copiado"
-                          : "📋 Copiar Link"}
+                          : "Copiar Link"}
                       </button>
                     </div>
                   </div>
@@ -3426,7 +3439,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   <ImportarCardapioButton
                     nicho={concNicho || previaNicho}
                     prominent={false}
-                    label="📸 Importar Cardápio (Foto / Print / PDF)"
+                    label="Importar Cardápio (Foto / Print / PDF)"
                     onImported={(menu) => {
                       setMenuImportado(menu);
                       if (menu.nomeLoja && !previaNome.trim()) {
@@ -3653,7 +3666,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 )}
                                 {c.rating != null ? (
                                   <span className="text-[11px] tabular-nums text-zinc-500">
-                                    ★ {c.rating.toFixed(1)}
+                                    {c.rating.toFixed(1)}
                                   </span>
                                 ) : null}
                               </div>
@@ -3768,7 +3781,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     <ImportarCardapioButton
                       nicho={concNicho || previaNicho}
                       prominent={false}
-                      label="📸 Importar Cardápio (Foto / Print / PDF)"
+                      label="Importar Cardápio (Foto / Print / PDF)"
                       onImported={(menu) => {
                         setMenuImportado(menu);
                         if (menu.nomeLoja && !previaNome.trim()) {
@@ -3896,10 +3909,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     {(
                       [
                         { id: "", label: "Todos os Concorrentes" },
-                        { id: "anota", label: "🔥 Anota AI (Mensalidade Alta)" },
-                        { id: "goomer", label: "🍕 Goomer" },
-                        { id: "cardapioweb", label: "📱 Cardápio Web" },
-                        { id: "menudino_olaclick", label: "🍔 Menudino / OlaClick" },
+                        { id: "anota", label: "Anota AI (Mensalidade Alta)" },
+                        { id: "goomer", label: "Goomer" },
+                        { id: "cardapioweb", label: "Cardápio Web" },
+                        { id: "menudino_olaclick", label: "Menudino / OlaClick" },
                       ] as const
                     ).map((pill) => {
                       const ativo = concFiltro === pill.id;
@@ -4268,15 +4281,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         [
                           {
                             id: "sem" as const,
-                            label: `🟢 Sem Site (${concContagens.sem})`,
+                            label: `Sem Site (${concContagens.sem})`,
                           },
                           {
                             id: "com" as const,
-                            label: `🎯 Já Têm Site / Concorrentes (${concContagens.com})`,
+                            label: `Já Têm Site / Concorrentes (${concContagens.com})`,
                           },
                           {
                             id: "todos" as const,
-                            label: `📋 Todos (${concContagens.todos})`,
+                            label: `Todos (${concContagens.todos})`,
                           },
                         ] as const
                       ).map((filtro) => {
@@ -4313,7 +4326,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             : "bg-white text-zinc-800 ring-1 ring-zinc-200"
                         }`}
                       >
-                        🎯 Ordenar por Maior % de Migração
+                        Ordenar por Maior % de Migração
                       </button>
                     </div>
                     {concPorPresenca.length > 50 && concPagina.length < concPorPresenca.length ? (
@@ -4378,13 +4391,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                         : "bg-amber-100 text-amber-900"
                                     }`}
                                   >
-                                    {alta ? "🎯" : "⚡"} {chance}% chance de migrar
+                                    {chance}% chance de migrar
                                   </span>
                                   <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                                    💰 Economia Alta (~R$ 150–300/mês)
+                                    Economia Alta (~R$ 150–300/mês)
                                   </span>
                                   <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-800">
-                                    ⚡ Migração 1 Clique
+                                    Migração 1 Clique
                                   </span>
                                 </div>
                                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100">
@@ -4434,7 +4447,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 rel="noopener noreferrer"
                                 className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
                               >
-                                🔗 Abrir Site Atual
+                                Abrir Site Atual
                               </a>
                             )}
                             <button
@@ -4461,7 +4474,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               )}
                               {oportunidadeSemSite(opp)
                                 ? "Clonar / Fila Turbo"
-                                : "🪄 Clonar / Criar Prévia 4K Melhor"}
+                                : "Clonar / Criar Prévia 4K Melhor"}
                             </button>
                             <a
                               href={
@@ -4482,7 +4495,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             >
                               {oportunidadeSemSite(opp)
                                 ? "WhatsApp"
-                                : "📲 Abordar no WhatsApp (Migração)"}
+                                : "Abordar no WhatsApp (Migração)"}
                             </a>
                           </div>
                           {cloneModal &&
@@ -4817,7 +4830,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           className={`min-w-0 flex-1 whitespace-normal ${btnBlue}`}
                         >
                           <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                          📲 Enviar no WhatsApp
+                          Enviar no WhatsApp
                         </a>
                       </div>
                     </div>
@@ -4900,7 +4913,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {dashTab === "ganhos" ? (
               <section className="space-y-4">
                 <p className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-[13px] leading-relaxed text-sky-950">
-                  ℹ️ Taxa Bancária: É descontado automaticamente {Math.round(STRIPE_TAXA_OPERACIONAL * 100)}% sobre o valor das vendas de implantação referente à tarifa de processamento bancário da Stripe. O valor exibido no seu saldo já é 100% líquido para saque.
+                  Taxa Bancária: É descontado automaticamente {Math.round(STRIPE_TAXA_OPERACIONAL * 100)}% sobre o valor das vendas de implantação referente à tarifa de processamento bancário da Stripe. O valor exibido no seu saldo já é 100% líquido para saque.
                 </p>
                 <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className={`${card} flex h-full flex-col justify-between p-6 sm:p-8`}>
@@ -4937,7 +4950,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <p className={labelMuted}>Saque Pix</p>
                       <p className="mt-1 text-[13px] text-zinc-500">
                         {pixSalva
-                          ? `✅ Chave Pix ativa: ${pixChaveMascarada}`
+                          ? `Chave Pix ativa: ${pixChaveMascarada}`
                           : "Cadastre a chave em Perfil & Configurações"}
                       </p>
                     </div>
@@ -5746,7 +5759,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     <h2
                       className={`flex items-center gap-2 text-[18px] font-semibold ${titleTight}`}
                     >
-                      <Trophy className="size-4 text-zinc-900" strokeWidth={1.5} aria-hidden />
+                      <Icon3D icon={Trophy} size="sm" variant="amber" />
                       Ranking Top 10
                     </h2>
                     <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium tracking-wide text-zinc-700">
@@ -6281,7 +6294,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       Toque na ferida + pacote completo
                     </p>
                     <h2 className="mt-1.5 text-[18px] font-semibold leading-snug tracking-tight sm:text-[22px]">
-                      🔥 Arsenal Oficial de Copys Campeãs (Toque na Ferida + Pacote Completo)
+                      Arsenal Oficial de Copys Campeãs (Toque na Ferida + Pacote Completo)
                     </h2>
                     <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-zinc-300">
                       O texto já sai com o seu nome. Sem o link da prévia, entra o seu link oficial.
@@ -6444,7 +6457,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               strokeWidth={1.5}
                               aria-hidden
                             />
-                            📲 Abrir no WhatsApp
+                            Abrir no WhatsApp
                           </a>
                         </div>
                       </div>
@@ -6507,14 +6520,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           strokeWidth={1.5}
                           aria-hidden
                         />
-                        📲 Abrir no WhatsApp
+                        Abrir no WhatsApp
                       </a>
                     </div>
                   </div>
 
                   <div className={`${card} flex h-full flex-col p-6 sm:p-8`}>
                     <h2 className={`text-[18px] font-semibold ${titleTight}`}>
-                      ⚡ Checklist do Primeiro Fechamento em 24h
+                      Checklist do Primeiro Fechamento em 24h
                     </h2>
                     <p className="mt-1 text-[13px] text-zinc-500">
                       {checklistFeitos.length} de {CHECKLIST_FECHAMENTO_24H.length}{" "}
@@ -6600,7 +6613,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
                   }`}
                 >
-                  <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  <Icon3D icon={Icon} active={active} size="sm" />
                   <span className="truncate">{t.shortLabel}</span>
                 </button>
               );
@@ -6937,7 +6950,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               )}
               {filaPreparing
                 ? "Preparando prévias…"
-                : `⚡ Preparar Fila Turbo (${filaSelectedKeys.length} Prévias)`}
+                : `Preparar Fila Turbo (${filaSelectedKeys.length} Prévias)`}
             </button>
           </div>
         </div>
@@ -7005,7 +7018,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 text-[14px] font-semibold text-white transition hover:bg-emerald-700"
             >
               <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-              📲 Abrir WhatsApp e Avançar para o Próximo
+              Abrir WhatsApp e Avançar para o Próximo
             </button>
           </div>
         </div>
@@ -7026,7 +7039,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-zinc-950 px-5 py-4 text-white sm:px-6">
               <div className="min-w-0">
                 <h2 className="text-[16px] font-semibold leading-snug">
-                  🔥 Copys Campeãs
+                  Copys Campeãs
                 </h2>
                 <p className="mt-1 text-[12px] leading-relaxed text-zinc-300">
                   Copie e abra no WhatsApp sem sair da tela.

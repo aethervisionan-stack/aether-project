@@ -604,7 +604,7 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
 
     return NextResponse.json({
       ok: true,
-      toast: "✓ Alterações salvas na sua prévia",
+      toast: "Alterações salvas na sua prévia",
       site,
       domain_type: pricing.domainType,
       setup_fee: pricing.setupFee,

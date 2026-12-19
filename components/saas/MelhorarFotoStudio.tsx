@@ -177,11 +177,11 @@ export function MelhorarFotoStudio({
             {loading
               ? "Gerando 4K…"
               : imageSrc
-                ? "✨ Transformar Foto em Estúdio 4K (IA)"
-                : "✨ Gerar Foto 4K (IA)"}
+                ? "Transformar Foto em Estúdio 4K (IA)"
+                : "Gerar Foto 4K (IA)"}
           </span>
           {compact ? (
-            <span className="sm:hidden">✨ 4K IA</span>
+            <span className="sm:hidden">4K IA</span>
           ) : null}
         </button>
         {error ? (

@@ -32,7 +32,7 @@ export function ComplementosGruposEditor({
   return (
     <div className="space-y-2 rounded-xl border border-zinc-200 bg-white p-2.5">
       <p className="text-[12px] font-semibold text-zinc-950">
-        🍔 Complementos & Opções do Produto (Padrão Delivery)
+        Complementos & Opções do Produto (Padrão Delivery)
       </p>
       <div className="flex flex-wrap gap-1.5">
         <button

@@ -206,7 +206,7 @@ export function AffiliateStudioCanvas(props: Props) {
           disabled={!png}
           className="rounded-full bg-zinc-950 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
         >
-          ⬇️ Baixar Arte 4K (PNG)
+          Baixar Arte 4K (PNG)
         </button>
         <button
           type="button"
@@ -219,7 +219,7 @@ export function AffiliateStudioCanvas(props: Props) {
           }}
           className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-900"
         >
-          {copied ? "Legenda copiada" : "📋 Copiar Legenda com Meu Link"}
+          {copied ? "Legenda copiada" : "Copiar Legenda com Meu Link"}
         </button>
         <a
           href={`https://wa.me/?text=${encodeURIComponent(props.legenda || props.headline)}`}
@@ -227,7 +227,7 @@ export function AffiliateStudioCanvas(props: Props) {
           rel="noreferrer"
           className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-center text-xs font-semibold text-zinc-900"
         >
-          📲 Compartilhar no WhatsApp
+          Compartilhar no WhatsApp
         </a>
       </div>
     </div>

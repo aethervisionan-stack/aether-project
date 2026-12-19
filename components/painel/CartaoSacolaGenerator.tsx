@@ -428,7 +428,7 @@ export function CartaoSacolaGenerator({
               : "border border-zinc-300 bg-white text-zinc-950"
           }`}
         >
-          🌑 Tema Escuro VIP
+          Tema Escuro VIP
         </button>
         <button
           type="button"
@@ -439,7 +439,7 @@ export function CartaoSacolaGenerator({
               : "border border-zinc-300 bg-white text-zinc-950"
           }`}
         >
-          ☀️ Tema Claro (Economia de Tinta)
+          Tema Claro (Economia de Tinta)
         </button>
         <button
           type="button"
@@ -447,7 +447,7 @@ export function CartaoSacolaGenerator({
           disabled={!png}
           className="inline-flex min-h-11 w-full items-center justify-center sm:w-auto rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white disabled:opacity-40"
         >
-          ⬇️ Baixar Cartão (PNG)
+          Baixar Cartão (PNG)
         </button>
         <button
           type="button"
@@ -455,7 +455,7 @@ export function CartaoSacolaGenerator({
           disabled={!png}
           className="inline-flex min-h-11 w-full items-center justify-center sm:w-auto rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 disabled:opacity-40"
         >
-          🖨️ Imprimir Folha (6 Cartões por Página)
+          Imprimir Folha (6 Cartões por Página)
         </button>
       </div>
     </section>

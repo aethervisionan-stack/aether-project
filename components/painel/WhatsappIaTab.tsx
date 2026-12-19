@@ -1,6 +1,8 @@
 "use client";
 
+import { Bot } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon3D } from "@/components/ui/Icon3D";
 
 type Tom = "amigavel" | "direto";
 
@@ -465,8 +467,9 @@ export function WhatsappIaTab({
   return (
     <section className="min-w-0 space-y-4">
       <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
-        <h2 className="text-[18px] font-semibold tracking-tight text-zinc-950">
-          🤖 WhatsApp IA
+        <h2 className="inline-flex items-center gap-2 text-[18px] font-semibold tracking-tight text-zinc-950">
+          <Icon3D icon={Bot} variant="emerald" />
+          WhatsApp IA
         </h2>
         <p className="mt-1 text-[13px] leading-relaxed text-zinc-600">
           O atendente da {storeName} responde no seu WhatsApp e manda o cliente
@@ -476,7 +479,7 @@ export function WhatsappIaTab({
         <div className="mt-4 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="inline-flex w-fit max-w-full items-center rounded-full bg-emerald-50 px-3 py-1.5 text-[13px] font-semibold text-emerald-800">
-              🟢 Atendente IA Pronto para Teste
+              Atendente IA Pronto para Teste
             </span>
             {conexao?.conectado ? (
               <button
@@ -507,7 +510,7 @@ export function WhatsappIaTab({
             onClick={() => void conectar()}
             className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 text-center text-[15px] font-semibold leading-tight text-white disabled:opacity-60"
           >
-            {busy ? "Abrindo o WhatsApp…" : "📲 Conectar Meu WhatsApp Próprio em 1 Clique"}
+            {busy ? "Abrindo o WhatsApp…" : "Conectar Meu WhatsApp Próprio em 1 Clique"}
           </button>
           {conexao?.conectado ? (
             <>
@@ -555,7 +558,7 @@ export function WhatsappIaTab({
 
       <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
         <h3 className="text-[15px] font-semibold text-zinc-950">
-          💬 Testar Atendente IA ao Vivo (Simulador Interativo)
+          Testar Atendente IA ao Vivo (Simulador Interativo)
         </h3>
         <p className="mt-1 text-[13px] leading-relaxed text-zinc-600">
           A resposta usa o cardápio real da {storeName} e o link da loja.
@@ -621,7 +624,7 @@ export function WhatsappIaTab({
 
       <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
           <h3 className="text-[15px] font-semibold text-zinc-950">
-            📤 Enviar Mensagem pelo Painel (API Oficial)
+            Enviar Mensagem pelo Painel (API Oficial)
           </h3>
           <label className="mt-3 block text-[12px] font-medium text-zinc-500">
             Número de destino
@@ -659,7 +662,7 @@ export function WhatsappIaTab({
 
       <div className="rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
           <h3 className="text-[15px] font-semibold text-zinc-950">
-            📋 Gerenciar & Criar Modelos de Mensagem (Templates)
+            Gerenciar & Criar Modelos de Mensagem (Templates)
           </h3>
           <label className="mt-3 block text-[12px] font-medium text-zinc-500">
             Nome do modelo

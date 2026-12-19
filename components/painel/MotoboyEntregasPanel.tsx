@@ -1,6 +1,8 @@
 "use client";
 
+import { Bike, Wallet, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { formatBRL } from "@/lib/saas/commerce";
 import { waLink } from "@/components/saas/layouts/shared";
 
@@ -281,7 +283,7 @@ export function MotoboyEntregasPanel({
     <div className="space-y-4">
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
         <h2 className="text-[16px] font-semibold tracking-tight text-zinc-950">
-          📲 Convidar & Conectar Motoboy
+          Convidar & Conectar Motoboy
         </h2>
         <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
           Um único link para o motoboy entrar com o PIN da loja ou criar o cadastro com a chave Pix.
@@ -302,7 +304,7 @@ export function MotoboyEntregasPanel({
             onClick={() => void copyInvite()}
             className="inline-flex min-h-12 items-center justify-center rounded-full bg-zinc-950 px-4 text-[14px] font-semibold text-white disabled:opacity-40"
           >
-            {inviteCopied ? "Link de convite copiado" : "📋 Copiar Link de Convite"}
+            {inviteCopied ? "Link de convite copiado" : "Copiar Link de Convite"}
           </button>
           <a
             href={inviteWa}
@@ -312,7 +314,7 @@ export function MotoboyEntregasPanel({
               inviteLink ? "bg-emerald-600" : "pointer-events-none bg-zinc-300"
             }`}
           >
-            📲 Enviar no WhatsApp do Motoboy
+            Enviar no WhatsApp do Motoboy
           </a>
         </div>
         <div className="mt-4 grid gap-2 min-[640px]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto]">
@@ -354,10 +356,10 @@ export function MotoboyEntregasPanel({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-              🤝 Motoboys Parceiros Vinculados
+              Motoboys Parceiros Vinculados
             </h2>
             <p className="mt-1 text-[13px] font-semibold text-zinc-950">
-              🛵 Frota Vinculada: {drivers.filter((driver) => driver.status === "aprovado").length} ativo(s)
+              Frota Vinculada: {drivers.filter((driver) => driver.status === "aprovado").length} ativo(s)
             </p>
             <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
               Cadastre quantos motoboys a loja precisar, aprove vínculos e feche o acerto de cada um.
@@ -424,8 +426,13 @@ export function MotoboyEntregasPanel({
           </div>
         ) : null}
 
-        <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-zinc-200 px-3 py-2 text-[13px] font-semibold text-zinc-950">
-          ⚡ Despacho Automático: Repassar dados da entrega para o motoboy assim que o pedido for aprovado (o valor da venda fica 100% na sua conta)
+        <label className="group mt-4 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-zinc-200 px-3 py-2 text-[13px] font-semibold text-zinc-950">
+          <span className="inline-flex items-start gap-2">
+            <Icon3D icon={Zap} variant="emerald" />
+            <span>
+              Despacho Automático: Repassar dados da entrega para o motoboy assim que o pedido for aprovado (o valor da venda fica 100% na sua conta)
+            </span>
+          </span>
           <input
             type="checkbox"
             checked={autoRoute}
@@ -466,7 +473,7 @@ export function MotoboyEntregasPanel({
                 : "border border-zinc-300 bg-white text-zinc-950"
             }`}
           >
-            📦 Fila Aberta da Frota (Motoboy clica em &quot;Pegar Entrega&quot;)
+            Fila Aberta da Frota (Motoboy clica em &quot;Pegar Entrega&quot;)
           </button>
           <button
             type="button"
@@ -490,7 +497,7 @@ export function MotoboyEntregasPanel({
                 : "border border-zinc-300 bg-white text-zinc-950"
             }`}
           >
-            🎯 Entrega Direta (1 Motoboy Principal)
+            Entrega Direta (1 Motoboy Principal)
           </button>
         </div>
         <p className="mt-2 text-[12px] font-medium leading-relaxed text-zinc-600">
@@ -546,7 +553,7 @@ export function MotoboyEntregasPanel({
                   }`}
                 >
                   <p className="text-[14px] font-semibold text-zinc-950">
-                    {driver.nome} · {driver.online ? "🟢 Online" : "⚪ Offline"}
+                    {driver.nome} · {driver.online ? "Online" : "Offline"}
                   </p>
                   <p className="mt-1 text-[13px] font-medium text-zinc-700">
                     WhatsApp {driver.whatsapp} · Pix {driver.pix || "não informado"}
@@ -561,7 +568,7 @@ export function MotoboyEntregasPanel({
                       onClick={() => void copyPix(driver)}
                       className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
                     >
-                      {pixCopiedId === driver.id ? "Chave Pix copiada!" : "💸 Copiar Chave Pix"}
+                      {pixCopiedId === driver.id ? "Chave Pix copiada!" : "Copiar Chave Pix"}
                     </button>
                     <button
                       type="button"
@@ -579,20 +586,20 @@ export function MotoboyEntregasPanel({
                       {busyKey === `acerto-${driver.id}`
                         ? "Salvando..."
                         : driver.taxasHoje <= 0
-                          ? "✅ Acerto em dia"
-                          : "✅ Marcar Acerto Pago"}
+                          ? "Acerto em dia"
+                          : "Marcar Acerto Pago"}
                     </button>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {awaiting ? (
                       <span className="inline-flex min-h-11 items-center rounded-full bg-amber-100 px-3 text-[13px] font-semibold text-amber-900">
-                        ⏳ Aguardando Aprovação
+                        Aguardando Aprovação
                       </span>
                     ) : null}
                     {driver.status === "aprovado" ? (
                       <>
                         <span className="inline-flex min-h-11 items-center rounded-full bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-800">
-                          ✅ Aprovado
+                          Aprovado
                         </span>
                         <a
                           href={
@@ -606,7 +613,7 @@ export function MotoboyEntregasPanel({
                             inviteLink ? "bg-emerald-600" : "pointer-events-none bg-zinc-300"
                           }`}
                         >
-                          📲 Enviar Acesso no WhatsApp
+                          Enviar Acesso no WhatsApp
                         </a>
                       </>
                     ) : (
@@ -621,7 +628,7 @@ export function MotoboyEntregasPanel({
                         }
                         className="inline-flex min-h-11 items-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white disabled:opacity-50"
                       >
-                        {busyKey === `aprovar-${driver.id}` ? "Salvando..." : "✅ Aprovar Vínculo"}
+                        {busyKey === `aprovar-${driver.id}` ? "Salvando..." : "Aprovar Vínculo"}
                       </button>
                     )}
                     {driver.status === "aprovado" ? (
@@ -636,7 +643,7 @@ export function MotoboyEntregasPanel({
                         }
                         className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
                       >
-                        {busyKey === `pausar-${driver.id}` ? "Salvando..." : "⏸️ Pausar"}
+                        {busyKey === `pausar-${driver.id}` ? "Salvando..." : "Pausar"}
                       </button>
                     ) : null}
                     {driver.status === "aprovado" ? (
@@ -659,8 +666,8 @@ export function MotoboyEntregasPanel({
                         {busyKey === `principal-${driver.id}`
                           ? "Salvando..."
                           : principalId === driver.id
-                            ? "⭐ Motoboy Principal"
-                            : "⭐ Definir como Principal"}
+                            ? "Motoboy Principal"
+                            : "Definir como Principal"}
                       </button>
                     ) : null}
                     <button
@@ -674,7 +681,7 @@ export function MotoboyEntregasPanel({
                       }
                       className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
                     >
-                      {busyKey === `remover-${driver.id}` ? "Salvando..." : "🗑️ Remover"}
+                      {busyKey === `remover-${driver.id}` ? "Salvando..." : "Remover"}
                     </button>
                   </div>
                 </li>
@@ -685,8 +692,9 @@ export function MotoboyEntregasPanel({
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-        <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-          💰 Acerto do Dia (Entregadores)
+        <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-zinc-950">
+          <Icon3D icon={Wallet} variant="amber" />
+          Acerto do Dia (Entregadores)
         </h2>
         <p className="mt-1 text-[13px] font-medium text-zinc-700">
           Soma automática das corridas concluídas hoje para acertar o motoboy no fim do turno.
@@ -705,7 +713,7 @@ export function MotoboyEntregasPanel({
             </p>
           </div>
           <div className="rounded-2xl bg-zinc-50 px-3 py-3">
-            <p className="text-[12px] font-semibold text-zinc-600">📦 Pedidos em Rota Agora</p>
+            <p className="text-[12px] font-semibold text-zinc-600">Pedidos em Rota Agora</p>
             <p className="mt-1 text-[1.4rem] font-semibold tabular-nums text-zinc-950">
               {emRota}
             </p>
@@ -713,8 +721,9 @@ export function MotoboyEntregasPanel({
         </div>
 
         <div className="mt-5">
-          <h3 className="text-[14px] font-semibold tracking-tight text-zinc-950">
-            📊 Produtividade & Acerto Individual por Motoboy
+          <h3 className="inline-flex items-center gap-2 text-[14px] font-semibold tracking-tight text-zinc-950">
+            <Icon3D icon={Bike} variant="emerald" />
+            Produtividade & Acerto Individual por Motoboy
           </h3>
           <p className="mt-1 text-[13px] font-medium text-zinc-700">
             Todos os motoboys vinculados, com as entregas concluídas hoje e o valor a pagar de cada um.
@@ -746,7 +755,7 @@ export function MotoboyEntregasPanel({
                                 : "bg-zinc-200 text-zinc-700"
                             }`}
                           >
-                            {driver.online ? "🟢 Online" : "⚪ Offline"}
+                            {driver.online ? "Online" : "Offline"}
                           </span>
                           <span className="text-[13px] font-semibold text-zinc-800">
                             PIN {driver.pin || "----"}
@@ -770,7 +779,7 @@ export function MotoboyEntregasPanel({
                       >
                         {pixCopiedId === driver.id
                           ? "Chave Pix copiada!"
-                          : "💸 Copiar Chave Pix"}
+                          : "Copiar Chave Pix"}
                       </button>
                       <button
                         type="button"
@@ -788,8 +797,8 @@ export function MotoboyEntregasPanel({
                         {busyKey === `acerto-${driver.id}`
                           ? "Salvando..."
                           : valorReceberHoje <= 0
-                            ? "✅ Acerto em dia"
-                            : "✅ Zerar / Marcar Acerto Pago"}
+                            ? "Acerto em dia"
+                            : "Zerar / Marcar Acerto Pago"}
                       </button>
                     </div>
                   </li>

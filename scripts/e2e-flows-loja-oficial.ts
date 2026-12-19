@@ -75,7 +75,7 @@ assert(
 );
 assert(
   painel.includes("WELCOME_LOJA_ATIVA") &&
-    WELCOME_LOJA_ATIVA.startsWith("🎉 Sua loja oficial está ativa!"),
+    WELCOME_LOJA_ATIVA.startsWith("Sua loja oficial está ativa!"),
   "lojista: banner de boas-vindas no painel",
 );
 assert(
@@ -101,7 +101,7 @@ assert(
     painel.includes("border-emerald-500") &&
     painel.includes("text-emerald-950") &&
     STRIPE_CONNECT_VERIFIED_BADGE ===
-      "✅ CONTA BANCÁRIA CONECTADA E VERIFICADA" &&
+      "CONTA BANCÁRIA CONECTADA E VERIFICADA" &&
     STRIPE_CONNECT_VERIFIED_TITLE ===
       "Recebimento automático via Stripe Connect ativo" &&
     STRIPE_CONNECT_VERIFIED_BODY.includes("0% de comissão da M Y N"),
@@ -126,10 +126,10 @@ assert(
   "lojista: conta conectada só com charges_enabled e transfers active",
 );
 assert(
-  painel.includes("📋 Copiar Link da Minha Loja") &&
-    painel.includes("Copiado!") &&
-    painel.includes("📲 Compartilhar no WhatsApp") &&
-    painel.includes("👁️ Abrir Loja como Cliente ↗") &&
+  painel.includes("Copiar Link") &&
+    painel.includes("Copiado") &&
+    painel.includes("Compartilhar no WhatsApp") &&
+    painel.includes("Ver Loja") &&
     painel.includes("officialCustomerStoreUrl"),
   "lojista: card do link oficial limpo",
 );

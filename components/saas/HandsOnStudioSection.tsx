@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { vt } from "@/components/saas/VitrineShell";
 import { readAfiliadoRefClient } from "@/lib/saas/afiliados";
 
@@ -40,8 +41,9 @@ export function HandsOnStudioSection() {
     >
       <div className={`${vt.container} py-16 md:py-24`}>
         <div className="mx-auto max-w-3xl text-center">
-          <span className={`${vt.glassBadgeDark} mx-auto`}>
-            🎨 NOVO · ESTÚDIO INTERATIVO AO VIVO
+          <span className={`${vt.glassBadgeDark} mx-auto inline-flex items-center gap-2`}>
+            <Icon3D icon={Sparkles} variant="emerald" />
+            NOVO · ESTÚDIO INTERATIVO AO VIVO
           </span>
           <h2 className={`mt-4 ${vt.darkHeading}`}>
             Modele sua loja com as próprias mãos antes de pagar
@@ -92,9 +94,10 @@ export function HandsOnStudioSection() {
           </fieldset>
           <button
             type="submit"
-            className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-5 text-center text-[15px] font-semibold text-zinc-950 transition hover:bg-zinc-100"
+            className="group mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-5 text-center text-[15px] font-semibold text-zinc-950 transition hover:bg-zinc-100"
           >
-            ✋ Abrir Estúdio & Modelar Minha Loja Agora
+            <Icon3D icon={Sparkles} size="sm" />
+            Abrir Estúdio & Modelar Minha Loja Agora
             <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
           </button>
           <p className="mt-3 text-center text-[12px] leading-relaxed text-white/45">

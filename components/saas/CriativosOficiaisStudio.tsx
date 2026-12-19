@@ -122,7 +122,7 @@ export function CriativosOficiaisStudio({
                 download={art.file}
                 className="flex w-full items-center justify-center rounded-full bg-zinc-950 px-4 py-3 text-sm font-semibold text-white"
               >
-                ⬇️ Baixar Arte 4K (PNG)
+                Baixar Arte 4K (PNG)
               </a>
               <button
                 type="button"
@@ -131,7 +131,7 @@ export function CriativosOficiaisStudio({
               >
                 {copied === art.file
                   ? "Legenda copiada"
-                  : "📋 Copiar Legenda & Roteiro"}
+                  : "Copiar Legenda & Roteiro"}
               </button>
             </div>
           </article>

@@ -1,7 +1,9 @@
 "use client";
 
+import { Repeat, Users, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CartaoSacolaGenerator } from "@/components/painel/CartaoSacolaGenerator";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { formatBRL } from "@/lib/saas/commerce";
 import {
   couponLabel,
@@ -36,17 +38,17 @@ type FilterId = "todos" | "sumidos" | "vips";
 const INCENTIVES: { id: IncentiveId; label: string; line: string }[] = [
   {
     id: "frete",
-    label: "🚚 Frete Grátis Hoje",
+    label: "Frete Grátis Hoje",
     line: "🚚 Hoje o frete é grátis, só pedindo direto no site.",
   },
   {
     id: "pix10",
-    label: "💸 R$ 10 OFF no Pix",
+    label: "R$ 10 OFF no Pix",
     line: "💸 Hoje tem R$ 10 OFF no Pix, só no site.",
   },
   {
     id: "brinde",
-    label: "🥤 Bebida / Brinde Grátis",
+    label: "Bebida / Brinde Grátis",
     line: "🥤 Hoje sai uma bebida ou um brinde grátis no pedido.",
   },
   {
@@ -58,8 +60,8 @@ const INCENTIVES: { id: IncentiveId; label: string; line: string }[] = [
 
 const FILTERS: { id: FilterId; label: string }[] = [
   { id: "todos", label: "Todos" },
-  { id: "sumidos", label: "😴 Sumidos (+15d)" },
-  { id: "vips", label: "🔥 VIPs" },
+  { id: "sumidos", label: "Sumidos (+15d)" },
+  { id: "vips", label: "VIPs" },
 ];
 
 function todayKey(): string {
@@ -317,8 +319,9 @@ export function RecompraVipTab({
   return (
     <div className="space-y-6">
       <section className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6">
-        <h2 className="text-[1.15rem] font-semibold text-zinc-950">
-          🔁 Recompra & Clientes VIP
+        <h2 className="inline-flex items-center gap-2 text-[1.15rem] font-semibold text-zinc-950">
+          <Icon3D icon={Repeat} variant="emerald" />
+          Recompra & Clientes VIP
         </h2>
         <p className="mt-1 text-[14px] font-semibold leading-relaxed text-zinc-950">
           Quem já pediu nesta loja, agrupado pelo WhatsApp. Um convite por vez, no clique.
@@ -327,15 +330,24 @@ export function RecompraVipTab({
 
       <div className="grid gap-3 md:grid-cols-3">
         <article className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <p className="text-[13px] font-semibold text-zinc-950">🔥 Clientes VIP (3+ pedidos)</p>
+          <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-zinc-950">
+            <Icon3D icon={Users} size="sm" variant="emerald" />
+            Clientes VIP (3+ pedidos)
+          </p>
           <p className="mt-2 text-[1.7rem] font-semibold tabular-nums text-zinc-950">{vips}</p>
         </article>
         <article className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <p className="text-[13px] font-semibold text-zinc-950">😴 Clientes Sumidos (+15 dias sem pedir)</p>
+          <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-zinc-950">
+            <Icon3D icon={Users} size="sm" />
+            Clientes Sumidos (+15 dias sem pedir)
+          </p>
           <p className="mt-2 text-[1.7rem] font-semibold tabular-nums text-zinc-950">{missing.length}</p>
         </article>
         <article className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <p className="text-[13px] font-semibold text-zinc-950">💰 Receita Recuperável Hoje</p>
+          <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-zinc-950">
+            <Icon3D icon={Wallet} size="sm" variant="amber" />
+            Receita Recuperável Hoje
+          </p>
           <p className="mt-2 text-[1.7rem] font-semibold tabular-nums text-zinc-950">
             {formatBRL(recoverable)}
           </p>
@@ -346,7 +358,10 @@ export function RecompraVipTab({
       </div>
 
       <section className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6">
-        <h3 className="text-[15px] font-semibold text-zinc-950">Campanha do dia</h3>
+        <h3 className="inline-flex items-center gap-2 text-[15px] font-semibold text-zinc-950">
+          <Icon3D icon={Repeat} size="sm" variant="amber" />
+          Campanha do dia
+        </h3>
         <div className="mt-3 flex flex-wrap gap-2">
           {INCENTIVES.map((item) => {
             const active = incentive === item.id;
@@ -454,14 +469,14 @@ export function RecompraVipTab({
                   </div>
                   <div className="flex flex-col items-stretch gap-1 sm:items-end">
                     {already ? (
-                      <p className="text-[12px] font-semibold text-emerald-700">✅ Enviado hoje</p>
+                      <p className="text-[12px] font-semibold text-emerald-700">Enviado hoje</p>
                     ) : null}
                     <button
                       type="button"
                       onClick={() => sendInvite(client)}
                       className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white sm:w-auto"
                     >
-                      📲 Enviar Convite VIP
+                      Enviar Convite VIP
                     </button>
                     {client.missing ? (
                       <button
@@ -470,7 +485,7 @@ export function RecompraVipTab({
                         onClick={() => sendRepurchaseCoupon(client)}
                         className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-emerald-600 bg-white px-4 text-[13px] font-semibold text-emerald-800 disabled:opacity-40 sm:w-auto"
                       >
-                        🎁 Mandar Cupom de Recompra no WhatsApp
+                        Mandar Cupom de Recompra no WhatsApp
                       </button>
                     ) : null}
                   </div>

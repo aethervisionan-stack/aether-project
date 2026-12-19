@@ -472,7 +472,7 @@ export function AfiliadosLiveChatWidget({
                 onChange={(e) => setDestaqueVenda(e.target.checked)}
                 className="size-3.5 rounded border-zinc-300 accent-[#18181B]"
               />
-              <span>🎉 Compartilhar Venda Fechada</span>
+              <span>Compartilhar Venda Fechada</span>
             </label>
 
             <div className="flex items-end gap-2">

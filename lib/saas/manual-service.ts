@@ -52,7 +52,7 @@ export const SERVICE_BOOKING_COPY = {
   bagLabel: "Minha Agenda",
   bagEmpty: "Sua agenda está vazia. Escolha um serviço para marcar horário.",
   fulfillmentLocal: "Atendimento no Local",
-  ctaAgendar: "📅 Agendar Horário",
+  ctaAgendar: "Agendar Horário",
   ctaConfirm: "Confirmar Agendamento no WhatsApp",
   searchPlaceholder: "Buscar serviço…",
   infoAtendimento: "Com hora marcada",

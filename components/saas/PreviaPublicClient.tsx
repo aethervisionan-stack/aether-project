@@ -316,7 +316,7 @@ export function PreviaPublicClient({
     const setup = hasAfiliadoRef
       ? formatAffiliateActivationPriceLabel(affiliatePricing)
       : formatBRLFromCentavos(affiliatePricing.setupFeeCentavos);
-    return `🚀 Publicar Loja Oficial (hoje ${setup} · R$ 70/mês após 30 dias)`;
+    return `Publicar Loja Oficial (hoje ${setup} · R$ 70/mês após 30 dias)`;
   }, [affiliatePricing, hasAfiliadoRef]);
 
   useEffect(() => {
@@ -660,7 +660,7 @@ export function PreviaPublicClient({
           editLabel={
             authBusy
               ? "Abrindo Google…"
-              : "✏️ Personalizar Minha Loja Agora"
+              : "Personalizar Minha Loja Agora"
           }
           onCustomize={() => void openCustomizeWithGoogle()}
           onPublish={() => void handleAtivar()}
@@ -1172,7 +1172,7 @@ export function PreviaPublicClient({
         handsOn={handsOnStudio}
         publishBusy={activating}
         publishLabel={ctaPriceLabel.replace(
-          "🚀 Publicar Loja Oficial",
+          "Publicar Loja Oficial",
           "Publicar Minha Loja",
         )}
         onPublish={() => {
@@ -1208,7 +1208,7 @@ export function PreviaPublicClient({
         }}
         onSaved={(next) => {
           setSite(next);
-          setSaveToast("✓ Alterações salvas na sua prévia");
+          setSaveToast("Alterações salvas na sua prévia");
         }}
       />
       ) : null}

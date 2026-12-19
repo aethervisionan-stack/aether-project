@@ -1,6 +1,8 @@
 "use client";
 
+import { ChartColumn } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { formatBRL } from "@/lib/saas/commerce";
 import {
   operationalDayKey,
@@ -92,8 +94,9 @@ export function DailyCashCloseCard({
 
   return (
     <section className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6">
-      <h2 className="text-[1.05rem] font-semibold text-zinc-950">
-        📊 Fechamento do Dia & Economia Real
+      <h2 className="inline-flex items-center gap-2 text-[1.05rem] font-semibold text-zinc-950">
+        <Icon3D icon={ChartColumn} variant="emerald" />
+        Fechamento do Dia & Economia Real
       </h2>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <article className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
@@ -122,14 +125,14 @@ export function DailyCashCloseCard({
         </article>
       </div>
       <p className="mt-4 rounded-2xl bg-emerald-600 px-4 py-3 text-[14px] font-semibold text-white">
-        💰 Você economizou R$ {summary.economia.toFixed(2).replace(".", ",")} em taxas de aplicativo hoje!
+        Você economizou R$ {summary.economia.toFixed(2).replace(".", ",")} em taxas de aplicativo hoje!
       </p>
       <button
         type="button"
         onClick={() => void copySummary()}
         className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white"
       >
-        {copied ? "Resumo copiado" : "📋 Copiar Resumo do Caixa"}
+        {copied ? "Resumo copiado" : "Copiar Resumo do Caixa"}
       </button>
     </section>
   );

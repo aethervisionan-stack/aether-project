@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   UBER_DEMO_NOTICE,
@@ -108,7 +109,11 @@ export function UberDirectTracking({
                       : "bg-zinc-100 text-zinc-400"
                 }`}
               >
-                {passed || (active && done) ? "✓" : i + 1}
+                {passed || (active && done) ? (
+                  <Check className="size-3" strokeWidth={2.4} aria-hidden />
+                ) : (
+                  i + 1
+                )}
               </span>
               <span
                 className={

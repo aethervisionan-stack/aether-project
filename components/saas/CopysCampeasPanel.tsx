@@ -72,7 +72,7 @@ export function CopysCampeasPanel({
                 ) : (
                   <Copy className="size-4" strokeWidth={1.5} aria-hidden />
                 )}
-                {copiedKey === copy.id ? "Copiado" : "📋 Copiar Copy Completa"}
+                {copiedKey === copy.id ? "Copiado" : "Copiar Copy Completa"}
               </button>
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(copy.texto)}`}
@@ -81,7 +81,7 @@ export function CopysCampeasPanel({
                 className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 text-center text-[13px] font-semibold text-white hover:bg-emerald-700"
               >
                 <MessageCircle className="size-4" strokeWidth={1.5} aria-hidden />
-                📲 Abrir no WhatsApp
+                Abrir no WhatsApp
               </a>
             </div>
           </article>

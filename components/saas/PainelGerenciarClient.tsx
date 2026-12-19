@@ -11,6 +11,7 @@ import {
   CreditCard,
   ExternalLink,
   Globe,
+  Landmark,
   Loader2,
   LogOut,
   MessageCircle,
@@ -49,6 +50,7 @@ import { WhatsappIaTab } from "@/components/painel/WhatsappIaTab";
 import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
 import { CouponsPanel } from "@/components/painel/CouponsPanel";
 import { MotoboyEntregasPanel } from "@/components/painel/MotoboyEntregasPanel";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { NavIcon3D } from "@/components/painel/NavIcon3D";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
@@ -302,7 +304,7 @@ function ConnectStripeButton({
           <ShieldAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
         ) : null}
         {urgent
-          ? "🛡️ Conectar Minha Conta Bancária Agora"
+          ? "Conectar Minha Conta Bancária Agora"
           : enabled
             ? "Gerenciar Stripe Connect"
             : alreadyLinked
@@ -335,11 +337,12 @@ function StripeConnectVerifiedCard({
 }) {
   return (
     <section className="rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 sm:p-5">
-      <h3 className="text-[15px] font-semibold tracking-tight text-emerald-950">
-        🏦 Recebimentos Oficiais (QR Code Pix Automático + Cartão)
+      <h3 className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-emerald-950">
+        <Icon3D icon={Landmark} variant="emerald" />
+        Recebimentos Oficiais (QR Code Pix Automático + Cartão)
       </h3>
       <p className="mt-2 text-[1.05rem] font-semibold text-emerald-950">
-        ✅ Conta Bancária Conectada · QR Code Pix & Cartão Ativos
+        Conta Bancária Conectada · QR Code Pix & Cartão Ativos
       </p>
       <p className="mt-1 text-[13px] font-medium leading-relaxed text-emerald-950">
         Conexão Bancária via Stripe Connect ativa. O checkout gera o QR Code Pix automático e aceita Cartão, com o valor caindo na sua conta.
@@ -1235,8 +1238,8 @@ export function PainelGerenciarClient() {
                 {lojaToggleBusy
                   ? "Salvando…"
                   : lojaAberta
-                    ? "🟢 Loja Aberta"
-                    : "🔴 Fechada"}
+                    ? "Loja Aberta"
+                    : "Fechada"}
               </button>
               <a
                 href={siteUrl}
@@ -1514,8 +1517,9 @@ export function PainelGerenciarClient() {
                 />
               ) : (
                 <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
-                  <h3 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-                    🏦 Recebimentos Oficiais (QR Code Pix Automático + Cartão)
+                  <h3 className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-zinc-950">
+                    <Icon3D icon={Landmark} variant="emerald" />
+                    Recebimentos Oficiais (QR Code Pix Automático + Cartão)
                   </h3>
                   <p className="mt-2 text-[13px] font-medium leading-relaxed text-zinc-800">
                     Conecte sua conta bancária via Stripe Connect (certificação bancária PCI-DSS) para o sistema gerar o QR Code Pix automático com confirmação na hora e aceitar Cartão de Crédito no checkout, caindo direto na sua conta.

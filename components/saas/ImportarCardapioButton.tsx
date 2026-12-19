@@ -110,7 +110,7 @@ export function ImportarCardapioStudio({
         className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-left text-[14px] font-semibold text-zinc-950 disabled:opacity-50"
       >
         {busy ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /> : null}
-        {busy ? "Lendo cardápio…" : "📸 Importar Cardápio via Print ou Foto (IA)"}
+        {busy ? "Lendo cardápio…" : "Importar Cardápio via Print ou Foto (IA)"}
       </button>
       {pending ? (
         <div className="mt-3 space-y-2">
@@ -214,7 +214,7 @@ async function attachCroppedPhotos(
 export function ImportarCardapioButton({
   nicho,
   onImported,
-  label = "📸 Subir Foto/Print do Cardápio Atual (A IA monta tudo sozinha)",
+  label = "Subir Foto/Print do Cardápio Atual (A IA monta tudo sozinha)",
   prominent = true,
   dropzone = false,
 }: {

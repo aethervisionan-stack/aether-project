@@ -23,37 +23,13 @@ import { HomeBurgerMiniPreview } from "@/components/saas/HomeBurgerMiniPreview";
 import { HomeFaq } from "@/components/saas/HomeFaq";
 import { HandsOnStudioSection } from "@/components/saas/HandsOnStudioSection";
 import { HomeLiveDemos } from "@/components/saas/HomeLiveDemos";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { vt } from "@/components/saas/VitrineShell";
 
 const APP_FEE_PCT = 27;
 const MYSTORE_MONTHLY = 70;
 const PLANO1_HOJE = 300;
 const PLANO2_HOJE = 400;
-
-/** Static glass icon — no hover scale/rotate, no gradient pulse. */
-function GlassIcon({
-  icon: Icon,
-  size = "md",
-}: {
-  icon: LucideIcon;
-  size?: "xs" | "sm" | "md";
-}) {
-  const box =
-    size === "xs"
-      ? "size-6 rounded-lg"
-      : size === "sm"
-        ? "size-9 rounded-xl"
-        : "size-11 rounded-2xl";
-  const icon =
-    size === "xs" ? "size-3" : size === "sm" ? "size-4" : "size-5";
-  return (
-    <span
-      className={`inline-flex items-center justify-center border border-white/15 bg-white/10 ${box} backdrop-blur-md`}
-    >
-      <Icon className={`${icon} text-white/90`} strokeWidth={1.75} aria-hidden />
-    </span>
-  );
-}
 
 const FEATURES: { title: string; body: string; icon: LucideIcon }[] = [
   {
@@ -87,7 +63,7 @@ const FEATURES: { title: string; body: string; icon: LucideIcon }[] = [
     icon: MessageCircle,
   },
   {
-    title: "🛵 Portal Mobile do Entregador & Acerto Automático",
+    title: "Portal Mobile do Entregador & Acerto Automático",
     body: "Link direto sem app para o motoboy abrir rotas no Waze/Maps em 1 toque, confirmar entregas e fechar o acerto de taxas do turno automaticamente.",
     icon: Bike,
   },
@@ -149,7 +125,7 @@ const COMPARE_COLUMNS = [
       "100% pelo celular em 2 minutos (zero instalação)",
       "Vitrine 4K em movimento + IA que legenda suas fotos",
       "Delivery + Agenda de Serviços + Domínio .com.br no Google",
-      "🛵 Portal Mobile do Entregador & Acerto Automático — Waze/Maps em 1 toque e taxas do turno fechadas sozinhas",
+      "Portal Mobile do Entregador & Acerto Automático — Waze/Maps em 1 toque e taxas do turno fechadas sozinhas",
       "Tudo liberado com 30 dias de carência na mensalidade",
     ],
   },
@@ -160,7 +136,7 @@ const PLAN_SHARED = [
   "IA Vision: nome e legenda automática nas fotos",
   "SEO Google da sua cidade (Grátis)",
   "Entrega própria + retirada (99 e Uber Direct em breve)",
-  "🛵 Portal Mobile do Entregador + Acerto de Corridas (Incluso)",
+  "Portal Mobile do Entregador + Acerto de Corridas (Incluso)",
   `Hospedagem e atualizações no R$ ${MYSTORE_MONTHLY}/mês`,
   "Pix na conta · 0% de comissão · Garantia 30 dias",
 ] as const;
@@ -207,8 +183,8 @@ export function LandingHome() {
           className={`${vt.container} grid items-center gap-12 py-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16 lg:py-24`}
         >
           <div className="min-w-0">
-            <span className={vt.glassBadgeDark}>
-              <GlassIcon icon={Zap} size="xs" />
+            <span className={`${vt.glassBadgeDark} inline-flex items-center gap-2`}>
+              <Icon3D icon={Zap} size="sm" variant="emerald" />
               M Y N · vitrine oficial
             </span>
             <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white md:text-5xl md:leading-[1.08]">
@@ -272,8 +248,12 @@ export function LandingHome() {
           </div>
           <ul className="mx-auto mt-12 grid max-w-6xl grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
-              <li key={f.title} className={`flex h-full flex-col ${vt.darkCard}`}>
-                <GlassIcon icon={f.icon} />
+              <li key={f.title} className={`group flex h-full flex-col ${vt.darkCard}`}>
+                <Icon3D
+                  icon={f.icon}
+                  size="lg"
+                  variant={f.icon === Bike ? "emerald" : "neutral"}
+                />
                 <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-white">
                   {f.title}
                 </h3>
@@ -309,8 +289,8 @@ export function LandingHome() {
                 <span className="relative z-10 mb-4 inline-flex size-10 items-center justify-center self-start rounded-full border border-white/25 bg-zinc-950 text-[12px] font-semibold tracking-tight text-white">
                   {s.n}
                 </span>
-                <div className={`flex h-full flex-col ${vt.darkCard}`}>
-                  <GlassIcon icon={s.icon} size="sm" />
+                <div className={`group flex h-full flex-col ${vt.darkCard}`}>
+                  <Icon3D icon={s.icon} size="lg" />
                   <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-white">
                     {s.title}
                   </h3>
@@ -337,8 +317,8 @@ export function LandingHome() {
       >
         <div className={`${vt.container} py-16 md:py-24`}>
           <div className="mx-auto max-w-3xl text-center">
-            <span className={`${vt.glassBadgeDark} mx-auto`}>
-              <GlassIcon icon={Scale} size="xs" />
+            <span className={`${vt.glassBadgeDark} mx-auto inline-flex items-center gap-2`}>
+              <Icon3D icon={Scale} size="sm" />
               Comparativo executivo
             </span>
             <h2 className={`mt-4 ${vt.darkHeading}`}>
@@ -355,7 +335,7 @@ export function LandingHome() {
             {COMPARE_COLUMNS.map((col) => (
               <article
                 key={col.id}
-                className={`relative flex h-full flex-col ${vt.darkCard} ${
+                className={`group relative flex h-full flex-col ${vt.darkCard} ${
                   col.highlight
                     ? "border-white/30 bg-gradient-to-b from-white/[0.12] to-white/[0.04] ring-1 ring-emerald-400/30 shadow-[0_0_40px_-12px_rgba(16,185,129,0.45)]"
                     : "opacity-95"
@@ -368,9 +348,9 @@ export function LandingHome() {
                 ) : null}
                 <div className="flex items-start gap-3">
                   {col.highlight ? (
-                    <GlassIcon icon={Store} size="sm" />
+                    <Icon3D icon={Store} size="lg" variant="emerald" />
                   ) : (
-                    <GlassIcon icon={Scale} size="sm" />
+                    <Icon3D icon={Scale} size="lg" />
                   )}
                   <div className="min-w-0">
                     <h3 className="text-[1.05rem] font-semibold tracking-tight text-white sm:text-[1.15rem]">
@@ -396,13 +376,17 @@ export function LandingHome() {
                           : "text-white/55"
                       }`}
                     >
-                      <Check
-                        className={`mt-0.5 size-3.5 shrink-0 ${
-                          col.highlight ? "text-emerald-400" : "text-white/35"
-                        }`}
-                        strokeWidth={2}
-                        aria-hidden
-                      />
+                      {point.includes("Portal Mobile") ? (
+                        <Icon3D icon={Bike} variant="emerald" size="sm" />
+                      ) : (
+                        <Check
+                          className={`mt-0.5 size-3.5 shrink-0 ${
+                            col.highlight ? "text-emerald-400" : "text-white/35"
+                          }`}
+                          strokeWidth={2}
+                          aria-hidden
+                        />
+                      )}
                       {point}
                     </li>
                   ))}
@@ -431,8 +415,8 @@ export function LandingHome() {
           </div>
 
           <div className="mx-auto mt-12 grid max-w-6xl items-stretch gap-5 pt-2 lg:grid-cols-3">
-            <article className={`flex h-full flex-col ${vt.darkCard}`}>
-              <GlassIcon icon={Store} />
+            <article className={`group flex h-full flex-col ${vt.darkCard}`}>
+              <Icon3D icon={Store} size="lg" />
               <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-white/40">
                 Plano 1
               </p>
@@ -454,11 +438,15 @@ export function LandingHome() {
               <ul className="mt-4 space-y-2 text-[13px] text-white/65">
                 {PLAN_SHARED.map((text) => (
                   <li key={text} className="inline-flex items-start gap-1.5">
-                    <Check
-                      className="mt-0.5 size-3.5 shrink-0 text-emerald-400"
-                      strokeWidth={2}
-                      aria-hidden
-                    />
+                    {text.includes("Portal Mobile") ? (
+                      <Icon3D icon={Bike} variant="emerald" size="sm" />
+                    ) : (
+                      <Check
+                        className="mt-0.5 size-3.5 shrink-0 text-emerald-400"
+                        strokeWidth={2}
+                        aria-hidden
+                      />
+                    )}
                     {text}
                   </li>
                 ))}
@@ -475,12 +463,12 @@ export function LandingHome() {
             </article>
 
             <article
-              className={`relative flex h-full flex-col ${vt.darkCard} border-white/30 bg-gradient-to-b from-white/[0.1] to-white/[0.04] ring-1 ring-white/25`}
+              className={`group relative flex h-full flex-col ${vt.darkCard} border-white/30 bg-gradient-to-b from-white/[0.1] to-white/[0.04] ring-1 ring-white/25`}
             >
               <span className="absolute -top-3 left-6 inline-flex items-center rounded-full border border-white/20 bg-zinc-950 px-3 py-1 text-[11px] font-semibold tracking-tight text-white">
                 Recomendado
               </span>
-              <GlassIcon icon={Globe2} />
+              <Icon3D icon={Globe2} size="lg" variant="emerald" />
               <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-white/45">
                 Plano 2 · Recomendado
               </p>
@@ -503,11 +491,15 @@ export function LandingHome() {
               <ul className="mt-4 space-y-2 text-[13px] text-white/65">
                 {PLAN_SHARED.map((text) => (
                   <li key={text} className="inline-flex items-start gap-1.5">
-                    <Check
-                      className="mt-0.5 size-3.5 shrink-0 text-emerald-400"
-                      strokeWidth={2}
-                      aria-hidden
-                    />
+                    {text.includes("Portal Mobile") ? (
+                      <Icon3D icon={Bike} variant="emerald" size="sm" />
+                    ) : (
+                      <Check
+                        className="mt-0.5 size-3.5 shrink-0 text-emerald-400"
+                        strokeWidth={2}
+                        aria-hidden
+                      />
+                    )}
                     {text}
                   </li>
                 ))}
@@ -525,7 +517,7 @@ export function LandingHome() {
 
             <article
               aria-label="Projeto Sob Medida · Especialista M Y N"
-              className="relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-zinc-950/95 via-zinc-900/90 to-black/95 p-6 text-white shadow-[0_28px_70px_-15px_rgba(0,0,0,0.65),0_0_40px_-10px_rgba(16,185,129,0.28)] ring-1 ring-inset ring-white/15 backdrop-blur-2xl sm:p-8"
+              className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-zinc-950/95 via-zinc-900/90 to-black/95 p-6 text-white shadow-[0_28px_70px_-15px_rgba(0,0,0,0.65),0_0_40px_-10px_rgba(16,185,129,0.28)] ring-1 ring-inset ring-white/15 backdrop-blur-2xl sm:p-8"
             >
               <div
                 aria-hidden
@@ -536,7 +528,7 @@ export function LandingHome() {
                 className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent"
               />
               <div className="relative z-10 flex h-full flex-col">
-              <GlassIcon icon={Sparkles} />
+              <Icon3D icon={Sparkles} size="lg" variant="amber" />
               <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-300">
                 Plano 3 · Sob Medida
               </p>
@@ -560,16 +552,20 @@ export function LandingHome() {
                     "Desenvolvimento personalizado pelo time M Y N",
                     "Acompanhamento 1 a 1 no WhatsApp",
                     "Pix direto · 0% de comissão",
-                    "🛵 Portal Mobile do Entregador + Acerto de Corridas (Incluso)",
+                    "Portal Mobile do Entregador + Acerto de Corridas (Incluso)",
                     "Garantia 30 dias",
                   ] as const
                 ).map((text) => (
                   <li key={text} className="inline-flex items-start gap-1.5">
-                    <Check
-                      className="mt-0.5 size-3.5 shrink-0 text-emerald-400"
-                      strokeWidth={2}
-                      aria-hidden
-                    />
+                    {text.includes("Portal Mobile") ? (
+                      <Icon3D icon={Bike} variant="emerald" size="sm" />
+                    ) : (
+                      <Check
+                        className="mt-0.5 size-3.5 shrink-0 text-emerald-400"
+                        strokeWidth={2}
+                        aria-hidden
+                      />
+                    )}
                     {text}
                   </li>
                 ))}
@@ -594,8 +590,9 @@ export function LandingHome() {
           </div>
 
           <aside className="mx-auto mt-8 max-w-6xl rounded-3xl border border-emerald-500/40 bg-zinc-950 px-6 py-7 sm:px-8 sm:py-8">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
-              💬 Atendimento & condição especial
+            <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
+              <Icon3D icon={MessageCircle} variant="emerald" />
+              Atendimento & condição especial
             </p>
             <div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
               <div className="max-w-2xl">

@@ -1,6 +1,8 @@
 "use client";
 
+import { BookOpen } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Icon3D } from "@/components/ui/Icon3D";
 
 export type ManualShortcutTab =
   | "edicao"
@@ -12,27 +14,27 @@ export type ManualShortcutTab =
 const CHECKLIST: { id: string; label: string; tab?: ManualShortcutTab }[] = [
   {
     id: "cardapio",
-    label: "📸 Conferir ou importar seu cardápio por print/foto com IA",
+    label: "Conferir ou importar seu cardápio por print/foto com IA",
     tab: "edicao",
   },
   {
     id: "pagamentos",
-    label: "💸 Conectar recebimentos (Pix Automático / Cartão) e taxas de entrega",
+    label: "Conectar recebimentos (Pix Automático / Cartão) e taxas de entrega",
     tab: "logistica",
   },
   {
     id: "cozinha",
-    label: "🔔 Testar a cozinha (Simular Pedido Real + Voz + Impressora 58/80mm)",
+    label: "Testar a cozinha (Simular Pedido Real + Voz + Impressora 58/80mm)",
     tab: "operacao",
   },
   {
     id: "motoboy",
-    label: "🛵 Cadastrar ou enviar o link do Portal do Entregador para seu(s) motoboy(s)",
+    label: "Cadastrar ou enviar o link do Portal do Entregador para seu(s) motoboy(s)",
     tab: "motoboy",
   },
   {
     id: "bio",
-    label: "📲 Colocar o link da loja na Bio do Instagram e no WhatsApp",
+    label: "Colocar o link da loja na Bio do Instagram e no WhatsApp",
   },
 ];
 
@@ -75,9 +77,9 @@ const BLOCKS: {
     title: "Cozinha Ao Vivo, Locutor de Voz & Impressão 58/80mm",
     lead: "A cozinha ouve o pedido na hora, vê cada etapa e pode imprimir a comanda sozinha.",
     steps: [
-      "No primeiro acesso, toque em 🧪 Simular Pedido Real Agora para testar a Sirene e o Locutor de Voz.",
+      "No primeiro acesso, toque em Simular Pedido Real Agora para testar a Sirene e o Locutor de Voz.",
       "Toque na tela uma vez se o navegador bloquear o áudio.",
-      "Ative ⚡ Auto-imprimir ao aceitar pedido e escolha a bobina 58mm ou 80mm.",
+      "Ative Auto-imprimir ao aceitar pedido e escolha a bobina 58mm ou 80mm.",
       "Ande o pedido: Novo, Preparo, Entrega e Concluído.",
     ],
     action: "Ir para Pedidos & Testar Agora →",
@@ -89,7 +91,7 @@ const BLOCKS: {
     lead: "Cadastre quantos motoboys a loja tiver e deixe cada um pegar a corrida no celular.",
     steps: [
       "Na aba Motoboy, cadastre o entregador ou mande o link de convite com o PIN.",
-      "O motoboy entra em /entregador, vê a Fila Aberta e toca em 🛵 Pegar Essa Entrega.",
+      "O motoboy entra em /entregador, vê a Fila Aberta e toca em Pegar Essa Entrega.",
       "O pedido trava só para ele. Os outros motoboys deixam de ver aquela corrida.",
       "Ele abre Waze ou Google Maps em 1 toque. No fim do turno, o painel calcula o Acerto Pix de cada um.",
     ],
@@ -153,7 +155,7 @@ function ManualChecklist({
   return (
     <section className="manual-card rounded-3xl border border-emerald-500/40 bg-zinc-950/80 p-4 sm:p-5">
       <h3 className="text-[1.05rem] font-semibold leading-snug text-white sm:text-[1.15rem]">
-        🚀 Checklist Rápido: Deixe Sua Loja Pronta em 10 Minutos
+        Checklist Rápido: Deixe Sua Loja Pronta em 10 Minutos
       </h3>
       <p className="mt-2 text-[13px] font-medium text-zinc-300">
         {completed} de {CHECKLIST.length} prontos · {progress}%
@@ -294,7 +296,8 @@ export function ManualBoasVindas({
       <p className="manual-kicker text-[12px] font-semibold tracking-[0.14em] text-emerald-400 uppercase">
         Manual oficial
       </p>
-      <h2 className="mt-1 text-[1.25rem] font-semibold tracking-tight text-white sm:text-[1.45rem]">
+      <h2 className="mt-1 inline-flex items-center gap-2 text-[1.25rem] font-semibold tracking-tight text-white sm:text-[1.45rem]">
+        <Icon3D icon={BookOpen} variant="emerald" />
         Boas-vindas & operação da loja
       </h2>
       <p className="mt-2 max-w-2xl text-[14px] font-medium leading-relaxed text-zinc-300">
@@ -305,7 +308,7 @@ export function ManualBoasVindas({
         onClick={() => window.print()}
         className="manual-print-hide mt-4 inline-flex min-h-11 items-center rounded-full bg-[#10B981] px-4 text-[13px] font-semibold text-[#052E22]"
       >
-        🖨️ Imprimir / Salvar Guia
+        Imprimir / Salvar Guia
       </button>
       <div className="mt-5 space-y-4">
         <ManualChecklist siteId={storageId} onOpenTab={onOpenTab} />
@@ -343,7 +346,8 @@ export function ManualBoasVindasModal({
           <p className="text-[12px] font-semibold tracking-[0.14em] text-emerald-400 uppercase">
             Primeira vez na loja
           </p>
-          <h2 id="manual-boas-vindas-titulo" className="mt-1 text-[1.25rem] font-semibold text-white sm:text-[1.45rem]">
+          <h2 id="manual-boas-vindas-titulo" className="mt-1 inline-flex items-center gap-2 text-[1.25rem] font-semibold text-white sm:text-[1.45rem]">
+            <Icon3D icon={BookOpen} variant="emerald" />
             Bem-vindo à sua loja
           </h2>
           <p className="mt-2 text-[14px] font-medium leading-relaxed text-zinc-300">
@@ -360,7 +364,7 @@ export function ManualBoasVindasModal({
             onClick={onConfirm}
             className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#10B981] px-4 text-center text-[14px] font-semibold text-[#052E22]"
           >
-            ✅ Entendi! Começar a Operar Minha Loja
+            Entendi! Começar a Operar Minha Loja
           </button>
         </div>
       </div>

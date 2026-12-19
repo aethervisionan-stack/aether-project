@@ -177,7 +177,7 @@ export function PersonalizarVisual({
       setDirty(false);
       setSavedAt(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
       if (opts?.backgroundFile !== undefined || pendingBackground) {
-        setFundoNotice("✅ Fundo 4K salvo e fixado na vitrine!");
+        setFundoNotice("Fundo 4K salvo e fixado na vitrine!");
       }
       if (!opts?.silent) {
         /* toast via savedAt badge */

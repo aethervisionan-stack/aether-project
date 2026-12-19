@@ -470,7 +470,7 @@ export function TestDriveEditor({
         content: saved,
       });
       onSaved(data.site);
-      setToast("✅ Fundo 4K salvo e fixado na vitrine!");
+      setToast("Fundo 4K salvo e fixado na vitrine!");
     } catch (err) {
       if (seq !== motionSaveSeq.current) return;
       setError(
@@ -994,7 +994,7 @@ export function TestDriveEditor({
       setBackgroundFile(null);
       setBannerFile(null);
       onSaved(data.site);
-      setToast(data.toast || "✓ Todas as alterações foram salvas");
+      setToast(data.toast || "Todas as alterações foram salvas");
       if (!opts?.keepOpen) onOpenChange(false);
       return true;
     } catch (err) {
@@ -1890,7 +1890,7 @@ export function TestDriveEditor({
                     Salvando…
                   </>
                 ) : (
-                  "💾 Salvar Todas as Alterações Agora"
+                  "Salvar Todas as Alterações Agora"
                 )}
               </button>
             </div>
@@ -3038,7 +3038,7 @@ export function DemoLiveStudio({
                 }}
                 className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#18181B] text-[14px] font-semibold text-white"
               >
-                💾 Salvar Todas as Alterações Agora
+                Salvar Todas as Alterações Agora
               </button>
             </div>
           ) : null}

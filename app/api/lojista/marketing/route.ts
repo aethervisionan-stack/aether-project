@@ -116,7 +116,7 @@ export async function POST(request: Request) {
     if (ga4MeasurementId) parts.push("GA4");
     const status =
       parts.length > 0
-        ? `✅ Tracking ativo: ${parts.join(" + ")}`
+        ? `Tracking ativo: ${parts.join(" + ")}`
         : "Tracking desativado (IDs limpos)";
 
     return NextResponse.json({

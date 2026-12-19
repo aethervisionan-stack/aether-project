@@ -144,7 +144,7 @@ export async function POST(request: Request) {
         titularNome: pixTitularNome,
         cidade: pixCidade,
       },
-      status: "✅ Recebimento via Pix Ativo (0% de comissão)",
+      status: "Recebimento via Pix Ativo (0% de comissão)",
       site: updated,
       hint:
         "Se as colunas pix_* ainda não existem, cole docs/20260407_sites_pix_direto.sql no SQL Editor do Supabase.",

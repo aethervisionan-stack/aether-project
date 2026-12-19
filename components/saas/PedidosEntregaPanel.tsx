@@ -1,11 +1,16 @@
 "use client";
 
 import {
+  Bike,
+  FlaskConical,
   Loader2,
   Printer,
   MessageCircle,
   Plus,
+  Volume2,
+  Zap,
 } from "lucide-react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -302,9 +307,9 @@ function playKitchenDoubleBell() {
 }
 
 function advanceLabel(from: BoardLane): string {
-  if (from === "novos") return "✅ Aceitar Pedido";
-  if (from === "preparo") return "🛵 Despachar / Saiu para Entrega";
-  return "🏁 Concluir Pedido";
+  if (from === "novos") return "Aceitar Pedido";
+  if (from === "preparo") return "Despachar / Saiu para Entrega";
+  return "Concluir Pedido";
 }
 
 export function PedidosEntregaPanel({
@@ -876,9 +881,10 @@ export function PedidosEntregaPanel({
                 setSoundOpen((open) => !open);
                 setPrinterOpen(false);
               }}
-              className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
+              className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
             >
-              🔊 Som & Locutor IA
+              <Icon3D icon={Volume2} size="sm" />
+              Som & Locutor IA
             </button>
             {soundOpen ? (
               <div className="absolute left-0 z-30 mt-2 w-[min(18rem,calc(100vw-2.5rem))] rounded-2xl border border-zinc-200 bg-white p-3 shadow-lg">
@@ -940,9 +946,10 @@ export function PedidosEntregaPanel({
                 setPrinterOpen((open) => !open);
                 setSoundOpen(false);
               }}
-              className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
+              className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-zinc-300 bg-white px-3 text-[13px] font-semibold text-zinc-950"
             >
-              🖨️ Impressora ({paperMm}mm)
+              <Icon3D icon={Printer} size="sm" />
+              Impressora ({paperMm}mm)
             </button>
             {printerOpen ? (
               <div className="absolute left-0 z-30 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-2xl border border-zinc-200 bg-white p-3 shadow-lg">
@@ -960,7 +967,8 @@ export function PedidosEntregaPanel({
                       }
                     }}
                   />
-                  ⚡ Auto-imprimir ao aceitar pedido
+                  <Icon3D icon={Zap} size="sm" variant="emerald" />
+                  Auto-imprimir ao aceitar pedido
                 </label>
                 <div className="mt-2 inline-flex rounded-full border border-zinc-300 p-1">
                   {([58, 80] as const).map((mm) => (
@@ -981,7 +989,7 @@ export function PedidosEntregaPanel({
                   onClick={() => testarImpressora()}
                   className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950"
                 >
-                  🖨️ Testar Impressora
+                  Testar Impressora
                 </button>
                 <button
                   type="button"
@@ -1033,7 +1041,7 @@ export function PedidosEntregaPanel({
             onClick={() => void sairDaSimulacao()}
             className="inline-flex min-h-11 items-center rounded-full border border-amber-300 bg-white px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
           >
-            {demoBusy ? "Salvando..." : "✕ Sair da Simulação"}
+            {demoBusy ? "Salvando..." : "Sair da Simulação"}
           </button>
         </div>
       ) : null}
@@ -1043,7 +1051,7 @@ export function PedidosEntregaPanel({
           role="alert"
           className="mt-4 animate-pulse rounded-2xl border-2 border-red-700 bg-red-600 px-4 py-3 text-[15px] font-bold leading-snug text-white shadow-[0_12px_30px_-16px_rgba(185,28,28,0.9)]"
         >
-          🚨 NOVO PEDIDO CONFIRMADO! Clique no pedido ou em &quot;Aceitar
+          NOVO PEDIDO CONFIRMADO! Clique no pedido ou em &quot;Aceitar
           Pedido&quot; para silenciar
         </div>
       ) : null}
@@ -1180,7 +1188,7 @@ export function PedidosEntregaPanel({
                     onClick={() => onConfirmAppointmentWa?.(appt)}
                     className="inline-flex h-11 items-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700"
                   >
-                    ✅ Confirmar Horário no WhatsApp
+                    Confirmar Horário no WhatsApp
                   </button>
                 </li>
               );
@@ -1207,7 +1215,14 @@ export function PedidosEntregaPanel({
               onClick={() => void simularPedido()}
               className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white disabled:opacity-50"
             >
-              {demoBusy ? "Salvando..." : "🧪 Simular Pedido Real Agora"}
+              {demoBusy ? (
+                "Salvando..."
+              ) : (
+                <span className="inline-flex items-center gap-2">
+                  <Icon3D icon={FlaskConical} size="sm" variant="amber" />
+                  Simular Pedido Real Agora
+                </span>
+              )}
             </button>
           </div>
         ) : (
@@ -1265,7 +1280,7 @@ export function PedidosEntregaPanel({
                   ) : null}
                   {o.entregador_id && o.entregador_nome ? (
                     <p className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-semibold text-emerald-900">
-                      🛵 Em rota com: {o.entregador_nome}
+                      Em rota com: {o.entregador_nome}
                     </p>
                   ) : null}
                   {fleet.length > 1 &&
@@ -1330,7 +1345,10 @@ export function PedidosEntregaPanel({
                       }}
                       className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white hover:bg-emerald-700 sm:w-auto"
                     >
-                      🛵 Despachar no WhatsApp do Motoboy
+                      <span className="inline-flex items-center gap-2">
+                        <Icon3D icon={Bike} size="sm" variant="emerald" />
+                        Despachar no WhatsApp do Motoboy
+                      </span>
                     </button>
                   ) : null}
                   <button
@@ -1343,7 +1361,7 @@ export function PedidosEntregaPanel({
                     className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 text-[13px] font-semibold text-zinc-950 hover:border-zinc-900 sm:w-auto"
                   >
                     <Printer className="size-3.5" strokeWidth={1.75} aria-hidden />
-                    🖨️ Imprimir Comanda
+                    Imprimir Comanda
                   </button>
                   {o.whatsapp ? (
                     <a
@@ -1390,7 +1408,7 @@ export function PedidosEntregaPanel({
                       {busyId === o.id ? (
                         <Loader2 className="size-3.5 animate-spin" aria-hidden />
                       ) : null}
-                      🏁 Concluir Pedido
+                      Concluir Pedido
                     </button>
                   ) : next ? (
                     <button

@@ -237,4 +237,4 @@ export async function analyzeProductPhotoSafe(opts: {
 
 export const IA_ANALISANDO_LABEL = "IA analisando sua foto...";
 
-export const IA_GERAR_BOTAO_LABEL = "✨ Gerar Nome & Legenda com IA";
+export const IA_GERAR_BOTAO_LABEL = "Gerar Nome & Legenda com IA";

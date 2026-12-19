@@ -863,7 +863,7 @@ export const PODIO_PREMIOS = [
 ] as const;
 
 /** Badge + rewards notice + empty-state (pt-BR exact). */
-export const RANKING_PREMIACAO_BADGE = "🏆 Premiação Trimestral";
+export const RANKING_PREMIACAO_BADGE = "Premiação Trimestral";
 export const RANKING_PREMIACAO_COPY =
   "1º R$ 3.000 · 2º R$ 1.500 · 3º R$ 750";
 export const RANKING_EMPTY_STATE_PT =

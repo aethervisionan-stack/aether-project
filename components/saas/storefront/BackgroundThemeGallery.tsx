@@ -10,6 +10,7 @@ import {
 } from "@/lib/saas/background-themes";
 import { isCustomGifThemeId } from "@/lib/store-backgrounds";
 import { ImagePlus } from "lucide-react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { useMemo, useRef, useState } from "react";
 
 export type BackgroundGalleryTab =
@@ -34,7 +35,7 @@ type Props = {
 const TABS: { id: BackgroundGalleryTab; label: string }[] = [
   { id: "recomendados", label: "Recomendados" },
   { id: "todos", label: "Todos" },
-  { id: "gifs", label: "🎞️ GIFs & Vídeos Reais 4K" },
+  { id: "gifs", label: "GIFs & Vídeos Reais 4K" },
   { id: "upload", label: "Upload próprio" },
 ];
 
@@ -102,8 +103,9 @@ export function BackgroundThemeGallery({
   return (
     <div className={`space-y-3 ${className}`}>
       <div>
-        <h3 className="text-[13px] font-semibold text-zinc-900">
-          🎨 Tema & Fundo da Página
+        <h3 className="inline-flex items-center gap-2 text-[13px] font-semibold text-zinc-900">
+          <Icon3D icon={ImagePlus} size="sm" />
+          Tema & Fundo da Página
         </h3>
         <p className="mt-1 text-[12px] leading-relaxed text-zinc-500">
           Classic, Night, fundos 4K do nicho e vídeos reais 4K em loop.
@@ -180,17 +182,15 @@ export function BackgroundThemeGallery({
           <button
             type="button"
             onClick={() => gifFileRef.current?.click()}
-            className={`flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-6 text-center transition ${
+            className={`group flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-6 text-center transition ${
               customGifActive
                 ? "border-zinc-900 bg-zinc-50 ring-2 ring-zinc-900/15"
                 : "border-zinc-300 bg-zinc-50/60 hover:border-zinc-400"
             }`}
           >
-            <span className="text-[18px]" aria-hidden>
-              📤
-            </span>
+            <Icon3D icon={ImagePlus} size="lg" />
             <span className="text-[13px] font-semibold text-zinc-800">
-              📤 Enviar Meu Próprio GIF / MP4
+              Enviar Meu Próprio GIF / MP4
             </span>
             <span className="text-[11px] text-zinc-500">
               .gif ou .mp4 curto · loop real · mobile-safe

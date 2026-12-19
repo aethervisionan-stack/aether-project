@@ -18,7 +18,6 @@ import {
 
 const PLAYBOOK = [
   {
-    emoji: "🍳",
     title: "Operação Mãos Livres na Cozinha",
     body: "Deixe o aparelho no balcão: a sirene toca e a IA lê itens, adicionais e endereço assim que o pagamento cai.",
     button: 'Testar: "Como usar a voz na cozinha?"',
@@ -26,21 +25,18 @@ const PLAYBOOK = [
       "Como usar a voz na cozinha? Quero deixar o aparelho no balcão para a sirene tocar e a leitura de itens, adicionais e endereço assim que o pagamento cair.",
   },
   {
-    emoji: "💰",
     title: "Auditoria de Lucro na Hora",
     body: "Pergunte o faturamento de hoje e o que deixou de pagar em comissão de app.",
     button: 'Testar: "Quanto vendi hoje e quanto economizei?"',
     prompt: "Quanto vendi hoje e quanto economizei?",
   },
   {
-    emoji: "📲",
     title: "Texto Pronto para Bombar o Movimento",
     body: "A IA escreve uma mensagem curta para você colar no WhatsApp e puxar pedido hoje.",
     button: 'Testar: "Crie uma mensagem de WhatsApp para atrair pedidos hoje"',
     prompt: "Crie uma mensagem de WhatsApp para atrair pedidos hoje",
   },
   {
-    emoji: "🔁",
     title: "Plano de Migração dos Apps",
     body: "Um roteiro direto para o cliente que pedia no app passar a pedir no seu site.",
     button: 'Testar: "Como convencer meus clientes dos apps a pedir no meu site?"',
@@ -101,7 +97,7 @@ export function GerenteVozGuide({
           Cozinha
         </p>
         <h2 className="mt-1 text-[1.45rem] font-semibold leading-tight">
-          🎙️ Gerente IA &amp; Voz na Cozinha
+          Gerente IA &amp; Voz na Cozinha
         </h2>
         <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-white/75">
           Estes ajustes ficam neste aparelho. A sirene e a leitura usam a voz
@@ -215,7 +211,7 @@ export function GerenteVozGuide({
           }
           className="mt-5 inline-flex h-12 items-center rounded-full bg-white px-5 text-[14px] font-semibold text-zinc-950"
         >
-          ▶️ Testar Voz de Pedido Agora
+          Testar Voz de Pedido Agora
         </button>
         <p className="mt-2 text-[12px] text-white/55">
           Simula um pedido pago de {itemName}, no Pix, para entrega.
@@ -236,7 +232,7 @@ export function GerenteVozGuide({
               className="flex flex-col rounded-2xl border border-zinc-200 bg-white p-4"
             >
               <h4 className="text-[15px] font-semibold text-zinc-950">
-                {card.emoji} {card.title}
+                {card.title}
               </h4>
               <p className="mt-2 flex-1 text-[13px] leading-relaxed text-zinc-600">
                 {card.body}

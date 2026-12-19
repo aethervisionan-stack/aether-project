@@ -249,7 +249,7 @@ export function UberDirectSettingsPanel({
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
       <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-        🛵 Entregas, Taxas por Bairro & Horários
+        Entregas, Taxas por Bairro & Horários
       </h2>
       <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
         Ative os jeitos de receber o pedido, escolha a cobrança do frete e informe o horário da loja.

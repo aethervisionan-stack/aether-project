@@ -79,7 +79,7 @@ export async function POST(request: Request) {
         {
           ok: false,
           error:
-            "Clone por URL/texto/HTML foi desativado. Use ⚡ Criar Site Modelo com o nicho selecionado.",
+            "Clone por URL/texto/HTML foi desativado. Use Criar Site Modelo com o nicho selecionado.",
           needsPaste: false,
           pasteHint: null,
         },

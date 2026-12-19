@@ -193,7 +193,7 @@ export function ExclusaoDadosClient() {
           rel="noopener noreferrer"
           className="mt-4 inline-flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#10B981] px-4 text-center text-[15px] font-semibold leading-tight text-zinc-950"
         >
-          📲 Falar no WhatsApp com o Fundador Antes de Excluir
+          Falar no WhatsApp com o Fundador Antes de Excluir
         </a>
       </div>
 
@@ -218,7 +218,7 @@ export function ExclusaoDadosClient() {
           onClick={() => void excluir()}
           className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-red-600 px-4 text-center text-[14px] font-semibold leading-tight text-white disabled:opacity-40"
         >
-          {busy ? "Excluindo…" : "🗑️ Excluir Minha Loja e Todos os Meus Dados Permanentemente"}
+          {busy ? "Excluindo…" : "Excluir Minha Loja e Todos os Meus Dados Permanentemente"}
         </button>
         {notice ? <p className="mt-3 text-[13px] leading-relaxed text-amber-200">{notice}</p> : null}
       </div>

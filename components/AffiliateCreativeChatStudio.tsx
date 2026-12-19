@@ -42,25 +42,25 @@ const CHIPS: Array<{
   text: string;
 }> = [
   {
-    label: "🍔 Arte 4K Hamburgueria · Implantação R$ 0 Grátis",
+    label: "Arte 4K Hamburgueria · Implantação R$ 0 Grátis",
     tipo: "arte",
     formato: "1:1",
     text: "Crie uma arte 4K para hamburgueria com implantação grátis hoje, 30 dias para testar e 0% de comissão.",
   },
   {
-    label: "🍕 Template Pizzaria · 30 Dias Grátis + 0% Taxa",
+    label: "Template Pizzaria · 30 Dias Grátis + 0% Taxa",
     tipo: "stories",
     formato: "9:16",
     text: "Crie um template 4K de pizzaria. Implantação grátis hoje, 30 dias para testar e 0% de taxa por pedido.",
   },
   {
-    label: "🎥 Roteiro TikTok · Ganhe R$ 20/mês Eternos (Afiliados)",
+    label: "Roteiro TikTok · Ganhe R$ 20/mês Eternos (Afiliados)",
     tipo: "video",
     formato: "9:16",
     text: "Escreva um roteiro de TikTok de 30 segundos para recrutar afiliados. Cada loja ativa rende R$ 20 por mês. O lojista começa com implantação R$ 0 e 30 dias para testar.",
   },
   {
-    label: "⚡ Pix na Conta na Hora · Stories 9:16",
+    label: "Pix na Conta na Hora · Stories 9:16",
     tipo: "stories",
     formato: "9:16",
     text: "Crie um Stories 9:16 mostrando o Pix caindo na conta na hora, implantação R$ 0 hoje e 0% de comissão.",
@@ -68,9 +68,9 @@ const CHIPS: Array<{
 ];
 
 const FORMATOS: Array<{ id: FormatoUi; label: string }> = [
-  { id: "9:16", label: "📱 Stories / TikTok (9:16)" },
-  { id: "1:1", label: "🖼️ Feed Instagram (1:1)" },
-  { id: "roteiro", label: "🎬 Roteiro Viral TikTok (30s)" },
+  { id: "9:16", label: "Stories / TikTok (9:16)" },
+  { id: "1:1", label: "Feed Instagram (1:1)" },
+  { id: "roteiro", label: "Roteiro Viral TikTok (30s)" },
 ];
 
 export function AffiliateCreativeChatStudio({
@@ -279,9 +279,9 @@ export function AffiliateCreativeChatStudio({
                 }}
                 className="mt-1 h-11 w-full rounded-xl border border-white/10 bg-white px-3 text-sm font-medium text-zinc-950"
               >
-                <option value="arte">🖼️ Arte / Template 4K</option>
-                <option value="stories">📱 Stories / Reels 9:16</option>
-                <option value="video">🎬 Roteiro Viral TikTok (30s)</option>
+                <option value="arte">Arte / Template 4K</option>
+                <option value="stories">Stories / Reels 9:16</option>
+                <option value="video">Roteiro Viral TikTok (30s)</option>
               </select>
             </label>
             <div className="min-w-0 flex-1 text-xs text-zinc-400">
@@ -399,7 +399,7 @@ export function AffiliateCreativeChatStudio({
                     onClick={() => baixar(message.image || "", message.id)}
                     className="rounded-full bg-zinc-950 px-4 py-2 text-xs font-semibold text-white"
                   >
-                    ⬇️ Baixar Arte 4K (PNG)
+                    Baixar Arte 4K (PNG)
                   </button>
                   <button
                     type="button"
@@ -413,7 +413,7 @@ export function AffiliateCreativeChatStudio({
                   >
                     {copied === message.id
                       ? "Legenda copiada"
-                      : "📋 Copiar Legenda com Meu Link"}
+                      : "Copiar Legenda com Meu Link"}
                   </button>
                   <a
                     href={`https://wa.me/?text=${encodeURIComponent(legendaComMeuLink(message.storyboard || message.text))}`}
@@ -421,7 +421,7 @@ export function AffiliateCreativeChatStudio({
                     rel="noreferrer"
                     className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-center text-xs font-semibold text-zinc-900"
                   >
-                    📲 Compartilhar no WhatsApp
+                    Compartilhar no WhatsApp
                   </a>
                 </div>
               ) : message.storyboard && !message.studio ? (
@@ -435,7 +435,7 @@ export function AffiliateCreativeChatStudio({
                   >
                     {copied === message.id
                       ? "Legenda copiada"
-                      : "📋 Copiar Legenda com Meu Link"}
+                      : "Copiar Legenda com Meu Link"}
                   </button>
                   <a
                     href={`https://wa.me/?text=${encodeURIComponent(legendaComMeuLink(message.storyboard))}`}
@@ -443,7 +443,7 @@ export function AffiliateCreativeChatStudio({
                     rel="noreferrer"
                     className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-center text-xs font-semibold text-zinc-900"
                   >
-                    📲 Compartilhar no WhatsApp
+                    Compartilhar no WhatsApp
                   </a>
                 </div>
               ) : null}
@@ -456,7 +456,7 @@ export function AffiliateCreativeChatStudio({
                   }}
                   className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-900"
                 >
-                  🔄 Ajustar / Refazer
+                  Ajustar / Refazer
                 </button>
               </div>
             </div>

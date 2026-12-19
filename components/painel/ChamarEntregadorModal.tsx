@@ -1,6 +1,8 @@
 "use client";
 
+import { Bike } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { formatBRL } from "@/lib/saas/commerce";
 import { motoboyDispatchText, wazeSearchUrl, mapsSearchUrl } from "@/lib/saas/delivery-ops";
 
@@ -66,16 +68,16 @@ async function copyText(value: string): Promise<boolean> {
 
 const SHORTCUTS: { label: string; href: string; hint?: string }[] = [
   {
-    label: "🛵 iFood Entrega Fácil (Envios)",
+    label: "iFood Entrega Fácil (Envios)",
     href: "https://portal.ifood.com.br/",
     hint: "Cole o endereço em 'Entrega Fácil' no seu Gestor iFood — você paga só a corrida, sem comissão no pedido.",
   },
   {
-    label: "🚗 Uber Flash / Uber Direct",
+    label: "Uber Flash / Uber Direct",
     href: "https://m.uber.com/",
   },
   {
-    label: "⚡ 99 Entrega",
+    label: "99 Entrega",
     href: "https://99app.com/",
   },
 ];
@@ -175,8 +177,9 @@ export function ChamarEntregadorModal({
             <p className="text-[11px] font-semibold tracking-[0.08em] text-zinc-500 uppercase">
               Despacho
             </p>
-            <h2 id="chamar-entregador-titulo" className="mt-1 text-[1.15rem] font-semibold text-zinc-950">
-              🛵 Chamar entregador
+            <h2 id="chamar-entregador-titulo" className="mt-1 inline-flex items-center gap-2 text-[1.15rem] font-semibold text-zinc-950">
+              <Icon3D icon={Bike} variant="emerald" />
+              Chamar entregador
             </h2>
           </div>
           <button
@@ -214,7 +217,7 @@ export function ChamarEntregadorModal({
             onClick={() => void copyDelivery()}
             className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white sm:w-auto"
           >
-            {copied ? "✅ Endereço copiado!" : "📋 Copiar Dados da Entrega"}
+            {copied ? "Endereço copiado!" : "Copiar Dados da Entrega"}
           </button>
           {copyError ? (
             <p className="mt-2 text-[12px] font-semibold text-red-800">{copyError}</p>
@@ -259,7 +262,10 @@ export function ChamarEntregadorModal({
             disabled={waDigits(rider).length < 12}
             className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white disabled:opacity-40"
           >
-            🛵 Despachar no WhatsApp do Motoboy
+            <span className="inline-flex items-center gap-2">
+              <Icon3D icon={Bike} size="sm" variant="emerald" />
+              Despachar no WhatsApp do Motoboy
+            </span>
           </button>
           {address ? (
             <div className="mt-3 grid gap-2 sm:grid-cols-2">

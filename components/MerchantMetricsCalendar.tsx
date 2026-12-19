@@ -111,7 +111,7 @@ export function MerchantMetricsCalendar({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[1.45rem] font-semibold leading-tight text-zinc-950">
-            📊 Desempenho & Faturamento Completo
+            Desempenho & Faturamento Completo
           </h3>
           <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-zinc-600">
             Toque num dia para ver o caixa. A virada segue o horário de Brasília.
@@ -194,7 +194,7 @@ export function MerchantMetricsCalendar({
                   {day.faturamentoBruto > 0 || day.pedidos > 0 ? (
                     <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
                   ) : null}
-                  {day.campeao ? <span aria-hidden>🔥</span> : null}
+                  {day.campeao ? <span aria-hidden></span> : null}
                 </span>
               </span>
               {amount ? (

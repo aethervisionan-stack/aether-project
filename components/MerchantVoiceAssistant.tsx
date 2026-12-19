@@ -121,10 +121,10 @@ export function askStoreManager(question: string): void {
 }
 
 const SHORTCUTS = [
-  "📊 Resumo das minhas vendas hoje",
-  "📲 Texto de WhatsApp para atrair pedidos agora",
-  "🔁 Como puxar clientes dos apps para meu site",
-  "💳 Verificar status do meu recebimento",
+  "Resumo das minhas vendas hoje",
+  "Texto de WhatsApp para atrair pedidos agora",
+  "Como puxar clientes dos apps para meu site",
+  "Verificar status do meu recebimento",
 ] as const;
 
 type Turn = { role: "user" | "assistant"; content: string };
@@ -276,7 +276,7 @@ export function ManagerVoiceBar() {
               : "border border-zinc-300 bg-white text-zinc-950"
           }`}
         >
-          {enabled ? "🔊 Sirene ativa" : "🔊 Ativar sirene"}
+          {enabled ? "Sirene ativa" : "Ativar sirene"}
         </button>
         <button
           type="button"
@@ -1024,7 +1024,7 @@ export function MerchantVoiceAssistant({
               <h2 className="text-[15px] font-semibold">Gerente IA da Loja</h2>
               <p className="mt-0.5 truncate text-[12px] text-white/70">{storeName}</p>
               <p className="mt-1 text-[11px] font-medium text-emerald-200/90">
-                🟢 Dados ao vivo da sua loja
+                Dados ao vivo da sua loja
               </p>
             </div>
             <button
@@ -1071,7 +1071,7 @@ export function MerchantVoiceAssistant({
             {error ? <p className="text-[12px] text-amber-200">{error}</p> : null}
             {liveOn && livePhase === "listening" ? (
               <p className="text-[13px] font-medium text-emerald-200">
-                🎙️ Ouvindo você... {heard}
+                Ouvindo você... {heard}
               </p>
             ) : listening ? (
               <p className="text-[13px] font-medium text-emerald-200">
@@ -1098,7 +1098,7 @@ export function MerchantVoiceAssistant({
                     ? "Gerente falando"
                     : livePhase === "thinking"
                       ? "Pensando..."
-                      : "🎙️ Ouvindo você..."}
+                      : "Ouvindo você..."}
                 </p>
                 <div className="grid w-full grid-cols-2 gap-2">
                   <button
@@ -1106,14 +1106,14 @@ export function MerchantVoiceAssistant({
                     onClick={bargeIn}
                     className="min-h-11 rounded-full bg-white px-3 text-[13px] font-semibold text-zinc-950"
                   >
-                    ✋ Interromper
+                    Interromper
                   </button>
                   <button
                     type="button"
                     onClick={hangupLive}
                     className="min-h-11 rounded-full bg-red-600 px-3 text-[13px] font-semibold text-white"
                   >
-                    🔴 Encerrar Conversa
+                    Encerrar Conversa
                   </button>
                 </div>
               </div>
@@ -1123,7 +1123,7 @@ export function MerchantVoiceAssistant({
                 onClick={() => void startLiveCall()}
                 className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 text-[15px] font-semibold text-white"
               >
-                📞 Conversa Ao Vivo (Mãos Livres)
+                Conversa Ao Vivo (Mãos Livres)
               </button>
             )}
             <div className="mt-2">
