@@ -103,7 +103,6 @@ import {
   formatAffiliatePricingWhatsApp,
   formatBRLFromCentavos,
   iniciaisNome,
-  MIN_SAQUE_CENTAVOS,
   persistAfiliadoRefClient,
   labelTrimestreAtual,
   PODIO_PREMIOS,
@@ -647,6 +646,13 @@ const toneClass: Record<TimelineItem["tone"], string> = {
   slate: "bg-transparent text-zinc-500",
 };
 
+function maskPixChave(raw: string): string {
+  const chave = String(raw || "").trim();
+  if (!chave) return "";
+  if (chave.length <= 4) return `***${chave}`;
+  return `***${chave.slice(-6)}**`;
+}
+
 const historyBadgeClass: Record<
   PartnerCommissionHistoryItem["badge_tone"],
   string
@@ -955,8 +961,8 @@ export function AfiliadosClient() {
     return concPorPresenca.slice(0, Math.max(50, concMostrar));
   }, [concPorPresenca, concMostrar]);
 
-  const loadMe = useCallback(async () => {
-    setLoading(true);
+  const loadMe = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     setError(null);
     try {
       const convite = readConviteParceiroClient();
@@ -1211,11 +1217,23 @@ export function AfiliadosClient() {
       setNotice("Perfil salvo.");
       setPerfilAvatarDataUrl(null);
       if (data.afiliado) {
+        setPayload((prev) =>
+          prev
+            ? {
+                ...prev,
+                afiliado: { ...prev.afiliado, ...data.afiliado },
+              }
+            : prev,
+        );
+        setPixTipo(data.afiliado.pix_tipo || "");
+        setPixChave(data.afiliado.pix_chave || "");
+        setPixTitular(data.afiliado.pix_titular || data.afiliado.nome || "");
+        setPixDocumento(data.afiliado.pix_documento || "");
         setUserDisplayName(
           displayNomeAfiliado(data.afiliado, userDisplayName),
         );
       }
-      await loadMe();
+      await loadMe({ silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao salvar perfil.");
     } finally {
@@ -2590,13 +2608,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       .replaceAll("ref=CODIGO", `ref=${code}`)
       .replaceAll("convite=CODIGO", `convite=${code}`);
   }
-  const pixSalva = Boolean(
-    payload?.afiliado?.pix_chave && payload?.afiliado?.pix_tipo,
-  );
+  const pixChaveSalva = String(payload?.afiliado?.pix_chave || "").trim();
+  const pixSalva = Boolean(pixChaveSalva);
+  const pixChaveMascarada = maskPixChave(pixChaveSalva);
   const saldoDisponivelCentavos =
     stats?.saldoDisponivelCentavos ?? stats?.saldoCentavos ?? 0;
   const saldoEmLiberacaoCentavos = stats?.saldoEmLiberacaoCentavos ?? 0;
-  const saldoOk = saldoDisponivelCentavos >= MIN_SAQUE_CENTAVOS;
+  const saldoOk = saldoDisponivelCentavos > 0;
   const podeSacar = Boolean(stats && saldoOk && pixSalva);
   const comissaoLabel =
     stats?.comissaoPorVendaLabel || formatBRLFromCentavos(comissaoAtual);
@@ -2635,7 +2653,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   if (!pixSalva) {
     saqueHint = "Cadastre sua chave Pix em Meu Perfil & Configurações.";
   } else if (!saldoOk) {
-    saqueHint = `Saldo mínimo: ${formatBRLFromCentavos(MIN_SAQUE_CENTAVOS)}. Disponível: ${stats?.saldoDisponivelLabel || stats?.saldoLabel || "R$ 0,00"}${saldoEmLiberacaoCentavos > 0 ? ` · ${formatBRLFromCentavos(saldoEmLiberacaoCentavos)} em liberação (${garantiaDias} dias CDC Art. 49)` : ""}.`;
+    saqueHint = "Chave Pix pronta · Aguardando saldo disponível > R$ 0,00";
   }
 
 
@@ -4919,7 +4937,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       <p className={labelMuted}>Saque Pix</p>
                       <p className="mt-1 text-[13px] text-zinc-500">
                         {pixSalva
-                          ? "Só o saldo disponível · Asaas"
+                          ? `✅ Chave Pix ativa: ${pixChaveMascarada}`
                           : "Cadastre a chave em Perfil & Configurações"}
                       </p>
                     </div>

@@ -31,7 +31,7 @@ import {
   listComissoesRecorrentesEmLiberacao,
   listHistoricoComissoesRecorrentes,
   listSaquesDoAfiliado,
-  loadAfiliadoPixIdentity,
+  mergeAfiliadoPixWallet,
   loadVipResgates,
   sumSubAffiliateBonusCentavos,
   updateAfiliadoPerfil,
@@ -107,13 +107,7 @@ export async function GET(req: Request) {
         conviteCodigo,
       });
 
-    let afiliado = rawAfiliado;
-    const identity = await loadAfiliadoPixIdentity(afiliado);
-    afiliado = {
-      ...afiliado,
-      pix_titular: identity.titular,
-      pix_documento: identity.documento,
-    };
+    let afiliado = await mergeAfiliadoPixWallet(rawAfiliado);
     const foreignOwned = foreignPartnerResponse(
       req,
       {
@@ -144,6 +138,8 @@ export async function GET(req: Request) {
         /* migration may be pending */
       }
     }
+
+    afiliado = await mergeAfiliadoPixWallet(afiliado);
 
     const clientes = await listClientesDoAfiliado(afiliado.codigo);
     const previas = await listPreviasDoAfiliado(afiliado.codigo, afiliado.id);
@@ -528,7 +524,10 @@ export async function PATCH(request: Request) {
       /* ignore metadata mirror failures */
     }
 
-    return NextResponse.json({ ok: true, afiliado });
+    return NextResponse.json({
+      ok: true,
+      afiliado: await mergeAfiliadoPixWallet(afiliado),
+    });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Falha ao salvar perfil.";

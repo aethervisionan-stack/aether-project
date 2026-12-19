@@ -697,37 +697,59 @@ export async function ensureAfiliadoForUser(opts: {
 
 const PIX_IDENTITY_META = "pix_saque_identidade";
 
-async function readPixIdentityMeta(userId: string): Promise<{
+type PixWalletMeta = {
   titular: string;
   documento: string;
-}> {
+  tipo: PixTipo | "";
+  chave: string;
+};
+
+async function readPixWalletMeta(userId: string): Promise<PixWalletMeta> {
   try {
     const supabase = getSupabaseAdmin();
     const { data } = await supabase.auth.admin.getUserById(userId);
     const meta = (data.user?.user_metadata || {}) as Record<string, unknown>;
     const raw = (meta[PIX_IDENTITY_META] || {}) as Record<string, unknown>;
     return {
-      titular: String(raw.titular || "").trim(),
-      documento: String(raw.documento || "").replace(/\D+/g, ""),
+      titular: String(raw.titular || meta.pix_titular || "").trim(),
+      documento: String(raw.documento || meta.pix_documento || "").replace(
+        /\D+/g,
+        "",
+      ),
+      tipo: parsePixTipo(raw.tipo || raw.pix_tipo || meta.pix_tipo),
+      chave: String(raw.chave || raw.pix_chave || meta.pix_chave || "").trim(),
     };
   } catch {
-    return { titular: "", documento: "" };
+    return { titular: "", documento: "", tipo: "", chave: "" };
   }
 }
 
-async function writePixIdentityMeta(
+async function writePixWalletMeta(
   userId: string,
-  titular: string,
-  documento: string,
+  patch: Partial<PixWalletMeta>,
 ) {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.auth.admin.getUserById(userId);
   if (error || !data.user) return;
   const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
+  const prev = await readPixWalletMeta(userId);
+  const next: PixWalletMeta = {
+    titular:
+      patch.titular !== undefined
+        ? String(patch.titular || "").trim()
+        : prev.titular,
+    documento:
+      patch.documento !== undefined
+        ? String(patch.documento || "").replace(/\D+/g, "")
+        : prev.documento,
+    tipo: patch.tipo !== undefined ? parsePixTipo(patch.tipo) : prev.tipo,
+    chave:
+      patch.chave !== undefined ? String(patch.chave || "").trim() : prev.chave,
+  };
   await supabase.auth.admin.updateUserById(userId, {
     user_metadata: {
       ...meta,
-      [PIX_IDENTITY_META]: { titular, documento },
+      [PIX_IDENTITY_META]: next,
     },
   });
 }
@@ -736,13 +758,34 @@ export async function loadAfiliadoPixIdentity(afiliado: AfiliadoRecord): Promise
   titular: string;
   documento: string;
 }> {
-  const meta = await readPixIdentityMeta(afiliado.user_id);
+  const wallet = await loadAfiliadoPixWallet(afiliado);
+  return { titular: wallet.pix_titular, documento: wallet.pix_documento };
+}
+
+export async function loadAfiliadoPixWallet(afiliado: AfiliadoRecord): Promise<{
+  pix_tipo: PixTipo | "";
+  pix_chave: string;
+  pix_titular: string;
+  pix_documento: string;
+}> {
+  const meta = await readPixWalletMeta(afiliado.user_id);
   return {
-    titular: String(afiliado.pix_titular || meta.titular || afiliado.nome || "").trim(),
-    documento: String(
+    pix_tipo: parsePixTipo(afiliado.pix_tipo) || meta.tipo,
+    pix_chave: String(afiliado.pix_chave || meta.chave || "").trim(),
+    pix_titular: String(
+      afiliado.pix_titular || meta.titular || afiliado.nome || "",
+    ).trim(),
+    pix_documento: String(
       afiliado.pix_documento || meta.documento || "",
     ).replace(/\D+/g, ""),
   };
+}
+
+export async function mergeAfiliadoPixWallet(
+  afiliado: AfiliadoRecord,
+): Promise<AfiliadoRecord> {
+  const wallet = await loadAfiliadoPixWallet(afiliado);
+  return { ...afiliado, ...wallet };
 }
 
 export async function updateAfiliadoPix(opts: {
@@ -792,13 +835,15 @@ export async function updateAfiliadoPix(opts: {
     throw new Error(error?.message || "Falha ao salvar chave Pix.");
   }
 
-  if (titular || documento) {
-    await writePixIdentityMeta(opts.userId, titular, documento);
-  }
+  await writePixWalletMeta(opts.userId, {
+    tipo: opts.pixTipo,
+    chave: opts.pixChave.trim(),
+    ...(titular ? { titular } : {}),
+    ...(documento ? { documento } : {}),
+  });
 
   const mapped = mapAfiliadoRow(data as Record<string, unknown>);
-  const identity = await loadAfiliadoPixIdentity(mapped);
-  return { ...mapped, pix_titular: identity.titular, pix_documento: identity.documento };
+  return mergeAfiliadoPixWallet(mapped);
 }
 
 export type AfiliadoPerfilUpdate = {
@@ -879,19 +924,36 @@ export async function updateAfiliadoPerfil(opts: {
       .single();
     if (!error && data) {
       const mapped = mapAfiliadoRow(data as unknown as Record<string, unknown>);
-      if (patch.pix_titular !== undefined || patch.pix_documento !== undefined) {
-        await writePixIdentityMeta(
-          opts.userId,
-          String(patch.pix_titular || mapped.pix_titular || mapped.nome || "").trim(),
-          String(patch.pix_documento || mapped.pix_documento || "").replace(/\D+/g, ""),
-        );
+      if (
+        patch.pix_tipo !== undefined ||
+        patch.pix_chave !== undefined ||
+        patch.pix_titular !== undefined ||
+        patch.pix_documento !== undefined
+      ) {
+        await writePixWalletMeta(opts.userId, {
+          ...(patch.pix_tipo !== undefined
+            ? { tipo: parsePixTipo(patch.pix_tipo) || mapped.pix_tipo }
+            : {}),
+          ...(patch.pix_chave !== undefined
+            ? { chave: String(patch.pix_chave || mapped.pix_chave || "").trim() }
+            : {}),
+          ...(patch.pix_titular !== undefined
+            ? {
+                titular: String(
+                  patch.pix_titular || mapped.pix_titular || mapped.nome || "",
+                ).trim(),
+              }
+            : {}),
+          ...(patch.pix_documento !== undefined
+            ? {
+                documento: String(
+                  patch.pix_documento || mapped.pix_documento || "",
+                ).replace(/\D+/g, ""),
+              }
+            : {}),
+        });
       }
-      const identity = await loadAfiliadoPixIdentity(mapped);
-      return {
-        ...mapped,
-        pix_titular: identity.titular,
-        pix_documento: identity.documento,
-      };
+      return mergeAfiliadoPixWallet(mapped);
     }
     lastError = error;
     if (isMissingRelation(error)) {
@@ -1377,9 +1439,11 @@ export async function solicitarSaqueAfiliado(opts: {
   }
 
   const run = (async () => {
-  const { afiliado, tableReady } = await ensureAfiliadoForUser({
+  const ensured = await ensureAfiliadoForUser({
     userId,
   });
+  const afiliado = await mergeAfiliadoPixWallet(ensured.afiliado);
+  const tableReady = ensured.tableReady;
   if (!tableReady) {
     throw new Error(
       "Aplique supabase/migrations/20260322_afiliados.sql para solicitar saques.",
