@@ -542,6 +542,16 @@ export function VitrineShellFooter({
               >
                 Criar minha loja
               </Link>
+              <Link
+                href="/entregador"
+                className={`text-[13px] font-semibold transition ${
+                  dark
+                    ? "text-white/85 hover:text-white"
+                    : "text-zinc-700 hover:text-zinc-900"
+                }`}
+              >
+                Portal do Entregador
+              </Link>
             </div>
           </nav>
           <nav aria-label="Documentos legais" className="flex flex-col gap-2">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  Bike,
   CalendarDays,
   Check,
   Globe2,
@@ -85,6 +86,11 @@ const FEATURES: { title: string; body: string; icon: LucideIcon }[] = [
     body: "Tudo fecha onde você já atende — ticket limpo, confirmação rápida, zero comissão por pedido.",
     icon: MessageCircle,
   },
+  {
+    title: "🛵 Portal Mobile do Entregador & Acerto Automático",
+    body: "Link direto sem app para o motoboy abrir rotas no Waze/Maps em 1 toque, confirmar entregas e fechar o acerto de taxas do turno automaticamente.",
+    icon: Bike,
+  },
 ];
 
 const STEPS: { n: string; title: string; body: string; icon: LucideIcon }[] = [
@@ -143,6 +149,7 @@ const COMPARE_COLUMNS = [
       "100% pelo celular em 2 minutos (zero instalação)",
       "Vitrine 4K em movimento + IA que legenda suas fotos",
       "Delivery + Agenda de Serviços + Domínio .com.br no Google",
+      "🛵 Portal Mobile do Entregador & Acerto Automático — Waze/Maps em 1 toque e taxas do turno fechadas sozinhas",
       "Tudo liberado com 30 dias de carência na mensalidade",
     ],
   },
@@ -153,6 +160,7 @@ const PLAN_SHARED = [
   "IA Vision: nome e legenda automática nas fotos",
   "SEO Google da sua cidade (Grátis)",
   "Entrega própria + retirada (99 e Uber Direct em breve)",
+  "🛵 Portal Mobile do Entregador + Acerto de Corridas (Incluso)",
   `Hospedagem e atualizações no R$ ${MYSTORE_MONTHLY}/mês`,
   "Pix na conta · 0% de comissão · Garantia 30 dias",
 ] as const;
@@ -259,7 +267,7 @@ export function LandingHome() {
               O poder da plataforma, sem entregar a margem
             </h2>
             <p className={vt.darkLead}>
-              Seis capacidades claras para vender, agendar e crescer com a MYN.
+              Capacidades claras para vender, agendar, entregar e crescer com a MYN.
             </p>
           </div>
           <ul className="mx-auto mt-12 grid max-w-6xl grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -552,6 +560,7 @@ export function LandingHome() {
                     "Desenvolvimento personalizado pelo time M Y N",
                     "Acompanhamento 1 a 1 no WhatsApp",
                     "Pix direto · 0% de comissão",
+                    "🛵 Portal Mobile do Entregador + Acerto de Corridas (Incluso)",
                     "Garantia 30 dias",
                   ] as const
                 ).map((text) => (
