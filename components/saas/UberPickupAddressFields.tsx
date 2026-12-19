@@ -30,6 +30,14 @@ type Props = {
 const DEFAULT_INPUT =
   "mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px] disabled:opacity-60";
 
+function cleanFictionalPhone(raw: string): string {
+  const digits = String(raw || "").replace(/\D+/g, "");
+  if (!digits || digits === "5511999999999" || digits === "11999999999") {
+    return "";
+  }
+  return raw;
+}
+
 function isComplete(parts: PickupAddressParts, phone: string): boolean {
   return Boolean(
     parts.cep.replace(/\D+/g, "").length === 8 &&
@@ -54,7 +62,7 @@ export function UberPickupAddressFields({
   const [parts, setParts] = useState<PickupAddressParts>(() =>
     parsePickupAddressLine(initialAddress),
   );
-  const [phone, setPhone] = useState(initialPhone);
+  const [phone, setPhone] = useState(() => cleanFictionalPhone(initialPhone));
   const [cepLoading, setCepLoading] = useState(false);
   const [cepError, setCepError] = useState<string | null>(null);
   const onChangeRef = useRef(onChange);
@@ -116,8 +124,7 @@ export function UberPickupAddressFields({
         {required ? <span className="text-red-500"> *</span> : null}
       </p>
       <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-500">
-        Obrigatório para Entrega Automática via Uber. Digite o CEP para
-        preencher rua, bairro, cidade e UF (você pode editar).
+        Digite os 8 dígitos do CEP para preencher rua, bairro, cidade e UF.
       </p>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -197,7 +204,7 @@ export function UberPickupAddressFields({
           <input
             value={parts.cidade}
             onChange={(e) => patchParts({ cidade: e.target.value })}
-            placeholder="Campinas"
+            placeholder="Cidade"
             className={inputClassName}
             disabled={disabled}
             required={required}
@@ -227,7 +234,7 @@ export function UberPickupAddressFields({
           <input
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder="(14) 99999-9999"
+            placeholder="WhatsApp da loja"
             inputMode="tel"
             autoComplete="tel"
             className={inputClassName}

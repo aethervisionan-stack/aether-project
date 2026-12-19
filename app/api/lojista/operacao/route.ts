@@ -136,8 +136,12 @@ export async function POST(request: Request) {
       next.delivery_neighborhoods = parseNeighborhoodFees(
         body.delivery_neighborhoods,
       );
-      next.own_delivery_fee_type =
-        next.delivery_neighborhoods.length > 0 ? "by_neighborhood" : prev.own_delivery_fee_type;
+    }
+    if ("own_delivery_fee_type" in body) {
+      const feeType = String(body.own_delivery_fee_type || "").trim();
+      if (feeType === "fixed" || feeType === "by_neighborhood" || feeType === "free") {
+        next.own_delivery_fee_type = feeType;
+      }
     }
     if ("delivery_default_fee" in body) {
       const fee = Number(body.delivery_default_fee);

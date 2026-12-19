@@ -1,20 +1,12 @@
 "use client";
 
-import {
-  Check,
-  Loader2,
-  Bike,
-  Sparkles,
-  Truck,
-  Store,
-} from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { AjudaLabel } from "@/components/saas/AjudaTooltip";
 import { UberPickupAddressFields } from "@/components/saas/UberPickupAddressFields";
-import { AJUDA } from "@/lib/saas/ajuda-copy";
-import type { ConteudoSite } from "@/lib/saas/types";
-import type { OwnDeliveryFeeType } from "@/lib/saas/flexible-delivery";
 import { formatBRL } from "@/lib/saas/commerce";
+import type { NeighborhoodFee } from "@/lib/saas/delivery-ops";
+import type { OwnDeliveryFeeType } from "@/lib/saas/flexible-delivery";
+import type { ConteudoSite } from "@/lib/saas/types";
 
 type DeliveryPublic = {
   uber_direct_enabled: boolean;
@@ -42,14 +34,31 @@ type Props = {
   siteId: string;
   content: ConteudoSite;
   storeName?: string;
+  horario: string;
+  onHorarioChange: (value: string) => void;
   onSaved?: (uber: DeliveryPublic) => void;
+  onOpsSaved?: (ops: {
+    delivery_neighborhoods: NeighborhoodFee[];
+    delivery_default_fee: number;
+    frete_gratis_min: number;
+    own_delivery_fee_type: "fixed" | "by_neighborhood";
+    horarioFuncionamento: string;
+  }) => void;
 };
+
+function moneyInput(value: string): number {
+  const n = Number(String(value).replace(",", "."));
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
 
 export function UberDirectSettingsPanel({
   siteId,
   content,
   storeName,
+  horario,
+  onHorarioChange,
   onSaved,
+  onOpsSaved,
 }: Props) {
   const [ownEnabled, setOwnEnabled] = useState(
     content.own_delivery_enabled !== false,
@@ -57,15 +66,30 @@ export function UberDirectSettingsPanel({
   const [pickupEnabled, setPickupEnabled] = useState(
     content.pickup_enabled !== false,
   );
-  const [ownFeeType, setOwnFeeType] = useState<OwnDeliveryFeeType>(
-    content.own_delivery_fee_type || "fixed",
+  const [feeMode, setFeeMode] = useState<"fixed" | "by_neighborhood">(
+    content.own_delivery_fee_type === "by_neighborhood"
+      ? "by_neighborhood"
+      : "fixed",
   );
-  const [ownFeeCents, setOwnFeeCents] = useState(
-    content.own_delivery_fixed_fee || 600,
+  const [fixedFee, setFixedFee] = useState(
+    content.own_delivery_fixed_fee
+      ? String((content.own_delivery_fixed_fee / 100).toFixed(2))
+      : "",
   );
-  const [freeThresholdCents, setFreeThresholdCents] = useState(
-    content.own_delivery_free_threshold || 6000,
+  const [rows, setRows] = useState<NeighborhoodFee[]>(
+    content.delivery_neighborhoods || [],
   );
+  const [bairro, setBairro] = useState("");
+  const [taxa, setTaxa] = useState("");
+  const [defaultFee, setDefaultFee] = useState(
+    content.delivery_default_fee > 0 ? String(content.delivery_default_fee) : "",
+  );
+  const [freeMin, setFreeMin] = useState(() => {
+    const brl =
+      content.frete_gratis_min ||
+      (content.own_delivery_free_threshold || 0) / 100;
+    return brl > 0 ? String(brl) : "";
+  });
   const [etaMin, setEtaMin] = useState(content.own_delivery_eta_min || 30);
   const [etaMax, setEtaMax] = useState(content.own_delivery_eta_max || 45);
   const [pickupAddress, setPickupAddress] = useState(
@@ -85,9 +109,24 @@ export function UberDirectSettingsPanel({
   useEffect(() => {
     setOwnEnabled(content.own_delivery_enabled !== false);
     setPickupEnabled(content.pickup_enabled !== false);
-    setOwnFeeType(content.own_delivery_fee_type || "fixed");
-    setOwnFeeCents(content.own_delivery_fixed_fee || 600);
-    setFreeThresholdCents(content.own_delivery_free_threshold || 6000);
+    setFeeMode(
+      content.own_delivery_fee_type === "by_neighborhood"
+        ? "by_neighborhood"
+        : "fixed",
+    );
+    setFixedFee(
+      content.own_delivery_fixed_fee
+        ? String((content.own_delivery_fixed_fee / 100).toFixed(2))
+        : "",
+    );
+    setRows(content.delivery_neighborhoods || []);
+    setDefaultFee(
+      content.delivery_default_fee > 0 ? String(content.delivery_default_fee) : "",
+    );
+    const brl =
+      content.frete_gratis_min ||
+      (content.own_delivery_free_threshold || 0) / 100;
+    setFreeMin(brl > 0 ? String(brl) : "");
     setEtaMin(content.own_delivery_eta_min || 30);
     setEtaMax(content.own_delivery_eta_max || 45);
     setPickupAddress(
@@ -96,6 +135,23 @@ export function UberDirectSettingsPanel({
     setPickupPhone(content.uber_pickup_phone || content.owner_phone || "");
     setPickupName(content.uber_pickup_name || storeName || "");
   }, [content, storeName]);
+
+  function addRow() {
+    const name = bairro.trim();
+    const value = moneyInput(taxa);
+    if (!name || !Number.isFinite(value) || value < 0 || !taxa.trim()) {
+      setError("Informe o bairro e a taxa.");
+      return;
+    }
+    setRows((prev) => {
+      const key = name.toLowerCase();
+      const next = prev.filter((row) => row.bairro.toLowerCase() !== key);
+      return [...next, { bairro: name, taxa: Number(value.toFixed(2)) }];
+    });
+    setBairro("");
+    setTaxa("");
+    setError(null);
+  }
 
   async function save() {
     setSaving(true);
@@ -111,8 +167,10 @@ export function UberDirectSettingsPanel({
       setSaving(false);
       return;
     }
+    const freeBrl = moneyInput(freeMin);
+    const fixedCents = Math.round(moneyInput(fixedFee) * 100);
     try {
-      const res = await fetch("/api/lojista/uber-direct", {
+      const logistics = await fetch("/api/lojista/uber-direct", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -120,12 +178,9 @@ export function UberDirectSettingsPanel({
           siteId,
           own_delivery_enabled: ownEnabled,
           pickup_enabled: pickupEnabled,
-          own_delivery_fee_type: ownFeeType,
-          own_delivery_fixed_fee: Math.max(0, Math.round(ownFeeCents)),
-          own_delivery_free_threshold: Math.max(
-            0,
-            Math.round(freeThresholdCents),
-          ),
+          own_delivery_fee_type: feeMode,
+          own_delivery_fixed_fee: Math.max(0, fixedCents),
+          own_delivery_free_threshold: Math.round(freeBrl * 100),
           own_delivery_eta_min: Math.max(5, Math.round(etaMin)),
           own_delivery_eta_max: Math.max(5, Math.round(etaMax)),
           own_delivery_estimated_minutes: Math.max(5, Math.round(etaMax)),
@@ -136,22 +191,54 @@ export function UberDirectSettingsPanel({
           force_uber_off: true,
         }),
       });
-      const data = (await res.json()) as {
+      const logisticsData = (await logistics.json()) as {
         ok?: boolean;
         error?: string;
-        warning?: string;
         uber?: DeliveryPublic;
       };
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Não foi possível salvar.");
+      if (!logistics.ok || !logisticsData.ok) {
+        throw new Error(logisticsData.error || "Não foi possível salvar a entrega.");
       }
-      if (data.uber) {
-        onSaved?.(data.uber);
+
+      const fees = await fetch("/api/lojista/operacao", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siteId,
+          delivery_neighborhoods: rows,
+          delivery_default_fee: moneyInput(defaultFee),
+          frete_gratis_min: freeBrl,
+          own_delivery_fee_type: feeMode,
+        }),
+      });
+      const feesData = (await fees.json()) as { ok?: boolean; error?: string };
+      if (!fees.ok || !feesData.ok) {
+        throw new Error(feesData.error || "Não foi possível salvar as taxas.");
       }
-      setMessage(
-        data.warning ||
-          "Logística salva. Métodos ativos: Entrega Própria e Retirada. 99 Entregas e Uber Direct em breve.",
+
+      const form = new FormData();
+      form.append("id", siteId);
+      form.append(
+        "conteudo_json",
+        JSON.stringify({ horarioFuncionamento: horario.trim() }),
       );
+      const hours = await fetch("/api/update-site", { method: "POST", body: form });
+      const hoursData = (await hours.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!hours.ok) {
+        throw new Error(hoursData.error || "Não foi possível salvar o horário.");
+      }
+
+      if (logisticsData.uber) onSaved?.(logisticsData.uber);
+      onOpsSaved?.({
+        delivery_neighborhoods: rows,
+        delivery_default_fee: moneyInput(defaultFee),
+        frete_gratis_min: freeBrl,
+        own_delivery_fee_type: feeMode,
+        horarioFuncionamento: horario.trim(),
+      });
+      setMessage("Entregas, taxas e horários salvos. O checkout já usa esses valores.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao salvar");
     } finally {
@@ -160,224 +247,196 @@ export function UberDirectSettingsPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)] sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
-            Configurações · Logística & Entrega
-          </p>
-          <h2 className="mt-1 flex items-center gap-2 text-[1.15rem] font-semibold tracking-tight text-zinc-900">
-            <Truck className="size-5" strokeWidth={1.5} aria-hidden />
-            Logística & Entrega
-          </h2>
-          <p className="mt-1 max-w-xl text-[13px] text-zinc-500">
-            Ative Entrega Própria e Retirada. Entregas automáticas parceiras
-            entram quando a homologação for liberada na assinatura.
-          </p>
-        </div>
+    <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+      <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
+        🛵 Entregas, Taxas por Bairro & Horários
+      </h2>
+      <p className="mt-1 text-[13px] font-medium leading-relaxed text-zinc-700">
+        Ative os jeitos de receber o pedido, escolha a cobrança do frete e informe o horário da loja.
+      </p>
+
+      <div className="mt-4 grid gap-2 min-[520px]:grid-cols-2">
+        <label className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-zinc-200 px-3 py-2 text-[13px] font-semibold text-zinc-950">
+          Entrega Própria / Motoboy
+          <input
+            type="checkbox"
+            checked={ownEnabled}
+            onChange={(e) => setOwnEnabled(e.target.checked)}
+            className="size-4 rounded border-zinc-300"
+          />
+        </label>
+        <label className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-zinc-200 px-3 py-2 text-[13px] font-semibold text-zinc-950">
+          Retirada no Balcão
+          <input
+            type="checkbox"
+            checked={pickupEnabled}
+            onChange={(e) => setPickupEnabled(e.target.checked)}
+            className="size-4 rounded border-zinc-300"
+          />
+        </label>
       </div>
 
-      <div className="mt-5 grid gap-3 lg:grid-cols-2">
-        <div
-          className={`rounded-2xl border p-4 ${
-            ownEnabled
-              ? "border-zinc-900 bg-zinc-50 ring-1 ring-zinc-900"
-              : "border-zinc-200 bg-white"
-          }`}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Bike className="size-5 text-zinc-800" strokeWidth={1.5} aria-hidden />
-              <div>
-                <p className="text-[14px] font-semibold text-zinc-900">
-                  Entrega Própria / Motoboy Local
-                </p>
-                <span className="mt-0.5 inline-block rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                  Ativo agora
-                </span>
-              </div>
-            </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-zinc-600">
-              <input
-                type="checkbox"
-                checked={ownEnabled}
-                onChange={(e) => setOwnEnabled(e.target.checked)}
-                className="size-4 rounded border-zinc-300"
-              />
-              Ativar
-            </label>
+      {ownEnabled ? (
+        <div className="mt-4 space-y-3">
+          <p className="text-[13px] font-semibold text-zinc-950">Cobrança do frete</p>
+          <div className="grid gap-2 min-[520px]:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setFeeMode("fixed")}
+              className={`min-h-11 rounded-full px-3 text-[13px] font-semibold ${
+                feeMode === "fixed"
+                  ? "bg-zinc-950 text-white"
+                  : "border border-zinc-300 bg-white text-zinc-950"
+              }`}
+            >
+              Taxa Fixa
+            </button>
+            <button
+              type="button"
+              onClick={() => setFeeMode("by_neighborhood")}
+              className={`min-h-11 rounded-full px-3 text-[13px] font-semibold ${
+                feeMode === "by_neighborhood"
+                  ? "bg-zinc-950 text-white"
+                  : "border border-zinc-300 bg-white text-zinc-950"
+              }`}
+            >
+              Taxa por Bairro
+            </button>
           </div>
-          {ownEnabled ? (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="block text-[12px] font-medium text-zinc-600 sm:col-span-2">
-                Tipo de taxa
-                <select
-                  value={ownFeeType}
-                  onChange={(e) =>
-                    setOwnFeeType(e.target.value as OwnDeliveryFeeType)
-                  }
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+
+          {feeMode === "fixed" ? (
+            <label className="block text-[13px] font-semibold text-zinc-950">
+              Taxa fixa (R$)
+              <input
+                value={fixedFee}
+                onChange={(e) => setFixedFee(e.target.value)}
+                placeholder="Ex.: 6,00"
+                inputMode="decimal"
+                className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+              />
+            </label>
+          ) : (
+            <div>
+              <div className="grid gap-2 min-[520px]:grid-cols-[1fr_8rem_auto]">
+                <input
+                  value={bairro}
+                  onChange={(e) => setBairro(e.target.value)}
+                  placeholder="Bairro, ex.: Centro"
+                  className="min-h-11 rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+                />
+                <input
+                  value={taxa}
+                  onChange={(e) => setTaxa(e.target.value)}
+                  placeholder="R$ 5,00"
+                  inputMode="decimal"
+                  className="min-h-11 rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+                />
+                <button
+                  type="button"
+                  onClick={addRow}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white"
                 >
-                  <option value="fixed">Taxa fixa</option>
-                  <option value="by_neighborhood">Por bairro</option>
-                  <option value="free">Sempre grátis</option>
-                </select>
-              </label>
-              {ownFeeType !== "free" ? (
-                <>
-                  <label className="block text-[12px] font-medium text-zinc-600">
-                    Taxa fixa (R$)
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.5}
-                      value={(ownFeeCents / 100).toFixed(2)}
-                      onChange={(e) => {
-                        const brl = Number(e.target.value);
-                        setOwnFeeCents(
-                          Number.isFinite(brl) ? Math.round(brl * 100) : 0,
-                        );
-                      }}
-                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
-                    />
-                    <span className="mt-1 block text-[11px] text-zinc-400">
-                      Ex.: {formatBRL(6)}
-                    </span>
-                  </label>
-                  <label className="block text-[12px] font-medium text-zinc-600">
-                    Frete grátis a partir de (R$)
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={(freeThresholdCents / 100).toFixed(0)}
-                      onChange={(e) => {
-                        const brl = Number(e.target.value);
-                        setFreeThresholdCents(
-                          Number.isFinite(brl) ? Math.round(brl * 100) : 0,
-                        );
-                      }}
-                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
-                    />
-                    <span className="mt-1 block text-[11px] text-zinc-400">
-                      Ex.: {formatBRL(60)} · 0 = desliga o limiar
-                    </span>
-                  </label>
-                </>
-              ) : null}
-              <label className="block text-[12px] font-medium text-zinc-600">
-                <AjudaLabel texto={AJUDA.tempoEntregaPropria} light>
-                  ETA mínimo (min)
-                </AjudaLabel>
-                <input
-                  type="number"
-                  min={5}
-                  max={240}
-                  value={etaMin}
-                  onChange={(e) => setEtaMin(Number(e.target.value) || 30)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
-                />
-              </label>
-              <label className="block text-[12px] font-medium text-zinc-600">
-                ETA máximo (min)
-                <input
-                  type="number"
-                  min={5}
-                  max={240}
-                  value={etaMax}
-                  onChange={(e) => setEtaMax(Number(e.target.value) || 45)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
-                />
-                <span className="mt-1 block text-[11px] text-zinc-400">
-                  Cliente vê ~{Math.min(etaMin, etaMax)}–{Math.max(etaMin, etaMax)}{" "}
-                  min
-                </span>
-              </label>
-            </div>
-          ) : null}
-        </div>
-
-        <div
-          className={`rounded-2xl border p-4 ${
-            pickupEnabled
-              ? "border-zinc-900 bg-zinc-50 ring-1 ring-zinc-900"
-              : "border-zinc-200 bg-white"
-          }`}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Store className="size-5 text-zinc-800" strokeWidth={1.5} aria-hidden />
-              <div>
-                <p className="text-[14px] font-semibold text-zinc-900">
-                  Retirada no Balcão / Loja
-                </p>
-                <span className="mt-0.5 inline-block rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                  Ativo agora
-                </span>
+                  Adicionar
+                </button>
               </div>
+              {rows.length ? (
+                <ul className="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+                  {rows.map((row) => (
+                    <li
+                      key={row.bairro}
+                      className="flex items-center justify-between gap-3 px-3 py-2"
+                    >
+                      <span className="text-[14px] font-semibold text-zinc-950">
+                        {row.bairro} = {formatBRL(row.taxa)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRows((prev) =>
+                            prev.filter((item) => item.bairro !== row.bairro),
+                          )
+                        }
+                        className="text-[12px] font-semibold text-zinc-600"
+                      >
+                        Remover
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-[13px] font-medium text-zinc-600">
+                  Nenhum bairro cadastrado ainda.
+                </p>
+              )}
+              <label className="mt-3 block text-[13px] font-semibold text-zinc-950">
+                Taxa padrão para outros bairros
+                <input
+                  value={defaultFee}
+                  onChange={(e) => setDefaultFee(e.target.value)}
+                  placeholder="Ex.: 8"
+                  inputMode="decimal"
+                  className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+                />
+              </label>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-zinc-600">
-              <input
-                type="checkbox"
-                checked={pickupEnabled}
-                onChange={(e) => setPickupEnabled(e.target.checked)}
-                className="size-4 rounded border-zinc-300"
-              />
-              Ativar
-            </label>
-          </div>
-          <p className="mt-3 text-[12px] leading-snug text-zinc-500">
-            Grátis para o cliente. O endereço da loja aparece no checkout na
-            hora da retirada.
-          </p>
+          )}
+
+          <label className="block text-[13px] font-semibold text-zinc-950">
+            Frete grátis acima de R$
+            <input
+              value={freeMin}
+              onChange={(e) => setFreeMin(e.target.value)}
+              placeholder="Ex.: 80"
+              inputMode="decimal"
+              className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+            />
+          </label>
         </div>
+      ) : null}
+
+      <div className="mt-4 grid gap-3 min-[520px]:grid-cols-3">
+        <label className="block text-[13px] font-semibold text-zinc-950 min-[520px]:col-span-3 min-[900px]:col-span-1">
+          Horário de funcionamento
+          <input
+            type="text"
+            value={horario}
+            onChange={(e) => onHorarioChange(e.target.value)}
+            placeholder="Ex.: Seg a Dom · 18h às 23h"
+            className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+          />
+        </label>
+        <label className="block text-[13px] font-semibold text-zinc-950">
+          ETA mínimo (min)
+          <input
+            type="number"
+            min={5}
+            max={240}
+            value={etaMin}
+            onChange={(e) => setEtaMin(Number(e.target.value) || 30)}
+            className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+          />
+        </label>
+        <label className="block text-[13px] font-semibold text-zinc-950">
+          ETA máximo (min)
+          <input
+            type="number"
+            min={5}
+            max={240}
+            value={etaMax}
+            onChange={(e) => setEtaMax(Number(e.target.value) || 45)}
+            className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
+          />
+        </label>
       </div>
 
-      <div
-        aria-disabled
-        className="relative mt-3 cursor-not-allowed overflow-hidden rounded-2xl border border-zinc-200/90 bg-gradient-to-br from-zinc-50 via-white to-zinc-100/80 p-5 opacity-95"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-900/90 text-white">
-              <Sparkles className="size-5" strokeWidth={1.5} aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[14px] font-semibold tracking-tight text-zinc-800 sm:text-[15px]">
-                Entregas Automáticas Parceiras: 99 Entregas & Uber Direct (Em
-                Breve)
-              </p>
-              <span className="mt-1.5 inline-block rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 ring-1 ring-amber-200/70">
-                Em breve
-              </span>
-            </div>
-          </div>
-        </div>
-        <p className="mt-3 max-w-2xl text-[12px] leading-relaxed text-zinc-500 sm:text-[13px]">
-          Em homologação junto às parceiras. Incluso na mensalidade de R$70/mês
-          — libera automaticamente na assinatura, sem custo extra nem
-          configuração manual no painel.
-        </p>
-        <button
-          type="button"
-          disabled
-          className="mt-4 inline-flex h-9 cursor-not-allowed items-center rounded-xl border border-zinc-200 bg-white/80 px-3 text-[12px] font-medium text-zinc-400"
-        >
-          Indisponível no momento
-        </button>
-      </div>
-
-      <div className="mt-5 space-y-3">
-        <p className="text-[12px] font-medium text-zinc-700">
-          Endereço da loja (retirada / entrega própria)
-        </p>
-        <label className="block text-[12px] font-medium text-zinc-600">
+      <div className="mt-4 space-y-3">
+        <label className="block text-[13px] font-semibold text-zinc-950">
           Nome da loja para o entregador
           <input
             value={pickupName}
             onChange={(e) => setPickupName(e.target.value)}
             placeholder="Nome da loja"
-            className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px]"
+            className="mt-1 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
           />
         </label>
         <UberPickupAddressFields
@@ -398,26 +457,30 @@ export function UberDirectSettingsPanel({
         type="button"
         disabled={saving}
         onClick={() => void save()}
-        className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 text-[13px] font-semibold text-white disabled:opacity-50"
+        className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-zinc-950 px-4 text-[13px] font-semibold text-white disabled:opacity-50 min-[520px]:w-auto"
       >
         {saving ? (
           <Loader2 className="size-4 animate-spin" aria-hidden />
         ) : (
           <Check className="size-4" aria-hidden />
         )}
-        Salvar logística
+        Salvar entregas e horários
       </button>
 
       {message ? (
-        <p className="mt-3 rounded-xl bg-[#F5F5F7] px-3 py-2 text-[13px] text-zinc-600">
+        <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-950">
           {message}
         </p>
       ) : null}
       {error ? (
-        <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-800">
+        <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-800">
           {error}
         </p>
       ) : null}
+
+      <p className="mt-4 text-[12px] font-medium leading-relaxed text-zinc-500">
+        99 Entregas e Uber Direct entram depois, sem configuração extra neste card.
+      </p>
     </section>
   );
 }

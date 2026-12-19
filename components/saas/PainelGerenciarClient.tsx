@@ -2,7 +2,6 @@
 
 import {
   CalendarClock,
-  Check,
   Copy,
   ExternalLink,
   Loader2,
@@ -10,7 +9,6 @@ import {
   MessageCircle,
   ShieldAlert,
   Volume2,
-  WalletCards,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -37,7 +35,6 @@ import {
 import { RecompraVipTab } from "@/components/painel/RecompraVipTab";
 import { WhatsappIaTab } from "@/components/painel/WhatsappIaTab";
 import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
-import { NeighborhoodFeesPanel } from "@/components/painel/NeighborhoodFeesPanel";
 import { CouponsPanel } from "@/components/painel/CouponsPanel";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
@@ -88,19 +85,6 @@ type MeResponse = {
   error?: string;
   stripeConnectAvailable?: boolean;
 };
-
-type PixTipoLoja = "cpf" | "cnpj" | "email" | "telefone" | "aleatoria";
-
-const PIX_TIPO_OPTIONS: { value: PixTipoLoja; label: string }[] = [
-  { value: "cpf", label: "CPF" },
-  { value: "cnpj", label: "CNPJ" },
-  { value: "email", label: "E-mail" },
-  { value: "telefone", label: "Telefone" },
-  { value: "aleatoria", label: "Aleatória" },
-];
-
-const PIX_ATIVO_STATUS =
-  "Recebimento via Pix Ativo (0% de comissão) — QR Code BR Code e “Copiar Código Pix” prontos no checkout da loja.";
 
 type PainelDashTab =
   | "operacao"
@@ -291,7 +275,7 @@ function ConnectStripeButton({
           <ShieldAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
         ) : null}
         {urgent
-          ? "🛡️ Conectar Minha Conta Bancária Agora (Obrigatório)"
+          ? "🛡️ Conectar Minha Conta Bancária Agora"
           : enabled
             ? "Gerenciar Stripe Connect"
             : alreadyLinked
@@ -307,47 +291,45 @@ function ConnectStripeButton({
   );
 }
 
-function StripeConnectMandatoryBanner({
+function StripeConnectVerifiedCard({
   siteId,
   email,
   businessName,
   cpfCnpj,
-  alreadyLinked,
+  canManage,
   onLinked,
 }: {
   siteId: string;
   email: string;
   businessName: string;
   cpfCnpj: string;
-  alreadyLinked?: boolean;
+  canManage?: boolean;
   onLinked?: (accountId: string, enabled: boolean) => void;
 }) {
   return (
-    <section
-      role="alert"
-      aria-live="polite"
-      className="mb-6 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-zinc-950 shadow-[0_10px_30px_-18px_rgba(180,83,9,0.55)] sm:p-5"
-    >
-      <h2 className="text-[1.05rem] font-semibold tracking-tight text-zinc-950 sm:text-[1.15rem]">
-        ⚠️ Ação Obrigatória: Conexão Bancária via Stripe Connect
-      </h2>
-      <p className="mt-2 text-[13px] font-medium leading-relaxed text-zinc-900 sm:text-[14px]">
-        {alreadyLinked
-          ? "Sua conta Stripe já está vinculada, mas a verificação bancária ainda não liberou os recebimentos. Enquanto transfers estiver pendente ou inativo, este alerta permanece e o cartão online fica aguardando. Conclua a verificação na Stripe para o valor cair na sua conta."
-          : "É obrigatório concluir a ativação do onboarding Stripe para que o valor das suas vendas caia automaticamente na sua conta bancária. O checkout oficial da Stripe possui certificação internacional de segurança bancária (PCI-DSS e proteção antifraude 3D Secure), blindando sua loja e seus clientes contra golpes e fraudes bancárias."}
+    <section className="rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 sm:p-5">
+      <h3 className="text-[15px] font-semibold tracking-tight text-emerald-950">
+        🏦 Recebimentos Oficiais (QR Code Pix Automático + Cartão)
+      </h3>
+      <p className="mt-2 text-[1.05rem] font-semibold text-emerald-950">
+        ✅ Conta Bancária Conectada · QR Code Pix & Cartão Ativos
       </p>
-      <div className="mt-4">
-        <ConnectStripeButton
-          siteId={siteId}
-          email={email}
-          businessName={businessName}
-          cpfCnpj={cpfCnpj}
-          alreadyLinked={alreadyLinked}
-          enabled={false}
-          urgent
-          onLinked={onLinked}
-        />
-      </div>
+      <p className="mt-1 text-[13px] font-medium leading-relaxed text-emerald-950">
+        Conexão Bancária via Stripe Connect ativa. O checkout gera o QR Code Pix automático e aceita Cartão, com o valor caindo na sua conta.
+      </p>
+      {canManage ? (
+        <div className="mt-4">
+          <ConnectStripeButton
+            siteId={siteId}
+            email={email}
+            businessName={businessName}
+            cpfCnpj={cpfCnpj}
+            alreadyLinked
+            enabled
+            onLinked={onLinked}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -372,14 +354,7 @@ export function PainelGerenciarClient() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [appointments, setAppointments] = useState<PainelAppointment[]>([]);
   const [stripeConnectAvailable, setStripeConnectAvailable] = useState(false);
-  const [pixTipo, setPixTipo] = useState<PixTipoLoja | "">("");
-  const [pixChave, setPixChave] = useState("");
-  const [pixTitularNome, setPixTitularNome] = useState("");
-  const [pixCidade, setPixCidade] = useState("");
-  const [pixSaving, setPixSaving] = useState(false);
   const [horarioDraft, setHorarioDraft] = useState("");
-  const [horarioSaving, setHorarioSaving] = useState(false);
-  const [pixMsg, setPixMsg] = useState<string | null>(null);
   const [metaPixelId, setMetaPixelId] = useState("");
   const [ga4MeasurementId, setGa4MeasurementId] = useState("");
   const [marketingSaving, setMarketingSaving] = useState(false);
@@ -662,30 +637,7 @@ export function PainelGerenciarClient() {
   useEffect(() => {
     if (!site || !content) return;
     setLojaAberta(content.loja_aberta !== false);
-    const tipo = String(
-      site.pix_tipo || content.pixTipo || "",
-    ).toLowerCase() as PixTipoLoja | "";
-    setPixTipo(
-      PIX_TIPO_OPTIONS.some((o) => o.value === tipo) ? tipo : "",
-    );
-    setPixChave(String(site.pix_chave || content.chavePix || ""));
     setHorarioDraft(String(content.horarioFuncionamento || ""));
-    setPixTitularNome(
-      String(
-        site.pix_titular_nome ||
-          content.pixTitularNome ||
-          site.nome_empresa ||
-          "",
-      ),
-    );
-    setPixCidade(
-      String(
-        site.pix_cidade ||
-          content.pixCidade ||
-          site.cidade.split(",")[0]?.trim() ||
-          "",
-      ),
-    );
     setMetaPixelId(
       normalizeMetaPixelId(
         site.meta_pixel_id || content.metaPixelId || "",
@@ -701,75 +653,6 @@ export function PainelGerenciarClient() {
   const isLoja =
     content?.modoPrincipal === "loja" ||
     content?.layout_tipo === "ifood-express";
-
-  const pixAtivo = Boolean(
-    (pixChave || content?.chavePix || site?.pix_chave || "").trim(),
-  );
-
-  async function savePixDireto() {
-    if (!site) return;
-    setPixSaving(true);
-    setPixMsg(null);
-    try {
-      const res = await fetch("/api/lojista/pix", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          siteId: site.id,
-          pixTipo,
-          pixChave: pixChave.trim(),
-          pixTitularNome: pixTitularNome.trim(),
-          pixCidade: pixCidade.trim(),
-        }),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        status?: string;
-        pix?: {
-          tipo?: string;
-          chave?: string;
-          titularNome?: string;
-          cidade?: string;
-        };
-      };
-      if (!res.ok) {
-        throw new Error(data.error || "Falha ao salvar Pix.");
-      }
-      setSite((prev) => {
-        if (!prev) return prev;
-        const nextContent = withContentDefaults(
-          {
-            ...prev.conteudo_json,
-            chavePix: data.pix?.chave || pixChave.trim(),
-            pixTipo: data.pix?.tipo || pixTipo,
-            pixTitularNome: data.pix?.titularNome || pixTitularNome.trim(),
-            pixCidade: data.pix?.cidade || pixCidade.trim(),
-            asaas_wallet_id: "",
-          },
-          { cidade: prev.cidade, estilo: prev.estilo },
-        );
-        const next: SiteRecord = {
-          ...prev,
-          pix_tipo: data.pix?.tipo || pixTipo,
-          pix_chave: data.pix?.chave || pixChave.trim(),
-          pix_titular_nome: data.pix?.titularNome || pixTitularNome.trim(),
-          pix_cidade: data.pix?.cidade || pixCidade.trim(),
-          conteudo_json: nextContent,
-        };
-        setSites((list) => list.map((s) => (s.id === next.id ? next : s)));
-        return next;
-      });
-      setPixMsg(data.status || PIX_ATIVO_STATUS);
-      setSaveFlash(true);
-      window.setTimeout(() => setSaveFlash(false), 1600);
-    } catch (err) {
-      setPixMsg(
-        err instanceof Error ? err.message : "Erro ao salvar chave Pix.",
-      );
-    } finally {
-      setPixSaving(false);
-    }
-  }
 
   async function saveMarketingTracking() {
     if (!site) return;
@@ -944,39 +827,6 @@ export function PainelGerenciarClient() {
   }
 
   const [rolloverSaving, setRolloverSaving] = useState(false);
-
-  async function saveHorarioFuncionamento() {
-    if (!site || horarioSaving) return;
-    const next = horarioDraft.trim();
-    setHorarioSaving(true);
-    try {
-      const form = new FormData();
-      form.append("id", site.id);
-      form.append(
-        "conteudo_json",
-        JSON.stringify({ horarioFuncionamento: next }),
-      );
-      const res = await fetch("/api/update-site", { method: "POST", body: form });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        site?: SiteRecord;
-      };
-      if (!res.ok) throw new Error(data.error || "Não foi possível salvar o horário.");
-      if (data.site) {
-        setSite(data.site);
-        setSites((list) =>
-          list.map((item) => (item.id === data.site!.id ? data.site! : item)),
-        );
-      }
-      flashSaved();
-    } catch (err) {
-      setPortalMsg(
-        err instanceof Error ? err.message : "Falha ao salvar o horário de funcionamento.",
-      );
-    } finally {
-      setHorarioSaving(false);
-    }
-  }
 
   async function saveRolloverHour(hour: number) {
     if (!site || rolloverSaving) return;
@@ -1616,143 +1466,47 @@ export function PainelGerenciarClient() {
               Logística & Pagamentos
             </h2>
             {isLoja && content && site ? (
-              <>
-                {content.stripe_connect_enabled ? (
-                  <section className="rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 sm:p-5">
-                    <p className="text-[1.05rem] font-semibold text-emerald-950">
-                      ✅ Conta Conectada
-                    </p>
-                    <p className="mt-1 text-[13px] font-semibold leading-relaxed text-emerald-950">
-                      Sua conta bancária já recebe as vendas no cartão automaticamente.
-                    </p>
-                    {stripeConnectAvailable ? (
-                      <div className="mt-4">
-                        <ConnectStripeButton
-                          siteId={site.id}
-                          email={content.lojista_email}
-                          businessName={
-                            content.lojista_razao_social || site.nome_empresa
-                          }
-                          cpfCnpj={content.lojista_cpf_cnpj}
-                          alreadyLinked
-                          enabled
-                          onLinked={applyStripeLink}
-                        />
-                      </div>
-                    ) : null}
-                  </section>
-                ) : (
-                  <StripeConnectMandatoryBanner
-                    siteId={site.id}
-                    email={content.lojista_email}
-                    businessName={
-                      content.lojista_razao_social || site.nome_empresa
-                    }
-                    cpfCnpj={content.lojista_cpf_cnpj}
-                    alreadyLinked={Boolean(content.stripe_account_id)}
-                    onLinked={applyStripeLink}
-                  />
-                )}
-              <div className={vt.card}>
-                <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-950">
-                  <WalletCards className="size-4" strokeWidth={1.5} aria-hidden />
-                  Recebimentos via Pix Direto (0% de comissão MYN)
-                  <AjudaTooltip texto={AJUDA.chavePixCarteira} />
-                </h3>
-                <p className="mt-1 text-[13px] font-semibold leading-relaxed text-zinc-950">
-                  Cadastre sua chave Pix. No checkout o cliente vê o QR Code
-                  e pode copiar o código. Sem chave, os pedidos seguem pelo WhatsApp.
-                </p>
-                <p
-                  className={`mt-4 inline-flex w-full items-start gap-2 rounded-2xl border px-4 py-3 text-[13px] leading-relaxed backdrop-blur-sm ${
-                    pixAtivo
-                      ? "border-emerald-200/70 bg-emerald-50/90 text-emerald-800"
-                      : "border-amber-200/70 bg-amber-50/90 text-amber-800"
-                  }`}
-                >
-                  {pixAtivo ? (
-                    <Check className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-                  ) : null}
-                  {pixAtivo
-                    ? PIX_ATIVO_STATUS
-                    : "Status: cadastre sua chave Pix para ativar o recebimento"}
-                </p>
-
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <label className="block text-[13px] font-semibold text-zinc-950">
-                    Tipo de Chave
-                    <select
-                      value={pixTipo}
-                      onChange={(e) =>
-                        setPixTipo(e.target.value as PixTipoLoja | "")
+              content.stripe_connect_enabled ? (
+                <StripeConnectVerifiedCard
+                  siteId={site.id}
+                  email={content.lojista_email}
+                  businessName={
+                    content.lojista_razao_social || site.nome_empresa
+                  }
+                  cpfCnpj={content.lojista_cpf_cnpj}
+                  canManage={stripeConnectAvailable}
+                  onLinked={applyStripeLink}
+                />
+              ) : (
+                <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+                  <h3 className="text-[15px] font-semibold tracking-tight text-zinc-950">
+                    🏦 Recebimentos Oficiais (QR Code Pix Automático + Cartão)
+                  </h3>
+                  <p className="mt-2 text-[13px] font-medium leading-relaxed text-zinc-800">
+                    Conecte sua conta bancária via Stripe Connect (certificação bancária PCI-DSS) para o sistema gerar o QR Code Pix automático com confirmação na hora e aceitar Cartão de Crédito no checkout, caindo direto na sua conta.
+                  </p>
+                  <p className="mt-2 text-[12px] font-medium text-zinc-600">
+                    Conexão Bancária oficial da loja.
+                  </p>
+                  <div className="mt-4">
+                    <ConnectStripeButton
+                      siteId={site.id}
+                      email={content.lojista_email}
+                      businessName={
+                        content.lojista_razao_social || site.nome_empresa
                       }
-                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                    >
-                      <option value="">Selecione</option>
-                      {PIX_TIPO_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block text-[13px] font-semibold text-zinc-950">
-                    Chave Pix
-                    <input
-                      type="text"
-                      value={pixChave}
-                      onChange={(e) => setPixChave(e.target.value)}
-                      placeholder="CPF, e-mail, telefone ou aleatória"
-                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                      autoComplete="off"
+                      cpfCnpj={content.lojista_cpf_cnpj}
+                      alreadyLinked={Boolean(content.stripe_account_id)}
+                      enabled={false}
+                      urgent
+                      onLinked={applyStripeLink}
                     />
-                  </label>
-                  <label className="block text-[13px] font-semibold text-zinc-950">
-                    Nome do Titular
-                    <input
-                      type="text"
-                      value={pixTitularNome}
-                      onChange={(e) => setPixTitularNome(e.target.value)}
-                      placeholder="Como no extrato / banco"
-                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                      maxLength={120}
-                    />
-                  </label>
-                  <label className="block text-[13px] font-semibold text-zinc-950">
-                    Cidade
-                    <input
-                      type="text"
-                      value={pixCidade}
-                      onChange={(e) => setPixCidade(e.target.value)}
-                      placeholder="Cidade do recebedor"
-                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900"
-                      maxLength={60}
-                    />
-                  </label>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={pixSaving}
-                    onClick={() => void savePixDireto()}
-                    className={vt.btnDark}
-                  >
-                    {pixSaving ? (
-                      <Loader2
-                        className="size-4 animate-spin"
-                        strokeWidth={1.5}
-                        aria-hidden
-                      />
-                    ) : null}
-                    Salvar chave Pix
-                  </button>
-                </div>
-                {pixMsg ? (
-                  <p className="mt-2 text-[13px] font-semibold text-zinc-950">{pixMsg}</p>
-                ) : null}
-              </div>
-              </>
+                  </div>
+                  <p className="mt-3 text-[13px] font-medium leading-relaxed text-zinc-700">
+                    Enquanto não concluir o vínculo bancário, os pedidos continuam chegando normalmente no seu WhatsApp.
+                  </p>
+                </section>
+              )
             ) : (
               <div className={vt.card}>
                 <p className="text-[14px] font-semibold text-zinc-950">
@@ -1761,60 +1515,35 @@ export function PainelGerenciarClient() {
               </div>
             )}
 
-          </div>
-        ) : null}
-
-        {dashTab === "logistica" ? (
-          <div className="space-y-6">
-            <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-              <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">
-                Configurações de Entrega & Horários
-              </h2>
-              <p className="mt-1 text-[13px] font-semibold text-zinc-950">
-                Taxa fixa, retirada no balcão, horário de funcionamento e despacho 99, Uber e Lalamove.
-              </p>
-              <label className="mt-4 block text-[13px] font-semibold text-zinc-950">
-                Horário de funcionamento
-                <input
-                  type="text"
-                  value={horarioDraft}
-                  onChange={(e) => setHorarioDraft(e.target.value)}
-                  placeholder="Ex.: Seg a Dom · 18h às 23h"
-                  className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-[14px] font-semibold text-zinc-950"
-                />
-              </label>
-              <button
-                type="button"
-                disabled={horarioSaving}
-                onClick={() => void saveHorarioFuncionamento()}
-                className={`mt-3 ${vt.btnDark}`}
-              >
-                {horarioSaving ? "Salvando…" : "Salvar horário"}
-              </button>
-            </section>
-            {content ? (
-              <NeighborhoodFeesPanel
-                siteId={site.id}
-                initialNeighborhoods={content.delivery_neighborhoods || []}
-                initialDefaultFee={content.delivery_default_fee || 0}
-                initialFreeMin={
-                  content.frete_gratis_min ||
-                  (content.own_delivery_free_threshold || 0) / 100
-                }
-              />
-            ) : null}
-            {content ? (
-              <CouponsPanel
-                siteId={site.id}
-                initialCoupons={content.store_coupons || []}
-              />
-            ) : null}
-            {isLoja ? (
-              <>
+            {content && site ? (
               <UberDirectSettingsPanel
                 siteId={site.id}
                 content={content}
                 storeName={site.nome_empresa}
+                horario={horarioDraft}
+                onHorarioChange={setHorarioDraft}
+                onOpsSaved={(ops) => {
+                  setHorarioDraft(ops.horarioFuncionamento);
+                  setSite((prev) => {
+                    if (!prev) return prev;
+                    const nextContent = withContentDefaults(
+                      {
+                        ...prev.conteudo_json,
+                        ...ops,
+                        own_delivery_free_threshold: Math.round(
+                          ops.frete_gratis_min * 100,
+                        ),
+                      },
+                      { cidade: prev.cidade, estilo: prev.estilo },
+                    );
+                    const next = { ...prev, conteudo_json: nextContent };
+                    setSites((list) =>
+                      list.map((s) => (s.id === next.id ? next : s)),
+                    );
+                    return next;
+                  });
+                  flashSaved();
+                }}
                 onSaved={(uber) => {
                   setSite((prev) => {
                     if (!prev) return prev;
@@ -1890,7 +1619,12 @@ export function PainelGerenciarClient() {
                   });
                 }}
               />
-              </>
+            ) : null}
+            {content && site ? (
+              <CouponsPanel
+                siteId={site.id}
+                initialCoupons={content.store_coupons || []}
+              />
             ) : null}
           </div>
         ) : null}

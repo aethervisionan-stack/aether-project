@@ -139,8 +139,9 @@ export function resolveOwnDeliveryFeeBrl(
   const min = freeShippingMinBrl(content);
   if (min > 0 && products + 0.001 >= min) return 0;
 
+  const feeType = String(content.own_delivery_fee_type || "fixed");
   const neighborhoods = parseNeighborhoodFees(content.delivery_neighborhoods);
-  if (neighborhoods.length > 0) {
+  if (feeType === "by_neighborhood" && neighborhoods.length > 0) {
     const hit = matchNeighborhoodFee(
       neighborhoods,
       String(input.bairro || ""),
