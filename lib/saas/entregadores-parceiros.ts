@@ -1,6 +1,11 @@
 import { randomBytes, randomUUID } from "crypto";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import {
+  getLojaPedido,
+  latestOrderArchive,
+  upsertLojaPedido,
+} from "@/lib/saas/loja-pedidos-store";
+import {
   confirmDriverDelivery,
   driverAccessOk,
   isDeliveredToday,
@@ -101,13 +106,22 @@ async function readSiteContent(siteId: string): Promise<ConteudoSite | null> {
 }
 
 async function writeSiteContent(siteId: string, content: ConteudoSite): Promise<void> {
-  const supabase = getSupabaseAdmin();
+  const archive = await latestOrderArchive(siteId);
+  const next: ConteudoSite = {
+    ...content,
+    loja_pedidos_arquivo: archive.map((row) => ({
+      id: row.id,
+      payload: row.payload,
+      updated_at: row.updated_at,
+    })),
+  };
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
   const { error } = await supabase
     .from("sites")
-    .update({ conteudo_json: content })
+    .update({ conteudo_json: next })
     .eq("id", siteId);
   if (error) throw error;
-  await mirrorPartnersTable(siteId, content.entregadores_parceiros);
+  await mirrorPartnersTable(siteId, next.entregadores_parceiros);
 }
 
 async function mirrorPartnersTable(siteId: string, drivers: PartnerDriver[]) {
@@ -348,28 +362,78 @@ async function assignOrdersToDriver(
   siteId: string,
   orderIds: string[],
   driverId: string,
+  driverName = "",
 ) {
   if (orderIds.length === 0) return;
-  const supabase = getSupabaseAdmin({ cache: "no-store" });
   for (const orderId of orderIds.slice(0, 40)) {
-    const { data } = await supabase
-      .from("loja_pedidos")
-      .select("payload")
-      .eq("id", orderId)
-      .eq("site_id", siteId)
-      .maybeSingle();
-    const raw = (data as { payload?: unknown } | null)?.payload;
-    if (!raw || typeof raw !== "object") continue;
-    const payload = { ...(raw as Record<string, unknown>) };
+    const stored = await getLojaPedido(orderId, siteId);
+    if (!stored || stored.site_id !== siteId) continue;
+    const payload = { ...stored.payload };
     if (String(payload.entregador_id || "").trim()) continue;
     payload.entregador_id = driverId;
+    if (driverName) payload.entregador_nome = driverName;
     payload.updatedAt = new Date().toISOString();
-    await supabase
-      .from("loja_pedidos")
-      .update({ payload, updated_at: payload.updatedAt })
-      .eq("id", orderId)
-      .eq("site_id", siteId);
+    await upsertLojaPedido({
+      id: orderId,
+      siteId,
+      payload,
+      updatedAt: String(payload.updatedAt),
+    });
   }
+}
+
+export async function routeAcceptedDeliveryOrder(
+  siteId: string,
+  orderId: string,
+): Promise<void> {
+  const content = await readSiteContent(siteId);
+  if (!content?.roteamento_automatico) return;
+  const stored = await getLojaPedido(orderId, siteId);
+  if (!stored || stored.site_id !== siteId) return;
+  const payload = { ...stored.payload };
+  if (String(payload.fulfillment || "delivery") === "pickup") return;
+  const paid =
+    payload.pagamento_confirmado === true ||
+    String(payload.status || "").toLowerCase() === "paid";
+  if (!paid) return;
+
+  if (content.roteamento_modo === "principal") {
+    const principal = content.entregadores_parceiros.find(
+      (driver) =>
+        driver.id === content.motoboy_principal_id && driver.status === "aprovado",
+    );
+    if (!principal) return;
+    payload.entregador_id = principal.id;
+    payload.entregador_nome = principal.nome;
+  } else {
+    const online = content.entregadores_parceiros.filter(
+      (driver) => driver.status === "aprovado" && driver.online,
+    );
+    if (online.length === 1) {
+      payload.entregador_id = online[0].id;
+      payload.entregador_nome = online[0].nome;
+    } else if (online.length > 1) {
+      payload.entregador_id = "";
+      payload.entregador_nome = online.map((driver) => driver.nome).join(", ");
+    } else {
+      const approved = content.entregadores_parceiros.filter(
+        (driver) => driver.status === "aprovado",
+      );
+      if (approved.length === 1) {
+        payload.entregador_id = approved[0].id;
+        payload.entregador_nome = approved[0].nome;
+      } else {
+        return;
+      }
+    }
+  }
+  payload.updatedAt = new Date().toISOString();
+  await upsertLojaPedido({
+    id: orderId,
+    siteId,
+    payload,
+    updatedAt: String(payload.updatedAt),
+  });
 }
 
 export function settlementForDriver(orders: DriverOrder[], driverId: string) {
@@ -409,21 +473,11 @@ export async function confirmPartnerDelivery(
 ): Promise<DriverOrder | null> {
   const found = await partnerFromSession(session);
   if (!found || found.driver.status !== "aprovado") return null;
-  const supabase = getSupabaseAdmin({ cache: "no-store" });
-  const { data, error } = await supabase
-    .from("loja_pedidos")
-    .select("payload, site_id")
-    .eq("id", orderId)
-    .maybeSingle();
-  if (error || !data) return null;
-  if (String((data as { site_id?: string }).site_id || "") !== found.siteId) {
-    return null;
-  }
-  const raw = (data as { payload?: unknown }).payload;
-  if (!raw || typeof raw !== "object") return null;
+  const stored = await getLojaPedido(orderId, found.siteId);
+  if (!stored || stored.site_id !== found.siteId) return null;
   const visible = await ordersForPartner(found.siteId, found.content, found.driver);
   if (!visible.some((order) => order.id === orderId)) return null;
-  const payload = { ...(raw as Record<string, unknown>) };
+  const payload = { ...stored.payload };
   const deliveredAt = new Date().toISOString();
   payload.fulfillment_status = "delivered";
   payload.fila_status = "concluido";
@@ -431,12 +485,15 @@ export async function confirmPartnerDelivery(
   payload.deliveredAt = deliveredAt;
   payload.updatedAt = deliveredAt;
   payload.entregador_id = found.driver.id;
-  const write = await supabase
-    .from("loja_pedidos")
-    .update({ payload, updated_at: deliveredAt })
-    .eq("id", orderId)
-    .eq("site_id", found.siteId);
-  if (write.error) return null;
+  payload.entregador_nome = found.driver.nome;
+  const write = await upsertLojaPedido({
+    id: orderId,
+    siteId: found.siteId,
+    payload,
+    updatedAt: deliveredAt,
+  });
+  if (!write) return null;
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
   await supabase.from("loja_pedido_status").upsert(
     {
       id: orderId,
@@ -578,11 +635,41 @@ export async function storeSessionSite(session: string): Promise<{
   };
 }
 
+function isAcceptedDelivery(order: {
+  fulfillment?: string;
+  fulfillment_status?: string;
+  fila_status?: string;
+}): boolean {
+  if (String(order.fulfillment || "") === "pickup") return false;
+  if (isOutForDelivery(order)) return true;
+  const fs = String(order.fulfillment_status || "").toLowerCase();
+  const fila = String(order.fila_status || "").toLowerCase();
+  if (
+    fs === "delivered" ||
+    fs === "concluido" ||
+    fs === "done" ||
+    fila === "concluido" ||
+    fila === "aguardando_pagamento" ||
+    fs === "aguardando_pagamento" ||
+    fila === "novo" ||
+    fs === "novo" ||
+    fs === "new"
+  ) {
+    return false;
+  }
+  return (
+    fs === "em_preparo" ||
+    fs === "preparing" ||
+    fs === "preparo" ||
+    fila === "em_preparo"
+  );
+}
+
 export async function storeSessionOrders(siteId: string) {
   const orders = await listDriverOrders(siteId);
   const settlement = settlementFromOrders(orders);
   return {
-    orders: orders.filter(isOutForDelivery),
+    orders: orders.filter(isAcceptedDelivery),
     settlement: {
       corridasHoje: settlement.corridasHoje,
       taxasHoje: settlement.taxasHoje,

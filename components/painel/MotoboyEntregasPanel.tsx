@@ -38,6 +38,8 @@ export function MotoboyEntregasPanel({
     "todos_online",
   );
   const [principalId, setPrincipalId] = useState("");
+  const [busyKey, setBusyKey] = useState("");
+  const savingRef = useState({ current: false })[0];
 
   const link =
     slug && token && typeof window !== "undefined"
@@ -53,7 +55,7 @@ export function MotoboyEntregasPanel({
       try {
         const res = await fetch(
           `/api/lojista/entregador?siteId=${encodeURIComponent(siteId)}`,
-          { cache: "no-store" },
+          { cache: "no-store", credentials: "include" },
         );
         const data = (await res.json()) as {
           ok?: boolean;
@@ -64,11 +66,11 @@ export function MotoboyEntregasPanel({
           corridasHoje?: number;
           taxasHoje?: number;
         };
-        if (!res.ok || !data.ok || cancelled) return;
+        if (!res.ok || !data.ok || cancelled || savingRef.current) return;
         setSlug(data.slug || "");
         const partners = await fetch(
           `/api/lojista/entregadores?siteId=${encodeURIComponent(siteId)}`,
-          { cache: "no-store" },
+          { cache: "no-store", credentials: "include" },
         );
         const partnerData = (await partners.json()) as {
           ok?: boolean;
@@ -100,7 +102,7 @@ export function MotoboyEntregasPanel({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [siteId]);
+  }, [savingRef, siteId]);
 
   async function savePin() {
     setSaving(true);
@@ -109,6 +111,7 @@ export function MotoboyEntregasPanel({
       const res = await fetch("/api/lojista/entregador", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           siteId,
           pin,
@@ -142,6 +145,50 @@ export function MotoboyEntregasPanel({
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       setMsg(link);
+    }
+  }
+
+  async function mutateDrivers(body: Record<string, unknown>, key: string) {
+    if (!siteId) {
+      setMsg("Loja não identificada. Recarregue o painel.");
+      return;
+    }
+    setBusyKey(key);
+    savingRef.current = true;
+    setMsg(null);
+    try {
+      const res = await fetch("/api/lojista/entregadores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ siteId, ...body }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        drivers?: typeof drivers;
+        roteamento_automatico?: boolean;
+        roteamento_modo?: "todos_online" | "principal";
+        motoboy_principal_id?: string;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Não foi possível salvar.");
+      }
+      if (data.drivers) setDrivers(data.drivers);
+      if (typeof data.roteamento_automatico === "boolean") {
+        setAutoRoute(data.roteamento_automatico);
+      }
+      if (data.roteamento_modo) {
+        setRouteMode(data.roteamento_modo === "principal" ? "principal" : "todos_online");
+      }
+      if (typeof data.motoboy_principal_id === "string") {
+        setPrincipalId(data.motoboy_principal_id);
+      }
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Falha ao salvar.");
+    } finally {
+      savingRef.current = false;
+      setBusyKey("");
     }
   }
 
@@ -269,36 +316,33 @@ export function MotoboyEntregasPanel({
             onChange={(e) => {
               const next = e.target.checked;
               setAutoRoute(next);
-              void fetch("/api/lojista/entregadores", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  siteId,
+              void mutateDrivers(
+                {
                   action: "roteamento",
                   roteamento_automatico: next,
                   roteamento_modo: routeMode,
                   motoboy_principal_id: principalId,
-                }),
-              });
+                },
+                "roteamento",
+              );
             }}
           />
         </label>
         <div className="mt-2 grid gap-2 min-[520px]:grid-cols-2">
           <button
             type="button"
+            disabled={busyKey === "roteamento"}
             onClick={() => {
               setRouteMode("todos_online");
-              void fetch("/api/lojista/entregadores", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  siteId,
+              void mutateDrivers(
+                {
                   action: "roteamento",
                   roteamento_automatico: autoRoute,
                   roteamento_modo: "todos_online",
                   motoboy_principal_id: principalId,
-                }),
-              });
+                },
+                "roteamento",
+              );
             }}
             className={`min-h-11 rounded-full px-3 text-[13px] font-semibold ${
               routeMode === "todos_online"
@@ -310,19 +354,18 @@ export function MotoboyEntregasPanel({
           </button>
           <button
             type="button"
+            disabled={busyKey === "roteamento"}
             onClick={() => {
               setRouteMode("principal");
-              void fetch("/api/lojista/entregadores", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  siteId,
+              void mutateDrivers(
+                {
                   action: "roteamento",
                   roteamento_automatico: autoRoute,
                   roteamento_modo: "principal",
                   motoboy_principal_id: principalId,
-                }),
-              });
+                },
+                "roteamento",
+              );
             }}
             className={`min-h-11 rounded-full px-3 text-[13px] font-semibold ${
               routeMode === "principal"
@@ -339,17 +382,15 @@ export function MotoboyEntregasPanel({
             onChange={(e) => {
               const next = e.target.value;
               setPrincipalId(next);
-              void fetch("/api/lojista/entregadores", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  siteId,
+              void mutateDrivers(
+                {
                   action: "roteamento",
                   roteamento_automatico: autoRoute,
                   roteamento_modo: "principal",
                   motoboy_principal_id: next,
-                }),
-              });
+                },
+                "roteamento",
+              );
             }}
             className="mt-2 min-h-11 w-full rounded-xl border border-zinc-300 px-3 text-[14px] font-semibold text-zinc-950"
           >
@@ -389,71 +430,74 @@ export function MotoboyEntregasPanel({
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {driver.status === "aprovado" ? (
                     <span className="inline-flex min-h-11 items-center rounded-full bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-800">
-                      ✅ Vínculo Aprovado
+                      ✅ Aprovado
                     </span>
                   ) : (
                     <button
                       type="button"
+                      disabled={busyKey === `aprovar-${driver.id}`}
                       onClick={() =>
-                        void fetch("/api/lojista/entregadores", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            siteId,
-                            action: "aprovar",
-                            driverId: driver.id,
-                          }),
-                        }).then(async (res) => {
-                          const data = (await res.json()) as { drivers?: typeof drivers };
-                          if (data.drivers) setDrivers(data.drivers);
-                        })
+                        void mutateDrivers(
+                          { action: "aprovar", driverId: driver.id },
+                          `aprovar-${driver.id}`,
+                        )
                       }
-                      className="inline-flex min-h-11 items-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white"
+                      className="inline-flex min-h-11 items-center rounded-full bg-emerald-600 px-3 text-[13px] font-semibold text-white disabled:opacity-50"
                     >
-                      ✅ Aprovar Vínculo
+                      {busyKey === `aprovar-${driver.id}` ? "Salvando..." : "✅ Aprovar Vínculo"}
                     </button>
                   )}
                   {driver.status === "aprovado" ? (
                     <button
                       type="button"
+                      disabled={busyKey === `pausar-${driver.id}`}
                       onClick={() =>
-                        void fetch("/api/lojista/entregadores", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            siteId,
-                            action: "pausar",
-                            driverId: driver.id,
-                          }),
-                        }).then(async (res) => {
-                          const data = (await res.json()) as { drivers?: typeof drivers };
-                          if (data.drivers) setDrivers(data.drivers);
-                        })
+                        void mutateDrivers(
+                          { action: "pausar", driverId: driver.id },
+                          `pausar-${driver.id}`,
+                        )
                       }
-                      className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950"
+                      className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
                     >
-                      ⏸️ Pausar
+                      {busyKey === `pausar-${driver.id}` ? "Salvando..." : "⏸️ Pausar"}
+                    </button>
+                  ) : null}
+                  {driver.status === "aprovado" ? (
+                    <button
+                      type="button"
+                      disabled={busyKey === `principal-${driver.id}`}
+                      onClick={() =>
+                        void mutateDrivers(
+                          {
+                            action: "roteamento",
+                            roteamento_automatico: autoRoute,
+                            roteamento_modo: "principal",
+                            motoboy_principal_id: driver.id,
+                          },
+                          `principal-${driver.id}`,
+                        )
+                      }
+                      className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
+                    >
+                      {busyKey === `principal-${driver.id}`
+                        ? "Salvando..."
+                        : principalId === driver.id
+                          ? "⭐ Motoboy Principal"
+                          : "⭐ Definir como Principal"}
                     </button>
                   ) : null}
                   <button
                     type="button"
+                    disabled={busyKey === `remover-${driver.id}`}
                     onClick={() =>
-                      void fetch("/api/lojista/entregadores", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          siteId,
-                          action: "remover",
-                          driverId: driver.id,
-                        }),
-                      }).then(async (res) => {
-                        const data = (await res.json()) as { drivers?: typeof drivers };
-                        if (data.drivers) setDrivers(data.drivers);
-                      })
+                      void mutateDrivers(
+                        { action: "remover", driverId: driver.id },
+                        `remover-${driver.id}`,
+                      )
                     }
-                    className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950"
+                    className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 px-3 text-[13px] font-semibold text-zinc-950 disabled:opacity-50"
                   >
-                    🗑️ Remover
+                    {busyKey === `remover-${driver.id}` ? "Salvando..." : "🗑️ Remover"}
                   </button>
                 </div>
               </li>

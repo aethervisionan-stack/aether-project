@@ -5,6 +5,11 @@ import {
   type SelectedComplement,
 } from "@/lib/saas/complementos";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import {
+  getLojaPedido,
+  listLojaPedidoPayloads,
+  upsertLojaPedido,
+} from "@/lib/saas/loja-pedidos-store";
 
 export type SiteOrderLine = {
   id: string;
@@ -86,6 +91,9 @@ export type SiteOrder = {
   couponDiscount?: number;
   bairro?: string;
   changeFor?: number;
+  /** Partner driver assigned when the merchant accepts a delivery order. */
+  entregador_id?: string;
+  entregador_nome?: string;
   /** Last local mutation, used to merge with the Supabase copy. */
   updatedAt?: string;
 };
@@ -350,6 +358,8 @@ function pedidoPayload(order: SiteOrder, updatedAt: string) {
     couponDiscount: order.couponDiscount || 0,
     bairro: order.bairro || "",
     changeFor: order.changeFor || 0,
+    entregador_id: order.entregador_id || "",
+    entregador_nome: order.entregador_nome || "",
   };
 }
 
@@ -361,20 +371,17 @@ function missingTable(message: string): boolean {
 export async function saveLojaPedido(order: SiteOrder): Promise<void> {
   const updatedAt = order.updatedAt || new Date().toISOString();
   try {
-    const supabase = getSupabaseAdmin({ cache: "no-store" });
-    const { error } = await supabase.from("loja_pedidos").upsert(
-      {
-        id: order.id,
-        site_id: order.siteId,
-        payload: pedidoPayload(order, updatedAt),
-        created_at: order.createdAt,
-        updated_at: updatedAt,
-      },
-      { onConflict: "id" },
-    );
-    if (error && !missingTable(error.message)) {
-      console.error("[loja_pedidos]", error.message);
+    const saved = await upsertLojaPedido({
+      id: order.id,
+      siteId: order.siteId,
+      payload: pedidoPayload(order, updatedAt),
+      createdAt: order.createdAt,
+      updatedAt,
+    });
+    if (!saved) {
+      console.error("[loja_pedidos]", "falha ao gravar pedido");
     }
+    const supabase = getSupabaseAdmin({ cache: "no-store" });
     const etapa = etapaPublica(order.fulfillment_status, order.fila_status);
     const statusWrite = await supabase.from("loja_pedido_status").upsert(
       {
@@ -447,19 +454,9 @@ export async function updatePersistedPedidoStatus(
   },
 ): Promise<boolean> {
   try {
-    const supabase = getSupabaseAdmin({ cache: "no-store" });
-    const { data, error } = await supabase
-      .from("loja_pedidos")
-      .select("payload, site_id")
-      .eq("id", orderId)
-      .maybeSingle();
-    if (error || !data) return false;
-    if (String((data as { site_id?: string }).site_id || "") !== siteId) return false;
-    const raw = (data as { payload?: unknown }).payload;
-    const payload =
-      raw && typeof raw === "object"
-        ? { ...(raw as Record<string, unknown>) }
-        : {};
+    const stored = await getLojaPedido(orderId, siteId);
+    if (!stored || stored.site_id !== siteId) return false;
+    const payload = { ...stored.payload };
     const updatedAt = new Date().toISOString();
     if (patch.fulfillment_status) {
       payload.fulfillment_status = patch.fulfillment_status;
@@ -467,12 +464,14 @@ export async function updatePersistedPedidoStatus(
     if (patch.fila_status) payload.fila_status = patch.fila_status;
     if (patch.visualizado === true) payload.visualizado = true;
     payload.updatedAt = updatedAt;
-    const write = await supabase
-      .from("loja_pedidos")
-      .update({ payload, updated_at: updatedAt })
-      .eq("id", orderId)
-      .eq("site_id", siteId);
-    if (write.error) return false;
+    const write = await upsertLojaPedido({
+      id: orderId,
+      siteId,
+      payload,
+      updatedAt,
+    });
+    if (!write) return false;
+    const supabase = getSupabaseAdmin({ cache: "no-store" });
     const etapa = etapaPublica(
       String(payload.fulfillment_status || ""),
       String(payload.fila_status || ""),
@@ -489,6 +488,26 @@ export async function updatePersistedPedidoStatus(
       },
       { onConflict: "id" },
     );
+    const accepted =
+      patch.fulfillment_status === "em_preparo" ||
+      patch.fulfillment_status === "preparing" ||
+      patch.fulfillment_status === "out_for_delivery" ||
+      patch.fila_status === "em_preparo" ||
+      patch.fila_status === "em_rota";
+    if (accepted) {
+      const { routeAcceptedDeliveryOrder } = await import(
+        "@/lib/saas/entregadores-parceiros"
+      );
+      await routeAcceptedDeliveryOrder(siteId, orderId);
+      const routed = await getLojaPedido(orderId, siteId);
+      const memory = getSiteOrder(orderId);
+      if (memory && routed) {
+        patchSiteOrder(orderId, {
+          entregador_id: String(routed.payload.entregador_id || ""),
+          entregador_nome: String(routed.payload.entregador_nome || ""),
+        });
+      }
+    }
     return true;
   } catch {
     return false;
@@ -524,25 +543,17 @@ export type PersistedPainelOrder = {
   uberDirectStatus?: string;
   uberTrackingUrl?: string;
   external_source?: string;
+  entregador_id?: string;
+  entregador_nome?: string;
 };
 
 export async function listPersistedPainelOrders(
   siteId: string,
 ): Promise<PersistedPainelOrder[]> {
   try {
-    const supabase = getSupabaseAdmin({ cache: "no-store" });
-    const { data, error } = await supabase
-      .from("loja_pedidos")
-      .select("payload")
-      .eq("site_id", siteId)
-      .order("updated_at", { ascending: false })
-      .limit(80);
-    if (error || !Array.isArray(data)) return [];
+    const payloads = await listLojaPedidoPayloads(siteId, 80);
     const rows: PersistedPainelOrder[] = [];
-    for (const row of data) {
-      const payload = (row as { payload?: unknown }).payload;
-      if (!payload || typeof payload !== "object") continue;
-      const p = payload as Record<string, unknown>;
+    for (const p of payloads) {
       const id = String(p.id || "").trim();
       if (!id) continue;
       const paid =
@@ -574,6 +585,8 @@ export async function listPersistedPainelOrders(
         couponDiscount: Number(p.couponDiscount) || 0,
         changeFor: Number(p.changeFor) || 0,
         bairro: String(p.bairro || ""),
+        entregador_id: String(p.entregador_id || ""),
+        entregador_nome: String(p.entregador_nome || ""),
       });
     }
     return rows;

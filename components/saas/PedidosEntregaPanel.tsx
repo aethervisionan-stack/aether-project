@@ -69,6 +69,8 @@ type OrderRow = {
   valorFrete?: number;
   couponDiscount?: number;
   changeFor?: number;
+  entregador_id?: string;
+  entregador_nome?: string;
 };
 
 export type PedidosAppointment = {
@@ -1179,6 +1181,11 @@ export function PedidosEntregaPanel({
                   {o.address ? (
                     <p className="mt-0.5 text-[12px] font-medium text-zinc-800">
                       {o.address}
+                    </p>
+                  ) : null}
+                  {o.entregador_nome ? (
+                    <p className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-semibold text-emerald-900">
+                      🛵 Enviado para: {o.entregador_nome}
                     </p>
                   ) : null}
                   {o.items?.length ? (

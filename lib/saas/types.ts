@@ -353,6 +353,12 @@ export type ConteudoSite = {
       kind: "loja" | "parceiro";
       driverId: string;
     }[];
+    /** Fallback quando a tabela loja_pedidos ainda não existe no Supabase. */
+    loja_pedidos_arquivo: {
+      id: string;
+      payload: Record<string, unknown>;
+      updated_at: string;
+    }[];
   /** Send paid delivery orders straight to linked riders. */
   roteamento_automatico: boolean;
   /** all_online = every approved online rider; principal = one main rider. */
@@ -908,6 +914,36 @@ export function withContentDefaults(
       (raw as { entregador_sessoes?: unknown } | null | undefined)
         ?.entregador_sessoes,
     ),
+    loja_pedidos_arquivo: Array.isArray(
+      (raw as { loja_pedidos_arquivo?: unknown } | null | undefined)
+        ?.loja_pedidos_arquivo,
+    )
+      ? (
+          (raw as { loja_pedidos_arquivo: unknown[] }).loja_pedidos_arquivo
+        )
+          .slice(0, 80)
+          .flatMap((item) => {
+            if (!item || typeof item !== "object") return [];
+            const row = item as {
+              id?: unknown;
+              payload?: unknown;
+              updated_at?: unknown;
+            };
+            const payload =
+              row.payload && typeof row.payload === "object"
+                ? (row.payload as Record<string, unknown>)
+                : null;
+            const id = String(row.id || payload?.id || "").trim();
+            if (!id || !payload) return [];
+            return [
+              {
+                id,
+                payload,
+                updated_at: String(row.updated_at || ""),
+              },
+            ];
+          })
+      : [],
     roteamento_automatico:
       (raw as { roteamento_automatico?: unknown } | null | undefined)
         ?.roteamento_automatico === true,

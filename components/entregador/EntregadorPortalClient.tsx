@@ -191,9 +191,39 @@ export function EntregadorPortalClient({
     if (!unlocked) return;
     const timer = window.setInterval(() => {
       void load().catch(() => undefined);
-    }, session ? 5000 : 15000);
+    }, 5000);
     return () => window.clearInterval(timer);
-  }, [load, session, unlocked]);
+  }, [load, unlocked]);
+
+  useEffect(() => {
+    if (!unlocked || !slug) return;
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) return;
+    let cancelled = false;
+    let channel: { unsubscribe?: () => void } | null = null;
+    void import("@supabase/supabase-js").then(({ createClient }) => {
+      if (cancelled) return;
+      const client = createClient(url, key, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const sub = client
+        .channel(`entregador-${slug}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "loja_pedido_status" },
+          () => {
+            void load().catch(() => undefined);
+          },
+        )
+        .subscribe();
+      channel = { unsubscribe: () => void client.removeChannel(sub) };
+    });
+    return () => {
+      cancelled = true;
+      channel?.unsubscribe?.();
+    };
+  }, [load, slug, unlocked]);
 
   async function confirm(orderId: string) {
     setBusyId(orderId);
@@ -335,8 +365,8 @@ export function EntregadorPortalClient({
                   }`}
                 >
                   {order.paidOnline
-                    ? "✅ PAGO ONLINE (SÓ ENTREGAR)"
-                    : `💵 COBRAR ${formatBRL(order.total)} NA ENTREGA`}
+                    ? "PIX PAGO"
+                    : "COBRAR NA ENTREGA"}
                 </p>
                 {troco > 0 ? (
                   <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-950">

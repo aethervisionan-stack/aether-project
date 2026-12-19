@@ -1,5 +1,10 @@
 import { randomBytes } from "crypto";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
+import {
+  getLojaPedido,
+  listLojaPedidoPayloads,
+  upsertLojaPedido,
+} from "@/lib/saas/loja-pedidos-store";
 import { withContentDefaults, type ConteudoSite, type SiteRecord } from "@/lib/saas/types";
 import { loadSiteByStorefrontSlug } from "@/lib/saas/store-seo";
 
@@ -166,38 +171,19 @@ export async function loadDriverSite(slug: string): Promise<{
 }
 
 export async function listDriverOrders(siteId: string): Promise<DriverOrder[]> {
-  const supabase = getSupabaseAdmin({ cache: "no-store" });
-  const { data, error } = await supabase
-    .from("loja_pedidos")
-    .select("payload")
-    .eq("site_id", siteId)
-    .order("updated_at", { ascending: false })
-    .limit(200);
-  if (error || !Array.isArray(data)) return [];
+  const payloads = await listLojaPedidoPayloads(siteId);
   const rows: DriverOrder[] = [];
-  for (const row of data) {
-    const payload = (row as { payload?: unknown }).payload;
-    if (!payload || typeof payload !== "object") continue;
-    const order = toDriverOrder(payload as Record<string, unknown>);
+  for (const payload of payloads) {
+    const order = toDriverOrder(payload);
     if (order) rows.push(order);
   }
   return rows;
 }
 
 export async function listPartnerVisibleOrders(siteId: string): Promise<DriverOrder[]> {
-  const supabase = getSupabaseAdmin({ cache: "no-store" });
-  const { data, error } = await supabase
-    .from("loja_pedidos")
-    .select("payload")
-    .eq("site_id", siteId)
-    .order("updated_at", { ascending: false })
-    .limit(200);
-  if (error || !Array.isArray(data)) return [];
+  const payloads = await listLojaPedidoPayloads(siteId);
   const rows: DriverOrder[] = [];
-  for (const row of data) {
-    const payload = (row as { payload?: unknown }).payload;
-    if (!payload || typeof payload !== "object") continue;
-    const record = payload as Record<string, unknown>;
+  for (const record of payloads) {
     const order = toDriverOrder(record, false);
     if (!order) continue;
     if (orderPayloadPaid(record) || isOutForDelivery(order)) rows.push(order);
@@ -220,31 +206,25 @@ export async function confirmDriverDelivery(
   siteId: string,
   orderId: string,
 ): Promise<DriverOrder | null> {
-  const supabase = getSupabaseAdmin({ cache: "no-store" });
-  const { data, error } = await supabase
-    .from("loja_pedidos")
-    .select("payload, site_id")
-    .eq("id", orderId)
-    .maybeSingle();
-  if (error || !data) return null;
-  if (String((data as { site_id?: string }).site_id || "") !== siteId) return null;
-  const raw = (data as { payload?: unknown }).payload;
-  if (!raw || typeof raw !== "object") return null;
-  const payload = { ...(raw as Record<string, unknown>) };
-  const current = toDriverOrder(payload);
-  if (!current || !isOutForDelivery(current)) return null;
+  const stored = await getLojaPedido(orderId, siteId);
+  if (!stored || stored.site_id !== siteId) return null;
+  const payload = { ...stored.payload };
+  const current = toDriverOrder(payload, false);
+  if (!current) return null;
   const deliveredAt = new Date().toISOString();
   payload.fulfillment_status = "delivered";
   payload.fila_status = "concluido";
   payload.visualizado = true;
   payload.deliveredAt = deliveredAt;
   payload.updatedAt = deliveredAt;
-  const write = await supabase
-    .from("loja_pedidos")
-    .update({ payload, updated_at: deliveredAt })
-    .eq("id", orderId)
-    .eq("site_id", siteId);
-  if (write.error) return null;
+  const write = await upsertLojaPedido({
+    id: orderId,
+    siteId,
+    payload,
+    updatedAt: deliveredAt,
+  });
+  if (!write) return null;
+  const supabase = getSupabaseAdmin({ cache: "no-store" });
   await supabase.from("loja_pedido_status").upsert(
     {
       id: orderId,

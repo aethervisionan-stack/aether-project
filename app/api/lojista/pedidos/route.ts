@@ -88,6 +88,7 @@ export async function GET(request: Request) {
     const byId = new Map(persisted.map((order) => [order.id, order]));
     for (const order of listSiteOrdersBySiteId(resolved.siteId)) {
       if (!(order.pagamento_confirmado === true || order.status === "paid")) continue;
+      const previous = byId.get(order.id);
       byId.set(order.id, {
         id: order.id,
         status: order.fila_status === "novo" ? "novo" : order.status,
@@ -117,6 +118,8 @@ export async function GET(request: Request) {
         uberDirectStatus: order.uberDirectStatus,
         uberTrackingUrl: order.uberTrackingUrl,
         external_source: order.external_source,
+        entregador_id: order.entregador_id || previous?.entregador_id,
+        entregador_nome: order.entregador_nome || previous?.entregador_nome,
       });
     }
     const orders = Array.from(byId.values());
@@ -151,6 +154,10 @@ export async function PATCH(request: Request) {
     if (existing && existing.siteId !== resolved.siteId) {
       return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
     }
+    if (existing) {
+      const { flushLojaPedido } = await import("@/lib/saas/site-orders");
+      await flushLojaPedido(orderId);
+    }
     const requested = String(body.fulfillment_status || "").trim();
     const accepted =
       requested === "em_preparo" ||
@@ -181,7 +188,19 @@ export async function PATCH(request: Request) {
     if (!next && !saved) {
       return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
     }
-    return NextResponse.json({ ok: true, order: next });
+    const { getLojaPedido } = await import("@/lib/saas/loja-pedidos-store");
+    const stored = await getLojaPedido(orderId, resolved.siteId);
+    return NextResponse.json({
+      ok: true,
+      order: {
+        ...(next || {}),
+        id: orderId,
+        entregador_id: String(stored?.payload.entregador_id || next?.entregador_id || ""),
+        entregador_nome: String(
+          stored?.payload.entregador_nome || next?.entregador_nome || "",
+        ),
+      },
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao atualizar";
     return NextResponse.json({ error: message }, { status: 500 });
@@ -237,7 +256,7 @@ export async function POST(request: Request) {
       payMethod: "on_delivery",
       fulfillment: body.fulfillment === "pickup" ? "pickup" : "delivery",
       customerName,
-      address: "",
+      address: notes,
       notes: notes ? `[${source}] ${notes}` : `[${source}]`,
       lines: [
         {
@@ -261,8 +280,13 @@ export async function POST(request: Request) {
     const patched = patchSiteOrder(created.id, {
       status: "paid",
       paidAt: new Date().toISOString(),
+      pagamento_confirmado: true,
+      fulfillment_status: "new",
+      fila_status: "novo",
       external_source: source,
     });
+    const { flushLojaPedido } = await import("@/lib/saas/site-orders");
+    await flushLojaPedido(created.id);
 
     return NextResponse.json({ ok: true, order: patched || created });
   } catch (err) {
