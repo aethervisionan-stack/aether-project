@@ -77,6 +77,18 @@ export function digitsPhone(raw: unknown): string {
   return String(raw || "").replace(/\D+/g, "").slice(0, 15);
 }
 
+export function phonesMatch(left: unknown, right: unknown): boolean {
+  const a = phoneKey(left);
+  const b = phoneKey(right);
+  return Boolean(a) && a === b;
+}
+
+function phoneKey(raw: unknown): string {
+  let digits = digitsPhone(raw);
+  if (digits.startsWith("55") && digits.length >= 12) digits = digits.slice(2);
+  return digits;
+}
+
 export function partnerPin(raw: unknown): string {
   return String(raw || "").replace(/\D+/g, "").slice(0, 6);
 }
@@ -288,10 +300,24 @@ export async function loginPartnerDriver(input: {
   const pin = partnerPin(input.pin);
   const content = await readSiteContent(loaded.site.id);
   if (!content) throw new Error("Loja não encontrada.");
-  const driver = content.entregadores_parceiros.find(
-    (row) => row.whatsapp === whatsapp && row.pin === pin,
-  );
-  if (!driver) throw new Error("WhatsApp ou PIN inválido.");
+  const driver = whatsapp
+    ? content.entregadores_parceiros.find(
+        (row) => phonesMatch(row.whatsapp, whatsapp) && row.pin === pin,
+      )
+    : undefined;
+  if (!driver) {
+    if (driverAccessOk(content, { pin: input.pin })) {
+      const store = await openStoreDriverSession({
+        slug: input.slug,
+        pin: input.pin,
+      });
+      return {
+        ...store,
+        driver: publicPartner(storeFleetDriver()),
+      };
+    }
+    throw new Error("WhatsApp ou PIN inválido.");
+  }
   if (driver.status === "pendente") {
     throw new Error("Seu cadastro ainda aguarda aprovação do lojista.");
   }

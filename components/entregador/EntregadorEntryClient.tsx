@@ -21,8 +21,8 @@ export function EntregadorEntryClient({ initialLoja }: { initialLoja: string }) 
   async function enter() {
     const store = sanitizeDomainSlug(slug);
     const code = pin.replace(/\D+/g, "").slice(0, 6);
-    if (!store || whatsapp.replace(/\D+/g, "").length < 10 || code.length < 4) {
-      setError("Informe a loja, o WhatsApp e o PIN.");
+    if (!store || code.length < 4) {
+      setError("Informe o código da loja e o PIN.");
       return;
     }
     setBusy(true);
@@ -126,7 +126,7 @@ export function EntregadorEntryClient({ initialLoja }: { initialLoja: string }) 
       ) : null}
 
       <label className="mt-3 block text-[13px] font-semibold text-zinc-200">
-        WhatsApp
+        {tab === "entrar" ? "WhatsApp (opcional)" : "WhatsApp"}
         <input
           value={whatsapp}
           onChange={(e) => setWhatsapp(e.target.value)}
@@ -134,6 +134,11 @@ export function EntregadorEntryClient({ initialLoja }: { initialLoja: string }) 
           className="mt-1 min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 text-[16px] font-semibold text-white"
         />
       </label>
+      {tab === "entrar" ? (
+        <p className="mt-2 text-[12px] font-medium leading-relaxed text-zinc-400">
+          Para entrar com o PIN geral da loja, informe só o código da loja e o PIN de 4 dígitos.
+        </p>
+      ) : null}
       <label className="mt-3 block text-[13px] font-semibold text-zinc-200">
         PIN / senha de 4 a 6 dígitos
         <input
