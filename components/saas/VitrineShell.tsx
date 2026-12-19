@@ -90,8 +90,21 @@ const AREA_NAV: { id: VitrineNavId; href: string; label: string }[] = [
 const LANDING_ANCHORS = [
   { href: "/#recursos", label: "Recursos" },
   { href: "/#demos", label: "Modelos ao vivo" },
-  { href: "/#estudio-maos", label: "Estúdio IA" },
   { href: "/#faq", label: "Dúvidas" },
+] as const;
+
+const LANDING_PORTALS = [
+  { href: "/painel", label: "Minha Loja", mobileLabel: "Minha Loja (Lojista)" },
+  {
+    href: "/parceiros",
+    label: "Área do Parceiro",
+    mobileLabel: "Área do Parceiro (Afiliado)",
+  },
+  {
+    href: "/entregador",
+    label: "Área do Entregador",
+    mobileLabel: "Área do Entregador (Motoboy)",
+  },
 ] as const;
 
 const CONTATO_EMAIL = "mynewstore.an@gmail.com";
@@ -216,45 +229,47 @@ export function VitrineShellHeader({
           sticky ? "sticky top-0 z-40" : ""
         } border-b border-white/10 bg-black/55 shadow-[0_1px_0_rgba(255,255,255,0.06)_inset] backdrop-blur-2xl`}
       >
-        <div className="mx-auto flex h-16 w-full min-w-0 max-w-6xl items-center gap-2 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 w-full min-w-0 max-w-6xl items-center justify-between gap-3 overflow-x-hidden px-4 sm:px-6 lg:px-8">
           <VitrineLogo size="md" href="/" inverted />
           <nav
             aria-label="Seções da página"
-            className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex"
+            className="hidden min-w-0 flex-1 items-center justify-center gap-1 xl:flex"
           >
             {LANDING_ANCHORS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium tracking-tight text-white/70 transition hover:bg-white/10 hover:text-white"
+                className="whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium tracking-tight text-white/70 transition hover:bg-white/10 hover:text-white"
               >
                 {item.label}
               </Link>
             ))}
           </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            <Link
-              href="/painel"
-              className="hidden h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex"
+          <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+            <nav
+              aria-label="Acessos dos portais"
+              className="hidden items-center gap-0.5 whitespace-nowrap lg:flex"
             >
-              Minha Loja
-            </Link>
-            <Link
-              href="/parceiros"
-              className="hidden h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white lg:inline-flex"
-            >
-              Área do Parceiro
-            </Link>
-            <Link
-              href="/criar-loja"
-              className="hidden h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3.5 text-[13px] font-semibold text-zinc-950 transition hover:bg-zinc-100 lg:inline-flex"
-            >
-              Criar minha loja
-              <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-            </Link>
+              {LANDING_PORTALS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="inline-flex h-10 items-center whitespace-nowrap rounded-full px-2.5 text-[13px] font-semibold tracking-tight text-white/80 transition hover:bg-white/10 hover:text-white"
+                >
+                  {item.label}
+                </Link>
+              ))}
+              <Link
+                href="/criar"
+                className="ml-1 inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3.5 text-[13px] font-semibold text-emerald-800 shadow-[0_0_0_1px_rgba(16,185,129,0.35)] transition hover:bg-emerald-50"
+              >
+                Criar minha loja
+                <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+              </Link>
+            </nav>
             <button
               type="button"
-              className="inline-flex size-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-xl transition hover:bg-white/15 lg:hidden"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-xl transition hover:bg-white/15 lg:hidden"
               aria-expanded={mobileOpen}
               aria-controls="landing-mobile-nav"
               aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
@@ -277,7 +292,7 @@ export function VitrineShellHeader({
           >
             <nav
               aria-label="Menu mobile"
-              className={`${vt.container} flex flex-col gap-1 py-3`}
+              className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-1 overflow-x-hidden px-4 py-3 sm:px-6"
             >
               {LANDING_ANCHORS.map((item) => (
                 <Link
@@ -289,30 +304,31 @@ export function VitrineShellHeader({
                   {item.label}
                 </Link>
               ))}
-              <div className="my-1 border-t border-white/10" />
-              <OfficialSocialLinks className="px-1 py-1.5" />
-              <Link
-                href="/painel"
-                onClick={() => setMobileOpen(false)}
-                className="flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
-              >
-                Minha Loja
-              </Link>
-              <Link
-                href="/parceiros"
-                onClick={() => setMobileOpen(false)}
-                className="flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
-              >
-                Área do Parceiro
-              </Link>
-              <Link
-                href="/criar-loja"
-                onClick={() => setMobileOpen(false)}
-                className="mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white px-5 text-[14px] font-semibold text-zinc-950 transition hover:bg-zinc-100"
-              >
-                Criar minha loja
-                <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-              </Link>
+              <div className="mt-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2">
+                <p className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                  Acessar Portais
+                </p>
+                <div className="flex flex-col gap-1.5">
+                  {LANDING_PORTALS.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[14px] font-semibold text-white transition hover:bg-white/10"
+                    >
+                      {item.mobileLabel}
+                    </Link>
+                  ))}
+                  <Link
+                    href="/criar"
+                    onClick={() => setMobileOpen(false)}
+                    className="mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white px-5 text-[14px] font-semibold text-emerald-800 transition hover:bg-emerald-50"
+                  >
+                    Criar minha loja
+                    <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+                  </Link>
+                </div>
+              </div>
             </nav>
           </div>
         ) : null}
