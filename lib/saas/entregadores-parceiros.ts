@@ -10,15 +10,12 @@ import {
   upsertLojaPedido,
 } from "@/lib/saas/loja-pedidos-store";
 import {
-  confirmDriverDelivery,
   driverAccessOk,
   isDeliveredToday,
   isOutForDelivery,
-  listDriverOrders,
   listPartnerVisibleOrders,
   loadDriverSite,
   orderPayloadPaid,
-  settlementFromOrders,
   startOfSaoPauloDay,
   type DriverOrder,
 } from "@/lib/saas/entregador-portal";
@@ -506,26 +503,8 @@ export async function routeAcceptedDeliveryOrder(
     payload.entregador_id = principal.id;
     payload.entregador_nome = principal.nome;
   } else {
-    const online = content.entregadores_parceiros.filter(
-      (driver) => driver.status === "aprovado" && driver.online,
-    );
-    if (online.length === 1) {
-      payload.entregador_id = online[0].id;
-      payload.entregador_nome = online[0].nome;
-    } else if (online.length > 1) {
-      payload.entregador_id = "";
-      payload.entregador_nome = "";
-    } else {
-      const approved = content.entregadores_parceiros.filter(
-        (driver) => driver.status === "aprovado",
-      );
-      if (approved.length === 1) {
-        payload.entregador_id = approved[0].id;
-        payload.entregador_nome = approved[0].nome;
-      } else {
-        return;
-      }
-    }
+    payload.entregador_id = "";
+    payload.entregador_nome = "";
   }
   payload.updatedAt = new Date().toISOString();
   await upsertLojaPedido({
@@ -640,15 +619,48 @@ export async function confirmPartnerDelivery(
   return orders.find((order) => order.id === orderId) || null;
 }
 
+export const STORE_FLEET_DRIVER_ID = "loja";
+
+export function storeFleetDriver(): PartnerDriver {
+  return {
+    id: STORE_FLEET_DRIVER_ID,
+    nome: "Entregador da loja",
+    whatsapp: "",
+    pin: "",
+    pix: "",
+    status: "aprovado",
+    online: true,
+    session_token: "",
+    session_exp: "",
+    createdAt: "",
+    acerto_pago_em: "",
+  };
+}
+
+async function queueActorFromSession(session: string): Promise<{
+  siteId: string;
+  driver: PartnerDriver;
+  requireOnline: boolean;
+} | null> {
+  const partner = await partnerFromSession(session);
+  if (partner) {
+    if (partner.driver.status !== "aprovado") return null;
+    return { siteId: partner.siteId, driver: partner.driver, requireOnline: true };
+  }
+  const store = await storeSessionSite(session);
+  if (!store) return null;
+  return { siteId: store.siteId, driver: storeFleetDriver(), requireOnline: false };
+}
+
 export async function claimPartnerOrder(
   session: string,
   orderId: string,
 ): Promise<{ ok: true } | { ok: false; taken: boolean; error: string }> {
-  const found = await partnerFromSession(session);
-  if (!found || found.driver.status !== "aprovado") {
+  const found = await queueActorFromSession(session);
+  if (!found) {
     return { ok: false, taken: false, error: "Sessão inválida." };
   }
-  if (!found.driver.online) {
+  if (found.requireOnline && !found.driver.online) {
     return { ok: false, taken: false, error: "Fique online para pegar entregas da fila." };
   }
   const stored = await getLojaPedido(orderId, found.siteId);
@@ -690,8 +702,8 @@ export async function skipPartnerOrder(
   session: string,
   orderId: string,
 ): Promise<boolean> {
-  const found = await partnerFromSession(session);
-  if (!found || found.driver.status !== "aprovado") return false;
+  const found = await queueActorFromSession(session);
+  if (!found) return false;
   return skipLojaPedidoForDriver({
     id: orderId,
     siteId: found.siteId,
@@ -703,8 +715,8 @@ export async function releasePartnerOrder(
   session: string,
   orderId: string,
 ): Promise<boolean> {
-  const found = await partnerFromSession(session);
-  if (!found || found.driver.status !== "aprovado") return false;
+  const found = await queueActorFromSession(session);
+  if (!found) return false;
   const released = await releaseLojaPedidoAssignment({
     id: orderId,
     siteId: found.siteId,
@@ -840,52 +852,31 @@ export async function storeSessionSite(session: string): Promise<{
   };
 }
 
-function isAcceptedDelivery(order: {
-  fulfillment?: string;
-  fulfillment_status?: string;
-  fila_status?: string;
-}): boolean {
-  if (String(order.fulfillment || "") === "pickup") return false;
-  if (isOutForDelivery(order)) return true;
-  const fs = String(order.fulfillment_status || "").toLowerCase();
-  const fila = String(order.fila_status || "").toLowerCase();
-  if (
-    fs === "delivered" ||
-    fs === "concluido" ||
-    fs === "done" ||
-    fila === "concluido" ||
-    fila === "aguardando_pagamento" ||
-    fs === "aguardando_pagamento" ||
-    fila === "novo" ||
-    fs === "novo" ||
-    fs === "new"
-  ) {
-    return false;
-  }
-  return (
-    fs === "em_preparo" ||
-    fs === "preparing" ||
-    fs === "preparo" ||
-    fila === "em_preparo"
-  );
-}
-
-export async function storeSessionOrders(siteId: string) {
-  const orders = await listDriverOrders(siteId);
-  const settlement = settlementFromOrders(orders);
-  return {
-    orders: orders.filter(isAcceptedDelivery),
-    settlement: {
-      corridasHoje: settlement.corridasHoje,
-      taxasHoje: settlement.taxasHoje,
-    },
-  };
-}
-
 export async function confirmStoreSessionDelivery(session: string, orderId: string) {
   const found = await storeSessionSite(session);
   if (!found) return null;
-  return confirmDriverDelivery(found.siteId, orderId);
+  const board = await partnerQueueBoard(found.siteId, storeFleetDriver());
+  if (!board.mine.some((order) => order.id === orderId)) return null;
+  const stored = await getLojaPedido(orderId, found.siteId);
+  if (!stored || stored.site_id !== found.siteId) return null;
+  const payload = { ...stored.payload };
+  const deliveredAt = new Date().toISOString();
+  payload.fulfillment_status = "delivered";
+  payload.fila_status = "concluido";
+  payload.visualizado = true;
+  payload.deliveredAt = deliveredAt;
+  payload.updatedAt = deliveredAt;
+  payload.entregador_id = STORE_FLEET_DRIVER_ID;
+  payload.entregador_nome = "Entregador da loja";
+  const write = await upsertLojaPedido({
+    id: orderId,
+    siteId: found.siteId,
+    payload,
+    updatedAt: deliveredAt,
+  });
+  if (!write) return null;
+  const orders = await listPartnerVisibleOrders(found.siteId);
+  return orders.find((order) => order.id === orderId) || null;
 }
 
 export async function merchantPartnerBoard(siteId: string) {

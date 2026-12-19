@@ -10,7 +10,7 @@ import {
   setPartnerOnline,
   settlementForDriver,
   skipPartnerOrder,
-  storeSessionOrders,
+  storeFleetDriver,
   storeSessionSite,
 } from "@/lib/saas/entregadores-parceiros";
 import { listPartnerVisibleOrders } from "@/lib/saas/entregador-portal";
@@ -69,15 +69,19 @@ export async function GET(request: Request) {
     if (!store) {
       return NextResponse.json({ error: "Sessão inválida." }, { status: 401 });
     }
-    const board = await storeSessionOrders(store.siteId);
+    const fleet = storeFleetDriver();
+    const board = await partnerQueueBoard(store.siteId, fleet);
+    const all = await listPartnerVisibleOrders(store.siteId);
     return NextResponse.json({
       ok: true,
       storeName: store.storeName,
       slug: store.slug,
-      online: false,
+      online: true,
       partner: false,
-      orders: board.orders,
-      settlement: board.settlement,
+      orders: board.mine,
+      mine: board.mine,
+      queue: board.queue,
+      settlement: settlementForDriver(all, fleet.id),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao carregar.";

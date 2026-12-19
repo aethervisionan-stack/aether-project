@@ -142,7 +142,7 @@ export function EntregadorPortalClient({
         return;
       }
       const nextOrders = data.mine || data.orders || [];
-      const nextQueue = data.partner ? data.queue || [] : [];
+      const nextQueue = data.queue || [];
       const visible = [...nextOrders, ...nextQueue];
       const fresh = visible.filter((order) => !seenRef.has(order.id));
       if (seenRef.size > 0 && fresh.length > 0) playDriverAlert();
@@ -344,38 +344,36 @@ export function EntregadorPortalClient({
         </p>
       ) : null}
 
-      {partnerSession ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => setTab("mine")}
-            className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
-              tab === "mine" ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
-            }`}
-          >
-            🔥 Minhas Entregas
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("queue")}
-            className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
-              tab === "queue" ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
-            }`}
-          >
-            📦 Disponíveis na Fila
-          </button>
-        </div>
-      ) : null}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("mine")}
+          className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
+            tab === "mine" ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
+          }`}
+        >
+          🔥 Minhas Entregas
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("queue")}
+          className={`min-h-12 rounded-2xl px-2 text-[13px] font-semibold ${
+            tab === "queue" ? "bg-zinc-950 text-white" : "border border-zinc-300 bg-white text-zinc-950"
+          }`}
+        >
+          📦 Disponíveis na Fila
+        </button>
+      </div>
 
-      {(partnerSession && tab === "queue" ? queue : orders).length === 0 ? (
+      {(tab === "queue" ? queue : orders).length === 0 ? (
         <p className="mt-6 text-center text-[15px] font-semibold text-zinc-700">
-          {partnerSession && tab === "queue"
+          {tab === "queue"
             ? "Nenhum pedido disponível na fila agora."
             : "Nenhuma entrega exclusiva agora."}
         </p>
       ) : (
         <ul className="mt-3 space-y-3">
-          {(partnerSession && tab === "queue" ? queue : orders).map((order) => {
+          {(tab === "queue" ? queue : orders).map((order) => {
             const address = order.address.trim();
             const troco =
               !order.paidOnline && order.changeFor > order.total
@@ -385,7 +383,7 @@ export function EntregadorPortalClient({
               order.whatsapp,
               `Olá! Sou o entregador da ${storeName} e já estou saindo/chegando com seu pedido.`,
             );
-            const queueCard = partnerSession && tab === "queue";
+            const queueCard = tab === "queue";
             return (
               <li
                 key={order.id}
@@ -466,16 +464,14 @@ export function EntregadorPortalClient({
                     >
                       {busyId === order.id ? "Confirmando…" : "✅ Confirmar Entrega"}
                     </button>
-                    {partnerSession ? (
-                      <button
-                        type="button"
-                        disabled={busyId === order.id}
-                        onClick={() => void runOrderAction(order.id, "devolver")}
-                        className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-zinc-300 bg-white text-[13px] font-semibold text-zinc-700 disabled:opacity-50"
-                      >
-                        ↩️ Devolver para Fila
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      disabled={busyId === order.id}
+                      onClick={() => void runOrderAction(order.id, "devolver")}
+                      className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-zinc-300 bg-white text-[13px] font-semibold text-zinc-700 disabled:opacity-50"
+                    >
+                      ↩️ Devolver para Fila
+                    </button>
                   </div>
                 )}
               </li>

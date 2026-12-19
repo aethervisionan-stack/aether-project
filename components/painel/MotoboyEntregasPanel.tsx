@@ -450,38 +450,44 @@ export function MotoboyEntregasPanel({
                 "roteamento",
               );
             }}
-            className={`min-h-11 rounded-full px-3 text-[13px] font-semibold ${
+            className={`min-h-14 rounded-2xl px-3 py-2 text-left text-[13px] font-semibold leading-snug ${
               routeMode === "todos_online"
                 ? "bg-zinc-950 text-white"
                 : "border border-zinc-300 bg-white text-zinc-950"
             }`}
           >
-            Todos os motoboys aprovados online
+            📦 Fila Aberta da Frota (Motoboy clica em &quot;Pegar Entrega&quot;)
           </button>
           <button
             type="button"
             disabled={busyKey === "roteamento"}
             onClick={() => {
               setRouteMode("principal");
+              setAutoRoute(true);
               void mutateDrivers(
                 {
                   action: "roteamento",
-                  roteamento_automatico: autoRoute,
+                  roteamento_automatico: true,
                   roteamento_modo: "principal",
                   motoboy_principal_id: principalId,
                 },
                 "roteamento",
               );
             }}
-            className={`min-h-11 rounded-full px-3 text-[13px] font-semibold ${
+            className={`min-h-14 rounded-2xl px-3 py-2 text-left text-[13px] font-semibold leading-snug ${
               routeMode === "principal"
                 ? "bg-zinc-950 text-white"
                 : "border border-zinc-300 bg-white text-zinc-950"
             }`}
           >
-            1 Motoboy Principal
+            🎯 Entrega Direta (1 Motoboy Principal)
           </button>
         </div>
+        <p className="mt-2 text-[12px] font-medium leading-relaxed text-zinc-600">
+          {routeMode === "principal"
+            ? "O pedido pronto vai direto para o motoboy principal, sem passar pela fila."
+            : "Padrão recomendado: o pedido pronto aparece em Disponíveis na Fila e trava para o primeiro entregador que aceitar."}
+        </p>
         {routeMode === "principal" ? (
           <select
             value={principalId}
