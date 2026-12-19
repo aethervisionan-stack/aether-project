@@ -22,6 +22,7 @@ export function isPassthroughStorePath(pathname: string): boolean {
     pathname.startsWith("/_next") ||
     pathname.startsWith("/site/") ||
     pathname.startsWith("/loja/") ||
+    pathname.startsWith("/entregador") ||
     pathname.startsWith("/favicon") ||
     pathname.startsWith("/robots") ||
     pathname.startsWith("/sitemap") ||

@@ -276,6 +276,10 @@ export type ConteudoSite = {
   }[];
   /** Fixed rider WhatsApp for 1-click dispatch. */
   motoboy_whatsapp: string;
+  /** 4-digit PIN for the public driver portal. */
+  entregador_pin: string;
+  /** Secret token that opens the driver portal without typing the PIN. */
+  entregador_token: string;
   /** Accept orders via WhatsApp */
   pedido_whatsapp: boolean;
   /** Accept online Pix/card checkout */
@@ -806,6 +810,18 @@ export function withContentDefaults(
     )
       .trim()
       .slice(0, 20),
+    entregador_pin: String(
+      (raw as { entregador_pin?: unknown } | null | undefined)?.entregador_pin ||
+        "",
+    )
+      .replace(/\D+/g, "")
+      .slice(0, 4),
+    entregador_token: String(
+      (raw as { entregador_token?: unknown } | null | undefined)
+        ?.entregador_token || "",
+    )
+      .trim()
+      .slice(0, 64),
     pedido_whatsapp:
       raw?.pedido_whatsapp === false ||
       (raw as { pedidoWhatsapp?: boolean } | null | undefined)

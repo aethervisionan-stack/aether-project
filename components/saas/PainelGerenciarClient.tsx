@@ -36,6 +36,7 @@ import { RecompraVipTab } from "@/components/painel/RecompraVipTab";
 import { WhatsappIaTab } from "@/components/painel/WhatsappIaTab";
 import { PedidosEntregaPanel } from "@/components/saas/PedidosEntregaPanel";
 import { CouponsPanel } from "@/components/painel/CouponsPanel";
+import { MotoboyEntregasPanel } from "@/components/painel/MotoboyEntregasPanel";
 import { TermsAcceptCheckbox } from "@/components/saas/TermsAcceptCheckbox";
 import { UberDirectSettingsPanel } from "@/components/saas/UberDirectSettingsPanel";
 import { VitrineLogo } from "@/components/VitrineLogo";
@@ -94,6 +95,7 @@ type PainelDashTab =
   | "edicao"
   | "migracao"
   | "logistica"
+  | "motoboy"
   | "google"
   | "assinatura"
   | "manual";
@@ -110,6 +112,7 @@ const PAINEL_TABS: {
   { id: "edicao", label: "🎨 Edição do Site", short: "Edição" },
   { id: "migracao", label: "🚀 Plano Migração", short: "Migração" },
   { id: "logistica", label: "🚚 Logística & Pagamentos", short: "Logística" },
+  { id: "motoboy", label: "🛵 Motoboy / Entregas", short: "Motoboy" },
   { id: "google", label: "📈 Google & Pixel", short: "Google" },
   { id: "assinatura", label: "👑 Assinatura & Domínio", short: "Assinatura" },
   { id: "manual", label: "📘 Manual de Boas-Vindas", short: "Manual" },
@@ -1647,6 +1650,10 @@ export function PainelGerenciarClient() {
             }
             coupons={content?.store_coupons || []}
           />
+        ) : null}
+
+        {dashTab === "motoboy" && site ? (
+          <MotoboyEntregasPanel siteId={site.id} storeName={site.nome_empresa} />
         ) : null}
 
         {dashTab === "manual" ? <ManualBoasVindas /> : null}
