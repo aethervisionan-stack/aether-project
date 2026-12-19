@@ -97,6 +97,31 @@ export async function POST(request: Request) {
     const tipoDominio = parseTipoDominio(
       form.get("tipo_dominio") || form.get("tipoDominio") || "dominio_proprio",
     );
+    {
+      const { validateOfferImp, resolveOfferDomainType } = await import(
+        "@/lib/security/partnerGuard"
+      );
+      const earlyImp = String(
+        form.get("imp") ||
+          form.get("setup_fee") ||
+          form.get("setupFee") ||
+          form.get("setup") ||
+          "",
+      ).trim();
+      const earlyPlano = String(form.get("plano") || "").trim();
+      const earlyDomain = earlyPlano
+        ? resolveOfferDomainType(earlyPlano)
+        : tipoDominioToDomainType(tipoDominio);
+      if (earlyImp) {
+        const impCheck = validateOfferImp(earlyImp, earlyDomain);
+        if (!impCheck.ok) {
+          return NextResponse.json(
+            { error: impCheck.error || "Implantação inválida." },
+            { status: 400 },
+          );
+        }
+      }
+    }
     const descricao = String(form.get("descricao") || "").trim();
     const makePrevia =
       String(form.get("make_previa") || form.get("as_previa") || "")
@@ -157,9 +182,15 @@ export async function POST(request: Request) {
     );
     const templateLoja = estiloToTemplateLoja(estiloVisual);
     const tipoSite = tipoSiteFromModo(modoPrincipal);
-    const afiliadoRef = normalizeAfiliadoCodigo(
-      form.get("afiliado_ref") || form.get("afiliadoRef") || "",
+    const { sanitizeOfferRef, validateOfferImp, resolveOfferDomainType } =
+      await import("@/lib/security/partnerGuard");
+    const afiliadoRefRaw = sanitizeOfferRef(
+      form.get("afiliado_ref") ||
+        form.get("afiliadoRef") ||
+        form.get("ref") ||
+        "",
     );
+    let afiliadoRef = afiliadoRefRaw;
     const tokenGateway = String(form.get("tokenGateway") || "").trim();
     const tokenWhatsappApi = String(form.get("tokenWhatsappApi") || "").trim();
     const deliveryModeRaw = String(form.get("delivery_mode") || "")
@@ -822,17 +853,46 @@ export async function POST(request: Request) {
     const dominio = resolveDominioFqdn(storeSlug, tipoDominio);
     const domainType = tipoDominioToDomainType(tipoDominio);
     const setupFromForm = String(
-      form.get("setup_fee") || form.get("setupFee") || form.get("setup") || "",
+      form.get("imp") ||
+        form.get("setup_fee") ||
+        form.get("setupFee") ||
+        form.get("setup") ||
+        "",
     ).trim();
+    const planoFromForm = String(form.get("plano") || "").trim();
+    const domainFromPlano = planoFromForm
+      ? resolveOfferDomainType(planoFromForm)
+      : domainType;
+    const effectiveDomainType = planoFromForm ? domainFromPlano : domainType;
+    if (setupFromForm) {
+      const impCheck = validateOfferImp(setupFromForm, effectiveDomainType);
+      if (!impCheck.ok) {
+        return NextResponse.json(
+          { error: impCheck.error || "Implantação inválida." },
+          { status: 400 },
+        );
+      }
+    }
+    const { safeAffiliateRefForBuyer } = await import(
+      "@/lib/saas/afiliados-server"
+    );
+    if (afiliadoRef) {
+      afiliadoRef = await safeAffiliateRefForBuyer({
+        codigo: afiliadoRef,
+        userId: authUserEarly.id,
+        email: authUserEarly.email || lojistaEmail,
+        documento: lojistaCpfCnpj,
+      });
+    }
     const afiliadoAtivoEarly = isAfiliadoCodigoAtivo(afiliadoRef);
     // Direct: always landing tabela cheia R$300 / R$400.
     // Affiliate link: the setup the partner put on the link (floor 0 or 50, cap 1000).
     const pricing = afiliadoAtivoEarly
       ? resolveAffiliateCustomPricing({
-          domainType,
+          domainType: effectiveDomainType,
           setupFee: setupFromForm || undefined,
         })
-      : resolveOfficialDirectPricing({ domainType });
+      : resolveOfficialDirectPricing({ domainType: effectiveDomainType });
 
     // Auto-link to Supabase Auth user when already logged in (no “Salvar acesso” needed).
     const authUser = authUserEarly;

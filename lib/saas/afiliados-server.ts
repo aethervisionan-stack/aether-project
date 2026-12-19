@@ -51,8 +51,10 @@ import { getSupabaseAdmin } from "@/lib/saas/supabase";
 import { isStatusPrevia } from "@/lib/saas/previas";
 import { withContentDefaults, type ConteudoSite } from "@/lib/saas/types";
 
-const AFILIADO_SELECT_BASE =
+const AFILIADO_SELECT_BASE_LEGACY =
   "id, user_id, codigo, email, pix_tipo, pix_chave, created_at, updated_at";
+const AFILIADO_SELECT_BASE =
+  `${AFILIADO_SELECT_BASE_LEGACY}, pix_titular, pix_documento`;
 const AFILIADO_SELECT_PERFIL =
   "nome, sobrenome, avatar_url, bio_curta, cidade_estado, whatsapp";
 const AFILIADO_SELECT_REDE = `${AFILIADO_SELECT_BASE}, ${AFILIADO_SELECT_PERFIL}, indicado_por_codigo, indicado_por_user_id, referred_by, ganhos_rede, extrato_rede`;
@@ -86,13 +88,13 @@ function isMissingColumn(
   if (!err) return false;
   const msg = String(err.message || "").toLowerCase();
   const col = column.toLowerCase();
+  if (!msg.includes(col)) return false;
   return (
     err.code === "42703" ||
     err.code === "PGRST204" ||
-    (msg.includes(col) &&
-      (msg.includes("does not exist") ||
-        msg.includes("could not find") ||
-        msg.includes("schema cache")))
+    msg.includes("does not exist") ||
+    msg.includes("could not find") ||
+    msg.includes("schema cache")
   );
 }
 
@@ -107,6 +109,8 @@ function mapAfiliadoRow(
     email: String(row.email || emailFallback),
     pix_tipo: parsePixTipo(row.pix_tipo),
     pix_chave: String(row.pix_chave || "").trim(),
+    pix_titular: String(row.pix_titular || "").trim(),
+    pix_documento: String(row.pix_documento || "").replace(/\D+/g, ""),
     nome: String(row.nome || "").trim(),
     sobrenome: String(row.sobrenome || "").trim(),
     avatar_url: String(row.avatar_url || "").trim(),
@@ -142,7 +146,17 @@ function isProfileOrRedeColumnMissing(
     isMissingColumn(err, "indicado_por_codigo") ||
     isMissingColumn(err, "referred_by") ||
     isMissingColumn(err, "ganhos_rede") ||
-    isMissingColumn(err, "extrato_rede")
+    isMissingColumn(err, "extrato_rede") ||
+    isMissingColumn(err, "pix_titular") ||
+    isMissingColumn(err, "pix_documento")
+  );
+}
+
+function isPixIdentityColumnMissing(
+  err: { message?: string; code?: string } | null,
+) {
+  return (
+    isMissingColumn(err, "pix_titular") || isMissingColumn(err, "pix_documento")
   );
 }
 
@@ -166,11 +180,12 @@ async function selectAfiliadoByUserId(userId: string) {
         isMissingColumn(withPerfil.error, "avatar_url") ||
         isMissingColumn(withPerfil.error, "whatsapp"))
     ) {
-      return supabase
+      const legacy = await supabase
         .from("afiliados")
-        .select(AFILIADO_SELECT_BASE)
+        .select(AFILIADO_SELECT_BASE_LEGACY)
         .eq("user_id", userId)
         .maybeSingle();
+      return legacy;
     }
     if (
       withPerfil.error &&
@@ -178,11 +193,27 @@ async function selectAfiliadoByUserId(userId: string) {
     ) {
       return supabase
         .from("afiliados")
-        .select(AFILIADO_SELECT_BASE)
+        .select(AFILIADO_SELECT_BASE_LEGACY)
+        .eq("user_id", userId)
+        .maybeSingle();
+    }
+    if (withPerfil.error && isPixIdentityColumnMissing(withPerfil.error)) {
+      return supabase
+        .from("afiliados")
+        .select(`${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}`)
         .eq("user_id", userId)
         .maybeSingle();
     }
     return withPerfil;
+  }
+  if (withRede.error && isPixIdentityColumnMissing(withRede.error)) {
+    return supabase
+      .from("afiliados")
+      .select(
+        `${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}, indicado_por_codigo, indicado_por_user_id, referred_by, ganhos_rede, extrato_rede`,
+      )
+      .eq("user_id", userId)
+      .maybeSingle();
   }
   return withRede;
 }
@@ -214,11 +245,27 @@ async function selectAfiliadoByCodigo(codigo: string) {
     ) {
       return supabase
         .from("afiliados")
-        .select(AFILIADO_SELECT_BASE)
+        .select(AFILIADO_SELECT_BASE_LEGACY)
+        .eq("codigo", ref)
+        .maybeSingle();
+    }
+    if (withPerfil.error && isPixIdentityColumnMissing(withPerfil.error)) {
+      return supabase
+        .from("afiliados")
+        .select(`${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}`)
         .eq("codigo", ref)
         .maybeSingle();
     }
     return withPerfil;
+  }
+  if (withRede.error && isPixIdentityColumnMissing(withRede.error)) {
+    return supabase
+      .from("afiliados")
+      .select(
+        `${AFILIADO_SELECT_BASE_LEGACY}, ${AFILIADO_SELECT_PERFIL}, indicado_por_codigo, indicado_por_user_id, referred_by, ganhos_rede, extrato_rede`,
+      )
+      .eq("codigo", ref)
+      .maybeSingle();
   }
   return withRede;
 }
@@ -246,16 +293,62 @@ export async function resolveIndicadorPorCodigo(codigo: string): Promise<{
   user_id: string;
   codigo: string;
   id: string;
+  email: string;
+  documento: string;
 } | null> {
   const ref = normalizeAfiliadoCodigo(codigo);
   if (!ref) return null;
   const { data, error } = await selectAfiliadoByCodigo(ref);
   if (error || !data) return null;
+  const mapped = mapAfiliadoRow(data as Record<string, unknown>);
+  const pixDoc =
+    mapped.pix_documento ||
+    (mapped.pix_tipo === "cpf" ||
+    String(mapped.pix_chave || "").replace(/\D+/g, "").length === 14
+      ? String(mapped.pix_chave || "").replace(/\D+/g, "")
+      : "");
   return {
-    id: String(data.id),
-    user_id: String(data.user_id),
-    codigo: normalizeAfiliadoCodigo(data.codigo),
+    id: mapped.id,
+    user_id: mapped.user_id,
+    codigo: mapped.codigo,
+    email: String(mapped.email || "").trim().toLowerCase(),
+    documento: pixDoc,
   };
+}
+
+export async function isSelfReferralAttribution(opts: {
+  codigo: string;
+  userId?: string | null;
+  email?: string | null;
+  documento?: string | null;
+}): Promise<boolean> {
+  const { identitiesMatch } = await import("@/lib/security/partnerGuard");
+  const indicador = await resolveIndicadorPorCodigo(opts.codigo);
+  if (!indicador) return false;
+  return identitiesMatch(
+    {
+      userId: indicador.user_id,
+      email: indicador.email,
+      documento: indicador.documento,
+    },
+    {
+      userId: opts.userId,
+      email: opts.email,
+      documento: opts.documento,
+    },
+  );
+}
+
+export async function safeAffiliateRefForBuyer(opts: {
+  codigo: string;
+  userId?: string | null;
+  email?: string | null;
+  documento?: string | null;
+}): Promise<string> {
+  const codigo = normalizeAfiliadoCodigo(opts.codigo);
+  if (!codigo) return "";
+  if (await isSelfReferralAttribution({ ...opts, codigo })) return "";
+  return codigo;
 }
 
 /**
@@ -286,6 +379,31 @@ export async function vincularIndicacaoParceiro(opts: {
   const { data: current, error: readErr } = await selectAfiliadoByUserId(
     opts.userId,
   );
+  if (!readErr && current) {
+    const mappedSelf = mapAfiliadoRow(current as Record<string, unknown>);
+    const { identitiesMatch } = await import("@/lib/security/partnerGuard");
+    if (
+      identitiesMatch(
+        {
+          userId: indicador.user_id,
+          email: indicador.email,
+          documento: indicador.documento,
+        },
+        {
+          userId: opts.userId,
+          email: mappedSelf.email,
+          documento:
+            mappedSelf.pix_documento ||
+            (mappedSelf.pix_tipo === "cpf" ||
+            String(mappedSelf.pix_chave || "").replace(/\D+/g, "").length === 14
+              ? mappedSelf.pix_chave
+              : ""),
+        },
+      )
+    ) {
+      return { linked: false, warning: "Auto-indicação bloqueada." };
+    }
+  }
   if (readErr || !current) {
     if (readErr && isMissingRelation(readErr)) {
       return {
@@ -435,7 +553,16 @@ export async function ensureAfiliadoForUser(opts: {
   if (conviteCodigo) {
     const found = await resolveIndicadorPorCodigo(conviteCodigo);
     if (found && found.user_id !== opts.userId) {
-      indicador = found;
+      const { identitiesMatch } = await import("@/lib/security/partnerGuard");
+      const self = identitiesMatch(
+        {
+          userId: found.user_id,
+          email: found.email,
+          documento: found.documento,
+        },
+        { userId: opts.userId, email, documento: "" },
+      );
+      if (!self) indicador = found;
     }
   }
 
@@ -541,22 +668,95 @@ export async function ensureAfiliadoForUser(opts: {
   throw new Error("Não foi possível gerar um código exclusivo. Tente de novo.");
 }
 
+const PIX_IDENTITY_META = "pix_saque_identidade";
+
+async function readPixIdentityMeta(userId: string): Promise<{
+  titular: string;
+  documento: string;
+}> {
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data } = await supabase.auth.admin.getUserById(userId);
+    const meta = (data.user?.user_metadata || {}) as Record<string, unknown>;
+    const raw = (meta[PIX_IDENTITY_META] || {}) as Record<string, unknown>;
+    return {
+      titular: String(raw.titular || "").trim(),
+      documento: String(raw.documento || "").replace(/\D+/g, ""),
+    };
+  } catch {
+    return { titular: "", documento: "" };
+  }
+}
+
+async function writePixIdentityMeta(
+  userId: string,
+  titular: string,
+  documento: string,
+) {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.auth.admin.getUserById(userId);
+  if (error || !data.user) return;
+  const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
+  await supabase.auth.admin.updateUserById(userId, {
+    user_metadata: {
+      ...meta,
+      [PIX_IDENTITY_META]: { titular, documento },
+    },
+  });
+}
+
+export async function loadAfiliadoPixIdentity(afiliado: AfiliadoRecord): Promise<{
+  titular: string;
+  documento: string;
+}> {
+  const meta = await readPixIdentityMeta(afiliado.user_id);
+  return {
+    titular: String(afiliado.pix_titular || meta.titular || afiliado.nome || "").trim(),
+    documento: String(
+      afiliado.pix_documento || meta.documento || "",
+    ).replace(/\D+/g, ""),
+  };
+}
+
 export async function updateAfiliadoPix(opts: {
   userId: string;
   pixTipo: PixTipo;
   pixChave: string;
+  pixTitular?: string;
+  pixDocumento?: string;
 }): Promise<AfiliadoRecord> {
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
+  const titular = String(opts.pixTitular || "").trim();
+  const documento = String(opts.pixDocumento || "").replace(/\D+/g, "");
+  const patch: Record<string, unknown> = {
+    pix_tipo: opts.pixTipo,
+    pix_chave: opts.pixChave.trim(),
+    updated_at: new Date().toISOString(),
+  };
+  if (titular) patch.pix_titular = titular;
+  if (documento) patch.pix_documento = documento;
+
+  let { data, error } = await supabase
     .from("afiliados")
-    .update({
-      pix_tipo: opts.pixTipo,
-      pix_chave: opts.pixChave.trim(),
-      updated_at: new Date().toISOString(),
-    })
+    .update(patch)
     .eq("user_id", opts.userId)
     .select(AFILIADO_SELECT_BASE)
     .single();
+
+  if (error && isPixIdentityColumnMissing(error)) {
+    const retry = await supabase
+      .from("afiliados")
+      .update({
+        pix_tipo: opts.pixTipo,
+        pix_chave: opts.pixChave.trim(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", opts.userId)
+      .select(AFILIADO_SELECT_BASE_LEGACY)
+      .single();
+    data = retry.data as typeof data;
+    error = retry.error;
+  }
 
   if (error || !data) {
     if (isMissingRelation(error)) {
@@ -567,7 +767,13 @@ export async function updateAfiliadoPix(opts: {
     throw new Error(error?.message || "Falha ao salvar chave Pix.");
   }
 
-  return mapAfiliadoRow(data as Record<string, unknown>);
+  if (titular || documento) {
+    await writePixIdentityMeta(opts.userId, titular, documento);
+  }
+
+  const mapped = mapAfiliadoRow(data as Record<string, unknown>);
+  const identity = await loadAfiliadoPixIdentity(mapped);
+  return { ...mapped, pix_titular: identity.titular, pix_documento: identity.documento };
 }
 
 export type AfiliadoPerfilUpdate = {
@@ -1140,9 +1346,25 @@ export async function solicitarSaqueAfiliado(opts: {
       "Aplique supabase/migrations/20260322_afiliados.sql para solicitar saques.",
     );
   }
+  if (String(afiliado.user_id || "") !== userId) {
+    throw new Error("Saque permitido apenas para o dono da conta de parceiro.");
+  }
   assertPixChaveSaque(String(afiliado.pix_tipo || ""), String(afiliado.pix_chave || ""));
 
   const supabase = getSupabaseAdmin();
+
+  const lockCutoff = new Date(Date.now() - 2 * 60_000).toISOString();
+  const lockClaim = await supabase
+    .from("afiliados")
+    .update({ saque_lock_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .or(`saque_lock_at.is.null,saque_lock_at.lt.${lockCutoff}`)
+    .select("id");
+  if (!lockClaim.error && Array.isArray(lockClaim.data) && lockClaim.data.length === 0) {
+    throw new Error(
+      "Já existe um saque em processamento. Aguarde a confirmação antes de solicitar outro.",
+    );
+  }
 
   // Atomic guard: reject if there is already an open withdrawal request.
   const { data: openSaques } = await supabase
@@ -1156,6 +1378,19 @@ export async function solicitarSaqueAfiliado(opts: {
     throw new Error(
       "Você já possui um saque em andamento. Aguarde o pagamento (até 24h) antes de solicitar outro.",
     );
+  }
+
+  const pixIdentity = await loadAfiliadoPixIdentity(afiliado);
+  const { pixTitularDocumentoReady } = await import("@/lib/security/partnerGuard");
+  const pixReady = pixTitularDocumentoReady({
+    pixTipo: afiliado.pix_tipo,
+    pixChave: afiliado.pix_chave,
+    titular: pixIdentity.titular,
+    documento: pixIdentity.documento,
+    nome: [afiliado.nome, afiliado.sobrenome].filter(Boolean).join(" "),
+  });
+  if (!pixReady.ok) {
+    throw new Error(pixReady.error || "Titular e CPF/CNPJ da chave Pix são obrigatórios.");
   }
 
   const clientes = await listClientesDoAfiliado(afiliado.codigo);
@@ -1205,6 +1440,12 @@ export async function solicitarSaqueAfiliado(opts: {
     .single();
 
   if (error || !saque) {
+    const msg = String(error?.message || "").toLowerCase();
+    if (msg.includes("duplicate") || msg.includes("unique") || error?.code === "23505") {
+      throw new Error(
+        "Você já possui um saque em andamento. Aguarde o pagamento (até 24h) antes de solicitar outro.",
+      );
+    }
     throw new Error(error?.message || "Falha ao registrar solicitação de saque.");
   }
 
@@ -1290,6 +1531,15 @@ export async function solicitarSaqueAfiliado(opts: {
     return await run;
   } finally {
     saqueInFlight.delete(userId);
+    try {
+      const supabase = getSupabaseAdmin();
+      await supabase
+        .from("afiliados")
+        .update({ saque_lock_at: null })
+        .eq("user_id", userId);
+    } catch {
+      /* lock column may be absent until migration */
+    }
   }
 }
 

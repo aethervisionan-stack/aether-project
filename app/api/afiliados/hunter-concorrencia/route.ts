@@ -218,6 +218,11 @@ export async function POST(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
+    const { enforceHunterDailyQuota } = await import(
+      "@/lib/security/partnerQuota"
+    );
+    const quotaBlocked = await enforceHunterDailyQuota(user.id);
+    if (quotaBlocked) return quotaBlocked;
 
     const body = (await request.json().catch(() => ({}))) as {
       pais?: string;

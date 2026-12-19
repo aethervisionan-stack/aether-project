@@ -68,10 +68,30 @@ export async function POST(request: Request) {
     const origin = resolveFilaTurboOrigin();
     const cidadePadrao = String(body.cidadePadrao || "").trim();
     const nichoPadrao = String(body.nichoPadrao || "").trim();
-    const refCode = String(body.refCode || "").trim() || undefined;
+    const { ensureAfiliadoForUser } = await import("@/lib/saas/afiliados-server");
+    const { afiliado } = await ensureAfiliadoForUser({
+      userId: user.id,
+      email: user.email || "",
+    });
+    const refCode = afiliado.codigo;
+    const { validateOfferImp } = await import("@/lib/security/partnerGuard");
+    const setupRaw = body.setupFee ?? body.setup_fee;
+    const domainType =
+      String(body.domainType || body.domain_type || "free") === "paid"
+        ? "paid"
+        : "free";
+    if (setupRaw !== undefined && setupRaw !== null && String(setupRaw) !== "") {
+      const impCheck = validateOfferImp(setupRaw, domainType);
+      if (!impCheck.ok) {
+        return NextResponse.json(
+          { error: impCheck.error || "Implantação inválida.", ok: false },
+          { status: 400 },
+        );
+      }
+    }
     const pricing = resolveAffiliateCustomPricing({
-      domainType: body.domainType || body.domain_type || "free",
-      setupFee: body.setupFee ?? body.setup_fee,
+      domainType,
+      setupFee: setupRaw,
     });
     const precoLabel = formatAffiliatePricingWhatsApp(pricing);
 

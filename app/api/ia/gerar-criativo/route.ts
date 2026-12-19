@@ -94,7 +94,14 @@ export async function POST(request: Request) {
       nicho?: string;
       oferta?: string;
       gancho?: string;
+      gratisRestantes?: unknown;
+      creditosPagos?: unknown;
+      podeGerar?: unknown;
     };
+    // Browser counters are ignored; quota is always the server wallet.
+    void body.gratisRestantes;
+    void body.creditosPagos;
+    void body.podeGerar;
     const tipoSaida = tipoOf(body.tipoSaida) || "arte";
     const formato =
       formatoOf(body.formato) || (tipoSaida === "arte" ? "1:1" : "9:16");
@@ -110,6 +117,7 @@ export async function POST(request: Request) {
       );
     }
 
+    const wallet = await debitCriativo(session.userId, session.afiliadoId);
     let created: Awaited<ReturnType<typeof gerarCriativoChat>>;
     try {
       created = await gerarCriativoChat({
@@ -141,7 +149,6 @@ export async function POST(request: Request) {
               model: "estudio-local",
             };
     }
-    const wallet = await debitCriativo(session.userId, session.afiliadoId);
     return NextResponse.json({
       ok: true,
       kind: created.kind,

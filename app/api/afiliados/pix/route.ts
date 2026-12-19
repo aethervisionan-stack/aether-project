@@ -18,7 +18,19 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       pix_tipo?: string;
       pix_chave?: string;
+      pix_titular?: string;
+      pix_documento?: string;
+      user_id?: string;
     };
+    const { foreignPartnerResponse } = await import(
+      "@/lib/security/partnerGuard"
+    );
+    const foreign = foreignPartnerResponse(
+      request,
+      { userId: user.id },
+      body as Record<string, unknown>,
+    );
+    if (foreign) return foreign;
     const pixTipo = parsePixTipo(body.pix_tipo);
     const pixChave = String(body.pix_chave || "").trim();
 
@@ -47,6 +59,8 @@ export async function POST(request: Request) {
       userId: user.id,
       pixTipo,
       pixChave,
+      pixTitular: body.pix_titular,
+      pixDocumento: body.pix_documento,
     });
 
     return NextResponse.json({ ok: true, afiliado });

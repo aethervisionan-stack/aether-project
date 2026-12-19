@@ -1047,6 +1047,8 @@ export type AfiliadoRecord = {
   email: string;
   pix_tipo: PixTipo | "";
   pix_chave: string;
+  pix_titular?: string;
+  pix_documento?: string;
   nome?: string;
   sobrenome?: string;
   avatar_url?: string;
@@ -1117,7 +1119,7 @@ export function normalizeAfiliadoCodigo(raw: unknown): string {
   const v = String(raw || "")
     .trim()
     .toUpperCase()
-    .replace(/[^A-Z0-9_-]/g, "")
+    .replace(/[^A-Z0-9-]/g, "")
     .slice(0, 32);
   return v;
 }

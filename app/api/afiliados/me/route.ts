@@ -78,6 +78,11 @@ export async function GET(req: Request) {
     if (!user) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
+    const { foreignPartnerResponse } = await import(
+      "@/lib/security/partnerGuard"
+    );
+    const foreignEarly = foreignPartnerResponse(req, { userId: user.id });
+    if (foreignEarly) return foreignEarly;
 
     const meta = (user.user_metadata || {}) as Record<string, unknown>;
     const metaNome = String(meta.nome || meta.full_name || meta.name || "").trim();
@@ -102,6 +107,15 @@ export async function GET(req: Request) {
       });
 
     let afiliado = rawAfiliado;
+    const foreignOwned = foreignPartnerResponse(
+      req,
+      {
+        userId: user.id,
+        codigo: afiliado.codigo,
+        afiliadoId: afiliado.id,
+      },
+    );
+    if (foreignOwned) return foreignOwned;
 
     // Soft-fill profile from auth metadata when columns exist but are empty.
     if (
@@ -354,7 +368,20 @@ export async function PATCH(request: Request) {
       avatar_data_url?: string;
       pix_tipo?: string;
       pix_chave?: string;
+      pix_titular?: string;
+      pix_documento?: string;
+      user_id?: string;
+      afiliado_id?: string;
     };
+    const { foreignPartnerResponse } = await import(
+      "@/lib/security/partnerGuard"
+    );
+    const foreign = foreignPartnerResponse(
+      request,
+      { userId: user.id },
+      body as Record<string, unknown>,
+    );
+    if (foreign) return foreign;
 
     const meta = (user.user_metadata || {}) as Record<string, unknown>;
     const metaNome = String(meta.nome || meta.full_name || meta.name || "").trim();
@@ -460,6 +487,24 @@ export async function PATCH(request: Request) {
         ...(pixChave !== undefined ? { pix_chave: pixChave } : {}),
       },
     });
+
+    if (body.pix_titular !== undefined || body.pix_documento !== undefined) {
+      const { updateAfiliadoPix, ensureAfiliadoForUser: ensurePix } =
+        await import("@/lib/saas/afiliados-server");
+      const ensured = await ensurePix({
+        userId: user.id,
+        email: user.email || "",
+      });
+      if (ensured.afiliado.pix_tipo && ensured.afiliado.pix_chave) {
+        await updateAfiliadoPix({
+          userId: user.id,
+          pixTipo: ensured.afiliado.pix_tipo,
+          pixChave: ensured.afiliado.pix_chave,
+          pixTitular: body.pix_titular,
+          pixDocumento: body.pix_documento,
+        });
+      }
+    }
 
     // Best-effort: mirror nome/whatsapp into auth metadata for other surfaces.
     try {

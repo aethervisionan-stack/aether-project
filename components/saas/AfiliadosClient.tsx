@@ -672,6 +672,8 @@ export function AfiliadosClient() {
   const [localResgates, setLocalResgates] = useState<VipResgateRecord[]>([]);
   const [pixTipo, setPixTipo] = useState<PixTipo | "">("");
   const [pixChave, setPixChave] = useState("");
+  const [pixTitular, setPixTitular] = useState("");
+  const [pixDocumento, setPixDocumento] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [lojaNome, setLojaNome] = useState("");
   const [sitesSemana, setSitesSemana] = useState(3);
@@ -967,6 +969,8 @@ export function AfiliadosClient() {
       setPayload(data);
       setPixTipo(data.afiliado.pix_tipo || "");
       setPixChave(data.afiliado.pix_chave || "");
+      setPixTitular(data.afiliado.pix_titular || data.afiliado.nome || "");
+      setPixDocumento(data.afiliado.pix_documento || "");
       setPerfilNome(data.afiliado.nome || "");
       setPerfilSobrenome(data.afiliado.sobrenome || "");
       setPerfilWhatsapp(data.afiliado.whatsapp || "");
@@ -1188,6 +1192,8 @@ export function AfiliadosClient() {
           cidade_estado: perfilCidade,
           pix_tipo: pixTipo || undefined,
           pix_chave: pixChave || undefined,
+          pix_titular: pixTitular || undefined,
+          pix_documento: pixDocumento || undefined,
           ...(perfilAvatarDataUrl
             ? { avatar_data_url: perfilAvatarDataUrl }
             : perfilAvatarUrl
@@ -6039,6 +6045,27 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         onChange={(e) => setPixChave(e.target.value)}
                         className={`${inputApple} h-11`}
                         placeholder="Sua chave Pix"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid items-center gap-2 sm:grid-cols-2">
+                    <label className="block space-y-1.5">
+                      <span className={labelMuted}>Titular da chave Pix</span>
+                      <input
+                        value={pixTitular}
+                        onChange={(e) => setPixTitular(e.target.value)}
+                        className={`${inputApple} h-11`}
+                        placeholder="Nome completo do titular"
+                      />
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className={labelMuted}>CPF/CNPJ do titular</span>
+                      <input
+                        value={pixDocumento}
+                        onChange={(e) => setPixDocumento(e.target.value)}
+                        className={`${inputApple} h-11`}
+                        placeholder="Somente números"
                       />
                     </label>
                   </div>

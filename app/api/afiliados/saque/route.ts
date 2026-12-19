@@ -23,6 +23,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
+    const body = (await request.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
+    const { foreignPartnerResponse } = await import(
+      "@/lib/security/partnerGuard"
+    );
+    const foreign = foreignPartnerResponse(request, { userId: user.id }, body);
+    if (foreign) return foreign;
+
     const result = await solicitarSaqueAfiliado({ userId: user.id });
 
     return NextResponse.json({

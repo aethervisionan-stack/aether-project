@@ -140,7 +140,11 @@ export function CleanCreateWizard() {
   const plano = String(search.get("plano") || "").trim();
   const ref = String(search.get("ref") || "").trim();
   const setupFromLink = String(
-    search.get("setup") || search.get("setup_fee") || search.get("preco") || "",
+    search.get("imp") ||
+      search.get("setup") ||
+      search.get("setup_fee") ||
+      search.get("preco") ||
+      "",
   ).trim();
   const hasPartner = isAfiliadoCodigoAtivo(ref);
   const domainType = plano === "2" ? "paid" : "free";

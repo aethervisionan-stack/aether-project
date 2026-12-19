@@ -82,9 +82,21 @@ export async function activateSiteAfterPayment(opts: {
     { cidade: existing.cidade, estilo: existing.estilo },
   );
   const codigo_acesso = prev.codigo_acesso || generateAccessCode();
-  const afiliadoRef = normalizeAfiliadoCodigo(
-    opts.afiliado_ref || prev.afiliado_ref || "",
+  const ownerIdEarly = String(opts.owner_id || prev.owner_id || "").trim();
+  const ownerEmailEarly = String(opts.owner_email || prev.owner_email || "")
+    .trim()
+    .toLowerCase();
+  const { safeAffiliateRefForBuyer } = await import(
+    "@/lib/saas/afiliados-server"
   );
+  const afiliadoRef = await safeAffiliateRefForBuyer({
+    codigo: opts.afiliado_ref || prev.afiliado_ref || "",
+    userId: ownerIdEarly,
+    email: ownerEmailEarly,
+    documento: String(
+      (prev as { lojista_cpf_cnpj?: string }).lojista_cpf_cnpj || "",
+    ),
+  });
   const afiliadoAtivo = isAfiliadoCodigoAtivo(afiliadoRef);
   const comissaoFallback =
     tipoDominio === "subdominio_gratis"

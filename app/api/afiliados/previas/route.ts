@@ -16,17 +16,26 @@ import {
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const user = await getSupabaseAuthUser();
     if (!user) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
+    const { foreignPartnerResponse } = await import(
+      "@/lib/security/partnerGuard"
+    );
 
     const { afiliado } = await ensureAfiliadoForUser({
       userId: user.id,
       email: user.email || "",
     });
+    const foreign = foreignPartnerResponse(request, {
+      userId: user.id,
+      codigo: afiliado.codigo,
+      afiliadoId: afiliado.id,
+    });
+    if (foreign) return foreign;
 
     const previas = await listPreviasDoAfiliado(afiliado.codigo, afiliado.id);
     return NextResponse.json({ previas, afiliado });

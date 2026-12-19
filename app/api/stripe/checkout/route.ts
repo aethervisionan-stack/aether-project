@@ -54,6 +54,22 @@ export async function POST(request: Request) {
       );
     }
 
+    const earlyImp = body.setupFee ?? body.setup_fee ?? (body as { imp?: unknown }).imp;
+    if (earlyImp !== undefined && earlyImp !== null && String(earlyImp).trim() !== "") {
+      const { validateOfferImp } = await import("@/lib/security/partnerGuard");
+      const { parseAffiliateDomainType } = await import("@/lib/saas/afiliados");
+      const impCheck = validateOfferImp(
+        earlyImp,
+        parseAffiliateDomainType(body.domainType || body.domain_type || body.tipo_dominio),
+      );
+      if (!impCheck.ok) {
+        return NextResponse.json(
+          { error: impCheck.error || "Implantação inválida." },
+          { status: 400 },
+        );
+      }
+    }
+
     const acceptedTerms =
       body.acceptedTerms === true || body.aceitouTermos === true;
     const authUser = await getSupabaseAuthUser();
@@ -97,8 +113,14 @@ export async function POST(request: Request) {
       site.conteudo_json as Partial<ConteudoSite>,
       {},
     );
-    const afiliadoRef = isAfiliadoCodigoAtivo(conteudo.afiliado_ref)
-      ? normalizeAfiliadoCodigo(conteudo.afiliado_ref)
+    const { sanitizeOfferRef, validateOfferImp } = await import(
+      "@/lib/security/partnerGuard"
+    );
+    const bodyImp = body.setupFee ?? body.setup_fee ?? (body as { imp?: unknown }).imp;
+    let afiliadoRef = isAfiliadoCodigoAtivo(
+      sanitizeOfferRef(conteudo.afiliado_ref || body.afiliado_ref || ""),
+    )
+      ? sanitizeOfferRef(conteudo.afiliado_ref || body.afiliado_ref || "")
       : "";
 
     const domainTypeRaw =
@@ -108,6 +130,37 @@ export async function POST(request: Request) {
       body.tipo_dominio ||
       conteudo.tipo_dominio ||
       inferTipoDominioFromFqdn(String(site.dominio || ""));
+
+    if (bodyImp !== undefined && bodyImp !== null && String(bodyImp).trim() !== "") {
+      const domainGuess = parseAffiliateDomainType(
+        body.domainType ||
+          body.domain_type ||
+          conteudo.domain_type ||
+          body.tipo_dominio ||
+          conteudo.tipo_dominio,
+      );
+      const impCheck = validateOfferImp(bodyImp, domainGuess);
+      if (!impCheck.ok) {
+        return NextResponse.json(
+          { error: impCheck.error || "Implantação inválida." },
+          { status: 400 },
+        );
+      }
+    }
+
+    const { safeAffiliateRefForBuyer } = await import(
+      "@/lib/saas/afiliados-server"
+    );
+    if (afiliadoRef) {
+      afiliadoRef = await safeAffiliateRefForBuyer({
+        codigo: afiliadoRef,
+        userId: authUser.id,
+        email: authUser.email || body.emailCliente || conteudo.owner_email,
+        documento: String(
+          (conteudo as { lojista_cpf_cnpj?: string }).lojista_cpf_cnpj || "",
+        ),
+      });
+    }
 
     const setupRaw = afiliadoRef ? conteudo.setup_fee : undefined;
 
