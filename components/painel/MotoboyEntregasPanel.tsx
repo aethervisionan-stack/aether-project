@@ -441,7 +441,7 @@ export function MotoboyEntregasPanel({
           <span className="inline-flex items-start gap-2">
             <Icon3D icon={Zap} variant="emerald" />
             <span>
-              Despacho Automático: Repassar dados da entrega para o motoboy assim que o pedido for aprovado (o valor da venda fica 100% na sua conta)
+              Despacho automático de dados para entrega
             </span>
           </span>
           <input
