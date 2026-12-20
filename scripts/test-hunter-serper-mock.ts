@@ -61,6 +61,60 @@ function htmlResponse(body: string, status = 200): Response {
   });
 }
 
+function foldMarca(q: string): string {
+  const blob = q.toLowerCase();
+  if (blob.includes("goomer")) return "goomer";
+  if (blob.includes("cardapio web")) return "cardapioweb";
+  if (blob.includes("menudino")) return "menudino";
+  if (blob.includes("olaclick")) return "olaclick";
+  if (blob.includes("ifood")) return "ifood";
+  return "anota";
+}
+
+function hitMock(marca: string, page: number, indice: number) {
+  const n = `${page}${indice}`;
+  if (marca === "goomer") {
+    return {
+      title: `Burger Lab ${n} - Goomer`,
+      link: `https://burgerlab${n}.goomer.app/`,
+      snippet: "Hamburgueria em São Paulo. WhatsApp (11) 97777-2002",
+    };
+  }
+  if (marca === "cardapioweb") {
+    return {
+      title: `Brasa Burger ${n} - Cardápio Web`,
+      link: `https://app.cardapioweb.com/brasa_burger_${n}`,
+      snippet: "Delivery de hambúrguer. WhatsApp 11966663003",
+    };
+  }
+  if (marca === "menudino") {
+    return {
+      title: `Ponto do Burger ${n} - MenuDino`,
+      link: `https://pontodoburger${n}.menudino.com/`,
+      snippet: "Cardápio em São Paulo",
+    };
+  }
+  if (marca === "olaclick") {
+    return {
+      title: `Fire Grill ${n} - OlaClick`,
+      link: `https://firegrill${n}.ola.click/`,
+      snippet: "Hamburgueria delivery",
+    };
+  }
+  if (marca === "ifood") {
+    return {
+      title: `Norte Burger ${n} - iFood`,
+      link: `https://www.ifood.com.br/delivery/sao-paulo-sp/norte-burger-${n}`,
+      snippet: "Hambúrguer artesanal",
+    };
+  }
+  return {
+    title: `Smash House ${n} - Cardápio Digital`,
+    link: `https://pedido.anota.ai/loja/smash-house-${n}`,
+    snippet: "Hamburgueria em São Paulo. WhatsApp (11) 98888-1001",
+  };
+}
+
 function urlOf(input: RequestInfo | URL): string {
   if (typeof input === "string") return input;
   if (input instanceof URL) return input.toString();
@@ -108,6 +162,7 @@ async function main() {
         gl?: string;
         hl?: string;
         num?: number;
+        page?: number;
       };
       if (payload.gl !== "br" || payload.hl !== "pt-br" || Number(payload.num) !== 20) {
         return jsonResponse({ message: "payload inválido", organic: [] }, 400);
@@ -117,6 +172,7 @@ async function main() {
       }
       if (
         /\bsite:/i.test(String(payload.q || "")) ||
+        /&/.test(String(payload.q || "")) ||
         /\.(ai|app|com|br)\b/i.test(String(payload.q || "")) ||
         /"[^"]+"/i.test(String(payload.q || ""))
       ) {
@@ -125,11 +181,16 @@ async function main() {
           400,
         );
       }
-      return jsonResponse({ organic: SERPER_HITS });
+      const page = Math.max(1, Number(payload.page) || 1);
+      const marca = foldMarca(String(payload.q || ""));
+      const organic = Array.from({ length: 8 }, (_, indice) =>
+        hitMock(marca, page, indice),
+      );
+      return jsonResponse({ organic });
     }
 
     const paginaLoja =
-      /^https:\/\/(pedido\.anota\.ai|app\.cardapioweb\.com|www\.ifood\.com\.br|[a-z0-9-]+\.(goomer\.app|menudino\.com|ola\.click))\b/i.test(
+      /^https:\/\/(pedido\.anota\.ai\/|app\.cardapioweb\.com\/|www\.ifood\.com\.br\/|[a-z0-9-]+\.(goomer\.app|menudino\.com|ola\.click))/i.test(
         url,
       );
     if (paginaLoja) {
@@ -163,15 +224,17 @@ async function main() {
     });
     const elapsed = Date.now() - inicio;
     const falhas: string[] = [];
-    if (lojas.length < 3) {
-      falhas.push(`esperava pelo menos 3 lojas, veio ${lojas.length}`);
+    if (modo === "publico") {
+      if (lojas.length < 3) falhas.push(`esperava pelo menos 3 lojas, veio ${lojas.length}`);
+    } else if (lojas.length < 25) {
+      falhas.push(`esperava pelo menos 25 lojas, veio ${lojas.length}`);
     }
     if (elapsed > 9000) {
       falhas.push(`busca levou ${elapsed}ms e estoura o limite de 10s da Vercel Hobby`);
     }
     if (modo !== "publico") {
-      if (serperCalls < 4) falhas.push(`Serper deveria receber as 4 consultas limpas, veio ${serperCalls}`);
-      if (serperCalls > 5) falhas.push(`Serper recebeu consultas demais: ${serperCalls}`);
+      if (serperCalls < 6) falhas.push(`Serper deveria receber as 6 consultas paginadas, veio ${serperCalls}`);
+      if (serperCalls > 8) falhas.push(`Serper recebeu consultas demais: ${serperCalls}`);
       const serperInitOk = chamadas.some((item) => item.includes("google.serper.dev/search"));
       if (!serperInitOk) falhas.push("a chamada da Serper não usou https://google.serper.dev/search");
     }

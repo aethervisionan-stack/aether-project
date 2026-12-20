@@ -96,20 +96,40 @@ function envKey(name: string): string {
   return String(process.env[name] || "").trim();
 }
 
-function palavrasDoNicho(nicho: string): string {
-  const n = fold(nicho);
-  if (/acai/.test(n)) return "açaí";
-  if (/hambur|burger/.test(n)) return "hamburgueria";
-  if (/pizza/.test(n)) return "pizzaria";
+export function nichoLimpoHunter(nicho: string): string {
+  const n = fold(nicho).replace(/&/g, " ").replace(/\s+/g, " ").trim();
+  if (/lanche|hot dog/.test(n)) return "lanche";
+  if (/acai|sorvet/.test(n)) return "acai";
+  if (/marmit|executivo/.test(n)) return "marmita";
   if (/sushi|japones/.test(n)) return "sushi";
-  if (/marmit/.test(n)) return "marmitaria";
-  if (/lanche/.test(n)) return "lanches";
-  return nicho.trim();
+  if (/doce|bolo|doceria/.test(n)) return "doceria";
+  if (/padaria|cafe/.test(n)) return "padaria";
+  if (/bebida|adega/.test(n)) return "adega";
+  if (/hambur|burger/.test(n)) return "burger";
+  if (/pizza/.test(n)) return "pizza";
+  return n.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim() || "delivery";
+}
+
+function palavrasDoNicho(nicho: string): string {
+  return nichoLimpoHunter(nicho);
+}
+
+function idConcorrenteHunter(concorrente?: string): string {
+  const id = fold(concorrente || "");
+  if (!id || id === "todos" || id === "todos os concorrentes") return "";
+  if (id === "menudino_olaclick") return "menudino_olaclick";
+  if (/anota/.test(id)) return "anota";
+  if (/goomer/.test(id)) return "goomer";
+  if (/cardapio/.test(id)) return "cardapioweb";
+  if (/menudino/.test(id)) return "menudino";
+  if (/ola/.test(id)) return "olaclick";
+  if (/ifood/.test(id)) return "ifood";
+  return id;
 }
 
 function plataformasDoFiltro(concorrente?: string): PlataformaAlvo[] {
-  const id = fold(concorrente || "");
-  if (!id || id === "todos") return PLATAFORMAS;
+  const id = idConcorrenteHunter(concorrente);
+  if (!id) return PLATAFORMAS;
   if (id === "menudino_olaclick") {
     return PLATAFORMAS.filter((item) => item.id === "menudino" || item.id === "olaclick");
   }
@@ -117,27 +137,74 @@ function plataformasDoFiltro(concorrente?: string): PlataformaAlvo[] {
   return hit ? [hit] : PLATAFORMAS;
 }
 
+const MARCA_CONCORRENTE: Record<string, string> = {
+  anota: "pedido anota ai",
+  goomer: "goomer app",
+  cardapioweb: "cardapio web",
+  menudino: "menudino",
+  olaclick: "olaclick",
+  ifood: "ifood delivery",
+};
+
+export type ConsultaSerperHunter = { q: string; page: number };
+
 export function consultasConcorrentes(
   cidade: string,
   nicho: string,
-  _concorrente?: string,
+  concorrente?: string,
 ): string[] {
+  return [...new Set(consultasSerperHunter(cidade, nicho, concorrente).map((item) => item.q))];
+}
+
+export function consultasSerperHunter(
+  cidade: string,
+  nicho: string,
+  concorrente?: string,
+): ConsultaSerperHunter[] {
   const local = cidade.trim();
-  const tema = palavrasDoNicho(nicho);
+  const tema = nichoLimpoHunter(nicho);
+  const id = idConcorrenteHunter(concorrente);
+  if (id === "menudino_olaclick") {
+    return [
+      { q: `menudino ${local} ${tema}`, page: 1 },
+      { q: `menudino ${local} ${tema}`, page: 2 },
+      { q: `olaclick ${local} cardapio`, page: 1 },
+      { q: `olaclick ${local} cardapio`, page: 2 },
+    ];
+  }
+  if (id && MARCA_CONCORRENTE[id]) {
+    const marca = MARCA_CONCORRENTE[id];
+    return [
+      { q: `${marca} ${local} ${tema}`, page: 1 },
+      { q: `${marca} ${local} ${tema}`, page: 2 },
+      { q: `${marca} ${local} cardapio`, page: 1 },
+      { q: `${marca} ${local} cardapio`, page: 2 },
+    ];
+  }
   return [
-    `Anota AI ${local} ${tema} cardapio digital`.trim(),
-    `Goomer ${local} ${tema} cardapio delivery`.trim(),
-    `Cardapio Web ${local} ${tema} delivery`.trim(),
-    `MenuDino ${local} ${tema} cardapio`.trim(),
+    { q: `pedido anota ai ${local} ${tema}`, page: 1 },
+    { q: `pedido anota ai ${local} ${tema}`, page: 2 },
+    { q: `goomer app ${local} ${tema}`, page: 1 },
+    { q: `goomer app ${local} delivery`, page: 2 },
+    { q: `cardapio web ${local} ${tema}`, page: 1 },
+    { q: `menudino ${local} delivery`, page: 2 },
+  ];
+}
+
+export function consultasFallbackCidade(cidade: string): ConsultaSerperHunter[] {
+  const local = cidade.trim();
+  return [
+    { q: `pedido anota ai ${local} delivery`, page: 2 },
+    { q: `goomer app ${local} cardapio`, page: 2 },
   ];
 }
 
 export function consultaAmplaConcorrentes(cidade: string): string {
-  return `Anota AI ${cidade.trim()} cardapio digital`;
+  return `pedido anota ai ${cidade.trim()} delivery`;
 }
 
 function querySerperPermitida(q: string): boolean {
-  return !/site:|\.(ai|app|com|br)\b|"[^"]*\.[^"]*"/i.test(q);
+  return !/site:|&|\.(ai|app|com|br)\b|"[^"]*\.[^"]*"/i.test(q);
 }
 
 function hostDe(url: string): string {
@@ -416,6 +483,7 @@ function hitsDoRss(xml: string): HitBusca[] {
 
 async function buscarSerper(
   q: string,
+  page = 1,
 ): Promise<{ hits: HitBusca[]; erro: string | null }> {
   const apiKey = String(process.env.SERPER_API_KEY || "").trim();
   if (!apiKey) return { hits: [], erro: null };
@@ -433,7 +501,7 @@ async function buscarSerper(
         "X-API-KEY": apiKey.trim(),
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ q, gl: "br", hl: "pt-br", num: 20 }),
+      body: JSON.stringify({ q, gl: "br", hl: "pt-br", num: 20, page }),
       signal: AbortSignal.timeout(4500),
     });
     const text = await res.text();
@@ -977,13 +1045,17 @@ function juntarHits(hits: HitBusca[], cidade: string): LojaConcorrente[] {
 }
 
 function nichoCombina(loja: LojaConcorrente, nicho: string): boolean {
-  const tema = fold(palavrasDoNicho(nicho));
+  const tema = fold(nichoLimpoHunter(nicho));
   if (!tema || /delivery|comercio|todos|restaurante|comida/.test(tema)) return true;
   const blob = fold(`${loja.nome} ${loja.url} ${loja.segmento || ""}`);
   if (/pizza/.test(tema)) return /pizza|pizzaria|forneria|napoli/.test(blob);
-  if (/hambur|burger/.test(tema)) return /hambur|burger/.test(blob);
-  if (/acai/.test(tema)) return /acai/.test(blob);
-  if (/sushi|japones/.test(tema)) return /sushi|japa|temaki/.test(blob);
+  if (/hambur|burger|lanche/.test(tema)) return /hambur|burger|lanche|hot dog/.test(blob);
+  if (/acai/.test(tema)) return /acai|sorvet/.test(blob);
+  if (/sushi/.test(tema)) return /sushi|japa|temaki/.test(blob);
+  if (/marmita/.test(tema)) return /marmit|executivo/.test(blob);
+  if (/doceria/.test(tema)) return /doce|bolo|doceria/.test(blob);
+  if (/padaria/.test(tema)) return /padaria|cafe/.test(blob);
+  if (/adega/.test(tema)) return /adega|bebida/.test(blob);
   return blob.includes(tema.split(/\s+/)[0] || tema);
 }
 
@@ -1040,14 +1112,16 @@ export async function buscarLojasConcorrentesDetalhe(opts: {
   }
   const filtro = String(opts.concorrente || "").trim();
   const plataformas = plataformasDoFiltro(filtro);
+  const consultasPaginadas = consultasSerperHunter(cidade, nicho, filtro);
   const consultas = consultasConcorrentes(cidade, nicho, filtro);
 
   let hits: HitBusca[] = [];
   let fonteUsada = serperAtiva ? "serper" : "publico";
   let erroExterno: string | null = null;
 
-  if (serperAtiva) {
-    const pagos = await Promise.allSettled(consultas.map((q) => buscarSerper(q)));
+  const acumularSerper = (
+    pagos: PromiseSettledResult<{ hits: HitBusca[]; erro: string | null }>[],
+  ) => {
     for (const item of pagos) {
       if (item.status !== "fulfilled") {
         erroExterno = erroExterno || "A busca da Serper falhou nesta consulta.";
@@ -1056,14 +1130,24 @@ export async function buscarLojasConcorrentesDetalhe(opts: {
       hits.push(...item.value.hits);
       if (item.value.erro) erroExterno = erroExterno || item.value.erro;
     }
-    if (hits.length < 5) {
-      const ampla = await buscarSerper(consultaAmplaConcorrentes(cidade));
-      hits.push(...ampla.hits);
-      if (ampla.erro) erroExterno = erroExterno || ampla.erro;
+  };
+
+  if (serperAtiva) {
+    acumularSerper(
+      await Promise.allSettled(
+        consultasPaginadas.map((item) => buscarSerper(item.q, item.page)),
+      ),
+    );
+    if (juntarHits(hits, cidade).length < 6) {
+      acumularSerper(
+        await Promise.allSettled(
+          consultasFallbackCidade(cidade).map((item) => buscarSerper(item.q, item.page)),
+        ),
+      );
     }
   }
 
-  if (hits.length < 5) {
+  if (juntarHits(hits, cidade).length < 6) {
     const publicos = await Promise.allSettled(
       consultas.map((q) => buscarConsultaPublica(q)),
     );
@@ -1104,7 +1188,7 @@ export async function buscarLojasConcorrentesDetalhe(opts: {
     primeiras.map((loja) => rasparWhatsappRapido(loja, cidade)),
   );
   const vivas = [...raspadas, ...resto].filter((loja) => ehLojaConcorrente(loja.url));
-  const lojas = ordenarPorNicho(vivas, nicho).slice(0, 40);
+  const lojas = ordenarPorNicho(vivas, nicho).slice(0, 60);
   return {
     lojas,
     meta: {
