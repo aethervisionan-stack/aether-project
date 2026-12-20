@@ -1130,10 +1130,12 @@ async function rasparWhatsappRapido(
 }
 
 const OVERPASS_ESPELHOS = [
+  "https://overpass.openstreetmap.fr/api/interpreter",
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
-  "https://overpass.openstreetmap.fr/api/interpreter",
 ] as const;
+const OVERPASS_FETCH_MS = 6500;
+const OVERPASS_ORCAMENTO_MS = 8500;
 
 const PLATAFORMA_OSM_SEM_SITE = "OpenStreetMap / Google Maps (Sem Site Próprio)";
 
@@ -1233,7 +1235,7 @@ function consultaOverpassCidade(cidade: string, uf: string): string {
   const areaUf = ufLimpa
     ? `area["ISO3166-2"="BR-${escaparOverpass(ufLimpa)}"]->.uf; area["name"~"^${nome}$",i]["admin_level"~"^(7|8)$"](area.uf)->.cidade;`
     : `area["ISO3166-1"="BR"]->.br; area["name"~"^${nome}$",i]["admin_level"~"^(7|8)$"](area.br)->.cidade;`;
-  return `[out:json][timeout:8];
+  return `[out:json][timeout:6];
 ${areaUf}
 (
   node["amenity"~"^(restaurant|fast_food|cafe|bakery|bar|pub|ice_cream|food_court)$"]["name"](area.cidade);
@@ -1241,7 +1243,7 @@ ${areaUf}
   node["shop"~"^(bakery|confectionery|beverages|pastry|coffee)$"]["name"](area.cidade);
   way["shop"~"^(bakery|confectionery|beverages|pastry|coffee)$"]["name"](area.cidade);
 );
-out tags center;`;
+out center 500;`;
 }
 
 async function consultarEspelhoOverpass(
@@ -1273,36 +1275,23 @@ async function consultarEspelhoOverpass(
 async function consultarOverpass(query: string): Promise<OsmElemento[]> {
   let ultimoErro = "O OpenStreetMap não respondeu a tempo.";
   const inicio = Date.now();
-  const tentar = async (espelhos: readonly string[]) => {
-    const restante = 8500 - (Date.now() - inicio);
-    if (restante < 1200 || espelhos.length === 0) return null;
-    const timeoutMs = Math.min(8000, restante);
-    return await new Promise<OsmElemento[] | null>((resolve) => {
-      let pendentes = espelhos.length;
-      let resolvido = false;
-      for (const espelho of espelhos) {
-        void consultarEspelhoOverpass(espelho, query, timeoutMs)
-          .then((elementos) => {
-            if (resolvido) return;
-            resolvido = true;
-            resolve(elementos);
-          })
-          .catch((err) => {
-            ultimoErro =
-              err instanceof Error
-                ? err.message
-                : "A consulta ao OpenStreetMap falhou neste espelho.";
-            pendentes -= 1;
-            if (!resolvido && pendentes <= 0) resolve(null);
-          });
-      }
-    });
-  };
-
-  const principais = await tentar(OVERPASS_ESPELHOS.slice(0, 2));
-  if (principais) return principais;
-  const reserva = await tentar(OVERPASS_ESPELHOS.slice(2));
-  if (reserva) return reserva;
+  for (let i = 0; i < OVERPASS_ESPELHOS.length; i += 1) {
+    const restante = OVERPASS_ORCAMENTO_MS - (Date.now() - inicio);
+    if (i > 0 && restante <= 3000) break;
+    const timeoutMs = Math.min(OVERPASS_FETCH_MS, Math.max(1200, restante));
+    const tentativaInicio = Date.now();
+    try {
+      return await consultarEspelhoOverpass(OVERPASS_ESPELHOS[i], query, timeoutMs);
+    } catch (err) {
+      ultimoErro =
+        err instanceof Error
+          ? err.message
+          : "A consulta ao OpenStreetMap falhou neste espelho.";
+      const falhouRapido = Date.now() - tentativaInicio < 2000;
+      const aindaCabe = OVERPASS_ORCAMENTO_MS - (Date.now() - inicio) > 3000;
+      if (!falhouRapido || !aindaCabe) break;
+    }
+  }
   throw new Error(ultimoErro);
 }
 

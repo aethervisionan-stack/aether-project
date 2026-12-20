@@ -2447,6 +2447,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     const inicioTotal = await lerTotalHunterDb();
     let novas = 0;
     let ciclo = 1;
+    let falhasConsecutivas = 0;
+    const falhaTemporariaOsm = (status: number, texto: string) => {
+      const blob = texto.toLowerCase();
+      return (
+        status === 429 ||
+        status === 502 ||
+        status === 504 ||
+        /timeout|timed out|não respondeu|nao respondeu|estourou o tempo|http 429|http 502|http 504|ocupado|falhou neste espelho|resposta inválida/.test(
+          blob,
+        )
+      );
+    };
     try {
       while (!autoScanPararRef.current) {
         for (let i = 0; i < fila.length; i += 1) {
@@ -2463,30 +2475,67 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           setAutoScanProgress(
             `Varrendo OpenStreetMap (100% Grátis) · ${rodada.cidade}/${rodada.uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
           );
-          const res = await fetch("/api/afiliados/hunter-concorrencia", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              pais: "BR",
-              cidade: rodada.cidade,
-              estado: rodada.uf,
-              nicho: rodada.query,
-              incluirVistas: true,
-              rodada: continuo ? ciclo - 1 : 0,
-            }),
-          });
-          const data = (await res.json().catch(() => ({}))) as {
-            error?: string;
-            diagnostico?: string;
-            meta?: { erroExterno?: string | null };
-          };
-          if (!res.ok) {
-            throw new Error(
-              data.error ||
-                data.diagnostico ||
-                "O Auto-Scan parou porque a busca do Hunter falhou.",
-            );
+          let temporaria = false;
+          try {
+            const res = await fetch("/api/afiliados/hunter-concorrencia", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                pais: "BR",
+                cidade: rodada.cidade,
+                estado: rodada.uf,
+                nicho: rodada.query,
+                incluirVistas: true,
+                rodada: continuo ? ciclo - 1 : 0,
+              }),
+            });
+            const data = (await res.json().catch(() => ({}))) as {
+              error?: string;
+              diagnostico?: string;
+              oportunidades?: unknown[];
+              results?: unknown[];
+              leads?: unknown[];
+              meta?: { erroExterno?: string | null };
+            };
+            const aviso = [data.error, data.diagnostico, data.meta?.erroExterno]
+              .filter(Boolean)
+              .join(" ");
+            const lojasRodada =
+              data.oportunidades || data.results || data.leads || [];
+            if (
+              (!res.ok || (lojasRodada.length === 0 && Boolean(data.meta?.erroExterno))) &&
+              falhaTemporariaOsm(res.status, aviso)
+            ) {
+              temporaria = true;
+            } else if (!res.ok) {
+              throw new Error(
+                data.error ||
+                  data.diagnostico ||
+                  "O Auto-Scan parou porque a busca do Hunter falhou.",
+              );
+            }
+          } catch (err) {
+            const mensagem = err instanceof Error ? err.message : "";
+            if (falhaTemporariaOsm(0, mensagem) || /fetch|network|timeout/i.test(mensagem)) {
+              temporaria = true;
+            } else {
+              throw err;
+            }
           }
+          if (temporaria) {
+            falhasConsecutivas += 1;
+            setAutoScanProgress(
+              `Servidor OSM ocupado em ${rodada.cidade}/${rodada.uf} — pulando para próxima cidade em 3s...`,
+            );
+            if (falhasConsecutivas >= 5) {
+              throw new Error(
+                "O Auto-Scan parou após 5 falhas consecutivas do OpenStreetMap. Tente de novo em instantes.",
+              );
+            }
+            await esperarAutoScan(3000);
+            continue;
+          }
+          falhasConsecutivas = 0;
           const totalAgora = await lerTotalHunterDb();
           novas = Math.max(0, totalAgora - inicioTotal);
           setAutoScanPct(Math.round(((i + 1) / fila.length) * 100));
@@ -2494,7 +2543,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             `Varrendo OpenStreetMap (100% Grátis) · ${rodada.cidade}/${rodada.uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
           );
           if ((i < fila.length - 1 || continuo) && !autoScanPararRef.current) {
-            await esperarAutoScan(1500);
+            await esperarAutoScan(2200);
           }
         }
         if (!continuo || autoScanPararRef.current) break;
