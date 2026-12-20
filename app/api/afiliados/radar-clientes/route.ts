@@ -3,6 +3,7 @@ import {
   resolveRadarPais,
   searchRadarClientes,
 } from "@/lib/saas/radar-clientes";
+import { enriquecerRadarClientes } from "@/lib/hunter/validarLeads";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -48,13 +49,14 @@ export async function POST(request: Request) {
       pais: paisMeta.code,
       nacional,
     });
+    const clientes = await enriquecerRadarClientes(result.clientes);
 
     return NextResponse.json({
       ok: true,
       source: result.source,
       pais: paisMeta.code,
       nacional,
-      clientes: result.clientes,
+      clientes,
       progress: result.progress || undefined,
     });
   } catch (err) {

@@ -16,6 +16,7 @@ import {
   resolveHunterPais,
   valorEconomiaHunter,
 } from "@/lib/saas/hunter-concorrencia";
+import { enriquecerOportunidadesHunter } from "@/lib/hunter/validarLeads";
 import { ehConsultaBrasil } from "@/lib/saas/estado-loja";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
 import { publicarLojasHunter, urlsNoHistorico } from "@/lib/saas/lojas-globais";
@@ -458,12 +459,14 @@ export async function POST(request: Request) {
       economiaEstimadaMes: valorEconomiaHunter(item),
     }));
 
+    const oportunidadesValidadas = await enriquecerOportunidadesHunter(oportunidades);
+
     const published = await publicarLojasHunter({
       userId: user.id,
       nicho,
       cidade: cidadeBusca,
       pais: paisMeta.code,
-      items: oportunidades,
+      items: oportunidadesValidadas,
       somenteIneditas: true,
     });
     if (published.warning) {
@@ -471,7 +474,7 @@ export async function POST(request: Request) {
     }
     return respostaHunter({
       fonte: coleta.temApp ? "web_search" : "overpass",
-      lista: oportunidades,
+      lista: oportunidadesValidadas,
       totalBruto: oportunidades.length,
       filtradasHistorico: published.filtradasHistorico,
       diagnostico: estourouPrazo

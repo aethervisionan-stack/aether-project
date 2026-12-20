@@ -155,6 +155,10 @@ export type OportunidadeConcorrencia = {
   plataformaDetectada?: string;
   /** 55–96. Calculado pelos sinais do lead. */
   chanceMigracao?: number;
+  siteExpirado?: boolean;
+  linkVivo?: boolean;
+  plataformaAtiva?: boolean;
+  whatsappStatus?: WhatsappHunterStatus;
 };
 
 const PLATAFORMAS_MENSALIDADE_ALTA = /anota\.ai|goomer\.app|cardapioweb\.com|anota ai|goomer|card[aá]pio web/;
@@ -211,6 +215,11 @@ export function detectarPlataformaUrl(url: string): string {
   if (host.includes("99food") || host.includes("99app.com")) return "99Food";
   if (host.includes("menudino")) return "Menudino";
   if (host.includes("olaclick")) return "OlaClick";
+  if (host.includes("yooga")) return "Yooga";
+  if (host.includes("pedir.to")) return "Pedir.to";
+  if (host.includes("neemo")) return "Neemo";
+  if (host.includes("saipos")) return "Saipos";
+  if (host.includes("wabiz")) return "Wabiz";
   if (
     host.includes("instagram.com") ||
     host.includes("linktr.ee") ||
@@ -245,17 +254,71 @@ function blobLeadEconomia(lead: {
     .toLowerCase();
 }
 
+export type WhatsappHunterStatus = "valido" | "fixo" | "sem_numero";
+
+const DDDS_BRASIL = new Set([
+  11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37,
+  38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66,
+  67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92,
+  93, 94, 95, 96, 97, 98, 99,
+]);
+
+const PLATAFORMAS_ATIVAS =
+  /anota\.ai|goomer|cardapioweb|ifood\.com|menudino|olaclick|yooga|pedir\.to|neemo|saipos|wabiz/;
+
+export function plataformaAtivaHunter(url: string): boolean {
+  const host = dominioLeadSafe(url);
+  return Boolean(host && PLATAFORMAS_ATIVAS.test(host));
+}
+
+function dominioLeadSafe(url: string): string {
+  const bruto = String(url || "").trim();
+  if (!bruto) return "";
+  try {
+    return new URL(bruto.startsWith("http") ? bruto : `https://${bruto}`).hostname
+      .replace(/^www\./, "")
+      .toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+export function classificarWhatsappBrasil(telefone: string): WhatsappHunterStatus {
+  let digitos = String(telefone || "").replace(/\D/g, "");
+  if (!digitos) return "sem_numero";
+  if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
+  if (digitos.length !== 10 && digitos.length !== 11) return "sem_numero";
+  const ddd = Number(digitos.slice(0, 2));
+  if (!DDDS_BRASIL.has(ddd)) return "sem_numero";
+  const local = digitos.slice(2);
+  if (local.length === 9 && local.startsWith("9")) return "valido";
+  if (local.length === 8 && /^[2-5]/.test(local)) return "fixo";
+  return "sem_numero";
+}
+
+export function buscaWhatsappInstagram(nome: string, cidade: string): string {
+  const consulta = `${String(nome || "").trim()} ${String(cidade || "").trim()} instagram whatsapp`
+    .replace(/\s+/g, " ")
+    .trim();
+  return `https://www.google.com/search?q=${encodeURIComponent(consulta || "instagram whatsapp")}`;
+}
+
 export function leadTemLinkCardapio(lead: {
   concorrenteUrl?: string;
   websiteAtual?: string | null;
   semSite?: boolean;
   semSiteProprio?: boolean;
+  siteExpirado?: boolean;
+  linkVivo?: boolean;
+  plataformaAtiva?: boolean;
 }): boolean {
-  if (lead.semSite || lead.semSiteProprio) return false;
+  if (lead.semSite || lead.semSiteProprio || lead.siteExpirado) return false;
   const url = String(lead.concorrenteUrl || lead.websiteAtual || "").trim();
   if (!url) return false;
   if (/google\.[^/]+\/search|sem site/i.test(url)) return false;
-  return true;
+  if (lead.linkVivo === false) return false;
+  if (lead.plataformaAtiva === false && lead.linkVivo !== true) return false;
+  return lead.plataformaAtiva === true || plataformaAtivaHunter(url) || lead.linkVivo === true;
 }
 
 export function dominioLeadCardapio(url: string): string {

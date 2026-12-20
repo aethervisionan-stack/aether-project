@@ -156,7 +156,9 @@ import {
   CONCORRENTES,
   HUNTER_PAISES,
   buscaCardapioGoogle,
+  buscaWhatsappInstagram,
   chanceMigracaoLead,
+  classificarWhatsappBrasil,
   concorrentesForPais,
   dominioLeadCardapio,
   leadTemLinkCardapio,
@@ -313,9 +315,26 @@ Montei um site modelo da {{nome}} em {{cidade}} — cardápio HD, pedidos e Pix 
 Quer que eu te mostre no celular agora?`;
 
 function oportunidadeSemSite(item: OportunidadeConcorrencia): boolean {
+  if (item.siteExpirado) return true;
   if (typeof item.semSite === "boolean") return item.semSite;
   const nome = String(item.plataformaDetectada || item.concorrenteNome || "");
   return !item.concorrenteUrl || /sem site/i.test(nome);
+}
+
+function whatsappStatusLead(telefone: string, status?: string) {
+  if (status === "valido" || status === "fixo" || status === "sem_numero") {
+    return status;
+  }
+  return classificarWhatsappBrasil(telefone);
+}
+
+function prioridadeLinkHunter(item: OportunidadeConcorrencia): number {
+  if (item.siteExpirado) return 0;
+  if (item.plataformaAtiva || (item.linkVivo && leadTemLinkCardapio(item))) {
+    return 3;
+  }
+  if (leadTemLinkCardapio(item)) return 2;
+  return 1;
 }
 
 function scriptMigracao(item: OportunidadeConcorrencia): string {
@@ -766,6 +785,10 @@ export function AfiliadosClient() {
   const [concFilterCidade, setConcFilterCidade] = useState("");
   const [concPresenca, setConcPresenca] = useState<"todos" | "sem" | "com">("todos");
   const [radarPresenca, setRadarPresenca] = useState<"todos" | "sem" | "com">("todos");
+  const [concSomenteWhatsappCelular, setConcSomenteWhatsappCelular] =
+    useState(false);
+  const [radarSomenteWhatsappCelular, setRadarSomenteWhatsappCelular] =
+    useState(false);
   const [hunterUrlOverride, setHunterUrlOverride] = useState<Record<string, string>>(
     {},
   );
@@ -967,13 +990,28 @@ export function AfiliadosClient() {
         : concPresenca === "com"
           ? concFiltered.filter((item) => leadTemLinkCardapio(item))
           : concFiltered;
-    if (!concOrdenarMigracao) return base;
-    return [...base].sort(
-      (a, b) =>
+    const filtradoWa = concSomenteWhatsappCelular
+      ? base.filter(
+          (item) =>
+            whatsappStatusLead(item.telefoneWhatsapp, item.whatsappStatus) ===
+            "valido",
+        )
+      : base;
+    return [...filtradoWa].sort((a, b) => {
+      const linkDiff = prioridadeLinkHunter(b) - prioridadeLinkHunter(a);
+      if (linkDiff) return linkDiff;
+      if (!concOrdenarMigracao) return 0;
+      return (
         (b.chanceMigracao ?? chanceMigracaoLead(b)) -
-        (a.chanceMigracao ?? chanceMigracaoLead(a)),
-    );
-  }, [concFiltered, concPresenca, concOrdenarMigracao]);
+        (a.chanceMigracao ?? chanceMigracaoLead(a))
+      );
+    });
+  }, [
+    concFiltered,
+    concPresenca,
+    concOrdenarMigracao,
+    concSomenteWhatsappCelular,
+  ]);
 
   const concPagina = useMemo(() => {
     if (concPorPresenca.length <= 50) return concPorPresenca;
@@ -984,11 +1022,14 @@ export function AfiliadosClient() {
     let sem = 0;
     let com = 0;
     for (const item of radarClientes) {
-      if (item.semSiteProprio || !item.websiteAtual) sem += 1;
+      if (item.semSiteProprio || !item.websiteAtual || item.siteExpirado) sem += 1;
       if (
         leadTemLinkCardapio({
           websiteAtual: item.websiteAtual,
           semSiteProprio: item.semSiteProprio,
+          siteExpirado: item.siteExpirado,
+          linkVivo: item.linkVivo,
+          plataformaAtiva: item.plataformaAtiva,
         })
       ) {
         com += 1;
@@ -998,21 +1039,38 @@ export function AfiliadosClient() {
   }, [radarClientes]);
 
   const radarPorPresenca = useMemo(() => {
+    let base = radarClientes;
     if (radarPresenca === "sem") {
-      return radarClientes.filter(
-        (item) => item.semSiteProprio || !item.websiteAtual,
+      base = radarClientes.filter(
+        (item) => item.semSiteProprio || !item.websiteAtual || item.siteExpirado,
       );
-    }
-    if (radarPresenca === "com") {
-      return radarClientes.filter((item) =>
+    } else if (radarPresenca === "com") {
+      base = radarClientes.filter((item) =>
         leadTemLinkCardapio({
           websiteAtual: item.websiteAtual,
           semSiteProprio: item.semSiteProprio,
+          siteExpirado: item.siteExpirado,
+          linkVivo: item.linkVivo,
+          plataformaAtiva: item.plataformaAtiva,
         }),
       );
     }
-    return radarClientes;
-  }, [radarClientes, radarPresenca]);
+    const filtradoWa = radarSomenteWhatsappCelular
+      ? base.filter(
+          (item) =>
+            whatsappStatusLead(item.telefone, item.whatsappStatus) === "valido",
+        )
+      : base;
+    return [...filtradoWa].sort((a, b) => {
+      const score = (item: RadarCliente) => {
+        if (item.siteExpirado) return 0;
+        if (item.plataformaAtiva || item.linkVivo) return 3;
+        if (item.websiteAtual && !item.semSiteProprio) return 2;
+        return 1;
+      };
+      return score(b) - score(a);
+    });
+  }, [radarClientes, radarPresenca, radarSomenteWhatsappCelular]);
 
   const loadMe = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);
@@ -3842,6 +3900,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         );
                       })}
                     </div>
+                    <label className="inline-flex min-h-11 items-center gap-2 text-[13px] font-medium text-zinc-800">
+                      <input
+                        type="checkbox"
+                        checked={radarSomenteWhatsappCelular}
+                        onChange={(e) =>
+                          setRadarSomenteWhatsappCelular(e.target.checked)
+                        }
+                        className="size-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900/20"
+                      />
+                      Somente com WhatsApp Celular
+                    </label>
                   <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
                     <ul className="max-h-[640px] space-y-3 overflow-y-auto lg:col-span-5">
                       {radarPorPresenca.map((c) => {
@@ -3857,7 +3926,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         const selected = hunterSelectedKey === key;
                         const inFila = filaSelectedKeys.includes(filaKey);
                         const semSite = Boolean(
-                          c.semSiteProprio || !c.websiteAtual,
+                          c.semSiteProprio || !c.websiteAtual || c.siteExpirado,
                         );
                         const urlManual = String(
                           hunterUrlOverride[key] || "",
@@ -3908,7 +3977,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 <p className={`text-[14px] font-semibold ${titleTight}`}>
                                   {c.nome}
                                 </p>
-                                {c.semSiteProprio ? (
+                                {c.siteExpirado ? (
+                                  <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                                    Site Expirado / Fora do Ar
+                                  </span>
+                                ) : c.semSiteProprio ? (
                                   <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                                     Alta Chance
                                   </span>
@@ -3917,6 +3990,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                     Com site
                                   </span>
                                 )}
+                                {whatsappStatusLead(
+                                  c.telefone,
+                                  c.whatsappStatus,
+                                ) === "valido" ? (
+                                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                    WhatsApp Celular Verificado
+                                  </span>
+                                ) : whatsappStatusLead(
+                                    c.telefone,
+                                    c.whatsappStatus,
+                                  ) === "fixo" ? (
+                                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                                    Telefone Fixo (Pode não ter WhatsApp)
+                                  </span>
+                                ) : null}
                                 {c.rating != null ? (
                                   <span className="text-[11px] tabular-nums text-zinc-500">
                                     {c.rating.toFixed(1)}
@@ -3955,6 +4043,31 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               </p>
                                 </button>
                               </div>
+                              {whatsappStatusLead(
+                                c.telefone,
+                                c.whatsappStatus,
+                              ) === "valido" ? (
+                                <a
+                                  href={`https://wa.me/${c.telefone.replace(/\D/g, "")}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`mt-2 ${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                                >
+                                  Enviar no WhatsApp
+                                </a>
+                              ) : (
+                                <a
+                                  href={buscaWhatsappInstagram(
+                                    c.nome,
+                                    radarCidade.trim(),
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`mt-2 ${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                                >
+                                  Buscar WhatsApp no Instagram
+                                </a>
+                              )}
                               {semSite ? (
                                 <div className="mt-2 space-y-2">
                                   <a
@@ -4666,6 +4779,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         );
                       })}
                     </div>
+                    <label className="inline-flex min-h-11 items-center gap-2 text-[13px] font-medium text-zinc-800">
+                      <input
+                        type="checkbox"
+                        checked={concSomenteWhatsappCelular}
+                        onChange={(e) =>
+                          setConcSomenteWhatsappCelular(e.target.checked)
+                        }
+                        className="size-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900/20"
+                      />
+                      Somente com WhatsApp Celular
+                    </label>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[14px] font-semibold text-zinc-950">
                         Exibindo {concPagina.length} de {concPorPresenca.length} lojas encontradas
@@ -4776,6 +4900,26 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 Já exibida antes
                               </span>
                             ) : null}
+                            {opp.siteExpirado ? (
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                                Site Expirado / Fora do Ar
+                              </span>
+                            ) : null}
+                            {whatsappStatusLead(
+                              opp.telefoneWhatsapp,
+                              opp.whatsappStatus,
+                            ) === "valido" ? (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                WhatsApp Celular Verificado
+                              </span>
+                            ) : whatsappStatusLead(
+                                opp.telefoneWhatsapp,
+                                opp.whatsappStatus,
+                              ) === "fixo" ? (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                                Telefone Fixo (Pode não ter WhatsApp)
+                              </span>
+                            ) : null}
                           </div>
                           <p className="mt-1 text-[12px] text-zinc-500">
                             {opp.cidadeUF || opp.cidade}
@@ -4813,7 +4957,8 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                     Sem site
                                   </p>
                                 )}
-                                {oportunidadeSemSite(opp) && !urlManual ? (
+                                {(oportunidadeSemSite(opp) || opp.siteExpirado) &&
+                                !urlManual ? (
                                   <div className="mt-2 space-y-2">
                                     <a
                                       href={buscaCardapioGoogle(
@@ -4920,27 +5065,56 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 ? "Capturando cardápio real da loja e montando prévia 4K..."
                                 : "Gerar Prévia 4K"}
                             </button>
-                            <a
-                              href={
-                                opp.telefoneWhatsapp
-                                  ? `https://wa.me/${opp.telefoneWhatsapp}?text=${encodeURIComponent(
-                                      oportunidadeSemSite(opp)
-                                        ? concWaTemplate
-                                            .replace(/\{\{nome\}\}/gi, opp.nome)
-                                            .replace(/\{\{cidade\}\}/gi, opp.cidade || "")
-                                            .replace(/\{\{link\}\}/gi, urlLoja)
-                                        : scriptMigracao(opp),
-                                    )}`
-                                  : `https://www.google.com/search?q=${encodeURIComponent(`${opp.nome} ${opp.cidade} whatsapp`)}`
-                              }
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:col-span-2`}
-                            >
-                              {oportunidadeSemSite(opp)
-                                ? "WhatsApp"
-                                : "Abordar no WhatsApp (Migração)"}
-                            </a>
+                            {whatsappStatusLead(
+                              opp.telefoneWhatsapp,
+                              opp.whatsappStatus,
+                            ) === "valido" ? (
+                              <a
+                                href={`https://wa.me/${opp.telefoneWhatsapp}?text=${encodeURIComponent(
+                                  oportunidadeSemSite(opp)
+                                    ? concWaTemplate
+                                        .replace(/\{\{nome\}\}/gi, opp.nome)
+                                        .replace(
+                                          /\{\{cidade\}\}/gi,
+                                          opp.cidade || "",
+                                        )
+                                        .replace(/\{\{link\}\}/gi, urlLoja)
+                                    : scriptMigracao(opp),
+                                )}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:col-span-2`}
+                              >
+                                Enviar no WhatsApp
+                              </a>
+                            ) : whatsappStatusLead(
+                                opp.telefoneWhatsapp,
+                                opp.whatsappStatus,
+                              ) === "fixo" ? (
+                              <a
+                                href={buscaWhatsappInstagram(
+                                  opp.nome,
+                                  opp.cidade,
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:col-span-2`}
+                              >
+                                Buscar WhatsApp no Instagram
+                              </a>
+                            ) : (
+                              <a
+                                href={buscaWhatsappInstagram(
+                                  opp.nome,
+                                  opp.cidade,
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center sm:col-span-2`}
+                              >
+                                Buscar WhatsApp no Instagram
+                              </a>
+                            )}
                           </div>
                           {cloneModal &&
                           concCloneKey === null &&

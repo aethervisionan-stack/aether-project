@@ -12,6 +12,10 @@ export type RadarCliente = {
   latitude: number | null;
   longitude: number | null;
   rating: number | null;
+  siteExpirado?: boolean;
+  linkVivo?: boolean;
+  plataformaAtiva?: boolean;
+  whatsappStatus?: "valido" | "fixo" | "sem_numero";
 };
 
 export type RadarClientesResult = {
