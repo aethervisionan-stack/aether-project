@@ -768,6 +768,7 @@ export function AfiliadosClient() {
     whatsappLink: string;
     itensExtraidosCount: number;
     nomeEmpresa: string;
+    extraidoAutomaticamente?: boolean;
     importSummary?: {
       fonte?: string;
       comFotoReal?: number;
@@ -775,6 +776,10 @@ export function AfiliadosClient() {
       bannerOk?: boolean;
       grounded?: boolean;
     } | null;
+  } | null>(null);
+  const [hunterCapture, setHunterCapture] = useState<{
+    extraidoAutomaticamente: boolean;
+    totalItens: number;
   } | null>(null);
   /** Shared Fila Turbo selection across Hunter Global + Concorrência (max 15). */
   const [filaSelectedKeys, setFilaSelectedKeys] = useState<string[]>([]);
@@ -1829,6 +1834,56 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     }));
   }
 
+  async function capturarCardapioHunter(
+    url: string | null | undefined,
+    nicho: string,
+  ): Promise<{
+    extraidoAutomaticamente: boolean;
+    totalItens: number;
+    catalogo: {
+      nome: string;
+      preco: number;
+      categoria: string;
+      descricao: string;
+    }[];
+  } | null> {
+    const alvo = String(url || "").trim();
+    if (!alvo) return null;
+    try {
+      const res = await fetch("/api/hunter/extrair-cardapio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: alvo, nicho }),
+      });
+      const data = (await res.json()) as {
+        extraidoAutomaticamente?: boolean;
+        totalItens?: number;
+        itens?: {
+          nome?: string;
+          preco?: number;
+          categoria?: string;
+          descricao?: string;
+        }[];
+      };
+      const catalogo = (Array.isArray(data.itens) ? data.itens : [])
+        .map((item) => ({
+          nome: String(item?.nome || "").trim(),
+          preco: Number(item?.preco) || 0,
+          categoria: String(item?.categoria || "").trim(),
+          descricao: String(item?.descricao || "").trim(),
+        }))
+        .filter((item) => item.nome);
+      if (!catalogo.length) return null;
+      return {
+        extraidoAutomaticamente: Boolean(data.extraidoAutomaticamente),
+        totalItens: Number(data.totalItens) || catalogo.length,
+        catalogo,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async function criarPreviaRapida(): Promise<PreviaListItem | null> {
     if (alertMissingPreviaFields()) return null;
     setPreviaCreating(true);
@@ -2181,20 +2236,41 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       cidade?: string;
       telefoneWhatsapp?: string;
       nicho?: string;
+      concorrenteUrl?: string;
     },
     key: string,
   ) {
     setConcCloneKey(key);
     setError(null);
-    setNotice(null);
+    setNotice("Capturando cardápio real da loja e montando prévia 4K...");
+    setHunterCapture(null);
     setCloneStep(1);
-    const stepTimer = window.setTimeout(() => setCloneStep(2), 600);
+    const stepTimer = window.setTimeout(() => setCloneStep(2), 900);
     try {
       const nichoId = parseNichoPreviaId(opp.nicho || concNicho.trim());
       const nicheMeta = NICHOS_PREVIA.find((n) => n.id === nichoId);
       const palette =
         PALETAS_ALTA_CONVERSAO.find((p) => p.id === nicheMeta?.paletaPreset) ||
         PALETAS_ALTA_CONVERSAO[0];
+      const captured = await capturarCardapioHunter(
+        opp.concorrenteUrl,
+        nichoId,
+      );
+      const catalogoManual = catalogoImportadoPayload();
+      const catalogo =
+        captured?.extraidoAutomaticamente && captured.catalogo.length
+          ? captured.catalogo
+          : catalogoManual || captured?.catalogo;
+      const extraidoAutomaticamente = Boolean(
+        captured?.extraidoAutomaticamente && captured.catalogo.length,
+      );
+      const totalItens =
+        (extraidoAutomaticamente ? captured?.totalItens : 0) ||
+        catalogo?.length ||
+        contarItensImportados(menuImportado) ||
+        nicheMeta?.catalogo?.length ||
+        5;
+      setCloneStep(2);
       const res = await fetch("/api/afiliados/previas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2206,11 +2282,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           corSecundaria: palette?.secondary,
           whatsapp: opp.telefoneWhatsapp || undefined,
           cidade: opp.cidade || concCidade.trim() || undefined,
-          catalogo: catalogoImportadoPayload(),
+          catalogo,
           ...pricingPayload(),
         }),
       });
-      setCloneStep(2);
       const data = (await res.json()) as {
         error?: string;
         previa?: PreviaListItem;
@@ -2234,24 +2309,30 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         : `https://wa.me/?text=${encodeURIComponent(msg)}`;
       setCloneStep(3);
       setMenuImportado(null);
+      setHunterCapture({
+        extraidoAutomaticamente,
+        totalItens,
+      });
       setCloneModal({
         previewUrl,
         whatsappLink,
-        itensExtraidosCount:
-          contarItensImportados(menuImportado) ||
-          nicheMeta?.catalogo?.length ||
-          5,
+        itensExtraidosCount: totalItens,
         nomeEmpresa: previa.nome_empresa,
+        extraidoAutomaticamente,
         importSummary: {
-          fonte: "template-nicho",
+          fonte: extraidoAutomaticamente ? "cardapio-real" : "template-nicho",
           comFotoReal: 0,
-          comFotoGerada: nicheMeta?.catalogo?.length || 5,
+          comFotoGerada: extraidoAutomaticamente
+            ? 0
+            : nicheMeta?.catalogo?.length || 5,
           bannerOk: true,
           grounded: false,
         },
       });
       setNotice(
-        `Site modelo pronto · nicho ${nicheMeta?.label || nichoId} · edite o cardápio na prévia.`,
+        extraidoAutomaticamente
+          ? `Cardápio real importado automaticamente (${totalItens} itens)`
+          : `Prévia pronta com itens do nicho. Suba um print do cardápio para importar o menu real.`,
       );
       await loadMe();
     } catch (err) {
@@ -2272,9 +2353,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   ) {
     setRadarActionKey(key);
     setError(null);
-    setNotice(null);
+    setNotice("Capturando cardápio real da loja e montando prévia 4K...");
+    setHunterCapture(null);
     try {
-      const previa = await criarPreviaDeRadar(cliente);
+      const { previa, extraidoAutomaticamente, totalItens } =
+        await criarPreviaDeRadar(cliente);
       setLastPrevia(previa);
       const msg = whatsappMsgForPrevia(previa);
       await copyText(`hunter-cta-${key}`, msg);
@@ -2283,7 +2366,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
         : `https://wa.me/?text=${encodeURIComponent(msg)}`;
       window.open(url, "_blank", "noopener,noreferrer");
-      setNotice(`Prévia criada · mensagem copiada · WhatsApp aberto.`);
+      setNotice(
+        extraidoAutomaticamente
+          ? `Cardápio real importado automaticamente (${totalItens} itens)`
+          : `Prévia criada · mensagem copiada · WhatsApp aberto.`,
+      );
       await loadMe();
     } catch (err) {
       setError(
@@ -2341,9 +2428,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     return d.startsWith("55") ? d : `55${d}`;
   }
 
-  async function criarPreviaDeRadar(
-    cliente: RadarCliente,
-  ): Promise<PreviaListItem> {
+  async function criarPreviaDeRadar(cliente: RadarCliente): Promise<{
+    previa: PreviaListItem;
+    extraidoAutomaticamente: boolean;
+    totalItens: number;
+  }> {
     const nichoId = parseNichoPreviaId(radarNichoEfetivo);
     const palette =
       PALETAS_ALTA_CONVERSAO.find(
@@ -2352,6 +2441,28 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           (NICHOS_PREVIA.find((n) => n.id === nichoId)?.paletaPreset ||
             "vermelho_apetite"),
       ) || PALETAS_ALTA_CONVERSAO[0];
+
+    const captured = await capturarCardapioHunter(
+      cliente.websiteAtual,
+      nichoId,
+    );
+    const catalogoManual = catalogoImportadoPayload();
+    const catalogo =
+      captured?.extraidoAutomaticamente && captured.catalogo.length
+        ? captured.catalogo
+        : catalogoManual || captured?.catalogo;
+    const extraidoAutomaticamente = Boolean(
+      captured?.extraidoAutomaticamente && captured.catalogo.length,
+    );
+    const totalItens =
+      captured?.totalItens ||
+      catalogo?.length ||
+      contarItensImportados(menuImportado) ||
+      0;
+    setHunterCapture({
+      extraidoAutomaticamente,
+      totalItens,
+    });
 
     const res = await fetch("/api/afiliados/previas", {
       method: "POST",
@@ -2364,6 +2475,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         corSecundaria: palette.secondary,
         whatsapp: cliente.telefone || undefined,
         cidade: radarCidade.trim() || undefined,
+        catalogo,
         ...pricingPayload(),
       }),
     });
@@ -2374,17 +2486,27 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     if (!res.ok || !data.previa) {
       throw new Error(data.error || "Falha ao criar prévia.");
     }
-    return data.previa;
+    return {
+      previa: data.previa,
+      extraidoAutomaticamente,
+      totalItens,
+    };
   }
 
   async function gerarPreviaRadar(cliente: RadarCliente, key: string) {
     setRadarActionKey(key);
     setError(null);
-    setNotice(null);
+    setNotice("Capturando cardápio real da loja e montando prévia 4K...");
+    setHunterCapture(null);
     try {
-      const previa = await criarPreviaDeRadar(cliente);
+      const { previa, extraidoAutomaticamente, totalItens } =
+        await criarPreviaDeRadar(cliente);
       setLastPrevia(previa);
-      setNotice(`Prévia de ${previa.nome_empresa} criada.`);
+      setNotice(
+        extraidoAutomaticamente
+          ? `Cardápio real importado automaticamente (${totalItens} itens)`
+          : `Prévia de ${previa.nome_empresa} criada.`,
+      );
       await loadMe();
       setDashTab("previas");
     } catch (err) {
@@ -2397,9 +2519,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
   async function chamarWhatsappRadar(cliente: RadarCliente, key: string) {
     setRadarActionKey(key);
     setError(null);
-    setNotice(null);
+    setNotice("Capturando cardápio real da loja e montando prévia 4K...");
+    setHunterCapture(null);
     try {
-      const previa = await criarPreviaDeRadar(cliente);
+      const { previa, extraidoAutomaticamente, totalItens } =
+        await criarPreviaDeRadar(cliente);
       setLastPrevia(previa);
       const msg = whatsappMsgForPrevia(previa);
       await copyText(`radar-wa-${key}`, msg);
@@ -2408,7 +2532,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
         : `https://wa.me/?text=${encodeURIComponent(msg)}`;
       window.open(url, "_blank", "noopener,noreferrer");
-      setNotice(`Prévia criada · mensagem copiada · WhatsApp aberto.`);
+      setNotice(
+        extraidoAutomaticamente
+          ? `Cardápio real importado automaticamente (${totalItens} itens)`
+          : `Prévia criada · mensagem copiada · WhatsApp aberto.`,
+      );
       await loadMe();
     } catch (err) {
       setError(
@@ -3709,7 +3837,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 ) : (
                                   <Zap className="size-3.5" strokeWidth={1.5} aria-hidden />
                                 )}
-                                Criar Site Modelo + WhatsApp
+                                {busy
+                                  ? "Capturando cardápio real da loja e montando prévia 4K..."
+                                  : "Gerar Prévia 4K"}
                               </button>
                             </div>
                           </li>
@@ -3797,18 +3927,51 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                   </div>
                 </div>
                 {lastPrevia ? (
-                  <LowTicketPricingConfigurator
-                    value={{
-                      domainType:
-                        lastPrevia.domain_type || affiliatePricing.domainType,
-                      setupFee:
-                        lastPrevia.setup_fee ?? affiliatePricing.setupFee,
-                    }}
-                    onChange={setAffiliatePricing}
-                    onSaveAndCopy={(pricing) =>
-                      salvarValorPreviaECopiarLink(lastPrevia, pricing)
-                    }
-                  />
+                  <div className="space-y-3">
+                    {hunterCapture?.extraidoAutomaticamente ? (
+                      <p className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[12px] font-semibold text-emerald-800">
+                        Cardápio real importado automaticamente (
+                        {hunterCapture.totalItens} itens)
+                      </p>
+                    ) : hunterCapture ? (
+                      <p className="text-[12px] text-zinc-500">
+                        Prévia montada com itens do nicho. Suba um print do
+                        cardápio para importar o menu real.
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap gap-2">
+                      <a
+                        href={absoluteLink(lastPrevia.link_previa)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`${btnGhost} max-w-full truncate`}
+                      >
+                        {absoluteLink(lastPrevia.link_previa)}
+                      </a>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(
+                          whatsappMsgForPrevia(lastPrevia),
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={btnBlue}
+                      >
+                        Enviar no WhatsApp
+                      </a>
+                    </div>
+                    <LowTicketPricingConfigurator
+                      value={{
+                        domainType:
+                          lastPrevia.domain_type || affiliatePricing.domainType,
+                        setupFee:
+                          lastPrevia.setup_fee ?? affiliatePricing.setupFee,
+                      }}
+                      onChange={setAffiliatePricing}
+                      onSaveAndCopy={(pricing) =>
+                        salvarValorPreviaECopiarLink(lastPrevia, pricing)
+                      }
+                    />
+                  </div>
                 ) : (
                   <LowTicketPricingConfigurator
                     value={{
@@ -4188,11 +4351,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         </div>
                       ) : null}
                       {cloneStep > 0 ? (
+                        <div className="space-y-2">
+                          <p className="font-medium">
+                            Capturando cardápio real da loja e montando prévia 4K...
+                          </p>
                         <div className="flex flex-wrap items-center gap-2">
                           {[
-                            { n: 1 as const, label: "1 · Template nicho" },
-                            { n: 2 as const, label: "2 · Fotos HD" },
-                            { n: 3 as const, label: "3 · Site pronto" },
+                            { n: 1 as const, label: "1 · Capturando cardápio" },
+                            { n: 2 as const, label: "2 · Montando prévia 4K" },
+                            { n: 3 as const, label: "3 · Prévia pronta" },
                           ].map((s) => (
                             <span
                               key={s.n}
@@ -4205,6 +4372,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               {s.label}
                             </span>
                           ))}
+                        </div>
                         </div>
                       ) : null}
                     </div>
@@ -4472,9 +4640,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                   aria-hidden
                                 />
                               )}
-                              {oportunidadeSemSite(opp)
-                                ? "Clonar / Fila Turbo"
-                                : "Clonar / Criar Prévia 4K Melhor"}
+                              {busy
+                                ? "Capturando cardápio real da loja e montando prévia 4K..."
+                                : "Gerar Prévia 4K"}
                             </button>
                             <a
                               href={
@@ -4582,9 +4750,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           >
                             {cloneModal.nomeEmpresa}
                           </h3>
-                          <p className="mt-1 text-[13px] text-zinc-500">
-                            {cloneModal.itensExtraidosCount} itens do template de nicho · edite na prévia.
-                          </p>
+                          {cloneModal.extraidoAutomaticamente ? (
+                            <p className="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[12px] font-semibold text-emerald-800">
+                              Cardápio real importado automaticamente (
+                              {cloneModal.itensExtraidosCount} itens)
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-[13px] text-zinc-500">
+                              {cloneModal.itensExtraidosCount} itens do template
+                              de nicho · edite na prévia ou suba um print do
+                              cardápio.
+                            </p>
+                          )}
                           {cloneModal.importSummary ? (
                             <ul className="mt-2 space-y-0.5 text-[12px] text-zinc-600">
                               <li>
@@ -4659,7 +4836,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             strokeWidth={1.5}
                             aria-hidden
                           />
-                          Abrir WhatsApp
+                          Enviar no WhatsApp
                         </a>
                         <button
                           type="button"
