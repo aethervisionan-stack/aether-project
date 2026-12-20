@@ -90,6 +90,9 @@ export function nomeConcorrenteHunterDb(raw: string): string {
   if (/menudino|menu dino/.test(blob)) return "MenuDino";
   if (/ola\.?click|olaclick/.test(blob)) return "OlaClick";
   if (/ifood/.test(blob)) return "iFood";
+  if (/openstreetmap|google maps|sem site/.test(blob)) {
+    return "OpenStreetMap / Google Maps (Sem Site Próprio)";
+  }
   return String(raw || "").trim() || "Concorrente";
 }
 
@@ -114,7 +117,7 @@ function linhaDeOportunidade(
     nome: String(item.nome || "").trim().slice(0, 180),
     cidade: String(item.cidade || "").trim().slice(0, 80),
     uf: (ufMatch?.[1] || inferirEstado(item.cidade) || "").toUpperCase(),
-    nicho: String(nicho || "").trim().slice(0, 80),
+    nicho: String(item.nicho || nicho || "").trim().slice(0, 80),
     concorrente: nomeConcorrenteHunterDb(
       item.plataformaDetectada || item.concorrenteNome || item.concorrenteUrl,
     ),

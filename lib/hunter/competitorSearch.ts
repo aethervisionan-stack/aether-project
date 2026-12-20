@@ -22,6 +22,8 @@ export type LojaConcorrente = {
   endereco: string;
   cidade: string;
   segmento?: string;
+  nicho?: string;
+  semSite?: boolean;
 };
 
 type HitBusca = { href: string; titulo: string; snippet?: string };
@@ -1127,22 +1129,245 @@ async function rasparWhatsappRapido(
   };
 }
 
+const OVERPASS_ESPELHOS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.openstreetmap.fr/api/interpreter",
+] as const;
+
+const PLATAFORMA_OSM_SEM_SITE = "OpenStreetMap / Google Maps (Sem Site Próprio)";
+
+type OsmElemento = {
+  type?: string;
+  id?: number;
+  tags?: Record<string, string>;
+};
+
+function escaparOverpass(valor: string): string {
+  return String(valor || "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+function todosOsNichosHunter(nicho: string): boolean {
+  const n = fold(nicho);
+  return !n || /todos os nichos|cidade completa|todos/.test(n);
+}
+
+function classificarNichoOsm(
+  nome: string,
+  cuisine: string,
+  amenity: string,
+  shop: string,
+): string {
+  const blob = fold(`${nome} ${cuisine} ${amenity} ${shop}`);
+  if (/pizza/.test(blob)) return "Pizzaria";
+  if (/burger|hambur/.test(blob)) return "Hamburgueria";
+  if (/sushi|japanese|japones|temaki/.test(blob)) return "Japonesa & Sushi";
+  if (/acai|ice_cream|sorvet/.test(blob)) return "Açaí & Sorveteria";
+  if (/pastel|salgad/.test(blob)) return "Pastelaria & Salgados";
+  if (/esfiha|arab|kibe/.test(blob)) return "Esfiharia & Árabe";
+  if (/marmit|executivo/.test(blob)) return "Marmitex & Executivos";
+  if (/beverages|adega|bebida|distribuidora/.test(blob) || shop === "beverages") {
+    return "Bebidas & Adega";
+  }
+  if (/frango|churrasco|espet|barbecue|steak/.test(blob)) return "Frango Assado & Churrasco";
+  if (/doce|bolo|confectionery|pastry|doceria/.test(blob) || shop === "confectionery" || shop === "pastry") {
+    return "Doces & Bolos";
+  }
+  if (/bakery|padaria|cafe|coffee/.test(blob) || amenity === "cafe" || amenity === "bakery" || shop === "bakery" || shop === "coffee") {
+    return "Padaria & Café";
+  }
+  if (/lanche|hot.?dog|sandwich|fast_food/.test(blob) || amenity === "fast_food") {
+    return "Lanches & Hot Dog";
+  }
+  return "Lanches & Hot Dog";
+}
+
+function nichoOsmCombina(nichoLoja: string, nichoPedido: string): boolean {
+  if (todosOsNichosHunter(nichoPedido)) return true;
+  return fold(nichoLoja) === fold(nichoPedido) || nichoCombina(
+    {
+      nome: nichoLoja,
+      url: "",
+      plataforma: "",
+      telefone: "",
+      endereco: "",
+      cidade: "",
+      segmento: nichoLoja,
+    },
+    nichoPedido,
+  );
+}
+
+function telefoneOsm(tags: Record<string, string>): string {
+  return digitosTelefone(
+    tags["contact:whatsapp"] ||
+      tags.whatsapp ||
+      tags["contact:phone"] ||
+      tags.phone ||
+      tags["contact:mobile"] ||
+      "",
+  );
+}
+
+function siteOsm(tags: Record<string, string>): string {
+  const bruto = String(tags.website || tags["contact:website"] || tags.url || "").trim();
+  if (!bruto) return "";
+  try {
+    const url = new URL(bruto.startsWith("http") ? bruto : `https://${bruto}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
+function enderecoOsm(tags: Record<string, string>): string {
+  return [tags["addr:street"], tags["addr:housenumber"], tags["addr:suburb"]]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function consultaOverpassCidade(cidade: string, uf: string): string {
+  const nome = escaparOverpass(cidade);
+  const ufLimpa = String(uf || "").trim().toUpperCase();
+  const areaUf = ufLimpa
+    ? `area["ISO3166-2"="BR-${escaparOverpass(ufLimpa)}"]->.uf; area["name"~"^${nome}$",i]["admin_level"~"^(7|8)$"](area.uf)->.cidade;`
+    : `area["ISO3166-1"="BR"]->.br; area["name"~"^${nome}$",i]["admin_level"~"^(7|8)$"](area.br)->.cidade;`;
+  return `[out:json][timeout:8];
+${areaUf}
+(
+  node["amenity"~"^(restaurant|fast_food|cafe|bakery|bar|pub|ice_cream|food_court)$"]["name"](area.cidade);
+  way["amenity"~"^(restaurant|fast_food|cafe|bakery|bar|pub|ice_cream|food_court)$"]["name"](area.cidade);
+  node["shop"~"^(bakery|confectionery|beverages|pastry|coffee)$"]["name"](area.cidade);
+  way["shop"~"^(bakery|confectionery|beverages|pastry|coffee)$"]["name"](area.cidade);
+);
+out tags center;`;
+}
+
+async function consultarEspelhoOverpass(
+  espelho: string,
+  query: string,
+  timeoutMs: number,
+): Promise<OsmElemento[]> {
+  const res = await fetch(espelho, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+      "User-Agent": "MYN-Hunter/1.0",
+      Accept: "application/json",
+    },
+    body: `data=${encodeURIComponent(query)}`,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`O OpenStreetMap respondeu HTTP ${res.status}.`);
+  }
+  if (!text.trim().startsWith("{")) {
+    throw new Error("O espelho do OpenStreetMap devolveu uma resposta inválida.");
+  }
+  const json = JSON.parse(text) as { elements?: OsmElemento[] };
+  return Array.isArray(json.elements) ? json.elements : [];
+}
+
+async function consultarOverpass(query: string): Promise<OsmElemento[]> {
+  let ultimoErro = "O OpenStreetMap não respondeu a tempo.";
+  const inicio = Date.now();
+  const tentar = async (espelhos: readonly string[]) => {
+    const restante = 8500 - (Date.now() - inicio);
+    if (restante < 1200 || espelhos.length === 0) return null;
+    const timeoutMs = Math.min(8000, restante);
+    return await new Promise<OsmElemento[] | null>((resolve) => {
+      let pendentes = espelhos.length;
+      let resolvido = false;
+      for (const espelho of espelhos) {
+        void consultarEspelhoOverpass(espelho, query, timeoutMs)
+          .then((elementos) => {
+            if (resolvido) return;
+            resolvido = true;
+            resolve(elementos);
+          })
+          .catch((err) => {
+            ultimoErro =
+              err instanceof Error
+                ? err.message
+                : "A consulta ao OpenStreetMap falhou neste espelho.";
+            pendentes -= 1;
+            if (!resolvido && pendentes <= 0) resolve(null);
+          });
+      }
+    });
+  };
+
+  const principais = await tentar(OVERPASS_ESPELHOS.slice(0, 2));
+  if (principais) return principais;
+  const reserva = await tentar(OVERPASS_ESPELHOS.slice(2));
+  if (reserva) return reserva;
+  throw new Error(ultimoErro);
+}
+
+export async function buscarLojasOpenStreetMap(
+  cidade: string,
+  uf: string,
+  nicho: string,
+): Promise<LojaConcorrente[]> {
+  const elementos = await consultarOverpass(consultaOverpassCidade(cidade, uf));
+  const lojas: LojaConcorrente[] = [];
+  const vistos = new Set<string>();
+  for (const elemento of elementos) {
+    const tags = elemento.tags || {};
+    const nome = String(tags.name || "").trim();
+    if (nome.length < 2) continue;
+    const cuisine = String(tags.cuisine || "");
+    const amenity = String(tags.amenity || "");
+    const shop = String(tags.shop || "");
+    const site = siteOsm(tags);
+    if (ehResultadoServicoHunter(nome, `${cuisine} ${amenity} ${shop}`, site)) continue;
+    const nichoLoja = classificarNichoOsm(nome, cuisine, amenity, shop);
+    if (!nichoOsmCombina(nichoLoja, nicho)) continue;
+    const osmUrl =
+      elemento.type && elemento.id
+        ? `https://www.openstreetmap.org/${elemento.type}/${elemento.id}`
+        : "";
+    const plataformaDetectada = site ? plataformaDaUrlConcorrente(site) : null;
+    const url = site || osmUrl;
+    if (!url) continue;
+    const chave = `${fold(nome)}|${url.replace(/\/+$/, "").toLowerCase()}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    const semSite = !site;
+    lojas.push({
+      nome,
+      url,
+      plataforma: plataformaDetectada || (semSite ? PLATAFORMA_OSM_SEM_SITE : "Site próprio"),
+      telefone: telefoneOsm(tags),
+      endereco: enderecoOsm(tags),
+      cidade,
+      segmento: nichoLoja,
+      nicho: nichoLoja,
+      semSite,
+    });
+  }
+  return lojas;
+}
+
 export async function buscarLojasConcorrentesDetalhe(opts: {
   cidade: string;
   nicho: string;
+  uf?: string;
   concorrente?: string;
   rodada?: number;
 }): Promise<HunterBuscaDetalhe> {
   const cidade = String(opts.cidade || "").trim();
-  const nicho = String(opts.nicho || "").trim();
-  const serperAtiva = Boolean(String(process.env.SERPER_API_KEY || "").trim());
+  const nicho = String(opts.nicho || "").trim() || "Todos os Nichos";
+  const uf = String(opts.uf || inferirEstado(cidade) || "").trim().toUpperCase();
   const metaVazia: HunterBuscaMeta = {
-    serperAtiva,
-    fonteUsada: serperAtiva ? "serper" : "publico",
+    serperAtiva: false,
+    fonteUsada: "overpass",
     totalBruto: 0,
     erroExterno: null,
   };
-  if (cidade.length < 2 || nicho.length < 2) {
+  if (cidade.length < 2) {
     return { lojas: [], meta: metaVazia };
   }
   if (ehNichoServicoHunter(nicho)) {
@@ -1155,103 +1380,39 @@ export async function buscarLojasConcorrentesDetalhe(opts: {
       },
     };
   }
-  const filtro = String(opts.concorrente || "").trim();
-  const plataformas = plataformasDoFiltro(filtro);
-  const consultasPaginadas = consultasSerperHunter(cidade, nicho, filtro);
-  const consultas = consultasConcorrentes(cidade, nicho, filtro);
-
-  let hits: HitBusca[] = [];
-  let fonteUsada = serperAtiva ? "serper" : "publico";
-  let erroExterno: string | null = null;
-
-  const acumularSerper = (
-    pagos: PromiseSettledResult<{ hits: HitBusca[]; erro: string | null }>[],
-  ) => {
-    for (const item of pagos) {
-      if (item.status !== "fulfilled") {
-        erroExterno = erroExterno || "A busca da Serper falhou nesta consulta.";
-        continue;
-      }
-      hits.push(...item.value.hits);
-      if (item.value.erro) erroExterno = erroExterno || item.value.erro;
-    }
-  };
-
-  if (serperAtiva) {
-    acumularSerper(
-      await Promise.allSettled(
-        consultasPaginadas.map((item) => buscarSerper(item.q, item.page)),
-      ),
-    );
-    if (juntarHits(hits, cidade).length < 6) {
-      acumularSerper(
-        await Promise.allSettled(
-          consultasFallbackCidade(cidade).map((item) => buscarSerper(item.q, item.page)),
-        ),
-      );
-    }
+  try {
+    const filtro = String(opts.concorrente || "").trim();
+    const plataformas = plataformasDoFiltro(filtro);
+    const descobertas = await buscarLojasOpenStreetMap(cidade, uf, nicho);
+    const filtradas = descobertas.filter((loja) => {
+      if (!filtro) return true;
+      const ids = new Set(plataformas.map((item) => item.nome));
+      return ids.has(loja.plataforma);
+    });
+    const lojas = ordenarPorNicho(filtradas, nicho);
+    return {
+      lojas,
+      meta: {
+        serperAtiva: false,
+        fonteUsada: "overpass",
+        totalBruto: descobertas.length,
+        erroExterno: lojas.length
+          ? null
+          : "Nenhum estabelecimento de comida ou bebida encontrado no OpenStreetMap para esta cidade.",
+      },
+    };
+  } catch (err) {
+    return {
+      lojas: [],
+      meta: {
+        ...metaVazia,
+        erroExterno:
+          err instanceof Error
+            ? err.message
+            : "A busca no OpenStreetMap falhou nesta cidade.",
+      },
+    };
   }
-
-  if (juntarHits(hits, cidade).length < 6) {
-    const publicos = await Promise.allSettled(
-      consultas.map((q) => buscarConsultaPublica(q)),
-    );
-    const hitsPublicos = publicos.flatMap((item) =>
-      item.status === "fulfilled" ? item.value : [],
-    );
-    if (hitsPublicos.length) {
-      hits = [...hits, ...hitsPublicos];
-      if (!serperAtiva || hits.length === hitsPublicos.length) fonteUsada = "publico";
-      else fonteUsada = "serper+publico";
-    }
-  }
-
-  const descobertas = juntarHits(hits, cidade).filter((loja) => {
-    if (!ehLojaConcorrente(loja.url)) return false;
-    if (!filtro) return true;
-    const ids = new Set(plataformas.map((item) => item.nome));
-    return ids.has(loja.plataforma);
-  });
-
-  const unicas: LojaConcorrente[] = [];
-  const vistos = new Set<string>();
-  for (const loja of descobertas) {
-    const chave = loja.url.replace(/\/+$/, "").toLowerCase();
-    if (vistos.has(chave)) continue;
-    vistos.add(chave);
-    unicas.push(loja);
-  }
-
-  const prioridade = [...unicas].sort((a, b) => {
-    const peso = (loja: LojaConcorrente) =>
-      (nichoCombina(loja, nicho) ? 2 : 0) + (loja.telefone ? 1 : 0);
-    return peso(b) - peso(a);
-  });
-  const primeiras = prioridade.slice(0, 8);
-  const resto = prioridade.slice(8);
-  const raspadas = await Promise.all(
-    primeiras.map((loja) => rasparWhatsappRapido(loja, cidade)),
-  );
-  const vivas = [...raspadas, ...resto].filter(
-    (loja) =>
-      ehLojaConcorrente(loja.url) &&
-      !ehResultadoServicoHunter(loja.nome, loja.segmento || "", loja.url),
-  );
-  const lojas = ordenarPorNicho(vivas, nicho).slice(0, 60);
-  return {
-    lojas,
-    meta: {
-      serperAtiva,
-      fonteUsada: lojas.length ? fonteUsada : serperAtiva ? "serper" : fonteUsada,
-      totalBruto: unicas.length,
-      erroExterno:
-        erroExterno && /cr[eé]ditos da Serper acabaram/i.test(erroExterno)
-          ? erroExterno
-          : lojas.length
-            ? null
-            : erroExterno,
-    },
-  };
 }
 
 export async function buscarLojasConcorrentes(opts: {

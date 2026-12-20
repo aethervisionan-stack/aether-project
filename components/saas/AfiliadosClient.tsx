@@ -148,8 +148,7 @@ import {
   HUNTER_PRODUTO_NICHOS,
   hunterProdutoNichoById,
   montarFilaAutoScan,
-  ehErroCreditoSerper,
-  AVISO_CREDITOS_SERPER,
+  AVISO_MOTOR_OSM,
   type AutoScanEscopo,
   type AutoScanLimite,
 } from "@/lib/hunter/autoScanBrasil";
@@ -783,8 +782,8 @@ export function AfiliadosClient() {
   const [concRodada, setConcRodada] = useState(0);
   const [concRodadaChave, setConcRodadaChave] = useState("");
   const [concLimpandoHistorico, setConcLimpandoHistorico] = useState(false);
-  const [concNicho, setConcNicho] = useState("pizza");
-  const [concNichoChipId, setConcNichoChipId] = useState<string>("pizzaria");
+  const [concNicho, setConcNicho] = useState("Todos os Nichos");
+  const [concNichoChipId, setConcNichoChipId] = useState<string>("todos");
   const [concFiltro, setConcFiltro] = useState("");
   const [concOrdenarMigracao, setConcOrdenarMigracao] = useState(false);
   const [concDiagnostico, setConcDiagnostico] = useState<string | null>(null);
@@ -2429,7 +2428,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
 
   async function iniciarAutoScanBrasil() {
     if (autoScanRunning || concLoading) return;
-    const fila = montarFilaAutoScan(autoScanEscopo, autoScanLimite);
+    const nichoAuto =
+      concNichoChipId === "todos"
+        ? { label: "Todos os Nichos", query: "Todos os Nichos" }
+        : {
+            label: hunterProdutoNichoById(concNichoChipId)?.label || concNicho,
+            query: concNicho.trim() || "Todos os Nichos",
+          };
+    const fila = montarFilaAutoScan(autoScanEscopo, autoScanLimite, nichoAuto);
     if (fila.length === 0) return;
     const continuo = autoScanLimite === "continuo";
     autoScanPararRef.current = false;
@@ -2447,7 +2453,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           if (autoScanPararRef.current) break;
           while (autoScanPausaRef.current && !autoScanPararRef.current) {
             setAutoScanProgress(
-              `Pausado · ${fila[i].cidade}/${fila[i].uf} · ${fila[i].label} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
+              `Pausado · OpenStreetMap (100% Grátis) · ${fila[i].cidade}/${fila[i].uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
             );
             await esperarAutoScan(250);
           }
@@ -2455,7 +2461,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           const rodada = fila[i];
           setAutoScanPct(Math.round((i / fila.length) * 100));
           setAutoScanProgress(
-            `Varrendo ${rodada.cidade}/${rodada.uf} · ${rodada.label} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
+            `Varrendo OpenStreetMap (100% Grátis) · ${rodada.cidade}/${rodada.uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
           );
           const res = await fetch("/api/afiliados/hunter-concorrencia", {
             method: "POST",
@@ -2474,24 +2480,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             diagnostico?: string;
             meta?: { erroExterno?: string | null };
           };
-          const avisoSerper = [
-            data.error,
-            data.diagnostico,
-            data.meta?.erroExterno,
-          ]
-            .filter(Boolean)
-            .join(" ");
-          if (
-            ehErroCreditoSerper(avisoSerper) ||
-            ((res.status === 400 || res.status === 403) &&
-              /serper|credit|quota/i.test(avisoSerper))
-          ) {
-            autoScanPausaRef.current = true;
-            setAutoScanPaused(true);
-            setError(AVISO_CREDITOS_SERPER);
-            i -= 1;
-            continue;
-          }
           if (!res.ok) {
             throw new Error(
               data.error ||
@@ -2503,7 +2491,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           novas = Math.max(0, totalAgora - inicioTotal);
           setAutoScanPct(Math.round(((i + 1) / fila.length) * 100));
           setAutoScanProgress(
-            `Varrendo ${rodada.cidade}/${rodada.uf} · ${rodada.label} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
+            `Varrendo OpenStreetMap (100% Grátis) · ${rodada.cidade}/${rodada.uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
           );
           if ((i < fila.length - 1 || continuo) && !autoScanPararRef.current) {
             await esperarAutoScan(1500);
@@ -4655,11 +4643,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         onChange={(e) => {
                           const id = e.target.value;
                           setConcNichoChipId(id);
+                          if (id === "todos") {
+                            setConcNicho("Todos os Nichos");
+                            return;
+                          }
                           const chip = hunterProdutoNichoById(id);
                           setConcNicho(chip ? chip.hunterQuery : id);
                         }}
                         className={`mt-1 ${inputApple}`}
                       >
+                        <option value="todos">
+                          Todos os Nichos (Cidade Completa - Máxima Velocidade)
+                        </option>
                         {HUNTER_PRODUTO_NICHOS.map((chip) => (
                           <option key={chip.id} value={chip.id}>
                             {chip.label}
@@ -4716,10 +4711,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <p className="text-[13px] font-semibold text-zinc-800">
-                          Auto-Scan Brasil · Delivery e produtos
+                          Auto-Scan Brasil · OpenStreetMap 100% Gratuito & Ilimitado (Zero Créditos)
                         </p>
                         <p className="text-[12px] text-zinc-500">
-                          Preenche o Banco de Dados do Modo Hunter com comida e bebidas, uma cidade e um nicho por vez.
+                          {AVISO_MOTOR_OSM} Uma consulta por cidade puxa todas as lojas de comida e bebida de uma vez.
                         </p>
                       </div>
                       <button
@@ -5342,9 +5337,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             </a>
                           ) : null}
                           <span className="mt-2 inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-700">
-                            {hunterProdutoNichoById(concNichoChipId)?.label ||
-                              concNicho ||
-                              "Nicho"}
+                            {concNichoChipId === "todos"
+                              ? "Todos os Nichos"
+                              : hunterProdutoNichoById(concNichoChipId)?.label ||
+                                concNicho ||
+                                "Nicho"}
                           </span>
                             </div>
                           </div>

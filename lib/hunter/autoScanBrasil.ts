@@ -145,17 +145,17 @@ export function cidadesDoEscopoAutoScan(escopo: AutoScanEscopo): AutoScanCidade[
 export function montarFilaAutoScan(
   escopo: AutoScanEscopo,
   limite: AutoScanLimite | number,
+  nicho?: AutoScanNicho,
 ): AutoScanRodada[] {
   const fila: AutoScanRodada[] = [];
   const continuo = limite === "continuo";
   const teto = continuo
     ? Number.POSITIVE_INFINITY
     : Math.max(1, Math.floor(Number(limite)) || 1);
+  const nichoRodada = nicho || { label: "Todos os Nichos", query: "Todos os Nichos" };
   for (const local of cidadesDoEscopoAutoScan(escopo)) {
-    for (const nicho of AUTO_SCAN_NICHOS) {
-      fila.push({ ...local, ...nicho });
-      if (fila.length >= teto) return fila;
-    }
+    fila.push({ ...local, ...nichoRodada });
+    if (fila.length >= teto) return fila;
   }
   return fila;
 }
@@ -174,5 +174,5 @@ export function ehErroCreditoSerper(texto: string | null | undefined): boolean {
   );
 }
 
-export const AVISO_CREDITOS_SERPER =
-  "Os créditos da Serper acabaram. Troque ou recarregue a SERPER_API_KEY e retome o Auto-Scan.";
+export const AVISO_MOTOR_OSM =
+  "O motor do Hunter agora é OpenStreetMap 100% Gratuito & Ilimitado (Zero Créditos).";

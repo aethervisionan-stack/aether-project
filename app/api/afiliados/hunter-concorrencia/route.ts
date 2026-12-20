@@ -44,6 +44,7 @@ type Candidato = {
   endereco: string;
   cidade: string;
   semSite?: boolean;
+  nicho?: string;
 };
 
 function comPrazo<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
@@ -125,7 +126,7 @@ function respostaHunter(opts: {
     },
     diagnostico: opts.diagnostico,
     meta: opts.meta || {
-      serperAtiva: Boolean(String(process.env.SERPER_API_KEY || "").trim()),
+      serperAtiva: false,
       fonteUsada: opts.fonte,
       totalBruto: opts.totalBruto,
       erroExterno: null,
@@ -176,7 +177,6 @@ function unirCandidatos(
 ): Candidato[] {
   const saida: Candidato[] = [];
   const urls = new Set<string>();
-  const nomes = new Set<string>();
   const fila: Candidato[] = [
     ...mapa.map((loja) => ({
       nome: loja.nome,
@@ -186,6 +186,7 @@ function unirCandidatos(
       endereco: loja.endereco,
       cidade: loja.cidade,
       semSite: Boolean(loja.semSite),
+      nicho: loja.nicho,
     })),
     ...delivery.map((loja) => ({
       nome: loja.nome,
@@ -194,15 +195,19 @@ function unirCandidatos(
       telefone: "",
       endereco: "",
       cidade: loja.cidade,
+      nicho: loja.nicho,
     })),
   ];
   for (const item of fila) {
     const nome = nomeChave(item.nome);
     if (nome.length < 2) continue;
     const url = canonicalStoreUrl(item.url);
-    if (!url || !ehLojaConcorrente(url)) continue;
-    const semSite = false;
-    if (!aceitaPlataforma(url, item.plataforma, alvo)) continue;
+    const osmSemSite = /openstreetmap\.org/i.test(url);
+    const siteProprio = Boolean(url) && !ehLojaConcorrente(url);
+    if (!url) continue;
+    if (alvo && !ehLojaConcorrente(url)) continue;
+    const semSite = Boolean(item.semSite) || osmSemSite;
+    if (!aceitaPlataforma(url, item.plataforma, alvo) && !siteProprio && !osmSemSite) continue;
     const chave = semSite ? `sem:${nome}:${nomeChave(item.cidade)}` : url;
     const existente = saida.find(
       (atual) => nomeChave(atual.nome) === nome || (url && canonicalStoreUrl(atual.url) === url),
@@ -218,15 +223,16 @@ function unirCandidatos(
       }
       continue;
     }
-    if (urls.has(chave) || nomes.has(nome)) continue;
+    if (urls.has(chave)) continue;
     urls.add(chave);
-    nomes.add(nome);
-    const plataforma = semSite
-      ? "Sem site"
-      : plataformaDaUrlDelivery(url) || detectarPlataformaUrl(url) || item.plataforma;
+    const plataforma = osmSemSite
+      ? "OpenStreetMap / Google Maps (Sem Site Próprio)"
+      : semSite
+        ? "Sem site"
+        : plataformaDaUrlDelivery(url) || detectarPlataformaUrl(url) || item.plataforma;
     saida.push({
       ...item,
-      url: semSite ? "" : url,
+      url,
       plataforma,
       semSite,
     });
@@ -301,14 +307,12 @@ export async function POST(request: Request) {
               : paisMeta.code === "US"
                 ? "Miami"
                 : "São Paulo";
-    const cidadesVarredura = consultaNacional
-      ? [cidadeBusca, "Rio de Janeiro", "Curitiba", "Belo Horizonte", "Bauru", "Campinas"]
-      : [cidadeBusca];
+    const cidadesVarredura = [cidadeBusca];
     const inicio = Date.now();
     const prazoMs = 8500;
     let metaBusca: HunterBuscaMeta = {
-      serperAtiva: Boolean(String(process.env.SERPER_API_KEY || "").trim()),
-      fonteUsada: "serper",
+      serperAtiva: false,
+      fonteUsada: "overpass",
       totalBruto: 0,
       erroExterno: null,
     };
@@ -334,6 +338,7 @@ export async function POST(request: Request) {
       const detalhe = await buscarLojasConcorrentesDetalhe({
         cidade: cidadeAlvo,
         nicho: termo,
+        uf: String(body.estado || inferirEstado(cidadeAlvo) || ""),
         concorrente: alvo?.id || concorrenteId,
         rodada: indice,
       });
@@ -344,7 +349,7 @@ export async function POST(request: Request) {
         url: loja.url,
         plataforma: loja.plataforma,
         cidade: loja.cidade || cidadeAlvo,
-        nicho: termo,
+        nicho: loja.nicho || termo,
       }));
       const mapa = lojas.map((loja) => ({
         nome: loja.nome,
@@ -353,6 +358,8 @@ export async function POST(request: Request) {
         telefone: loja.telefone,
         endereco: loja.endereco,
         cidade: loja.cidade || cidadeAlvo,
+        semSite: Boolean(loja.semSite),
+        nicho: loja.nicho || termo,
       }));
       return {
         candidatos: unirCandidatos(delivery, mapa, alvo),
@@ -384,7 +391,7 @@ export async function POST(request: Request) {
       const restante = prazoMs - (Date.now() - inicio);
       const lote = await comPrazo(
         coletar(cidadeAlvo, nicho, indiceBusca, Math.min(12000, restante)),
-        Math.min(8000, Math.max(4000, restante)),
+        Math.min(9000, Math.max(4000, restante)),
         vazioColeta,
       );
       if (lote === vazioColeta && restante < 12000) estourouPrazo = true;
@@ -402,6 +409,7 @@ export async function POST(request: Request) {
     let candidatos = coleta.candidatos;
     let novas = await soNovas(candidatos);
     while (
+      metaBusca.fonteUsada !== "overpass" &&
       (incluirVistas ? candidatos.length : novas.length) < 24 &&
       indiceBusca < 1 &&
       Date.now() - inicio < prazoMs - 3500
@@ -428,7 +436,12 @@ export async function POST(request: Request) {
         temPlaces: coleta.temPlaces || extra.temPlaces,
       };
     }
-    if (!consultaNacional && candidatos.length < 5 && Date.now() - inicio < prazoMs - 4000) {
+    if (
+      metaBusca.fonteUsada !== "overpass" &&
+      !consultaNacional &&
+      candidatos.length < 5 &&
+      Date.now() - inicio < prazoMs - 4000
+    ) {
       const uf = String(body.estado || inferirEstado(cidadeBusca) || "")
         .trim()
         .toUpperCase();
@@ -504,9 +517,18 @@ export async function POST(request: Request) {
         digitos && !digitos.startsWith(paisMeta.ddi) && digitos.length <= 13
           ? `${paisMeta.ddi}${digitos}`
           : digitos;
-      const detectada = loja.semSite ? "Sem site" : detectarPlataformaUrl(loja.url);
-      const semSite = detectada === "Sem site";
-      const nomePlataforma = semSite ? "Sem site" : detectada || loja.plataforma;
+      const osmSemSite = /openstreetmap\.org/i.test(loja.url);
+      const detectada = osmSemSite
+        ? "OpenStreetMap / Google Maps (Sem Site Próprio)"
+        : loja.semSite
+          ? "Sem site"
+          : detectarPlataformaUrl(loja.url);
+      const semSite = osmSemSite || detectada === "Sem site";
+      const nomePlataforma = osmSemSite
+        ? "OpenStreetMap / Google Maps (Sem Site Próprio)"
+        : semSite
+          ? "Sem site"
+          : detectada || loja.plataforma;
       return {
         nome: loja.nome,
         cidade: loja.cidade,
@@ -514,10 +536,13 @@ export async function POST(request: Request) {
         pais: paisMeta.code,
         concorrenteNome: nomePlataforma,
         plataformaDetectada: nomePlataforma,
+        nicho: loja.nicho || nicho,
         semSite,
-        concorrenteUrl: semSite
-          ? ""
-          : normalizarUrlConcorrente(loja.url, loja.nome, loja.cidade, nomePlataforma),
+        concorrenteUrl: osmSemSite
+          ? loja.url
+          : semSite
+            ? ""
+            : normalizarUrlConcorrente(loja.url, loja.nome, loja.cidade, nomePlataforma),
         telefoneWhatsapp: telefone,
         economiaEstimadaMes: valorEconomiaHunter({
           concorrenteUrl: semSite ? "" : loja.url,
@@ -539,7 +564,11 @@ export async function POST(request: Request) {
     }));
 
     const comContato = oportunidades;
-    const oportunidadesValidadas = (await enriquecerOportunidadesHunter(comContato)).sort(
+    const oportunidadesValidadas = (
+      metaBusca.fonteUsada === "overpass"
+        ? comContato
+        : await enriquecerOportunidadesHunter(comContato)
+    ).sort(
       (a, b) => {
         const nichoScore = (item: OportunidadeConcorrencia) => {
           const blob = `${item.nome} ${item.plataformaDetectada || ""}`.toLowerCase();
@@ -582,7 +611,7 @@ export async function POST(request: Request) {
       gravarHunterDb();
     }
     return respostaHunter({
-      fonte: "web_search",
+      fonte: metaBusca.fonteUsada === "overpass" ? "overpass" : "web_search",
       lista: oportunidadesValidadas,
       totalBruto: oportunidades.length,
       filtradasHistorico: published.filtradasHistorico,

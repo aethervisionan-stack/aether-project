@@ -153,6 +153,7 @@ export type OportunidadeConcorrencia = {
   jaExibida?: boolean;
   semSite?: boolean;
   plataformaDetectada?: string;
+  nicho?: string;
   /** 55–96. Calculado pelos sinais do lead. */
   chanceMigracao?: number;
   siteExpirado?: boolean;
