@@ -102,7 +102,7 @@ function respostaHunter(opts: {
         ? "delivery"
         : "overpass";
   return NextResponse.json({
-    ok: true,
+    ok: !opts.saveError,
     source,
     debug_info: {
       fonte: opts.fonte,
@@ -603,6 +603,20 @@ export async function POST(request: Request) {
       console.error("[Modo Hunter Error]", "hunter_leads_db", salvoDb.saveError || salvoDb.warning);
     }
     const totalDb = await contarLeadsHunterDb();
+    if (salvoDb.saveError) {
+      return NextResponse.json({
+        ok: false,
+        saveError: salvoDb.saveError,
+        lojas: oportunidadesValidadas,
+        novasSalvas: 0,
+        totalBanco: totalDb.total,
+        oportunidades: oportunidadesValidadas,
+        results: oportunidadesValidadas,
+        leads: oportunidadesValidadas,
+        diagnostico: salvoDb.saveError,
+        error: salvoDb.saveError,
+      });
+    }
     const gravarHistorico = () => {
       void publicarLojasHunter({
         userId: user.id,

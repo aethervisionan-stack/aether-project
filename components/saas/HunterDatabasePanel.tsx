@@ -244,14 +244,20 @@ export function HunterDatabasePanel(props: {
               </p>
               <p className="mt-1 truncate text-[12px] font-medium text-zinc-600">{lead.url}</p>
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <a
-                  href={lead.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${btn} border border-zinc-300 bg-white text-zinc-950`}
-                >
-                  Abrir Loja Original
-                </a>
+                {/^https?:\/\//i.test(lead.url) ? (
+                  <a
+                    href={lead.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${btn} border border-zinc-300 bg-white text-zinc-950`}
+                  >
+                    Abrir Loja Original
+                  </a>
+                ) : (
+                  <span className={`${btn} border border-zinc-200 bg-zinc-50 text-zinc-500`}>
+                    Sem site próprio
+                  </span>
+                )}
                 <button
                   type="button"
                   disabled={Boolean(props.previewBusyUrl)}

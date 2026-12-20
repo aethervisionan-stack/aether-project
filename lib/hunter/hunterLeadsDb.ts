@@ -62,9 +62,52 @@ function clienteHunterDb(): SupabaseClient {
   return getSupabaseAdmin({ cache: "no-store" });
 }
 
+export function slugifyHunterDb(raw: string): string {
+  return String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+export function ehChaveOsmHunterDb(raw: string): boolean {
+  return /^osm:[a-z0-9-]+:[a-z0-9-]+$/i.test(String(raw || "").trim());
+}
+
+function urlGenericaHunterDb(raw: string): boolean {
+  const value = String(raw || "").trim();
+  if (!value) return true;
+  if (ehChaveOsmHunterDb(value)) return true;
+  return /openstreetmap\.org|google\.[^/\s]+\/maps|maps\.google|goo\.gl\/maps|maps\.app\.goo\.gl/i.test(
+    value,
+  );
+}
+
+export function chaveUnicaHunterDb(opts: {
+  url?: string;
+  nome?: string;
+  cidade?: string;
+  semSite?: boolean;
+}): string {
+  const bruto = String(opts.url || "").trim();
+  if (ehChaveOsmHunterDb(bruto)) return bruto.toLowerCase();
+  if (!opts.semSite && !urlGenericaHunterDb(bruto)) {
+    const propria = normalizarUrlHunterDb(bruto);
+    if (propria && !urlGenericaHunterDb(propria)) return propria;
+  }
+  const cidadeSlug = slugifyHunterDb(opts.cidade || "") || "cidade";
+  const nomeSlug = slugifyHunterDb(opts.nome || "") || "loja";
+  return `osm:${cidadeSlug}:${nomeSlug}`;
+}
+
 export function normalizarUrlHunterDb(raw: string): string {
   const value = String(raw || "").trim();
   if (!value) return "";
+  if (ehChaveOsmHunterDb(value) || value.toLowerCase().startsWith("osm:")) {
+    return value.toLowerCase();
+  }
   try {
     const url = new URL(value.startsWith("http") ? value : `https://${value}`);
     url.hash = "";
@@ -107,15 +150,25 @@ function avisoTabela(): string {
 function linhaDeOportunidade(
   item: OportunidadeConcorrencia,
   nicho: string,
-): Omit<HunterLeadSalvo, "id" | "created_at" | "abordada"> | null {
-  const url = normalizarUrlHunterDb(item.concorrenteUrl);
+): (Omit<HunterLeadSalvo, "id" | "created_at" | "abordada"> & { urlLegado?: string }) | null {
+  const nome = String(item.nome || "").trim().slice(0, 180);
+  if (nome.length < 2) return null;
+  const cidade = String(item.cidade || "").trim().slice(0, 80);
+  const url = chaveUnicaHunterDb({
+    url: item.concorrenteUrl,
+    nome,
+    cidade,
+    semSite: Boolean(item.semSite) || urlGenericaHunterDb(item.concorrenteUrl),
+  });
   if (!url) return null;
+  const urlLegado = normalizarUrlHunterDb(item.concorrenteUrl);
   const cidadeUf = String(item.cidadeUF || item.cidade || "");
   const ufMatch = cidadeUf.match(/\b([A-Z]{2})\b/);
   return {
     url,
-    nome: String(item.nome || "").trim().slice(0, 180),
-    cidade: String(item.cidade || "").trim().slice(0, 80),
+    urlLegado: urlLegado && urlLegado !== url ? urlLegado : undefined,
+    nome,
+    cidade,
     uf: (ufMatch?.[1] || inferirEstado(item.cidade) || "").toUpperCase(),
     nicho: String(item.nicho || nicho || "").trim().slice(0, 80),
     concorrente: nomeConcorrenteHunterDb(
@@ -128,25 +181,38 @@ function linhaDeOportunidade(
 }
 
 function deduplicarLinhasHunter(
-  rows: Array<Omit<HunterLeadSalvo, "id" | "created_at" | "abordada">>,
+  rows: Array<Omit<HunterLeadSalvo, "id" | "created_at" | "abordada"> & { urlLegado?: string }>,
 ) {
   const urls = new Set<string>();
-  const whatsapps = new Set<string>();
-  const nomes = new Set<string>();
   const saida: typeof rows = [];
   for (const row of rows) {
-    const url = row.url;
-    const whatsapp = row.whatsapp.replace(/\D/g, "");
-    const nomeCidade = `${row.nome.trim().toLowerCase()}|${row.cidade.trim().toLowerCase()}`;
-    if (!url || urls.has(url)) continue;
-    if (whatsapp.length >= 10 && whatsapps.has(whatsapp)) continue;
-    if (row.nome.trim().length >= 2 && nomes.has(nomeCidade)) continue;
-    urls.add(url);
-    if (whatsapp.length >= 10) whatsapps.add(whatsapp);
-    if (row.nome.trim().length >= 2) nomes.add(nomeCidade);
+    if (!row.url || urls.has(row.url)) continue;
+    urls.add(row.url);
     saida.push(row);
   }
   return saida;
+}
+
+function mensagemErroHunterDb(message: string): string {
+  return tabelaAusente(message) ? avisoTabela() : message;
+}
+
+async function urlsJaSalvasHunterDb(
+  supabase: SupabaseClient,
+  urls: string[],
+): Promise<{ urls: Set<string>; error?: string }> {
+  const existentes = new Set<string>();
+  const unicas = [...new Set(urls.filter(Boolean))];
+  for (let i = 0; i < unicas.length; i += 80) {
+    const lote = unicas.slice(i, i + 80);
+    const { data, error } = await supabase.from(TABELA).select("url").in("url", lote);
+    if (error) return { urls: existentes, error: error.message };
+    for (const row of data || []) {
+      const url = String((row as { url?: string }).url || "");
+      if (url) existentes.add(url);
+    }
+  }
+  return { urls: existentes };
 }
 
 export async function salvarLeadsHunterDb(opts: {
@@ -161,30 +227,29 @@ export async function salvarLeadsHunterDb(opts: {
   if (rows.length === 0) return { saved: 0 };
   try {
     const supabase = clienteHunterDb();
-    let saved = 0;
-    const lotes = [rows.slice(0, 250), rows.slice(250, 500)].filter((lote) => lote.length > 0);
-    for (const lote of lotes) {
-      const { data, error } = await supabase
-        .from(TABELA)
-        .upsert(lote, {
-          onConflict: "url",
-          ignoreDuplicates: true,
-        })
-        .select("id");
-      if (error) {
-        const saveError = tabelaAusente(error.message)
-          ? avisoTabela()
-          : error.message || "Não foi possível gravar o Banco de Dados do Modo Hunter agora.";
-        return { saved, warning: saveError, saveError };
-      }
-      saved += Array.isArray(data) ? data.length : 0;
+    const lookup = await urlsJaSalvasHunterDb(
+      supabase,
+      rows.flatMap((row) => [row.url, row.urlLegado || ""]),
+    );
+    if (lookup.error) {
+      const saveError = mensagemErroHunterDb(lookup.error);
+      return { saved: 0, warning: saveError, saveError };
     }
-    return { saved };
+    const ineditas = rows
+      .filter((row) => !lookup.urls.has(row.url) && !(row.urlLegado && lookup.urls.has(row.urlLegado)))
+      .map(({ urlLegado: _urlLegado, ...row }) => row);
+    if (ineditas.length === 0) return { saved: 0 };
+    const { error } = await supabase.from(TABELA).insert(ineditas);
+    if (error) {
+      const saveError = mensagemErroHunterDb(error.message);
+      return { saved: 0, warning: saveError, saveError };
+    }
+    return { saved: ineditas.length };
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
-    const saveError = tabelaAusente(message)
-      ? avisoTabela()
-      : message || "Não foi possível gravar o Banco de Dados do Modo Hunter agora.";
+    const saveError = mensagemErroHunterDb(
+      message || "Não foi possível gravar o Banco de Dados do Modo Hunter agora.",
+    );
     return { saved: 0, warning: saveError, saveError };
   }
 }
@@ -197,11 +262,11 @@ export async function contarLeadsHunterDb(): Promise<{
     const supabase = clienteHunterDb();
     const { count, error } = await supabase
       .from(TABELA)
-      .select("id", { count: "planned", head: true });
+      .select("id", { count: "exact", head: true });
     if (error) {
       return {
         total: 0,
-        warning: tabelaAusente(error.message) ? avisoTabela() : "Não foi possível ler o Banco de Dados do Modo Hunter.",
+        warning: mensagemErroHunterDb(error.message),
       };
     }
     return { total: count || 0 };
@@ -209,7 +274,7 @@ export async function contarLeadsHunterDb(): Promise<{
     const message = err instanceof Error ? err.message : "";
     return {
       total: 0,
-      warning: tabelaAusente(message) ? avisoTabela() : "Não foi possível ler o Banco de Dados do Modo Hunter.",
+      warning: mensagemErroHunterDb(message || "Não foi possível ler o Banco de Dados do Modo Hunter."),
     };
   }
 }
@@ -273,7 +338,9 @@ export async function marcarLeadHunterDb(
   url: string,
   abordada: boolean,
 ): Promise<{ ok: boolean; warning?: string }> {
-  const chave = normalizarUrlHunterDb(url);
+  const chave = ehChaveOsmHunterDb(url) || String(url || "").trim().toLowerCase().startsWith("osm:")
+    ? String(url || "").trim().toLowerCase()
+    : normalizarUrlHunterDb(url);
   if (!chave) return { ok: false, warning: "Informe a URL da loja." };
   try {
     const supabase = clienteHunterDb();

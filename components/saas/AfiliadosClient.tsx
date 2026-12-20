@@ -2299,7 +2299,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       }
       const incoming =
         data.oportunidades || data.results || data.leads || [];
-      if (!res.ok) {
+      if (!res.ok && !data.saveError) {
         throw new Error(
           data.error ||
             data.diagnostico ||
@@ -2382,26 +2382,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       );
       const paisLabel = concPaisMeta.label;
       setConcProgress(`Concluído · ${merged.length} loja(s) concorrentes`);
-      setNotice(
-        merged.length > 0
-          ? `${merged.length} loja(s) concorrentes em ${paisLabel}. O acervo do Banco de Dados do Modo Hunter foi atualizado.`
-          : "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.",
-      );
       if (data.saveError) {
-        setError(data.saveError);
-      }
-      if (typeof data.totalBanco === "number") {
-        setHunterDbTotal(
-          Math.max(data.totalBanco, hunterDbTotal + Number(data.novasSalvas || 0)),
-        );
+        setError(`Erro ao gravar no banco: ${data.saveError}`);
+        setNotice(null);
       } else {
-        void fetch("/api/hunter/banco?count=1")
-          .then((res) => res.json())
-          .then((banco: { totalSalvas?: number }) => {
-            setHunterDbTotal(Number(banco.totalSalvas || 0));
-          })
-          .catch(() => undefined);
+        setNotice(
+          merged.length > 0
+            ? `${merged.length} loja(s) concorrentes em ${paisLabel}. O acervo do Banco de Dados do Modo Hunter foi atualizado.`
+            : "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.",
+        );
       }
+      setHunterDbTotal((prev) =>
+        typeof data.totalBanco === "number"
+          ? data.totalBanco
+          : prev + Number(data.novasSalvas || 0),
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -2527,12 +2522,14 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               totalBancoCidade = data.totalBanco;
             }
             saveErrorCidade = String(data.saveError || "").trim();
-            const aviso = [data.error, data.diagnostico, data.meta?.erroExterno, saveErrorCidade]
+            const aviso = [data.error, data.diagnostico, data.meta?.erroExterno]
               .filter(Boolean)
               .join(" ");
             const lojasRodada =
               data.lojas || data.oportunidades || data.results || data.leads || [];
-            if (
+            if (saveErrorCidade) {
+              temporaria = false;
+            } else if (
               (!res.ok || (lojasRodada.length === 0 && Boolean(data.meta?.erroExterno))) &&
               falhaTemporariaOsm(res.status, aviso)
             ) {
@@ -2571,14 +2568,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           processadas += 1;
           salvarOffsetAutoScan(autoScanEscopo, i + 1);
           novas += novasCidade;
-          totalAtual = Math.max(totalBancoCidade ?? 0, totalAtual + novasCidade);
+          totalAtual = totalBancoCidade ?? totalAtual + novasCidade;
           setHunterDbTotal(totalAtual);
           setAutoScanPct(Math.round(((i + 1) / fila.length) * 100));
-          setAutoScanProgress(
-            saveErrorCidade
-              ? `Varrendo ${rodada.cidade}/${rodada.uf} · ${saveErrorCidade}`
-              : `Varrendo ${rodada.cidade}/${rodada.uf} · +${novasCidade.toLocaleString("pt-BR")} lojas novas salvas · Total no banco: ${totalAtual.toLocaleString("pt-BR")}`,
-          );
+          if (saveErrorCidade) {
+            const alerta = `Erro ao gravar no banco: ${saveErrorCidade}`;
+            setError(alerta);
+            setAutoScanProgress(alerta);
+          } else {
+            setAutoScanProgress(
+              `Varrendo ${rodada.cidade}/${rodada.uf} · +${novasCidade.toLocaleString("pt-BR")} lojas novas salvas · Total no banco: ${totalAtual.toLocaleString("pt-BR")}`,
+            );
+          }
           if ((i < fila.length - 1 || continuo) && !autoScanPararRef.current) {
             await esperarAutoScan(2200);
           }
@@ -4891,7 +4892,13 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             style={{ width: `${autoScanPct}%` }}
                           />
                         </div>
-                        <p className="text-[13px] text-zinc-700">
+                        <p
+                          className={
+                            autoScanProgress?.startsWith("Erro ao gravar no banco:")
+                              ? "rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700"
+                              : "text-[13px] text-zinc-700"
+                          }
+                        >
                           {autoScanProgress}
                         </p>
                         <div className="flex flex-wrap gap-2">
