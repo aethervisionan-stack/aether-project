@@ -148,7 +148,10 @@ import {
   HUNTER_PRODUTO_NICHOS,
   hunterProdutoNichoById,
   montarFilaAutoScan,
+  ehErroCreditoSerper,
+  AVISO_CREDITOS_SERPER,
   type AutoScanEscopo,
+  type AutoScanLimite,
 } from "@/lib/hunter/autoScanBrasil";
 import {
   PALETAS_ALTA_CONVERSAO,
@@ -788,7 +791,7 @@ export function AfiliadosClient() {
   const [concMode, setConcMode] = useState<HunterProspectMode>("hunter");
   const [hunterDbTotal, setHunterDbTotal] = useState(0);
   const [autoScanEscopo, setAutoScanEscopo] = useState<AutoScanEscopo>("interiores");
-  const [autoScanLimite, setAutoScanLimite] = useState<15 | 30 | 60>(15);
+  const [autoScanLimite, setAutoScanLimite] = useState<AutoScanLimite>(30);
   const [autoScanRunning, setAutoScanRunning] = useState(false);
   const [autoScanPaused, setAutoScanPaused] = useState(false);
   const [autoScanProgress, setAutoScanProgress] = useState<string | null>(null);
@@ -2428,6 +2431,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     if (autoScanRunning || concLoading) return;
     const fila = montarFilaAutoScan(autoScanEscopo, autoScanLimite);
     if (fila.length === 0) return;
+    const continuo = autoScanLimite === "continuo";
     autoScanPararRef.current = false;
     autoScanPausaRef.current = false;
     setAutoScanPaused(false);
@@ -2436,53 +2440,77 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setNotice(null);
     const inicioTotal = await lerTotalHunterDb();
     let novas = 0;
+    let ciclo = 1;
     try {
-      for (let i = 0; i < fila.length; i += 1) {
-        if (autoScanPararRef.current) break;
-        while (autoScanPausaRef.current && !autoScanPararRef.current) {
+      while (!autoScanPararRef.current) {
+        for (let i = 0; i < fila.length; i += 1) {
+          if (autoScanPararRef.current) break;
+          while (autoScanPausaRef.current && !autoScanPararRef.current) {
+            setAutoScanProgress(
+              `Pausado · ${fila[i].cidade}/${fila[i].uf} · ${fila[i].label} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
+            );
+            await esperarAutoScan(250);
+          }
+          if (autoScanPararRef.current) break;
+          const rodada = fila[i];
+          setAutoScanPct(Math.round((i / fila.length) * 100));
           setAutoScanProgress(
-            `Pausado · ${fila[i].cidade}/${fila[i].uf} · ${fila[i].label} (${i + 1}/${fila.length}) · +${novas} lojas novas salvas`,
+            `Varrendo ${rodada.cidade}/${rodada.uf} · ${rodada.label} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
           );
-          await esperarAutoScan(250);
-        }
-        if (autoScanPararRef.current) break;
-        const rodada = fila[i];
-        setAutoScanPct(Math.round((i / fila.length) * 100));
-        setAutoScanProgress(
-          `Varrendo ${rodada.cidade}/${rodada.uf} · ${rodada.label} (${i + 1}/${fila.length}) · +${novas} lojas novas salvas`,
-        );
-        const res = await fetch("/api/afiliados/hunter-concorrencia", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            pais: "BR",
-            cidade: rodada.cidade,
-            estado: rodada.uf,
-            nicho: rodada.query,
-            incluirVistas: true,
-            rodada: 0,
-          }),
-        });
-        const data = (await res.json().catch(() => ({}))) as {
-          error?: string;
-          diagnostico?: string;
-        };
-        if (!res.ok) {
-          throw new Error(
-            data.error ||
-              data.diagnostico ||
-              "O Auto-Scan parou porque a busca do Hunter falhou.",
+          const res = await fetch("/api/afiliados/hunter-concorrencia", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              pais: "BR",
+              cidade: rodada.cidade,
+              estado: rodada.uf,
+              nicho: rodada.query,
+              incluirVistas: true,
+              rodada: continuo ? ciclo - 1 : 0,
+            }),
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            error?: string;
+            diagnostico?: string;
+            meta?: { erroExterno?: string | null };
+          };
+          const avisoSerper = [
+            data.error,
+            data.diagnostico,
+            data.meta?.erroExterno,
+          ]
+            .filter(Boolean)
+            .join(" ");
+          if (
+            ehErroCreditoSerper(avisoSerper) ||
+            ((res.status === 400 || res.status === 403) &&
+              /serper|credit|quota/i.test(avisoSerper))
+          ) {
+            autoScanPausaRef.current = true;
+            setAutoScanPaused(true);
+            setError(AVISO_CREDITOS_SERPER);
+            i -= 1;
+            continue;
+          }
+          if (!res.ok) {
+            throw new Error(
+              data.error ||
+                data.diagnostico ||
+                "O Auto-Scan parou porque a busca do Hunter falhou.",
+            );
+          }
+          const totalAgora = await lerTotalHunterDb();
+          novas = Math.max(0, totalAgora - inicioTotal);
+          setAutoScanPct(Math.round(((i + 1) / fila.length) * 100));
+          setAutoScanProgress(
+            `Varrendo ${rodada.cidade}/${rodada.uf} · ${rodada.label} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
           );
+          if ((i < fila.length - 1 || continuo) && !autoScanPararRef.current) {
+            await esperarAutoScan(1500);
+          }
         }
-        const totalAgora = await lerTotalHunterDb();
-        novas = Math.max(0, totalAgora - inicioTotal);
-        setAutoScanPct(Math.round(((i + 1) / fila.length) * 100));
-        setAutoScanProgress(
-          `Varrendo ${rodada.cidade}/${rodada.uf} · ${rodada.label} (${i + 1}/${fila.length}) · +${novas} lojas novas salvas`,
-        );
-        if (i < fila.length - 1 && !autoScanPararRef.current) {
-          await esperarAutoScan(1500);
-        }
+        if (!continuo || autoScanPararRef.current) break;
+        ciclo += 1;
       }
       const totalFinal = await lerTotalHunterDb();
       novas = Math.max(0, totalFinal - inicioTotal);
@@ -4743,16 +4771,22 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         <select
                           value={autoScanLimite}
                           disabled={autoScanRunning}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const valor = e.target.value;
                             setAutoScanLimite(
-                              Number(e.target.value) as 15 | 30 | 60,
-                            )
-                          }
+                              valor === "continuo"
+                                ? "continuo"
+                                : (Number(valor) as 30 | 100 | 300),
+                            );
+                          }}
                           className={`mt-1 ${inputApple}`}
                         >
-                          <option value={15}>15 buscas (~150–250 lojas)</option>
-                          <option value={30}>30 buscas (~350–500 lojas)</option>
-                          <option value={60}>60 buscas (~700+ lojas)</option>
+                          <option value={30}>30 buscas</option>
+                          <option value={100}>100 buscas</option>
+                          <option value={300}>300 buscas</option>
+                          <option value="continuo">
+                            Modo Contínuo (Ilimitado até Pausar)
+                          </option>
                         </select>
                       </label>
                     </div>

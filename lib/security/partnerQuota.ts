@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
+import { assertAdminRequest } from "@/lib/saas/admin-auth";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 
-export const HUNTER_DAILY_LIMIT = 80;
+export const HUNTER_DAILY_LIMIT = 500;
 const META_KEY = "hunter_quota_myn";
 
 type QuotaState = { day: string; count: number };
+type QuotaOpts = { unlimited?: boolean };
 
 const memory = new Map<string, QuotaState>();
 
@@ -23,6 +25,30 @@ function readState(raw: unknown, day: string): QuotaState {
   const count = Math.max(0, Math.floor(Number(row.count) || 0));
   if (storedDay !== day) return { day, count: 0 };
   return { day, count };
+}
+
+function adminEmails(): string[] {
+  return `${process.env.ADMIN_EMAILS || ""} ${process.env.HUNTER_ADMIN_EMAILS || ""}`
+    .split(/[,;\s]+/)
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function hunterUnlimitedEnvAtivo(): boolean {
+  return String(process.env.HUNTER_UNLIMITED ?? "").trim().toLowerCase() !== "false";
+}
+
+export async function hunterBuscaIlimitada(
+  request: Request,
+  email?: string | null,
+  adminJaConfirmado = false,
+): Promise<boolean> {
+  if (hunterUnlimitedEnvAtivo()) return true;
+  if (adminJaConfirmado) return true;
+  const listed = adminEmails();
+  if (email && listed.includes(email.trim().toLowerCase())) return true;
+  const admin = await assertAdminRequest(request);
+  return admin.ok;
 }
 
 export function resetHunterQuotaForTests() {
@@ -61,7 +87,10 @@ async function writePersisted(userId: string, state: QuotaState) {
   }
 }
 
-export async function consumeHunterSearchQuota(userId: string): Promise<{
+export async function consumeHunterSearchQuota(
+  userId: string,
+  opts?: QuotaOpts,
+): Promise<{
   ok: boolean;
   remaining: number;
   used: number;
@@ -69,6 +98,15 @@ export async function consumeHunterSearchQuota(userId: string): Promise<{
 }> {
   const id = String(userId || "").trim();
   const day = todayKey();
+  const unlimited = Boolean(opts?.unlimited) || hunterUnlimitedEnvAtivo();
+  if (unlimited) {
+    return {
+      ok: true,
+      remaining: Number.POSITIVE_INFINITY,
+      used: 0,
+      limit: Number.POSITIVE_INFINITY,
+    };
+  }
   if (!id) {
     return { ok: false, remaining: 0, used: HUNTER_DAILY_LIMIT, limit: HUNTER_DAILY_LIMIT };
   }
@@ -94,8 +132,9 @@ export async function consumeHunterSearchQuota(userId: string): Promise<{
 
 export async function enforceHunterDailyQuota(
   userId: string,
+  opts?: QuotaOpts,
 ): Promise<NextResponse | null> {
-  const quota = await consumeHunterSearchQuota(userId);
+  const quota = await consumeHunterSearchQuota(userId, opts);
   if (quota.ok) return null;
   return NextResponse.json(
     {

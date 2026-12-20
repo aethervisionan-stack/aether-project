@@ -527,8 +527,12 @@ async function buscarSerper(
     if (!res.ok) {
       const corpo = text.replace(/\s+/g, " ").trim().slice(0, 300);
       console.error("[Modo Hunter Error]", "serper", res.status, corpo || "(sem corpo)");
-      const motivo =
-        res.status === 401 || res.status === 403
+      const creditoEsgotado =
+        (res.status === 400 || res.status === 402 || res.status === 403) &&
+        /credit|quota|not enough|insufficient|payment required|esgotad/i.test(corpo);
+      const motivo = creditoEsgotado
+        ? "Os créditos da Serper acabaram. Troque ou recarregue a SERPER_API_KEY."
+        : res.status === 401 || res.status === 403
           ? "A Serper recusou a SERPER_API_KEY. Confira a chave no ambiente da Vercel."
           : `A Serper respondeu HTTP ${res.status}${corpo ? `: ${corpo}` : "."}`;
       return { hits: [], erro: motivo };
@@ -1240,7 +1244,12 @@ export async function buscarLojasConcorrentesDetalhe(opts: {
       serperAtiva,
       fonteUsada: lojas.length ? fonteUsada : serperAtiva ? "serper" : fonteUsada,
       totalBruto: unicas.length,
-      erroExterno: lojas.length ? null : erroExterno,
+      erroExterno:
+        erroExterno && /cr[eé]ditos da Serper acabaram/i.test(erroExterno)
+          ? erroExterno
+          : lojas.length
+            ? null
+            : erroExterno,
     },
   };
 }

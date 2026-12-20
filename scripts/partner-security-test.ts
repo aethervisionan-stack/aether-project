@@ -102,6 +102,8 @@ async function main() {
   );
 
   resetHunterQuotaForTests();
+  const unlimitedAntes = process.env.HUNTER_UNLIMITED;
+  process.env.HUNTER_UNLIMITED = "false";
   const quotaUser = `quota-${randomUUID()}`;
   let lastOk = true;
   for (let i = 0; i < HUNTER_DAILY_LIMIT; i++) {
@@ -110,10 +112,18 @@ async function main() {
   }
   const overflow = await consumeHunterSearchQuota(quotaUser);
   record(
-    "Hunter limita 80 buscas/dia por parceiro",
+    "Hunter limita 500 buscas/dia por parceiro",
     lastOk && !overflow.ok && overflow.used === HUNTER_DAILY_LIMIT,
-    `81ª busca ok=${overflow.ok} usadas=${overflow.used}`,
+    `501ª busca ok=${overflow.ok} usadas=${overflow.used}`,
   );
+  const adminPass = await consumeHunterSearchQuota(quotaUser, { unlimited: true });
+  record(
+    "Admin/dono ignora o limite diário do Hunter",
+    adminPass.ok && adminPass.limit === Number.POSITIVE_INFINITY,
+    `admin ok=${adminPass.ok} limite=${adminPass.limit}`,
+  );
+  if (unlimitedAntes === undefined) delete process.env.HUNTER_UNLIMITED;
+  else process.env.HUNTER_UNLIMITED = unlimitedAntes;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;

@@ -16,10 +16,11 @@ export async function POST(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
-    const { enforceHunterDailyQuota } = await import(
+    const { enforceHunterDailyQuota, hunterBuscaIlimitada } = await import(
       "@/lib/security/partnerQuota"
     );
-    const quotaBlocked = await enforceHunterDailyQuota(user.id);
+    const unlimited = await hunterBuscaIlimitada(request, user.email);
+    const quotaBlocked = await enforceHunterDailyQuota(user.id, { unlimited });
     if (quotaBlocked) return quotaBlocked;
 
     const body = (await request.json().catch(() => ({}))) as {

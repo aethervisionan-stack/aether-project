@@ -30,7 +30,7 @@ export const runtime = "nodejs";
 export const maxDuration = 10;
 
 function adminEmails(): string[] {
-  return String(process.env.HUNTER_ADMIN_EMAILS || "")
+  return `${process.env.ADMIN_EMAILS || ""} ${process.env.HUNTER_ADMIN_EMAILS || ""}`
     .split(/[,;\s]+/)
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
@@ -250,10 +250,12 @@ export async function POST(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
-    const { enforceHunterDailyQuota } = await import(
+    const admin = await isHunterAdmin(request, user.email);
+    const { enforceHunterDailyQuota, hunterBuscaIlimitada } = await import(
       "@/lib/security/partnerQuota"
     );
-    const quotaBlocked = await enforceHunterDailyQuota(user.id);
+    const unlimited = await hunterBuscaIlimitada(request, user.email, admin);
+    const quotaBlocked = await enforceHunterDailyQuota(user.id, { unlimited });
     if (quotaBlocked) return quotaBlocked;
 
     const body = (await request.json().catch(() => ({}))) as {
@@ -284,7 +286,6 @@ export async function POST(request: Request) {
       Math.max(0, Number(body.offset) || 0) ||
       Math.max(0, (Number(body.page) || 0) * 50);
 
-    const admin = await isHunterAdmin(request, user.email);
     const cidadeInformada = String(body.cidade || "").trim();
     const consultaNacional =
       !cidadeInformada || ehConsultaBrasil(cidadeInformada, paisMeta.code);
