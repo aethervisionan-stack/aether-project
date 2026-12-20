@@ -36,7 +36,7 @@ const PLATAFORMAS: PlataformaAlvo[] = [
   { id: "anota", nome: "Anota AI", sites: ["pedido.anota.ai", "anota.ai"] },
   { id: "goomer", nome: "Goomer", sites: ["goomer.app"] },
   { id: "cardapioweb", nome: "Cardápio Web", sites: ["cardapioweb.com", "app.cardapioweb.com"] },
-  { id: "menudino", nome: "Menudino", sites: ["menudino.com"] },
+  { id: "menudino", nome: "MenuDino", sites: ["menudino.com"] },
   { id: "olaclick", nome: "OlaClick", sites: ["ola.click", "olaclick.com", "olaclick.app"] },
   { id: "pedirto", nome: "Pedir.to", sites: ["pedir.to"] },
   { id: "yooga", nome: "Yooga", sites: ["yooga.com.br"] },
@@ -112,14 +112,17 @@ export function consultasConcorrentes(
 ): string[] {
   const local = cidade.trim();
   const tema = palavrasDoNicho(nicho);
-  const queries: string[] = [];
+  const primeiras: string[] = [];
+  const resto: string[] = [];
   for (const plataforma of plataformasDoFiltro(concorrente)) {
-    for (const site of plataforma.sites) {
-      queries.push(`site:${site} ${local} ${tema}`.trim());
-      queries.push(`site:${site} "${local}"`.trim());
-    }
+    plataforma.sites.forEach((site, indice) => {
+      const comNicho = `site:${site} ${local} ${tema}`.trim();
+      const soCidade = `site:${site} "${local}"`.trim();
+      if (indice === 0) primeiras.push(comNicho, soCidade);
+      else resto.push(comNicho, soCidade);
+    });
   }
-  return [...new Set(queries)];
+  return [...new Set([...primeiras, ...resto])];
 }
 
 function hostDe(url: string): string {
@@ -155,9 +158,9 @@ export function plataformaDaUrlConcorrente(url: string): string | null {
     return null;
   }
   if (host.endsWith(".menudino.com") && !/^(www|files|app)\./.test(host) && host !== "menudino.com") {
-    return "Menudino";
+    return "MenuDino";
   }
-  if (host === "app.menudino.com" && pathDe(url)[0]) return "Menudino";
+  if (host === "app.menudino.com" && pathDe(url)[0]) return "MenuDino";
   if (host.endsWith(".ola.click") && host !== "ola.click" && host !== "pedido.ola.click") {
     return "OlaClick";
   }
@@ -396,7 +399,7 @@ async function buscarSerper(q: string): Promise<HitBusca[]> {
     {
       method: "POST",
       headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ q, gl: "br", hl: "pt-br", num: 10 }),
+      body: JSON.stringify({ q, gl: "br", hl: "pt-br", num: 20 }),
     },
     8000,
   );
@@ -645,7 +648,7 @@ async function buscarMenuDinoCidade(
           nome: limparNomeLojaConcorrente(String(item.name || "").trim(), cidade) ||
             nomeDoSlug(String(item.url)),
           url: normalizarUrlLoja(String(item.url)),
-          plataforma: "Menudino",
+          plataforma: "MenuDino",
           telefone: "",
           endereco: "",
           cidade,
@@ -862,7 +865,7 @@ async function enriquecerLoja(
   nome = limparNomeLojaConcorrente(nome, cidadeBusca) || nomeDoSlug(loja.url);
   if (nome.length < 2) return null;
 
-  const veioDoDiretorio = plataforma === "Menudino" && cidadeBate(loja.cidade, cidadeBusca);
+  const veioDoDiretorio = plataforma === "MenuDino" && cidadeBate(loja.cidade, cidadeBusca);
   const paginaCidade = `${nome} ${endereco} ${cidade === cidadeBusca ? "" : cidade} ${html.slice(0, 8000)}`;
   if (html) {
     if (!veioDoDiretorio && !cidadeBate(paginaCidade, cidadeBusca)) return null;
@@ -964,16 +967,19 @@ export async function buscarLojasConcorrentes(opts: {
   const querOlaClick = plataformas.some((item) => item.id === "olaclick");
 
   const queries = consultasConcorrentes(cidade, nicho, filtro);
+  const temSerper = Boolean(envKey("SERPER_API_KEY"));
+  const passo = temSerper ? 8 : 4;
+  const tamanho = temSerper ? Math.max(16, plataformas.length * 2) : 6;
   const fatia = queries.slice(
-    Math.max(0, (opts.rodada || 0) * 4),
-    Math.max(0, (opts.rodada || 0) * 4) + 6,
+    Math.max(0, (opts.rodada || 0) * passo),
+    Math.max(0, (opts.rodada || 0) * passo) + tamanho,
   );
-  const consultas = fatia.length ? fatia : queries.slice(0, 6);
+  const consultas = fatia.length ? fatia : queries.slice(0, tamanho);
 
   const buscaComPrazo = Promise.race([
     Promise.all(consultas.map((q) => buscarConsulta(q))),
     new Promise<HitBusca[][]>((resolve) => {
-      setTimeout(() => resolve([]), 8000);
+      setTimeout(() => resolve([]), temSerper ? 16000 : 8000);
     }),
   ]);
 
@@ -1011,7 +1017,7 @@ export async function buscarLojasConcorrentes(opts: {
 
   const prioridade = [...unicas].sort((a, b) => {
     const peso = (loja: LojaConcorrente) =>
-      (loja.plataforma === "Menudino" ? 3 : 0) +
+      (loja.plataforma === "MenuDino" ? 3 : 0) +
       (nichoCombina(loja, nicho) ? 2 : 0) +
       (loja.telefone ? 1 : 0);
     return peso(b) - peso(a);

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { assertAdminRequest } from "@/lib/saas/admin-auth";
 import { loadAffiliateGeminiKey } from "@/lib/saas/gemini-affiliate-key";
 import { plataformaDaUrlDelivery, type LojaDelivery } from "@/lib/saas/delivery-hunter";
@@ -19,7 +19,9 @@ import {
 } from "@/lib/hunter/competitorSearch";
 import { enriquecerOportunidadesHunter } from "@/lib/hunter/validarLeads";
 import { enriquecerContatosHunter } from "@/lib/hunter/enriquecerContatos";
-import { ehConsultaBrasil } from "@/lib/saas/estado-loja";
+import { ehConsultaBrasil, foldLocal, inferirEstado } from "@/lib/saas/estado-loja";
+import { CIDADES_BRASIL } from "@/lib/saas/cidades-brasil";
+import { salvarLeadsHunterDb } from "@/lib/hunter/hunterLeadsDb";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
 import { publicarLojasHunter, urlsNoHistorico } from "@/lib/saas/lojas-globais";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
@@ -301,7 +303,7 @@ export async function POST(request: Request) {
       concorrenteId === "menudino_olaclick"
         ? {
             id: "menudino_olaclick",
-            nome: "Menudino",
+            nome: "MenuDino",
             hosts: ["menudino.com", "olaclick.app", "olaclick.com", "ola.click"] as const,
           }
         : CONCORRENTES.find((item) => item.id === concorrenteId);
@@ -409,6 +411,26 @@ export async function POST(request: Request) {
         temMapa: coleta.temMapa || extra.temMapa,
         temPlaces: coleta.temPlaces || extra.temPlaces,
       };
+    }
+    if (!consultaNacional && candidatos.length < 12 && Date.now() - inicio < prazoMs - 14000) {
+      const uf = String(body.estado || inferirEstado(cidadeBusca) || "")
+        .trim()
+        .toUpperCase();
+      const extras = CIDADES_BRASIL.filter(
+        (item) => item.uf === uf && foldLocal(item.nome) !== foldLocal(cidadeBusca),
+      ).slice(0, 3);
+      for (const extraCidade of extras) {
+        if (candidatos.length >= 12 || Date.now() - inicio > prazoMs - 12000) break;
+        const extra = await comPrazo(
+          coletar(extraCidade.nome, nicho, indiceBusca, 8000),
+          14000,
+          vazioColeta,
+        );
+        if (extra === vazioColeta) continue;
+        candidatos = unirCandidatos([], [...candidatos, ...extra.candidatos], alvo);
+        avancou = true;
+      }
+      novas = await soNovas(candidatos);
     }
     const filtrados = incluirVistas ? candidatos : novas;
     if (filtrados.length === 0) {
@@ -526,6 +548,22 @@ export async function POST(request: Request) {
     });
     if (published.warning) {
       console.error("[Modo Hunter Error]", "historico", published.warning);
+    }
+    const leadsParaSalvar = oportunidadesValidadas.slice();
+    const gravarHunterDb = () => {
+      void salvarLeadsHunterDb({
+        nicho,
+        items: leadsParaSalvar,
+      }).then((salvoDb) => {
+        if (salvoDb.warning) {
+          console.error("[Modo Hunter Error]", "hunter_leads_db", salvoDb.warning);
+        }
+      });
+    };
+    try {
+      after(gravarHunterDb);
+    } catch {
+      gravarHunterDb();
     }
     return respostaHunter({
       fonte: "web_search",

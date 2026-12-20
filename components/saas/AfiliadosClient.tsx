@@ -47,11 +47,13 @@ import { CopysCampeasPanel } from "@/components/saas/CopysCampeasPanel";
 import { KitCriativosParceiros } from "@/components/saas/KitCriativosParceiros";
 import { ImportarCardapioButton } from "@/components/saas/ImportarCardapioButton";
 import {
-  HunterKeySettings,
   HunterModeSwitch,
-  RadarGlobalPanel,
   type HunterProspectMode,
 } from "@/components/saas/HunterProspectingPanels";
+import {
+  HunterDatabasePanel,
+  type HunterLeadSalvo,
+} from "@/components/saas/HunterDatabasePanel";
 import type { PaginacaoNacionalDados } from "@/components/saas/PaginacaoNacional";
 import { foldLocal, UFS_FILTRO } from "@/lib/saas/estado-loja";
 import {
@@ -783,7 +785,7 @@ export function AfiliadosClient() {
   const [concOrdenarMigracao, setConcOrdenarMigracao] = useState(false);
   const [concDiagnostico, setConcDiagnostico] = useState<string | null>(null);
   const [concMode, setConcMode] = useState<HunterProspectMode>("hunter");
-  const [concKeyGate, setConcKeyGate] = useState(false);
+  const [hunterDbTotal, setHunterDbTotal] = useState(0);
   const [concLoading, setConcLoading] = useState(false);
   const [concCloneKey, setConcCloneKey] = useState<string | null>(null);
   const [concSource, setConcSource] = useState<string | null>(null);
@@ -1127,11 +1129,24 @@ export function AfiliadosClient() {
   }, []);
 
   useEffect(() => {
+    let mounted = true;
+    void fetch("/api/hunter/banco?count=1")
+      .then((res) => res.json())
+      .then((data: { totalSalvas?: number }) => {
+        if (mounted) setHunterDbTotal(Number(data.totalSalvas || 0));
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("creditos_ok") === "1") setDashTab("kit");
     if (params.get("aba") === "chave-gemini") {
       setDashTab("concorrencia");
-      setConcMode("config");
+      setConcMode("hunter");
     }
   }, []);
 
@@ -2343,12 +2358,22 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           : null,
       );
       const paisLabel = concPaisMeta.label;
-      setConcProgress(`Concluído · ${merged.length} loja(s) no mapa aberto`);
+      setConcProgress(`Concluído · ${merged.length} loja(s) concorrentes`);
       setNotice(
         merged.length > 0
-          ? `Mapa aberto · ${merged.length} loja(s) reais em ${paisLabel}.`
+          ? `${merged.length} loja(s) concorrentes em ${paisLabel}. O acervo do Banco de Dados do Modo Hunter foi atualizado.`
           : "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.",
       );
+      const atualizarTotalHunterDb = () => {
+        void fetch("/api/hunter/banco?count=1")
+          .then((res) => res.json())
+          .then((data: { totalSalvas?: number }) => {
+            setHunterDbTotal(Number(data.totalSalvas || 0));
+          })
+          .catch(() => undefined);
+      };
+      atualizarTotalHunterDb();
+      window.setTimeout(atualizarTotalHunterDb, 1600);
     } catch (err) {
       setError(
         err instanceof Error
@@ -4276,15 +4301,47 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Hunter na Concorrência */}
             {dashTab === "concorrencia" ? (
               <section className="space-y-4">
-                <HunterModeSwitch mode={concMode} onChange={setConcMode} />
-                {concMode === "radar" ? (
-                  <RadarGlobalPanel
-                    nicho={concNicho}
-                    onGoHunter={() => setConcMode("hunter")}
+                <HunterModeSwitch
+                  mode={concMode}
+                  totalSalvas={hunterDbTotal}
+                  onChange={setConcMode}
+                />
+                {concMode === "banco" ? (
+                  <HunterDatabasePanel
+                    onTotal={setHunterDbTotal}
+                    previewBusyUrl={
+                      concCloneKey?.startsWith("db:")
+                        ? concCloneKey.slice(3)
+                        : concCloneKey
+                    }
+                    copiedUrl={
+                      copiedKey?.startsWith("hunter-db-")
+                        ? copiedKey.replace("hunter-db-", "")
+                        : null
+                    }
+                    onPreview={(lead: HunterLeadSalvo) => {
+                      void criarSiteModeloOpp(
+                        {
+                          nome: lead.nome,
+                          cidade: lead.cidade,
+                          telefoneWhatsapp: lead.whatsapp,
+                          nicho: lead.nicho || concNicho,
+                          concorrenteUrl: lead.url,
+                        },
+                        `db:${lead.url}`,
+                      );
+                    }}
+                    onCopy={(lead: HunterLeadSalvo) => {
+                      void copyText(
+                        `hunter-db-${lead.url}`,
+                        mensagemHunterCard(
+                          lead.nome,
+                          lead.cidade || concCidade,
+                          hunterPreviewByKey[`db:${lead.url}`] || lead.url,
+                        ),
+                      );
+                    }}
                   />
-                ) : null}
-                {concMode === "config" ? (
-                  <HunterKeySettings destaque={concKeyGate} />
                 ) : null}
                 {concMode === "hunter" ? (
                 <>
@@ -4481,7 +4538,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         <option value="anota">Anota AI</option>
                         <option value="goomer">Goomer</option>
                         <option value="cardapioweb">Cardápio Web</option>
-                        <option value="menudino_olaclick">Menudino / OlaClick</option>
+                        <option value="menudino_olaclick">MenuDino / OlaClick</option>
                         <option value="ifood">iFood</option>
                       </select>
                     </label>

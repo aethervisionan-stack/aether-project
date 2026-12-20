@@ -20,7 +20,7 @@ import { ehConsultaBrasil, UFS_FILTRO } from "@/lib/saas/estado-loja";
 import { normalizarUrlConcorrente } from "@/lib/saas/hunter-concorrencia";
 import { parseNichoPreviaId } from "@/lib/saas/previas";
 
-export type HunterProspectMode = "radar" | "hunter" | "config";
+export type HunterProspectMode = "hunter" | "banco";
 
 type LojaGlobalCard = {
   id: string;
@@ -37,12 +37,15 @@ const btn =
 
 export function HunterModeSwitch(props: {
   mode: HunterProspectMode;
+  totalSalvas?: number;
   onChange: (mode: HunterProspectMode) => void;
 }) {
   const items: { id: HunterProspectMode; label: string }[] = [
-    { id: "radar", label: "Radar Global" },
-    { id: "hunter", label: "Modo Hunter" },
-    { id: "config", label: "Configurações de IA" },
+    { id: "hunter", label: "Buscar Novos Leads (Ao Vivo)" },
+    {
+      id: "banco",
+      label: `Banco de Dados do Modo Hunter (${(props.totalSalvas || 0).toLocaleString("pt-BR")})`,
+    },
   ];
   return (
     <div className="flex flex-col gap-2 sm:flex-row">
@@ -57,15 +60,6 @@ export function HunterModeSwitch(props: {
               : "border border-zinc-300 bg-white text-zinc-950"
           }`}
         >
-          {item.id === "radar" ? (
-            <Radar className="size-4" strokeWidth={1.5} aria-hidden />
-          ) : null}
-          {item.id === "hunter" ? (
-            <KeyRound className="size-4" strokeWidth={1.5} aria-hidden />
-          ) : null}
-          {item.id === "config" ? (
-            <Settings className="size-4" strokeWidth={1.5} aria-hidden />
-          ) : null}
           {item.label}
         </button>
       ))}

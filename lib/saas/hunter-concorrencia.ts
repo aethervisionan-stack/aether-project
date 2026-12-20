@@ -213,7 +213,7 @@ export function detectarPlataformaUrl(url: string): string {
   if (host.includes("cardapioweb")) return "Cardápio Web";
   if (host.includes("ifood.com")) return "iFood";
   if (host.includes("99food") || host.includes("99app.com")) return "99Food";
-  if (host.includes("menudino")) return "Menudino";
+  if (host.includes("menudino")) return "MenuDino";
   if (host.includes("olaclick") || host.includes("ola.click")) return "OlaClick";
   if (host.includes("yooga")) return "Yooga";
   if (host.includes("pedir.to")) return "Pedir.to";
