@@ -115,6 +115,12 @@ async function main() {
       if (/\sOR\s/i.test(String(payload.q || ""))) {
         return jsonResponse({ message: "query com OR não suportada neste teste", organic: [] }, 400);
       }
+      if (/\bsite:/i.test(String(payload.q || ""))) {
+        return jsonResponse(
+          { message: "Query pattern not allowed for free accounts." },
+          400,
+        );
+      }
       return jsonResponse({ organic: SERPER_HITS });
     }
 

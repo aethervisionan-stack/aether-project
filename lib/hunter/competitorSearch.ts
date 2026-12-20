@@ -1,6 +1,6 @@
 /**
  * Busca direcionada a lojas ativas nos cardápios dos concorrentes.
- * Consultas site: por plataforma, chaves pagas quando existirem e
+ * Consultas por domínio da plataforma, chaves pagas quando existirem e
  * fallback público (DuckDuckGo, Bing, Google, diretório MenuDino).
  */
 
@@ -125,15 +125,15 @@ export function consultasConcorrentes(
   const local = cidade.trim();
   const tema = palavrasDoNicho(nicho);
   return [
-    `site:pedido.anota.ai ${local} ${tema}`.trim(),
-    `site:goomer.app ${local} ${tema}`.trim(),
-    `site:cardapioweb.com ${local} ${tema}`.trim(),
-    `site:menudino.com ${local} ${tema}`.trim(),
+    `"pedido.anota.ai" ${local} ${tema}`.trim(),
+    `"goomer.app" ${local} ${tema}`.trim(),
+    `"cardapioweb.com" ${local} ${tema}`.trim(),
+    `"menudino.com" ${local} ${tema}`.trim(),
   ];
 }
 
 export function consultaAmplaConcorrentes(cidade: string): string {
-  return `site:pedido.anota.ai ${cidade.trim()} delivery`;
+  return `"pedido.anota.ai" ${cidade.trim()} delivery`;
 }
 
 function hostDe(url: string): string {
