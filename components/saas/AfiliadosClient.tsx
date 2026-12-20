@@ -148,6 +148,8 @@ import {
   HUNTER_PRODUTO_NICHOS,
   hunterProdutoNichoById,
   montarFilaAutoScan,
+  lerOffsetAutoScan,
+  salvarOffsetAutoScan,
   AVISO_MOTOR_OSM,
   type AutoScanEscopo,
   type AutoScanLimite,
@@ -789,7 +791,7 @@ export function AfiliadosClient() {
   const [concDiagnostico, setConcDiagnostico] = useState<string | null>(null);
   const [concMode, setConcMode] = useState<HunterProspectMode>("hunter");
   const [hunterDbTotal, setHunterDbTotal] = useState(0);
-  const [autoScanEscopo, setAutoScanEscopo] = useState<AutoScanEscopo>("interiores");
+  const [autoScanEscopo, setAutoScanEscopo] = useState<AutoScanEscopo>("completo");
   const [autoScanLimite, setAutoScanLimite] = useState<AutoScanLimite>(30);
   const [autoScanRunning, setAutoScanRunning] = useState(false);
   const [autoScanPaused, setAutoScanPaused] = useState(false);
@@ -2438,6 +2440,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     const fila = montarFilaAutoScan(autoScanEscopo, autoScanLimite, nichoAuto);
     if (fila.length === 0) return;
     const continuo = autoScanLimite === "continuo";
+    const limiteSessao = continuo
+      ? Number.POSITIVE_INFINITY
+      : Math.max(1, Math.floor(Number(autoScanLimite) || 1));
+    let inicioOffset = lerOffsetAutoScan(autoScanEscopo, fila.length);
     autoScanPararRef.current = false;
     autoScanPausaRef.current = false;
     setAutoScanPaused(false);
@@ -2448,6 +2454,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     let novas = 0;
     let ciclo = 1;
     let falhasConsecutivas = 0;
+    let processadas = 0;
+    const textoProgresso = (indice: number, cidade: string, uf: string) =>
+      `Varrendo OpenStreetMap · ${cidade}/${uf} (${indice + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas.toLocaleString("pt-BR")} lojas no banco`;
     const falhaTemporariaOsm = (status: number, texto: string) => {
       const blob = texto.toLowerCase();
       return (
@@ -2461,20 +2470,20 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     };
     try {
       while (!autoScanPararRef.current) {
-        for (let i = 0; i < fila.length; i += 1) {
+        for (let i = inicioOffset; i < fila.length; i += 1) {
           if (autoScanPararRef.current) break;
+          if (processadas >= limiteSessao) break;
           while (autoScanPausaRef.current && !autoScanPararRef.current) {
             setAutoScanProgress(
-              `Pausado · OpenStreetMap (100% Grátis) · ${fila[i].cidade}/${fila[i].uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
+              `Pausado · OpenStreetMap · ${fila[i].cidade}/${fila[i].uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas.toLocaleString("pt-BR")} lojas no banco`,
             );
             await esperarAutoScan(250);
           }
           if (autoScanPararRef.current) break;
           const rodada = fila[i];
+          salvarOffsetAutoScan(autoScanEscopo, i);
           setAutoScanPct(Math.round((i / fila.length) * 100));
-          setAutoScanProgress(
-            `Varrendo OpenStreetMap (100% Grátis) · ${rodada.cidade}/${rodada.uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
-          );
+          setAutoScanProgress(textoProgresso(i, rodada.cidade, rodada.uf));
           let temporaria = false;
           try {
             const res = await fetch("/api/afiliados/hunter-concorrencia", {
@@ -2532,25 +2541,33 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 "O Auto-Scan parou após 5 falhas consecutivas do OpenStreetMap. Tente de novo em instantes.",
               );
             }
+            salvarOffsetAutoScan(autoScanEscopo, i + 1);
+            processadas += 1;
             await esperarAutoScan(3000);
             continue;
           }
           falhasConsecutivas = 0;
+          processadas += 1;
+          salvarOffsetAutoScan(autoScanEscopo, i + 1);
           const totalAgora = await lerTotalHunterDb();
           novas = Math.max(0, totalAgora - inicioTotal);
           setAutoScanPct(Math.round(((i + 1) / fila.length) * 100));
-          setAutoScanProgress(
-            `Varrendo OpenStreetMap (100% Grátis) · ${rodada.cidade}/${rodada.uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas} lojas novas salvas`,
-          );
+          setAutoScanProgress(textoProgresso(i, rodada.cidade, rodada.uf));
           if ((i < fila.length - 1 || continuo) && !autoScanPararRef.current) {
             await esperarAutoScan(2200);
           }
         }
-        if (!continuo || autoScanPararRef.current) break;
+        if (processadas >= limiteSessao || autoScanPararRef.current) break;
+        if (!continuo) break;
+        inicioOffset = 0;
+        salvarOffsetAutoScan(autoScanEscopo, 0);
         ciclo += 1;
       }
       const totalFinal = await lerTotalHunterDb();
       novas = Math.max(0, totalFinal - inicioTotal);
+      if (!autoScanPararRef.current && lerOffsetAutoScan(autoScanEscopo, fila.length) === 0) {
+        salvarOffsetAutoScan(autoScanEscopo, 0);
+      }
       setNotice(
         autoScanPararRef.current
           ? `Auto-Scan interrompido. +${novas} lojas novas no Banco de Dados do Modo Hunter (${totalFinal}).`
@@ -4801,12 +4818,17 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                           }
                           className={`mt-1 ${inputApple}`}
                         >
-                          <option value="interiores">
-                            Interiores Fortes (SP / PR / MG)
-                          </option>
-                          <option value="capitais">Capitais do Brasil</option>
                           <option value="completo">
-                            Brasil Completo (Interiores + Capitais)
+                            Brasil Completo (260+ Cidades · Capitais + Interiores)
+                          </option>
+                          <option value="interiores">
+                            Interiores Fortes (230+ Cidades SP/Sul/Sudeste/CO/NE)
+                          </option>
+                          <option value="capitais">
+                            Somente Capitais (27 Capitais do Brasil)
+                          </option>
+                          <option value="sp">
+                            Estado de São Paulo Completo (75+ Cidades SP)
                           </option>
                         </select>
                       </label>

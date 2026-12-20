@@ -1,10 +1,15 @@
-export type AutoScanEscopo = "interiores" | "capitais" | "completo";
+import {
+  BRASIL_COMPLETO_CIDADES,
+  CAPITAIS_BRASIL,
+  INTERIORES_FORTES,
+  SAO_PAULO_COMPLETO,
+  type BrazilCity,
+} from "@/lib/hunter/brazilCities";
+
+export type AutoScanEscopo = "interiores" | "capitais" | "completo" | "sp";
 export type AutoScanLimite = 30 | 100 | 300 | "continuo";
 
-export type AutoScanCidade = {
-  cidade: string;
-  uf: string;
-};
+export type AutoScanCidade = BrazilCity;
 
 export type AutoScanNicho = {
   label: string;
@@ -137,9 +142,10 @@ export function hunterProdutoNichoById(id: string | null | undefined) {
 }
 
 export function cidadesDoEscopoAutoScan(escopo: AutoScanEscopo): AutoScanCidade[] {
-  if (escopo === "interiores") return [...AUTO_SCAN_INTERIORES];
-  if (escopo === "capitais") return [...AUTO_SCAN_CAPITAIS];
-  return [...AUTO_SCAN_POLOS_BRASIL];
+  if (escopo === "interiores") return [...INTERIORES_FORTES];
+  if (escopo === "capitais") return [...CAPITAIS_BRASIL];
+  if (escopo === "sp") return [...SAO_PAULO_COMPLETO];
+  return [...BRASIL_COMPLETO_CIDADES];
 }
 
 export function montarFilaAutoScan(
@@ -147,17 +153,45 @@ export function montarFilaAutoScan(
   limite: AutoScanLimite | number,
   nicho?: AutoScanNicho,
 ): AutoScanRodada[] {
-  const fila: AutoScanRodada[] = [];
-  const continuo = limite === "continuo";
-  const teto = continuo
-    ? Number.POSITIVE_INFINITY
-    : Math.max(1, Math.floor(Number(limite)) || 1);
   const nichoRodada = nicho || { label: "Todos os Nichos", query: "Todos os Nichos" };
-  for (const local of cidadesDoEscopoAutoScan(escopo)) {
-    fila.push({ ...local, ...nichoRodada });
-    if (fila.length >= teto) return fila;
-  }
+  const cidades = cidadesDoEscopoAutoScan(escopo);
+  const fila = cidades.map((local) => ({ ...local, ...nichoRodada }));
+  if (limite === "continuo") return fila;
   return fila;
+}
+
+export const HUNTER_AUTOSCAN_OFFSET_KEY = "hunter_autoscan_offset";
+
+export type HunterAutoScanOffset = {
+  escopo: AutoScanEscopo;
+  offset: number;
+};
+
+export function lerOffsetAutoScan(escopo: AutoScanEscopo, total: number): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const bruto = window.localStorage.getItem(HUNTER_AUTOSCAN_OFFSET_KEY);
+    if (!bruto) return 0;
+    const parsed = JSON.parse(bruto) as HunterAutoScanOffset;
+    if (parsed?.escopo !== escopo) return 0;
+    const offset = Math.max(0, Math.floor(Number(parsed.offset) || 0));
+    if (offset >= total) return 0;
+    return offset;
+  } catch {
+    return 0;
+  }
+}
+
+export function salvarOffsetAutoScan(escopo: AutoScanEscopo, offset: number) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      HUNTER_AUTOSCAN_OFFSET_KEY,
+      JSON.stringify({ escopo, offset: Math.max(0, Math.floor(offset) || 0) }),
+    );
+  } catch {
+    /* private mode */
+  }
 }
 
 export function ehErroCreditoSerper(texto: string | null | undefined): boolean {
