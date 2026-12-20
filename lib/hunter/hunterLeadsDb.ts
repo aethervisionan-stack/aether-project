@@ -127,33 +127,65 @@ function linhaDeOportunidade(
   };
 }
 
+function deduplicarLinhasHunter(
+  rows: Array<Omit<HunterLeadSalvo, "id" | "created_at" | "abordada">>,
+) {
+  const urls = new Set<string>();
+  const whatsapps = new Set<string>();
+  const nomes = new Set<string>();
+  const saida: typeof rows = [];
+  for (const row of rows) {
+    const url = row.url;
+    const whatsapp = row.whatsapp.replace(/\D/g, "");
+    const nomeCidade = `${row.nome.trim().toLowerCase()}|${row.cidade.trim().toLowerCase()}`;
+    if (!url || urls.has(url)) continue;
+    if (whatsapp.length >= 10 && whatsapps.has(whatsapp)) continue;
+    if (row.nome.trim().length >= 2 && nomes.has(nomeCidade)) continue;
+    urls.add(url);
+    if (whatsapp.length >= 10) whatsapps.add(whatsapp);
+    if (row.nome.trim().length >= 2) nomes.add(nomeCidade);
+    saida.push(row);
+  }
+  return saida;
+}
+
 export async function salvarLeadsHunterDb(opts: {
   nicho: string;
   items: OportunidadeConcorrencia[];
-}): Promise<{ saved: number; warning?: string }> {
-  const rows = opts.items
-    .map((item) => linhaDeOportunidade(item, opts.nicho))
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+}): Promise<{ saved: number; warning?: string; saveError?: string }> {
+  const rows = deduplicarLinhasHunter(
+    opts.items
+      .map((item) => linhaDeOportunidade(item, opts.nicho))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item)),
+  ).slice(0, 500);
   if (rows.length === 0) return { saved: 0 };
   try {
     const supabase = clienteHunterDb();
-    const { error } = await supabase.from(TABELA).upsert(rows, {
-      onConflict: "url",
-      ignoreDuplicates: false,
-    });
-    if (error) {
-      return {
-        saved: 0,
-        warning: tabelaAusente(error.message) ? avisoTabela() : "Não foi possível gravar o Banco de Dados do Modo Hunter agora.",
-      };
+    let saved = 0;
+    const lotes = [rows.slice(0, 250), rows.slice(250, 500)].filter((lote) => lote.length > 0);
+    for (const lote of lotes) {
+      const { data, error } = await supabase
+        .from(TABELA)
+        .upsert(lote, {
+          onConflict: "url",
+          ignoreDuplicates: true,
+        })
+        .select("id");
+      if (error) {
+        const saveError = tabelaAusente(error.message)
+          ? avisoTabela()
+          : error.message || "Não foi possível gravar o Banco de Dados do Modo Hunter agora.";
+        return { saved, warning: saveError, saveError };
+      }
+      saved += Array.isArray(data) ? data.length : 0;
     }
-    return { saved: rows.length };
+    return { saved };
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
-    return {
-      saved: 0,
-      warning: tabelaAusente(message) ? avisoTabela() : "Não foi possível gravar o Banco de Dados do Modo Hunter agora.",
-    };
+    const saveError = tabelaAusente(message)
+      ? avisoTabela()
+      : message || "Não foi possível gravar o Banco de Dados do Modo Hunter agora.";
+    return { saved: 0, warning: saveError, saveError };
   }
 }
 
@@ -165,8 +197,7 @@ export async function contarLeadsHunterDb(): Promise<{
     const supabase = clienteHunterDb();
     const { count, error } = await supabase
       .from(TABELA)
-      .select("id", { count: "exact" })
-      .limit(1);
+      .select("id", { count: "planned", head: true });
     if (error) {
       return {
         total: 0,

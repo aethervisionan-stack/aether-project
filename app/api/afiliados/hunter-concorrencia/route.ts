@@ -21,7 +21,7 @@ import {
 import { enriquecerOportunidadesHunter } from "@/lib/hunter/validarLeads";
 import { ehConsultaBrasil, foldLocal, inferirEstado } from "@/lib/saas/estado-loja";
 import { CIDADES_BRASIL } from "@/lib/saas/cidades-brasil";
-import { salvarLeadsHunterDb } from "@/lib/hunter/hunterLeadsDb";
+import { contarLeadsHunterDb, salvarLeadsHunterDb } from "@/lib/hunter/hunterLeadsDb";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
 import { publicarLojasHunter, urlsNoHistorico } from "@/lib/saas/lojas-globais";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
@@ -89,6 +89,9 @@ function respostaHunter(opts: {
   radarSalvo: number;
   rodada?: number;
   meta?: HunterBuscaMeta;
+  novasSalvas?: number;
+  totalBanco?: number;
+  saveError?: string | null;
 }) {
   const economia = opts.lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
   const encontradas = opts.lista.length;
@@ -125,6 +128,10 @@ function respostaHunter(opts: {
       paisLabel: opts.paisLabel,
     },
     diagnostico: opts.diagnostico,
+    lojas: opts.lista,
+    novasSalvas: opts.novasSalvas ?? 0,
+    totalBanco: opts.totalBanco ?? 0,
+    saveError: opts.saveError || null,
     meta: opts.meta || {
       serperAtiva: false,
       fonteUsada: opts.fonte,
@@ -463,8 +470,13 @@ export async function POST(request: Request) {
     }
     const filtrados = incluirVistas ? candidatos : novas;
     if (filtrados.length === 0) {
+      const totalVazio = await contarLeadsHunterDb();
       return NextResponse.json({
         ok: true,
+        lojas: [],
+        novasSalvas: 0,
+        totalBanco: totalVazio.total,
+        saveError: totalVazio.warning || null,
         error: VAZIO_AO_VIVO,
         diagnostico: metaBusca.erroExterno
           ? metaBusca.erroExterno
@@ -583,38 +595,38 @@ export async function POST(request: Request) {
       },
     );
 
-    const published = await publicarLojasHunter({
-      userId: user.id,
+    const salvoDb = await salvarLeadsHunterDb({
       nicho,
-      cidade: cidadeBusca,
-      pais: paisMeta.code,
       items: oportunidadesValidadas,
-      somenteIneditas: true,
     });
-    if (published.warning) {
-      console.error("[Modo Hunter Error]", "historico", published.warning);
+    if (salvoDb.saveError || salvoDb.warning) {
+      console.error("[Modo Hunter Error]", "hunter_leads_db", salvoDb.saveError || salvoDb.warning);
     }
-    const leadsParaSalvar = oportunidadesValidadas.slice();
-    const gravarHunterDb = () => {
-      void salvarLeadsHunterDb({
+    const totalDb = await contarLeadsHunterDb();
+    const gravarHistorico = () => {
+      void publicarLojasHunter({
+        userId: user.id,
         nicho,
-        items: leadsParaSalvar,
-      }).then((salvoDb) => {
-        if (salvoDb.warning) {
-          console.error("[Modo Hunter Error]", "hunter_leads_db", salvoDb.warning);
+        cidade: cidadeBusca,
+        pais: paisMeta.code,
+        items: oportunidadesValidadas,
+        somenteIneditas: true,
+      }).then((published) => {
+        if (published.warning) {
+          console.error("[Modo Hunter Error]", "historico", published.warning);
         }
       });
     };
     try {
-      after(gravarHunterDb);
+      after(gravarHistorico);
     } catch {
-      gravarHunterDb();
+      gravarHistorico();
     }
     return respostaHunter({
       fonte: metaBusca.fonteUsada === "overpass" ? "overpass" : "web_search",
       lista: oportunidadesValidadas,
       totalBruto: oportunidades.length,
-      filtradasHistorico: published.filtradasHistorico,
+      filtradasHistorico: 0,
       diagnostico: estourouPrazo
         ? "Parte da busca atingiu o tempo limite. Estas são as lojas já encontradas, com e sem site."
         : avancou
@@ -624,12 +636,15 @@ export async function POST(request: Request) {
       paisLabel: paisMeta.label,
       offset,
       admin,
-      radarSalvo: published.saved,
+      radarSalvo: 0,
       rodada: indiceBusca,
       meta: {
         ...metaBusca,
         totalBruto: Math.max(metaBusca.totalBruto, oportunidades.length),
       },
+      novasSalvas: salvoDb.saved,
+      totalBanco: totalDb.total,
+      saveError: salvoDb.saveError || totalDb.warning || null,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "";

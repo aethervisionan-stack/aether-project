@@ -2286,6 +2286,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         results?: OportunidadeConcorrencia[];
         leads?: OportunidadeConcorrencia[];
         kpis?: HunterConcorrenciaKpis;
+        novasSalvas?: number;
+        totalBanco?: number;
+        saveError?: string | null;
       };
       try {
         data = (await res.json()) as typeof data;
@@ -2384,16 +2387,21 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           ? `${merged.length} loja(s) concorrentes em ${paisLabel}. O acervo do Banco de Dados do Modo Hunter foi atualizado.`
           : "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.",
       );
-      const atualizarTotalHunterDb = () => {
+      if (data.saveError) {
+        setError(data.saveError);
+      }
+      if (typeof data.totalBanco === "number") {
+        setHunterDbTotal(
+          Math.max(data.totalBanco, hunterDbTotal + Number(data.novasSalvas || 0)),
+        );
+      } else {
         void fetch("/api/hunter/banco?count=1")
           .then((res) => res.json())
-          .then((data: { totalSalvas?: number }) => {
-            setHunterDbTotal(Number(data.totalSalvas || 0));
+          .then((banco: { totalSalvas?: number }) => {
+            setHunterDbTotal(Number(banco.totalSalvas || 0));
           })
           .catch(() => undefined);
-      };
-      atualizarTotalHunterDb();
-      window.setTimeout(atualizarTotalHunterDb, 1600);
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -2452,11 +2460,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setNotice(null);
     const inicioTotal = await lerTotalHunterDb();
     let novas = 0;
+    let totalAtual = inicioTotal;
     let ciclo = 1;
     let falhasConsecutivas = 0;
     let processadas = 0;
     const textoProgresso = (indice: number, cidade: string, uf: string) =>
-      `Varrendo OpenStreetMap · ${cidade}/${uf} (${indice + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas.toLocaleString("pt-BR")} lojas no banco`;
+      `Varrendo ${cidade}/${uf} (${indice + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas.toLocaleString("pt-BR")} lojas novas salvas · Total no banco: ${totalAtual.toLocaleString("pt-BR")}`;
     const falhaTemporariaOsm = (status: number, texto: string) => {
       const blob = texto.toLowerCase();
       return (
@@ -2475,7 +2484,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           if (processadas >= limiteSessao) break;
           while (autoScanPausaRef.current && !autoScanPararRef.current) {
             setAutoScanProgress(
-              `Pausado · OpenStreetMap · ${fila[i].cidade}/${fila[i].uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas.toLocaleString("pt-BR")} lojas no banco`,
+              `Pausado · ${fila[i].cidade}/${fila[i].uf} (${i + 1}/${fila.length}${continuo ? ` · ciclo ${ciclo}` : ""}) · +${novas.toLocaleString("pt-BR")} lojas novas salvas · Total no banco: ${totalAtual.toLocaleString("pt-BR")}`,
             );
             await esperarAutoScan(250);
           }
@@ -2485,6 +2494,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           setAutoScanPct(Math.round((i / fila.length) * 100));
           setAutoScanProgress(textoProgresso(i, rodada.cidade, rodada.uf));
           let temporaria = false;
+          let novasCidade = 0;
+          let saveErrorCidade = "";
+          let totalBancoCidade: number | null = null;
           try {
             const res = await fetch("/api/afiliados/hunter-concorrencia", {
               method: "POST",
@@ -2504,13 +2516,22 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               oportunidades?: unknown[];
               results?: unknown[];
               leads?: unknown[];
+              lojas?: unknown[];
+              novasSalvas?: number;
+              totalBanco?: number;
+              saveError?: string | null;
               meta?: { erroExterno?: string | null };
             };
-            const aviso = [data.error, data.diagnostico, data.meta?.erroExterno]
+            novasCidade = Math.max(0, Number(data.novasSalvas || 0));
+            if (typeof data.totalBanco === "number") {
+              totalBancoCidade = data.totalBanco;
+            }
+            saveErrorCidade = String(data.saveError || "").trim();
+            const aviso = [data.error, data.diagnostico, data.meta?.erroExterno, saveErrorCidade]
               .filter(Boolean)
               .join(" ");
             const lojasRodada =
-              data.oportunidades || data.results || data.leads || [];
+              data.lojas || data.oportunidades || data.results || data.leads || [];
             if (
               (!res.ok || (lojasRodada.length === 0 && Boolean(data.meta?.erroExterno))) &&
               falhaTemporariaOsm(res.status, aviso)
@@ -2549,10 +2570,15 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           falhasConsecutivas = 0;
           processadas += 1;
           salvarOffsetAutoScan(autoScanEscopo, i + 1);
-          const totalAgora = await lerTotalHunterDb();
-          novas = Math.max(0, totalAgora - inicioTotal);
+          novas += novasCidade;
+          totalAtual = Math.max(totalBancoCidade ?? 0, totalAtual + novasCidade);
+          setHunterDbTotal(totalAtual);
           setAutoScanPct(Math.round(((i + 1) / fila.length) * 100));
-          setAutoScanProgress(textoProgresso(i, rodada.cidade, rodada.uf));
+          setAutoScanProgress(
+            saveErrorCidade
+              ? `Varrendo ${rodada.cidade}/${rodada.uf} · ${saveErrorCidade}`
+              : `Varrendo ${rodada.cidade}/${rodada.uf} · +${novasCidade.toLocaleString("pt-BR")} lojas novas salvas · Total no banco: ${totalAtual.toLocaleString("pt-BR")}`,
+          );
           if ((i < fila.length - 1 || continuo) && !autoScanPararRef.current) {
             await esperarAutoScan(2200);
           }
@@ -2563,8 +2589,9 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         salvarOffsetAutoScan(autoScanEscopo, 0);
         ciclo += 1;
       }
-      const totalFinal = await lerTotalHunterDb();
-      novas = Math.max(0, totalFinal - inicioTotal);
+      const totalFinal = Math.max(await lerTotalHunterDb(), totalAtual);
+      novas = Math.max(novas, Math.max(0, totalFinal - inicioTotal));
+      setHunterDbTotal(totalFinal);
       if (!autoScanPararRef.current && lerOffsetAutoScan(autoScanEscopo, fila.length) === 0) {
         salvarOffsetAutoScan(autoScanEscopo, 0);
       }
