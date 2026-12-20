@@ -53,7 +53,7 @@ import {
   type HunterProspectMode,
 } from "@/components/saas/HunterProspectingPanels";
 import type { PaginacaoNacionalDados } from "@/components/saas/PaginacaoNacional";
-import { ehConsultaBrasil, foldLocal, UFS_FILTRO } from "@/lib/saas/estado-loja";
+import { foldLocal, UFS_FILTRO } from "@/lib/saas/estado-loja";
 import {
   catalogoFromImport,
   contarItensImportados,
@@ -143,8 +143,6 @@ import {
 } from "@/lib/saas/previas";
 import {
   NICHO_CHIPS,
-  NICHO_CHIP_GROUP_LABELS,
-  NICHO_CHIP_GROUP_ORDER,
   nichoChipById,
   withEditarParam,
 } from "@/lib/saas/nicho-chips";
@@ -153,13 +151,11 @@ import {
   type PaletaPreset,
 } from "@/lib/saas/personalization";
 import {
-  CONCORRENTES,
   HUNTER_PAISES,
   buscaCardapioGoogle,
   buscaWhatsappInstagram,
   chanceMigracaoLead,
   classificarWhatsappBrasil,
-  concorrentesForPais,
   dominioLeadCardapio,
   leadTemLinkCardapio,
   normalizarUrlConcorrente,
@@ -306,13 +302,31 @@ type DashTab =
   | "ranking"
   | "perfil";
 
-const DEFAULT_WHATSAPP_MODELO_TEMPLATE = `Oi, {{nome}}! Tudo bem?
+function templateWhatsappHunter(valorAtivacao: number): string {
+  const oferta =
+    Number(valorAtivacao) === 0
+      ? "Hoje consigo liberar implantação R$ 0 (GRÁTIS) + 30 dias grátis pra testar (depois R$ 70/mês fixos, 0% de comissão)"
+      : `Hoje a implantação fica R$ ${Number(valorAtivacao).toLocaleString("pt-BR")} + 30 dias pra testar (depois R$ 70/mês fixos, 0% de comissão)`;
+  return `Oi, {{nome}}! Tudo bem?
 
-Montei um site modelo da {{nome}} em {{cidade}} — cardápio HD, pedidos e Pix direto. Hoje você paga só a criação do site; R$ 70/mês só após 30 dias (hospedagem, suporte e TODAS as atualizações · 0% por pedido vs ~27% nos apps).
+Montei um site modelo da {{nome}} em {{cidade}} — cardápio HD, pedidos e Pix direto. ${oferta}.
 
 👉 {{link}}
 
 Quer que eu te mostre no celular agora?`;
+}
+
+const DEFAULT_WHATSAPP_MODELO_TEMPLATE = templateWhatsappHunter(0);
+
+const HUNTER_CIDADES_SUGESTAO = [
+  "Bauru",
+  "São Paulo",
+  "Marília",
+  "Campinas",
+  "Rio de Janeiro",
+  "Curitiba",
+  "Belo Horizonte",
+] as const;
 
 function oportunidadeSemSite(item: OportunidadeConcorrencia): boolean {
   if (item.siteExpirado) return true;
@@ -770,7 +784,7 @@ export function AfiliadosClient() {
   const [concFiltro, setConcFiltro] = useState("");
   const [concOrdenarMigracao, setConcOrdenarMigracao] = useState(false);
   const [concDiagnostico, setConcDiagnostico] = useState<string | null>(null);
-  const [concMode, setConcMode] = useState<HunterProspectMode>("radar");
+  const [concMode, setConcMode] = useState<HunterProspectMode>("hunter");
   const [concKeyGate, setConcKeyGate] = useState(false);
   const [concLoading, setConcLoading] = useState(false);
   const [concCloneKey, setConcCloneKey] = useState<string | null>(null);
@@ -781,8 +795,6 @@ export function AfiliadosClient() {
   >([]);
   const [concMostrar, setConcMostrar] = useState(50);
   const [concOffset, setConcOffset] = useState(0);
-  const [concFilterEstado, setConcFilterEstado] = useState("");
-  const [concFilterCidade, setConcFilterCidade] = useState("");
   const [concPresenca, setConcPresenca] = useState<"todos" | "sem" | "com">("todos");
   const [radarPresenca, setRadarPresenca] = useState<"todos" | "sem" | "com">("todos");
   const [concSomenteWhatsappCelular, setConcSomenteWhatsappCelular] =
@@ -798,6 +810,10 @@ export function AfiliadosClient() {
   const [concWaTemplate, setConcWaTemplate] = useState(
     DEFAULT_WHATSAPP_MODELO_TEMPLATE,
   );
+  const [concWaTemplateCustom, setConcWaTemplateCustom] = useState(false);
+  const [hunterDrawer, setHunterDrawer] = useState<
+    null | "oferta" | "whatsapp" | "cardapio"
+  >(null);
   const [cloneModal, setCloneModal] = useState<{
     previewUrl: string;
     whatsappLink: string;
@@ -836,6 +852,10 @@ export function AfiliadosClient() {
   const [copysModalAberto, setCopysModalAberto] = useState(false);
   const [copyLeadNome, setCopyLeadNome] = useState("");
   const [copyLeadLink, setCopyLeadLink] = useState("");
+  useEffect(() => {
+    if (concWaTemplateCustom) return;
+    setConcWaTemplate(templateWhatsappHunter(affiliatePricing.setupFee));
+  }, [affiliatePricing.setupFee, concWaTemplateCustom]);
   useEffect(() => {
     try {
       const raw = localStorage.getItem("myn-checklist-24h");
@@ -946,8 +966,9 @@ export function AfiliadosClient() {
   }, [sitesSemana, lucroPorLojaReais, lucroImplantacaoReais]);
 
   const concFiltered = useMemo(() => {
-    const estado = foldLocal(concFilterEstado);
-    const cidade = foldLocal(concFilterCidade);
+    const estado = foldLocal(concEstadoUf);
+    const cidade =
+      foldLocal(concCidade) === "brasil" ? "" : foldLocal(concCidade);
     const foco = concFiltro.trim();
     return concOportunidades.filter((o) => {
       const uf = foldLocal(`${o.cidadeUF} ${o.cidade}`);
@@ -967,7 +988,7 @@ export function AfiliadosClient() {
       if (foco === "olaclick") return blob.includes("olaclick");
       return blob.includes(foldLocal(foco));
     });
-  }, [concOportunidades, concFilterEstado, concFilterCidade, concFiltro]);
+  }, [concOportunidades, concEstadoUf, concCidade, concFiltro]);
 
   const concContagens = useMemo(() => {
     let sem = 0;
@@ -1261,6 +1282,17 @@ export function AfiliadosClient() {
     setLoggedIn(false);
     setPayload(null);
     setUserEmail(null);
+  }
+
+  function mensagemHunterCard(
+    nome: string,
+    cidade: string,
+    link: string,
+  ): string {
+    return concWaTemplate
+      .replace(/\{\{nome\}\}/gi, nome)
+      .replace(/\{\{cidade\}\}/gi, cidade || "sua cidade")
+      .replace(/\{\{link\}\}/gi, link);
   }
 
   async function copyText(key: string, text: string) {
@@ -2137,11 +2169,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     }
   }
 
-  const concPlataformas = useMemo(
-    () => concorrentesForPais(concPais),
-    [concPais],
-  );
-
   const concPaisMeta = useMemo(
     () => HUNTER_PAISES.find((p) => p.code === concPais) || HUNTER_PAISES[0],
     [concPais],
@@ -2203,6 +2230,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         body: JSON.stringify({
           pais: concPais,
           cidade: cidadeBusca || undefined,
+          estado: concEstadoUf.trim() || undefined,
           nicho: concNicho.trim(),
           concorrente: concFiltro.trim() || undefined,
           offset: nextOffset,
@@ -2306,8 +2334,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         })),
       );
       if (!append) {
-        setConcFilterEstado("");
-        setConcFilterCidade("");
         setConcMostrar(merged.length > 50 ? 50 : merged.length);
       }
       setConcOffset(nextOffset);
@@ -3690,11 +3716,84 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             {/* TAB: Hunter Global */}
             {dashTab === "hunter" ? (
               <section className="space-y-4">
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {(
+                    [
+                      {
+                        id: "oferta" as const,
+                        label: `Oferta: R$ ${Number(affiliatePricing.setupFee) === 0 ? "0 Grátis" : Number(affiliatePricing.setupFee).toLocaleString("pt-BR")} + R$ 70/mês · Editar`,
+                      },
+                      {
+                        id: "whatsapp" as const,
+                        label: "Template WhatsApp · Editar",
+                      },
+                      {
+                        id: "cardapio" as const,
+                        label: menuImportado
+                          ? `Cardápio: ${contarItensImportados(menuImportado)} itens · Editar`
+                          : "Importar Cardápio Manual (Foto/PDF)",
+                      },
+                    ] as const
+                  ).map((gaveta) => (
+                    <button
+                      key={`global-${gaveta.id}`}
+                      type="button"
+                      onClick={() =>
+                        setHunterDrawer((atual) =>
+                          atual === gaveta.id ? null : gaveta.id,
+                        )
+                      }
+                      className={`min-h-11 w-full whitespace-normal rounded-full px-3 py-2 text-center text-[12px] font-semibold leading-snug ${
+                        hunterDrawer === gaveta.id
+                          ? "bg-[#18181B] text-white"
+                          : "bg-white text-zinc-800 ring-1 ring-zinc-200"
+                      }`}
+                    >
+                      {gaveta.label}
+                    </button>
+                  ))}
+                </div>
+                {hunterDrawer === "oferta" ? (
+                  lastPrevia ? (
+                    <LowTicketPricingConfigurator
+                      value={{
+                        domainType:
+                          lastPrevia.domain_type || affiliatePricing.domainType,
+                        setupFee:
+                          lastPrevia.setup_fee ?? affiliatePricing.setupFee,
+                      }}
+                      onChange={setAffiliatePricing}
+                      onSaveAndCopy={(pricing) =>
+                        salvarValorPreviaECopiarLink(lastPrevia, pricing)
+                      }
+                    />
+                  ) : (
+                    <LowTicketPricingConfigurator
+                      value={{
+                        domainType: affiliatePricing.domainType,
+                        setupFee: affiliatePricing.setupFee,
+                      }}
+                      onChange={setAffiliatePricing}
+                      compact
+                    />
+                  )
+                ) : null}
+                {hunterDrawer === "whatsapp" ? (
+                  <textarea
+                    value={concWaTemplate}
+                    onChange={(e) => {
+                      setConcWaTemplateCustom(true);
+                      setConcWaTemplate(e.target.value);
+                    }}
+                    rows={4}
+                    className={`${inputApple} min-h-[96px] resize-y`}
+                  />
+                ) : null}
+                {hunterDrawer === "cardapio" ? (
                   <ImportarCardapioButton
                     nicho={concNicho || previaNicho}
                     prominent={false}
-                    label="Importar Cardápio (Foto / Print / PDF)"
+                    label="Importar Cardápio Manual (Foto/PDF)"
                     onImported={(menu) => {
                       setMenuImportado(menu);
                       if (menu.nomeLoja && !previaNome.trim()) {
@@ -3702,35 +3801,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       }
                     }}
                   />
-                  {menuImportado ? (
-                    <p className="mt-2 text-[12px] font-medium text-emerald-700">
-                      {contarItensImportados(menuImportado)} itens entram na próxima prévia.
-                    </p>
-                  ) : null}
-                </div>
-                {lastPrevia ? (
-                  <LowTicketPricingConfigurator
-                    value={{
-                      domainType:
-                        lastPrevia.domain_type || affiliatePricing.domainType,
-                      setupFee:
-                        lastPrevia.setup_fee ?? affiliatePricing.setupFee,
-                    }}
-                    onChange={setAffiliatePricing}
-                    onSaveAndCopy={(pricing) =>
-                      salvarValorPreviaECopiarLink(lastPrevia, pricing)
-                    }
-                  />
-                ) : (
-                  <LowTicketPricingConfigurator
-                    value={{
-                      domainType: affiliatePricing.domainType,
-                      setupFee: affiliatePricing.setupFee,
-                    }}
-                    onChange={setAffiliatePricing}
-                    compact
-                  />
-                )}
+                ) : null}
                 <div className={`${card} p-6 sm:p-8`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -4068,6 +4139,29 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                   Buscar WhatsApp no Instagram
                                 </a>
                               )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void copyText(
+                                    `radar-copy-${key}`,
+                                    mensagemHunterCard(
+                                      c.nome,
+                                      radarCidade.trim() || c.endereco,
+                                      hunterPreviewByKey[key] ||
+                                        urlOriginal ||
+                                        buscaCardapioGoogle(
+                                          c.nome,
+                                          radarCidade.trim(),
+                                        ),
+                                    ),
+                                  )
+                                }
+                                className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3`}
+                              >
+                                {copiedKey === `radar-copy-${key}`
+                                  ? "Mensagem copiada"
+                                  : "Copiar Mensagem"}
+                              </button>
                               {semSite ? (
                                 <div className="mt-2 space-y-2">
                                   <a
@@ -4198,18 +4292,88 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 ) : null}
                 {concMode === "hunter" ? (
                 <>
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                  <h2 className="text-[15px] font-semibold text-zinc-950">
-                    Cardápio do lead
-                  </h2>
-                  <p className="mt-1 text-[13px] text-zinc-500">
-                    Suba os prints que o lead mandou no WhatsApp. A próxima prévia do Hunter sai com esse cardápio.
-                  </p>
-                  <div className="mt-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {(
+                    [
+                      {
+                        id: "oferta" as const,
+                        label: `Oferta: R$ ${Number(affiliatePricing.setupFee) === 0 ? "0 Grátis" : Number(affiliatePricing.setupFee).toLocaleString("pt-BR")} + R$ 70/mês · Editar`,
+                      },
+                      {
+                        id: "whatsapp" as const,
+                        label: "Template WhatsApp · Editar",
+                      },
+                      {
+                        id: "cardapio" as const,
+                        label: menuImportado
+                          ? `Cardápio: ${contarItensImportados(menuImportado)} itens · Editar`
+                          : "Importar Cardápio Manual (Foto/PDF)",
+                      },
+                    ] as const
+                  ).map((gaveta) => (
+                    <button
+                      key={gaveta.id}
+                      type="button"
+                      onClick={() =>
+                        setHunterDrawer((atual) =>
+                          atual === gaveta.id ? null : gaveta.id,
+                        )
+                      }
+                      className={`min-h-11 w-full whitespace-normal rounded-full px-3 py-2 text-center text-[12px] font-semibold leading-snug ${
+                        hunterDrawer === gaveta.id
+                          ? "bg-[#18181B] text-white"
+                          : "bg-white text-zinc-800 ring-1 ring-zinc-200"
+                      }`}
+                    >
+                      {gaveta.label}
+                    </button>
+                  ))}
+                </div>
+                {hunterDrawer === "oferta" ? (
+                  lastPrevia ? (
+                    <LowTicketPricingConfigurator
+                      value={{
+                        domainType:
+                          lastPrevia.domain_type || affiliatePricing.domainType,
+                        setupFee:
+                          lastPrevia.setup_fee ?? affiliatePricing.setupFee,
+                      }}
+                      onChange={setAffiliatePricing}
+                      onSaveAndCopy={(pricing) =>
+                        salvarValorPreviaECopiarLink(lastPrevia, pricing)
+                      }
+                    />
+                  ) : (
+                    <LowTicketPricingConfigurator
+                      value={{
+                        domainType: affiliatePricing.domainType,
+                        setupFee: affiliatePricing.setupFee,
+                      }}
+                      onChange={setAffiliatePricing}
+                      compact
+                    />
+                  )
+                ) : null}
+                {hunterDrawer === "whatsapp" ? (
+                  <label className="block text-[13px] text-zinc-500">
+                    Template WhatsApp (use {"{{nome}}"}, {"{{cidade}}"}, {"{{link}}"})
+                    <textarea
+                      value={concWaTemplate}
+                      onChange={(e) => {
+                        setConcWaTemplateCustom(true);
+                        setConcWaTemplate(e.target.value);
+                      }}
+                      rows={4}
+                      className={`mt-1.5 ${inputApple} min-h-[96px] resize-y`}
+                    />
+                  </label>
+                ) : null}
+                {hunterDrawer === "cardapio" ? (
+                  <div className="rounded-2xl border border-zinc-200 bg-white p-3">
                     <ImportarCardapioButton
                       nicho={concNicho || previaNicho}
                       prominent={false}
-                      label="Importar Cardápio (Foto / Print / PDF)"
+                      label="Importar Cardápio Manual (Foto/PDF)"
                       onImported={(menu) => {
                         setMenuImportado(menu);
                         if (menu.nomeLoja && !previaNome.trim()) {
@@ -4223,275 +4387,60 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       </p>
                     ) : null}
                   </div>
-                </div>
+                ) : null}
                 {lastPrevia ? (
-                  <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     {hunterCapture?.extraidoAutomaticamente ? (
                       <p className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[12px] font-semibold text-emerald-800">
                         Cardápio real importado automaticamente (
                         {hunterCapture.totalItens} itens)
                       </p>
-                    ) : hunterCapture ? (
-                      <p className="text-[12px] text-zinc-500">
-                        Prévia montada com itens do nicho. Suba um print do
-                        cardápio para importar o menu real.
-                      </p>
                     ) : null}
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={absoluteLink(lastPrevia.link_previa)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`${btnGhost} max-w-full truncate`}
-                      >
-                        {absoluteLink(lastPrevia.link_previa)}
-                      </a>
-                      <a
-                        href={`https://wa.me/?text=${encodeURIComponent(
-                          whatsappMsgForPrevia(lastPrevia),
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={btnBlue}
-                      >
-                        Enviar no WhatsApp
-                      </a>
-                    </div>
-                    <LowTicketPricingConfigurator
-                      value={{
-                        domainType:
-                          lastPrevia.domain_type || affiliatePricing.domainType,
-                        setupFee:
-                          lastPrevia.setup_fee ?? affiliatePricing.setupFee,
-                      }}
-                      onChange={setAffiliatePricing}
-                      onSaveAndCopy={(pricing) =>
-                        salvarValorPreviaECopiarLink(lastPrevia, pricing)
-                      }
-                    />
+                    <a
+                      href={absoluteLink(lastPrevia.link_previa)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`${btnGhost} max-w-full truncate`}
+                    >
+                      {absoluteLink(lastPrevia.link_previa)}
+                    </a>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        whatsappMsgForPrevia(lastPrevia),
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={btnBlue}
+                    >
+                      Enviar no WhatsApp
+                    </a>
                   </div>
-                ) : (
-                  <LowTicketPricingConfigurator
-                    value={{
-                      domainType: affiliatePricing.domainType,
-                      setupFee: affiliatePricing.setupFee,
-                    }}
-                    onChange={setAffiliatePricing}
-                    compact
-                  />
-                )}
-                {/* Dark radar header + KPIs */}
-                <div className="overflow-hidden rounded-2xl bg-[#18181B] text-white shadow-[0_20px_50px_-24px_rgba(0,0,0,0.55)]">
-                  <div className="relative p-6 sm:p-8">
-                    <div
-                      aria-hidden
-                      className="pointer-events-none absolute inset-0 opacity-90"
-                      style={{
-                        background: `
-                          radial-gradient(ellipse 55% 70% at 8% 20%, rgba(16,185,129,0.22), transparent 55%),
-                          radial-gradient(ellipse 40% 50% at 92% 10%, rgba(245,158,11,0.12), transparent 50%),
-                          linear-gradient(135deg, #18181B 0%, #27272A 100%)
-                        `,
-                      }}
-                    />
-                    <div className="relative">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-200">
-                            <Radar
-                              className="size-3.5 text-emerald-400"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                            Radar nacional · cardápios de terceiros
-                          </p>
-                          <h2 className="mt-1.5 text-[20px] font-semibold tracking-tight text-white sm:text-[22px]">
-                            Hunter na Concorrência
-                          </h2>
-                          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-200">
-                            Scan profundo (50–80 lojas reais) · polos regionais × 8 plataformas.
-                            Clone com fotos reais e dispare na Fila Turbo — R$&nbsp;70/mês,
-                            afiliado R$&nbsp;20 eterno · ativação até R$&nbsp;1.000.
-                          </p>
-                        </div>
-                        {concSource ? (
-                          <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-300 ring-1 ring-white/10">
-                            {concSource === "gemini_search"
-                              ? "Gemini + busca"
-                              : concSource === "public_search"
-                                ? "Busca pública"
-                                : "Gemini"}
-                          </span>
-                        ) : null}
-                      </div>
+                ) : null}
 
-                      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        {[
-                          {
-                            label: "Lojas",
-                            value: String(concKpis?.lojasEncontradas ?? "—"),
-                          },
-                          {
-                            label: "Economia /mês",
-                            value: concKpis
-                              ? `R$ ${concKpis.economiaTotalMes.toLocaleString("pt-BR")}`
-                              : "—",
-                          },
-                          {
-                            label: "Ticket médio",
-                            value: concKpis
-                              ? `R$ ${concKpis.ticketMedioEconomia.toLocaleString("pt-BR")}`
-                              : "—",
-                          },
-                          {
-                            label: "Plataformas",
-                            value: String(concKpis?.plataformas ?? concPlataformas.length),
-                          },
-                        ].map((kpi) => (
-                          <div
-                            key={kpi.label}
-                            className="rounded-xl bg-white/5 px-3.5 py-3 ring-1 ring-white/10"
-                          >
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-300">
-                              {kpi.label}
-                            </p>
-                            <p className="mt-1 text-[17px] font-semibold tabular-nums tracking-tight text-white">
-                              {kpi.value}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={`${card} p-6 sm:p-8`}>
-                  <div className="mb-4 flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { id: "", label: "Todos os Concorrentes" },
-                        { id: "anota", label: "Anota AI (Mensalidade Alta)" },
-                        { id: "goomer", label: "Goomer" },
-                        { id: "cardapioweb", label: "Cardápio Web" },
-                        { id: "menudino_olaclick", label: "Menudino / OlaClick" },
-                      ] as const
-                    ).map((pill) => {
-                      const ativo = concFiltro === pill.id;
-                      return (
-                        <button
-                          key={pill.id || "todos"}
-                          type="button"
-                          onClick={() => setConcFiltro(pill.id)}
-                          className={`min-h-11 rounded-full px-3 text-[12px] font-semibold ${
-                            ativo
-                              ? "bg-[#18181B] text-white"
-                              : "bg-white text-zinc-800 ring-1 ring-zinc-200"
-                          }`}
-                        >
-                          {pill.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <label className="block text-[13px] text-zinc-500">
-                      País
-                      <select
-                        value={concPais}
-                        onChange={(e) => {
-                          const next = e.target.value as HunterPaisCode;
-                          setConcPais(next);
-                          setConcFiltro("");
-                          setConcKpis(null);
-                        }}
-                        className={`mt-1.5 ${inputApple}`}
-                      >
-                        {HUNTER_PAISES.map((p) => (
-                          <option key={p.code} value={p.code}>
-                            {p.flag} {p.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-[13px] text-zinc-500 sm:col-span-2 lg:col-span-1">
-                      Concorrente
-                      <select
-                        value={concFiltro}
-                        onChange={(e) => setConcFiltro(e.target.value)}
-                        className={`mt-1.5 ${inputApple}`}
-                      >
-                        <option value="">Todas</option>
-                        <option value="menudino_olaclick">Menudino / OlaClick</option>
-                        {(concPlataformas.length > 0
-                          ? concPlataformas
-                          : [...CONCORRENTES]
-                        ).map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.nome}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-[13px] text-zinc-500">
-                      Cidade (opcional)
+                <div className={`${card} p-4 sm:p-5`}>
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                    <label className="block text-[12px] text-zinc-500">
+                      Cidade
                       <input
                         value={concCidade}
                         onChange={(e) => setConcCidade(e.target.value)}
-                        placeholder="Filtrar região…"
-                        className={`mt-1.5 ${inputApple}`}
+                        placeholder="Bauru, Campinas…"
+                        list="hunter-cidades-sugestao"
+                        className={`mt-1 ${inputApple}`}
                         autoComplete="address-level2"
                       />
+                      <datalist id="hunter-cidades-sugestao">
+                        {HUNTER_CIDADES_SUGESTAO.map((cidade) => (
+                          <option key={cidade} value={cidade} />
+                        ))}
+                      </datalist>
                     </label>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { cidade: "Brasil", pais: "BR", label: "🇧🇷 Brasil (Todas)", destaque: true },
-                        { cidade: "Bauru", pais: "BR" },
-                        { cidade: "São Paulo", pais: "BR" },
-                        { cidade: "Rio de Janeiro", pais: "BR" },
-                        { cidade: "Curitiba", pais: "BR" },
-                        { cidade: "Belo Horizonte", pais: "BR" },
-                        { cidade: "Madrid", pais: "ES" },
-                        { cidade: "Barcelona", pais: "ES" },
-                        { cidade: "Valencia", pais: "ES" },
-                      ] as const
-                    ).map((atalho) => {
-                      const ativo = concCidade === atalho.cidade && concPais === atalho.pais;
-                      const destaque = "destaque" in atalho && atalho.destaque;
-                      const rotulo = "label" in atalho ? atalho.label : atalho.cidade;
-                      return (
-                        <button
-                          key={atalho.cidade}
-                          type="button"
-                          onClick={() => {
-                            setConcCidade(atalho.cidade);
-                            setConcPais(atalho.pais as HunterPaisCode);
-                            if (atalho.cidade !== "Brasil") setConcEstadoUf("");
-                          }}
-                          className={`inline-flex min-h-11 items-center rounded-full px-3 text-[12px] font-medium ${
-                            ativo
-                              ? destaque
-                                ? "bg-emerald-700 text-white"
-                                : "bg-[#18181B] text-white"
-                              : destaque
-                                ? "bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200 hover:bg-emerald-100"
-                                : "bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50"
-                          }`}
-                        >
-                          {rotulo}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {ehConsultaBrasil(concCidade, concPais) ? (
-                    <label className="mt-3 block text-[13px] text-zinc-500">
-                      Estado (UF)
+                    <label className="block text-[12px] text-zinc-500">
+                      UF
                       <select
                         value={concEstadoUf}
                         onChange={(e) => setConcEstadoUf(e.target.value)}
-                        className={`mt-1.5 ${inputApple}`}
+                        className={`mt-1 ${inputApple}`}
                       >
                         <option value="">Todos</option>
                         {UFS_FILTRO.map((uf) => (
@@ -4501,127 +4450,100 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         ))}
                       </select>
                     </label>
-                  ) : null}
-
-                  <div className="mt-3">
-                    <p className="text-[13px] text-zinc-500">
-                      Modelos por nicho
-                    </p>
-                    <div className="mt-1.5 space-y-3 rounded-2xl border border-zinc-200/80 bg-[#F5F5F7]/60 p-3">
-                      {NICHO_CHIP_GROUP_ORDER.map((group) => {
-                        const chips = NICHO_CHIPS.filter((c) => c.group === group);
-                        if (!chips.length) return null;
-                        return (
-                          <div key={`hunter-${group}`}>
-                            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
-                              {NICHO_CHIP_GROUP_LABELS[group]}
-                            </p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {chips.map((chip) => {
-                                const selected = concNichoChipId === chip.id;
-                                return (
-                                  <button
-                                    key={`conc-${chip.id}`}
-                                    type="button"
-                                    onClick={() => {
-                                      setConcNichoChipId(chip.id);
-                                      if (chip.id === "outro") {
-                                        setConcNicho(concNichoOutro || "");
-                                        return;
-                                      }
-                                      setConcNicho(chip.hunterQuery || chip.label);
-                                      setConcNichoOutro("");
-                                    }}
-                                    className={`inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-medium transition ${
-                                      selected
-                                        ? "bg-[#18181B] text-white"
-                                        : "bg-white text-zinc-700 ring-1 ring-zinc-200/80 hover:bg-zinc-50"
-                                    }`}
-                                  >
-                                    {chip.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {concNichoChipId === "outro" ? (
-                      <input
-                        value={concNichoOutro}
+                    <label className="block text-[12px] text-zinc-500">
+                      Nicho
+                      <select
+                        value={concNichoChipId}
                         onChange={(e) => {
-                          setConcNichoOutro(e.target.value);
-                          setConcNicho(e.target.value);
+                          const id = e.target.value;
+                          setConcNichoChipId(id);
+                          const chip = nichoChipById(id);
+                          if (id === "outro") {
+                            setConcNicho(concNichoOutro || "");
+                            return;
+                          }
+                          setConcNicho(chip?.hunterQuery || chip?.label || id);
+                          setConcNichoOutro("");
                         }}
-                        placeholder="Digite o nicho livre…"
-                        className={`mt-2 ${inputApple}`}
-                      />
-                    ) : null}
+                        className={`mt-1 ${inputApple}`}
+                      >
+                        {NICHO_CHIPS.map((chip) => (
+                          <option key={chip.id} value={chip.id}>
+                            {chip.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-[12px] text-zinc-500">
+                      Concorrente
+                      <select
+                        value={concFiltro}
+                        onChange={(e) => setConcFiltro(e.target.value)}
+                        className={`mt-1 ${inputApple}`}
+                      >
+                        <option value="">Todos</option>
+                        <option value="anota">Anota AI</option>
+                        <option value="goomer">Goomer</option>
+                        <option value="cardapioweb">Cardápio Web</option>
+                        <option value="menudino_olaclick">Menudino / OlaClick</option>
+                        <option value="ifood">iFood</option>
+                      </select>
+                    </label>
+                    <div className="flex items-end">
+                      <button
+                        type="button"
+                        disabled={concLoading || concNicho.trim().length < 2}
+                        onClick={() => void buscarHunterConcorrencia()}
+                        className={`${btnDark} w-full disabled:opacity-50`}
+                      >
+                        {concLoading ? (
+                          <Loader2
+                            className="size-4 animate-spin"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        ) : (
+                          <Radar
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        )}
+                        {concLoading
+                          ? "Escaneando…"
+                          : "Buscar Lojas (Scan Profundo)"}
+                      </button>
+                    </div>
                   </div>
-
-                  <div className="mt-4 flex flex-wrap items-end gap-2">
-                    <button
-                      type="button"
-                      disabled={concLoading || concNicho.trim().length < 2}
-                      onClick={() => void buscarHunterConcorrencia()}
-                      className={`${btnDark} disabled:opacity-50`}
-                    >
-                      {concLoading ? (
-                        <Loader2
-                          className="size-4 animate-spin"
-                          strokeWidth={1.5}
-                          aria-hidden
-                        />
-                      ) : (
-                        <Radar
-                          className="size-4"
-                          strokeWidth={1.5}
-                          aria-hidden
-                        />
-                      )}
-                      {concLoading
-                        ? "Escaneando…"
-                        : !ehConsultaBrasil(concCidade, concPais) &&
-                            concRodada > 0 &&
-                            concRodadaChave ===
-                              `${concPais}|${concCidade.trim().toLowerCase()}|${concNicho.trim().toLowerCase()}|${concFiltro}`
-                          ? "Caçar próximas páginas"
-                          : "Scan profundo"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConcIncluirVistas((atual) => !atual)}
-                      className={`${btnGhost} ${concIncluirVistas ? "bg-amber-50 text-amber-950" : ""}`}
-                    >
-                      {concIncluirVistas ? "Mostrando também já vistas" : "Mostrar também já vistas"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={concLimpandoHistorico}
-                      onClick={() => void limparHistoricoHunter()}
-                      className={`${btnGhost} disabled:opacity-50`}
-                    >
-                      {concLimpandoHistorico ? "Limpando…" : "Limpar meu histórico"}
-                    </button>
-                  </div>
-
-                  <div className="mt-4 rounded-xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-[13px] leading-relaxed text-zinc-600">
-                    <p className="font-semibold text-zinc-900">
-                      Site modelo HD · sem scraping
-                    </p>
-                    <p className="mt-1">
-                      Escolha o nicho acima, rode o scan e use{" "}
-                      <strong className="font-semibold text-zinc-800">
-                        Criar Site Modelo
-                      </strong>{" "}
-                      +{" "}
-                      <strong className="font-semibold text-zinc-800">
-                        Editar Cardápio
-                      </strong>{" "}
-                      (abre o editor completo). Fotos e copy únicos por nicho
-                      (beleza = serviços).
-                    </p>
+                  {concNichoChipId === "outro" ? (
+                    <input
+                      value={concNichoOutro}
+                      onChange={(e) => {
+                        setConcNichoOutro(e.target.value);
+                        setConcNicho(e.target.value);
+                      }}
+                      placeholder="Digite o nicho livre…"
+                      className={`mt-2 ${inputApple}`}
+                    />
+                  ) : null}
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {HUNTER_CIDADES_SUGESTAO.map((cidade) => (
+                      <button
+                        key={cidade}
+                        type="button"
+                        onClick={() => {
+                          setConcCidade(cidade);
+                          setConcPais("BR");
+                        }}
+                        className={`inline-flex min-h-9 items-center rounded-full px-2.5 text-[11px] font-medium ${
+                          concCidade === cidade
+                            ? "bg-[#18181B] text-white"
+                            : "bg-white text-zinc-700 ring-1 ring-zinc-200"
+                        }`}
+                      >
+                        {cidade}
+                      </button>
+                    ))}
                   </div>
 
                   {concProgress || cloneStep > 0 ? (
@@ -4693,50 +4615,6 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     </p>
                   ) : null}
 
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <label className="block text-[13px] text-zinc-500">
-                      Filtrar Estado/UF
-                      <input
-                        value={concFilterEstado}
-                        onChange={(e) => setConcFilterEstado(e.target.value)}
-                        onBlur={() => {
-                          const uf = concFilterEstado.trim();
-                          if (uf.length >= 2) {
-                            setConcEstadoUf(uf.toUpperCase());
-                            void buscarHunterConcorrencia({ pagina: 1, estado: uf });
-                          }
-                        }}
-                        placeholder="Ex.: SP, RJ, MG…"
-                        className={`mt-1.5 ${inputApple}`}
-                      />
-                    </label>
-                    <label className="block text-[13px] text-zinc-500">
-                      Filtrar Cidade
-                      <input
-                        value={concFilterCidade}
-                        onChange={(e) => setConcFilterCidade(e.target.value)}
-                        onBlur={() => {
-                          const cidade = concFilterCidade.trim();
-                          if (cidade.length >= 3) {
-                            setConcCidade(cidade);
-                            void buscarHunterConcorrencia({ pagina: 1, cidade });
-                          }
-                        }}
-                        placeholder="Ex.: Campinas…"
-                        className={`mt-1.5 ${inputApple}`}
-                      />
-                    </label>
-                  </div>
-
-                  <label className="mt-4 block text-[13px] text-zinc-500">
-                    Template WhatsApp (use {"{{nome}}"}, {"{{cidade}}"}, {"{{link}}"})
-                    <textarea
-                      value={concWaTemplate}
-                      onChange={(e) => setConcWaTemplate(e.target.value)}
-                      rows={5}
-                      className={`mt-1.5 ${inputApple} min-h-[110px] resize-y`}
-                    />
-                  </label>
                 </div>
 
                 {concFiltered.length > 0 ? (
@@ -5115,6 +4993,24 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                 Buscar WhatsApp no Instagram
                               </a>
                             )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyText(
+                                  `hunter-copy-${key}`,
+                                  mensagemHunterCard(
+                                    opp.nome,
+                                    opp.cidade || concCidade,
+                                    hunterPreviewByKey[key] || urlLoja,
+                                  ),
+                                )
+                              }
+                              className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 sm:col-span-2`}
+                            >
+                              {copiedKey === `hunter-copy-${key}`
+                                ? "Mensagem copiada"
+                                : "Copiar Mensagem"}
+                            </button>
                           </div>
                           {cloneModal &&
                           concCloneKey === null &&
@@ -5172,7 +5068,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       aria-hidden
                     />
                     <p className="text-[14px] font-medium text-zinc-700">
-                      {concDiagnostico || "Escolha país + nicho e rode o scan profundo"}
+                      {concDiagnostico || "Escolha cidade, UF e nicho e rode o scan profundo"}
                     </p>
                     {concDiagnostico ? null : (
                       <p className="max-w-md text-[13px] text-zinc-500">
