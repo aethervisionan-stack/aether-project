@@ -125,14 +125,15 @@ export function consultasConcorrentes(
   const local = cidade.trim();
   const tema = palavrasDoNicho(nicho);
   return [
-    `(site:pedido.anota.ai OR site:anota.ai OR site:goomer.app) ${local} ${tema}`.trim(),
-    `(site:cardapioweb.com OR site:menudino.com OR site:olaclick.com OR site:pedir.to) ${local} ${tema}`.trim(),
-    `(site:ifood.com.br/delivery OR site:yooga.com.br) ${local} ${tema}`.trim(),
+    `site:pedido.anota.ai ${local} ${tema}`.trim(),
+    `site:goomer.app ${local} ${tema}`.trim(),
+    `site:cardapioweb.com ${local} ${tema}`.trim(),
+    `site:menudino.com ${local} ${tema}`.trim(),
   ];
 }
 
 export function consultaAmplaConcorrentes(cidade: string): string {
-  return `(site:pedido.anota.ai OR site:goomer.app OR site:cardapioweb.com OR site:menudino.com) ${cidade.trim()} delivery`;
+  return `site:pedido.anota.ai ${cidade.trim()} delivery`;
 }
 
 function hostDe(url: string): string {
@@ -412,24 +413,26 @@ function hitsDoRss(xml: string): HitBusca[] {
 async function buscarSerper(
   q: string,
 ): Promise<{ hits: HitBusca[]; erro: string | null }> {
-  const key = String(process.env.SERPER_API_KEY || "").trim();
-  if (!key) return { hits: [], erro: null };
+  const apiKey = String(process.env.SERPER_API_KEY || "").trim();
+  if (!apiKey) return { hits: [], erro: null };
   try {
     const res = await fetch("https://google.serper.dev/search", {
       method: "POST",
       headers: {
-        "X-API-KEY": key,
+        "X-API-KEY": apiKey.trim(),
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ q, gl: "br", hl: "pt-br", num: 30 }),
+      body: JSON.stringify({ q, gl: "br", hl: "pt-br", num: 20 }),
       signal: AbortSignal.timeout(4500),
     });
     const text = await res.text();
     if (!res.ok) {
+      const corpo = text.replace(/\s+/g, " ").trim().slice(0, 300);
+      console.error("[Modo Hunter Error]", "serper", res.status, corpo || "(sem corpo)");
       const motivo =
         res.status === 401 || res.status === 403
           ? "A Serper recusou a SERPER_API_KEY. Confira a chave no ambiente da Vercel."
-          : `A Serper respondeu HTTP ${res.status}.`;
+          : `A Serper respondeu HTTP ${res.status}${corpo ? `: ${corpo}` : "."}`;
       return { hits: [], erro: motivo };
     }
     const json = JSON.parse(text) as {

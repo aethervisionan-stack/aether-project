@@ -109,8 +109,11 @@ async function main() {
         hl?: string;
         num?: number;
       };
-      if (payload.gl !== "br" || payload.hl !== "pt-br" || Number(payload.num) < 30) {
+      if (payload.gl !== "br" || payload.hl !== "pt-br" || Number(payload.num) !== 20) {
         return jsonResponse({ message: "payload inválido", organic: [] }, 400);
+      }
+      if (/\sOR\s/i.test(String(payload.q || ""))) {
+        return jsonResponse({ message: "query com OR não suportada neste teste", organic: [] }, 400);
       }
       return jsonResponse({ organic: SERPER_HITS });
     }
@@ -157,7 +160,7 @@ async function main() {
       falhas.push(`busca levou ${elapsed}ms e estoura o limite de 10s da Vercel Hobby`);
     }
     if (modo !== "publico") {
-      if (serperCalls < 3) falhas.push(`Serper deveria receber as consultas em lote, veio ${serperCalls}`);
+      if (serperCalls < 4) falhas.push(`Serper deveria receber as 4 consultas limpas, veio ${serperCalls}`);
       if (serperCalls > 5) falhas.push(`Serper recebeu consultas demais: ${serperCalls}`);
       const serperInitOk = chamadas.some((item) => item.includes("google.serper.dev/search"));
       if (!serperInitOk) falhas.push("a chamada da Serper não usou https://google.serper.dev/search");
