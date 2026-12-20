@@ -2258,6 +2258,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         paginacao?: PaginacaoNacionalDados | null;
         rodada?: number;
         diagnostico?: string | null;
+        meta?: {
+          serperAtiva?: boolean;
+          fonteUsada?: string;
+          totalBruto?: number;
+          erroExterno?: string | null;
+        };
         debug_info?: {
           fonte?: "overpass" | "web_search" | "radar_global";
           total_bruto?: number;
@@ -2290,6 +2296,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       }
       if (incoming.length === 0) {
         const aviso =
+          data.meta?.erroExterno ||
           data.diagnostico ||
           data.error ||
           "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.";

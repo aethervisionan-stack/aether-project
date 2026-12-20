@@ -14,11 +14,11 @@ import {
   valorEconomiaHunter,
 } from "@/lib/saas/hunter-concorrencia";
 import {
-  buscarLojasConcorrentes,
+  buscarLojasConcorrentesDetalhe,
   ehLojaConcorrente,
+  type HunterBuscaMeta,
 } from "@/lib/hunter/competitorSearch";
 import { enriquecerOportunidadesHunter } from "@/lib/hunter/validarLeads";
-import { enriquecerContatosHunter } from "@/lib/hunter/enriquecerContatos";
 import { ehConsultaBrasil, foldLocal, inferirEstado } from "@/lib/saas/estado-loja";
 import { CIDADES_BRASIL } from "@/lib/saas/cidades-brasil";
 import { salvarLeadsHunterDb } from "@/lib/hunter/hunterLeadsDb";
@@ -27,7 +27,7 @@ import { publicarLojasHunter, urlsNoHistorico } from "@/lib/saas/lojas-globais";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 10;
 
 function adminEmails(): string[] {
   return String(process.env.HUNTER_ADMIN_EMAILS || "")
@@ -87,6 +87,7 @@ function respostaHunter(opts: {
   admin: boolean;
   radarSalvo: number;
   rodada?: number;
+  meta?: HunterBuscaMeta;
 }) {
   const economia = opts.lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
   const encontradas = opts.lista.length;
@@ -123,6 +124,12 @@ function respostaHunter(opts: {
       paisLabel: opts.paisLabel,
     },
     diagnostico: opts.diagnostico,
+    meta: opts.meta || {
+      serperAtiva: Boolean(String(process.env.SERPER_API_KEY || "").trim()),
+      fonteUsada: opts.fonte,
+      totalBruto: opts.totalBruto,
+      erroExterno: null,
+    },
   });
 }
 
@@ -297,7 +304,13 @@ export async function POST(request: Request) {
       ? [cidadeBusca, "Rio de Janeiro", "Curitiba", "Belo Horizonte", "Bauru", "Campinas"]
       : [cidadeBusca];
     const inicio = Date.now();
-    const prazoMs = 52000;
+    const prazoMs = 8500;
+    let metaBusca: HunterBuscaMeta = {
+      serperAtiva: Boolean(String(process.env.SERPER_API_KEY || "").trim()),
+      fonteUsada: "serper",
+      totalBruto: 0,
+      erroExterno: null,
+    };
     const concorrenteId = String(body.concorrente || "").trim();
     const alvo =
       concorrenteId === "menudino_olaclick"
@@ -317,12 +330,14 @@ export async function POST(request: Request) {
       temPlaces: false,
     };
     const coletar = async (cidadeAlvo: string, termo: string, indice: number, _esperaMs: number) => {
-      const lojas = await buscarLojasConcorrentes({
+      const detalhe = await buscarLojasConcorrentesDetalhe({
         cidade: cidadeAlvo,
         nicho: termo,
         concorrente: alvo?.id || concorrenteId,
         rodada: indice,
       });
+      metaBusca = detalhe.meta;
+      const lojas = detalhe.lojas;
       const delivery: LojaDelivery[] = lojas.map((loja) => ({
         nome: loja.nome,
         url: loja.url,
@@ -368,7 +383,7 @@ export async function POST(request: Request) {
       const restante = prazoMs - (Date.now() - inicio);
       const lote = await comPrazo(
         coletar(cidadeAlvo, nicho, indiceBusca, Math.min(12000, restante)),
-        Math.min(46000, Math.max(16000, restante)),
+        Math.min(8000, Math.max(4000, restante)),
         vazioColeta,
       );
       if (lote === vazioColeta && restante < 12000) estourouPrazo = true;
@@ -387,8 +402,8 @@ export async function POST(request: Request) {
     let novas = await soNovas(candidatos);
     while (
       (incluirVistas ? candidatos.length : novas.length) < 24 &&
-      indiceBusca < 2 &&
-      Date.now() - inicio < prazoMs - 12000
+      indiceBusca < 1 &&
+      Date.now() - inicio < prazoMs - 3500
     ) {
       const extra = await comPrazo(
         coletar(cidadeBusca, nicho, indiceBusca + 1, 8000),
@@ -412,7 +427,7 @@ export async function POST(request: Request) {
         temPlaces: coleta.temPlaces || extra.temPlaces,
       };
     }
-    if (!consultaNacional && candidatos.length < 12 && Date.now() - inicio < prazoMs - 14000) {
+    if (!consultaNacional && candidatos.length < 5 && Date.now() - inicio < prazoMs - 4000) {
       const uf = String(body.estado || inferirEstado(cidadeBusca) || "")
         .trim()
         .toUpperCase();
@@ -420,10 +435,10 @@ export async function POST(request: Request) {
         (item) => item.uf === uf && foldLocal(item.nome) !== foldLocal(cidadeBusca),
       ).slice(0, 3);
       for (const extraCidade of extras) {
-        if (candidatos.length >= 12 || Date.now() - inicio > prazoMs - 12000) break;
+        if (candidatos.length >= 5 || Date.now() - inicio > prazoMs - 3500) break;
         const extra = await comPrazo(
-          coletar(extraCidade.nome, nicho, indiceBusca, 8000),
-          14000,
+          coletar(extraCidade.nome, nicho, indiceBusca, 3000),
+          3500,
           vazioColeta,
         );
         if (extra === vazioColeta) continue;
@@ -437,9 +452,11 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         error: VAZIO_AO_VIVO,
-        diagnostico: estourouPrazo
-          ? "A busca ao vivo estourou o tempo. Tente de novo ou informe uma cidade."
-          : VAZIO_AO_VIVO,
+        diagnostico: metaBusca.erroExterno
+          ? metaBusca.erroExterno
+          : estourouPrazo
+            ? "A busca ao vivo estourou o tempo. Tente de novo ou informe uma cidade."
+            : VAZIO_AO_VIVO,
         oportunidades: [],
         results: [],
         leads: [],
@@ -458,6 +475,10 @@ export async function POST(request: Request) {
           fonte: coleta.temApp ? "web_search" : "overpass",
           total_bruto: candidatos.length,
           filtradas_historico: Math.max(0, candidatos.length - novas.length),
+        },
+        meta: {
+          ...metaBusca,
+          totalBruto: Math.max(metaBusca.totalBruto, candidatos.length),
         },
       });
     }
@@ -516,13 +537,7 @@ export async function POST(request: Request) {
       economiaEstimadaMes: valorEconomiaHunter(item),
     }));
 
-    const faltandoContato = oportunidades.filter(
-      (item) => String(item.telefoneWhatsapp || "").replace(/\D/g, "").length < 10,
-    ).length;
-    const comContato =
-      faltandoContato > 8
-        ? await enriquecerContatosHunter(oportunidades, 24)
-        : oportunidades;
+    const comContato = oportunidades;
     const oportunidadesValidadas = (await enriquecerOportunidadesHunter(comContato)).sort(
       (a, b) => {
         const nichoScore = (item: OportunidadeConcorrencia) => {
@@ -581,6 +596,10 @@ export async function POST(request: Request) {
       admin,
       radarSalvo: published.saved,
       rodada: indiceBusca,
+      meta: {
+        ...metaBusca,
+        totalBruto: Math.max(metaBusca.totalBruto, oportunidades.length),
+      },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
