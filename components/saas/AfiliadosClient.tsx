@@ -37,7 +37,7 @@ import type { LucideIcon } from "lucide-react";
 import { Icon3D } from "@/components/ui/Icon3D";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AffiliatePriceAnchorCard } from "@/components/saas/AffiliatePriceAnchorCard";
 import { AffiliatePricingSelector } from "@/components/saas/AffiliatePricingSelector";
 import { AfiliadosLiveChatWidget } from "@/components/saas/AfiliadosLiveChatWidget";
@@ -143,11 +143,13 @@ import {
   parseNichoPreviaId,
   type NichoPreviaId,
 } from "@/lib/saas/previas";
+import { withEditarParam } from "@/lib/saas/nicho-chips";
 import {
-  NICHO_CHIPS,
-  nichoChipById,
-  withEditarParam,
-} from "@/lib/saas/nicho-chips";
+  HUNTER_PRODUTO_NICHOS,
+  hunterProdutoNichoById,
+  montarFilaAutoScan,
+  type AutoScanEscopo,
+} from "@/lib/hunter/autoScanBrasil";
 import {
   PALETAS_ALTA_CONVERSAO,
   type PaletaPreset,
@@ -780,12 +782,19 @@ export function AfiliadosClient() {
   const [concLimpandoHistorico, setConcLimpandoHistorico] = useState(false);
   const [concNicho, setConcNicho] = useState("pizza");
   const [concNichoChipId, setConcNichoChipId] = useState<string>("pizzaria");
-  const [concNichoOutro, setConcNichoOutro] = useState("");
   const [concFiltro, setConcFiltro] = useState("");
   const [concOrdenarMigracao, setConcOrdenarMigracao] = useState(false);
   const [concDiagnostico, setConcDiagnostico] = useState<string | null>(null);
   const [concMode, setConcMode] = useState<HunterProspectMode>("hunter");
   const [hunterDbTotal, setHunterDbTotal] = useState(0);
+  const [autoScanEscopo, setAutoScanEscopo] = useState<AutoScanEscopo>("interiores");
+  const [autoScanLimite, setAutoScanLimite] = useState<15 | 30 | 60>(15);
+  const [autoScanRunning, setAutoScanRunning] = useState(false);
+  const [autoScanPaused, setAutoScanPaused] = useState(false);
+  const [autoScanProgress, setAutoScanProgress] = useState<string | null>(null);
+  const [autoScanPct, setAutoScanPct] = useState(0);
+  const autoScanPausaRef = useRef(false);
+  const autoScanPararRef = useRef(false);
   const [concLoading, setConcLoading] = useState(false);
   const [concCloneKey, setConcCloneKey] = useState<string | null>(null);
   const [concSource, setConcSource] = useState<string | null>(null);
@@ -2392,6 +2401,107 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       window.clearInterval(progressTick);
       setConcLoading(false);
       window.setTimeout(() => setConcProgress(null), 2200);
+    }
+  }
+
+  async function lerTotalHunterDb(): Promise<number> {
+    try {
+      const res = await fetch("/api/hunter/banco?count=1");
+      const data = (await res.json()) as { totalSalvas?: number };
+      const total = Number(data.totalSalvas || 0);
+      setHunterDbTotal(total);
+      return total;
+    } catch {
+      return hunterDbTotal;
+    }
+  }
+
+  async function esperarAutoScan(ms: number) {
+    const fim = Date.now() + ms;
+    while (Date.now() < fim) {
+      if (autoScanPararRef.current) return;
+      await new Promise((resolve) => window.setTimeout(resolve, 150));
+    }
+  }
+
+  async function iniciarAutoScanBrasil() {
+    if (autoScanRunning || concLoading) return;
+    const fila = montarFilaAutoScan(autoScanEscopo, autoScanLimite);
+    if (fila.length === 0) return;
+    autoScanPararRef.current = false;
+    autoScanPausaRef.current = false;
+    setAutoScanPaused(false);
+    setAutoScanRunning(true);
+    setError(null);
+    setNotice(null);
+    const inicioTotal = await lerTotalHunterDb();
+    let novas = 0;
+    try {
+      for (let i = 0; i < fila.length; i += 1) {
+        if (autoScanPararRef.current) break;
+        while (autoScanPausaRef.current && !autoScanPararRef.current) {
+          setAutoScanProgress(
+            `Pausado · ${fila[i].cidade}/${fila[i].uf} · ${fila[i].label} (${i + 1}/${fila.length}) · +${novas} lojas novas salvas`,
+          );
+          await esperarAutoScan(250);
+        }
+        if (autoScanPararRef.current) break;
+        const rodada = fila[i];
+        setAutoScanPct(Math.round((i / fila.length) * 100));
+        setAutoScanProgress(
+          `Varrendo ${rodada.cidade}/${rodada.uf} · ${rodada.label} (${i + 1}/${fila.length}) · +${novas} lojas novas salvas`,
+        );
+        const res = await fetch("/api/afiliados/hunter-concorrencia", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pais: "BR",
+            cidade: rodada.cidade,
+            estado: rodada.uf,
+            nicho: rodada.query,
+            incluirVistas: true,
+            rodada: 0,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          diagnostico?: string;
+        };
+        if (!res.ok) {
+          throw new Error(
+            data.error ||
+              data.diagnostico ||
+              "O Auto-Scan parou porque a busca do Hunter falhou.",
+          );
+        }
+        const totalAgora = await lerTotalHunterDb();
+        novas = Math.max(0, totalAgora - inicioTotal);
+        setAutoScanPct(Math.round(((i + 1) / fila.length) * 100));
+        setAutoScanProgress(
+          `Varrendo ${rodada.cidade}/${rodada.uf} · ${rodada.label} (${i + 1}/${fila.length}) · +${novas} lojas novas salvas`,
+        );
+        if (i < fila.length - 1 && !autoScanPararRef.current) {
+          await esperarAutoScan(1500);
+        }
+      }
+      const totalFinal = await lerTotalHunterDb();
+      novas = Math.max(0, totalFinal - inicioTotal);
+      setNotice(
+        autoScanPararRef.current
+          ? `Auto-Scan interrompido. +${novas} lojas novas no Banco de Dados do Modo Hunter (${totalFinal}).`
+          : `Auto-Scan concluído. +${novas} lojas novas no Banco de Dados do Modo Hunter (${totalFinal}).`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha no Auto-Scan do Modo Hunter.",
+      );
+    } finally {
+      setAutoScanRunning(false);
+      setAutoScanPaused(false);
+      autoScanPausaRef.current = false;
+      autoScanPararRef.current = false;
+      setAutoScanProgress(null);
+      setAutoScanPct(0);
     }
   }
 
@@ -4517,17 +4627,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         onChange={(e) => {
                           const id = e.target.value;
                           setConcNichoChipId(id);
-                          const chip = nichoChipById(id);
-                          if (id === "outro") {
-                            setConcNicho(concNichoOutro || "");
-                            return;
-                          }
-                          setConcNicho(chip?.hunterQuery || chip?.label || id);
-                          setConcNichoOutro("");
+                          const chip = hunterProdutoNichoById(id);
+                          setConcNicho(chip ? chip.hunterQuery : id);
                         }}
                         className={`mt-1 ${inputApple}`}
                       >
-                        {NICHO_CHIPS.map((chip) => (
+                        {HUNTER_PRODUTO_NICHOS.map((chip) => (
                           <option key={chip.id} value={chip.id}>
                             {chip.label}
                           </option>
@@ -4552,7 +4657,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                     <div className="flex items-end">
                       <button
                         type="button"
-                        disabled={concLoading || concNicho.trim().length < 2}
+                        disabled={
+                          concLoading ||
+                          autoScanRunning ||
+                          concNicho.trim().length < 2
+                        }
                         onClick={() => void buscarHunterConcorrencia()}
                         className={`${btnDark} w-full disabled:opacity-50`}
                       >
@@ -4575,17 +4684,116 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       </button>
                     </div>
                   </div>
-                  {concNichoChipId === "outro" ? (
-                    <input
-                      value={concNichoOutro}
-                      onChange={(e) => {
-                        setConcNichoOutro(e.target.value);
-                        setConcNicho(e.target.value);
-                      }}
-                      placeholder="Digite o nicho livre…"
-                      className={`mt-2 ${inputApple}`}
-                    />
-                  ) : null}
+                  <div className="mt-3 space-y-3 rounded-xl border border-zinc-200/80 bg-[#F5F5F7] p-3.5">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="text-[13px] font-semibold text-zinc-800">
+                          Auto-Scan Brasil · Delivery e produtos
+                        </p>
+                        <p className="text-[12px] text-zinc-500">
+                          Preenche o Banco de Dados do Modo Hunter com comida e bebidas, uma cidade e um nicho por vez.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={concLoading || autoScanRunning}
+                        onClick={() => void iniciarAutoScanBrasil()}
+                        className={`${btnDark} disabled:opacity-50`}
+                      >
+                        {autoScanRunning ? (
+                          <Loader2
+                            className="size-4 animate-spin"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        ) : (
+                          <Store
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        )}
+                        {autoScanRunning
+                          ? "Auto-Scan em andamento…"
+                          : "Encher Banco (Auto-Scan Brasil)"}
+                      </button>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="block text-[12px] text-zinc-500">
+                        Escopo
+                        <select
+                          value={autoScanEscopo}
+                          disabled={autoScanRunning}
+                          onChange={(e) =>
+                            setAutoScanEscopo(e.target.value as AutoScanEscopo)
+                          }
+                          className={`mt-1 ${inputApple}`}
+                        >
+                          <option value="interiores">
+                            Interiores Fortes (SP / PR / MG)
+                          </option>
+                          <option value="capitais">Capitais do Brasil</option>
+                          <option value="completo">
+                            Brasil Completo (Interiores + Capitais)
+                          </option>
+                        </select>
+                      </label>
+                      <label className="block text-[12px] text-zinc-500">
+                        Limite de buscas
+                        <select
+                          value={autoScanLimite}
+                          disabled={autoScanRunning}
+                          onChange={(e) =>
+                            setAutoScanLimite(
+                              Number(e.target.value) as 15 | 30 | 60,
+                            )
+                          }
+                          className={`mt-1 ${inputApple}`}
+                        >
+                          <option value={15}>15 buscas (~150–250 lojas)</option>
+                          <option value={30}>30 buscas (~350–500 lojas)</option>
+                          <option value={60}>60 buscas (~700+ lojas)</option>
+                        </select>
+                      </label>
+                    </div>
+                    {autoScanRunning || autoScanProgress ? (
+                      <div className="space-y-2" role="status" aria-live="polite">
+                        <div className="h-2 overflow-hidden rounded-full bg-white ring-1 ring-zinc-200">
+                          <div
+                            className="h-full rounded-full bg-[#18181B] transition-[width]"
+                            style={{ width: `${autoScanPct}%` }}
+                          />
+                        </div>
+                        <p className="text-[13px] text-zinc-700">
+                          {autoScanProgress}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const proximo = !autoScanPausaRef.current;
+                              autoScanPausaRef.current = proximo;
+                              setAutoScanPaused(proximo);
+                            }}
+                            className={btnGhost}
+                          >
+                            {autoScanPaused ? "Retomar Scan" : "Pausar / Parar Scan"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              autoScanPararRef.current = true;
+                              autoScanPausaRef.current = false;
+                              setAutoScanPaused(false);
+                            }}
+                            className={btnGhost}
+                          >
+                            Parar Scan
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {HUNTER_CIDADES_SUGESTAO.map((cidade) => (
                       <button
@@ -5100,7 +5308,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             </a>
                           ) : null}
                           <span className="mt-2 inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-700">
-                            {nichoChipById(concNichoChipId)?.label ||
+                            {hunterProdutoNichoById(concNichoChipId)?.label ||
                               concNicho ||
                               "Nicho"}
                           </span>

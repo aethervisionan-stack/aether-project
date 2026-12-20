@@ -183,9 +183,16 @@ async function main() {
       }
       const page = Math.max(1, Number(payload.page) || 1);
       const marca = foldMarca(String(payload.q || ""));
-      const organic = Array.from({ length: 8 }, (_, indice) =>
-        hitMock(marca, page, indice),
-      );
+      const organic = [
+        {
+          title: "Clínica Estética Bella - Cardápio",
+          link: "https://pedido.anota.ai/loja/clinica-estetica-bella",
+          snippet: "Salão de beleza, manicure e pet shop em São Paulo",
+        },
+        ...Array.from({ length: 8 }, (_, indice) =>
+          hitMock(marca, page, indice),
+        ),
+      ];
       return jsonResponse({ organic });
     }
 
@@ -240,6 +247,9 @@ async function main() {
     }
     if (scrapeCalls > 8) {
       falhas.push(`scraping síncrono demais: ${scrapeCalls} páginas`);
+    }
+    if (lojas.some((loja) => /clinica|estetica|salao|pet shop/i.test(`${loja.nome} ${loja.url}`))) {
+      falhas.push("o filtro de serviços deixou passar clínica, salão ou pet shop");
     }
     const comWhats = lojas.filter((loja) => loja.telefone.replace(/\D/g, "").length >= 10);
     if (modo !== "publico" && comWhats.length < 1) {

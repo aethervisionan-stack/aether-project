@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/saas/supabase";
 
-export const HUNTER_DAILY_LIMIT = 40;
+export const HUNTER_DAILY_LIMIT = 80;
 const META_KEY = "hunter_quota_myn";
 
 type QuotaState = { day: string; count: number };

@@ -92,6 +92,22 @@ function fold(value: string): string {
     .trim();
 }
 
+const TERMOS_SERVICO_HUNTER =
+  /(clinica|estetica|salao|cabeleireir|manicure|pedicure|sobrancelha|cilios|barbearia|pet\s*shop|petshop|veterinari|banho e tosa|odonto|dentista|psicolog|fisioterapia|pilates|academia|oficina|lava rapido|advocacia|contabilidade|consultorio)/;
+
+export function ehResultadoServicoHunter(
+  titulo: string,
+  snippet = "",
+  url = "",
+): boolean {
+  const blob = fold(`${titulo} ${snippet} ${url}`).replace(/[_./-]+/g, " ");
+  return TERMOS_SERVICO_HUNTER.test(blob);
+}
+
+export function ehNichoServicoHunter(nicho: string): boolean {
+  return ehResultadoServicoHunter(nicho);
+}
+
 function envKey(name: string): string {
   return String(process.env[name] || "").trim();
 }
@@ -102,6 +118,9 @@ export function nichoLimpoHunter(nicho: string): string {
   if (/acai|sorvet/.test(n)) return "acai";
   if (/marmit|executivo/.test(n)) return "marmita";
   if (/sushi|japones/.test(n)) return "sushi";
+  if (/pastel|salgad/.test(n)) return "pastel";
+  if (/esfiha|arabe/.test(n)) return "esfiha";
+  if (/frango|churrasco|espet/.test(n)) return "churrasco";
   if (/doce|bolo|doceria/.test(n)) return "doceria";
   if (/padaria|cafe/.test(n)) return "padaria";
   if (/bebida|adega/.test(n)) return "adega";
@@ -524,7 +543,11 @@ async function buscarSerper(
         titulo: String(item.title || ""),
         snippet: String(item.snippet || ""),
       }))
-      .filter((item) => ehLojaConcorrente(item.href));
+      .filter(
+        (item) =>
+          ehLojaConcorrente(item.href) &&
+          !ehResultadoServicoHunter(item.titulo, item.snippet, item.href),
+      );
     return { hits, erro: null };
   } catch (err) {
     const abortado = err instanceof Error && /abort|timeout/i.test(err.message);
@@ -556,7 +579,11 @@ async function buscarGoogleCse(q: string): Promise<HitBusca[]> {
     };
     return (json.items || [])
       .map((item) => ({ href: String(item.link || ""), titulo: String(item.title || "") }))
-      .filter((item) => ehLojaConcorrente(item.href));
+      .filter(
+        (item) =>
+          ehLojaConcorrente(item.href) &&
+          !ehResultadoServicoHunter(item.titulo, "", item.href),
+      );
   } catch {
     return [];
   }
@@ -1021,8 +1048,9 @@ async function mapPool<T, R>(
 function juntarHits(hits: HitBusca[], cidade: string): LojaConcorrente[] {
   const lojas: LojaConcorrente[] = [];
   const vistos = new Set<string>();
-  for (const hit of hits) {
+    for (const hit of hits) {
     if (!ehLojaConcorrente(hit.href)) continue;
+    if (ehResultadoServicoHunter(hit.titulo, hit.snippet || "", hit.href)) continue;
     const url = normalizarUrlLoja(hit.href);
     const chave = url.replace(/\/+$/, "").toLowerCase();
     if (vistos.has(chave)) continue;
@@ -1052,6 +1080,9 @@ function nichoCombina(loja: LojaConcorrente, nicho: string): boolean {
   if (/hambur|burger|lanche/.test(tema)) return /hambur|burger|lanche|hot dog/.test(blob);
   if (/acai/.test(tema)) return /acai|sorvet/.test(blob);
   if (/sushi/.test(tema)) return /sushi|japa|temaki/.test(blob);
+  if (/pastel/.test(tema)) return /pastel|salgad/.test(blob);
+  if (/esfiha/.test(tema)) return /esfiha|arabe|kibe/.test(blob);
+  if (/churrasco/.test(tema)) return /frango|churrasco|espet/.test(blob);
   if (/marmita/.test(tema)) return /marmit|executivo/.test(blob);
   if (/doceria/.test(tema)) return /doce|bolo|doceria/.test(blob);
   if (/padaria/.test(tema)) return /padaria|cafe/.test(blob);
@@ -1109,6 +1140,16 @@ export async function buscarLojasConcorrentesDetalhe(opts: {
   };
   if (cidade.length < 2 || nicho.length < 2) {
     return { lojas: [], meta: metaVazia };
+  }
+  if (ehNichoServicoHunter(nicho)) {
+    return {
+      lojas: [],
+      meta: {
+        ...metaVazia,
+        erroExterno:
+          "O Modo Hunter busca apenas delivery e venda de comida e bebidas.",
+      },
+    };
   }
   const filtro = String(opts.concorrente || "").trim();
   const plataformas = plataformasDoFiltro(filtro);
@@ -1187,7 +1228,11 @@ export async function buscarLojasConcorrentesDetalhe(opts: {
   const raspadas = await Promise.all(
     primeiras.map((loja) => rasparWhatsappRapido(loja, cidade)),
   );
-  const vivas = [...raspadas, ...resto].filter((loja) => ehLojaConcorrente(loja.url));
+  const vivas = [...raspadas, ...resto].filter(
+    (loja) =>
+      ehLojaConcorrente(loja.url) &&
+      !ehResultadoServicoHunter(loja.nome, loja.segmento || "", loja.url),
+  );
   const lojas = ordenarPorNicho(vivas, nicho).slice(0, 60);
   return {
     lojas,

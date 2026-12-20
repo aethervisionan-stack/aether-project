@@ -110,9 +110,9 @@ async function main() {
   }
   const overflow = await consumeHunterSearchQuota(quotaUser);
   record(
-    "Hunter limita 40 buscas/dia por parceiro",
+    "Hunter limita 80 buscas/dia por parceiro",
     lastOk && !overflow.ok && overflow.used === HUNTER_DAILY_LIMIT,
-    `41ª busca ok=${overflow.ok} usadas=${overflow.used}`,
+    `81ª busca ok=${overflow.ok} usadas=${overflow.used}`,
   );
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
