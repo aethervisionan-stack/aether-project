@@ -92,6 +92,9 @@ function respostaHunter(opts: {
   novasSalvas?: number;
   totalBanco?: number;
   saveError?: string | null;
+  brutosOsm?: number;
+  filtradas?: number;
+  jaExistiam?: number;
 }) {
   const economia = opts.lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
   const encontradas = opts.lista.length;
@@ -132,6 +135,9 @@ function respostaHunter(opts: {
     novasSalvas: opts.novasSalvas ?? 0,
     totalBanco: opts.totalBanco ?? 0,
     saveError: opts.saveError || null,
+    brutosOsm: opts.brutosOsm ?? 0,
+    filtradas: opts.filtradas ?? 0,
+    jaExistiam: opts.jaExistiam ?? 0,
     meta: opts.meta || {
       serperAtiva: false,
       fonteUsada: opts.fonte,
@@ -217,7 +223,7 @@ function unirCandidatos(
     if (!aceitaPlataforma(url, item.plataforma, alvo) && !siteProprio && !osmSemSite) continue;
     const chave = semSite ? `sem:${nome}:${nomeChave(item.cidade)}` : url;
     const existente = saida.find(
-      (atual) => nomeChave(atual.nome) === nome || (url && canonicalStoreUrl(atual.url) === url),
+      (atual) => url && canonicalStoreUrl(atual.url) === url,
     );
     if (existente) {
       if (!existente.telefone && item.telefone) existente.telefone = item.telefone;
@@ -477,6 +483,9 @@ export async function POST(request: Request) {
         novasSalvas: 0,
         totalBanco: totalVazio.total,
         saveError: totalVazio.warning || null,
+        brutosOsm: metaBusca.totalBruto,
+        filtradas: 0,
+        jaExistiam: 0,
         error: VAZIO_AO_VIVO,
         diagnostico: metaBusca.erroExterno
           ? metaBusca.erroExterno
@@ -610,6 +619,9 @@ export async function POST(request: Request) {
         lojas: oportunidadesValidadas,
         novasSalvas: 0,
         totalBanco: totalDb.total,
+        brutosOsm: metaBusca.totalBruto,
+        filtradas: salvoDb.filtradas,
+        jaExistiam: salvoDb.jaExistiam,
         oportunidades: oportunidadesValidadas,
         results: oportunidadesValidadas,
         leads: oportunidadesValidadas,
@@ -659,6 +671,9 @@ export async function POST(request: Request) {
       novasSalvas: salvoDb.saved,
       totalBanco: totalDb.total,
       saveError: salvoDb.saveError || totalDb.warning || null,
+      brutosOsm: metaBusca.totalBruto,
+      filtradas: salvoDb.filtradas,
+      jaExistiam: salvoDb.jaExistiam,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "";

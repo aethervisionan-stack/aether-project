@@ -244,7 +244,7 @@ export function HunterDatabasePanel(props: {
               </p>
               <p className="mt-1 truncate text-[12px] font-medium text-zinc-600">{lead.url}</p>
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {/^https?:\/\//i.test(lead.url) ? (
+                {/^https?:\/\//i.test(lead.url) && !/mynewstore\.local/i.test(lead.url) ? (
                   <a
                     href={lead.url}
                     target="_blank"

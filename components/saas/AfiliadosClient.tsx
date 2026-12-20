@@ -2490,6 +2490,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
           setAutoScanProgress(textoProgresso(i, rodada.cidade, rodada.uf));
           let temporaria = false;
           let novasCidade = 0;
+          let brutosOsmCidade = 0;
           let saveErrorCidade = "";
           let totalBancoCidade: number | null = null;
           try {
@@ -2515,9 +2516,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
               novasSalvas?: number;
               totalBanco?: number;
               saveError?: string | null;
-              meta?: { erroExterno?: string | null };
+              brutosOsm?: number;
+              filtradas?: number;
+              jaExistiam?: number;
+              meta?: { erroExterno?: string | null; totalBruto?: number };
             };
             novasCidade = Math.max(0, Number(data.novasSalvas || 0));
+            brutosOsmCidade = Math.max(
+              0,
+              Number(data.brutosOsm || data.meta?.totalBruto || 0),
+            );
             if (typeof data.totalBanco === "number") {
               totalBancoCidade = data.totalBanco;
             }
@@ -2577,7 +2585,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             setAutoScanProgress(alerta);
           } else {
             setAutoScanProgress(
-              `Varrendo ${rodada.cidade}/${rodada.uf} · +${novasCidade.toLocaleString("pt-BR")} lojas novas salvas · Total no banco: ${totalAtual.toLocaleString("pt-BR")}`,
+              `${rodada.cidade}/${rodada.uf}: ${brutosOsmCidade.toLocaleString("pt-BR")} no OSM · ${novasCidade.toLocaleString("pt-BR")} novas salvas · Total no banco: ${totalAtual.toLocaleString("pt-BR")}`,
             );
           }
           if ((i < fila.length - 1 || continuo) && !autoScanPararRef.current) {

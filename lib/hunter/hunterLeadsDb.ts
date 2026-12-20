@@ -73,14 +73,25 @@ export function slugifyHunterDb(raw: string): string {
 }
 
 export function ehChaveOsmHunterDb(raw: string): boolean {
-  return /^osm:[a-z0-9-]+:[a-z0-9-]+$/i.test(String(raw || "").trim());
+  const value = String(raw || "").trim().toLowerCase();
+  return (
+    /^osm:[a-z0-9-]+:[a-z0-9-]+$/i.test(value) ||
+    /^https:\/\/mynewstore\.local\/[a-z0-9-]+\/[a-z0-9._-]+$/i.test(value)
+  );
+}
+
+export function osmIdDeUrlHunterDb(raw: string): string {
+  const match = String(raw || "").match(
+    /openstreetmap\.org\/(node|way|relation)\/(\d+)/i,
+  );
+  return match ? `${match[1].toLowerCase()}-${match[2]}` : "";
 }
 
 function urlGenericaHunterDb(raw: string): boolean {
   const value = String(raw || "").trim();
   if (!value) return true;
   if (ehChaveOsmHunterDb(value)) return true;
-  return /openstreetmap\.org|google\.[^/\s]+\/maps|maps\.google|goo\.gl\/maps|maps\.app\.goo\.gl/i.test(
+  return /openstreetmap\.org|google\.[^/\s]+\/maps|maps\.google|goo\.gl\/maps|maps\.app\.goo\.gl|mynewstore\.local/i.test(
     value,
   );
 }
@@ -92,21 +103,27 @@ export function chaveUnicaHunterDb(opts: {
   semSite?: boolean;
 }): string {
   const bruto = String(opts.url || "").trim();
-  if (ehChaveOsmHunterDb(bruto)) return bruto.toLowerCase();
+  if (ehChaveOsmHunterDb(bruto)) {
+    return bruto.startsWith("http") ? bruto.replace(/\/+$/, "") : bruto.toLowerCase();
+  }
   if (!opts.semSite && !urlGenericaHunterDb(bruto)) {
     const propria = normalizarUrlHunterDb(bruto);
     if (propria && !urlGenericaHunterDb(propria)) return propria;
   }
   const cidadeSlug = slugifyHunterDb(opts.cidade || "") || "cidade";
   const nomeSlug = slugifyHunterDb(opts.nome || "") || "loja";
-  return `osm:${cidadeSlug}:${nomeSlug}`;
+  const osmId = osmIdDeUrlHunterDb(bruto) || nomeSlug;
+  return `https://mynewstore.local/${cidadeSlug}/${osmId}-${nomeSlug}`;
 }
 
 export function normalizarUrlHunterDb(raw: string): string {
   const value = String(raw || "").trim();
   if (!value) return "";
-  if (ehChaveOsmHunterDb(value) || value.toLowerCase().startsWith("osm:")) {
+  if (value.toLowerCase().startsWith("osm:")) {
     return value.toLowerCase();
+  }
+  if (/^https?:\/\/mynewstore\.local\//i.test(value)) {
+    return value.replace(/\/+$/, "");
   }
   try {
     const url = new URL(value.startsWith("http") ? value : `https://${value}`);
@@ -140,7 +157,7 @@ export function nomeConcorrenteHunterDb(raw: string): string {
 }
 
 function tabelaAusente(message: string): boolean {
-  return /hunter_leads_db|schema cache|does not exist|could not find/i.test(message);
+  return /hunter_leads_db|schema cache|does not exist/i.test(message);
 }
 
 function avisoTabela(): string {
@@ -150,7 +167,10 @@ function avisoTabela(): string {
 function linhaDeOportunidade(
   item: OportunidadeConcorrencia,
   nicho: string,
-): (Omit<HunterLeadSalvo, "id" | "created_at" | "abordada"> & { urlLegado?: string }) | null {
+): (Omit<HunterLeadSalvo, "id" | "created_at" | "abordada"> & {
+  urlLegado?: string;
+  urlsLegado?: string[];
+}) | null {
   const nome = String(item.nome || "").trim().slice(0, 180);
   if (nome.length < 2) return null;
   const cidade = String(item.cidade || "").trim().slice(0, 80);
@@ -162,11 +182,17 @@ function linhaDeOportunidade(
   });
   if (!url) return null;
   const urlLegado = normalizarUrlHunterDb(item.concorrenteUrl);
+  const urlLegadoWww =
+    urlLegado.startsWith("https://") && !urlLegado.startsWith("https://www.")
+      ? urlLegado.replace("https://", "https://www.")
+      : "";
+  const chaveOsmAntiga = `osm:${slugifyHunterDb(cidade) || "cidade"}:${slugifyHunterDb(nome) || "loja"}`;
   const cidadeUf = String(item.cidadeUF || item.cidade || "");
   const ufMatch = cidadeUf.match(/\b([A-Z]{2})\b/);
   return {
     url,
     urlLegado: urlLegado && urlLegado !== url ? urlLegado : undefined,
+    urlsLegado: [...new Set([urlLegado, urlLegadoWww, chaveOsmAntiga].filter((item) => item && item !== url))],
     nome,
     cidade,
     uf: (ufMatch?.[1] || inferirEstado(item.cidade) || "").toUpperCase(),
@@ -181,7 +207,12 @@ function linhaDeOportunidade(
 }
 
 function deduplicarLinhasHunter(
-  rows: Array<Omit<HunterLeadSalvo, "id" | "created_at" | "abordada"> & { urlLegado?: string }>,
+  rows: Array<
+    Omit<HunterLeadSalvo, "id" | "created_at" | "abordada"> & {
+      urlLegado?: string;
+      urlsLegado?: string[];
+    }
+  >,
 ) {
   const urls = new Set<string>();
   const saida: typeof rows = [];
@@ -203,11 +234,16 @@ async function urlsJaSalvasHunterDb(
 ): Promise<{ urls: Set<string>; error?: string }> {
   const existentes = new Set<string>();
   const unicas = [...new Set(urls.filter(Boolean))];
-  for (let i = 0; i < unicas.length; i += 80) {
-    const lote = unicas.slice(i, i + 80);
-    const { data, error } = await supabase.from(TABELA).select("url").in("url", lote);
-    if (error) return { urls: existentes, error: error.message };
-    for (const row of data || []) {
+  const lotes: string[][] = [];
+  for (let i = 0; i < unicas.length; i += 150) {
+    lotes.push(unicas.slice(i, i + 150));
+  }
+  const resultados = await Promise.all(
+    lotes.map((lote) => supabase.from(TABELA).select("url").in("url", lote)),
+  );
+  for (const resultado of resultados) {
+    if (resultado.error) return { urls: existentes, error: resultado.error.message };
+    for (const row of resultado.data || []) {
       const url = String((row as { url?: string }).url || "");
       if (url) existentes.add(url);
     }
@@ -218,39 +254,49 @@ async function urlsJaSalvasHunterDb(
 export async function salvarLeadsHunterDb(opts: {
   nicho: string;
   items: OportunidadeConcorrencia[];
-}): Promise<{ saved: number; warning?: string; saveError?: string }> {
-  const rows = deduplicarLinhasHunter(
-    opts.items
-      .map((item) => linhaDeOportunidade(item, opts.nicho))
-      .filter((item): item is NonNullable<typeof item> => Boolean(item)),
-  ).slice(0, 500);
-  if (rows.length === 0) return { saved: 0 };
+}): Promise<{
+  saved: number;
+  jaExistiam: number;
+  filtradas: number;
+  warning?: string;
+  saveError?: string;
+}> {
+  const mapeadas = opts.items
+    .map((item) => linhaDeOportunidade(item, opts.nicho))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+  const rows = deduplicarLinhasHunter(mapeadas).slice(0, 500);
+  const filtradas = Math.max(0, opts.items.length - rows.length);
+  if (rows.length === 0) return { saved: 0, jaExistiam: 0, filtradas };
   try {
     const supabase = clienteHunterDb();
     const lookup = await urlsJaSalvasHunterDb(
       supabase,
-      rows.flatMap((row) => [row.url, row.urlLegado || ""]),
+      rows.flatMap((row) => [row.url, ...(row.urlsLegado || []), row.urlLegado || ""]),
     );
     if (lookup.error) {
       const saveError = mensagemErroHunterDb(lookup.error);
-      return { saved: 0, warning: saveError, saveError };
+      return { saved: 0, jaExistiam: 0, filtradas, warning: saveError, saveError };
     }
     const ineditas = rows
-      .filter((row) => !lookup.urls.has(row.url) && !(row.urlLegado && lookup.urls.has(row.urlLegado)))
-      .map(({ urlLegado: _urlLegado, ...row }) => row);
-    if (ineditas.length === 0) return { saved: 0 };
+      .filter((row) => {
+        if (lookup.urls.has(row.url)) return false;
+        return !(row.urlsLegado || []).some((legado) => lookup.urls.has(legado));
+      })
+      .map(({ urlLegado: _urlLegado, urlsLegado: _urlsLegado, ...row }) => row);
+    const jaExistiam = rows.length - ineditas.length;
+    if (ineditas.length === 0) return { saved: 0, jaExistiam, filtradas };
     const { error } = await supabase.from(TABELA).insert(ineditas);
     if (error) {
       const saveError = mensagemErroHunterDb(error.message);
-      return { saved: 0, warning: saveError, saveError };
+      return { saved: 0, jaExistiam, filtradas, warning: saveError, saveError };
     }
-    return { saved: ineditas.length };
+    return { saved: ineditas.length, jaExistiam, filtradas };
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
     const saveError = mensagemErroHunterDb(
       message || "Não foi possível gravar o Banco de Dados do Modo Hunter agora.",
     );
-    return { saved: 0, warning: saveError, saveError };
+    return { saved: 0, jaExistiam: 0, filtradas, warning: saveError, saveError };
   }
 }
 
@@ -339,7 +385,7 @@ export async function marcarLeadHunterDb(
   abordada: boolean,
 ): Promise<{ ok: boolean; warning?: string }> {
   const chave = ehChaveOsmHunterDb(url) || String(url || "").trim().toLowerCase().startsWith("osm:")
-    ? String(url || "").trim().toLowerCase()
+    ? normalizarUrlHunterDb(url)
     : normalizarUrlHunterDb(url);
   if (!chave) return { ok: false, warning: "Informe a URL da loja." };
   try {
