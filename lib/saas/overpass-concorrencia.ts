@@ -210,7 +210,15 @@ function urlDigital(tags: Record<string, string>): string {
 }
 
 function telefoneDe(tags: Record<string, string>): string {
-  const raw = String(tags["contact:whatsapp"] || tags["contact:phone"] || tags.phone || "");
+  const raw = String(
+    tags["contact:whatsapp"] ||
+      tags["contact:mobile"] ||
+      tags.mobile ||
+      tags["contact:phone"] ||
+      tags.phone ||
+      tags["phone:mobile"] ||
+      "",
+  );
   const numeros = raw
     .split(/[;/,]/)
     .map((parte) => parte.replace(/\D/g, ""))
@@ -307,15 +315,29 @@ function gradeDaCidade(ponto: Ponto, anel: number): Ponto[] {
   ];
 }
 
-function queryGrade(ponto: Ponto): string {
-  const raio = `(around:6000,${ponto.lat},${ponto.lon})`;
-  const contato =
-    '(if: t["phone"] || t["contact:phone"] || t["contact:whatsapp"] || t["website"] || t["contact:website"] || t["contact:instagram"] || t["url"] || t["addr:street"])';
-  const linhas = ["amenity", "shop", "craft", "office"].flatMap((tipo) => [
-    `  node["name"]["${tipo}"]${contato}${raio};`,
-    `  way["name"]["${tipo}"]${contato}${raio};`,
-  ]);
-  return `[out:json][timeout:8];\n(\n${linhas.join("\n")}\n);\nout center 500;`;
+function nichoComida(nicho: string): boolean {
+  return /pizza|hambur|burger|lanche|restaur|sushi|a[cç]a[ií]|marmit|comida|delivery|pastel|esfiha|padaria|lanchonete/i.test(
+    nicho,
+  );
+}
+
+function queryGrade(ponto: Ponto, nicho = ""): string {
+  const raio = `(around:12000,${ponto.lat},${ponto.lon})`;
+  const contato = nichoComida(nicho)
+    ? ""
+    : '(if: t["phone"] || t["contact:phone"] || t["contact:whatsapp"] || t["website"] || t["contact:website"] || t["contact:instagram"] || t["url"] || t["addr:street"])';
+  const linhas = nichoComida(nicho)
+    ? [
+        `  node["name"]["amenity"~"restaurant|fast_food|cafe"]${raio};`,
+        `  way["name"]["amenity"~"restaurant|fast_food|cafe"]${raio};`,
+        `  node["name"]["cuisine"]${raio};`,
+        `  way["name"]["cuisine"]${raio};`,
+      ]
+    : ["amenity", "shop", "craft", "office"].flatMap((tipo) => [
+        `  node["name"]["${tipo}"]${contato}${raio};`,
+        `  way["name"]["${tipo}"]${contato}${raio};`,
+      ]);
+  return `[out:json][timeout:12];\n(\n${linhas.join("\n")}\n);\nout center 500;`;
 }
 
 function queryOverpass(ponto: Ponto, filtros: string[]): string {
@@ -406,10 +428,10 @@ export async function buscarConcorrentesOverpass(opts: {
   const ponto = await localizarCidade(cidade, opts.pais);
   if (!ponto) return { lojas: [], mapaIndisponivel: true };
   if (opts.grade) {
-    const espera = Math.min(6000, Math.max(1500, opts.esperaMs || 4200));
+    const espera = Math.min(12000, Math.max(1500, opts.esperaMs || 8000));
     const zonas = gradeDaCidade(ponto, opts.anel || 0);
     const lotes = await Promise.all(
-      zonas.map((zona) => primeiroEspelho(queryGrade(zona), espera)),
+      zonas.map((zona) => primeiroEspelho(queryGrade(zona, nicho), espera)),
     );
     if (lotes.every((lote) => !lote)) return { lojas: [], mapaIndisponivel: true };
     const elements = lotes.flatMap((lote) => lote || []);
@@ -425,7 +447,7 @@ export async function buscarConcorrentesOverpass(opts: {
       const digital = urlDigital(tags);
       const telefone = telefoneDe(tags);
       const endereco = enderecoDe(tags);
-      if (!digital && !telefone && !endereco) continue;
+      if (!nichoComida(nicho) && !digital && !telefone && !endereco) continue;
       const plataforma = digital ? classificarPlataforma(digital) : "Sem site";
       const url = digital ? normalizarUrlConcorrente(digital, nome, cidade, plataforma) : "";
       const chave = (digital ? url : `sem:${fold(nome)}`).replace(/\/+$/, "").toLowerCase();

@@ -12,11 +12,16 @@ import {
   chanceMigracaoLead,
   detectarPlataformaUrl,
   normalizarUrlConcorrente,
+  prioridadeLeadHunter,
   type OportunidadeConcorrencia,
   resolveHunterPais,
   valorEconomiaHunter,
 } from "@/lib/saas/hunter-concorrencia";
+import { buscarPlacesPaginado } from "@/lib/hunter/googlePlacesSearch";
+import { buscarLojasRestaurantGuru } from "@/lib/hunter/restaurantGuru";
+import { googlePlacesApiKey, hasGooglePlacesKey } from "@/lib/saas/radar-clientes";
 import { enriquecerOportunidadesHunter } from "@/lib/hunter/validarLeads";
+import { enriquecerContatosHunter } from "@/lib/hunter/enriquecerContatos";
 import { ehConsultaBrasil } from "@/lib/saas/estado-loja";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
 import { publicarLojasHunter, urlsNoHistorico } from "@/lib/saas/lojas-globais";
@@ -70,7 +75,7 @@ function nomeChave(nome: string): string {
 const VAZIO_AO_VIVO =
   "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.";
 
-type FonteHunter = "overpass" | "web_search";
+type FonteHunter = "overpass" | "web_search" | "google_places";
 
 function respostaHunter(opts: {
   fonte: FonteHunter;
@@ -87,7 +92,12 @@ function respostaHunter(opts: {
 }) {
   const economia = opts.lista.reduce((total, item) => total + item.economiaEstimadaMes, 0);
   const encontradas = opts.lista.length;
-  const source = opts.fonte === "web_search" ? "delivery" : "overpass";
+  const source =
+    opts.fonte === "google_places"
+      ? "google_places"
+      : opts.fonte === "web_search"
+        ? "delivery"
+        : "overpass";
   return NextResponse.json({
     ok: true,
     source,
@@ -162,14 +172,6 @@ function unirCandidatos(
   const urls = new Set<string>();
   const nomes = new Set<string>();
   const fila: Candidato[] = [
-    ...delivery.map((loja) => ({
-      nome: loja.nome,
-      url: loja.url,
-      plataforma: loja.plataforma,
-      telefone: "",
-      endereco: "",
-      cidade: loja.cidade,
-    })),
     ...mapa.map((loja) => ({
       nome: loja.nome,
       url: loja.url,
@@ -178,6 +180,14 @@ function unirCandidatos(
       endereco: loja.endereco,
       cidade: loja.cidade,
       semSite: Boolean(loja.semSite),
+    })),
+    ...delivery.map((loja) => ({
+      nome: loja.nome,
+      url: loja.url,
+      plataforma: loja.plataforma,
+      telefone: "",
+      endereco: "",
+      cidade: loja.cidade,
     })),
   ];
   for (const item of fila) {
@@ -188,6 +198,20 @@ function unirCandidatos(
     if (!semSite && !aceitaPlataforma(url, item.plataforma, alvo)) continue;
     if (alvo && semSite) continue;
     const chave = semSite ? `sem:${nome}:${nomeChave(item.cidade)}` : url;
+    const existente = saida.find(
+      (atual) => nomeChave(atual.nome) === nome || (url && canonicalStoreUrl(atual.url) === url),
+    );
+    if (existente) {
+      if (!existente.telefone && item.telefone) existente.telefone = item.telefone;
+      if (!existente.endereco && item.endereco) existente.endereco = item.endereco;
+      if ((!existente.url || existente.semSite) && url && !semSite) {
+        existente.url = url;
+        existente.semSite = false;
+        existente.plataforma =
+          plataformaDaUrlDelivery(url) || detectarPlataformaUrl(url) || item.plataforma;
+      }
+      continue;
+    }
     if (urls.has(chave) || nomes.has(nome)) continue;
     urls.add(chave);
     nomes.add(nome);
@@ -274,7 +298,7 @@ export async function POST(request: Request) {
       ? [cidadeBusca, "Rio de Janeiro", "Curitiba", "Belo Horizonte", "Bauru", "Campinas"]
       : [cidadeBusca];
     const inicio = Date.now();
-    const prazoMs = 18000;
+    const prazoMs = 48000;
     const concorrenteId = String(body.concorrente || "").trim();
     const alvo =
       concorrenteId === "menudino_olaclick"
@@ -291,9 +315,18 @@ export async function POST(request: Request) {
       mapaIndisponivel: true,
       temApp: false,
       temMapa: false,
+      temPlaces: false,
     };
     const coletar = async (cidadeAlvo: string, termo: string, indice: number, esperaMs: number) => {
-      const [apps, mapa] = await Promise.allSettled([
+      const placesPromise = hasGooglePlacesKey()
+        ? buscarPlacesPaginado({
+            textQuery: `${termo} em ${cidadeAlvo}`,
+            apiKey: googlePlacesApiKey(),
+            paginas: 3,
+            detalhes: true,
+          })
+        : Promise.resolve([]);
+      const [apps, mapa, places, guru] = await Promise.allSettled([
         buscarLojasAppsDelivery(cidadeAlvo, termo, alvo?.id, indice),
         buscarConcorrentesOverpass({
           cidade: cidadeAlvo,
@@ -304,15 +337,42 @@ export async function POST(request: Request) {
           anel: indice,
           esperaMs,
         }),
+        placesPromise,
+        buscarLojasRestaurantGuru(cidadeAlvo, termo, 60),
       ]);
       const delivery = apps.status === "fulfilled" ? apps.value : [];
       const over =
         mapa.status === "fulfilled" ? mapa.value : { lojas: [], mapaIndisponivel: true };
+      const placesLojas =
+        places.status === "fulfilled"
+          ? places.value.map((loja) => ({
+              nome: loja.nome,
+              url: loja.website,
+              plataforma: loja.website ? detectarPlataformaUrl(loja.website) : "Sem site",
+              telefone: loja.telefone,
+              endereco: loja.endereco,
+              cidade: cidadeAlvo,
+              semSite: !loja.website,
+            }))
+          : [];
+      const guruLojas =
+        guru.status === "fulfilled"
+          ? guru.value.map((loja) => ({
+              nome: loja.nome,
+              url: loja.url,
+              plataforma: loja.url ? detectarPlataformaUrl(loja.url) : "Sem site",
+              telefone: loja.telefone,
+              endereco: loja.endereco,
+              cidade: cidadeAlvo,
+              semSite: !loja.url,
+            }))
+          : [];
       return {
-        candidatos: unirCandidatos(delivery, over.lojas, alvo),
+        candidatos: unirCandidatos(delivery, [...placesLojas, ...guruLojas, ...over.lojas], alvo),
         mapaIndisponivel: mapa.status !== "fulfilled" || over.mapaIndisponivel,
         temApp: delivery.length > 0,
         temMapa: over.lojas.length > 0,
+        temPlaces: placesLojas.length > 0,
       };
     };
     const soNovas = async (lista: Candidato[]) => {
@@ -336,44 +396,50 @@ export async function POST(request: Request) {
       }
       const restante = prazoMs - (Date.now() - inicio);
       const lote = await comPrazo(
-        coletar(cidadeAlvo, nicho, indiceBusca, Math.min(4200, restante)),
-        Math.min(8000, Math.max(1500, restante)),
+        coletar(cidadeAlvo, nicho, indiceBusca, Math.min(12000, restante)),
+        Math.min(40000, Math.max(12000, restante)),
         vazioColeta,
       );
-      if (lote === vazioColeta && restante < 8000) estourouPrazo = true;
+      if (lote === vazioColeta && restante < 12000) estourouPrazo = true;
       const juntas = unirCandidatos([], [...coleta.candidatos, ...lote.candidatos], alvo);
       coleta = {
         candidatos: juntas,
         mapaIndisponivel: coleta.mapaIndisponivel && lote.mapaIndisponivel,
         temApp: coleta.temApp || lote.temApp,
         temMapa: coleta.temMapa || lote.temMapa,
+        temPlaces: coleta.temPlaces || lote.temPlaces,
       };
       if (!consultaNacional) break;
-      if (coleta.candidatos.length >= 24) break;
+      if (coleta.candidatos.length >= 60) break;
     }
     let candidatos = coleta.candidatos;
     let novas = await soNovas(candidatos);
-    if (!incluirVistas && novas.length < 20 && Date.now() - inicio < prazoMs - 3000) {
+    while (
+      (incluirVistas ? candidatos.length : novas.length) < 50 &&
+      indiceBusca < 3 &&
+      Date.now() - inicio < prazoMs - 4000
+    ) {
       const extra = await comPrazo(
-        coletar(cidadeBusca, nicho, indiceBusca + 1, 2800),
-        6000,
+        coletar(cidadeBusca, nicho, indiceBusca + 1, 8000),
+        16000,
         vazioColeta,
       );
-      if (extra !== vazioColeta) {
-        indiceBusca += 1;
-        avancou = true;
-        const juntas = unirCandidatos([], [...candidatos, ...extra.candidatos], alvo);
-        candidatos = juntas;
-        novas = await soNovas(juntas);
-        coleta = {
-          candidatos: juntas,
-          mapaIndisponivel: coleta.mapaIndisponivel && extra.mapaIndisponivel,
-          temApp: coleta.temApp || extra.temApp,
-          temMapa: coleta.temMapa || extra.temMapa,
-        };
-      } else {
+      if (extra === vazioColeta) {
         estourouPrazo = true;
+        break;
       }
+      indiceBusca += 1;
+      avancou = true;
+      const juntas = unirCandidatos([], [...candidatos, ...extra.candidatos], alvo);
+      candidatos = juntas;
+      novas = await soNovas(juntas);
+      coleta = {
+        candidatos: juntas,
+        mapaIndisponivel: coleta.mapaIndisponivel && extra.mapaIndisponivel,
+        temApp: coleta.temApp || extra.temApp,
+        temMapa: coleta.temMapa || extra.temMapa,
+        temPlaces: coleta.temPlaces || extra.temPlaces,
+      };
     }
     const filtrados = incluirVistas ? candidatos : novas;
     if (filtrados.length === 0) {
@@ -398,7 +464,7 @@ export async function POST(request: Request) {
           paisLabel: paisMeta.label,
         },
         debug_info: {
-          fonte: coleta.temApp ? "web_search" : "overpass",
+          fonte: coleta.temPlaces ? "google_places" : coleta.temApp ? "web_search" : "overpass",
           total_bruto: candidatos.length,
           filtradas_historico: Math.max(0, candidatos.length - novas.length),
         },
@@ -459,7 +525,27 @@ export async function POST(request: Request) {
       economiaEstimadaMes: valorEconomiaHunter(item),
     }));
 
-    const oportunidadesValidadas = await enriquecerOportunidadesHunter(oportunidades);
+    const faltandoContato = oportunidades.filter(
+      (item) => String(item.telefoneWhatsapp || "").replace(/\D/g, "").length < 10,
+    ).length;
+    const comContato =
+      faltandoContato > 8
+        ? await enriquecerContatosHunter(oportunidades, 24)
+        : oportunidades;
+    const oportunidadesValidadas = (await enriquecerOportunidadesHunter(comContato)).sort(
+      (a, b) => {
+        const nichoScore = (item: OportunidadeConcorrencia) => {
+          const blob = `${item.nome} ${item.plataformaDetectada || ""}`.toLowerCase();
+          const n = nicho.toLowerCase();
+          if (/pizza/.test(n) && /pizza/.test(blob)) return 2;
+          if (/hambur|burger/.test(n) && /hambur|burger/.test(blob)) return 2;
+          return 1;
+        };
+        const prio = prioridadeLeadHunter(b) - prioridadeLeadHunter(a);
+        if (prio) return prio;
+        return nichoScore(b) - nichoScore(a);
+      },
+    );
 
     const published = await publicarLojasHunter({
       userId: user.id,
@@ -473,7 +559,7 @@ export async function POST(request: Request) {
       console.error("[Modo Hunter Error]", "historico", published.warning);
     }
     return respostaHunter({
-      fonte: coleta.temApp ? "web_search" : "overpass",
+      fonte: coleta.temPlaces ? "google_places" : coleta.temApp ? "web_search" : "overpass",
       lista: oportunidadesValidadas,
       totalBruto: oportunidades.length,
       filtradasHistorico: published.filtradasHistorico,

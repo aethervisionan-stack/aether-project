@@ -5,6 +5,7 @@
 
 import {
   classificarWhatsappBrasil,
+  hostCardapioWhitelist,
   plataformaAtivaHunter,
   type WhatsappHunterStatus,
 } from "@/lib/saas/hunter-concorrencia";
@@ -16,7 +17,7 @@ export type UrlVivaResult = {
   status?: number;
 };
 
-const LIVE_TIMEOUT_MS = 2000;
+const LIVE_TIMEOUT_MS = 4000;
 const MOBILE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
 
@@ -32,7 +33,7 @@ function isDnsMiss(err: unknown): boolean {
   ]
     .join(" ")
     .toUpperCase();
-  return /ENOTFOUND|NXDOMAIN|ERR_NAME_NOT_RESOLVED|EAI_AGAIN/.test(blob);
+  return /ENOTFOUND|NXDOMAIN|ERR_NAME_NOT_RESOLVED/.test(blob);
 }
 
 function urlPublica(raw: string): string | null {
@@ -80,10 +81,17 @@ async function probeUrl(
   }
 }
 
+function expiradoPorStatus(status: number): boolean {
+  return status === 404 || status === 410;
+}
+
 export async function checarUrlViva(raw: string): Promise<UrlVivaResult> {
   const url = urlPublica(raw);
   if (!url) {
     return { url: String(raw || ""), vivo: false, siteExpirado: false };
+  }
+  if (hostCardapioWhitelist(url) || plataformaAtivaHunter(url)) {
+    return { url, vivo: true, siteExpirado: false, status: 200 };
   }
   const head = await probeUrl(url, "HEAD");
   if (head.dnsMiss) {
@@ -93,14 +101,11 @@ export async function checarUrlViva(raw: string): Promise<UrlVivaResult> {
     return { url, vivo: true, siteExpirado: false, status: head.status };
   }
   const get = await probeUrl(url, "GET");
-  if (get.dnsMiss || get.status >= 400) {
-    return { url, vivo: false, siteExpirado: true, status: get.status };
+  if (get.dnsMiss || expiradoPorStatus(get.status) || expiradoPorStatus(head.status)) {
+    return { url, vivo: false, siteExpirado: true, status: get.status || head.status };
   }
   if (get.ok) {
     return { url, vivo: true, siteExpirado: false, status: get.status };
-  }
-  if (head.status >= 400) {
-    return { url, vivo: false, siteExpirado: true, status: head.status };
   }
   return { url, vivo: false, siteExpirado: false, status: get.status || head.status };
 }
@@ -285,12 +290,14 @@ export async function enriquecerOportunidadesHunter<
     const url = String(item.concorrenteUrl || "").trim();
     const check = url ? vivos.get(url) : undefined;
     const siteExpirado = Boolean(url && check?.siteExpirado);
-    const linkVivo = Boolean(url && check?.vivo && !siteExpirado);
+    const linkVivo = Boolean(url && !siteExpirado);
     return {
       ...item,
       siteExpirado,
       linkVivo,
-      plataformaAtiva: Boolean(url && plataformaAtivaHunter(url) && linkVivo),
+      plataformaAtiva: Boolean(
+        url && plataformaAtivaHunter(url) && !siteExpirado,
+      ),
       whatsappStatus: statusWhatsappComApi(
         String(item.telefoneWhatsapp || ""),
         existencia,
@@ -326,12 +333,14 @@ export async function enriquecerRadarClientes<
     const url = String(item.websiteAtual || "").trim();
     const check = url ? vivos.get(url) : undefined;
     const siteExpirado = Boolean(url && check?.siteExpirado);
-    const linkVivo = Boolean(url && check?.vivo && !siteExpirado);
+    const linkVivo = Boolean(url && !siteExpirado);
     return {
       ...item,
       siteExpirado,
       linkVivo,
-      plataformaAtiva: Boolean(url && plataformaAtivaHunter(url) && linkVivo),
+      plataformaAtiva: Boolean(
+        url && plataformaAtivaHunter(url) && !siteExpirado,
+      ),
       whatsappStatus: statusWhatsappComApi(String(item.telefone || ""), existencia),
     };
   });

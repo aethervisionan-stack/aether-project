@@ -29,7 +29,7 @@ export async function POST(request: Request) {
 
     if (Array.isArray(body.clientes)) {
       const clientes = await enriquecerRadarClientes(
-        body.clientes.slice(0, 80).map((item) => ({
+        body.clientes.slice(0, 120).map((item) => ({
           ...item,
           telefone: String(item.telefone || ""),
           websiteAtual: item.websiteAtual ? String(item.websiteAtual) : null,
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
     const oportunidades = await enriquecerOportunidadesHunter(
       (Array.isArray(body.oportunidades) ? body.oportunidades : [])
-        .slice(0, 80)
+        .slice(0, 120)
         .map((item) => ({
           ...item,
           concorrenteUrl: String(item.concorrenteUrl || ""),

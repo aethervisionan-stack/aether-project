@@ -159,6 +159,7 @@ import {
   dominioLeadCardapio,
   leadTemLinkCardapio,
   normalizarUrlConcorrente,
+  prioridadeLeadHunter,
   textoEconomiaHunter,
   valorEconomiaHunter,
   type HunterConcorrenciaKpis,
@@ -344,11 +345,7 @@ function whatsappStatusLead(telefone: string, status?: string) {
 
 function prioridadeLinkHunter(item: OportunidadeConcorrencia): number {
   if (item.siteExpirado) return 0;
-  if (item.plataformaAtiva || (item.linkVivo && leadTemLinkCardapio(item))) {
-    return 3;
-  }
-  if (leadTemLinkCardapio(item)) return 2;
-  return 1;
+  return prioridadeLeadHunter(item);
 }
 
 function scriptMigracao(item: OportunidadeConcorrencia): string {
@@ -1082,15 +1079,9 @@ export function AfiliadosClient() {
             whatsappStatusLead(item.telefone, item.whatsappStatus) === "valido",
         )
       : base;
-    return [...filtradoWa].sort((a, b) => {
-      const score = (item: RadarCliente) => {
-        if (item.siteExpirado) return 0;
-        if (item.plataformaAtiva || item.linkVivo) return 3;
-        if (item.websiteAtual && !item.semSiteProprio) return 2;
-        return 1;
-      };
-      return score(b) - score(a);
-    });
+    return [...filtradoWa].sort(
+      (a, b) => prioridadeLeadHunter(b) - prioridadeLeadHunter(a),
+    );
   }, [radarClientes, radarPresenca, radarSomenteWhatsappCelular]);
 
   const loadMe = useCallback(async (opts?: { silent?: boolean }) => {

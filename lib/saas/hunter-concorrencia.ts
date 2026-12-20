@@ -264,11 +264,61 @@ const DDDS_BRASIL = new Set([
 ]);
 
 const PLATAFORMAS_ATIVAS =
-  /anota\.ai|goomer|cardapioweb|ifood\.com|menudino|olaclick|yooga|pedir\.to|neemo|saipos|wabiz/;
+  /anota\.ai|goomer\.app|goomer\.com\.br|goomer|cardapioweb\.com|cardapioweb|ifood\.com\.br|ifood\.com|99food\.com|99app\.com|menudino\.com|menudino|olaclick\.com|olaclick\.app|olaclick|pedir\.to|yooga\.com\.br|yooga|neemo\.com\.br|neemo|saipos\.com|saipos|wabiz\.delivery|wabiz|instagram\.com|linktr\.ee|linktree\.com/;
+
+export const HOSTS_CARDAPIO_WHITELIST = [
+  "anota.ai",
+  "goomer.app",
+  "goomer.com.br",
+  "cardapioweb.com",
+  "menudino.com",
+  "olaclick.com",
+  "olaclick.app",
+  "ifood.com.br",
+  "ifood.com",
+  "99food.com",
+  "pedir.to",
+  "yooga.com.br",
+  "neemo.com.br",
+  "saipos.com",
+  "wabiz.delivery",
+  "instagram.com",
+  "linktr.ee",
+  "linktree.com",
+] as const;
+
+export function hostCardapioWhitelist(url: string): boolean {
+  const host = dominioLeadSafe(url);
+  if (!host) return false;
+  return HOSTS_CARDAPIO_WHITELIST.some(
+    (item) => host === item || host.endsWith(`.${item}`),
+  );
+}
 
 export function plataformaAtivaHunter(url: string): boolean {
   const host = dominioLeadSafe(url);
-  return Boolean(host && PLATAFORMAS_ATIVAS.test(host));
+  return Boolean(host && (hostCardapioWhitelist(url) || PLATAFORMAS_ATIVAS.test(host)));
+}
+
+export function prioridadeLeadHunter(lead: {
+  concorrenteUrl?: string;
+  websiteAtual?: string | null;
+  telefoneWhatsapp?: string;
+  telefone?: string;
+  semSite?: boolean;
+  semSiteProprio?: boolean;
+  siteExpirado?: boolean;
+  linkVivo?: boolean;
+  plataformaAtiva?: boolean;
+  whatsappStatus?: WhatsappHunterStatus;
+}): number {
+  const telefone = String(lead.telefoneWhatsapp || lead.telefone || "");
+  const celular =
+    lead.whatsappStatus === "valido" || classificarWhatsappBrasil(telefone) === "valido";
+  const cardapio = leadTemLinkCardapio(lead);
+  if (cardapio && celular) return 3;
+  if (celular) return 2;
+  return 1;
 }
 
 function dominioLeadSafe(url: string): string {
@@ -316,9 +366,7 @@ export function leadTemLinkCardapio(lead: {
   const url = String(lead.concorrenteUrl || lead.websiteAtual || "").trim();
   if (!url) return false;
   if (/google\.[^/]+\/search|sem site/i.test(url)) return false;
-  if (lead.linkVivo === false) return false;
-  if (lead.plataformaAtiva === false && lead.linkVivo !== true) return false;
-  return lead.plataformaAtiva === true || plataformaAtivaHunter(url) || lead.linkVivo === true;
+  return true;
 }
 
 export function dominioLeadCardapio(url: string): string {

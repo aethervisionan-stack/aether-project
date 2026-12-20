@@ -4,6 +4,7 @@ import {
   searchRadarClientes,
 } from "@/lib/saas/radar-clientes";
 import { enriquecerRadarClientes } from "@/lib/hunter/validarLeads";
+import { prioridadeLeadHunter } from "@/lib/saas/hunter-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -49,7 +50,9 @@ export async function POST(request: Request) {
       pais: paisMeta.code,
       nacional,
     });
-    const clientes = await enriquecerRadarClientes(result.clientes);
+    const clientes = (await enriquecerRadarClientes(result.clientes)).sort(
+      (a, b) => prioridadeLeadHunter(b) - prioridadeLeadHunter(a),
+    );
 
     return NextResponse.json({
       ok: true,

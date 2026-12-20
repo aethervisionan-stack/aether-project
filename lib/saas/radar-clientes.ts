@@ -218,7 +218,9 @@ function isPlaceholderKey(key: string | undefined): boolean {
 }
 
 export function googlePlacesApiKey(): string {
-  return String(process.env.GOOGLE_PLACES_API_KEY || "").trim();
+  return String(
+    process.env.GOOGLE_PLACES_API_KEY || process.env.GOOGLE_MAPS_API_KEY || "",
+  ).trim();
 }
 
 export function hasGooglePlacesKey(): boolean {
@@ -383,66 +385,29 @@ function rankClientes(list: RadarCliente[]): RadarCliente[] {
 async function searchGooglePlaces(
   localidade: string,
   nicho: string,
+  paginas = 3,
 ): Promise<RadarCliente[]> {
   const key = googlePlacesApiKey();
   const label = nicheQueryLabel(nicho);
-  const textQuery = `${label} in ${localidade}`;
-
-  const res = await fetch(
-    "https://places.googleapis.com/v1/places:searchText",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": [
-          "places.displayName",
-          "places.formattedAddress",
-          "places.nationalPhoneNumber",
-          "places.internationalPhoneNumber",
-          "places.websiteUri",
-          "places.location",
-          "places.rating",
-        ].join(","),
-      },
-      body: JSON.stringify({
-        textQuery,
-        languageCode: "pt-BR",
-        maxResultCount: Math.min(20, MAX_RESULTS),
-      }),
-      signal: fetchTimeoutSignal(),
-    },
-  );
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(
-      `Google Places falhou (${res.status}): ${body.slice(0, 200) || res.statusText}`,
-    );
-  }
-
-  const data = (await res.json()) as {
-    places?: Array<{
-      displayName?: { text?: string };
-      formattedAddress?: string;
-      nationalPhoneNumber?: string;
-      internationalPhoneNumber?: string;
-      websiteUri?: string;
-      location?: { latitude?: number; longitude?: number };
-      rating?: number;
-    }>;
-  };
+  const textQuery = `${label} em ${localidade}`;
+  const { buscarPlacesPaginado } = await import("@/lib/hunter/googlePlacesSearch");
+  const places = await buscarPlacesPaginado({
+    textQuery,
+    apiKey: key,
+    paginas,
+    detalhes: true,
+  });
 
   const clientes: RadarCliente[] = [];
-  for (const p of data.places || []) {
+  for (const p of places) {
     const c = toCliente({
-      nome: p.displayName?.text || "",
-      endereco: p.formattedAddress || "",
-      telefone: p.internationalPhoneNumber || p.nationalPhoneNumber || "",
-      websiteAtual: p.websiteUri || null,
-      latitude: p.location?.latitude ?? null,
-      longitude: p.location?.longitude ?? null,
-      rating: p.rating ?? null,
+      nome: p.nome,
+      endereco: p.endereco,
+      telefone: p.telefone,
+      websiteAtual: p.website || null,
+      latitude: p.latitude,
+      longitude: p.longitude,
+      rating: p.rating,
     });
     if (c) clientes.push(c);
   }
@@ -682,10 +647,11 @@ async function searchOnePole(
   localidade: string,
   nicho: string,
   poleCenter: { lat: number; lon: number } | null,
+  paginas = 3,
 ): Promise<{ clientes: RadarCliente[]; source: RadarClientesResult["source"] }> {
   if (hasGooglePlacesKey()) {
     try {
-      const clientes = await searchGooglePlaces(localidade, nicho);
+      const clientes = await searchGooglePlaces(localidade, nicho, paginas);
       if (clientes.length > 0) {
         return {
           clientes: clientes.map((c, i) =>
@@ -804,7 +770,12 @@ export async function searchRadarClientes(
     const chunk = poleBatch.slice(i, i + chunkSize);
     const settled = await Promise.allSettled(
       chunk.map((pole) =>
-        searchOnePole(pole.label, nicho, { lat: pole.lat, lon: pole.lon }),
+        searchOnePole(
+          pole.label,
+          nicho,
+          { lat: pole.lat, lon: pole.lon },
+          nacional ? 1 : 3,
+        ),
       ),
     );
     for (const r of settled) {
