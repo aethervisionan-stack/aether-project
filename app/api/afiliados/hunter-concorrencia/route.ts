@@ -1,11 +1,7 @@
 import { NextResponse } from "next/server";
 import { assertAdminRequest } from "@/lib/saas/admin-auth";
 import { loadAffiliateGeminiKey } from "@/lib/saas/gemini-affiliate-key";
-import {
-  buscarLojasAppsDelivery,
-  plataformaDaUrlDelivery,
-  type LojaDelivery,
-} from "@/lib/saas/delivery-hunter";
+import { plataformaDaUrlDelivery, type LojaDelivery } from "@/lib/saas/delivery-hunter";
 import {
   CONCORRENTES,
   canonicalStoreUrl,
@@ -17,15 +13,15 @@ import {
   resolveHunterPais,
   valorEconomiaHunter,
 } from "@/lib/saas/hunter-concorrencia";
-import { buscarPlacesPaginado } from "@/lib/hunter/googlePlacesSearch";
-import { buscarLojasRestaurantGuru } from "@/lib/hunter/restaurantGuru";
-import { googlePlacesApiKey, hasGooglePlacesKey } from "@/lib/saas/radar-clientes";
+import {
+  buscarLojasConcorrentes,
+  ehLojaConcorrente,
+} from "@/lib/hunter/competitorSearch";
 import { enriquecerOportunidadesHunter } from "@/lib/hunter/validarLeads";
 import { enriquecerContatosHunter } from "@/lib/hunter/enriquecerContatos";
 import { ehConsultaBrasil } from "@/lib/saas/estado-loja";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
 import { publicarLojasHunter, urlsNoHistorico } from "@/lib/saas/lojas-globais";
-import { buscarConcorrentesOverpass } from "@/lib/saas/overpass-concorrencia";
 import { getSupabaseAuthUser } from "@/lib/saas/supabase-server";
 
 export const runtime = "nodejs";
@@ -73,7 +69,7 @@ function nomeChave(nome: string): string {
 }
 
 const VAZIO_AO_VIVO =
-  "Nenhuma loja encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.";
+  "Nenhuma loja concorrente encontrada ao vivo para este filtro agora. Tente ampliar o nicho ou buscar outra cidade.";
 
 type FonteHunter = "overpass" | "web_search" | "google_places";
 
@@ -145,6 +141,7 @@ function aceitaPlataforma(
       endereco.includes("menudino.com") ||
       endereco.includes("olaclick.app") ||
       endereco.includes("olaclick.com") ||
+      endereco.includes("ola.click") ||
       selo.includes("menudino") ||
       selo.includes("olaclick")
     );
@@ -194,9 +191,9 @@ function unirCandidatos(
     const nome = nomeChave(item.nome);
     if (nome.length < 2) continue;
     const url = canonicalStoreUrl(item.url);
-    const semSite = Boolean(item.semSite) || !url || detectarPlataformaUrl(url) === "Sem site";
-    if (!semSite && !aceitaPlataforma(url, item.plataforma, alvo)) continue;
-    if (alvo && semSite) continue;
+    if (!url || !ehLojaConcorrente(url)) continue;
+    const semSite = false;
+    if (!aceitaPlataforma(url, item.plataforma, alvo)) continue;
     const chave = semSite ? `sem:${nome}:${nomeChave(item.cidade)}` : url;
     const existente = saida.find(
       (atual) => nomeChave(atual.nome) === nome || (url && canonicalStoreUrl(atual.url) === url),
@@ -298,14 +295,14 @@ export async function POST(request: Request) {
       ? [cidadeBusca, "Rio de Janeiro", "Curitiba", "Belo Horizonte", "Bauru", "Campinas"]
       : [cidadeBusca];
     const inicio = Date.now();
-    const prazoMs = 48000;
+    const prazoMs = 52000;
     const concorrenteId = String(body.concorrente || "").trim();
     const alvo =
       concorrenteId === "menudino_olaclick"
         ? {
             id: "menudino_olaclick",
             nome: "Menudino",
-            hosts: ["menudino.com", "olaclick.app", "olaclick.com"] as const,
+            hosts: ["menudino.com", "olaclick.app", "olaclick.com", "ola.click"] as const,
           }
         : CONCORRENTES.find((item) => item.id === concorrenteId);
     const incluirVistas = Boolean(body.incluirVistas);
@@ -317,62 +314,34 @@ export async function POST(request: Request) {
       temMapa: false,
       temPlaces: false,
     };
-    const coletar = async (cidadeAlvo: string, termo: string, indice: number, esperaMs: number) => {
-      const placesPromise = hasGooglePlacesKey()
-        ? buscarPlacesPaginado({
-            textQuery: `${termo} em ${cidadeAlvo}`,
-            apiKey: googlePlacesApiKey(),
-            paginas: 3,
-            detalhes: true,
-          })
-        : Promise.resolve([]);
-      const [apps, mapa, places, guru] = await Promise.allSettled([
-        buscarLojasAppsDelivery(cidadeAlvo, termo, alvo?.id, indice),
-        buscarConcorrentesOverpass({
-          cidade: cidadeAlvo,
-          pais: paisMeta.region,
-          nicho: termo,
-          limite: 500,
-          grade: true,
-          anel: indice,
-          esperaMs,
-        }),
-        placesPromise,
-        buscarLojasRestaurantGuru(cidadeAlvo, termo, 60),
-      ]);
-      const delivery = apps.status === "fulfilled" ? apps.value : [];
-      const over =
-        mapa.status === "fulfilled" ? mapa.value : { lojas: [], mapaIndisponivel: true };
-      const placesLojas =
-        places.status === "fulfilled"
-          ? places.value.map((loja) => ({
-              nome: loja.nome,
-              url: loja.website,
-              plataforma: loja.website ? detectarPlataformaUrl(loja.website) : "Sem site",
-              telefone: loja.telefone,
-              endereco: loja.endereco,
-              cidade: cidadeAlvo,
-              semSite: !loja.website,
-            }))
-          : [];
-      const guruLojas =
-        guru.status === "fulfilled"
-          ? guru.value.map((loja) => ({
-              nome: loja.nome,
-              url: loja.url,
-              plataforma: loja.url ? detectarPlataformaUrl(loja.url) : "Sem site",
-              telefone: loja.telefone,
-              endereco: loja.endereco,
-              cidade: cidadeAlvo,
-              semSite: !loja.url,
-            }))
-          : [];
+    const coletar = async (cidadeAlvo: string, termo: string, indice: number, _esperaMs: number) => {
+      const lojas = await buscarLojasConcorrentes({
+        cidade: cidadeAlvo,
+        nicho: termo,
+        concorrente: alvo?.id || concorrenteId,
+        rodada: indice,
+      });
+      const delivery: LojaDelivery[] = lojas.map((loja) => ({
+        nome: loja.nome,
+        url: loja.url,
+        plataforma: loja.plataforma,
+        cidade: loja.cidade || cidadeAlvo,
+        nicho: termo,
+      }));
+      const mapa = lojas.map((loja) => ({
+        nome: loja.nome,
+        url: loja.url,
+        plataforma: loja.plataforma,
+        telefone: loja.telefone,
+        endereco: loja.endereco,
+        cidade: loja.cidade || cidadeAlvo,
+      }));
       return {
-        candidatos: unirCandidatos(delivery, [...placesLojas, ...guruLojas, ...over.lojas], alvo),
-        mapaIndisponivel: mapa.status !== "fulfilled" || over.mapaIndisponivel,
-        temApp: delivery.length > 0,
-        temMapa: over.lojas.length > 0,
-        temPlaces: placesLojas.length > 0,
+        candidatos: unirCandidatos(delivery, mapa, alvo),
+        mapaIndisponivel: false,
+        temApp: lojas.length > 0,
+        temMapa: false,
+        temPlaces: false,
       };
     };
     const soNovas = async (lista: Candidato[]) => {
@@ -397,7 +366,7 @@ export async function POST(request: Request) {
       const restante = prazoMs - (Date.now() - inicio);
       const lote = await comPrazo(
         coletar(cidadeAlvo, nicho, indiceBusca, Math.min(12000, restante)),
-        Math.min(40000, Math.max(12000, restante)),
+        Math.min(46000, Math.max(16000, restante)),
         vazioColeta,
       );
       if (lote === vazioColeta && restante < 12000) estourouPrazo = true;
@@ -415,9 +384,9 @@ export async function POST(request: Request) {
     let candidatos = coleta.candidatos;
     let novas = await soNovas(candidatos);
     while (
-      (incluirVistas ? candidatos.length : novas.length) < 50 &&
-      indiceBusca < 3 &&
-      Date.now() - inicio < prazoMs - 4000
+      (incluirVistas ? candidatos.length : novas.length) < 24 &&
+      indiceBusca < 2 &&
+      Date.now() - inicio < prazoMs - 12000
     ) {
       const extra = await comPrazo(
         coletar(cidadeBusca, nicho, indiceBusca + 1, 8000),
@@ -464,7 +433,7 @@ export async function POST(request: Request) {
           paisLabel: paisMeta.label,
         },
         debug_info: {
-          fonte: coleta.temPlaces ? "google_places" : coleta.temApp ? "web_search" : "overpass",
+          fonte: coleta.temApp ? "web_search" : "overpass",
           total_bruto: candidatos.length,
           filtradas_historico: Math.max(0, candidatos.length - novas.length),
         },
@@ -559,7 +528,7 @@ export async function POST(request: Request) {
       console.error("[Modo Hunter Error]", "historico", published.warning);
     }
     return respostaHunter({
-      fonte: coleta.temPlaces ? "google_places" : coleta.temApp ? "web_search" : "overpass",
+      fonte: "web_search",
       lista: oportunidadesValidadas,
       totalBruto: oportunidades.length,
       filtradasHistorico: published.filtradasHistorico,

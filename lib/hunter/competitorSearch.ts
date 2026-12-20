@@ -1,0 +1,1027 @@
+/**
+ * Busca direcionada a lojas ativas nos cardápios dos concorrentes.
+ * Consultas site: por plataforma, chaves pagas quando existirem e
+ * fallback público (DuckDuckGo, Bing, Google, diretório MenuDino).
+ */
+
+import { buscarPlacesPaginado } from "@/lib/hunter/googlePlacesSearch";
+import { googlePlacesApiKey, hasGooglePlacesKey } from "@/lib/saas/radar-clientes";
+import "@/lib/saas/cidades-brasil";
+import { inferirEstado } from "@/lib/saas/estado-loja";
+
+const NAVEGADOR =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const MOBILE_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+
+export type LojaConcorrente = {
+  nome: string;
+  url: string;
+  plataforma: string;
+  telefone: string;
+  endereco: string;
+  cidade: string;
+  segmento?: string;
+};
+
+type HitBusca = { href: string; titulo: string };
+
+type PlataformaAlvo = {
+  id: string;
+  nome: string;
+  sites: string[];
+};
+
+const PLATAFORMAS: PlataformaAlvo[] = [
+  { id: "anota", nome: "Anota AI", sites: ["pedido.anota.ai", "anota.ai"] },
+  { id: "goomer", nome: "Goomer", sites: ["goomer.app"] },
+  { id: "cardapioweb", nome: "Cardápio Web", sites: ["cardapioweb.com", "app.cardapioweb.com"] },
+  { id: "menudino", nome: "Menudino", sites: ["menudino.com"] },
+  { id: "olaclick", nome: "OlaClick", sites: ["ola.click", "olaclick.com", "olaclick.app"] },
+  { id: "pedirto", nome: "Pedir.to", sites: ["pedir.to"] },
+  { id: "yooga", nome: "Yooga", sites: ["yooga.com.br"] },
+  { id: "ifood", nome: "iFood", sites: ["ifood.com.br/delivery"] },
+];
+
+const HOSTS_INSTITUCIONAIS = new Set([
+  "anota.ai",
+  "www.anota.ai",
+  "admin.anota.ai",
+  "goomer.app",
+  "www.goomer.app",
+  "dashboard.goomer.app",
+  "goomer.com.br",
+  "www.goomer.com.br",
+  "cardapioweb.com",
+  "www.cardapioweb.com",
+  "app.cardapioweb.com",
+  "ajuda.cardapioweb.com",
+  "menudino.com",
+  "www.menudino.com",
+  "olaclick.com",
+  "www.olaclick.com",
+  "olaclick.app",
+  "admin.olaclick.app",
+  "pedir.to",
+  "www.pedir.to",
+  "yooga.com.br",
+  "www.yooga.com.br",
+  "blog.yooga.com.br",
+  "ajuda.yooga.com.br",
+  "ifood.com.br",
+  "www.ifood.com.br",
+]);
+
+function fold(value: string): string {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function envKey(name: string): string {
+  return String(process.env[name] || "").trim();
+}
+
+function palavrasDoNicho(nicho: string): string {
+  const n = fold(nicho);
+  if (/acai/.test(n)) return "açaí";
+  if (/hambur|burger/.test(n)) return "hamburgueria";
+  if (/pizza/.test(n)) return "pizzaria";
+  if (/sushi|japones/.test(n)) return "sushi";
+  if (/marmit/.test(n)) return "marmitaria";
+  if (/lanche/.test(n)) return "lanches";
+  return nicho.trim();
+}
+
+function plataformasDoFiltro(concorrente?: string): PlataformaAlvo[] {
+  const id = fold(concorrente || "");
+  if (!id || id === "todos") return PLATAFORMAS;
+  if (id === "menudino_olaclick") {
+    return PLATAFORMAS.filter((item) => item.id === "menudino" || item.id === "olaclick");
+  }
+  const hit = PLATAFORMAS.find((item) => item.id === id);
+  return hit ? [hit] : PLATAFORMAS;
+}
+
+export function consultasConcorrentes(
+  cidade: string,
+  nicho: string,
+  concorrente?: string,
+): string[] {
+  const local = cidade.trim();
+  const tema = palavrasDoNicho(nicho);
+  const queries: string[] = [];
+  for (const plataforma of plataformasDoFiltro(concorrente)) {
+    for (const site of plataforma.sites) {
+      queries.push(`site:${site} ${local} ${tema}`.trim());
+      queries.push(`site:${site} "${local}"`.trim());
+    }
+  }
+  return [...new Set(queries)];
+}
+
+function hostDe(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function pathDe(url: string): string[] {
+  try {
+    return new URL(url).pathname.split("/").filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export function plataformaDaUrlConcorrente(url: string): string | null {
+  const host = hostDe(url);
+  if (!host) return null;
+  if (host === "pedido.anota.ai" || host.endsWith(".anota.ai")) {
+    const path = pathDe(url);
+    if (path[0] === "loja" && path[1]) return "Anota AI";
+    return null;
+  }
+  if (host.endsWith(".goomer.app") && !/^(www|dashboard|static|api|check-api-go)\./.test(host)) {
+    return "Goomer";
+  }
+  if (host === "app.cardapioweb.com") {
+    const slug = pathDe(url)[0] || "";
+    if (slug && !/^(login|assets|api)$/i.test(slug)) return "Cardápio Web";
+    return null;
+  }
+  if (host.endsWith(".menudino.com") && !/^(www|files|app)\./.test(host) && host !== "menudino.com") {
+    return "Menudino";
+  }
+  if (host === "app.menudino.com" && pathDe(url)[0]) return "Menudino";
+  if (host.endsWith(".ola.click") && host !== "ola.click" && host !== "pedido.ola.click") {
+    return "OlaClick";
+  }
+  if (host === "pedido.ola.click" || host.endsWith(".olaclick.app")) return "OlaClick";
+  if (host.endsWith(".pedir.to") || (host === "pedir.to" && pathDe(url)[0])) return "Pedir.to";
+  if (host.endsWith(".yooga.com.br") && !/^(www|blog|ajuda|lp)\./.test(host)) return "Yooga";
+  if (host === "ifood.com.br" || host.endsWith(".ifood.com.br")) {
+    const path = pathDe(url);
+    if (path[0] === "delivery" && path.length >= 3) return "iFood";
+  }
+  return null;
+}
+
+export function ehLojaConcorrente(url: string): boolean {
+  const host = hostDe(url);
+  if (!host || HOSTS_INSTITUCIONAIS.has(host) || HOSTS_INSTITUCIONAIS.has(`www.${host}`)) {
+    return Boolean(plataformaDaUrlConcorrente(url));
+  }
+  return Boolean(plataformaDaUrlConcorrente(url));
+}
+
+export function limparNomeLojaConcorrente(titulo: string, cidade: string): string {
+  let nome = String(titulo || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&#x27;|&#39;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+  const cortes = [
+    /\s*[-|–—]\s*card[aá]pio digital\b.*$/i,
+    /\s*[-|–—]\s*card[aá]pio\b.*$/i,
+    /\s+-\s+card[aá]pio\s*$/i,
+    /^card[aá]pio\s+/i,
+    /\s*[-|–—|]\s*(anota\.?ai|goomer|card[aá]pio web|menudino|olaclick|pedir\.to|yooga)\b.*$/i,
+    /\s*[-|–—]\s*card[aá]pio e delivery em\b.*$/i,
+    /\s*[-|–—]\s*informa[cç][oõ]es pe[cç]a online\b.*$/i,
+    /\s*\|\s*pe[cç]a online\b.*$/i,
+    /\s*[-|–—]\s*ifood\b.*$/i,
+    /\s*[-|–—]\s*delivery em\b.*$/i,
+  ];
+  for (const corte of cortes) nome = nome.replace(corte, "");
+  const cidadeRx = cidade.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  nome = nome.replace(new RegExp(`\\s*[-|–—]\\s*${cidadeRx}\\s*$`, "i"), "");
+  nome = nome.replace(new RegExp(`\\s+em\\s+${cidadeRx}\\s*$`, "i"), "");
+  return nome.replace(/\s+/g, " ").trim().slice(0, 120);
+}
+
+function nomeDoSlug(url: string): string {
+  const host = hostDe(url);
+  const path = pathDe(url);
+  let slug = "";
+  if (host === "pedido.anota.ai") slug = path[1] || "";
+  else if (host === "app.cardapioweb.com" || host === "app.menudino.com") slug = path[0] || "";
+  else slug = host.split(".")[0] || path[path.length - 1] || "";
+  return slug
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\p{L}/gu, (letra) => letra.toUpperCase())
+    .slice(0, 120);
+}
+
+function normalizarUrlLoja(url: string): string {
+  try {
+    const parsed = new URL(url);
+    parsed.hash = "";
+    parsed.search = "";
+    parsed.protocol = "https:";
+    let href = parsed.toString();
+    if (href.endsWith("/") && parsed.pathname === "/") href = href.slice(0, -1) + "/";
+    return href.replace(/\/$/, (parsed.hostname.endsWith("goomer.app") ||
+      parsed.hostname.endsWith("menudino.com") ||
+      parsed.hostname.endsWith("ola.click")
+      ? "/"
+      : ""));
+  } catch {
+    return url;
+  }
+}
+
+function digitosTelefone(raw: string): string {
+  let digits = String(raw || "").replace(/\D/g, "");
+  if (digits.startsWith("55") && digits.length >= 12) return digits.slice(0, 13);
+  if (digits.length === 10 || digits.length === 11) return `55${digits}`;
+  return digits.length >= 10 && digits.length <= 13 ? digits : "";
+}
+
+function extrairTelefone(blob: string): string {
+  const texto = String(blob || "");
+  const padroes = [
+    /wa\.me\/(\d{10,15})/i,
+    /(?:api\.)?whatsapp\.com\/send\?phone=(\d{10,15})/i,
+    /whatsapp_phone_number"\s*:\s*"([^"]+)"/i,
+    /"order_whatsapp"\s*:\s*"([^"]+)"/i,
+    /"whatsApp"\s*:\s*"([^"]+)"/i,
+    /WhatsApp:\s*([+\d\s()-]{10,20})/i,
+    /"telephone"\s*:\s*"([^"]+)"/i,
+    /"phone_number"\s*:\s*"([^"]+)"/i,
+    /tel:\+?(\d{10,15})/i,
+    /\((\d{2})\)\s*9?\d{4}-?\d{4}/,
+  ];
+  for (const padrao of padroes) {
+    const match = texto.match(padrao);
+    if (!match) continue;
+    const bruto = match[1] && match[1].length <= 2 && match[0]
+      ? match[0]
+      : match[1] || match[0];
+    const digits = digitosTelefone(bruto);
+    if (digits.length >= 12) return digits;
+  }
+  return "";
+}
+
+function extrairJsonLd(html: string): Record<string, unknown> | null {
+  const blocos = [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  for (const bloco of blocos) {
+    try {
+      const parsed = JSON.parse(bloco[1] || "");
+      const item = Array.isArray(parsed) ? parsed[0] : parsed;
+      if (item && typeof item === "object") return item as Record<string, unknown>;
+    } catch {
+      /* próximo bloco */
+    }
+  }
+  return null;
+}
+
+function cidadeBate(blob: string, cidade: string): boolean {
+  const alvo = fold(cidade);
+  if (!alvo) return true;
+  return fold(blob).includes(alvo);
+}
+
+async function fetchTexto(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 8000,
+): Promise<{ ok: boolean; status: number; text: string }> {
+  try {
+    const res = await fetch(url, {
+      ...init,
+      headers: {
+        "User-Agent": NAVEGADOR,
+        Accept: "text/html,application/json,application/xhtml+xml",
+        "Accept-Language": "pt-BR,pt;q=0.9",
+        ...(init.headers || {}),
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "follow",
+    });
+    const text = await res.text();
+    return { ok: res.ok, status: res.status, text };
+  } catch {
+    return { ok: false, status: 0, text: "" };
+  }
+}
+
+function decodificarLink(href: string): string {
+  let raw = href.replace(/&amp;/g, "&").trim();
+  if (!raw || raw.startsWith("#") || raw.startsWith("javascript:")) return "";
+  if (raw.startsWith("//")) raw = `https:${raw}`;
+  try {
+    const url = new URL(raw, "https://lite.duckduckgo.com");
+    const uddg = url.searchParams.get("uddg");
+    if (uddg) return decodeURIComponent(uddg);
+    if (url.hostname.includes("bing.com") && url.pathname.includes("/ck/")) {
+      const token = (url.searchParams.get("u") || "")
+        .replace(/^a1/, "")
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      const padded = token + "=".repeat((4 - (token.length % 4)) % 4);
+      const decoded = Buffer.from(padded, "base64").toString("utf8");
+      if (decoded.startsWith("http")) return decoded;
+    }
+    if (
+      url.hostname.includes("duckduckgo.com") ||
+      url.hostname.includes("bing.com") ||
+      url.hostname.includes("yahoo.com") ||
+      url.hostname.includes("google.")
+    ) {
+      return "";
+    }
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
+function hitsDoHtml(html: string): HitBusca[] {
+  const hits: HitBusca[] = [];
+  const ancoras = [
+    ...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi),
+  ];
+  for (const match of ancoras) {
+    const href = decodificarLink(match[1] || "");
+    if (!href || !ehLojaConcorrente(href)) continue;
+    hits.push({
+      href,
+      titulo: String(match[2] || "")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    });
+  }
+  const soltos = [
+    ...html.matchAll(
+      /https?:\/\/(?:pedido\.anota\.ai\/loja\/[a-z0-9-]+|[a-z0-9-]+\.goomer\.app\/?|app\.cardapioweb\.com\/[a-z0-9_]+|[a-z0-9-]+\.menudino\.com\/?|[a-z0-9-]+\.ola\.click\/?|[a-z0-9.-]+\.pedir\.to\/?[^\s"'<>]*|www\.ifood\.com\.br\/delivery\/[^\s"'<>]+)/gi,
+    ),
+  ];
+  for (const match of soltos) {
+    if (ehLojaConcorrente(match[0])) hits.push({ href: match[0], titulo: "" });
+  }
+  return hits;
+}
+
+function hitsDoRss(xml: string): HitBusca[] {
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)]
+    .map((item) => {
+      const titulo = ((item[1].match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || "")
+        .replace(/<!\[CDATA\[|\]\]>/g, "")
+        .trim();
+      const href = ((item[1].match(/<link>([\s\S]*?)<\/link>/i) || [])[1] || "")
+        .replace(/<!\[CDATA\[|\]\]>/g, "")
+        .trim();
+      return { href, titulo };
+    })
+    .filter((hit) => ehLojaConcorrente(hit.href));
+}
+
+async function buscarSerper(q: string): Promise<HitBusca[]> {
+  const key = envKey("SERPER_API_KEY");
+  if (!key) return [];
+  const hit = await fetchTexto(
+    "https://google.serper.dev/search",
+    {
+      method: "POST",
+      headers: { "X-API-KEY": key, "Content-Type": "application/json" },
+      body: JSON.stringify({ q, gl: "br", hl: "pt-br", num: 10 }),
+    },
+    8000,
+  );
+  if (!hit.ok) return [];
+  try {
+    const json = JSON.parse(hit.text) as {
+      organic?: Array<{ link?: string; title?: string }>;
+    };
+    return (json.organic || [])
+      .map((item) => ({ href: String(item.link || ""), titulo: String(item.title || "") }))
+      .filter((item) => ehLojaConcorrente(item.href));
+  } catch {
+    return [];
+  }
+}
+
+async function buscarGoogleCse(q: string): Promise<HitBusca[]> {
+  const key = envKey("GOOGLE_CSE_API_KEY");
+  const cx = envKey("GOOGLE_CSE_CX");
+  if (!key || !cx) return [];
+  const url = new URL("https://www.googleapis.com/customsearch/v1");
+  url.searchParams.set("key", key);
+  url.searchParams.set("cx", cx);
+  url.searchParams.set("q", q);
+  url.searchParams.set("num", "10");
+  url.searchParams.set("gl", "br");
+  url.searchParams.set("hl", "pt-BR");
+  const hit = await fetchTexto(url.toString(), {}, 8000);
+  if (!hit.ok) return [];
+  try {
+    const json = JSON.parse(hit.text) as {
+      items?: Array<{ link?: string; title?: string }>;
+    };
+    return (json.items || [])
+      .map((item) => ({ href: String(item.link || ""), titulo: String(item.title || "") }))
+      .filter((item) => ehLojaConcorrente(item.href));
+  } catch {
+    return [];
+  }
+}
+
+async function buscarDuckDuckGo(q: string): Promise<HitBusca[]> {
+  const post = await fetchTexto(
+    "https://lite.duckduckgo.com/lite/",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ q }),
+    },
+    4000,
+  );
+  if (post.text) {
+    const hits = hitsDoHtml(post.text);
+    if (hits.length) return hits;
+  }
+  const html = await fetchTexto(
+    `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`,
+    {},
+    4000,
+  );
+  return html.text ? hitsDoHtml(html.text) : [];
+}
+
+async function buscarBing(q: string): Promise<HitBusca[]> {
+  const rss = await fetchTexto(
+    `https://www.bing.com/search?format=rss&q=${encodeURIComponent(q)}&setlang=pt-BR&cc=BR`,
+    { headers: { Accept: "application/rss+xml,text/xml" } },
+    4000,
+  );
+  const rssHits = rss.text ? hitsDoRss(rss.text) : [];
+  if (rssHits.length) return rssHits;
+  const html = await fetchTexto(
+    `https://www.bing.com/search?q=${encodeURIComponent(q)}&setlang=pt-BR&cc=BR&count=20`,
+    {},
+    4000,
+  );
+  return html.text ? hitsDoHtml(html.text) : [];
+}
+
+async function buscarGooglePublico(q: string): Promise<HitBusca[]> {
+  const html = await fetchTexto(
+    `https://www.google.com/search?q=${encodeURIComponent(q)}&hl=pt-BR&num=10&gbv=1`,
+    { headers: { "User-Agent": MOBILE_UA } },
+    4000,
+  );
+  return html.text ? hitsDoHtml(html.text) : [];
+}
+
+async function buscarYahoo(q: string): Promise<HitBusca[]> {
+  const html = await fetchTexto(
+    `https://br.search.yahoo.com/search?p=${encodeURIComponent(q)}`,
+    {},
+    4000,
+  );
+  return html.text ? hitsDoHtml(html.text) : [];
+}
+
+async function buscarJinaGoogle(q: string): Promise<HitBusca[]> {
+  const hit = await fetchTexto(
+    `https://r.jina.ai/https://www.google.com/search?q=${encodeURIComponent(q)}&hl=pt-BR&num=10`,
+    { headers: { Accept: "text/plain" } },
+    6000,
+  );
+  return hit.text ? hitsDoHtml(hit.text) : [];
+}
+
+async function buscarCommonCrawl(
+  cidade: string,
+  concorrente?: string,
+): Promise<HitBusca[]> {
+  const cidadeSlug = fold(cidade).replace(/[^a-z0-9]+/g, "-");
+  const cidadeToken = fold(cidade).replace(/[^a-z0-9]+/g, "");
+  const hits: HitBusca[] = [];
+  for (const plataforma of plataformasDoFiltro(concorrente)) {
+    const dominio = plataforma.sites[0].split("/")[0];
+    const url = new URL("https://index.commoncrawl.org/CC-MAIN-2026-51-index");
+    url.searchParams.set("url", dominio);
+    url.searchParams.set("matchType", "domain");
+    url.searchParams.set("output", "json");
+    url.searchParams.set("limit", "80");
+    const hit = await fetchTexto(url.toString(), { headers: { Accept: "application/json" } }, 5000);
+    if (!hit.ok || !hit.text) continue;
+    for (const linha of hit.text.split("\n")) {
+      try {
+        const json = JSON.parse(linha) as { url?: string };
+        const href = String(json.url || "");
+        if (!ehLojaConcorrente(href)) continue;
+        const blob = fold(href);
+        if (blob.includes(cidadeSlug) || blob.includes(cidadeToken)) {
+          hits.push({ href, titulo: "" });
+        }
+      } catch {
+        /* linha inválida */
+      }
+    }
+  }
+  return hits;
+}
+
+async function buscarConsulta(q: string): Promise<HitBusca[]> {
+  const pagos = await Promise.allSettled([buscarSerper(q), buscarGoogleCse(q)]);
+  const pagosHits = pagos.flatMap((item) => (item.status === "fulfilled" ? item.value : []));
+  if (pagosHits.length) return pagosHits;
+  const publicos = await Promise.allSettled([
+    buscarDuckDuckGo(q),
+    buscarBing(q),
+    buscarGooglePublico(q),
+    buscarYahoo(q),
+  ]);
+  const hits = publicos.flatMap((item) => (item.status === "fulfilled" ? item.value : []));
+  if (hits.length) return hits;
+  return buscarJinaGoogle(q);
+}
+
+async function buscarPlacesConcorrentes(
+  cidade: string,
+  nicho: string,
+  concorrente?: string,
+): Promise<LojaConcorrente[]> {
+  if (!hasGooglePlacesKey()) return [];
+  const plataformas = plataformasDoFiltro(concorrente);
+  const tema = `${palavrasDoNicho(nicho)} ${cidade}`.trim();
+  const lojas: LojaConcorrente[] = [];
+  for (const plataforma of plataformas.slice(0, 4)) {
+    const places = await buscarPlacesPaginado({
+      textQuery: `${tema} ${plataforma.sites[0]}`,
+      apiKey: googlePlacesApiKey(),
+      paginas: 1,
+      detalhes: true,
+    });
+    for (const place of places) {
+      if (!place.website || !ehLojaConcorrente(place.website)) continue;
+      const detectada = plataformaDaUrlConcorrente(place.website);
+      if (!detectada) continue;
+      lojas.push({
+        nome: place.nome,
+        url: normalizarUrlLoja(place.website),
+        plataforma: detectada,
+        telefone: digitosTelefone(place.telefone),
+        endereco: place.endereco,
+        cidade,
+      });
+    }
+  }
+  return lojas;
+}
+
+async function tokenMenuDino(): Promise<string> {
+  const hit = await fetchTexto(
+    "https://menudino.com/api/auth-token",
+    { headers: { Accept: "application/json" } },
+    8000,
+  );
+  if (!hit.ok) return "";
+  try {
+    const json = JSON.parse(hit.text) as { accessToken?: string };
+    return String(json.accessToken || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function buscarMenuDinoCidade(
+  cidade: string,
+  nicho: string,
+): Promise<LojaConcorrente[]> {
+  const token = await tokenMenuDino();
+  if (!token) return [];
+  const uf = (inferirEstado(cidade) || "SP").toLowerCase();
+  const cityName = fold(cidade).replace(/[^a-z0-9]+/g, " ").trim();
+  const tema = fold(palavrasDoNicho(nicho));
+  const buscaNicho =
+    tema && !/delivery|comercio|todos|restaurante|comida/.test(tema)
+      ? /pizza/.test(tema)
+        ? "pizza"
+        : tema
+      : "";
+
+  const lerPagina = async (page: number, search: string) => {
+    const url = new URL("https://menudino-mktplace.consumerapis.com/api/v1/Merchants");
+    url.searchParams.set("CityName", cityName);
+    url.searchParams.set("StateAbbreviation", uf);
+    url.searchParams.set("PageNumber", String(page));
+    url.searchParams.set("PageSize", "60");
+    if (search) url.searchParams.set("MerchantNameSearhText", search);
+    const hit = await fetchTexto(
+      url.toString(),
+      {
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+          Origin: "https://menudino.com",
+          Referer: "https://menudino.com/",
+        },
+      },
+      10000,
+    );
+    if (!hit.ok) return [] as LojaConcorrente[];
+    try {
+      const json = JSON.parse(hit.text) as {
+        merchants?: Array<{ name?: string; url?: string; segmentName?: string }>;
+      };
+      return (json.merchants || [])
+        .filter((item) => item.url && ehLojaConcorrente(item.url))
+        .map((item) => ({
+          nome: limparNomeLojaConcorrente(String(item.name || "").trim(), cidade) ||
+            nomeDoSlug(String(item.url)),
+          url: normalizarUrlLoja(String(item.url)),
+          plataforma: "Menudino",
+          telefone: "",
+          endereco: "",
+          cidade,
+          segmento: String(item.segmentName || "").trim(),
+        }));
+    } catch {
+      return [] as LojaConcorrente[];
+    }
+  };
+
+  const nichoHits = buscaNicho ? await lerPagina(1, buscaNicho) : [];
+  if (nichoHits.length >= 8) return nichoHits;
+  const gerais = await lerPagina(1, "");
+  const vistos = new Set(nichoHits.map((item) => item.url.replace(/\/+$/, "").toLowerCase()));
+  return [
+    ...nichoHits,
+    ...gerais.filter((item) => !vistos.has(item.url.replace(/\/+$/, "").toLowerCase())),
+  ];
+}
+
+async function buscarOlaClickDiretorio(
+  cidade: string,
+  nicho: string,
+): Promise<LojaConcorrente[]> {
+  const paginas = await Promise.all([
+    fetchTexto("https://ola.click/pt/brasil", {}, 8000),
+    fetchTexto(
+      `https://ola.click/pt/brasil?search=${encodeURIComponent(cidade)}`,
+      {},
+      8000,
+    ),
+  ]);
+  const html = paginas.map((item) => item.text).join("\n");
+  const urls = [
+    ...new Set(
+      [...html.matchAll(/https?:\/\/[a-z0-9-]+\.ola\.click\/?/gi)].map((match) =>
+        normalizarUrlLoja(match[0]),
+      ),
+    ),
+  ].filter((url) => ehLojaConcorrente(url));
+  const tema = fold(palavrasDoNicho(nicho));
+  const preferidas = urls.filter((url) => {
+    const blob = fold(url);
+    if (/pizza/.test(tema)) return /pizza|pizzaria/.test(blob);
+    if (/hambur|burger/.test(tema)) return /burger|hamburg/.test(blob);
+    return true;
+  });
+  const escolhidas = (preferidas.length ? preferidas : urls).slice(0, 12);
+  return escolhidas.map((url) => ({
+    nome: nomeDoSlug(url),
+    url,
+    plataforma: "OlaClick",
+    telefone: "",
+    endereco: "",
+    cidade: "",
+  }));
+}
+
+async function lerPaginaLoja(url: string): Promise<string> {
+  const direto = await fetchTexto(url, { headers: { "User-Agent": MOBILE_UA } }, 5000);
+  if (direto.ok && direto.text && !/attention required|just a moment|cf-browser-verification/i.test(direto.text.slice(0, 800))) {
+    return direto.text;
+  }
+  const jina = await fetchTexto(
+    `https://r.jina.ai/${url}`,
+    { headers: { Accept: "text/plain", "User-Agent": NAVEGADOR } },
+    8000,
+  );
+  return jina.text || direto.text;
+}
+
+async function enriquecerCardapioWeb(url: string, html: string): Promise<{
+  nome: string;
+  telefone: string;
+  endereco: string;
+  cidade: string;
+}> {
+  const companyId = (html.match(/companyId",\{value:(\d+)/) || html.match(/"companyId"\s*:\s*(\d+)/) || [])[1];
+  if (!companyId) {
+    return { nome: "", telefone: extrairTelefone(html), endereco: "", cidade: "" };
+  }
+  const hit = await fetchTexto(
+    "https://integracao.cardapioweb.com/api/menu/company/profile",
+    {
+      headers: {
+        Accept: "application/json",
+        "company-id": companyId,
+        Origin: "https://app.cardapioweb.com",
+        Referer: url,
+      },
+    },
+    7000,
+  );
+  if (!hit.ok) {
+    return { nome: "", telefone: extrairTelefone(html), endereco: "", cidade: "" };
+  }
+  try {
+    const json = JSON.parse(hit.text) as {
+      name?: string;
+      phone_number?: string;
+      order_whatsapp?: string;
+      street?: string;
+      address_number?: string;
+      neighborhood?: string;
+      city?: string;
+      state?: string;
+    };
+    const endereco = [json.street, json.address_number, json.neighborhood, json.city, json.state]
+      .filter(Boolean)
+      .join(", ");
+    return {
+      nome: String(json.name || "").trim(),
+      telefone: digitosTelefone(String(json.order_whatsapp || json.phone_number || "")),
+      endereco,
+      cidade: String(json.city || "").trim(),
+    };
+  } catch {
+    return { nome: "", telefone: extrairTelefone(html), endereco: "", cidade: "" };
+  }
+}
+
+function dadosGoomer(html: string): {
+  nome: string;
+  telefone: string;
+  endereco: string;
+  cidade: string;
+} {
+  const next = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  if (!next?.[1]) {
+    return { nome: "", telefone: extrairTelefone(html), endereco: "", cidade: "" };
+  }
+  try {
+    const json = JSON.parse(next[1]) as {
+      props?: {
+        pageProps?: {
+          settings?: {
+            name?: string;
+            whatsapp_phone_number?: string;
+            address?: {
+              street?: string;
+              number?: string;
+              neighborhood?: string;
+              city?: string;
+              state?: string;
+            };
+          };
+        };
+      };
+    };
+    const settings = json.props?.pageProps?.settings;
+    const address = settings?.address;
+    const endereco = [
+      address?.street,
+      address?.number,
+      address?.neighborhood,
+      address?.city,
+      address?.state,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    return {
+      nome: String(settings?.name || "").trim(),
+      telefone: digitosTelefone(String(settings?.whatsapp_phone_number || "")),
+      endereco,
+      cidade: String(address?.city || "").trim(),
+    };
+  } catch {
+    return { nome: "", telefone: extrairTelefone(html), endereco: "", cidade: "" };
+  }
+}
+
+async function enriquecerLoja(
+  loja: LojaConcorrente,
+  cidadeBusca: string,
+): Promise<LojaConcorrente | null> {
+  const html = await lerPaginaLoja(loja.url);
+  const plataforma = plataformaDaUrlConcorrente(loja.url) || loja.plataforma;
+  let nome = loja.nome;
+  let telefone = loja.telefone;
+  let endereco = loja.endereco;
+  let cidade = loja.cidade || cidadeBusca;
+
+  if (plataforma === "Goomer") {
+    const dados = dadosGoomer(html);
+    nome = dados.nome || nome;
+    telefone = dados.telefone || telefone;
+    endereco = dados.endereco || endereco;
+    cidade = dados.cidade || cidade;
+  } else if (plataforma === "Cardápio Web") {
+    const dados = await enriquecerCardapioWeb(loja.url, html);
+    nome = dados.nome || nome;
+    telefone = dados.telefone || telefone;
+    endereco = dados.endereco || endereco;
+    cidade = dados.cidade || cidade;
+  } else {
+    const ld = extrairJsonLd(html);
+    const titulo = (html.match(/<title[^>]*>([^<]+)/i) || [])[1] || "";
+    nome =
+      limparNomeLojaConcorrente(String(ld?.name || titulo || nome), cidadeBusca) ||
+      nome;
+    telefone =
+      telefone ||
+      digitosTelefone(String(ld?.telephone || "")) ||
+      extrairTelefone(html);
+    const address =
+      ld?.address && typeof ld.address === "object"
+        ? (ld.address as { streetAddress?: string; addressLocality?: string })
+        : null;
+    endereco = endereco || String(address?.streetAddress || "");
+    cidade = String(address?.addressLocality || cidade);
+  }
+
+  if (!telefone) telefone = extrairTelefone(html);
+  nome = limparNomeLojaConcorrente(nome, cidadeBusca) || nomeDoSlug(loja.url);
+  if (nome.length < 2) return null;
+
+  const veioDoDiretorio = plataforma === "Menudino" && cidadeBate(loja.cidade, cidadeBusca);
+  const paginaCidade = `${nome} ${endereco} ${cidade === cidadeBusca ? "" : cidade} ${html.slice(0, 8000)}`;
+  if (html) {
+    if (!veioDoDiretorio && !cidadeBate(paginaCidade, cidadeBusca)) return null;
+  } else if (!veioDoDiretorio && !cidadeBate(loja.url, cidadeBusca)) {
+    return null;
+  }
+
+  return {
+    nome,
+    url: normalizarUrlLoja(loja.url),
+    plataforma,
+    telefone,
+    endereco,
+    cidade: cidade || cidadeBusca,
+    segmento: loja.segmento,
+  };
+}
+
+async function mapPool<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let cursor = 0;
+  async function run() {
+    while (cursor < items.length) {
+      const idx = cursor;
+      cursor += 1;
+      out[idx] = await worker(items[idx]);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.max(1, Math.min(concurrency, items.length || 1)) }, () => run()),
+  );
+  return out;
+}
+
+function juntarHits(hits: HitBusca[], cidade: string): LojaConcorrente[] {
+  const lojas: LojaConcorrente[] = [];
+  const vistos = new Set<string>();
+  for (const hit of hits) {
+    if (!ehLojaConcorrente(hit.href)) continue;
+    const url = normalizarUrlLoja(hit.href);
+    const chave = url.replace(/\/+$/, "").toLowerCase();
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    const plataforma = plataformaDaUrlConcorrente(url);
+    if (!plataforma) continue;
+    const nome =
+      limparNomeLojaConcorrente(hit.titulo, cidade) || nomeDoSlug(url);
+    if (nome.length < 2) continue;
+    lojas.push({
+      nome,
+      url,
+      plataforma,
+      telefone: "",
+      endereco: "",
+      cidade,
+    });
+  }
+  return lojas;
+}
+
+function nichoCombina(loja: LojaConcorrente, nicho: string): boolean {
+  const tema = fold(palavrasDoNicho(nicho));
+  if (!tema || /delivery|comercio|todos|restaurante|comida/.test(tema)) return true;
+  const blob = fold(`${loja.nome} ${loja.url} ${loja.segmento || ""}`);
+  if (/pizza/.test(tema)) return /pizza|pizzaria|forneria|napoli/.test(blob);
+  if (/hambur|burger/.test(tema)) return /hambur|burger/.test(blob);
+  if (/acai/.test(tema)) return /acai/.test(blob);
+  if (/sushi|japones/.test(tema)) return /sushi|japa|temaki/.test(blob);
+  return blob.includes(tema.split(/\s+/)[0] || tema);
+}
+
+function ordenarPorNicho(lojas: LojaConcorrente[], nicho: string): LojaConcorrente[] {
+  return [...lojas].sort((a, b) => {
+    const na = nichoCombina(a, nicho) ? 1 : 0;
+    const nb = nichoCombina(b, nicho) ? 1 : 0;
+    if (nb !== na) return nb - na;
+    const wa = a.telefone.replace(/\D/g, "").length >= 10 ? 1 : 0;
+    const wb = b.telefone.replace(/\D/g, "").length >= 10 ? 1 : 0;
+    return wb - wa;
+  });
+}
+
+export async function buscarLojasConcorrentes(opts: {
+  cidade: string;
+  nicho: string;
+  concorrente?: string;
+  rodada?: number;
+}): Promise<LojaConcorrente[]> {
+  const cidade = String(opts.cidade || "").trim();
+  const nicho = String(opts.nicho || "").trim();
+  if (cidade.length < 2 || nicho.length < 2) return [];
+  const filtro = String(opts.concorrente || "").trim();
+  const plataformas = plataformasDoFiltro(filtro);
+  const querMenuDino = plataformas.some((item) => item.id === "menudino");
+  const querOlaClick = plataformas.some((item) => item.id === "olaclick");
+
+  const queries = consultasConcorrentes(cidade, nicho, filtro);
+  const fatia = queries.slice(
+    Math.max(0, (opts.rodada || 0) * 4),
+    Math.max(0, (opts.rodada || 0) * 4) + 6,
+  );
+  const consultas = fatia.length ? fatia : queries.slice(0, 6);
+
+  const buscaComPrazo = Promise.race([
+    Promise.all(consultas.map((q) => buscarConsulta(q))),
+    new Promise<HitBusca[][]>((resolve) => {
+      setTimeout(() => resolve([]), 8000);
+    }),
+  ]);
+
+  const [busca, places, menudino, olaclick] = await Promise.all([
+    buscaComPrazo,
+    buscarPlacesConcorrentes(cidade, nicho, filtro),
+    querMenuDino ? buscarMenuDinoCidade(cidade, nicho) : Promise.resolve([]),
+    querOlaClick ? buscarOlaClickDiretorio(cidade, nicho) : Promise.resolve([]),
+  ]);
+
+  let hits = busca.flat();
+  if (hits.length < 4 && menudino.length + olaclick.length < 3) {
+    hits = [...hits, ...(await buscarCommonCrawl(cidade, filtro))];
+  }
+  const descobertas = [
+    ...juntarHits(hits, cidade),
+    ...places,
+    ...menudino,
+    ...olaclick,
+  ].filter((loja) => {
+    if (!ehLojaConcorrente(loja.url)) return false;
+    if (!filtro) return true;
+    const ids = new Set(plataformas.map((item) => item.nome));
+    return ids.has(loja.plataforma);
+  });
+
+  const unicas: LojaConcorrente[] = [];
+  const vistos = new Set<string>();
+  for (const loja of descobertas) {
+    const chave = loja.url.replace(/\/+$/, "").toLowerCase();
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    unicas.push(loja);
+  }
+
+  const prioridade = [...unicas].sort((a, b) => {
+    const peso = (loja: LojaConcorrente) =>
+      (loja.plataforma === "Menudino" ? 3 : 0) +
+      (nichoCombina(loja, nicho) ? 2 : 0) +
+      (loja.telefone ? 1 : 0);
+    return peso(b) - peso(a);
+  });
+  const enriquecidas = await mapPool(prioridade.slice(0, 24), 10, (loja) =>
+    enriquecerLoja(loja, cidade),
+  );
+  const vivas = enriquecidas.filter(
+    (loja): loja is LojaConcorrente => Boolean(loja && ehLojaConcorrente(loja.url)),
+  );
+  const doNicho = vivas.filter((loja) => nichoCombina(loja, nicho));
+  return ordenarPorNicho(doNicho.length >= 3 ? doNicho : vivas, nicho).slice(0, 40);
+}

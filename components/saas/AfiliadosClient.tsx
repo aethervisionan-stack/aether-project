@@ -161,6 +161,7 @@ import {
   normalizarUrlConcorrente,
   prioridadeLeadHunter,
   textoEconomiaHunter,
+  tipoEconomiaHunter,
   valorEconomiaHunter,
   type HunterConcorrenciaKpis,
   type HunterPaisCode,
@@ -979,7 +980,11 @@ export function AfiliadosClient() {
       if (foco === "goomer") return blob.includes("goomer");
       if (foco === "cardapioweb") return blob.includes("cardapio") || blob.includes("cardapioweb");
       if (foco === "menudino_olaclick") {
-        return blob.includes("menudino") || blob.includes("olaclick");
+        return (
+          blob.includes("menudino") ||
+          blob.includes("olaclick") ||
+          blob.includes("ola.click")
+        );
       }
       if (foco === "menudino") return blob.includes("menudino");
       if (foco === "olaclick") return blob.includes("olaclick");
@@ -4472,7 +4477,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         onChange={(e) => setConcFiltro(e.target.value)}
                         className={`mt-1 ${inputApple}`}
                       >
-                        <option value="">Todos</option>
+                        <option value="">Todos os Concorrentes</option>
                         <option value="anota">Anota AI</option>
                         <option value="goomer">Goomer</option>
                         <option value="cardapioweb">Cardápio Web</option>
@@ -4762,7 +4767,11 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               {opp.nome}
                             </p>
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                              {opp.plataformaDetectada || opp.concorrenteNome}
+                              {`Concorrente: ${opp.plataformaDetectada || opp.concorrenteNome} · ${
+                                tipoEconomiaHunter(opp) === "mensalidade"
+                                  ? "Economia ~R$ 150–300/mês"
+                                  : "Economia ~R$ 700+/mês"
+                              }`}
                             </span>
                             {opp.jaExibida ? (
                               <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-500">
@@ -4819,7 +4828,18 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                               <>
                                 {dominio ? (
                                   <p className="mt-1 truncate text-[12px] font-medium text-zinc-600">
-                                    {dominio}
+                                    {(() => {
+                                      try {
+                                        const parsed = new URL(
+                                          urlOriginal.startsWith("http")
+                                            ? urlOriginal
+                                            : `https://${urlOriginal}`,
+                                        );
+                                        return `${parsed.hostname.replace(/^www\./, "")}${parsed.pathname.replace(/\/$/, "")}`;
+                                      } catch {
+                                        return dominio;
+                                      }
+                                    })()}
                                   </p>
                                 ) : (
                                   <p className="mt-1 text-[12px] font-medium text-zinc-500">

@@ -69,7 +69,7 @@ export const CONCORRENTES = [
     id: "olaclick",
     nome: "OlaClick",
     host: "olaclick.app",
-    hosts: ["olaclick.app", "olaclick.com"],
+    hosts: ["olaclick.app", "olaclick.com", "ola.click"],
     label: "OlaClick",
     paises: ["BR", "MX", "ES"] as HunterPaisCode[],
   },
@@ -214,7 +214,7 @@ export function detectarPlataformaUrl(url: string): string {
   if (host.includes("ifood.com")) return "iFood";
   if (host.includes("99food") || host.includes("99app.com")) return "99Food";
   if (host.includes("menudino")) return "Menudino";
-  if (host.includes("olaclick")) return "OlaClick";
+  if (host.includes("olaclick") || host.includes("ola.click")) return "OlaClick";
   if (host.includes("yooga")) return "Yooga";
   if (host.includes("pedir.to")) return "Pedir.to";
   if (host.includes("neemo")) return "Neemo";
@@ -264,7 +264,7 @@ const DDDS_BRASIL = new Set([
 ]);
 
 const PLATAFORMAS_ATIVAS =
-  /anota\.ai|goomer\.app|goomer\.com\.br|goomer|cardapioweb\.com|cardapioweb|ifood\.com\.br|ifood\.com|99food\.com|99app\.com|menudino\.com|menudino|olaclick\.com|olaclick\.app|olaclick|pedir\.to|yooga\.com\.br|yooga|neemo\.com\.br|neemo|saipos\.com|saipos|wabiz\.delivery|wabiz|instagram\.com|linktr\.ee|linktree\.com/;
+  /anota\.ai|goomer\.app|goomer\.com\.br|goomer|cardapioweb\.com|cardapioweb|ifood\.com\.br|ifood\.com|99food\.com|99app\.com|menudino\.com|menudino|olaclick\.com|olaclick\.app|ola\.click|olaclick|pedir\.to|yooga\.com\.br|yooga|neemo\.com\.br|neemo|saipos\.com|saipos|wabiz\.delivery|wabiz|instagram\.com|linktr\.ee|linktree\.com/;
 
 export const HOSTS_CARDAPIO_WHITELIST = [
   "anota.ai",
@@ -274,6 +274,7 @@ export const HOSTS_CARDAPIO_WHITELIST = [
   "menudino.com",
   "olaclick.com",
   "olaclick.app",
+  "ola.click",
   "ifood.com.br",
   "ifood.com",
   "99food.com",
