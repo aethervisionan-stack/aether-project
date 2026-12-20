@@ -38,7 +38,8 @@ export async function GET(request: Request) {
     uf: url.searchParams.get("uf") || "",
     concorrente: url.searchParams.get("concorrente") || "",
     abordada: abordadaRaw === "nao" || abordadaRaw === "sim" ? abordadaRaw : "todas",
-    limit: Number(url.searchParams.get("limit") || 40),
+    comWhatsapp: url.searchParams.get("whatsapp") === "1",
+    limit: Number(url.searchParams.get("limit") || 50),
     offset: Number(url.searchParams.get("offset") || 0),
   });
   return NextResponse.json({

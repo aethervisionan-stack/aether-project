@@ -325,6 +325,15 @@ export const BRASIL_COMPLETO_CIDADES: readonly BrazilCity[] = deduplicarCidades(
   ...INTERIORES_FORTES,
 ]);
 
+export const HUNTER_FILL_CIDADES: readonly BrazilCity[] = deduplicarCidades([
+  ...INTERIOR_SP,
+  ...INTERIOR_SUL,
+  ...INTERIOR_SUDESTE,
+  ...CAPITAIS_BRASIL,
+  ...INTERIOR_CO_NE,
+  ...BRASIL_COMPLETO_CIDADES,
+]);
+
 registrarCidades(
   BRASIL_COMPLETO_CIDADES.map((item) => ({ nome: item.cidade, uf: item.uf })),
 );

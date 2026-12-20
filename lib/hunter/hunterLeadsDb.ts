@@ -33,9 +33,22 @@ export type HunterDbFiltro = {
   uf?: string;
   concorrente?: string;
   abordada?: "todas" | "nao" | "sim";
+  comWhatsapp?: boolean;
   limit?: number;
   offset?: number;
 };
+
+export function normalizarWhatsappHunterDb(raw: string): string {
+  let digitos = String(raw || "").replace(/\D/g, "");
+  if (!digitos) return "";
+  if (digitos.startsWith("55") && digitos.length >= 12) return digitos.slice(0, 13);
+  if (digitos.length >= 10 && digitos.length <= 11) return `55${digitos}`;
+  return digitos.slice(0, 15);
+}
+
+export function leadTemWhatsappHunterDb(raw: string): boolean {
+  return normalizarWhatsappHunterDb(raw).replace(/\D/g, "").length >= 12;
+}
 
 const TABELA = "hunter_leads_db";
 
@@ -60,6 +73,30 @@ function clienteHunterDb(): SupabaseClient {
     });
   }
   return getSupabaseAdmin({ cache: "no-store" });
+}
+
+function falhaCredencialHunterDb(message: string): boolean {
+  return /jwt|invalid api key|permission denied|row-level security|not authorized|unauthorized|401|403/i.test(
+    message,
+  );
+}
+
+async function clienteHunterDbUsuario(): Promise<SupabaseClient | null> {
+  try {
+    const { createSupabaseServerClient } = await import("@/lib/saas/supabase-server");
+    return (await createSupabaseServerClient()) as unknown as SupabaseClient;
+  } catch {
+    return null;
+  }
+}
+
+async function obterClienteHunterDb(): Promise<SupabaseClient> {
+  const url = String(process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  const service = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (url && chaveServiceRoleValida(service)) return clienteHunterDb();
+  const usuario = await clienteHunterDbUsuario();
+  if (usuario) return usuario;
+  return clienteHunterDb();
 }
 
 export function slugifyHunterDb(raw: string): string {
@@ -200,7 +237,7 @@ function linhaDeOportunidade(
     concorrente: nomeConcorrenteHunterDb(
       item.plataformaDetectada || item.concorrenteNome || item.concorrenteUrl,
     ),
-    whatsapp: String(item.telefoneWhatsapp || "").replace(/\D/g, "").slice(0, 15),
+    whatsapp: normalizarWhatsappHunterDb(item.telefoneWhatsapp || ""),
     chance_migracao: Math.max(0, Math.min(100, Math.round(item.chanceMigracao || 55))),
     economia_estimada: Math.max(0, Math.round(item.economiaEstimadaMes || 0)),
   };
@@ -254,6 +291,7 @@ async function urlsJaSalvasHunterDb(
 export async function salvarLeadsHunterDb(opts: {
   nicho: string;
   items: OportunidadeConcorrencia[];
+  teto?: number;
 }): Promise<{
   saved: number;
   jaExistiam: number;
@@ -264,15 +302,29 @@ export async function salvarLeadsHunterDb(opts: {
   const mapeadas = opts.items
     .map((item) => linhaDeOportunidade(item, opts.nicho))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  const rows = deduplicarLinhasHunter(mapeadas).slice(0, 500);
+  const teto = Math.max(1, Math.min(5000, Math.round(opts.teto || 500)));
+  const rows = deduplicarLinhasHunter(mapeadas).slice(0, teto);
   const filtradas = Math.max(0, opts.items.length - rows.length);
   if (rows.length === 0) return { saved: 0, jaExistiam: 0, filtradas };
   try {
-    const supabase = clienteHunterDb();
+    const supabase = await obterClienteHunterDb();
     const lookup = await urlsJaSalvasHunterDb(
       supabase,
       rows.flatMap((row) => [row.url, ...(row.urlsLegado || []), row.urlLegado || ""]),
     );
+    if (lookup.error && falhaCredencialHunterDb(lookup.error)) {
+      const usuario = await clienteHunterDbUsuario();
+      if (usuario) {
+        const retryLookup = await urlsJaSalvasHunterDb(
+          usuario,
+          rows.flatMap((row) => [row.url, ...(row.urlsLegado || []), row.urlLegado || ""]),
+        );
+        if (!retryLookup.error) {
+          lookup.urls = retryLookup.urls;
+          lookup.error = undefined;
+        }
+      }
+    }
     if (lookup.error) {
       const saveError = mensagemErroHunterDb(lookup.error);
       return { saved: 0, jaExistiam: 0, filtradas, warning: saveError, saveError };
@@ -285,12 +337,24 @@ export async function salvarLeadsHunterDb(opts: {
       .map(({ urlLegado: _urlLegado, urlsLegado: _urlsLegado, ...row }) => row);
     const jaExistiam = rows.length - ineditas.length;
     if (ineditas.length === 0) return { saved: 0, jaExistiam, filtradas };
-    const { error } = await supabase.from(TABELA).insert(ineditas);
-    if (error) {
-      const saveError = mensagemErroHunterDb(error.message);
-      return { saved: 0, jaExistiam, filtradas, warning: saveError, saveError };
+    let saved = 0;
+    for (let i = 0; i < ineditas.length; i += 250) {
+      const lote = ineditas.slice(i, i + 250);
+      let { error } = await supabase.from(TABELA).insert(lote);
+      if (error && falhaCredencialHunterDb(error.message)) {
+        const usuario = await clienteHunterDbUsuario();
+        if (usuario) {
+          const retry = await usuario.from(TABELA).insert(lote);
+          error = retry.error;
+        }
+      }
+      if (error) {
+        const saveError = mensagemErroHunterDb(error.message);
+        return { saved, jaExistiam, filtradas, warning: saveError, saveError };
+      }
+      saved += lote.length;
     }
-    return { saved: ineditas.length, jaExistiam, filtradas };
+    return { saved, jaExistiam, filtradas };
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
     const saveError = mensagemErroHunterDb(
@@ -305,11 +369,18 @@ export async function contarLeadsHunterDb(): Promise<{
   warning?: string;
 }> {
   try {
-    const supabase = clienteHunterDb();
+    const supabase = await obterClienteHunterDb();
     const { count, error } = await supabase
       .from(TABELA)
       .select("id", { count: "exact", head: true });
     if (error) {
+      if (falhaCredencialHunterDb(error.message)) {
+        const usuario = await clienteHunterDbUsuario();
+        if (usuario) {
+          const retry = await usuario.from(TABELA).select("id", { count: "exact", head: true });
+          if (!retry.error) return { total: retry.count || 0 };
+        }
+      }
       return {
         total: 0,
         warning: mensagemErroHunterDb(error.message),
@@ -325,16 +396,40 @@ export async function contarLeadsHunterDb(): Promise<{
   }
 }
 
+export async function contarLeadsHunterDbComWhatsapp(): Promise<{
+  total: number;
+  warning?: string;
+}> {
+  try {
+    const supabase = await obterClienteHunterDb();
+    const { count, error } = await supabase
+      .from(TABELA)
+      .select("id", { count: "exact", head: true })
+      .neq("whatsapp", "");
+    if (error) {
+      return { total: 0, warning: mensagemErroHunterDb(error.message) };
+    }
+    return { total: count || 0 };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "";
+    return {
+      total: 0,
+      warning: mensagemErroHunterDb(message || "Não foi possível contar leads com WhatsApp."),
+    };
+  }
+}
+
 export async function listarLeadsHunterDb(filtro: HunterDbFiltro): Promise<{
   totalSalvas: number;
   totalFiltrado: number;
+  totalComWhatsapp: number;
   leads: HunterLeadSalvo[];
   warning?: string;
 }> {
-  const limite = Math.min(100, Math.max(1, Math.round(filtro.limit || 40)));
+  const limite = Math.min(50, Math.max(1, Math.round(filtro.limit || 50)));
   const offset = Math.max(0, Math.round(filtro.offset || 0));
   try {
-    const supabase = clienteHunterDb();
+    const supabase = await obterClienteHunterDb();
     let query = supabase.from(TABELA).select("*", { count: "exact" });
     const q = String(filtro.q || "").trim();
     if (q) {
@@ -351,6 +446,7 @@ export async function listarLeadsHunterDb(filtro: HunterDbFiltro): Promise<{
     }
     if (filtro.abordada === "nao") query = query.eq("abordada", false);
     if (filtro.abordada === "sim") query = query.eq("abordada", true);
+    if (filtro.comWhatsapp) query = query.neq("whatsapp", "");
     const { data, error, count } = await query
       .order("created_at", { ascending: false })
       .range(offset, offset + limite - 1);
@@ -358,24 +454,28 @@ export async function listarLeadsHunterDb(filtro: HunterDbFiltro): Promise<{
       return {
         totalSalvas: 0,
         totalFiltrado: 0,
+        totalComWhatsapp: 0,
         leads: [],
-        warning: tabelaAusente(error.message) ? avisoTabela() : "Não foi possível filtrar o Banco de Dados do Modo Hunter.",
+        warning: tabelaAusente(error.message) ? avisoTabela() : error.message,
       };
     }
     const total = await contarLeadsHunterDb();
+    const comWhatsapp = await contarLeadsHunterDbComWhatsapp();
     return {
       totalSalvas: total.total,
       totalFiltrado: count || 0,
+      totalComWhatsapp: comWhatsapp.total,
       leads: (data || []) as HunterLeadSalvo[],
-      warning: total.warning,
+      warning: total.warning || comWhatsapp.warning,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
     return {
       totalSalvas: 0,
       totalFiltrado: 0,
+      totalComWhatsapp: 0,
       leads: [],
-      warning: tabelaAusente(message) ? avisoTabela() : "Não foi possível filtrar o Banco de Dados do Modo Hunter.",
+      warning: tabelaAusente(message) ? avisoTabela() : message,
     };
   }
 }
@@ -389,7 +489,7 @@ export async function marcarLeadHunterDb(
     : normalizarUrlHunterDb(url);
   if (!chave) return { ok: false, warning: "Informe a URL da loja." };
   try {
-    const supabase = clienteHunterDb();
+    const supabase = await obterClienteHunterDb();
     const { error } = await supabase.from(TABELA).update({ abordada }).eq("url", chave);
     if (error) {
       return {

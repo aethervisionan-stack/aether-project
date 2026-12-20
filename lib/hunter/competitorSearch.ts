@@ -1229,13 +1229,18 @@ function enderecoOsm(tags: Record<string, string>): string {
     .join(", ");
 }
 
-function consultaOverpassCidade(cidade: string, uf: string): string {
+function consultaOverpassCidade(
+  cidade: string,
+  uf: string,
+  timeoutSec = 6,
+  limite = 500,
+): string {
   const nome = escaparOverpass(cidade);
   const ufLimpa = String(uf || "").trim().toUpperCase();
   const areaUf = ufLimpa
     ? `area["ISO3166-2"="BR-${escaparOverpass(ufLimpa)}"]->.uf; area["name"~"^${nome}$",i]["admin_level"~"^(7|8)$"](area.uf)->.cidade;`
     : `area["ISO3166-1"="BR"]->.br; area["name"~"^${nome}$",i]["admin_level"~"^(7|8)$"](area.br)->.cidade;`;
-  return `[out:json][timeout:6];
+  return `[out:json][timeout:${timeoutSec}];
 ${areaUf}
 (
   node["amenity"~"^(restaurant|fast_food|cafe|bakery|bar|pub|ice_cream|food_court)$"]["name"](area.cidade);
@@ -1243,7 +1248,7 @@ ${areaUf}
   node["shop"~"^(bakery|confectionery|beverages|pastry|coffee)$"]["name"](area.cidade);
   way["shop"~"^(bakery|confectionery|beverages|pastry|coffee)$"]["name"](area.cidade);
 );
-out center 500;`;
+out center ${limite};`;
 }
 
 async function consultarEspelhoOverpass(
@@ -1272,13 +1277,18 @@ async function consultarEspelhoOverpass(
   return Array.isArray(json.elements) ? json.elements : [];
 }
 
-async function consultarOverpass(query: string): Promise<OsmElemento[]> {
+async function consultarOverpass(
+  query: string,
+  opts?: { fetchMs?: number; orcamentoMs?: number },
+): Promise<OsmElemento[]> {
+  const fetchMs = opts?.fetchMs || OVERPASS_FETCH_MS;
+  const orcamentoMs = opts?.orcamentoMs || OVERPASS_ORCAMENTO_MS;
   let ultimoErro = "O OpenStreetMap não respondeu a tempo.";
   const inicio = Date.now();
   for (let i = 0; i < OVERPASS_ESPELHOS.length; i += 1) {
-    const restante = OVERPASS_ORCAMENTO_MS - (Date.now() - inicio);
+    const restante = orcamentoMs - (Date.now() - inicio);
     if (i > 0 && restante <= 3000) break;
-    const timeoutMs = Math.min(OVERPASS_FETCH_MS, Math.max(1200, restante));
+    const timeoutMs = Math.min(fetchMs, Math.max(1200, restante));
     const tentativaInicio = Date.now();
     try {
       return await consultarEspelhoOverpass(OVERPASS_ESPELHOS[i], query, timeoutMs);
@@ -1288,7 +1298,7 @@ async function consultarOverpass(query: string): Promise<OsmElemento[]> {
           ? err.message
           : "A consulta ao OpenStreetMap falhou neste espelho.";
       const falhouRapido = Date.now() - tentativaInicio < 2000;
-      const aindaCabe = OVERPASS_ORCAMENTO_MS - (Date.now() - inicio) > 3000;
+      const aindaCabe = orcamentoMs - (Date.now() - inicio) > 3000;
       if (!falhouRapido || !aindaCabe) break;
     }
   }
@@ -1299,8 +1309,12 @@ export async function buscarLojasOpenStreetMap(
   cidade: string,
   uf: string,
   nicho: string,
+  opts?: { longo?: boolean; limite?: number },
 ): Promise<LojaConcorrente[]> {
-  const elementos = await consultarOverpass(consultaOverpassCidade(cidade, uf));
+  const elementos = await consultarOverpass(
+    consultaOverpassCidade(cidade, uf, opts?.longo ? 25 : 6, opts?.limite || 500),
+    opts?.longo ? { fetchMs: 25000, orcamentoMs: 40000 } : undefined,
+  );
   const lojas: LojaConcorrente[] = [];
   const vistos = new Set<string>();
   for (const elemento of elementos) {

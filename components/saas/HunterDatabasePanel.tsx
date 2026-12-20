@@ -48,9 +48,12 @@ export function HunterDatabasePanel(props: {
   const [uf, setUf] = useState("");
   const [concorrente, setConcorrente] = useState("Todos");
   const [abordada, setAbordada] = useState<"todas" | "nao" | "sim">("todas");
+  const [somenteWhatsapp, setSomenteWhatsapp] = useState(false);
+  const [pagina, setPagina] = useState(0);
   const [leads, setLeads] = useState<HunterLeadSalvo[]>([]);
   const [totalSalvas, setTotalSalvas] = useState(0);
   const [totalFiltrado, setTotalFiltrado] = useState(0);
+  const [totalComWhatsapp, setTotalComWhatsapp] = useState(0);
   const [loading, setLoading] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [marcando, setMarcando] = useState<string | null>(null);
@@ -65,7 +68,9 @@ export function HunterDatabasePanel(props: {
         uf,
         concorrente: concorrente === "Todos" ? "" : concorrente,
         abordada,
-        limit: "60",
+        whatsapp: somenteWhatsapp ? "1" : "",
+        limit: "50",
+        offset: String(pagina * 50),
       });
       const res = await fetch(`/api/hunter/banco?${params.toString()}`);
       const data = (await res.json()) as {
@@ -73,6 +78,7 @@ export function HunterDatabasePanel(props: {
         warning?: string | null;
         totalSalvas?: number;
         totalFiltrado?: number;
+        totalComWhatsapp?: number;
         leads?: HunterLeadSalvo[];
       };
       if (!res.ok) {
@@ -82,6 +88,7 @@ export function HunterDatabasePanel(props: {
       const total = Number(data.totalSalvas || 0);
       setTotalSalvas(total);
       setTotalFiltrado(Number(data.totalFiltrado || 0));
+      setTotalComWhatsapp(Number(data.totalComWhatsapp || 0));
       setLeads(data.leads || []);
       props.onTotal(total);
       if (data.warning) setAviso(data.warning);
@@ -90,7 +97,7 @@ export function HunterDatabasePanel(props: {
     } finally {
       setLoading(false);
     }
-  }, [abordada, cidade, concorrente, props.onTotal, q, uf]);
+  }, [abordada, cidade, concorrente, pagina, props.onTotal, q, somenteWhatsapp, uf]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -139,6 +146,9 @@ export function HunterDatabasePanel(props: {
         <p className="mt-2 text-[12px] text-zinc-500">
           Consulta gratuita no banco. Estes filtros não gastam créditos da busca ao vivo.
         </p>
+        <p className="mt-2 text-[13px] font-medium text-emerald-800">
+          {totalComWhatsapp.toLocaleString("pt-BR")} lojas com WhatsApp prontas para disparo
+        </p>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
@@ -146,7 +156,10 @@ export function HunterDatabasePanel(props: {
           Nome/URL
           <input
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setPagina(0);
+              setQ(e.target.value);
+            }}
             placeholder="Pizzaria, menudino.com…"
             className={`mt-1 ${input}`}
           />
@@ -155,7 +168,10 @@ export function HunterDatabasePanel(props: {
           Cidade
           <input
             value={cidade}
-            onChange={(e) => setCidade(e.target.value)}
+            onChange={(e) => {
+              setPagina(0);
+              setCidade(e.target.value);
+            }}
             placeholder="Bauru"
             className={`mt-1 ${input}`}
           />
@@ -164,7 +180,10 @@ export function HunterDatabasePanel(props: {
           UF
           <select
             value={uf}
-            onChange={(e) => setUf(e.target.value)}
+            onChange={(e) => {
+              setPagina(0);
+              setUf(e.target.value);
+            }}
             className={`mt-1 ${input}`}
           >
             <option value="">Todas</option>
@@ -179,7 +198,10 @@ export function HunterDatabasePanel(props: {
           Concorrente
           <select
             value={concorrente}
-            onChange={(e) => setConcorrente(e.target.value)}
+            onChange={(e) => {
+              setPagina(0);
+              setConcorrente(e.target.value);
+            }}
             className={`mt-1 ${input}`}
           >
             {CONCORRENTES.map((item) => (
@@ -193,7 +215,10 @@ export function HunterDatabasePanel(props: {
           Status
           <select
             value={abordada}
-            onChange={(e) => setAbordada(e.target.value as "todas" | "nao" | "sim")}
+            onChange={(e) => {
+              setPagina(0);
+              setAbordada(e.target.value as "todas" | "nao" | "sim");
+            }}
             className={`mt-1 ${input}`}
           >
             <option value="todas">Todas</option>
@@ -202,6 +227,19 @@ export function HunterDatabasePanel(props: {
           </select>
         </label>
       </div>
+
+      <label className="flex min-h-11 items-center gap-2 text-[13px] font-medium text-zinc-800">
+        <input
+          type="checkbox"
+          checked={somenteWhatsapp}
+          onChange={(e) => {
+            setPagina(0);
+            setSomenteWhatsapp(e.target.checked);
+          }}
+          className="size-4 rounded border-zinc-300"
+        />
+        Somente Lojas com WhatsApp/Telefone
+      </label>
 
       {aviso ? (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900">{aviso}</p>
@@ -227,6 +265,11 @@ export function HunterDatabasePanel(props: {
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                   Concorrente: {lead.concorrente}
                 </span>
+                {lead.whatsapp.replace(/\D/g, "").length >= 10 ? (
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    WhatsApp Pronto
+                  </span>
+                ) : null}
                 {lead.abordada ? (
                   <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
                     Já abordada
@@ -286,6 +329,32 @@ export function HunterDatabasePanel(props: {
           ))}
         </ul>
       )}
+
+      {totalFiltrado > 50 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[12px] text-zinc-500">
+            Página {pagina + 1} · {totalFiltrado.toLocaleString("pt-BR")} lojas neste filtro
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={pagina === 0 || loading}
+              onClick={() => setPagina((atual) => Math.max(0, atual - 1))}
+              className={`${btn} border border-zinc-300 bg-white text-zinc-950 disabled:opacity-50`}
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              disabled={(pagina + 1) * 50 >= totalFiltrado || loading}
+              onClick={() => setPagina((atual) => atual + 1)}
+              className={`${btn} border border-zinc-300 bg-white text-zinc-950 disabled:opacity-50`}
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

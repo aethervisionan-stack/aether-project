@@ -9,6 +9,7 @@
     "dev": "node scripts/dev-port.mjs",
     "build": "tsx scripts/verify-store-routing.ts && next build --webpack",
     "test:store-routing": "tsx scripts/verify-store-routing.ts",
+    "hunter:fill-db": "npx tsx scripts/fill-hunter-db.ts",
     "start": "next start -p 3010",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
