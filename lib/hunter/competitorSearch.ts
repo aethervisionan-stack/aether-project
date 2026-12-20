@@ -1,6 +1,6 @@
 /**
  * Busca direcionada a lojas ativas nos cardápios dos concorrentes.
- * Consultas por domínio da plataforma, chaves pagas quando existirem e
+ * Consultas por marca da plataforma, chaves pagas quando existirem e
  * fallback público (DuckDuckGo, Bing, Google, diretório MenuDino).
  */
 
@@ -125,15 +125,19 @@ export function consultasConcorrentes(
   const local = cidade.trim();
   const tema = palavrasDoNicho(nicho);
   return [
-    `"pedido.anota.ai" ${local} ${tema}`.trim(),
-    `"goomer.app" ${local} ${tema}`.trim(),
-    `"cardapioweb.com" ${local} ${tema}`.trim(),
-    `"menudino.com" ${local} ${tema}`.trim(),
+    `Anota AI ${local} ${tema} cardapio digital`.trim(),
+    `Goomer ${local} ${tema} cardapio delivery`.trim(),
+    `Cardapio Web ${local} ${tema} delivery`.trim(),
+    `MenuDino ${local} ${tema} cardapio`.trim(),
   ];
 }
 
 export function consultaAmplaConcorrentes(cidade: string): string {
-  return `"pedido.anota.ai" ${cidade.trim()} delivery`;
+  return `Anota AI ${cidade.trim()} cardapio digital`;
+}
+
+function querySerperPermitida(q: string): boolean {
+  return !/site:|\.(ai|app|com|br)\b|"[^"]*\.[^"]*"/i.test(q);
 }
 
 function hostDe(url: string): string {
@@ -415,6 +419,13 @@ async function buscarSerper(
 ): Promise<{ hits: HitBusca[]; erro: string | null }> {
   const apiKey = String(process.env.SERPER_API_KEY || "").trim();
   if (!apiKey) return { hits: [], erro: null };
+  if (!querySerperPermitida(q)) {
+    console.error("[Modo Hunter Error]", "serper", "query bloqueada", q);
+    return {
+      hits: [],
+      erro: "A consulta da Serper foi bloqueada porque continha domínio ou operador restrito.",
+    };
+  }
   try {
     const res = await fetch("https://google.serper.dev/search", {
       method: "POST",
