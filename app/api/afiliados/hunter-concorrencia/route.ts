@@ -14,6 +14,7 @@ import {
   normalizarUrlConcorrente,
   type OportunidadeConcorrencia,
   resolveHunterPais,
+  valorEconomiaHunter,
 } from "@/lib/saas/hunter-concorrencia";
 import { ehConsultaBrasil } from "@/lib/saas/estado-loja";
 import { analiseTemplate, frasesComerciais } from "@/lib/saas/hunter-analise-leve";
@@ -438,7 +439,12 @@ export async function POST(request: Request) {
           ? ""
           : normalizarUrlConcorrente(loja.url, loja.nome, loja.cidade, nomePlataforma),
         telefoneWhatsapp: telefone,
-        economiaEstimadaMes: semSite ? 700 : 1200,
+        economiaEstimadaMes: valorEconomiaHunter({
+          concorrenteUrl: semSite ? "" : loja.url,
+          concorrenteNome: nomePlataforma,
+          plataformaDetectada: nomePlataforma,
+          semSite,
+        }),
         motivoOportunidade:
           frases.get(loja.url) ||
           (semSite
@@ -449,6 +455,7 @@ export async function POST(request: Request) {
     }).map((item) => ({
       ...item,
       chanceMigracao: chanceMigracaoLead(item),
+      economiaEstimadaMes: valorEconomiaHunter(item),
     }));
 
     const published = await publicarLojasHunter({

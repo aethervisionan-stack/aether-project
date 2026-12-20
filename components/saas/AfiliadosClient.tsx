@@ -155,9 +155,14 @@ import {
 import {
   CONCORRENTES,
   HUNTER_PAISES,
+  buscaCardapioGoogle,
   chanceMigracaoLead,
   concorrentesForPais,
+  dominioLeadCardapio,
+  leadTemLinkCardapio,
   normalizarUrlConcorrente,
+  textoEconomiaHunter,
+  valorEconomiaHunter,
   type HunterConcorrenciaKpis,
   type HunterPaisCode,
   type OportunidadeConcorrencia,
@@ -760,6 +765,13 @@ export function AfiliadosClient() {
   const [concFilterEstado, setConcFilterEstado] = useState("");
   const [concFilterCidade, setConcFilterCidade] = useState("");
   const [concPresenca, setConcPresenca] = useState<"todos" | "sem" | "com">("todos");
+  const [radarPresenca, setRadarPresenca] = useState<"todos" | "sem" | "com">("todos");
+  const [hunterUrlOverride, setHunterUrlOverride] = useState<Record<string, string>>(
+    {},
+  );
+  const [hunterPreviewByKey, setHunterPreviewByKey] = useState<
+    Record<string, string>
+  >({});
   const [concWaTemplate, setConcWaTemplate] = useState(
     DEFAULT_WHATSAPP_MODELO_TEMPLATE,
   );
@@ -936,12 +948,14 @@ export function AfiliadosClient() {
 
   const concContagens = useMemo(() => {
     let sem = 0;
+    let com = 0;
     for (const item of concFiltered) {
       if (oportunidadeSemSite(item)) sem += 1;
+      if (leadTemLinkCardapio(item)) com += 1;
     }
     return {
       sem,
-      com: concFiltered.length - sem,
+      com,
       todos: concFiltered.length,
     };
   }, [concFiltered]);
@@ -951,7 +965,7 @@ export function AfiliadosClient() {
       concPresenca === "sem"
         ? concFiltered.filter(oportunidadeSemSite)
         : concPresenca === "com"
-          ? concFiltered.filter((item) => !oportunidadeSemSite(item))
+          ? concFiltered.filter((item) => leadTemLinkCardapio(item))
           : concFiltered;
     if (!concOrdenarMigracao) return base;
     return [...base].sort(
@@ -965,6 +979,40 @@ export function AfiliadosClient() {
     if (concPorPresenca.length <= 50) return concPorPresenca;
     return concPorPresenca.slice(0, Math.max(50, concMostrar));
   }, [concPorPresenca, concMostrar]);
+
+  const radarContagens = useMemo(() => {
+    let sem = 0;
+    let com = 0;
+    for (const item of radarClientes) {
+      if (item.semSiteProprio || !item.websiteAtual) sem += 1;
+      if (
+        leadTemLinkCardapio({
+          websiteAtual: item.websiteAtual,
+          semSiteProprio: item.semSiteProprio,
+        })
+      ) {
+        com += 1;
+      }
+    }
+    return { sem, com, todos: radarClientes.length };
+  }, [radarClientes]);
+
+  const radarPorPresenca = useMemo(() => {
+    if (radarPresenca === "sem") {
+      return radarClientes.filter(
+        (item) => item.semSiteProprio || !item.websiteAtual,
+      );
+    }
+    if (radarPresenca === "com") {
+      return radarClientes.filter((item) =>
+        leadTemLinkCardapio({
+          websiteAtual: item.websiteAtual,
+          semSiteProprio: item.semSiteProprio,
+        }),
+      );
+    }
+    return radarClientes;
+  }, [radarClientes, radarPresenca]);
 
   const loadMe = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);
@@ -2193,7 +2241,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         }
         return;
       }
-      setConcOportunidades(merged);
+      setConcOportunidades(
+        merged.map((item) => ({
+          ...item,
+          economiaEstimadaMes: valorEconomiaHunter(item),
+        })),
+      );
       if (!append) {
         setConcFilterEstado("");
         setConcFilterCidade("");
@@ -2252,10 +2305,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
       const palette =
         PALETAS_ALTA_CONVERSAO.find((p) => p.id === nicheMeta?.paletaPreset) ||
         PALETAS_ALTA_CONVERSAO[0];
-      const captured = await capturarCardapioHunter(
-        opp.concorrenteUrl,
-        nichoId,
-      );
+      const urlCaptura =
+        String(hunterUrlOverride[key] || "").trim() ||
+        String(opp.concorrenteUrl || "").trim();
+      const captured = await capturarCardapioHunter(urlCaptura, nichoId);
       const catalogoManual = catalogoImportadoPayload();
       const catalogo =
         captured?.extraidoAutomaticamente && captured.catalogo.length
@@ -2313,6 +2366,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
         extraidoAutomaticamente,
         totalItens,
       });
+      setHunterPreviewByKey((atual) => ({ ...atual, [key]: previewUrl }));
       setCloneModal({
         previewUrl,
         whatsappLink,
@@ -2357,8 +2411,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setHunterCapture(null);
     try {
       const { previa, extraidoAutomaticamente, totalItens } =
-        await criarPreviaDeRadar(cliente);
+        await criarPreviaDeRadar(cliente, key);
       setLastPrevia(previa);
+      setHunterPreviewByKey((atual) => ({
+        ...atual,
+        [key]: absoluteLink(previa.link_previa),
+      }));
       const msg = whatsappMsgForPrevia(previa);
       await copyText(`hunter-cta-${key}`, msg);
       const phone = waDigits(cliente.telefone);
@@ -2428,7 +2486,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     return d.startsWith("55") ? d : `55${d}`;
   }
 
-  async function criarPreviaDeRadar(cliente: RadarCliente): Promise<{
+  async function criarPreviaDeRadar(
+    cliente: RadarCliente,
+    key?: string,
+  ): Promise<{
     previa: PreviaListItem;
     extraidoAutomaticamente: boolean;
     totalItens: number;
@@ -2442,10 +2503,10 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
             "vermelho_apetite"),
       ) || PALETAS_ALTA_CONVERSAO[0];
 
-    const captured = await capturarCardapioHunter(
-      cliente.websiteAtual,
-      nichoId,
-    );
+    const urlCaptura =
+      String((key && hunterUrlOverride[key]) || "").trim() ||
+      String(cliente.websiteAtual || "").trim();
+    const captured = await capturarCardapioHunter(urlCaptura, nichoId);
     const catalogoManual = catalogoImportadoPayload();
     const catalogo =
       captured?.extraidoAutomaticamente && captured.catalogo.length
@@ -2500,8 +2561,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setHunterCapture(null);
     try {
       const { previa, extraidoAutomaticamente, totalItens } =
-        await criarPreviaDeRadar(cliente);
+        await criarPreviaDeRadar(cliente, key);
       setLastPrevia(previa);
+      setHunterPreviewByKey((atual) => ({
+        ...atual,
+        [key]: absoluteLink(previa.link_previa),
+      }));
       setNotice(
         extraidoAutomaticamente
           ? `Cardápio real importado automaticamente (${totalItens} itens)`
@@ -2523,8 +2588,12 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
     setHunterCapture(null);
     try {
       const { previa, extraidoAutomaticamente, totalItens } =
-        await criarPreviaDeRadar(cliente);
+        await criarPreviaDeRadar(cliente, key);
       setLastPrevia(previa);
+      setHunterPreviewByKey((atual) => ({
+        ...atual,
+        [key]: absoluteLink(previa.link_previa),
+      }));
       const msg = whatsappMsgForPrevia(previa);
       await copyText(`radar-wa-${key}`, msg);
       const phone = waDigits(cliente.telefone);
@@ -3738,14 +3807,70 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                 </div>
 
                 {radarClientes.length > 0 ? (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+                      {(
+                        [
+                          {
+                            id: "todos" as const,
+                            label: `Todos (${radarContagens.todos})`,
+                          },
+                          {
+                            id: "com" as const,
+                            label: `Com Link de Cardápio (Clonagem 1-Clique) (${radarContagens.com})`,
+                          },
+                          {
+                            id: "sem" as const,
+                            label: `Sem Site (${radarContagens.sem})`,
+                          },
+                        ] as const
+                      ).map((filtro) => {
+                        const ativo = radarPresenca === filtro.id;
+                        return (
+                          <button
+                            key={filtro.id}
+                            type="button"
+                            onClick={() => setRadarPresenca(filtro.id)}
+                            className={`min-h-11 w-full whitespace-normal rounded-full px-3 py-2 text-center text-[13px] font-semibold leading-snug ${
+                              ativo
+                                ? "bg-[#18181B] text-white"
+                                : "bg-white text-zinc-800 ring-1 ring-zinc-200"
+                            }`}
+                          >
+                            {filtro.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
                     <ul className="max-h-[640px] space-y-3 overflow-y-auto lg:col-span-5">
-                      {radarClientes.map((c, idx) => {
-                        const key = hunterClientKey(c, idx);
-                        const filaKey = filaKeyHunter(c, idx);
+                      {radarPorPresenca.map((c) => {
+                        const idx = radarClientes.findIndex(
+                          (item) =>
+                            item.nome === c.nome &&
+                            item.endereco === c.endereco &&
+                            item.telefone === c.telefone,
+                        );
+                        const key = hunterClientKey(c, idx >= 0 ? idx : 0);
+                        const filaKey = filaKeyHunter(c, idx >= 0 ? idx : 0);
                         const busy = radarActionKey === key;
                         const selected = hunterSelectedKey === key;
                         const inFila = filaSelectedKeys.includes(filaKey);
+                        const semSite = Boolean(
+                          c.semSiteProprio || !c.websiteAtual,
+                        );
+                        const urlManual = String(
+                          hunterUrlOverride[key] || "",
+                        ).trim();
+                        const urlOriginal = urlManual
+                          ? urlManual.startsWith("http")
+                            ? urlManual
+                            : `https://${urlManual}`
+                          : semSite
+                            ? ""
+                            : String(c.websiteAtual || "");
+                        const dominio = dominioLeadCardapio(urlOriginal);
+                        const previaPronta = hunterPreviewByKey[key];
                         return (
                           <li key={key}>
                             <div
@@ -3813,20 +3938,78 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                   {c.telefone}
                                 </p>
                               ) : null}
-                              {c.websiteAtual && !c.semSiteProprio ? (
-                                <p className="mt-0.5 truncate text-[11px] text-zinc-400">
-                                  {c.websiteAtual}
+                              {dominio ? (
+                                <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-500">
+                                  {dominio}
                                 </p>
-                              ) : null}
+                              ) : (
+                                <p className="mt-0.5 text-[11px] font-medium text-zinc-500">
+                                  Sem site
+                                </p>
+                              )}
+                              <p className="mt-1 text-[12px] font-semibold text-emerald-700">
+                                {textoEconomiaHunter({
+                                  websiteAtual: c.websiteAtual,
+                                  semSiteProprio: c.semSiteProprio,
+                                })}
+                              </p>
                                 </button>
                               </div>
+                              {semSite ? (
+                                <div className="mt-2 space-y-2">
+                                  <a
+                                    href={buscaCardapioGoogle(
+                                      c.nome,
+                                      radarCidade.trim(),
+                                    )}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                                  >
+                                    Buscar Cardápio no Google
+                                  </a>
+                                  <input
+                                    type="url"
+                                    value={hunterUrlOverride[key] || ""}
+                                    onChange={(e) =>
+                                      setHunterUrlOverride((atual) => ({
+                                        ...atual,
+                                        [key]: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Colar link do cardápio (Instagram/iFood/Linktree)"
+                                    className={`${inputApple} h-11 text-[13px]`}
+                                  />
+                                </div>
+                              ) : null}
+                              <div className="mt-2 grid grid-cols-1 gap-2">
+                                {urlOriginal ? (
+                                  <a
+                                    href={urlOriginal}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                                  >
+                                    Abrir Loja Original
+                                  </a>
+                                ) : null}
+                                {previaPronta ? (
+                                  <a
+                                    href={previaPronta}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                                  >
+                                    Abrir Prévia 4K
+                                  </a>
+                                ) : null}
                               <button
                                 type="button"
                                 disabled={busy || Boolean(radarActionKey)}
                                 onClick={() =>
                                   void gerarPreviaEChamarWhatsapp(c, key)
                                 }
-                                className={`mt-2 w-full ${btnBlue} disabled:opacity-50`}
+                                className={`w-full ${btnBlue} disabled:opacity-50`}
                               >
                                 {busy ? (
                                   <Loader2
@@ -3841,6 +4024,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                   ? "Capturando cardápio real da loja e montando prévia 4K..."
                                   : "Gerar Prévia 4K"}
                               </button>
+                              </div>
                             </div>
                           </li>
                         );
@@ -3868,6 +4052,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                         clientKey={hunterClientKey}
                       />
                     </div>
+                  </div>
                   </div>
                 ) : (
                   <div
@@ -4448,16 +4633,16 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                       {(
                         [
                           {
-                            id: "sem" as const,
-                            label: `Sem Site (${concContagens.sem})`,
+                            id: "todos" as const,
+                            label: `Todos (${concContagens.todos})`,
                           },
                           {
                             id: "com" as const,
-                            label: `Já Têm Site / Concorrentes (${concContagens.com})`,
+                            label: `Com Link de Cardápio (Clonagem 1-Clique) (${concContagens.com})`,
                           },
                           {
-                            id: "todos" as const,
-                            label: `Todos (${concContagens.todos})`,
+                            id: "sem" as const,
+                            label: `Sem Site (${concContagens.sem})`,
                           },
                         ] as const
                       ).map((filtro) => {
@@ -4562,7 +4747,7 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                                     {chance}% chance de migrar
                                   </span>
                                   <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                                    Economia Alta (~R$ 150–300/mês)
+                                    {textoEconomiaHunter(opp)}
                                   </span>
                                   <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-800">
                                     Migração 1 Clique
@@ -4603,21 +4788,112 @@ Se preferir a Prévia Detalhada (com a logo de vocês): ${linkDetalhada}`;
                             {opp.motivoOportunidade}
                           </p>
                           <p className="mt-2 text-[13px] font-semibold tabular-nums text-emerald-700">
-                            Economia estimada ~ R${" "}
-                            {opp.economiaEstimadaMes.toLocaleString("pt-BR")}
-                            /mês
+                            {textoEconomiaHunter(opp)}
                           </p>
+                          {(() => {
+                            const urlManual = String(
+                              hunterUrlOverride[key] || "",
+                            ).trim();
+                            const urlOriginal = urlManual
+                              ? urlManual.startsWith("http")
+                                ? urlManual
+                                : `https://${urlManual}`
+                              : oportunidadeSemSite(opp)
+                                ? ""
+                                : urlLoja;
+                            const dominio = dominioLeadCardapio(urlOriginal);
+                            return (
+                              <>
+                                {dominio ? (
+                                  <p className="mt-1 truncate text-[12px] font-medium text-zinc-600">
+                                    {dominio}
+                                  </p>
+                                ) : (
+                                  <p className="mt-1 text-[12px] font-medium text-zinc-500">
+                                    Sem site
+                                  </p>
+                                )}
+                                {oportunidadeSemSite(opp) && !urlManual ? (
+                                  <div className="mt-2 space-y-2">
+                                    <a
+                                      href={buscaCardapioGoogle(
+                                        opp.nome,
+                                        opp.cidade,
+                                      )}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                                    >
+                                      Buscar Cardápio no Google
+                                    </a>
+                                    <input
+                                      type="url"
+                                      value={hunterUrlOverride[key] || ""}
+                                      onChange={(e) =>
+                                        setHunterUrlOverride((atual) => ({
+                                          ...atual,
+                                          [key]: e.target.value,
+                                        }))
+                                      }
+                                      placeholder="Colar link do cardápio (Instagram/iFood/Linktree)"
+                                      className={`${inputApple} h-11 text-[13px]`}
+                                    />
+                                  </div>
+                                ) : oportunidadeSemSite(opp) ? (
+                                  <input
+                                    type="url"
+                                    value={hunterUrlOverride[key] || ""}
+                                    onChange={(e) =>
+                                      setHunterUrlOverride((atual) => ({
+                                        ...atual,
+                                        [key]: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Colar link do cardápio (Instagram/iFood/Linktree)"
+                                    className={`mt-2 ${inputApple} h-11 text-[13px]`}
+                                  />
+                                ) : null}
+                              </>
+                            );
+                          })()}
                           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            {oportunidadeSemSite(opp) ? null : (
-                              <a
-                                href={urlLoja}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
-                              >
-                                Abrir Site Atual
-                              </a>
-                            )}
+                            {(() => {
+                              const urlManual = String(
+                                hunterUrlOverride[key] || "",
+                              ).trim();
+                              const urlOriginal = urlManual
+                                ? urlManual.startsWith("http")
+                                  ? urlManual
+                                  : `https://${urlManual}`
+                                : oportunidadeSemSite(opp)
+                                  ? ""
+                                  : urlLoja;
+                              const previaPronta = hunterPreviewByKey[key];
+                              return (
+                                <>
+                                  {urlOriginal ? (
+                                    <a
+                                      href={urlOriginal}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={`${btnDark} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                                    >
+                                      Abrir Loja Original
+                                    </a>
+                                  ) : null}
+                                  {previaPronta ? (
+                                    <a
+                                      href={previaPronta}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={`${btnGhost} h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center`}
+                                    >
+                                      Abrir Prévia 4K
+                                    </a>
+                                  ) : null}
+                                </>
+                              );
+                            })()}
                             <button
                               type="button"
                               disabled={busy || Boolean(concCloneKey)}

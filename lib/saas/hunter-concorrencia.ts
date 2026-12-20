@@ -229,6 +229,99 @@ export function detectarPlataformaUrl(url: string): string {
   return "Site Externo";
 }
 
+const PLATAFORMAS_MARKETPLACE = /ifood|99food|99app/;
+
+export type EconomiaHunterTipo = "mensalidade" | "taxas";
+
+function blobLeadEconomia(lead: {
+  concorrenteUrl?: string;
+  concorrenteNome?: string;
+  plataformaDetectada?: string;
+  websiteAtual?: string | null;
+}): string {
+  return `${lead.concorrenteUrl || ""} ${lead.websiteAtual || ""} ${lead.concorrenteNome || ""} ${lead.plataformaDetectada || ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+export function leadTemLinkCardapio(lead: {
+  concorrenteUrl?: string;
+  websiteAtual?: string | null;
+  semSite?: boolean;
+  semSiteProprio?: boolean;
+}): boolean {
+  if (lead.semSite || lead.semSiteProprio) return false;
+  const url = String(lead.concorrenteUrl || lead.websiteAtual || "").trim();
+  if (!url) return false;
+  if (/google\.[^/]+\/search|sem site/i.test(url)) return false;
+  return true;
+}
+
+export function dominioLeadCardapio(url: string): string {
+  const bruto = String(url || "").trim();
+  if (!bruto) return "";
+  try {
+    return new URL(bruto.startsWith("http") ? bruto : `https://${bruto}`).hostname
+      .replace(/^www\./, "")
+      .toLowerCase();
+  } catch {
+    return bruto.replace(/^https?:\/\//i, "").split("/")[0] || "";
+  }
+}
+
+export function buscaCardapioGoogle(nome: string, cidade: string): string {
+  const consulta = `${String(nome || "").trim()} ${String(cidade || "").trim()} cardápio`
+    .replace(/\s+/g, " ")
+    .trim();
+  return `https://www.google.com/search?q=${encodeURIComponent(consulta || "cardápio")}`;
+}
+
+export function tipoEconomiaHunter(lead: {
+  concorrenteUrl?: string;
+  concorrenteNome?: string;
+  plataformaDetectada?: string;
+  websiteAtual?: string | null;
+  semSite?: boolean;
+  semSiteProprio?: boolean;
+}): EconomiaHunterTipo {
+  if (lead.semSite || lead.semSiteProprio) return "taxas";
+  const blob = blobLeadEconomia(lead);
+  if (PLATAFORMAS_MARKETPLACE.test(blob)) return "taxas";
+  if (
+    PLATAFORMAS_MENSALIDADE_ALTA.test(blob) ||
+    /menudino|olaclick|brendi|cardapio web|anota|goomer/.test(blob)
+  ) {
+    return "mensalidade";
+  }
+  if (leadTemLinkCardapio(lead)) return "mensalidade";
+  return "taxas";
+}
+
+export function textoEconomiaHunter(lead: {
+  concorrenteUrl?: string;
+  concorrenteNome?: string;
+  plataformaDetectada?: string;
+  websiteAtual?: string | null;
+  semSite?: boolean;
+  semSiteProprio?: boolean;
+}): string {
+  return tipoEconomiaHunter(lead) === "mensalidade"
+    ? "Economia ~R$ 150–300/mês em mensalidade"
+    : "Economia ~R$ 700+/mês em taxas (0% comissão)";
+}
+
+export function valorEconomiaHunter(lead: {
+  concorrenteUrl?: string;
+  concorrenteNome?: string;
+  plataformaDetectada?: string;
+  websiteAtual?: string | null;
+  semSite?: boolean;
+  semSiteProprio?: boolean;
+}): number {
+  return tipoEconomiaHunter(lead) === "mensalidade" ? 225 : 700;
+}
+
 export type HunterConcorrenciaKpis = {
   lojasEncontradas: number;
   economiaTotalMes: number;
@@ -681,14 +774,6 @@ function toOportunidade(
     paisMeta.ddi,
   );
 
-  const economiaRaw = Number(
-    row.economiaEstimadaMes ?? row.economiaEstimada ?? row.economia ?? NaN,
-  );
-  const economiaEstimadaMes =
-    Number.isFinite(economiaRaw) && economiaRaw > 0
-      ? Math.round(economiaRaw)
-      : estimateEconomia(String(row.nicho || ""), paisMeta.code);
-
   const cidadeUF =
     String(row.cidadeUF || row.cidade_uf || "").trim() ||
     String(row.cidade || row.city || "").trim() ||
@@ -707,7 +792,10 @@ function toOportunidade(
     concorrenteNome,
     concorrenteUrl: url,
     telefoneWhatsapp: telefone,
-    economiaEstimadaMes,
+    economiaEstimadaMes: valorEconomiaHunter({
+      concorrenteUrl: url,
+      concorrenteNome,
+    }),
     motivoOportunidade: motivo.slice(0, 280),
   };
 }
