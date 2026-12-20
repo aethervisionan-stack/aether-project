@@ -33,5 +33,8 @@ client/node_modules/
 # Exclusive local port claim
 .cursor/dev-port-*.lock
 
+# Hunter fill checkpoint
+scripts/.hunter-fill-progress.json
+
 
 supabase/.temp/

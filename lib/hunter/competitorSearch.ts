@@ -1251,6 +1251,69 @@ ${areaUf}
 out center ${limite};`;
 }
 
+function consultaOverpassBbox(
+  bbox: { latMin: number; lonMin: number; latMax: number; lonMax: number },
+  timeoutSec = 25,
+  limite = 2500,
+): string {
+  const area = `${bbox.latMin},${bbox.lonMin},${bbox.latMax},${bbox.lonMax}`;
+  return `[out:json][timeout:${timeoutSec}];
+(
+  node["amenity"~"^(restaurant|fast_food|cafe|bakery|bar|pub|ice_cream|food_court)$"]["name"](${area});
+  way["amenity"~"^(restaurant|fast_food|cafe|bakery|bar|pub|ice_cream|food_court)$"]["name"](${area});
+  node["shop"~"^(bakery|confectionery|beverages|pastry|coffee)$"]["name"](${area});
+  way["shop"~"^(bakery|confectionery|beverages|pastry|coffee)$"]["name"](${area});
+);
+out center ${limite};`;
+}
+
+function lojasDeElementosOsm(
+  elementos: OsmElemento[],
+  cidadePadrao: string,
+  nicho: string,
+): LojaConcorrente[] {
+  const lojas: LojaConcorrente[] = [];
+  const vistos = new Set<string>();
+  for (const elemento of elementos) {
+    const tags = elemento.tags || {};
+    const nome = String(tags.name || "").trim();
+    if (nome.length < 2) continue;
+    const cuisine = String(tags.cuisine || "");
+    const amenity = String(tags.amenity || "");
+    const shop = String(tags.shop || "");
+    const site = siteOsm(tags);
+    if (ehResultadoServicoHunter(nome, `${cuisine} ${amenity} ${shop}`, site)) continue;
+    const nichoLoja = classificarNichoOsm(nome, cuisine, amenity, shop);
+    if (!nichoOsmCombina(nichoLoja, nicho)) continue;
+    const osmUrl =
+      elemento.type && elemento.id
+        ? `https://www.openstreetmap.org/${elemento.type}/${elemento.id}`
+        : "";
+    const plataformaDetectada = site ? plataformaDaUrlConcorrente(site) : null;
+    const url = site || osmUrl;
+    if (!url) continue;
+    const chave = `${fold(nome)}|${url.replace(/\/+$/, "").toLowerCase()}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    const semSite = !site;
+    const cidade =
+      String(tags["addr:city"] || tags["addr:municipality"] || cidadePadrao).trim() ||
+      cidadePadrao;
+    lojas.push({
+      nome,
+      url,
+      plataforma: plataformaDetectada || (semSite ? PLATAFORMA_OSM_SEM_SITE : "Site próprio"),
+      telefone: telefoneOsm(tags),
+      endereco: enderecoOsm(tags),
+      cidade,
+      segmento: nichoLoja,
+      nicho: nichoLoja,
+      semSite,
+    });
+  }
+  return lojas;
+}
+
 async function consultarEspelhoOverpass(
   espelho: string,
   query: string,
@@ -1279,7 +1342,7 @@ async function consultarEspelhoOverpass(
 
 async function consultarOverpass(
   query: string,
-  opts?: { fetchMs?: number; orcamentoMs?: number },
+  opts?: { fetchMs?: number; orcamentoMs?: number; fallbackCompleto?: boolean },
 ): Promise<OsmElemento[]> {
   const fetchMs = opts?.fetchMs || OVERPASS_FETCH_MS;
   const orcamentoMs = opts?.orcamentoMs || OVERPASS_ORCAMENTO_MS;
@@ -1299,6 +1362,10 @@ async function consultarOverpass(
           : "A consulta ao OpenStreetMap falhou neste espelho.";
       const falhouRapido = Date.now() - tentativaInicio < 2000;
       const aindaCabe = orcamentoMs - (Date.now() - inicio) > 3000;
+      if (opts?.fallbackCompleto) {
+        if (!aindaCabe) break;
+        continue;
+      }
       if (!falhouRapido || !aindaCabe) break;
     }
   }
@@ -1313,45 +1380,22 @@ export async function buscarLojasOpenStreetMap(
 ): Promise<LojaConcorrente[]> {
   const elementos = await consultarOverpass(
     consultaOverpassCidade(cidade, uf, opts?.longo ? 25 : 6, opts?.limite || 500),
-    opts?.longo ? { fetchMs: 25000, orcamentoMs: 40000 } : undefined,
+    opts?.longo ? { fetchMs: 25000, orcamentoMs: 75000, fallbackCompleto: true } : undefined,
   );
-  const lojas: LojaConcorrente[] = [];
-  const vistos = new Set<string>();
-  for (const elemento of elementos) {
-    const tags = elemento.tags || {};
-    const nome = String(tags.name || "").trim();
-    if (nome.length < 2) continue;
-    const cuisine = String(tags.cuisine || "");
-    const amenity = String(tags.amenity || "");
-    const shop = String(tags.shop || "");
-    const site = siteOsm(tags);
-    if (ehResultadoServicoHunter(nome, `${cuisine} ${amenity} ${shop}`, site)) continue;
-    const nichoLoja = classificarNichoOsm(nome, cuisine, amenity, shop);
-    if (!nichoOsmCombina(nichoLoja, nicho)) continue;
-    const osmUrl =
-      elemento.type && elemento.id
-        ? `https://www.openstreetmap.org/${elemento.type}/${elemento.id}`
-        : "";
-    const plataformaDetectada = site ? plataformaDaUrlConcorrente(site) : null;
-    const url = site || osmUrl;
-    if (!url) continue;
-    const chave = `${fold(nome)}|${url.replace(/\/+$/, "").toLowerCase()}`;
-    if (vistos.has(chave)) continue;
-    vistos.add(chave);
-    const semSite = !site;
-    lojas.push({
-      nome,
-      url,
-      plataforma: plataformaDetectada || (semSite ? PLATAFORMA_OSM_SEM_SITE : "Site próprio"),
-      telefone: telefoneOsm(tags),
-      endereco: enderecoOsm(tags),
-      cidade,
-      segmento: nichoLoja,
-      nicho: nichoLoja,
-      semSite,
-    });
-  }
-  return lojas;
+  return lojasDeElementosOsm(elementos, cidade, nicho);
+}
+
+export async function buscarLojasOpenStreetMapBbox(
+  bbox: { latMin: number; lonMin: number; latMax: number; lonMax: number },
+  cidadePadrao: string,
+  nicho = "Todos os Nichos",
+  opts?: { longo?: boolean; limite?: number },
+): Promise<LojaConcorrente[]> {
+  const elementos = await consultarOverpass(
+    consultaOverpassBbox(bbox, opts?.longo ? 25 : 6, opts?.limite || 2500),
+    opts?.longo ? { fetchMs: 25000, orcamentoMs: 75000, fallbackCompleto: true } : undefined,
+  );
+  return lojasDeElementosOsm(elementos, cidadePadrao, nicho);
 }
 
 export async function buscarLojasConcorrentesDetalhe(opts: {
