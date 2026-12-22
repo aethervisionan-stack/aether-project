@@ -1,0 +1,76 @@
+[
+  {
+    "nome": "Ana Souza",
+    "telefone": "(11) 98765-0001",
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Lista opt-in fictícia: estudo Forex e MT5, acompanho EURUSD na abertura do mercado aberto.",
+    "keywords": [
+      "Forex",
+      "MT5",
+      "mercado aberto",
+      "EURUSD"
+    ],
+    "coletado_em": "2026-12-22T02:05:46+00:00"
+  },
+  {
+    "nome": "Bruno Lima",
+    "telefone": "21987650002",
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Cadastro de teste: opero XAUUSD com SMC e FVG no gráfico de 15 minutos.",
+    "keywords": [
+      "XAUUSD",
+      "SMC",
+      "FVG"
+    ],
+    "coletado_em": "2026-12-22T02:05:46+00:00"
+  },
+  {
+    "nome": "Carla Mendes",
+    "telefone": "+55 31 98765-0003",
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Contato publicado em lista de estudo: USTEC, US30 e sessão de Nova York.",
+    "keywords": [
+      "USTEC",
+      "US30"
+    ],
+    "coletado_em": "2026-12-22T02:05:46+00:00"
+  },
+  {
+    "nome": "Diego Alves",
+    "telefone": "5541987650004",
+    "whatsapp": false,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Planilha local de opt-in: interesse em MT5 e Forex para estudo.",
+    "keywords": [
+      "Forex",
+      "MT5"
+    ],
+    "coletado_em": "2026-12-22T02:05:46+00:00"
+  },
+  {
+    "nome": "Elena Rocha",
+    "telefone": "(51) 98765-0005",
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Webhook de teste: pediu material sobre FVG e EURUSD no mercado aberto.",
+    "keywords": [
+      "mercado aberto",
+      "EURUSD",
+      "FVG"
+    ],
+    "coletado_em": "2026-12-22T02:05:46+00:00"
+  }
+]

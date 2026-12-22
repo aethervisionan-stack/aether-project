@@ -1,0 +1,2 @@
+# Python 3.11 — somente biblioteca padrão.
+# Nenhuma dependência de terceiros é necessária.

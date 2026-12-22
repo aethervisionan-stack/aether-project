@@ -1,0 +1,6 @@
+telefone_e164,nome,status,chip,score_intencao,whatsapp,opt_in,fonte,keywords
++5511987650001,Ana Souza,na_fila,CHIP_1,96,True,True,sample_opt_in,Forex|MT5|mercado aberto|EURUSD
++5521987650002,Bruno Lima,na_fila,CHIP_2,84,True,True,sample_opt_in,XAUUSD|SMC|FVG
++5551987650005,Elena Rocha,na_fila,CHIP_3,84,True,True,sample_opt_in,mercado aberto|EURUSD|FVG
++5531987650003,Carla Mendes,na_fila,CHIP_4,76,True,True,sample_opt_in,USTEC|US30
++5541987650004,Diego Alves,na_fila,CHIP_5,65,False,True,sample_opt_in,Forex|MT5

@@ -1,0 +1,81 @@
+[
+  {
+    "telefone_e164": "+5511987650001",
+    "nome": "Ana Souza",
+    "status": "na_fila",
+    "chip": "CHIP_1",
+    "score_intencao": 96,
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "keywords": [
+      "Forex",
+      "MT5",
+      "mercado aberto",
+      "EURUSD"
+    ],
+    "texto_publico": "Lista opt-in fictícia: estudo Forex e MT5, acompanho EURUSD na abertura do mercado aberto."
+  },
+  {
+    "telefone_e164": "+5521987650002",
+    "nome": "Bruno Lima",
+    "status": "na_fila",
+    "chip": "CHIP_2",
+    "score_intencao": 84,
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "keywords": [
+      "XAUUSD",
+      "SMC",
+      "FVG"
+    ],
+    "texto_publico": "Cadastro de teste: opero XAUUSD com SMC e FVG no gráfico de 15 minutos."
+  },
+  {
+    "telefone_e164": "+5551987650005",
+    "nome": "Elena Rocha",
+    "status": "na_fila",
+    "chip": "CHIP_3",
+    "score_intencao": 84,
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "keywords": [
+      "mercado aberto",
+      "EURUSD",
+      "FVG"
+    ],
+    "texto_publico": "Webhook de teste: pediu material sobre FVG e EURUSD no mercado aberto."
+  },
+  {
+    "telefone_e164": "+5531987650003",
+    "nome": "Carla Mendes",
+    "status": "na_fila",
+    "chip": "CHIP_4",
+    "score_intencao": 76,
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "keywords": [
+      "USTEC",
+      "US30"
+    ],
+    "texto_publico": "Contato publicado em lista de estudo: USTEC, US30 e sessão de Nova York."
+  },
+  {
+    "telefone_e164": "+5541987650004",
+    "nome": "Diego Alves",
+    "status": "na_fila",
+    "chip": "CHIP_5",
+    "score_intencao": 65,
+    "whatsapp": false,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "keywords": [
+      "Forex",
+      "MT5"
+    ],
+    "texto_publico": "Planilha local de opt-in: interesse em MT5 e Forex para estudo."
+  }
+]

@@ -1,0 +1,82 @@
+[
+  {
+    "telefone_e164": "+5511987650001",
+    "nome": "Ana Souza",
+    "chip": "CHIP_1",
+    "score_intencao": 96,
+    "delay_seg": 77,
+    "agendado_offset_seg": 77,
+    "status": "dry_run",
+    "dry_run": true,
+    "mensagens": {
+      "abertura": "Olá, Ana Souza. Vi seu interesse público em Forex, MT5, mercado aberto, EURUSD. Posso te enviar um resumo objetivo sobre o mercado e o MT5?",
+      "ancoragem": "Trabalhamos com leitura de contexto (SMC/FVG) em pares como EURUSD, XAUUSD, USTEC e US30, sempre com gestão de risco. Não há promessa de lucro.",
+      "cta": "Se fizer sentido, responda SIM para receber o material. Se não quiser mais mensagens, responda SAIR."
+    },
+    "criado_em": "2026-12-22T02:05:47+00:00"
+  },
+  {
+    "telefone_e164": "+5521987650002",
+    "nome": "Bruno Lima",
+    "chip": "CHIP_2",
+    "score_intencao": 84,
+    "delay_seg": 78,
+    "agendado_offset_seg": 155,
+    "status": "dry_run",
+    "dry_run": true,
+    "mensagens": {
+      "abertura": "Olá, Bruno Lima. Vi seu interesse público em XAUUSD, SMC, FVG. Posso te enviar um resumo objetivo sobre o mercado e o MT5?",
+      "ancoragem": "Trabalhamos com leitura de contexto (SMC/FVG) em pares como EURUSD, XAUUSD, USTEC e US30, sempre com gestão de risco. Não há promessa de lucro.",
+      "cta": "Se fizer sentido, responda SIM para receber o material. Se não quiser mais mensagens, responda SAIR."
+    },
+    "criado_em": "2026-12-22T02:05:47+00:00"
+  },
+  {
+    "telefone_e164": "+5551987650005",
+    "nome": "Elena Rocha",
+    "chip": "CHIP_3",
+    "score_intencao": 84,
+    "delay_seg": 50,
+    "agendado_offset_seg": 205,
+    "status": "dry_run",
+    "dry_run": true,
+    "mensagens": {
+      "abertura": "Olá, Elena Rocha. Vi seu interesse público em mercado aberto, EURUSD, FVG. Posso te enviar um resumo objetivo sobre o mercado e o MT5?",
+      "ancoragem": "Trabalhamos com leitura de contexto (SMC/FVG) em pares como EURUSD, XAUUSD, USTEC e US30, sempre com gestão de risco. Não há promessa de lucro.",
+      "cta": "Se fizer sentido, responda SIM para receber o material. Se não quiser mais mensagens, responda SAIR."
+    },
+    "criado_em": "2026-12-22T02:05:47+00:00"
+  },
+  {
+    "telefone_e164": "+5531987650003",
+    "nome": "Carla Mendes",
+    "chip": "CHIP_4",
+    "score_intencao": 76,
+    "delay_seg": 104,
+    "agendado_offset_seg": 309,
+    "status": "dry_run",
+    "dry_run": true,
+    "mensagens": {
+      "abertura": "Olá, Carla Mendes. Vi seu interesse público em USTEC, US30. Posso te enviar um resumo objetivo sobre o mercado e o MT5?",
+      "ancoragem": "Trabalhamos com leitura de contexto (SMC/FVG) em pares como EURUSD, XAUUSD, USTEC e US30, sempre com gestão de risco. Não há promessa de lucro.",
+      "cta": "Se fizer sentido, responda SIM para receber o material. Se não quiser mais mensagens, responda SAIR."
+    },
+    "criado_em": "2026-12-22T02:05:47+00:00"
+  },
+  {
+    "telefone_e164": "+5541987650004",
+    "nome": "Diego Alves",
+    "chip": "CHIP_5",
+    "score_intencao": 65,
+    "delay_seg": 65,
+    "agendado_offset_seg": 374,
+    "status": "dry_run",
+    "dry_run": true,
+    "mensagens": {
+      "abertura": "Olá, Diego Alves. Vi seu interesse público em Forex, MT5. Posso te enviar um resumo objetivo sobre o mercado e o MT5?",
+      "ancoragem": "Trabalhamos com leitura de contexto (SMC/FVG) em pares como EURUSD, XAUUSD, USTEC e US30, sempre com gestão de risco. Não há promessa de lucro.",
+      "cta": "Se fizer sentido, responda SIM para receber o material. Se não quiser mais mensagens, responda SAIR."
+    },
+    "criado_em": "2026-12-22T02:05:47+00:00"
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "evento": "fila_dry_run",
+    "telefone_e164": "+5511987650001",
+    "chip": "CHIP_1",
+    "enviado": false,
+    "dry_run": true,
+    "em": "2026-12-22T02:05:47+00:00"
+  },
+  {
+    "evento": "fila_dry_run",
+    "telefone_e164": "+5521987650002",
+    "chip": "CHIP_2",
+    "enviado": false,
+    "dry_run": true,
+    "em": "2026-12-22T02:05:47+00:00"
+  },
+  {
+    "evento": "fila_dry_run",
+    "telefone_e164": "+5551987650005",
+    "chip": "CHIP_3",
+    "enviado": false,
+    "dry_run": true,
+    "em": "2026-12-22T02:05:47+00:00"
+  },
+  {
+    "evento": "fila_dry_run",
+    "telefone_e164": "+5531987650003",
+    "chip": "CHIP_4",
+    "enviado": false,
+    "dry_run": true,
+    "em": "2026-12-22T02:05:47+00:00"
+  },
+  {
+    "evento": "fila_dry_run",
+    "telefone_e164": "+5541987650004",
+    "chip": "CHIP_5",
+    "enviado": false,
+    "dry_run": true,
+    "em": "2026-12-22T02:05:47+00:00"
+  }
+]

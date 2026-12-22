@@ -1,0 +1,106 @@
+{
+  "+5511987650001": {
+    "nome": "Ana Souza",
+    "telefone_e164": "+5511987650001",
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Lista opt-in fictícia: estudo Forex e MT5, acompanho EURUSD na abertura do mercado aberto.",
+    "keywords": [
+      "Forex",
+      "MT5",
+      "mercado aberto",
+      "EURUSD"
+    ],
+    "score_intencao": 96,
+    "status": "na_fila",
+    "chip": "CHIP_1",
+    "criado_em": "2026-12-22T02:05:47+00:00",
+    "atualizado_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_dia": "2026-12-22"
+  },
+  "+5521987650002": {
+    "nome": "Bruno Lima",
+    "telefone_e164": "+5521987650002",
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Cadastro de teste: opero XAUUSD com SMC e FVG no gráfico de 15 minutos.",
+    "keywords": [
+      "XAUUSD",
+      "SMC",
+      "FVG"
+    ],
+    "score_intencao": 84,
+    "status": "na_fila",
+    "chip": "CHIP_2",
+    "criado_em": "2026-12-22T02:05:47+00:00",
+    "atualizado_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_dia": "2026-12-22"
+  },
+  "+5531987650003": {
+    "nome": "Carla Mendes",
+    "telefone_e164": "+5531987650003",
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Contato publicado em lista de estudo: USTEC, US30 e sessão de Nova York.",
+    "keywords": [
+      "USTEC",
+      "US30"
+    ],
+    "score_intencao": 76,
+    "status": "na_fila",
+    "chip": "CHIP_4",
+    "criado_em": "2026-12-22T02:05:47+00:00",
+    "atualizado_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_dia": "2026-12-22"
+  },
+  "+5541987650004": {
+    "nome": "Diego Alves",
+    "telefone_e164": "+5541987650004",
+    "whatsapp": false,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Planilha local de opt-in: interesse em MT5 e Forex para estudo.",
+    "keywords": [
+      "Forex",
+      "MT5"
+    ],
+    "score_intencao": 65,
+    "status": "na_fila",
+    "chip": "CHIP_5",
+    "criado_em": "2026-12-22T02:05:47+00:00",
+    "atualizado_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_dia": "2026-12-22"
+  },
+  "+5551987650005": {
+    "nome": "Elena Rocha",
+    "telefone_e164": "+5551987650005",
+    "whatsapp": true,
+    "opt_in": true,
+    "fonte": "sample_opt_in",
+    "origem": "/agent/repos/aether-project/leads-pipeline/data/sample_leads.json",
+    "texto_publico": "Webhook de teste: pediu material sobre FVG e EURUSD no mercado aberto.",
+    "keywords": [
+      "mercado aberto",
+      "EURUSD",
+      "FVG"
+    ],
+    "score_intencao": 84,
+    "status": "na_fila",
+    "chip": "CHIP_3",
+    "criado_em": "2026-12-22T02:05:47+00:00",
+    "atualizado_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_em": "2026-12-22T02:05:47+00:00",
+    "atribuido_dia": "2026-12-22"
+  }
+}
